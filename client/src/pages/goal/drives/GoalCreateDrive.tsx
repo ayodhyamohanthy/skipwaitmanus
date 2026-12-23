@@ -19,7 +19,7 @@ import {
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
 import {
   REFERRAL_DRIVE_MAX_ROLES,
@@ -224,7 +224,7 @@ export default function GoalCreateDrive() {
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Verify your work email to publish roles for your own company. Colleagues can then co-host the drive.">
-            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><a href={referrerSignInHref("/drives/new")}>Verify your work email</a></GoalButton></div>
+            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><a href={referDoorHref("/drives/new")}>Verify your work email</a></GoalButton></div>
           </GoalNextStep>
         </div>
       </main>

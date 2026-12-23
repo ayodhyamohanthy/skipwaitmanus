@@ -28,6 +28,17 @@ const base = {
 };
 
 describe("the owed-deploy decision", () => {
+  // DEPLOY-red-tip-still-deploys (D-1106): a red head with a green commit under it deploys the green commit.
+  it("deploys the newest green commit when the head's own CI concluded red", () => {
+    const GREEN = "c".repeat(40);
+    const decision = decideApiCatchUp({ ...base, ciConclusion: "failure", newestGreen: GREEN });
+    expect(decision.deploy).toBe(true);
+    expect(decision.reason).toMatch(new RegExp(GREEN));
+  });
+  it("skips a red head when no green commit under it was resolved", () => {
+    expect(decideApiCatchUp({ ...base, ciConclusion: "failure" })).toMatchObject({ deploy: false, reason: expect.stringMatching(/concluded failure/) });
+  });
+
   it("does not dispatch when production already serves the commit a dispatched run would build", () => {
     // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves the newest green main commit itself,
     // so that is the commit to compare production with. Equal shas mean the run would rebuild the live commit,

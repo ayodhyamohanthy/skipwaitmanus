@@ -47,12 +47,25 @@ export function generateIndex(dir = DIR) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const next = generateIndex();
   if (process.argv.includes("--check")) {
-    const current = readFileSync(OUT, "utf8");
-    if (current !== next) {
-      console.error(`::error::${OUT} is stale; run node scripts/decisions-index.mjs`);
-      process.exit(1);
+    // The index is generated on demand and not committed (D-1096): it is derived from the decision files, so
+    // committing it gave every lane a shared artifact to collide on without adding a fact. A copy that is
+    // committed anyway is still held to the files it lists; its absence is the expected state, not a failure.
+    let current = null;
+    try {
+      current = readFileSync(OUT, "utf8");
+    } catch {
+      current = null;
     }
-    console.error(`${OUT} matches the ${decisionFiles().length} decision files`);
+    if (current === null) {
+      console.error(`${OUT} is not committed, as intended; ${decisionFiles().length} decision files generate cleanly`);
+    } else if (current !== next) {
+      console.error(`::error::${OUT} is stale and should not be committed at all; delete it and run node scripts/decisions-index.mjs --print`);
+      process.exit(1);
+    } else {
+      console.error(`${OUT} is committed and matches the ${decisionFiles().length} decision files; delete it - it is generated on demand`);
+    }
+  } else if (process.argv.includes("--print")) {
+    process.stdout.write(next);
   } else {
     writeFileSync(OUT, next);
     console.error(`wrote ${OUT} for ${decisionFiles().length} decision files`);

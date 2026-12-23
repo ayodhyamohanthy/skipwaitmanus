@@ -24,7 +24,7 @@ import { AtsSubmitStatus } from "@/components/requests/AtsSubmitStatus";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../goal/sign-in/ReferrerPasskeySignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
@@ -287,7 +287,7 @@ export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
   const conversationPath = typeof window !== "undefined" && window.location.pathname.startsWith("/conversation")
     ? `${window.location.pathname}${window.location.search}`
     : returnPath;
-  const workEmailHref = referrerSignInHref(conversationPath);
+  const workEmailHref = referDoorHref(conversationPath);
   return (
     <GoalAppShell active={referrerPath ? "inbox" : "asks"} pageTitle="Conversation">
       <div data-skipwait-screen="referral-conversation-sign-in" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">

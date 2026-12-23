@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-role-typos",
   "branch": "agent/queue/search-role-typos",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-999",
   "dependsOn": [],
   "epic": "ROADMAP",

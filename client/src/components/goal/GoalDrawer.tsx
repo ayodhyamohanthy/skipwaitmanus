@@ -6,20 +6,9 @@ import { X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { GoalIconButton } from "./GoalIconButton";
+import { useIsDesktop } from "./useIsDesktop";
 
-/** True from the goal UI's 641px breakpoint up, and wherever the width cannot be asked (prerender, no matchMedia). */
-export function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = useState(() => (typeof window === "undefined" || typeof window.matchMedia !== "function" ? true : window.matchMedia("(min-width: 641px)").matches));
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia("(min-width: 641px)");
-    const onChange = () => setDesktop(query.matches);
-    onChange();
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-  return desktop;
-}
+export { useIsDesktop } from "./useIsDesktop";
 
 /** FIRSTVISIT-speed-a11y (§2.28): the docked 480px column needs the 240px sidebar beside it,
  *  so it docks from 1024px; narrower desktops keep the sheet that never scrolls the page sideways. */

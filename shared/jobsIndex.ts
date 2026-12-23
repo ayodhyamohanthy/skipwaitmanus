@@ -63,6 +63,7 @@ export const JOBS_INDEX_PROVIDERS = [
   "personio",
   "teamtailor",
   "recruitee",
+  "smartrecruiters",
 ] as const;
 export const jobsIndexProviderSchema = z.enum(JOBS_INDEX_PROVIDERS);
 export type JobsIndexProvider = z.infer<typeof jobsIndexProviderSchema>;
@@ -76,11 +77,36 @@ export const JOBS_INDEX_BOARD_HOSTS: Readonly<Record<JobsIndexProvider, readonly
   personio: ["jobs.personio.de", "jobs.personio.com"],
   teamtailor: ["teamtailor.com"],
   recruitee: ["recruitee.com"],
+  smartrecruiters: ["api.smartrecruiters.com"],
 
 };
 
 /** A board slug, never a URL (the same shape server/discoveredJobBoards.ts reads). */
 export const JOBS_INDEX_BOARD_TOKEN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/**
+ * D-1105: a board token is the identifier the provider itself uses in its own URLs. It is validated and never
+ * rewritten - lowercasing one would be the same bug as inventing it. SmartRecruiters identifies a company as
+ * `Freshworks`, capitalised, and its postings API takes that exact string, so this provider's grammar keeps case.
+ * The rule holds for every provider: if a greenhouse or ashby board ever carries an uppercase token, the answer is
+ * its own grammar here, not a lowercase copy of the caller's input.
+ */
+export const JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING = /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/;
+
+/** The grammar each provider's own identifiers follow. */
+export const JOBS_INDEX_BOARD_TOKENS: Readonly<Record<JobsIndexProvider, RegExp>> = {
+  greenhouse: JOBS_INDEX_BOARD_TOKEN,
+  ashby: JOBS_INDEX_BOARD_TOKEN,
+  lever: JOBS_INDEX_BOARD_TOKEN,
+  workable: JOBS_INDEX_BOARD_TOKEN,
+  personio: JOBS_INDEX_BOARD_TOKEN,
+  teamtailor: JOBS_INDEX_BOARD_TOKEN,
+  recruitee: JOBS_INDEX_BOARD_TOKEN,
+  smartrecruiters: JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING,
+};
+
+export function boardTokenPattern(provider: JobsIndexProvider): RegExp {
+  return JOBS_INDEX_BOARD_TOKENS[provider];
+}
 // Match discovery's infrastructure exclusions for the four added providers, without importing
 // boardDiscovery (it already imports this module) or changing existing providers' token grammar.
 const RESERVED_BOARD_TOKENS = new Set([
@@ -88,9 +114,31 @@ const RESERVED_BOARD_TOKENS = new Set([
   "static", "cdn", "assets", "login", "embed", "j", "v0", "v1", "posting-api", "postings",
 ]);
 
+/**
+ * Where each provider's board root lives, said explicitly: a provider whose board is a path on a shared host names
+ * that path, and a provider whose board is the host itself says `null` rather than leaving the path unexamined.
+ * D-1105: smartrecruiters' root is `https://api.smartrecruiters.com/v1/companies/<token>/postings`, which the
+ * host-and-token shape could not express.
+ */
+const BOARD_ROOT_PATHS: Readonly<Record<JobsIndexProvider, ((token: string) => string) | null>> = {
+  greenhouse: null,
+  ashby: null,
+  lever: null,
+  workable: null,
+  personio: null,
+  teamtailor: null,
+  recruitee: null,
+  smartrecruiters: token => `/v1/companies/${token}/postings`,
+};
+
 /** Canonical root on the observed host; regional hosts are checked, never inferred or rewritten. */
-function canonicalBoardRoot(provider: JobsIndexProvider, token: string, host: string): string | null {
-  if (!JOBS_INDEX_BOARD_TOKEN.test(token)) return null;
+function canonicalBoardRoot(provider: JobsIndexProvider, token: string, host: string, pathname = ""): string | null {
+  if (!boardTokenPattern(provider).test(token)) return null;
+  if (provider === "smartrecruiters") {
+    const path = BOARD_ROOT_PATHS[provider]?.(token);
+    if (!path) return null;
+    return JOBS_INDEX_BOARD_HOSTS[provider].includes(host) && pathname === path ? `https://${host}${path}` : null;
+  }
   if (provider === "greenhouse" || provider === "ashby" || provider === "lever") {
     return JOBS_INDEX_BOARD_HOSTS[provider].includes(host) ? `https://${host}/${token}` : null;
   }
@@ -133,15 +181,21 @@ export function jobsIndexEvidenceUrl(boardUrl: string): string {
 /** One verified source to register: provider, slug, and the board page that proved it. */
 export const jobsIndexBoardSourceSchema = z.strictObject({
   provider: jobsIndexProviderSchema,
-  boardToken: z.string().regex(JOBS_INDEX_BOARD_TOKEN),
+  // Validated against the provider's own grammar below, and never rewritten: what the provider names is what is
+  // stored (D-1105).
+  boardToken: z.string().min(1).max(63),
   evidenceUrl: z.string().max(2048),
 }).superRefine((source, ctx) => {
+  if (!boardTokenPattern(source.provider).test(source.boardToken)) {
+    ctx.addIssue({ code: "custom", path: ["boardToken"], message: `Use the ${source.provider} board token exactly as the provider writes it` });
+    return;
+  }
   let url: URL;
   try { url = new URL(source.evidenceUrl); } catch {
     ctx.addIssue({ code: "custom", path: ["evidenceUrl"], message: "Use the board's own page" });
     return;
   }
-  const root = canonicalBoardRoot(source.provider, source.boardToken, url.hostname);
+  const root = canonicalBoardRoot(source.provider, source.boardToken, url.hostname, url.pathname);
   // Compare the raw input: URL parsing alone erases :443 and normalizes traversal segments.
   if (root === null || source.evidenceUrl !== jobsIndexEvidenceUrl(root)) {
     ctx.addIssue({ code: "custom", path: ["evidenceUrl"], message: "Use the board's own canonical root with the index marker" });
@@ -149,14 +203,35 @@ export const jobsIndexBoardSourceSchema = z.strictObject({
 });
 export type JobsIndexBoardSource = z.infer<typeof jobsIndexBoardSourceSchema>;
 
+/**
+ * The canonical root a recorded board names, from its provider and token alone (D-1105). The recorded-board lane
+ * needs the same root the proof will validate, so it is built here rather than in a second host table that can
+ * drift from this one.
+ */
+export function boardRootOf(provider: JobsIndexProvider, token: string): string | null {
+  if (!boardTokenPattern(provider).test(token)) return null;
+  const host = JOBS_INDEX_BOARD_HOSTS[provider][0];
+  if (!host) return null;
+  if (provider === "smartrecruiters") {
+    const path = BOARD_ROOT_PATHS[provider]?.(token);
+    return path ? `https://${host}${path}` : null;
+  }
+  if (provider === "greenhouse" || provider === "ashby" || provider === "lever") return `https://${host}/${token}`;
+  if (provider === "workable") return `https://${host}/${token}/`;
+  return `https://${token}.${host}`;
+}
+
 /** The provider and slug a public board page names, or null when it is no supported board page. */
 export function boardSourceFromUrl(provider: JobsIndexProvider, boardUrl: string): JobsIndexBoardSource | null {
   let url: URL;
   try { url = new URL(boardUrl); } catch { return null; }
   if (url.hash !== "") return null;
-  const boardToken = provider === "personio" || provider === "teamtailor" || provider === "recruitee"
-    ? url.hostname.split(".")[0]
-    : provider === "workable" ? url.pathname.slice(1, -1) : url.pathname.slice(1);
+  const smartRecruiters = /^\/v1\/companies\/([^/]+)\/postings$/.exec(url.pathname);
+  const boardToken = provider === "smartrecruiters"
+    ? (smartRecruiters?.[1] ?? "")
+    : provider === "personio" || provider === "teamtailor" || provider === "recruitee"
+      ? url.hostname.split(".")[0]
+      : provider === "workable" ? url.pathname.slice(1, -1) : url.pathname.slice(1);
   const parsed = jobsIndexBoardSourceSchema.safeParse({ provider, boardToken, evidenceUrl: jobsIndexEvidenceUrl(boardUrl) });
   return parsed.success ? parsed.data : null;
 }

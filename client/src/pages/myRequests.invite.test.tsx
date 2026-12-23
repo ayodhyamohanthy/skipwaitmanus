@@ -199,4 +199,31 @@ describe("My asks BYOR invite action", () => {
     expect(await screen.findByRole("button", { name: "Invite someone you know" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Invite a colleague/ })).toBeNull();
   });
+
+  it("announces the invite sheet dialog state on its triggers (D-153, D-437)", async () => {
+    stubPage([openAsk(42)]);
+    renderPage();
+    const invite = await screen.findByRole("button", { name: "Invite someone you know" });
+    expect(invite.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(invite.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(invite);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(invite.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Close invite sheet" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const closed = screen.getByRole("button", { name: "Invite someone you know" });
+    expect(closed.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("announces the active-link sheet dialog state on the Link active trigger (D-153, D-437)", async () => {
+    stubPage([openAsk(42, { askInvite: { state: "active", createdAt: iso(Date.now()), expiresAt: iso(Date.now() + 7 * day) } })]);
+    renderPage();
+    const active = await screen.findByRole("button", { name: "Link active" });
+    expect(active.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(active.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(active);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(active.getAttribute("aria-expanded")).toBe("true");
+  });
 });

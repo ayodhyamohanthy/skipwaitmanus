@@ -97,4 +97,12 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- PICKER-landed-registration-resync: done — DeepSeek V4.1 Flash 1214 · 3cdd — 2026-12-22 — takeover of 784a's claim; `isRegistrationLanding` excludes a registration landing from `reportedLanded` (26e27dc78); red-first D-1042 tests fail before and pass after; PR #4605 all checks green on c1e5c7917 (merged main 1ee103c11), `pnpm check` and static gates green; landing held by red live release light 5, live check pending.
+- PICKER-landed-registration-resync: todo — registered by CEO review (D-1042) — 2026-12-22.
+- PICKER-landed-registration-resync: carrier widened by CEO review (D-1125) — 2026-12-22. A
+  `landed` report whose pull request changed only docs (a verification re-sync that kept its row
+  open, like PR #4705 on `GROUP-provider`) makes the picker hand that row's resync to session after
+  session: six sessions claimed or took it over in 32 minutes on 22 Dec 2026 with nothing built.
+  The predicate grows from "a registration note" to "a merge that changed nothing but docs", decided
+  by one `git diff --name-only <merge>^ <merge>` on the merge the report names, fail-open when the
+  diff cannot be read; a docs-only merge leaves the row an open build or takeover and never a resync.
+- PICKER-landed-registration-resync: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — extending the predicate to D-1125's docs-only merge rule (one `git diff --name-only <merge>^ <merge>`, fail-open) and resolving PR #4605's conflicts with main.

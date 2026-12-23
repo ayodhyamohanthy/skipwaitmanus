@@ -1,3 +1,5 @@
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+
 /**
  * Where a signed-out REFERRER goes to sign in. FOUNDER-LOCKED (Oct 16 2026): referrer sign-in
  * is work-email OTP verification ONLY - never personal email, never social logins. Job seekers
@@ -6,6 +8,15 @@
  */
 export function referrerSignInHref(returnTo = "/referrer-setup"): string {
   return `/sign-in?${new URLSearchParams({ intent: "referrer", returnTo: safeReturnTo(returnTo) })}`;
+}
+
+/**
+ * Where a signed-out referrer entry goes first (D-508 (5), D-511 (1), D-973): the door asks the
+ * employer-policy question and shows the five rules before the work-email sign-in. The safe
+ * same-origin return target survives the door and the sign-in.
+ */
+export function referDoorHref(returnTo = "/referrer-setup"): string {
+  return `${REFER_DOOR_ROUTE}?${new URLSearchParams({ returnTo: safeReturnTo(returnTo) })}`;
 }
 
 /** Same-origin paths only ("/x"), never "//host" or a scheme. */

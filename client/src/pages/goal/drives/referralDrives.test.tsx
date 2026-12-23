@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { referralDriveCreateSchema, type PublicReferralDrive } from "@shared/referralDrives";
+
+/** D-1017: the employer-policy door comes before the work-email sign-in (D-508 (5)). */
+const doorHref = (path: string) => `/refer?returnTo=${encodeURIComponent(path)}`;
 
 const { auth, routeState, navigate, access } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true, userId: "user-1" as string | null, getToken: async (): Promise<string | null> => "test-token" },
@@ -123,8 +125,8 @@ describe("/drive/:driveSlug (DRIVE-ui)", () => {
     mountDrive();
     await screen.findByText("Backend roles on our payments team");
     const cohost = screen.getByRole("link", { name: "Co-host this drive (colleagues at Acme Labs)" });
-    expect(cohost.getAttribute("href")).toBe(referrerSignInHref(`/drive/${SLUG}`));
-    expect(cohost.getAttribute("href")).toContain("intent=referrer");
+    expect(cohost.getAttribute("href")).toBe(doorHref(`/drive/${SLUG}`));
+    expect(cohost.getAttribute("href")).toContain("returnTo=");
     expect(cohost.getAttribute("href")).toContain(encodeURIComponent(`/drive/${SLUG}`));
   });
 
@@ -241,8 +243,8 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     const { container } = mountCreate();
     assertGoalPage(container, CREATE_GOAL_PAGE);
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe(referrerSignInHref("/drives/new"));
-    expect(verify.getAttribute("href")).toContain("intent=referrer");
+    expect(verify.getAttribute("href")).toBe(doorHref("/drives/new"));
+    expect(verify.getAttribute("href")).toContain("returnTo=");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

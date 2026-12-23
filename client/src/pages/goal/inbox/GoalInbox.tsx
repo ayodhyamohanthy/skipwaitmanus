@@ -9,15 +9,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LockKeyhole } from "lucide-react";
 import { useAuth, useUser } from "@/_core/auth";
-import {
-  GoalButton,
-  GoalFilterChip,
-  GoalListSection,
-  GoalNextStep,
-  GoalSearchInput,
-  GoalSkeletonRows,
-  useOnlineStatus,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
+import { GoalListSection } from "@/components/goal/GoalListRow";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalSearchInput } from "@/components/goal/GoalSearchInput";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import {
   buildInboxThreads,
   fetchAskingRows,
@@ -30,7 +28,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -148,7 +146,7 @@ export default function GoalInbox() {
           {/* D-716: a referrer reading the Inbox gets the work-email-only sign-in, never only the seeker default. */}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <p className="text-g-meta leading-relaxed text-g-ink-3">
-              Give referrals? You can <a href={referrerSignInHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
+              Give referrals? You can <a href={referDoorHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
             </p>
             {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
             <ReferrerPasskeySignInLink returnTo="/inbox" primary={false} />

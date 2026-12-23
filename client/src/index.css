@@ -87,8 +87,17 @@ input, textarea { caret-color: var(--g-ink); }
 .company-signal .company-signal-empty{font-size:12px}
 @media(max-width:640px){.company-signal dl{grid-template-columns:1fr}}
 .share-win-actions{display:grid;gap:8px}
-[data-skipwait-screen="my-requests"] h1{font-size:44px;line-height:1.12;font-weight:600;margin:12px 0;}
-@media(max-width:768px){[data-skipwait-screen="my-requests"] h1{font-size:32px;margin:9px 0 10px;}}
+[data-skipwait-screen="my-requests"] h1,
+[data-skipwait-snapshot="requests"] h1{font-size:44px;line-height:1.12;font-weight:600;margin:12px 0;}
+/* BUG-4356: at 390 the static h1 is the page's LCP; 36px keeps its painted area above the data-gated Skippy paragraph.
+   The 36px two-line heading is 9px taller than the old 32px one, so the phone margins shrink by 9px (4px + 6px) to keep
+   the content below at the same height: the /requests "Share this request" button stays clear of the sticky bottom bar.
+   Round 2: the prerendered /requests snapshot paints before React mounts, but its heading had no rule and kept the
+   browser default (32px), so the later 36px screen heading was a larger element and recorded a new LCP (4256 ms at
+   390). The snapshot heading carries the same size and margins, so its early paint is the LCP and the later React
+   heading is the same box. */
+@media(max-width:768px){[data-skipwait-screen="my-requests"] h1,
+[data-skipwait-snapshot="requests"] h1{font-size:36px;margin:4px 0 6px;}}
 
 /* LANDING-global-trust: the owner-approved concept (Dec 7 2026), verbatim values, scoped to .sw-landing.
    Breakpoints 901-1150 / 900 / 600 / 359 are the concept's; do not swap in Tailwind breakpoints. */

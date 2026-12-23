@@ -16,6 +16,7 @@ import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
@@ -31,6 +32,12 @@ const FAQ_PT_BR: LandingContent["faq"] = [
     { question: "Quanto custa?", answer: `3 indicações grátis por mês; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${FIRST_PACK_INR} na Índia, ${FIRST_PACK_USD} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}` },
     { question: "Uma indicação garante entrevista?", answer: "Não. Os funcionários escolhem se ajudam, e uma indicação nunca garante entrevista, oferta ou emprego. Você pode retirar uma solicitação não reclamada a qualquer momento." },
 ];
+
+// 23 Dec 2026 (LANDING-hero-referrer-presence amendment): the English hero now carries the Ashby
+// conversion claim with its attribution in h1Sr. These translations keep their existing hero rather
+// than ship a translated 40%/3% number without a translated attribution and sample, which would be a
+// number without its source. When the copy is translated with the attribution intact, the claim moves
+// here too.
 
 export const LANDING_PT_BR: LandingContent = {
   title: "Consiga uma indicação de um funcionário verificado",
@@ -57,7 +64,7 @@ export const LANDING_PT_BR: LandingContent = {
     { href: "/explore", label: "Explorar empresas", summary: "Comece por uma empresa. Ajudamos você a fazer uma solicitação bem pensada." },
     { href: "/jobs", label: "Explorar vagas", summary: "Vagas publicadas que merecem uma indicação." },
     { href: "/wall", label: "Vagas internas", summary: "Sinais de contratação compartilhados em particular por funcionários verificados." },
-    { href: "/referrer", label: "Para funcionários", summary: "Verifique seu e-mail de trabalho para avaliar solicitações privadas na sua empresa." },
+    { href: REFER_DOOR_ROUTE, label: "Para funcionários", summary: "Verifique seu e-mail de trabalho para avaliar solicitações privadas na sua empresa." },
     ...(CREDIT_PACKS_ON_SALE
       ? [{ href: "/premium", label: "Comprar créditos", summary: "Créditos de indicação extras são vendidos em pacotes únicos que nunca expiram." }]
       : [{ href: "/premium", label: "Pacotes de créditos", summary: "Os pacotes de créditos estão pausados enquanto atualizamos nossos planos." }]),
@@ -119,7 +126,7 @@ export const LANDING_PT_BR: LandingContent = {
   footerBlurb: "Um caminho mais humano. Funcionários verificados, solicitações privadas, a decisão deles. skipwait.me está em beta.",
   footerCols: [
     { title: "Produto", links: [["/explore", "Explorar empresas"], ["/jobs", "Explorar vagas"], ["/pricing", "Preços"], ["/plans", "Planos"]] },
-    { title: "Pessoas", links: [["/referrer", "Junte-se para indicar"], ["/help", "Ajuda"], ["/contact", "Contato"]] },
+    { title: "Pessoas", links: [[REFER_DOOR_ROUTE, "Junte-se para indicar"], ["/help", "Ajuda"], ["/contact", "Contato"]] },
     { title: "Guias", links: [["/what-is-skipwait", "O que é o skipwait.me"], ["/how-to-apply-for-jobs", "Como se candidatar a vagas"], ["/job-applying-platforms", "Plataformas de candidatura"], ["/skipwait-vs-job-boards", "Indicação versus sites de emprego"], ["/job-referral-platforms", "Plataformas de indicações"]] },
     { title: "Legal", links: [["/terms", "Termos"], ["/privacy", "Privacidade"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelamento"]] },
   ],

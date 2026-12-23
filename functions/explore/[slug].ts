@@ -75,6 +75,16 @@ export const onRequest: PagesFunction<Env> = async context => {
         headers: { location: new URL(`/explore/${aliasRead.data.slug}`, context.request.url).toString(), "cache-control": "public, max-age=300" },
       });
     }
+    // DEPLOY-window-stale-page (owner, 22 Dec 2026): a container swap makes the company read answer 5xx for a
+    // minute or two, and 45 of 316 company pages answered the failure page during a deploy that landed at 17:11.
+    // A 5xx means "we could not read it just now", not "this company is gone", so the last rendered copy is
+    // served instead - marked stale, and carrying the page's own "Jobs checked <date>" line. A 404 never serves a
+    // stale copy: a company that has genuinely gone should say so.
+    const unreadableNow = !companyRead.ok && (companyRead.status === undefined || companyRead.status >= 500);
+    if (unreadableNow) {
+      const stale = await readStaleCopy(context, slug);
+      if (stale) return stale;
+    }
     console.error(`[company-page] fell back for ${slug}: shell=${shellResponse?.status ?? "error"} company=${companyRead.ok ? 200 : companyRead.status ?? "error"}`);
     return context.next();
   }
@@ -96,8 +106,51 @@ export const onRequest: PagesFunction<Env> = async context => {
     console.error(`[company-page] fell back for ${slug}: app shell is not the expected template`);
     return context.next();
   }
-  return new Response(html, {
+  const response = new Response(html, {
     status: 200,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-skipwait-snapshot": "company" },
   });
+  await keepStaleCopy(context, slug, html);
+  return response;
 };
+
+/** The cache key a slug's last-known-good page lives under: internal, never a public URL. */
+const STALE_PREFIX = "https://skipwait.invalid/company-page-stale/";
+const staleKeyFor = (slug: string) => new Request(`${STALE_PREFIX}${encodeURIComponent(slug)}`, { method: "GET" });
+/** A day, so a swap an hour after the last visit still has something real to serve. */
+const STALE_TTL_SECONDS = 86_400;
+
+type StaleEnv = { waitUntil?: (promise: Promise<unknown>) => void };
+
+/** Keeps the rendered page as the last-known-good copy. Best effort: a cache that refuses never breaks the page. */
+async function keepStaleCopy(context: PagesFunction<Env> & StaleEnv, slug: string, html: string): Promise<void> {
+  try {
+    if (typeof caches === "undefined") return;
+    const put = caches.default.put(staleKeyFor(slug), new Response(html, {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": `public, max-age=${STALE_TTL_SECONDS}` },
+    }));
+    if (context.waitUntil) context.waitUntil(put); else await put;
+  } catch { /* a page that rendered is not made worse by a cache that refused */ }
+}
+
+/**
+ * The last rendered copy for a slug, marked stale, or null when there is none.
+ *
+ * The page already says when its jobs were last checked, so a stale page tells the reader what it is. It is served
+ * `no-store` so the edge does not turn one swap into a long-lived stale page.
+ */
+async function readStaleCopy(context: PagesFunction<Env>, slug: string): Promise<Response | null> {
+  try {
+    if (typeof caches === "undefined") return null;
+    const hit = await caches.default.match(staleKeyFor(slug));
+    if (!hit) return null;
+    return new Response(await hit.text(), {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-skipwait-stale": "1",
+      },
+    });
+  } catch { return null; }
+}

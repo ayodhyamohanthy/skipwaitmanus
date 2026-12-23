@@ -9,8 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuerySchema, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { sql } from "drizzle-orm";
-import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { sql, type SQL } from "drizzle-orm";
+import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobRows, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import type { JobLinkCatalogJobRow } from "./jobLinkCatalogLookup";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -1199,12 +1199,12 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote is the place Remo
     expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: "data analyst" });
   });
 
-  it("keeps an explicit location the seeker chose (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the typed remote work phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? catalog.filter(row => row.locations.includes("Remote")) : catalog);
     const result = await runUniversalSearch("remote data analyst", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("remote data analyst", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
-    expect(result.jobs).toEqual([]);
+    expect(reads).toHaveBeenCalledWith("data analyst", SEARCH_JOB_LIMIT * 5, "remote");
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: "data analyst" });
+    expect(result.jobs[0]?.id).toBe(401);
   });
 
   it("keeps a company named Remote whole for remote alone", async () => {
@@ -1256,12 +1256,14 @@ describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases answer the R
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps an explicit location or work mode the seeker chose", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the remote jobs phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote") =>
+      workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog);
     const result = await runUniversalSearch("remote jobs", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("remote jobs", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result.jobs).toEqual([]);
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, undefined, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual([501, 503]);
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched" });
+    expect(result.locationResult).not.toHaveProperty("query");
   });
 
   it("keeps plain title queries and remote alone unchanged", async () => {
@@ -1311,12 +1313,13 @@ describe("SEARCH-work-from-home-query (D-796): work-from-home phrases answer the
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps an explicit location or work mode the seeker chose", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the work-from-home phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote") =>
+      workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog);
     const result = await runUniversalSearch("work from home", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("work from home", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result.jobs).toEqual([]);
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, undefined, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual([601, 603]);
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched" });
   });
 
   it("keeps plain title queries and remote alone unchanged", async () => {
@@ -1381,12 +1384,14 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps an explicit location the seeker chose", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the work-mode phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === "hybrid" || workMode === "onsite" ? catalog.filter(row => row.workMode === workMode) : catalog);
     const result = await runUniversalSearch("hybrid engineer", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("hybrid engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result.splitWorkMode).toBeUndefined();
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, undefined, [], "hybrid");
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitWorkMode).toBe("hybrid");
+    expect(result).not.toHaveProperty("locationResult");
   });
 
   it("lets the phrase win over the connection default (locDefault=1)", async () => {
@@ -1438,7 +1443,26 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps a non-place word, a bare phrase and an explicit mode or place as they were", async () => {
+  it.each([
+    ["bengaluru hybrid engineer", "engineer", "hybrid", [701]],
+    ["bengaluru onsite engineer", "engineer", "onsite", [704]],
+  ] as const)("%j reads the leading place and searches %j in the %s work mode", async (query, role, mode, ids) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === mode && location === "bengaluru" && q === role
+        ? catalog.filter(row => row.workMode === mode && row.locations.includes("Bengaluru"))
+        : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(role, SEARCH_JOB_LIMIT * 5, "bengaluru", [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(result.splitQuery).toBe(role);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: role });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps a non-place word and a bare phrase, and lets a typed place win over a saved location (D-1057)", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode) =>
       workMode === "hybrid" ? catalog.filter(row => row.workMode === "hybrid") : catalog);
     const gaming = await runUniversalSearch("gaming hybrid jobs", searchDeps({ searchJobs: reads }), undefined, undefined, true);
@@ -1450,8 +1474,11 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(trailing.splitWorkMode).toBe("hybrid");
     expect(trailing).toHaveProperty("locationResult", { location: "bengaluru", state: "matched" });
     const chosen = await runUniversalSearch("bengaluru hybrid jobs", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(chosen.splitWorkMode).toBeUndefined();
-    expect(chosen.splitLocation).toBeUndefined();
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "bengaluru", [], "hybrid");
+    expect(chosen.splitWorkMode).toBe("hybrid");
+    expect(chosen.splitLocation).toBe("bengaluru");
+    expect(chosen).not.toHaveProperty("splitQuery");
+    expect(chosen).toHaveProperty("locationResult", { location: "bengaluru", state: "matched" });
   });
 });
 
@@ -2079,12 +2106,13 @@ describe("SEARCH-jobs-word-place-query (D-845): a leading jobs word before a rem
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps the typed words when an explicit location was chosen (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the leading jobs remote phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string) => matchingRemote(q, location));
     const result = await runUniversalSearch("jobs remote software engineer", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("remote software engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result).not.toHaveProperty("locationResult", { location: "remote" });
-    expect(result.jobs).toEqual([]);
+    expect(reads).toHaveBeenCalledWith("software engineer", SEARCH_JOB_LIMIT * 5, "remote");
+    expect(result.splitQuery).toBe("software engineer");
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: "software engineer" });
+    expect(result.jobs[0]?.id).toBe(601);
   });
 });
 
@@ -2385,14 +2413,16 @@ describe("SEARCH-remote-in-place-query (D-813): a leading remote plus a place is
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps an explicit location the seeker chose (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the typed remote-in-place phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
     const result = await runUniversalSearch("remote in india", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("remote in india", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result.splitWorkMode).toBeUndefined();
-    expect(result.splitLocation).toBeUndefined();
-    expect(result.jobs).toEqual([]);
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "india", [], "remote");
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("india");
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.jobs.map(hit => hit.id)).toEqual([901, 903]);
+    expect(result).toHaveProperty("locationResult", { location: "india", state: "matched" });
   });
 
   it("lets the typed place win over the connection's country default (D-514)", async () => {
@@ -2533,13 +2563,15 @@ describe("SEARCH-work-from-home-in-place-query (D-861): a work-from-home phrase 
     expect(result).toHaveProperty("locationResult", { location: "india", state: "matched" });
   });
 
-  it("keeps an explicit location the seeker chose (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the typed work-from-home-in-place phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
     const result = await runUniversalSearch("work from home jobs in india", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("work from home in india", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result.splitWorkMode).toBeUndefined();
-    expect(result.splitLocation).toBeUndefined();
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "india", [], "remote");
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("india");
+    expect(result.jobs.map(hit => hit.id)).toEqual([911, 913]);
+    expect(result).toHaveProperty("locationResult", { location: "india", state: "matched" });
   });
 
   it("keeps work from home in sales, work from home engineer and engineer in india unchanged", async () => {
@@ -2608,11 +2640,11 @@ describe("D-441 location ranking", () => {
     expect(result.query).toBe("engineer bengaluru");
   });
 
-  it("a company named with a place still finds the company, and the location box wins over the phrase", async () => {
+  it("a company named with a place still finds the company, and a typed place wins over a saved one (D-1057)", async () => {
     expect((await runUniversalSearch("Google Bengaluru", deps())).companies.map(hit => hit.slug)).toEqual(["google"]);
     const reads = vi.fn(searchJobs);
     await runUniversalSearch("engineer london", deps({ searchJobs: reads }), undefined, "Bengaluru");
-    expect(reads).toHaveBeenCalledWith("engineer london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
   });
 
   it("the route passes loc through and refuses an over-long one", async () => {
@@ -2666,15 +2698,15 @@ describe("D-463 location result contract", () => {
     expect(reads).toHaveBeenCalledTimes(2);
   });
 
-  it("lets an explicit location override the inline city without changing the existing search text", async () => {
+  it("lets the inline city win over a saved location (D-1057)", async () => {
     const reads = vi.fn(async () => [
       { ...elsewhere, title: "Product Manager London" },
       { ...local, title: "Product Manager London" },
     ]);
     const result = await runUniversalSearch("product manager london", deps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
-    expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
-    expect(reads).toHaveBeenCalledWith("product manager london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "london", state: "matched", query: "product manager" });
+    expect(result.jobs.map(hit => hit.id)).toEqual([elsewhere.id, local.id]);
+    expect(reads).toHaveBeenCalledWith("product manager", SEARCH_JOB_LIMIT * 5, "london");
   });
 
   it("keeps a whole company name ending in a place and only uses a separately supplied location", async () => {
@@ -2864,15 +2896,15 @@ describe("D-514 country default keeps the D-441 inline-city search (BUG-2671)", 
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps the connection's country first when no place is typed, and an explicit place still wins", async () => {
+  it("keeps the connection's country first when no place is typed, and a typed place wins over a saved one (D-1057)", async () => {
     const country = reads();
     const kept = await runUniversalSearch("engineer", deps({ searchJobs: country }), undefined, "India", true, false, true);
     expect(kept).toHaveProperty("locationResult", { location: "India", state: "matched" });
     expect(country).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "India");
-    const explicit = vi.fn(async () => [{ ...local, title: "Engineer London" }]);
+    const explicit = vi.fn(async () => [{ ...local, title: "Engineer London", locations: ["London, UK"] }]);
     const chosen = await runUniversalSearch("engineer london", deps({ searchJobs: explicit }), undefined, "Bengaluru", true);
-    expect(chosen).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
-    expect(explicit).toHaveBeenCalledWith("engineer london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(chosen).toHaveProperty("locationResult", { location: "london", state: "matched", query: "engineer" });
+    expect(explicit).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
   });
 
   it("the route passes locDefault only when a loc says where, and refuses other values", async () => {
@@ -3107,6 +3139,75 @@ describe("GET /api/search", () => {
     expect((await request(app).get(`/api/search?q=${"a".repeat(SEARCH_QUERY_MAX + 1)}`)).status).toBe(400);
   });
 
+  describe("D-1142 posting link boundaries", () => {
+    function posting(length: number) {
+      const prefix = "https://boards.greenhouse.io/acme/jobs/123?source=";
+      const suffix = "&ref=design%2Fux+team";
+      return prefix.padEnd(length - suffix.length, "x") + suffix;
+    }
+
+    it.each([200, 201, 300, 2048])("preserves a %i-character HTTPS posting through preview and the strict response", async length => {
+      const link = posting(length);
+      const resolve = vi.fn(async (url: string) => preview({ canonicalUrl: url }));
+      const app = appWith({ search: q => runUniversalSearch(q, deps({ preview: resolve })) });
+      const response = await request(app).get("/api/search").query({ q: `  ${link}  ` });
+      expect(response.status).toBe(200);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(link);
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme" }],
+        jobLink: { url: link, companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer" },
+      });
+    });
+
+    it("echoes a 2048-character tracked Greenhouse link but returns the board job's catalog apply URL without a posting read", async () => {
+      const link = posting(2048);
+      expect(link).toHaveLength(2048);
+      const row = job({ id: 7, title: "Design Engineer", applyUrl: "https://acme.com/careers/design-engineer?gh_jid=123" });
+      const findCatalogJobByBoard = vi.fn(async () => row);
+      const readJobPosting = vi.fn(async () => undefined);
+      const source = deps({ findCatalogJobByUrl: async () => undefined, findCatalogJobByBoard, readJobPosting });
+      const app = appWith({ search: q => runUniversalSearch(q, source) });
+      const response = await request(app).get("/api/search").query({ q: link });
+      expect(response.status).toBe(200);
+      expect(findCatalogJobByBoard).toHaveBeenCalledExactlyOnceWith({ provider: "greenhouse", boardToken: "acme", externalId: "123" });
+      expect(readJobPosting).not.toHaveBeenCalled();
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme", name: "Acme" }], jobLink: null,
+        jobs: [{ id: row.id, companySlug: "acme", companyName: "Acme", title: row.title, applyUrl: row.applyUrl }],
+      });
+    });
+
+    it("still accepts 200 characters of ordinary text", async () => {
+      const q = "a".repeat(200);
+      const response = await request(appWith()).get("/api/search").query({ q });
+      expect(response.status).toBe(200);
+      expect(searchResponseSchema.parse(response.body).query).toBe(q);
+    });
+
+    it.each([
+      ["2,049-character posting", posting(2049)],
+      ["201-character text", "a".repeat(201)],
+      ["HTTP", "http://acme.com/jobs/123?x="],
+      ["bare host", "acme.com/jobs/123?x="],
+      ["root path", "https://acme.com/?x="],
+      ["slash-only path", "https://acme.com///?x="],
+      ["missing host", "https:///acme.com/jobs/123?x="],
+      ["invalid port", "https://acme.com:bad/jobs/123?x="],
+      ["credentials", "https://user:pass@acme.com/jobs/123?x="],
+      ["space", "https://acme.com/jobs/one two?x="],
+      ["control character", "https://acme.com/jobs/1\u00002?x="],
+    ])("rejects long %s before dispatch and in the strict response", async (_reason, input) => {
+      const q = input.padEnd(201, "x");
+      const search = vi.fn((query: string) => runUniversalSearch(query, deps()));
+      const response = await request(appWith({ search })).get("/api/search").query({ q });
+      expect(response.status).toBe(400);
+      expect(search).not.toHaveBeenCalled();
+      expect(searchResponseSchema.safeParse({
+        kind: "job-link", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok",
+      }).success).toBe(false);
+    });
+  });
+
   it("rate limits one client and says when to retry", async () => {
     const app = appWith();
     let last = 0;
@@ -3259,6 +3360,63 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
   });
 });
 
+describe("role-word typos in the universal search (SEARCH-role-typos)", () => {
+  const softwareJob = job({ id: 61, title: "Software Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+
+  it("answers a clear role-word typo as the corrected words and returns correctedQuery", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "software engineer" ? [softwareJob] : []);
+    const result = await runUniversalSearch("sofware engineer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("software engineer");
+    expect(result.query).toBe("sofware engineer");
+    expect(result.kind).toBe("job-title");
+    expect(result.jobs.map(hit => hit.id)).toEqual([61]);
+    expect(searchJobs.mock.calls.at(-1)?.[0]).toBe("software engineer");
+  });
+
+  it("corrects a bare role-word typo and keeps exact=1 literal", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "engineer" ? [softwareJob] : []);
+    const result = await runUniversalSearch("enginer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("engineer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([61]);
+    const exact = await runUniversalSearch("enginer", deps({ searchJobs }), undefined, undefined, false, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(exact.jobs).toEqual([]);
+  });
+
+  it("corrects a role typo beside a company typo and keeps the existing company correction", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "Stripe engineer" ? [softwareJob] : []);
+    const result = await runUniversalSearch("stirpe enginer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe engineer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([61]);
+    expect(searchJobs.mock.calls.at(-1)?.[0]).toBe("Stripe engineer");
+    const existing = await runUniversalSearch("stirpe engineer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(existing.correctedQuery).toBe("Stripe engineer");
+  });
+
+  it("leaves a non-typo query, a company name and a query that finds jobs unchanged", async () => {
+    const plain = await runUniversalSearch("software engineer", deps({ searchJobs: async () => [softwareJob] }), undefined, undefined, false, true);
+    expect(plain.correctedQuery).toBeUndefined();
+    const named = await runUniversalSearch("stripe", deps(), undefined, undefined, false, true);
+    expect(named.correctedQuery).toBeUndefined();
+    const noJobs = await runUniversalSearch("sofware engineer", deps({ searchJobs: async () => [] }), undefined, undefined, false, true);
+    expect(noJobs.correctedQuery).toBe("software engineer");
+    expect(noJobs.suggestions).toBeUndefined();
+  });
+
+  it("is asked for with typos=1 and switched off again with exact=1 on GET /api/search", async () => {
+    const app = express();
+    const search = vi.fn(async (q: string, key?: string, location?: string, details?: boolean, typos?: boolean) => runUniversalSearch(q, deps({ searchJobs: async (text: string) => text === "software engineer" ? [softwareJob] : [] }), key, location, details, typos));
+    registerSearchRoutes(app, { search });
+    const corrected = await request(app).get("/api/search").query({ q: "sofware engineer", typos: "1" });
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.correctedQuery).toBe("software engineer");
+    expect(corrected.body.jobs).toHaveLength(1);
+    const exact = await request(app).get("/api/search").query({ q: "sofware engineer", typos: "1", exact: "1" });
+    expect(exact.body.correctedQuery).toBeUndefined();
+    expect(exact.body.jobs).toEqual([]);
+  });
+});
+
 describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
   const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
   const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
@@ -3381,6 +3539,117 @@ describe("SEARCH-job-link-location: a pasted job link carries the location verdi
     } finally {
       resolver.mockRestore();
     }
+  });
+});
+
+describe("SEARCH-description-words (D-597): a description can find the open jobs its words match", () => {
+  const catalog = [
+    job({ id: 1, title: "Payments Infrastructure" }),
+    job({ id: 2, title: "Payments Analyst" }),
+    job({ id: 3, title: "Infrastructure Engineer" }),
+    job({ id: 4, title: "Product Designer" }),
+    job({ id: 5, title: "Senior Product Designer" }),
+    job({ id: 6, title: "AI Engineer" }),
+    job({ id: 7, title: "Staff AI Engineer" }),
+    job({ id: 8, title: "Cloud Security Engineer" }),
+    job({ id: 9, title: "Accountant", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+    job({ id: 10, title: "Build Payments Infrastructure", closedAt: "2026-12-01T00:00:00.000Z" }),
+    job({ id: 11, title: "Senior Payments Infrastructure Engineer" }),
+  ];
+
+  function fromCatalog(rows = catalog) {
+    const ranked = (q: string, own?: readonly number[]) => searchCatalogJobs(rows, q, rows.length, new Set(own));
+    const searchJobs = vi.fn(async (q: string, limit: number, location?: string, own?: readonly number[]) =>
+      ranked(q, own).filter(row => !location || row.locations.includes(location)).slice(0, limit));
+    const searchJobsPage = vi.fn(async (q: string, limit: number, offset: number, location?: string, own?: readonly number[]) => {
+      const hits = ranked(q, own);
+      const local = (row: CatalogJobRow) => location !== undefined && row.locations.includes(location);
+      const nearby = hits.filter(local);
+      const ordered = [...nearby, ...hits.filter(row => !local(row))];
+      return { jobs: ordered.slice(offset, offset + limit), total: hits.length, ...(location ? { localTotal: nearby.length } : {}) };
+    });
+    const discover = vi.fn<UniversalSearchDeps["discover"]>(async () => ({ companies: [], degraded: false }));
+    return { ...deps(), searchJobs, searchJobsPage, discover };
+  }
+
+  function api(source: UniversalSearchDeps) {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, ...args) => runUniversalSearch(q, source, ...args) });
+    return request(app).get("/api/search");
+  }
+
+  it.each([
+    ["build payments infrastructure", "Payments Infrastructure", [1, 2, 3, 11]],
+    ["build payments", "Payments", [1, 2, 11]],
+    ["improve cloud security", "Cloud Security", [8]],
+  ] as const)("%j leads with the strongest match without discovering a different phrase", async (query, strongest, eligible) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result).toMatchObject({ query, kind: "job-title", catalogState: "ok", companies: [], discovered: [], jobLink: null });
+    expect(result.jobs).not.toEqual([]);
+    expect(result.jobs[0]?.title).toContain(strongest);
+    for (const hit of result.jobs) expect(eligible).toContain(hit.id);
+    expect(source.discover.mock.calls.length).toBeLessThanOrEqual(1);
+    for (const [text] of source.discover.mock.calls) expect(text).toBe(query);
+    expect(source.searchJobs.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobs.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT * 5);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["payments infrastructure", [1, 11]],
+    ["payments", [2, 1, 11]],
+    ["infrastructure", [3, 11, 1]],
+    ["product design", [4, 5]],
+    ["ai engineer", [6, 7]],
+    ["satellites", []],
+  ] as const)("%j keeps the original order and needs no extra read", async (query, ids) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["build satellites", "improve cloud security at Stripe"])("keeps %j empty rather than dropping a required employer or inventing a match", async query => {
+    expect(await runUniversalSearch(query, fromCatalog())).toMatchObject({ query, jobs: [], catalogState: "ok" });
+  });
+
+  it("keeps exact=1 literal on the public route", async () => {
+    const source = fromCatalog();
+    const query = "build payments";
+    const response = await api(source).query({ q: query, exact: "1" }).expect(200);
+    expect(searchResponseSchema.parse(response.body)).toMatchObject({ query, jobs: [], catalogState: "ok" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not treat a catalog outage as a zero-match search", async () => {
+    const source = fromCatalog();
+    source.searchJobs.mockRejectedValue(new Error("catalog unavailable"));
+    expect(await runUniversalSearch("build payments", source)).toMatchObject({ jobs: [], catalogState: "unavailable" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not broaden an empty page past the last strict match", async () => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch("payments infrastructure", source, undefined, undefined, false, false, false, 2);
+    expect(result).toMatchObject({ jobs: [], total: 2, nextOffset: null });
+    expect(source.searchJobsPage).toHaveBeenCalledTimes(1);
+    expect(source.searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("pages the recovered jobs in place-first order with the full counts and the original query", async () => {
+    const source = fromCatalog(Array.from({ length: 45 }, (_, index) => job({
+      id: index + 1, title: "Payments Engineer", locations: [index < 22 ? "Bengaluru" : "London"],
+    })));
+    const query = "build payments";
+    const response = await api(source).query({ q: query, loc: "Bengaluru", locationDetails: "1", offset: 20 }).expect(200);
+    const result = searchResponseSchema.parse(response.body);
+    expect(result).toMatchObject({ query, total: 45, locationTotal: 22, nextOffset: 40, locationResult: { location: "Bengaluru", state: "matched" } });
+    expect(result.jobs.map(hit => hit.id)).toEqual([2, 1, ...Array.from({ length: 18 }, (_, i) => 45 - i)]);
+    expect(source.searchJobsPage.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobsPage.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT);
+    expect(source.searchJobs).not.toHaveBeenCalled();
   });
 });
 
@@ -3518,6 +3787,54 @@ describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/sea
     const hostile = render("x'); DROP TABLE jobs;--");
     expect(hostile.sql).not.toContain("DROP TABLE");
     expect(hostile.sql).not.toContain("x');");
+  });
+
+  it("orders the plain candidate read by the same SQL rank as the offset page read", async () => {
+    const candidateOrders: SQL[][] = [];
+    const pageOrders: SQL[][] = [];
+    let orders = candidateOrders;
+    const chain = (captured: SQL[][]) => {
+      const node: Record<string, unknown> = {
+        from: () => node,
+        innerJoin: () => node,
+        where: () => node,
+        orderBy: (...expressions: SQL[]) => { captured.push(expressions); return node; },
+        limit: () => node,
+        offset: async () => [],
+        then: (resolve: (value: unknown) => void) => resolve([]),
+      };
+      return node;
+    };
+    const fakeDb = {
+      select(fields: Record<string, unknown>) {
+        if (Object.keys(fields).length === 1 && "id" in fields) {
+          return { from: () => ({ where: () => ({ limit: async () => [] }) }) };
+        }
+        if ("total" in fields) {
+          const node: Record<string, unknown> = {
+            from: () => node, innerJoin: () => node, where: () => node,
+            then: (resolve: (value: unknown) => void) => resolve([{ total: 0, updatedAt: null }]),
+          };
+          return node;
+        }
+        return chain(orders);
+      },
+    };
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(fakeDb as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      orders = candidateOrders;
+      await searchCatalogJobRows("engineer", SEARCH_JOB_LIMIT * 5);
+      orders = pageOrders;
+      await searchCatalogJobPage("engineer", SEARCH_JOB_LIMIT, 0);
+    } finally {
+      getDb.mockRestore();
+    }
+    const render = (statement: SQL) => new MySqlDialect().sqlToQuery(statement);
+    const candidateSql = candidateOrders.flat().map(render);
+    const pageSql = pageOrders.flat().map(render);
+    const pageRank = pageSql.find(entry => entry.sql.includes("CASE"));
+    expect(pageRank).toBeDefined();
+    expect(candidateSql.some(entry => entry.sql === pageRank!.sql && JSON.stringify(entry.params) === JSON.stringify(pageRank!.params))).toBe(true);
   });
 });
 
@@ -3974,13 +4291,15 @@ describe("SEARCH-leading-place-query (D-815): a leading place plus role words se
     expect(result.jobs[0]?.id).toBe(901);
   });
 
-  it("keeps an explicit location the seeker chose over a leading place", async () => {
+  it("lets the typed leading place win over a saved location, with or without location details (D-1057)", async () => {
     const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
-    await runUniversalSearch("london engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
-    expect(reads).toHaveBeenCalledWith("london engineer", SEARCH_JOB_LIMIT * 5, "India");
+    const result = await runUniversalSearch("london engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
+    expect(result).toHaveProperty("locationResult", { location: "london", state: "matched", query: "engineer" });
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
     const readsAgain = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
-    const result = await runUniversalSearch("london engineer", searchDeps({ searchJobs: readsAgain }), undefined, "India");
-    expect(result.locationResult).toBeUndefined();
+    const plain = await runUniversalSearch("london engineer", searchDeps({ searchJobs: readsAgain }), undefined, "India");
+    expect(plain.locationResult).toBeUndefined();
+    expect(readsAgain).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
   });
 
   it("lets the leading place win over the connection's country default (locDefault=1)", async () => {
@@ -4125,10 +4444,11 @@ describe("SEARCH-remote-work-query (D-830): remote work phrases answer the Remot
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("keeps an explicit location the seeker chose (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the remote work phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? catalog.filter(row => row.locations.includes("Remote")) : catalog);
     const result = await runUniversalSearch("remote work engineer", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("remote work engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "remote");
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: "engineer" });
     expect(result.splitWorkMode).toBeUndefined();
     expect(result.splitQuery).toBeUndefined();
   });
@@ -4229,12 +4549,15 @@ describe("SEARCH-remote-place-order (D-833): place-first remote queries and the 
     expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "bengaluru", [], "remote");
   });
 
-  it("keeps an explicit location the seeker chose (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the typed place-first remote phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
     const result = await runUniversalSearch("bengaluru remote engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
-    expect(reads).toHaveBeenCalledWith("bengaluru remote engineer", SEARCH_JOB_LIMIT * 5, "India");
-    expect(result.splitWorkMode).toBeUndefined();
-    expect(result.splitLocation).toBeUndefined();
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "bengaluru", [], "remote");
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result.splitQuery).toBe("engineer");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: "engineer" });
   });
 
   it("keeps remote jobs, jobs in bengaluru, engineer in bengaluru and stripe careers unchanged", async () => {
@@ -4320,12 +4643,15 @@ describe("SEARCH-role-remote-place-query (D-957): a role before remote with a pl
     expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "india", [], "remote");
   });
 
-  it("keeps an explicit location the seeker chose (D-463)", async () => {
-    const reads = vi.fn(async () => catalog);
+  it("lets the role-before-remote phrase win over a saved location (D-1057)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
     const result = await runUniversalSearch("engineer remote jobs in india", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("engineer remote in india", SEARCH_JOB_LIMIT * 5, "Bengaluru");
-    expect(result.splitWorkMode).toBeUndefined();
-    expect(result.splitLocation).toBeUndefined();
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "india", [], "remote");
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("india");
+    expect(result.splitQuery).toBe("engineer");
+    expect(result).toHaveProperty("locationResult", { location: "india", state: "matched", query: "engineer" });
   });
 
   it("keeps remote engineer jobs in india (D-813), bengaluru remote engineer jobs (D-833), engineer remote jobs (D-772), remote in india, work from home jobs in india (D-861), engineer in bengaluru (D-770) and jobs in bengaluru (D-795) unchanged", async () => {
@@ -5150,13 +5476,107 @@ describe("SEARCH-company-remote-role-query (D-971): a listed company before remo
     expect(remote.companies.map(hit => hit.slug)).toEqual(["stripe"]);
   });
 
-  it("keeps an explicit location the seeker chose and a non-listed first word as typed", async () => {
+  it("keeps a non-listed first word as typed and the D-971 Stripe reading over a saved location", async () => {
     const reads = vi.fn(async () => stripeRows(1));
     const placed = await runUniversalSearch("stripe remote software engineer", searchDeps(reads), undefined, "India");
-    expect(reads).toHaveBeenCalledWith("stripe remote software engineer", SEARCH_JOB_LIMIT * 5, "India");
+    expect(reads).toHaveBeenCalledWith("stripe software engineer", SEARCH_JOB_LIMIT * 5, "India");
+    expect(reads).not.toHaveBeenCalledWith("stripe remote software engineer", expect.anything(), expect.anything());
     expect(placed.splitWorkMode).toBeUndefined();
     const unknown = await runUniversalSearch("software remote engineer", searchDeps(reads), undefined, undefined, false, false, false, 0);
     expect(reads).toHaveBeenCalledWith("software remote engineer", 20, undefined, []);
     expect(unknown.kind).not.toBe("company-name");
+  });
+});
+
+describe("SEARCH-saved-location-phrases (D-1057): a saved location is a default, not a veto on typed words", () => {
+  type Mode = "remote" | "hybrid" | "onsite" | "place";
+  const remoteJob = job({ id: 9901, title: "Backend Engineer", locations: ["Remote"], workMode: "remote" });
+  const hybridJob = job({ id: 9902, title: "Backend Engineer", locations: ["Bengaluru"], workMode: "hybrid" });
+  const onsiteJob = job({ id: 9903, title: "Backend Engineer", locations: ["Bengaluru"], workMode: "onsite" });
+  const catalog = [remoteJob, hybridJob, onsiteJob];
+  const savedDeps = (searchJobs: UniversalSearchDeps["searchJobs"]) => deps({
+    loadDirectory: async () => snapshot([]),
+    searchJobs,
+  });
+  const modeReads = (mode: Mode) => vi.fn(async (
+    _q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode,
+  ) => workMode === mode ? catalog.filter(row => row.workMode === mode) : catalog);
+
+  it.each([
+    ["remote jobs", "remote"],
+    ["remote roles", "remote"],
+    ["work from home", "remote"],
+    ["hybrid jobs", "hybrid"],
+    ["onsite jobs", "onsite"],
+  ] as const)("%j answers the %s work mode even when a location is saved", async (query, mode) => {
+    const reads = modeReads(mode);
+    const result = await runUniversalSearch(query, savedDeps(reads), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, undefined, [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(catalog.filter(row => row.workMode === mode).map(row => row.id));
+    if (mode === "remote") {
+      expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched" });
+    } else {
+      expect(result.splitWorkMode).toBe(mode);
+      expect(result).not.toHaveProperty("locationResult");
+    }
+  });
+
+  it("splits engineer in bengaluru to Bengaluru even when a different place is saved", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("engineer in bengaluru", savedDeps(reads), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "bengaluru");
+    expect(result.splitPlaceOnly).toBeUndefined();
+    expect(result.locationResult).toMatchObject({ location: "bengaluru", query: "engineer" });
+  });
+
+  it("reads jobs in bengaluru as the place alone when a location is saved", async () => {
+    const placeReads = vi.fn(async (
+      _q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode,
+    ) => workMode === "place" ? [onsiteJob] : catalog);
+    const result = await runUniversalSearch("jobs in bengaluru", savedDeps(placeReads), undefined, "Bengaluru", true);
+    expect(placeReads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "bengaluru", [], "place");
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitWorkMode).toBeUndefined();
+  });
+
+  it("keeps the saved location first for a plain software engineer query", async () => {
+    const local = job({ id: 9904, title: "Software Engineer", locations: ["Bengaluru"] });
+    const elsewhere = job({ id: 9905, title: "Software Engineer", locations: ["London, UK"] });
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [local] : [elsewhere]);
+    const result = await runUniversalSearch("software engineer", deps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("software engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, false]);
+  });
+
+  it("keeps a whole company name ending in a place when a location is saved", async () => {
+    const named = company({ id: 6, slug: "acme-london", name: "Acme London" });
+    const reads = vi.fn(async () => []);
+    const source = deps({
+      loadDirectory: async () => ({ ...snapshot(), companies: [...snapshot().companies, named] }),
+      searchJobs: reads,
+    });
+    const result = await runUniversalSearch("Acme London", source, undefined, "Bengaluru", true);
+    expect(result.companies.map(hit => hit.slug)).toEqual([named.slug]);
+    expect(result).not.toHaveProperty("splitLocation");
+  });
+
+  it("keeps remote alone as the company Remote when a location is saved", async () => {
+    const remoteCo = company({ id: 8, slug: "remote", name: "Remote", domains: ["remote.com"] });
+    const local = deps({
+      loadDirectory: async () => ({ companies: [remoteCo, acme], presentIds: new Set<number>() }),
+      searchJobs: async () => [],
+    });
+    const result = await runUniversalSearch("remote", local, undefined, "Bengaluru", true);
+    expect(result.companies.map(hit => hit.slug)).toEqual(["remote"]);
+  });
+
+  it("keeps exact=1 searching the typed words when a location is saved", async () => {
+    const reads = vi.fn(async () => []);
+    const result = await runUniversalSearch(
+      "engineer in bengaluru", savedDeps(reads), undefined, "Bengaluru", true, false, false, undefined, true,
+    );
+    expect(reads).toHaveBeenCalledWith("engineer in bengaluru", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result).not.toHaveProperty("splitLocation");
   });
 });

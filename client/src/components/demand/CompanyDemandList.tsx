@@ -28,7 +28,7 @@ function EmployeeLine() {
   return (
     <div className="text-g-meta text-g-ink-2">
       {splitAt === -1 ? null : <>{copy.slice(0, splitAt + 1)} </>}
-      <ReferrerVerifyLink className="text-g-ink underline underline-offset-2" onClick={() => trackClarityEvent("demand_help_clicked")}>
+      <ReferrerVerifyLink className="text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center" onClick={() => trackClarityEvent("demand_help_clicked")}>
         {splitAt === -1 ? copy : copy.slice(splitAt + 2)}
       </ReferrerVerifyLink>
     </div>

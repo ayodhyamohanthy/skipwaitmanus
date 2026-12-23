@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import GoalWallLink from "./GoalWallLink";
 
 const state = vi.hoisted(() => ({
@@ -52,7 +51,7 @@ describe("GoalWallLink work-email verification destination (D-919)", () => {
     state.access = { status: "signed-out" };
     renderWallLink();
     const link = screen.getByRole("link", { name: "Sign in with your work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/referrer/wall-link"));
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%2Fwall-link");
     expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
   });
 
@@ -63,6 +62,7 @@ describe("GoalWallLink work-email verification destination (D-919)", () => {
     expect(await screen.findByRole("button", { name: "Turn on my public link" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Sign in with your work email" })).toBeNull();
+    expect(document.querySelector('a[href^="/refer"]')).toBeNull();
   });
 });
 

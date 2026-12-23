@@ -294,10 +294,10 @@ export default function GoalAdminApprovalRecord() {
           <RecordBlocks item={item} />
         </div>
         <div className="min-w-0 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1">
-          <GoalNextStep reason="Record a decision on this item. The note is optional and recorded on the item.">
+          <GoalNextStep reason={item.kind === "employer_application" ? "Record a decision on this item. The employer reads your note on their own page, so write it for them." : "Record a decision on this item. The note is optional and recorded on the item."}>
             {resolved ? <p className="mt-3"><GoalStatus status="withdrawn" label="Already resolved" /></p> : null}
-            <label htmlFor="decision-note" className="mt-3 block text-g-label text-g-ink">{requiresDecisionNote(item.kind) ? "Answer (required, emailed to the person)" : "Decision note (optional, recorded on the item)"}</label>
-            <textarea id="decision-note" value={note} onChange={event => setNote(event.target.value)} placeholder="Operational context for the audit trail" rows={2}
+            <label htmlFor="decision-note" className="mt-3 block text-g-label text-g-ink">{requiresDecisionNote(item.kind) ? "Answer (required, emailed to the person)" : item.kind === "employer_application" ? "Note the employer reads on their page (optional)" : "Decision note (optional, recorded on the item)"}</label>
+            <textarea id="decision-note" value={note} onChange={event => setNote(event.target.value)} placeholder={item.kind === "employer_application" ? "What the employer will read if this application is turned down" : "Operational context for the audit trail"} rows={2}
               className="mt-2 block w-full resize-none rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
             {decisionError ? (
               <div role="alert" className="mt-3 border-l-2 border-g-crimson pl-3">

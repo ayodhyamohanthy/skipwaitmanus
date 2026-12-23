@@ -126,20 +126,8 @@ export async function addPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
 }
 
 /** True when this browser can make a passkey with the device's own lock (face, fingerprint or screen lock). */
-export function usePlatformPasskeySupport(enabled: boolean): boolean | null {
-  const [supported, setSupported] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!enabled) { setSupported(null); return; }
-    const check = typeof window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable === "function" ? window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.bind(window.PublicKeyCredential) : null;
-    if (!browserSupportsWebAuthn() || !check) { setSupported(false); return; }
-    let live = true;
-    const settle = (value: boolean) => { if (live) { live = false; setSupported(value); } };
-    const timer = setTimeout(() => settle(false), 2_000);
-    Promise.resolve().then(check).then(settle).catch(() => settle(false)).finally(() => clearTimeout(timer));
-    return () => { live = false; clearTimeout(timer); };
-  }, [enabled]);
-  return supported;
-}
+import { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
+export { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
 
 const OFFER_SEEN_KEY = "skipwait_passkey_offer_seen";
 function readFlag(key: string): boolean { try { return Boolean(localStorage.getItem(key)); } catch { return true; } }

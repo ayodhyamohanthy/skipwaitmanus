@@ -11,7 +11,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useAuth } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { wallReferrerLinkManageSchema, type WallReferrerLinkManage } from "@shared/wallReferrerLink";
 
 const LOAD_ERROR = "We could not load your public link. Check your connection and try again.";
@@ -84,7 +84,7 @@ export default function GoalWallLink() {
   if (!isLoaded) {
     body = <p role="status" className="text-g-body text-g-ink-2">Checking sign-in — one moment.</p>;
   } else if (!isSignedIn) {
-    body = <GoalNextStep reason="Sign in with your work email to create your public referrals link."><Link href={referrerSignInHref("/referrer/wall-link")} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Sign in with your work email</Link></GoalNextStep>;
+    body = <GoalNextStep reason="Sign in with your work email to create your public referrals link."><Link href={referDoorHref("/referrer/wall-link")} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Sign in with your work email</Link></GoalNextStep>;
   } else if (access.status === "checking") {
     body = <div role="status" aria-label="Checking your work-email verification"><GoalSkeletonRows density="queue" count={3} /></div>;
   } else if (access.status === "error") {

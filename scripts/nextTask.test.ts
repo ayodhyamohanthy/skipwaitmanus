@@ -11,7 +11,7 @@ import {
   IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
-import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
+import { branchFactsBatched, branchFactsPerRef, reportMergeDocsOnly, runLocalCleanup } from "./next-task.mjs";
 import { nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { scopeViolations } from "./scope-check.mjs";
 
@@ -35,13 +35,14 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 const claimBy = (who: string, id: string, hoursAgo = 1, merged = false): Branch =>
   ({ tipMs: NOW - hoursAgo * HOUR, tipSha: "a".repeat(40), merged, markers: [{ verb: "Claim", id, who }] });
-type Report = { id: string; status: string; who: string; at: number; note: string };
-type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister> };
+type Report = { id: string; status: string; who: string; at: number; note: string; mergeDocsOnly?: boolean };
+type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister>; prFacts?: [string, Record<string, unknown>][] };
 const pick = (tasks: ReturnType<typeof task>[], opts: PickOpts = {}) =>
   pickNextTask({
     tasks, mainCi: opts.ci ?? green, branches: new Map(opts.branches ?? []), openPrs: opts.prs === null ? null : new Map(opts.prs ?? []),
     prCi: new Map((opts.prCi ?? []).map(([b, state]) => [b, { state, ...(state === "green" ? { sha: "a".repeat(40) } : {}), at: new Map(opts.prCiAt ?? []).get(b) }])), reports: opts.reports ?? [],
     mergedHeads: opts.merged === null ? null : new Map((opts.merged ?? []).map(([b, shas]) => [b, new Set(shas)])),
+    prFacts: new Map(opts.prFacts ?? []),
     now: NOW, claimant: opts.claimant ?? null, register: opts.register ?? [],
   });
 type Outcome = { kind: string; id: string | null };
@@ -2430,6 +2431,150 @@ describe("D-1042: a registration landing is not the row's landing", () => {
   });
 });
 
+describe("D-1125: a docs-only merge landing is not the row's landing", () => {
+  const report = (id: string, status: string, note: string, mergeDocsOnly?: boolean): Report => ({
+    id, status, who: "Claude Code · r1", at: NOW - HOUR, note, ...(mergeDocsOnly === undefined ? {} : { mergeDocsOnly }),
+  });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+  // The GROUP-provider replay: PR #4705 merged as 07441e860 changed docs/plans/GROUP-plan-split.md alone.
+  const docsOnlyNote = "PR #4705 merged as 07441e860: verification re-sync recorded in docs/plans/GROUP-plan-split.md; row stays todo";
+
+  it("hands a todo row whose newest report is a docs-only merge landing as a build, not a resync", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed", docsOnlyNote, true)] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = board([row("A")], [report("A", "landed", docsOnlyNote, true)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("shows the honest done-row gap when a done row's newest report is a docs-only merge landing", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed", docsOnlyNote, true)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+  });
+
+  it("still hands the landed-report resync for a code merge landing", () => {
+    const codeNote = "PR #5123 merged as 01256b3ac: fixed the job link and tests green";
+    expect(pick([row("A")], { reports: [report("A", "landed", codeNote, false)] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(board([row("A")], [report("A", "landed", codeNote, false)])[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("treats an unreadable merge diff as a landing (fail-open)", () => {
+    const note = "PR #4705 merged as 07441e860: verification re-sync";
+    expect(pick([row("A")], { reports: [report("A", "landed", note)] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(board([row("A")], [report("A", "landed", note)])[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("reads the merge sha from the report note and treats only a landed report with a docs-only merge as non-build", () => {
+    expect(core.reportMergeSha(docsOnlyNote)).toBe("07441e860");
+    expect(core.reportMergeSha("PR #5124 merged bfd6d78da, row done")).toBe("bfd6d78da");
+    expect(core.reportMergeSha("PR #5113 merged (5afa0151a, 23 Dec 21:31Z)")).toBe("5afa0151a");
+    expect(core.reportMergeSha("PR #5100 (merge `7acbfee44`, head `70ca43e6d`)")).toBe("7acbfee44");
+    expect(core.reportMergeSha("PR #4420 merged: fixed the row")).toBeNull();
+    expect(core.reportMergeSha("")).toBeNull();
+    expect(core.reportMergeSha(null)).toBeNull();
+    expect(core.isDocsOnlyLanding({ status: "landed", mergeDocsOnly: true })).toBe(true);
+    expect(core.isDocsOnlyLanding({ status: "landed", mergeDocsOnly: false })).toBe(false);
+    expect(core.isDocsOnlyLanding({ status: "landed" })).toBe(false);
+    expect(core.isDocsOnlyLanding({ status: "green", mergeDocsOnly: true })).toBe(false);
+    expect(core.isDocsOnlyLanding(null)).toBe(false);
+  });
+
+  it("decides docs-only from one git diff on the named merge and fails open when it cannot be read", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "next-task-merge-docs-"));
+    const run = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    try {
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      mkdirSync(path.join(dir, "docs/plans"), { recursive: true });
+      mkdirSync(path.join(dir, "server"), { recursive: true });
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\n");
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 1;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["switch", "-c", "docs-only"]);
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\nchanged\n");
+      run(["add", "."]);
+      run(["commit", "-m", "docs only"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "docs-only", "-m", "merge docs only"]);
+      const docsMerge = run(["rev-parse", "HEAD"]);
+      run(["switch", "-c", "code-change"]);
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 2;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "code change"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "code-change", "-m", "merge code change"]);
+      const codeMerge = run(["rev-parse", "HEAD"]);
+      const read = (cmd: string, ...args: string[]) => {
+        try { return execFileSync("git", [cmd, ...args], { cwd: dir, encoding: "utf8" }); }
+        catch { return null; }
+      };
+      expect(reportMergeDocsOnly(`PR #1 merged as ${docsMerge.slice(0, 9)}: docs-only re-sync`, read)).toBe(true);
+      expect(reportMergeDocsOnly(`PR #2 merged as ${codeMerge.slice(0, 9)}: code fix`, read)).toBe(false);
+      expect(reportMergeDocsOnly("PR #3 merged as deadbeef: unreadable", read)).toBeUndefined();
+      expect(reportMergeDocsOnly("PR #4 merged: no sha", read)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request merged is verified, never rebuilt", () => {
+  const merge = "b".repeat(40);
+  const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
+  const apiPaging = () => {
+    const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
+      ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
+      ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
+    if (!found) throw new Error("SEARCH-api-paging row missing from assignments.json");
+    return { ...(found as Record<string, unknown>), status: "todo" };
+  };
+
+  it("hands SEARCH-api-paging as a verification re-sync, not a build, when its own branch PR merged", () => {
+    const row = apiPaging();
+    const picked = pick([row as ReturnType<typeof task>], { prFacts: [[String(row.branch), { ownBranchPull: mergedPull(3638) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "SEARCH-api-paging" }, mergedBranchPr: { number: 3638, mergeSha: merge } });
+    expect(picked.kind).not.toBe("build");
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("verification re-sync");
+    expect(text).toContain("#3638");
+    expect(text).toContain("live acceptance");
+  });
+
+  it("keeps a merged PR whose live acceptance is still open as a verification re-sync and never marks the row done from the PR alone", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001, mergeSha: merge } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("A merged pull request alone never marks the row done");
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    expect(text).toContain("otherwise leave the row open with the remaining leg recorded");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: mergedPull(4001) }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "verify (merged PR)", health: "progress" });
+  });
+
+  it("keeps today's state on an unreadable lookup and never invents a verification re-sync", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: { unreadable: true } }]] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: { unreadable: true } }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo" });
+  });
+
+  it("keeps bug-issue rows on their bug path and ignores a task-style own-branch fact there", () => {
+    const bug = task("BUG-9", { bugIssue: true, issueNumber: 9, row: "PICKER-bug-issues" });
+    const picked = pick([bug], { prFacts: [[bug.branch, { ownBranchPull: mergedPull(77) }]] });
+    expect(picked).not.toHaveProperty("mergedBranchPr");
+  });
+
+  it("hands the verification re-sync ahead of its dependencies without build hand-off when nothing else is free", () => {
+    const picked = pick([task("A", { dependsOn: ["LATER"] }), task("LATER", { status: "owner" })], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4002) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4002 }, ahead: ["LATER"] });
+  });
+});
+
 describe("runLocalCleanup (BRANCH-HYGIENE-2)", () => {
   it("deletes merged local branches whose upstream is gone and reports one line", () => {
     const deleted: string[] = [];
@@ -2528,7 +2673,7 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
-  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+  it("reads N linear refs in two git processes, plus one ordered read for every merge-holding range together", () => {
     const f = fixture();
     try {
       const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
@@ -2536,9 +2681,29 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
       expect(f.calls()).toBe(2);
       f.reset();
-      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
-      expect(f.calls()).toBe(4);
+      // PICKER-branch-order-batch: two merge-holding ranges with no commit in common share one `rev-list --reverse`
+      // instead of one `git log` each, so the scan costs two batched reads plus one ordered read.
+      const disjoint = branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(3);
       for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      for (const tip of [f.tips.sideMerge, f.tips.mainMergedIn]) expect(disjoint.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps its own ordered read for a range that shares a commit with another merge-holding range", () => {
+    const f = fixture();
+    try {
+      // A takeover built on the merge-holding branch reaches every commit of that branch: the combined walk could
+      // interleave them differently, so both keep their own read (2 batched + 2 ordered) and both stay exact.
+      const takeover = f.commit(f.mainTree, [f.tips.sideMerge], "Claim TASK-5: Fixture · gggg");
+      f.reset();
+      const shared = branchFactsBatched([f.tips.sideMerge, takeover], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of [f.tips.sideMerge, takeover]) expect(shared.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      // The takeover's order is the branch's own order plus its claim last, never the combined walk's interleaving.
+      const side = branchFactsPerRef(f.tips.sideMerge, f.read);
+      expect(shared.get(takeover)?.commits.map(c => c.subject))
+        .toEqual([...side.commits.map(c => c.subject), "Claim TASK-5: Fixture · gggg"]);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 

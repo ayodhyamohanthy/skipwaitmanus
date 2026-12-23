@@ -160,7 +160,7 @@ function EnabledRequestShareSheet({ requestId, companyName, getToken, onChanged 
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 pb-1">
-        <GoalButton size="sm" variant="ghost" onClick={openSheet}>Share this request</GoalButton>
+        <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={openSheet}>Share this request</GoalButton>
       </div>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>

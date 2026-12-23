@@ -14,6 +14,13 @@ import { recordSuccessfulSignIn, writePasskeyDevicePolicy } from "./passkeyOffer
 const startAuthentication = vi.fn();
 const startRegistration = vi.fn();
 let webauthnSupported = true;
+// PERF-phone-budget-2500-next: the light browserSupportsWebAuthn checks window.PublicKeyCredential, so the
+// test's support flag stubs it too (the @simplewebauthn/browser mock alone no longer reaches the check).
+function setWebauthnSupported(value: boolean) {
+  webauthnSupported = value;
+  // A real browser exposes PublicKeyCredential as a constructor function with this static method.
+  vi.stubGlobal("PublicKeyCredential", value ? Object.assign(function PublicKeyCredential() {}, { isUserVerifyingPlatformAuthenticatorAvailable: async () => true }) : undefined);
+}
 vi.mock("@simplewebauthn/browser", () => ({
   startAuthentication: (...args: unknown[]) => startAuthentication(...args),
   startRegistration: (...args: unknown[]) => startRegistration(...args),
@@ -47,10 +54,11 @@ beforeEach(() => {
     const result = await postJSON(url, init?.body ? JSON.parse(String(init.body)) : {});
     return { ok: result.ok, status: result.status ?? (result.ok ? 200 : 400), json: async () => result.data } as Response;
   }));
-  vi.stubGlobal("PublicKeyCredential", { isUserVerifyingPlatformAuthenticatorAvailable: async () => true });
+  setWebauthnSupported(webauthnSupported);
 });
 
-import { addReferrerPasskeyOnThisDevice, ReferrerPasskeyButton, ReferrerPasskeySignInLink, signInWithReferrerPasskey } from "./ReferrerPasskeySignIn";
+import { ReferrerPasskeyButton, ReferrerPasskeySignInLink } from "./ReferrerPasskeySignIn";
+import { addReferrerPasskeyOnThisDevice, signInWithReferrerPasskey } from "./referrerPasskeyCeremony";
 import { GoalReferrerCodeForm } from "./GoalReferrerCodeForm";
 import { GoalOtpSignIn } from "../referrer/GoalOtpSignIn";
 import GoalReferrerHome from "../referrer-home/GoalReferrerHome";
@@ -63,7 +71,7 @@ import MyCompanyInbox from "@/pages/MyCompanyInbox";
 import { ConversationSignInGate } from "@/pages/conversation/SeekerConversation";
 
 beforeEach(() => {
-  webauthnSupported = true;
+  setWebauthnSupported(true);
   startAuthentication.mockReset(); startRegistration.mockReset(); postJSON.mockReset();
   localStorage.clear(); sessionStorage.clear();
 });
@@ -106,7 +114,7 @@ describe("D-408 referrer passkey sign-in", () => {
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     rerender(<ReferrerPasskeyButton enabled />);
     expect(screen.getByRole("button", { name: /Use a passkey/ })).toBeTruthy();
-    webauthnSupported = false;
+    setWebauthnSupported(false);
     rerender(<ReferrerPasskeyButton enabled />);
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
   });
@@ -266,7 +274,7 @@ describe("D-792 referrer passkey-first presentation", () => {
   });
 
   it("an unsupported browser hides the button and keeps the password sign-in primary", async () => {
-    webauthnSupported = false;
+    setWebauthnSupported(false);
     stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
     seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
     render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
@@ -353,7 +361,7 @@ describe("D-817 referrer passkey surfaces", () => {
   });
 
   it("an unsupported browser hides the passkey on the code form and keeps Send my code primary", async () => {
-    webauthnSupported = false;
+    setWebauthnSupported(false);
     stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
     seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
     render(<GoalOtpSignIn referrerPasskeysEnabled />);
@@ -450,7 +458,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     expect(passkey.getAttribute("data-g-primary")).toBe("true");
     const link = screen.getByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("data-g-primary")).toBeNull();
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Femail-review%2Ftok-1");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Femail-review%2Ftok-1");
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 
@@ -479,7 +487,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBe("true");
     const action = screen.getByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBeNull();
   });
 
@@ -490,7 +498,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBeNull();
     const action = screen.getByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBe("true");
   });
 
@@ -501,7 +509,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     const action = screen.getByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBe("true");
   });
 
@@ -512,7 +520,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
-    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Finbox");
   });
 
   it("the /inbox gate shows the passkey outline without the hint and hides it when availability is off", async () => {
@@ -538,7 +546,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
       const passkey = await screen.findByRole("button", { name: "Use a passkey" });
       expect(passkey.getAttribute("data-g-primary")).toBeNull();
       expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
-      expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601");
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -554,7 +562,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
       expect(passkey.getAttribute("data-g-primary")).toBe("true");
       const link = screen.getByRole("link", { name: "Sign in with your work email" });
       expect(link.getAttribute("data-g-primary")).toBeNull();
-      expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
     } finally {
       window.history.replaceState({}, "", "/");
     }

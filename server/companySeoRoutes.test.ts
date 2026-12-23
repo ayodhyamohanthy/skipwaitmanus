@@ -4,7 +4,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_SEO_ENABLED, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
-import { COMPANY_SEO_FALLBACK_MAX_AGE_MS, COMPANY_SEO_LOOKUP_DEADLINE_MS, createCompanySeoDirectoryCache, registerCompanySeoRoutes } from "./companySeoRoutes";
+import { COMPANY_SEO_COLD_LOOKUP_GRACE_MS, COMPANY_SEO_FALLBACK_MAX_AGE_MS, COMPANY_SEO_LOOKUP_DEADLINE_MS, createCompanySeoDirectoryCache, registerCompanySeoRoutes } from "./companySeoRoutes";
 import { notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -71,14 +71,57 @@ describe("company SEO directory cache and lookup deadline", () => {
     await expect(cold.read()).rejects.toThrow("db down");
   });
 
-  it("answers 503 inside the deadline when a lookup runs long and nothing has been served yet", async () => {
+  it("answers 503 when a lookup runs long and nothing has been served yet", async () => {
     const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
     const { app } = appWith(slow as ReturnType<typeof fakeService>);
     const started = Date.now();
     const response = await request(app).get("/api/company-seo/directory/cedar-labs");
     expect(response.status).toBe(503);
-    expect(Date.now() - started).toBeLessThan(COMPANY_SEO_LOOKUP_DEADLINE_MS + 2_000);
+    // D-1104: a cold lookup now gets the deadline plus the cold grace before the 503, because there is no page to
+    // fall back on and a first lookup is the one that reads a live board. The bound moved; the answer did not.
+    expect(Date.now() - started).toBeLessThan(COMPANY_SEO_LOOKUP_DEADLINE_MS + COMPANY_SEO_COLD_LOOKUP_GRACE_MS + 2_000);
   });
+
+  // D-1104: the shape that regressed on 22 Dec 2026 (SKIPWAIT-BACKEND-3M). A container that had started minutes
+  // earlier answered 503 "Company pages are unavailable right now" for /api/company-seo/directory/biorender
+  // because its first lookup read the company's live board and ran past the 2.5s deadline with no page to fall
+  // back on; the same page answered 200 a second later. The morning's fix covered only the warm path, so this
+  // test covers the cold one: a first lookup that finishes inside the grace answers the page, not a 503.
+  it("serves a cold first lookup that runs past the deadline but finishes inside the cold grace", async () => {
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        await new Promise(resolve => setTimeout(resolve, COMPANY_SEO_LOOKUP_DEADLINE_MS + 1_000));
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const response = await request(app).get("/api/company-seo/directory/biorender");
+    expect(response.status).toBe(200);
+    expect(response.body.identity.slug).toBe("cedar-labs"); // the fake service's own document
+  }, 20_000);
+
+  // D-1104 (2): a burst of cold requests for one page shares one lookup and one wait, so a fresh container
+  // cannot stack several long waits (and several board reads) against the same slug.
+  it("shares one lookup between concurrent requests for the same page", async () => {
+    let calls = 0;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        calls += 1;
+        await new Promise(resolve => setTimeout(resolve, COMPANY_SEO_LOOKUP_DEADLINE_MS + 1_000));
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const [first, second] = await Promise.all([
+      request(app).get("/api/company-seo/directory/biorender"),
+      request(app).get("/api/company-seo/directory/biorender"),
+    ]);
+    expect(calls).toBe(1);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+  }, 20_000);
 
   it("serves the page it last served rather than a 503 when a later lookup runs long", async () => {
     let slow = false;

@@ -91,7 +91,12 @@ export function classifyNewestFinished(run) {
 /** Pure decision. `notice: true` marks a skip a person should look at. */
 export function decideApiCatchUp(c) {
   const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
-  if (c.ciConclusion !== "success") return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
+  // DEPLOY-red-tip-still-deploys (D-1106): a red head is not a reason to leave an earlier green commit
+  // undeployed. The dispatch builds the newest green main commit, so that is what decides; only a red head with
+  // no green commit under it skips. This is the half the target resolver left open on 22 Dec 2026: the resolver
+  // knew the green commit, and this line threw the answer away before it was used.
+  const redHeadTarget = c.newestGreen ?? c.ciHead;
+  if (c.ciConclusion !== "success" && redHeadTarget === c.ciHead) return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
   if (c.ciEvent !== "push" || c.ciBranch !== "main") return skip(`CI on ${c.ciHead} was not a push to main (${c.ciEvent} on ${c.ciBranch})`);
   // DEPLOY-api-target-not-tip (22 Dec 2026): the dispatch builds the newest green main commit, not the head
   // this CI completion was raised for, so that commit is what every check below is about. The tip requirement
@@ -102,7 +107,7 @@ export function decideApiCatchUp(c) {
   // concluded green on main; the catch-up raised at 04:43:47Z answered "main moved on to ef7ee8542; that
   // commit's own CI decides"; and the four fixes only went live because a later commit's own Deploy API run
   // resolved c8e3963c1 as its target. The strictly-behind check below stays, so this is never a rollback path.
-  const target = c.newestGreen ?? c.ciHead;
+  const target = redHeadTarget;
   if (!c.liveSha) return skip(`could not read the live API commit from ${HEALTH}; dispatch Deploy API on main by hand if it is behind`, true);
   // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves its own target - the newest green main
   // commit - so that, not this CI head, is what a dispatch would build. When production already serves it, the

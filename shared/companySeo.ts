@@ -114,6 +114,18 @@ export function createCompanySeoResolver(records: readonly CompanySeoDirectoryRe
   };
 }
 
+/** Reuse the same validated indexes while a caller keeps an immutable directory view. */
+export function createCompanySeoResolverCache(): (records: readonly CompanySeoDirectoryRecord[]) => CompanySeoResolver {
+  const byView = new WeakMap<readonly CompanySeoDirectoryRecord[], CompanySeoResolver>();
+  return records => {
+    const existing = byView.get(records);
+    if (existing) return existing;
+    const resolve = createCompanySeoResolver(records);
+    byView.set(records, resolve);
+    return resolve;
+  };
+}
+
 /** Records must be the complete authoritative directory, INCLUDING hidden rows.
  * A candidate requires fresh server-side identity/owned-board proof before use. */
 export function resolveCompanySeoIdentity(lookup: CompanySeoLookup, records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolution {

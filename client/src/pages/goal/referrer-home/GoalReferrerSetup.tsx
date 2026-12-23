@@ -10,7 +10,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
@@ -197,7 +197,7 @@ export default function GoalReferrerSetup() {
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
         </div>
       </main>

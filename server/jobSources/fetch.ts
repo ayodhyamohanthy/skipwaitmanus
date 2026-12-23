@@ -21,11 +21,13 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
   "api.ashbyhq.com",
   "api.lever.co",
   "api.eu.lever.co",
+  // JOBS-smartrecruiters (D-1095): the one host its public postings API answers on.
+  "api.smartrecruiters.com",
 ] as const;
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** A reader's own sentence about what it could not read, where a bare reason would hide it. */ detail?: string; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
@@ -65,6 +67,7 @@ export async function fetchGuardedJobBoardJson(
   return fetchConditionalJson(url, opts, (host, path) =>
     host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs$/i.test(path)
       : host === "api.ashbyhq.com" ? /^\/posting-api\/job-board\/[a-z0-9.-]+$/i.test(path)
+      : host === "api.smartrecruiters.com" ? /^\/v1\/companies\/[a-z0-9._-]+\/postings$/i.test(path)
       : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+$/i.test(path));
 }
 
@@ -117,6 +120,34 @@ export async function fetchGuardedWorkdayJobs(
   const allowed = Array.isArray(opts.allowedHost) ? opts.allowedHost.includes(parsed.hostname) : parsed.hostname === opts.allowedHost;
   if (!allowed || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search
     || !/^\/wday\/cxs\/[a-z0-9._-]{1,64}\/[A-Za-z0-9._-]{1,64}\/jobs$/.test(parsed.pathname)) {
+    return { ok: false, reason: "refused_host" };
+  }
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });
+  if (!res.ok) return res;
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(res.body.toString("utf8")), bytes: res.bytes, etag: null };
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+}
+
+/**
+ * JOBS-phenom (D-1126, owner, 23 Dec 2026): a phenom career site answers its posting list on a POST to `/widgets`,
+ * the same call its own search page makes. Same guard as every other job-source read - one allowlisted host, https,
+ * no redirect, the 20-second timeout, the byte cap, the pinned dispatcher - and a path that can only be `/widgets`,
+ * so nothing a caller typed can reach another endpoint on that host.
+ */
+export async function fetchGuardedPhenomWidgets(
+  url: string,
+  body: string,
+  opts: GuardedFetchOptions & { maxBytes?: number }
+): Promise<GuardedJobBoardJsonResult> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
+  const allowed = Array.isArray(opts.allowedHost) ? opts.allowedHost.includes(parsed.hostname) : parsed.hostname === opts.allowedHost;
+  if (!allowed || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search
+    || parsed.pathname !== "/widgets") {
     return { ok: false, reason: "refused_host" };
   }
   const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });

@@ -4,7 +4,6 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PASSWORD_AUTH_COPY } from "@shared/passwordAuth";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { rememberSignInEmail, rememberedSignInEmail } from "@/lib/rememberedSignInEmail";
 import { SeekerSignIn } from "./SeekerSignIn";
 
@@ -182,7 +181,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
     fireEvent.click(screen.getByRole("button", { name: /^Create account/ }));
     await screen.findByTestId("seeker-check-email");
     const link = screen.getByRole("link", { name: "sign in with your work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(link.className).not.toContain("text-link");
     expect(link.parentElement?.textContent).toBe("Give referrals? You can sign in with your work email.");
   });
@@ -205,7 +204,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
   });
 
   // Screenshot pass, item 7: the work-email refusal now offers the way forward, the referrer's work-email code
-  // sign-in (referrerSignInHref, never SignInButton or openSignIn), and only for that refusal.
+  // employer-policy door (referDoorHref, never SignInButton or openSignIn), and only for that refusal.
   it("a referrer's work email gets a link to the work-email code sign-in", async () => {
     stubAssign();
     stubFetch([
@@ -217,7 +216,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
     fillSignIn(" Asha@Wipro.com ");
     fireEvent.click(screen.getByRole("button", { name: /^Sign in/ }));
     expect((await screen.findByRole("alert")).textContent).toBe(PASSWORD_AUTH_COPY.use_work_email_code);
-    expect(screen.getByRole("link", { name: "Sign in with your work-email code" }).getAttribute("href")).toBe(referrerSignInHref());
+    expect(screen.getByRole("link", { name: "Sign in with your work-email code" }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     fireEvent.click(screen.getByRole("button", { name: /^Sign in/ }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(PASSWORD_AUTH_COPY.invalid_credentials));
     expect(screen.queryByRole("link", { name: "Sign in with your work-email code" })).toBeNull();

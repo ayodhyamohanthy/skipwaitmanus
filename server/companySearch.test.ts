@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { aliasResolution, correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { aliasResolution, correctedMixedCompanyQuery, correctedRoleQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -293,6 +293,34 @@ describe("mixed company-and-role queries (SEARCH-company-role-typos, D-835)", ()
     expect(correctedMixedCompanyQuery(directory, "stirpe")).toBeNull();
     expect(correctedMixedCompanyQuery(directory, "xyzzy engineer")).toBeNull();
     expect(correctedMixedCompanyQuery(directory, "stirpe engineer", { exact: true })).toBeNull();
+  });
+});
+
+describe("role-word typos (SEARCH-role-typos)", () => {
+  const directory = [
+    make("stripe", "Stripe"),
+    make("google", "Google"),
+    make("software", "Software"),
+  ];
+
+  it("corrects a clearly misspelled role word and keeps the other words", () => {
+    expect(correctedRoleQuery(directory, "sofware engineer")).toBe("software engineer");
+    expect(correctedRoleQuery(directory, "software enginer")).toBe("software engineer");
+    expect(correctedRoleQuery(directory, "enginer")).toBe("engineer");
+    expect(correctedRoleQuery(directory, "product manger")).toBe("product manager");
+    expect(correctedRoleQuery(directory, "develper")).toBe("developer");
+    expect(correctedRoleQuery(directory, "recruter")).toBe("recruiter");
+    expect(correctedRoleQuery(directory, "stirpe enginer")).toBe("stirpe engineer");
+  });
+
+  it("leaves a query that already names a listed company, has no role word, or is exact unchanged", () => {
+    expect(correctedRoleQuery(directory, "stripe")).toBeNull();
+    expect(correctedRoleQuery(directory, "stripe engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "software")).toBeNull();
+    expect(correctedRoleQuery(directory, "london engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "xyzzy engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "sofware engineer", { exact: true })).toBeNull();
   });
 });
 

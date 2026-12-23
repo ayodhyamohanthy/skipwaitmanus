@@ -8,7 +8,13 @@
 | Dependencies | None |
 | Authority | D-019 restoration, D-200 packet registration, D-212 incident repair, D-370 required CI, D-497 release proof without date gates |
 
-## 1. What is not the defect
+## Status
+
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 5) · 4634 — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — D-986 verification: the timer left the web commit unchanged; recovery without a push remains unverified (§3).
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 9623 — 23 Dec 2026 — [#4365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4365) merged as `d355b02b8`; the timer dispatched Pages, but recovery without a push remains unverified (§3).
+- DEPLOY-web-catch-up-no-retry: open — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — D-986 verification on live web `a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618` and live API `8bb870ac83c2e52a91c93ba46cbeadb58399e051` (ready, matching `refs/tags/api-runtime`; PR #4365 merged as `d355b02b8`, head `91244e36d`, both ancestors of main and of the live API/web; exact-head CI green on `91244e36d`). The catch-up timer ran: `Deploy Web catch-up` 51203563114 (00:00:50Z, success) and 51202094045 (23:52:24Z, success) dispatched Pages, and Pages run 51203655250 (head `8bb870ac8`, created 00:01:19Z) failed at `Smoke the preview before it can become production` — preview `/`, `/plans`, `/explore` and `/jobs` answered 500 at 00:04:17Z — so production was untouched and the web stayed `a4f3ebfaa`. Main also received many pushes across the interval (`47f63a607`, `bc25fb5ff`, `8bb870ac8`, `ed3675685`, `95abc76da`, `affd89154`, `71edbbcf3`, `752db1f14`, `8cc39bf99`, `7badadefa`, `9411db45d`, `edcf708c6`, `5d145a6c6`, `c9744c84b`, `643ae238f`, `8c0fba8c6`, `fc65794c5`, `125a5ba8b`, `783b23042`, `b8ec8f41d`, `6bf21d39f`, `b2f7b0ecb`, `736736f2a`, `7f0bda5ab`, `14f988794`, `e31868770`, `8e7d57d83`, `cf85c46f9`, `62da4ee04`, `466ab644d`). Remaining live acceptance NOT met, so the row stays `todo`: the web did not advance from its pre-retry commit `a4f3ebfaa` to the verified API commit `8bb870ac8` without an intervening push or operator dispatch; the Pages preview smoke test failed with 500s. No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.
+
+## 1. Which commit to verify
 
 The web deploys the commit the live API served when its Pages run started (`REL-web-follows-api`,
 owner 21 Dec 2026), and `deploy-pages.yml` resolves that target itself, builds it and verifies the
@@ -18,12 +24,10 @@ deployed, and a web commit behind main's tip is the design rather than drift. Me
 correctly served `433200ca9`. A first reading of that as "a green deploy that did not deploy" was
 wrong, and this packet replaces it.
 
-## 2. The defect
+## 2. Original failure on 21 Dec 2026
 
-`deploy-web-catch-up.yml` raises itself **only** on a CI completion on `main`. When it runs and finds
-that main has moved on, it skips with "main moved on to `<tip>`; that commit's own CI decides" — but
-if that tip's CI has already completed, nothing raises the workflow again, and the live web can stay
-behind a green API until an unrelated push to main completes CI.
+Before #4365, `deploy-web-catch-up.yml` ran only on CI completion on `main`. When main moved
+and the new tip's CI had already finished, a skip could leave the web behind the API until another push.
 
 Measured 21 Dec 2026:
 
@@ -31,25 +35,43 @@ Measured 21 Dec 2026:
 - no Deploy Web run of any kind after **50810817545** (13:26);
 - at 19:26 IST the API served `663880d9e` and the web served `433200ca9`, with main still on `169cbe2dc`.
 
-## 2b. The step that decides nothing, and why
+## 2b. How retries work now
 
-The first step of `deploy-web-catch-up.yml` is **`Decide this head once`** (`scripts/catchUpOncePerHead.mjs`,
-D-865): it lists this workflow's runs for the event's `head_sha` and skips when **any** earlier run exists
-for that head, ignoring only a cancelled one. It cannot tell a decision that acted from a decision that
-skipped. So on 21 Dec 2026 the 13:53 run skipped head `169cbe2dc` ("main moved on"), and run **50816707942**
-at 13:59 skipped at that guard: `Decide this head once` succeeded and
-`Decide whether the live web is owed a deploy`, `Report the decision` and `Dispatch Deploy Web on main` all
-read **skipped**. The head was spent, so no later catch-up for it can ever deploy, and the pair cannot
-converge for that head. The guard's intent is right - one head once carried three dispatch batches - so the
-fix is in its meaning: a run that skipped does not consume the head, or the skip re-arms on a timer.
+At 13:59 UTC, run **50816707942** skipped before `Decide whether the live web is owed a deploy`.
+Since #4365, `scripts/catchUpOncePerHead.mjs` ignores completed runs that skipped that step. A run
+that reached the step and decided to skip dispatch still counts, as does a run in progress (D-865).
+The `*/20 * * * *` schedule bypasses `Decide this head once` and evaluates the deploy again.
+Both triggers use `scripts/deployWebCatchUp.mjs`, which can select an earlier green commit when
+the tip is red (D-1106). Pages still resolves its own target from the API and runs its release checks.
 
-## 3. What done looks like
+## 3. Verify recovery without a push
 
-A skipped catch-up re-arms itself **on its own timer as well as on a CI completion**, because the next
-occurrence may have no merge available to break the deadlock: a system that can only be unstuck by a
-human pushing is the thing this row exists to remove. It is proven by the pair converging **with no
-push**: the run id, the two shas, and the time between them. No change to the release gate, the
-required checks, or the rule that the web follows the API.
+1. Record the skipped run, its reason, the live web `git-commit` and the verified API commit
+   (`refs/tags/api-runtime` and a matching, uncached `/api/health/ready` response).
+2. Check the next scheduled run's decision and dispatch steps. Follow the resulting Pages run to
+   `Verify live site carries the deployed commit`. Read `release/web-target` for that run or its
+   `SYNC OK` log, then compare the canonical web marker with the API commit (D-1085).
+3. Record the run IDs, both SHAs and elapsed time. Check `main` push events across the whole
+   interval, including docs pushes. Close only when the web advances from its pre-retry commit
+   to the verified API commit with no intervening push or operator dispatch.
+
+**Readback (times UTC, 22 Dec 2026).** [CI catch-up](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962210265)
+skipped because a deploy was active. The [timer](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962656321/job/157328617421)
+then saw web `3d4472641` behind green candidate `bdc8d831f` and dispatched at 03:24:41.
+[Pages](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962827085/job/157333508689)
+logged `SYNC OK` for `3d4472641` at 03:35:29, 10m48s after dispatch. The verified web commit
+matched the pre-retry value. Pages resolved the older commit and the web did not advance.
+Two pushes to `main` also occurred during that interval:
+[392abb73a](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962844440) at 03:24:49
+and [0d3961778](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50963609446) at 03:30:03.
+
+At 21:49:31 the [CI-triggered decision](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51178527751/job/158066648625)
+skipped dispatch because the web commit was unreadable. At 21:53:12 the API was ready on
+`7eee15126`, matching `api-runtime`. The homepage returned HTTP 500 (Cloudflare 1101) at both
+1280 and 390 with no commit marker ([incident #4804](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4804)).
+At 22:36:27 an uncached `/api/health/ready` returned HTTP 200, ready on `c5538972f`, matching
+the `api-runtime` tag. At 22:36:31 clean Chromium sessions at 1280×840 and 390×844 (touch)
+both received HTTP 200 from the homepage. Its `git-commit` marker still read `a4f3ebfaa`.
 
 ## 4. The shape of the mistake, recorded
 

@@ -2,6 +2,10 @@
 
 **Row:** `SEARCH-alias-caption` · **Tier:** 2 · **Lane:** `search-alias-caption` · **Registered by:** D-1026
 
+## Status
+
+- `SEARCH-alias-caption`: done — 4106abc7e — DeepSeek V4.1 Flash · a41f — 2026-12-22 — branch `agent/queue/search-alias-caption`. The owner's exact caption renders above the results, above the Explore company typeahead options, and in the `/jobs` catalog (including its empty answer); it is absent when the name itself matched. Red-first focused tests: `universalSearch.test.tsx`, `companySearch.test.tsx` and `discovery.goal.test.tsx`, 3 files / 215 tests green; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green on the merged head; exact-head CI and the live readback follow at PR landing.
+
 ## The wording, from the owner (21 Dec 2026)
 
 When a search answer carries `aliasFor`, show **one quiet line above the results**:

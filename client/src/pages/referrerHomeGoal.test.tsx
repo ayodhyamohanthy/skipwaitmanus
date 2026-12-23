@@ -253,13 +253,13 @@ describe("Goal /referrer-home", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/referrer-search/aggregate"))).toBe(true));
   });
 
-  it("keeps requests behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", () => {
+  it("routes signed-out requests through the employer-policy door; only the public passkey availability probe runs", () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     const link = screen.getByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-home");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-home");
     expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 
@@ -277,6 +277,13 @@ describe("Goal /referrer-home", () => {
     expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Verified work history" }).getAttribute("href")).toBe("/verified-history");
     expect(screen.getByRole("link", { name: "Share a referral drive" }).getAttribute("href")).toBe("/drives/new");
+  });
+
+  it("offers the public referrals link to a verified referrer", async () => {
+    stubHome({ fresh: [] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
   });
 
   it("shows the Become a referrer link only before verification", async () => {
@@ -507,13 +514,13 @@ describe("Goal /referrer-setup", () => {
     assertGoalPage(container, SETUP_GOAL);
   });
 
-  it("keeps setup behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", async () => {
+  it("routes signed-out setup through the employer-policy door; only the public passkey availability probe runs", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerSetup />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 

@@ -56,6 +56,12 @@ export type CareersSite = {
   /** A complete list read from the company's own job pages, when no board is readable. */
   schemaJobs: NormalizedCatalogJob[] | null;
   checkedAt: number;
+  /**
+   * JOBS-careers-page-detail (owner, 22 Dec 2026): why a site produced no jobs, in one sentence.
+   * Without it the only thing a caller could say was "http_error", which is how a real careers page
+   * (career.spendesk.com, 10 open roles) read as an unreadable board with nothing to diagnose.
+   */
+  detail?: string;
 };
 export type CareersSiteDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number };
 
@@ -254,16 +260,29 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   //    careers page itself is read by the official-careers probe (server/jobSources/officialCareers.ts).
   let schemaJobs: NormalizedCatalogJob[] | null = null;
   let harvestUnsure = false;
+  let detail: string | undefined;
   if (careersUrl && !picked?.readable && sitemapWhole) {
-    const harvest = await readJsonLdJobs(io, jobPageCandidates(sitemapUrls, domain), company, { nowMs, deadlineAt });
+    const candidates = jobPageCandidates(sitemapUrls, domain);
+    const harvest = await readJsonLdJobs(io, candidates, company, { nowMs, deadlineAt });
     if (harvest.status === "complete" && harvest.jobs.length) schemaJobs = harvest.jobs;
     // A job page that could not be read now (not refused, not malformed) may list jobs: check again later.
     harvestUnsure = harvest.status === "incomplete" && !["robots", "invalid_page", "over_cap"].includes(harvest.reason);
+    if (!schemaJobs) {
+      if (!candidates.length) detail = `the careers page at ${careersUrl} was found and its sitemap read in full, but the sitemap lists no job pages, so there was no JobPosting data to read and no board to read instead`;
+      else if (harvest.status === "incomplete") detail = `the careers page at ${careersUrl} was found, but its job pages could not all be read now (${harvest.reason}), so a partial list cannot be published`;
+      else detail = `the careers page at ${careersUrl} was found and ${candidates.length} job page(s) were read, but none carried schema.org JobPosting data and the site has no readable board`;
+    }
+  } else if (careersUrl && !picked?.readable) {
+    detail = `the careers page at ${careersUrl} was found, but the site's sitemap could not be read in full, so its job pages are not a whole list`;
+  } else if (!careersUrl) {
+    detail = transient
+      ? `no careers page was named by ${domain} and a read failed, so this is a retry rather than an empty site`
+      : `${domain} names no careers page on its own site and has no board on it`;
   }
 
   const found = careersUrl !== null || picked !== null;
   const state = found ? (harvestUnsure ? "degraded" : "found") : transient ? "degraded" : "none";
-  return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs };
+  return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs, ...(detail ? { detail } : {}) };
 }
 
 type Entry = { site: CareersSite; company: DiscoveredCompanyRef; viewedAt: number };

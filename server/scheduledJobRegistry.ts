@@ -9,6 +9,7 @@ import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
+import { createReferrerRequestEmailJob } from "./referrerRequestEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
@@ -16,6 +17,7 @@ import { createGroupPlanJobs } from "./groupPlanRoutes";
 // is a whole number of cron periods so every period lands in exactly one.
 import { ASK_TTL_DAYS } from "../shared/referral";
 import { createAskExpirySweep } from "./askExpirySweep";
+import { createNoShowLapseJob } from "./noShowLapseJob";
 import { createAskInviteSweep } from "./askInviteSweep";
 import { createCoverageDeliverySweep } from "./coverageDeliverySweep";
 import { createDailyMoneyCheck } from "./dailyMoneyCheck";
@@ -325,6 +327,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAskReconfirmEmailJob(),
   },
   {
+    // NOTIFY-referrer-request (D-1115): the email that tells a verified referrer a request is waiting. One email
+    // per request, never a digest and never a second nudge; the outbox's unique requestId is what enforces it.
+    name: "referrer-request-email",
+    description: "Emails a verified referrer once when a referral request is waiting for them: one email per request, never a digest, never a second nudge",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerRequestEmailJob(),
+  },
+  {
     // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation
     // email outbox. Recovery keeps running while new Group sales are off (D-042).
     name: "group-plan-reconcile",
@@ -355,6 +366,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createOutcomeCaptureSweep(),
+  },
+  {
+    name: "no-show-hold-lapse",
+    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createNoShowLapseJob(),
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

@@ -290,3 +290,56 @@ describe("functions/explore/[slug]", () => {
     }
   });
 });
+
+// DEPLOY-window-stale-page (owner, 22 Dec 2026): a container swap answered 5xx for 45 of 316 company pages during
+// a deploy. The 5xx-versus-404 distinction is the branch that matters, so it is the test.
+describe("a company read that failed just now serves the last rendered copy, and a 404 never does", () => {
+  const cache = new Map<string, string>();
+  const installCache = () => {
+    const store = {
+      default: {
+        put: async (request: Request, response: Response) => { cache.set(request.url, await response.text()); },
+        match: async (request: Request) => (cache.has(request.url) ? new Response(cache.get(request.url), { headers: { "content-type": "text/html" } }) : undefined),
+      },
+    };
+    (globalThis as unknown as { caches?: unknown }).caches = store;
+    return store;
+  };
+  const ctx = (companyStatus: number | undefined, over: Record<string, unknown> = {}) => ({
+    params: { slug: "razorpay" },
+    request: new Request("https://skipwait.me/explore/razorpay"),
+    env: {
+      ASSETS: { fetch: async () => new Response(`<div id="root"></div>`, { status: 200 }) },
+      API: { fetch: async (input: string) => {
+        const url = String(input);
+        if (url.endsWith("/jobs") || url.endsWith("/opportunities") || url.includes("company-bonuses")) return new Response(JSON.stringify({ jobs: [], openings: [] }), { status: 200 });
+        if (companyStatus === undefined) throw new TypeError("network");
+        return new Response(JSON.stringify({}), { status: companyStatus });
+      } },
+    },
+    next: async () => new Response("shell", { status: 200, headers: { "x-fell-through": "1" } }),
+    ...over,
+  });
+
+  afterEach(() => { cache.clear(); delete (globalThis as unknown as { caches?: unknown }).caches; });
+
+  it("serves the stale copy with a marker when the company read answers 5xx, and falls through when there is none", async () => {
+    installCache();
+    cache.set("https://skipwait.invalid/company-page-stale/razorpay", "<html>last good page, Jobs checked 22 Dec</html>");
+    const response = await run(ctx(503));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-stale")).toBe("1");
+    expect(await response.text()).toContain("Jobs checked 22 Dec");
+    cache.clear();
+    const fellThrough = await run(ctx(503));
+    expect(fellThrough.headers.get("x-fell-through")).toBe("1");
+  });
+
+  it("never serves a stale copy for a 404: a company that has gone says so", async () => {
+    installCache();
+    cache.set("https://skipwait.invalid/company-page-stale/razorpay", "<html>last good page</html>");
+    const response = await run(ctx(404));
+    expect(response.headers.get("x-skipwait-stale")).toBeNull();
+    expect(response.headers.get("x-fell-through")).toBe("1");
+  });
+});

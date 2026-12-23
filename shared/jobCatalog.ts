@@ -37,6 +37,15 @@ export const jobCatalogProviderSchema = z.enum([
   // SEARCH-jobs-workday (issue #4521): admitted per host+site, never as a blanket provider - see sourceAdmission.
   "workday",
   "jobtech",
+  // JOBS-careers-page (owner, 22 Dec 2026): a company's own careers site, read through the same own-domain
+  // JobPosting interface that is already admitted as "schema" - the token is the company host.
+  "careers_page",
+  // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): a public, keyless postings API; the token is the
+  // company identifier SmartRecruiters uses in its own URLs.
+  "smartrecruiters",
+  // JOBS-phenom (D-1126, owner, 23 Dec 2026): the career site's own widget endpoint, POST <host>/widgets. The token
+  // is the employer's career-site host, admitted per host and never as a blanket provider - see sourceAdmission.
+  "phenom",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
@@ -110,6 +119,14 @@ export const companyJobsResponseSchema = z
     source: companyJobSourceSchema.nullable(),
     syncedAt: z.string().datetime().nullable(),
     completeness: catalogCompletenessSchema,
+    /** JOBS-accumulate (owner, 23 Dec 2026): a board the sweep has only partly read says how much of it this page
+     *  holds, so "partial" is a number a seeker can read rather than a shrug. `published` is the open postings the page
+     *  has for the company now; `resumesAt` is the offset the next sweep continues from. Absent on a whole read, and
+     *  it never claims a board total: Workday caps its own `total` at 2000, so a fraction out of it would be a lie. */
+    boardCoverage: z
+      .object({ published: z.number().int().nonnegative(), resumesAt: z.number().int().positive() })
+      .strict()
+      .optional(),
     /** D-753: the place the server applied for a `preferLocation` request, and how many other matching places exist. */
     preferredLocation: z.object({ place: z.string().min(1).nullable(), others: z.number().int().nonnegative() }).strict().optional(),
   })

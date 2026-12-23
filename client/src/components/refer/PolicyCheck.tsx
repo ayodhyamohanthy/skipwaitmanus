@@ -23,6 +23,9 @@ import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER, type ReferDoorAnswer } from "@shar
  */
 export function PolicyCheck() {
   const [answer, setAnswer] = useState<ReferDoorAnswer | null>(null);
+  // D-973: a signed-out referrer entry hands the door a safe same-origin return target; the
+  // prerender has no window, and safeReturnTo inside referrerSignInHref rejects anything unsafe.
+  const returnTo = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("returnTo") ?? "";
 
   const choose = (next: ReferDoorAnswer) => {
     setAnswer(next);
@@ -70,7 +73,7 @@ export function PolicyCheck() {
           <div className="mt-3">
             <GoalButton variant="primary" asChild>
               <a
-                href={referrerSignInHref()}
+                href={referrerSignInHref(returnTo || "/referrer-setup")}
                 data-testid="refer-commit"
                 onClick={() => recordReferDoorSignInStart()}
               >

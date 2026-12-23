@@ -108,6 +108,7 @@ beforeEach(() => {
   authState.isLoaded = true;
   authState.isSignedIn = true;
   searchState.value = "";
+  localStorage.clear();
   sessionStorage.clear();
   signIn.mockReset();
   go.mockReset();
@@ -182,7 +183,7 @@ describe("Ask composer page (goal, W2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
     expect(go).toHaveBeenCalledWith("/explore");
     expect(signIn).not.toHaveBeenCalled();
-    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null") as Record<string, unknown>;
+    const saved = JSON.parse(localStorage.getItem(ASK_PREFILL_KEY) ?? "null") as Record<string, unknown>;
     expect(saved).toMatchObject({
       companySlug: null,
       targetRoleUrl: "",
@@ -219,7 +220,7 @@ describe("Ask composer page (goal, W2)", () => {
     fillReasons();
     fireEvent.click(screen.getByRole("button", { name: "Sign in and send" }));
     await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask"));
-    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
+    const saved = JSON.parse(localStorage.getItem(ASK_PREFILL_KEY) ?? "null");
     expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
     expect(posts(vi.mocked(globalThis.fetch as never) as never)).toEqual([]);
   });
@@ -236,13 +237,13 @@ describe("Ask composer page (goal, W2)", () => {
     fillLink();
     fireEvent.click(within(group).getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask"));
-    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
+    const saved = JSON.parse(localStorage.getItem(ASK_PREFILL_KEY) ?? "null");
     expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
   it("picks up the sign-in handoff prefill for its company and clears it once sent", async () => {
     const fetchMock = stub();
-    sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer", note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.", savedAt: Date.now() }));
+    localStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer", note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.", savedAt: Date.now() }));
     renderPage();
     await waitFor(() => expect((screen.getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer"));
     expect((screen.getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off 18%.");
@@ -250,7 +251,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     expect(await screen.findByRole("status")).toBeTruthy();
-    expect(sessionStorage.getItem(ASK_PREFILL_KEY)).toBeNull();
+    expect(localStorage.getItem(ASK_PREFILL_KEY)).toBeNull();
   });
 
   it("an ask from a posted role says the poster sees it first and sends the post id", async () => {
@@ -339,7 +340,7 @@ describe("Goal redesign of /ask", () => {
   });
 
   it("meets the goal contract with the prefill's company resolved", async () => {
-    sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/9", note: "Shipped payments at scale.", savedAt: Date.now() }));
+    localStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/9", note: "Shipped payments at scale.", savedAt: Date.now() }));
     stub();
     const { container } = renderPage();
     expect(await screen.findByRole("heading", { name: "Get referred at Wipro." })).toBeTruthy();

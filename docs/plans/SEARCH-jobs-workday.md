@@ -37,3 +37,7 @@ truncated list when the budget runs out.
 ## Acceptance
 
 Nothing is done until the acceptance run passes. A throttled probe is not a failed acceptance and it is not a pass.
+
+## Status
+
+- SEARCH-jobs-workday: retired by D-1099 under D-469 — 2026-12-22. The block report `96e724bba` (new-provider-19/deepseekv4.1-flash-1214 · 81ec) stands: PR #4548 is superseded by merged PR #4570 (`5a53adf04`), the reader is on main with `ADMITTED_WORKDAY_TARGETS=[]` because Cloudflare answers `429 cf-mitigated: challenge` to the Node client (D-452 (4) forbids evading), and acceptance cannot pass until a tenant answers our client. D-469 already rules Workday is not read by any endpoint, crawler or proxy; reopen only on new evidence of published terms or a documented feed that permits automated reading. No build, switch or release; PR #4548 must not be merged.

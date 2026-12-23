@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref, referrerSignInHref } from "@/lib/referrerSignIn";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
 import EmailReviewAction from "../../EmailReviewAction";
 
@@ -76,7 +76,7 @@ describe("direct email-review step-up", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderPage();
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(signIn.getAttribute("href")).toBe(referrerSignInHref("/email-review/" + "g".repeat(48)));
+    expect(signIn.getAttribute("href")).toBe(referDoorHref("/email-review/" + "g".repeat(48)));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Use your company email.");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();

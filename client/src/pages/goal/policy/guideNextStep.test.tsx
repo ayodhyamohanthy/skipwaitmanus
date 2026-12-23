@@ -75,13 +75,12 @@ describe("GUIDES-next-step", () => {
     }
   });
 
-  it("sends the header Sign in to the work-email referrer sign-in on the employee guides and keeps /sign-in elsewhere", async () => {
-    const { referrerSignInHref } = await import("@/lib/referrerSignIn");
+  it("sends the header Sign in through the employer-policy door on the employee guides and keeps /sign-in elsewhere", () => {
     for (const { guide } of CASES) {
       const page = renderAt(guide.route);
       const header = page.getByRole("navigation", { name: "Site" });
-      const signIn = header.querySelector('a[href^="/sign-in"]');
-      expect(signIn?.getAttribute("href"), `${guide.route}: header Sign in`).toBe(guide.callout ? referrerSignInHref() : "/sign-in");
+      const signIn = header.querySelector('a[href^="/refer?"], a[href^="/sign-in"]');
+      expect(signIn?.getAttribute("href"), `${guide.route}: header Sign in`).toBe(guide.callout ? "/refer?returnTo=%2Freferrer-setup" : "/sign-in");
       cleanup();
     }
   });

@@ -4,7 +4,7 @@
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import type { PublicCompany } from "../shared/companies";
 import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoResult, type CompanyTypoSuggestion } from "../shared/companyTypos";
-import { JOB_TITLE_VOCABULARY, queryHasJobTitleWords, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { JOB_TITLE_VOCABULARY, correctedRoleTypoQuery, queryHasJobTitleWords, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { foldLocation } from "../shared/jobLocation";
 import { captureServerError } from "./sentry";
 
@@ -291,4 +291,25 @@ export function correctedMixedCompanyQuery<C extends NamedCompany>(
   const forgiven = searchCompaniesForgiving(companies, words.companyWords.join(" "), options);
   if (!forgiven.correctedQuery || !forgiven.correctedSlug) return null;
   return { correctedSlug: forgiven.correctedSlug, correctedQuery: `${forgiven.correctedQuery} ${words.titleWords.join(" ")}` };
+}
+
+/**
+ * SEARCH-role-typos: "sofware engineer" -> "software engineer", "enginer" -> "engineer". Only a
+ * clearly misspelled role word is forgiven, through the shared JOB_TITLE_VOCABULARY typo index
+ * (D-498 budget); every other word and the typed order stay. Null when the query is exact, already
+ * names a listed company, has no role word or clear role-word typo, or the corrected words name a
+ * listed company — the same D-498/D-835 guards as the company corrections.
+ */
+export function correctedRoleQuery<C extends NamedCompany>(
+  companies: readonly C[],
+  query: string,
+  options: { exact?: boolean; aliases?: Readonly<Record<string, readonly string[]>> } = {},
+): string | null {
+  if (options.exact) return null;
+  const aliases = options.aliases ?? COMPANY_NAME_ALIASES;
+  if (searchCompanies(companies, query, aliases).length > 0) return null;
+  const corrected = correctedRoleTypoQuery(query);
+  if (!corrected) return null;
+  if (searchCompanies(companies, corrected, aliases).length > 0) return null;
+  return corrected;
 }

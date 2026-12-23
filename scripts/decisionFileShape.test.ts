@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -34,10 +34,13 @@ describe("decision files", () => {
 });
 
 describe("the generated index", () => {
-  // Rule 4 in docs/decisions/README.md: the index is generated, never hand-edited, so a stale index fails here
-  // rather than drifting away from the files it lists.
-  it("matches what the decision files generate", async () => {
-    const { generateIndex } = await import("./decisions-index.mjs");
-    expect(readFileSync(join(dir, "INDEX.md"), "utf8")).toBe(generateIndex(dir));
+  // Rule 4 in docs/decisions/README.md: the index is generated on demand from the decision files and is not
+  // committed (D-1096). Nothing to keep in sync means nothing for two branches to collide on.
+  it("is not committed, and generating it covers every decision file", async () => {
+    const { generateIndex, decisionFiles } = await import("./decisions-index.mjs");
+    expect(existsSync(join(dir, "INDEX.md"))).toBe(false);
+    const generated = generateIndex(dir);
+    expect(generated).toContain(`${decisionFiles(dir).length} decisions.`);
+    for (const name of decisionFiles(dir)) expect(generated).toContain(name.slice(0, -3));
   });
 });

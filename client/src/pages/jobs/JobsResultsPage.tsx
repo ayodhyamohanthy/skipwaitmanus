@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { z } from "zod";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
-import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
+import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
+import { buildJobsResultsSearch, readJobsResultsUrl } from "@shared/jobsResults";
+import { savedJobSearchKey } from "@shared/seekerJobAlerts";
+import { jobsPageSeedKey as jobsPageRequestKey, JOBS_SEED_WAIT_MS } from "@shared/jobsListPageHtml";
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
@@ -17,11 +21,62 @@ import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
-import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
+import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+export { jobsPageRequestKey };
+
+// D-1150: the plain and country-ranked answers are independent. Only validate rows for the exact API key.
+const JOBS_SEED_SELECTOR = 'script[data-skipwait-jobs-seed="1"]';
+const jobsSeedSchema = z.strictObject({ key: z.string(), response: jobsResultsResponseSchema });
+
+function createJobsPageSeedReader() {
+  // Per mount: a later search can discover new streamed scripts without decoding the earlier ones again.
+  const scripts = new WeakMap<Element, unknown>();
+  const pages = new Map<string, JobsResultsResponse>();
+  return (key: string, offset: number) => {
+    if (pages.has(key)) return pages.get(key);
+    for (const script of Array.from(document.querySelectorAll(JOBS_SEED_SELECTOR))) {
+      if (!scripts.has(script)) {
+        const raw = script.textContent;
+        if (!raw) continue;
+        try {
+          scripts.set(script, JSON.parse(raw));
+        } catch {
+          // The HTML parser can still append JSON to this same script while the document loads.
+          if (document.readyState !== "loading") scripts.set(script, null);
+          continue;
+        }
+      }
+      const parsed = scripts.get(script);
+      if (typeof parsed !== "object" || !parsed || !("key" in parsed) || parsed.key !== key) continue;
+      const seed = jobsSeedSchema.safeParse(parsed);
+      if (!seed.success) continue;
+      const { response } = seed.data;
+      if (response.nextOffset !== null && response.nextOffset !== offset + response.jobs.length) continue;
+      pages.set(key, response);
+      return response;
+    }
+  };
+}
+
+// The streamed shell can start React before the seed scripts have been parsed (D-925).
+function waitForJobsBody(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      document.removeEventListener("readystatechange", finish);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, JOBS_SEED_WAIT_MS);
+    document.addEventListener("readystatechange", finish);
+    signal.addEventListener("abort", finish);
+  });
+}
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
 export function jobsAlertFilters(filters: Filters) {  const omitted = [
@@ -37,6 +92,24 @@ export function jobsAlertFilters(filters: Filters) {  const omitted = [
   ]
     .filter((name): name is string => name !== null);
   return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
+}
+
+type AlertSaveIntent = { readonly filtersKey: string; readonly searchKey: string };
+
+/**
+ * ALERTS-jobs-return (D-1164): read the one-shot save marker before /jobs rewrites the address to its
+ * canonical search, and remember the valid search it came with so a later search or account cannot use it.
+ */
+function readAlertSaveIntent(search: string): AlertSaveIntent | null {
+  if (!readAlertSave(search)) return null;
+  const parsed = readJobsResultsUrl(search);
+  if (parsed.error !== null) return null;
+  const draft = saveSearchDraft(jobsAlertFilters(parsed.filters));
+  if (!draft.ok) return null;
+  return {
+    filtersKey: buildJobsResultsSearch(parsed.filters, null, 1),
+    searchKey: savedJobSearchKey(draft.search),
+  };
 }
 
 /** D-1029: a ranked loc page splits the page's jobs by the API's locationMatch, the paged list's own headings. */
@@ -60,13 +133,17 @@ function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
 }
 
 export default function JobsResultsPage() {
-  const { isSignedIn, openSignIn } = useAuth();
+  const { isSignedIn, isLoaded, userId, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();
   const recordReach = useReachTelemetry();
   const desktop = useIsDesktop();
   const online = useOnlineStatus();
   const [notice, setNotice] = useState("");
+  const [alertSaveIntent, setAlertSaveIntent] = useState<AlertSaveIntent | null>(() =>
+    typeof window === "undefined" ? null : readAlertSaveIntent(window.location.search),
+  );
+  const alertIntentAccount = useRef<string | null | undefined>(undefined);
   // SEARCH-job-pages-pages (D-545): on /jobs/<id>-<slug> the worker has already written that role's
   // title, canonical and JobPosting markup. Overwriting them with the listing's /jobs canonical made the
   // role's own page a duplicate of the listing, so the client leaves the head alone on a job path.
@@ -75,8 +152,9 @@ export default function JobsResultsPage() {
     if (onJobPath) return;
     applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
   }, [onJobPath]);
-  // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
-  // country when they never chose one; a link that names a location, or any filter change, wins.
+  // D-514/D-1122: a /jobs visit with no location in its link starts in the seeker's saved location, or their
+  // country when they never chose one; a link that names a location, or any filter change, wins. A place the
+  // seeker chose filters (location); a place guessed from the connection ranks (loc) and the rest stays listed.
   // Results wait for that answer (at most the lookup's timeout), so the first list is never worldwide.
   const { location: preferred, settling } = useDefaultedPreferredLocationState();
   const preferredSource = usePreferredLocationSource();
@@ -86,24 +164,57 @@ export default function JobsResultsPage() {
   const [defaulted, setDefaulted] = useState<string | null>(null);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined && nav.filters.loc === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
-  // D-514/D-772: the location is only the connection's country default, not a place the seeker chose.
-  const locationDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource === "network";
+  // D-1122: the connection's country is only a guessed place — it ranks (loc, locDefault=1) and is never the
+  // strict filter; a saved typed place keeps today's strict Location filter (D-514).
+  const rankedDefault = defaulted !== null && nav.filters.loc === defaulted && preferredSource === "network";
+  const savedDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource !== "network";
   useEffect(() => {
     if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined || nav.filters.loc !== undefined) return;
     locationTouched.current = true;
-    try { nav.filter({ ...nav.filters, location: preferred }, true, nav.page); setDefaulted(preferred); }
+    try {
+      // D-1122: the connection's country (source "network", filled by settling) ranks; a saved typed place filters.
+      if (preferredSource === "network") nav.filter({ ...nav.filters, loc: preferred }, true, nav.page);
+      else nav.filter({ ...nav.filters, location: preferred }, true, nav.page);
+      setDefaulted(preferred);
+    }
     catch { /* An unusable saved value leaves the search unfiltered. */ }
-  }, [preferred, nav]);
+  }, [preferred, preferredSource, nav]);
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
+  const offset = jobsResultsPageOffset(nav.page);
+  const [readJobsPageSeed] = useState(createJobsPageSeedReader);
+  const { seededPage, streamKey } = useMemo(() => {
+    if (nav.error || awaitingDefault || typeof document === "undefined") return {};
+    const key = jobsPageRequestKey(nav.filters, nav.page, rankedDefault);
+    const seededPage = readJobsPageSeed(key, offset);
+    const announced = !seededPage && document.readyState === "loading"
+      && Array.from(document.head.querySelectorAll<HTMLMetaElement>('meta[name="skipwait-jobs-stream"]')).some(meta => meta.content === key);
+    return { seededPage, streamKey: announced ? key : undefined };
+  }, [nav.error, awaitingDefault, nav.filters, nav.page, rankedDefault, offset, readJobsPageSeed]);
+  const streamRead = useRef(false);
   const results = useQuery({
-    queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, locationDefault),
+    queryKey: ["jobs-results", rankedDefault ? { ...nav.filters, locDefault: "1" } : nav.filters, nav.page],
+    queryFn: async ({ signal }) => {
+      if (streamKey && !streamRead.current) {
+        // Parsing may already have finished between rendering and subscribing to the query.
+        if (document.readyState === "loading") await waitForJobsBody(signal);
+        signal.throwIfAborted();
+        streamRead.current = true;
+        const streamedPage = readJobsPageSeed(streamKey, offset);
+        if (streamedPage) return streamedPage;
+      }
+      return fetchJobsResultsPage({ ...nav.filters, offset }, signal, rankedDefault);
+    },
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
+    // The rows the worker already fetched: painting them is the whole point, so they start fresh and are not
+    // refetched. While a location default is still being decided the page keeps its skeleton, exactly as
+    // before, so the first list a visitor sees is never the worldwide one (D-514).
+    initialData: seededPage,
+    initialDataUpdatedAt: seededPage ? Date.now() : undefined,
   });
-  const first = results.data;
+  const first = awaitingDefault ? undefined : results.data;
   const jobs = first?.jobs ?? [];
   // D-1029: a loc link is a ranked place; the count line and split need the API's own locationTotal,
   // so an older answer without it keeps the total line and the flat list.
@@ -221,6 +332,13 @@ export default function JobsResultsPage() {
     }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
   };
+  // D-1122: Show jobs everywhere clears whichever field carries the defaulted place (loc or location).
+  const showEverywhere = () => {
+    if (rankedDefault) {
+      changeFilters({ ...nav.filters, loc: undefined });
+      savePreferredLocation("");
+    } else changeFilters({ ...nav.filters, location: undefined });
+  };
   // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
   const paste = () => { go("/start"); };
   const request = (job: JobsResultsJob) => {
@@ -234,6 +352,26 @@ export default function JobsResultsPage() {
   const retry = () => { if (online) void results.refetch(); };
   const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
   const paused = !online || results.fetchStatus === "paused";
+  const intentAccount = isLoaded ? (isSignedIn ? userId ?? null : null) : undefined;
+  if (alertSaveIntent && alertIntentAccount.current === undefined && intentAccount !== undefined) {
+    alertIntentAccount.current = intentAccount;
+  }
+  const alertFiltersKey = alertSaveIntent && !nav.error ? buildJobsResultsSearch(nav.filters, null, 1) : null;
+  const resumeAlertSave = alertSaveIntent !== null && alertFiltersKey === alertSaveIntent.filtersKey
+    && (alertIntentAccount.current === undefined || intentAccount === undefined || alertIntentAccount.current === intentAccount);
+  const alertResume: AlertSaveResume | null = resumeAlertSave && alertSaveIntent
+    ? { searchKey: alertSaveIntent.searchKey, onConsumed: () => setAlertSaveIntent(null) }
+    : null;
+  useEffect(() => {
+    if (!alertSaveIntent) return;
+    if (nav.error) { setAlertSaveIntent(null); return; }
+    if (buildJobsResultsSearch(nav.filters, null, 1) !== alertSaveIntent.filtersKey) setAlertSaveIntent(null);
+  }, [alertSaveIntent, nav.error, nav.filters]);
+  useEffect(() => {
+    if (!alertSaveIntent || !isLoaded) return;
+    const current = isSignedIn ? userId ?? null : null;
+    if (alertIntentAccount.current !== undefined && alertIntentAccount.current !== current) setAlertSaveIntent(null);
+  }, [alertSaveIntent, isLoaded, isSignedIn, userId]);
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 
   return (
@@ -244,14 +382,16 @@ export default function JobsResultsPage() {
       </header>
       <BestBets />
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
-      {defaulted && nav.filters.location === defaulted ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
-        Showing jobs in {defaulted}, {preferredSource === "network" ? "from your internet connection's country" : "your saved location"}.{" "}
-        <GoalButton variant="ghost" flush onClick={() => changeFilters({ ...nav.filters, location: undefined })}>Show jobs everywhere</GoalButton>
+      {rankedDefault || savedDefault ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
+        {rankedDefault
+          ? <>Showing jobs in {defaulted} first, from your internet connection's country.{" "}</>
+          : <>Showing jobs in {defaulted}.{" "}</>}
+        <GoalButton variant="ghost" flush onClick={showEverywhere}>Show jobs everywhere</GoalButton>
       </p> : null}
       {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
       {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
         {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
-        {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
+        {!paused && (results.isPending || awaitingDefault) ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">
@@ -266,8 +406,8 @@ export default function JobsResultsPage() {
               : <><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.</>}
             {first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}
           </p>
-          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
-          {first.total > 0 && rankedPlace !== undefined && rankedTotal !== undefined ? <p data-testid="jobs-ranked-location" className="mt-3 text-g-meta text-g-ink-2">
+          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} resume={alertResume} />
+          {first.total > 0 && rankedPlace !== undefined && rankedTotal !== undefined && !rankedDefault ? <p data-testid="jobs-ranked-location" className="mt-3 text-g-meta text-g-ink-2">
             Showing jobs in {rankedPlace} first.{" "}
             <GoalButton variant="ghost" flush onClick={() => { const { loc: _loc, ...rest } = nav.filters; changeFilters(rest); }}>Show jobs everywhere</GoalButton>
           </p> : null}

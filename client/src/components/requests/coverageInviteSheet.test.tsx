@@ -52,4 +52,16 @@ describe("CoverageInviteSheet (D-1004)", () => {
     const link = await screen.findByRole("textbox", { name: "Company invitation link" });
     expect(link.closest('[data-clarity-mask="true"]')).not.toBeNull();
   });
+
+  it("announces the company invite sheet dialog state on its trigger (D-153, D-437)", async () => {
+    render(<CoverageInviteSheet companyName="Acme" companyDomain="acme.com" coverageInviteCode={CODE} />);
+    const trigger = screen.getByRole("button", { name: "Invite a colleague at Acme" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Close company invite sheet" }));
+    await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
+  });
 });

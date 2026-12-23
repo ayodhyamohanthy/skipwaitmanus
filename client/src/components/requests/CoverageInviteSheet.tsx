@@ -60,7 +60,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 pb-1">
-        <GoalButton size="sm" variant="ghost" onClick={() => { setError(""); setCopied(false); setOpen(true); }}>Invite a colleague at {companyName}</GoalButton>
+        <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setCopied(false); setOpen(true); }}>Invite a colleague at {companyName}</GoalButton>
       </div>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>

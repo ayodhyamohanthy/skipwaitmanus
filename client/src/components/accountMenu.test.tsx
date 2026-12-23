@@ -28,6 +28,7 @@ const SKIPPY_ACCESS_PATH = "/api/skippie/access";
 // FIRSTVISIT-inbox-alerts: the employer dashboard entry shows only when the account has an employer account.
 const EMPLOYER_ACCOUNT_PATH = "/api/employer/account";
 const VERIFIED = { status: 200, body: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" } };
+const CODE_REQUIRED = { status: 200, body: { ...VERIFIED.body, codeRequired: true } };
 const UNVERIFIED = { status: 200, body: { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } };
 let accessReply: { status: number; body: unknown };
 let skippyReply: { status: number; body: unknown };
@@ -199,6 +200,29 @@ describe("AccountMenu", () => {
     renderMenu();
     await openMenuAndSettle();
     expect(screen.queryByRole("menuitem", { name: "Referrer home" })).toBeNull();
+  });
+
+  it("shows Public referrals link for a verified or code-required referrer and opens /referrer/wall-link", async () => {
+    for (const reply of [VERIFIED, CODE_REQUIRED]) {
+      accessReply = reply;
+      renderMenu();
+      openMenu();
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Public referrals link" }));
+      await waitFor(() => expect(window.location.pathname).toBe("/referrer/wall-link"));
+      cleanup();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("keeps Public referrals link hidden for an unverified account or a failed check", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Public referrals link" })).toBeNull();
+    cleanup();
+    accessReply = { status: 500, body: { error: "We could not check your company-email access" } };
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Public referrals link" })).toBeNull();
   });
 
   it("does not trust a company address on the sign-in account when the server says not verified", async () => {

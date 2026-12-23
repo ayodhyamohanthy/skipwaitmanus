@@ -87,6 +87,13 @@ const ROUTE_SHELL_MANIFEST = {
   // PERF-requests-usable-live: these two shared chunks are left out of the /requests shell preloads.
   "_seo-123.js": { file: "assets/seo-123.js" },
   "_schemas-123.js": { file: "assets/schemas-123.js" },
+  // PERF-phone-budget-2500-next: /queue's own shell starts MyCompanyInbox with the HTML.
+  "src/pages/MyCompanyInbox.tsx": {
+    file: "assets/MyCompanyInbox-123.js", src: "src/pages/MyCompanyInbox.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_queue-data.js", "_seo-123.js", "_schemas-123.js"], css: ["assets/queue-123.css"],
+    dynamicImports: ["src/pages/Conversation.tsx"],
+  },
+  "_queue-data.js": { file: "assets/queue-data-123.js" },
   "src/pages/ReferrerImpact.tsx": {
     file: "assets/ReferrerImpact-123.js", src: "src/pages/ReferrerImpact.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/referrer/GoalReferrerImpact.tsx"],
@@ -214,7 +221,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
-    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "queue.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
     const entryFiles = new Set(ENTRY_ROUTES.map(route => fileFor(route.route)));
     for (const file of ROUTE_SHELL_FILES) {
       const html = readFileSync(path.join(dist, file), "utf8");
@@ -319,6 +326,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
+      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
+      for (const weight of [400, 500, 600, 700]) {
+        expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
+      }
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -419,8 +432,14 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         // Refs #2665: the MyRequests page graph starts with the HTML; a conversation opened later does not.
         {
           file: "requests.html",
-          modules: ["/assets/MyRequests-123.js", "/assets/requests-data-123.js"],
+          modules: ["/assets/MyRequests-123.js", "/assets/requests-data-123.js", "/assets/seo-123.js", "/assets/schemas-123.js"],
           styles: ["/assets/requests-123.css"],
+        },
+        // PERF-phone-budget-2500-next: the MyCompanyInbox graph starts with the HTML, whole static graph included.
+        {
+          file: "queue.html",
+          modules: ["/assets/MyCompanyInbox-123.js", "/assets/queue-data-123.js", "/assets/seo-123.js", "/assets/schemas-123.js"],
+          styles: ["/assets/queue-123.css"],
         },
         // PERF-referrer-routes-lcp: /referrer/impact starts both lazy levels with its shell; the admin page later does not.
         {
@@ -478,10 +497,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344, #2880; PERF-phone-budget-2500 (#2239): the company shell, the /jobs snapshot and
-          // /explore never use the landing's headline font.
+          // Refs #2344, #2880; PERF-phone-budget-2500 (#2239); PERF-phone-budget-2500-next: the company shell, the
+          // /jobs snapshot, /explore and the route shells never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && expected.file !== "explore.html" && !TOKEN_SHELL_FILES.includes(expected.file));
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && expected.file !== "explore.html" && !ROUTE_SHELL_FILES.includes(expected.file) && !TOKEN_SHELL_FILES.includes(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
@@ -539,11 +558,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
-    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
-    for (const view of views) {
-      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
-    }
+    // Each view carries its own h1 (A11Y-nojs-h1): the views are exclusive by width, so a visitor gets exactly
+    // one level-one heading whether or not JavaScript runs, at either width.
+    expect(dom.window.document.querySelectorAll("h1").length).toBe(2);
+    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(1);
     expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
@@ -697,6 +715,15 @@ describe("the guides are pages, not link stubs", () => {
  */
 const MIN_INBOUND_SOURCES = 3;
 
+/**
+ * D-973 (REFER-door-referrer-pages): the referrer workspace `/referrer` is entered through the
+ * referrer's door `/refer` — the employer-policy question and the five rules come before the
+ * work-email sign-in — so the marketing pages and snapshots link to `/refer` instead. The
+ * workspace stays in the sitemap; the door is its one entry, and the door itself must be well
+ * linked (checked below).
+ */
+const DOOR_ENTRY_ROUTES: Readonly<Record<string, string>> = { "/referrer": "/refer" };
+
 /** Every internal path the written page links to, trailing slashes normalized. */
 function outboundTargets(routePath: string): Set<string> {
   const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
@@ -712,9 +739,12 @@ describe("every public route is reachable from the rest of the site", () => {
   it("leaves no public page an orphan or a one-link page", () => {
     const thin = PUBLIC_ROUTES
       .map(route => ({ route: route.route, sources: inboundSources(route.route) }))
-      .filter(entry => entry.sources.length < MIN_INBOUND_SOURCES)
+      .filter(entry => entry.sources.length < MIN_INBOUND_SOURCES && DOOR_ENTRY_ROUTES[entry.route] === undefined)
       .map(entry => `${entry.route} (${entry.sources.length}: ${entry.sources.join(", ") || "nothing"})`);
     expect(thin, `linked from fewer than ${MIN_INBOUND_SOURCES} pages`).toEqual([]);
+    for (const [route, door] of Object.entries(DOOR_ENTRY_ROUTES)) {
+      expect(inboundSources(door).length, `${door} is the entry for ${route}`).toBeGreaterThanOrEqual(MIN_INBOUND_SOURCES);
+    }
   });
 
   it("links each public route to at least two others, so nothing is a dead end", () => {
@@ -825,6 +855,21 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
       },
     });
   }
+  function bootJobs(fonts?: FontLoader, nowMs?: number) {
+    const html = TEMPLATE
+      .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
+      .replace('<link rel="canonical" href="https://skipwait.me/" />', '<link rel="canonical" href="https://skipwait.me/jobs" />')
+      .replace('<div id="root"></div>', '<div id="root"><main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p></main></div>');
+    return new JSDOM(html, {
+      url: "https://skipwait.me/jobs",
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+      beforeParse(window: Window) {
+        if (fonts) Object.defineProperty(window.document, "fonts", { configurable: true, value: fonts });
+        if (nowMs !== undefined) window.performance.now = () => nowMs;
+      },
+    });
+  }
   const settle = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
   const hidden = (window: Window) => window.document.documentElement.classList.contains("sw-boot");
 
@@ -875,6 +920,15 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
     await settle(700);
     expect(hidden(dom.window)).toBe(true);
     await settle(1300);
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("Refs #4987: caps the /jobs snapshot font wait at the 2.5 s navigation deadline", async () => {
+    // The streamed /jobs snapshot can arrive after a slow stylesheet; its font wait must not run past
+    // 2.5 s navigation time, or the snapshot stays hidden until React mounts and the React H1 is the LCP.
+    const dom = bootJobs({ load: () => new Promise(() => {}) }, 2000);
+    await settle(700);
     expect(hidden(dom.window)).toBe(false);
     dom.window.close();
   });
