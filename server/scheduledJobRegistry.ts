@@ -368,6 +368,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createOutcomeCaptureSweep(),
   },
   {
+    name: "no-show-hold-lapse",
+    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createNoShowLapseJob(),
+  },
+  {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
     // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
     name: "open-referrals-sweep",
@@ -375,13 +382,6 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createOpenReferralsSweep(),
-  },
-  {
-    name: "no-show-hold-lapse",
-    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
-    windowMs: 60 * MINUTE,
-    leaseMs: 5 * MINUTE,
-    run: createNoShowLapseJob(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
