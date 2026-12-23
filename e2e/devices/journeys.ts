@@ -108,8 +108,25 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   try {
     await signInAt(page, role);
   } catch (error) {
+    // One good capture of the failure beats five passing runs: what the document held at the moment the form was missing.
+    const held = await page.evaluate(() => {
+      const headings = [...document.querySelectorAll("h1,h2")].map(element => (element.textContent ?? "").trim()).filter(Boolean).slice(0, 4);
+      const inputs = document.querySelectorAll("input").length;
+      const email = document.querySelector('input[type="email"], input[name="email"]');
+      const visible = (element: Element | null) => {
+        if (!element) return "absent";
+        const box = (element as HTMLElement).getBoundingClientRect();
+        const style = getComputedStyle(element as HTMLElement);
+        if (box.width === 0 || box.height === 0) return "zero-box";
+        return style.visibility === "hidden" || style.display === "none" ? "hidden" : "visible";
+      };
+      const spinner = [...document.querySelectorAll('[role="status"],[aria-busy="true"],[class*="skeleton"],[class*="spinner"]')].length;
+      const scripts = [...document.querySelectorAll("script[src]")].map(script => (script.getAttribute("src") ?? "").split("/").pop()).slice(0, 4);
+      return { headings, inputs, emailField: visible(email), spinner, scripts, readyState: document.readyState };
+    }).catch(() => null);
     throw new Error(`${(error as Error)?.message ?? error} [redirects: ${redirects.join(" | ") || "none"}]`
-      + ` [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
+      + ` [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`
+      + ` [document: ${held ? JSON.stringify(held) : "unreadable"}]`);
   } finally {
     page.off("response", onResponse as never);
     page.off("requestfailed", onFailed as never);
@@ -188,6 +205,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const mounted = await companyLink.waitFor({ state: "visible", timeout: 30_000 }).then(() => true).catch(() => false);
       tried.push(`anchor:${mounted ? "visible" : "absent"}`);
       if (mounted) {
+        // The parent's question: does the tap land when the results have stopped moving? Wait for quiet first, and say
+        // in the error whether the tap landed after the wait, so a harness race is never reported as a product bug.
+        await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+        await page.waitForTimeout(2_000);
+        tried.push(`settled:${page.url().split("?")[0]}`);
         await companyLink.click({ timeout: STEP_TIMEOUT })
           .catch(error => { tried.push(`anchor-click:${String((error as Error)?.message ?? error).slice(0, 80)}`); });
         opened = await heading.isVisible({ timeout: STEP_TIMEOUT }).catch(() => false);
