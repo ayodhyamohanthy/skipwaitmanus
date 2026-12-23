@@ -36600,6 +36600,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, open bug issues; D-010, D-153, D-437, D-434, D-200, D-085): issue #4974, measured live 23 Dec 2026 on the deployed build carrying 19c7ade75: the worker seeds /api/jobs/results?offset=0 while the client asks /api/jobs/results?loc=United+States&locDefault=1&offset=0 as soon as the country default applies, so JobsResultsPage.tsx:136 compares two different keys and the seed is never used; 1440x900 first row 2466 ms with one /api/jobs/results call at 2195 ms, 390x844 first row 5827 ms (6979 ms on a repeat). Fix option 1 of #4974: emit a second seed entry for loc=<country>&locDefault=1&offset=0 alongside the plain one and let the client match either, keeping the never-paint-a-different-request rule."
+    },
+    {
+      "id": "ADMIN-activation-conversion-cohort",
+      "title": "Measure how many observed signed-in seeker accounts sent a referral request in admin flow health",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-activation-conversion-cohort.md",
+      "tier": 2,
+      "syncedTo": "D-1154",
+      "lane": "admin-activation-conversion-cohort",
+      "branch": "agent/queue/admin-activation-conversion-cohort",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/components/admin/adminApi.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "design/goal-ui/captures/admin-activation-conversion/",
+        "docs/plans/ADMIN-activation-conversion-cohort.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 CEO review, D-1154: one signed-in account sending twice yields 200% in the synthetic fixture. Preserve counts and downstream rates, suppress the two mixed-unit rates and show the observed 30-day account conversion with its sampling limit. Related: #102."
     }
   ]
 }
