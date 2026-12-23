@@ -42,3 +42,14 @@ export function oneRequestSentence(companyName: string | null | undefined): stri
   const name = companyName?.trim() || "this company";
   return `Send one request to ${name}. It stays open until an employee there answers it, or you withdraw it.`;
 }
+
+/**
+ * The ask card's line when no verified employee has joined yet (PULL-standing-ask). It carries only the
+ * privacy half: the charge sentence directly below it already says when the charge lands, and repeating
+ * "nothing is spent" on the same card reads as anxious. It names no count - the presence label above
+ * already says where the request goes - because a number beside a charge invites being read as a
+ * probability.
+ */
+export function askCardPrivacySentence(): string {
+  return "Your request stays private while it waits for a verified employee to join.";
+}

@@ -21,6 +21,7 @@ import type { PublicCompany } from "@shared/companies";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_CHARGE_SENTENCE, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
+import { askCardPrivacySentence } from "@shared/referrerPresenceCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
@@ -90,6 +91,8 @@ export type AskDrawerProps = {
   /** VOUCH-ui (D-572): verified past employers and AI summary consent; the parent composer owns the state. */
   evidence?: EvidenceChoicesState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
+  /** PULL-standing-ask: the company's referrer presence, so a card with nobody joined says what the wait is. */
+  presence?: "present" | "none" | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
   costRetry?: AskCostRetry | null;
@@ -177,6 +180,12 @@ export function AskDrawer(props: AskDrawerProps) {
       {/* SPEC-first-ask C: one sentence about price, the same at every width, with the edge cases behind
           a link to the section that states them. The old paragraph carried four conditionals and a hedge
           about answer-time data; a hedge at the moment of commitment is not honesty, it is noise. */}
+      {/* PULL-standing-ask: the privacy half of the wait, above the charge sentence and only when nobody
+          has joined. The charge sentence already says nothing is spent until an employee can see it, so
+          this line does not repeat it. */}
+      {props.presence === "none" ? (
+        <p data-testid="goal-ask-privacy" className="text-pretty text-g-meta text-g-ink-2">{askCardPrivacySentence()}</p>
+      ) : null}
       {isRefundDetail ? (
         <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
           {ASK_CHARGE_SENTENCE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
