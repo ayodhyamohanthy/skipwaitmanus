@@ -32985,7 +32985,7 @@
       "tier": 2,
       "lane": "search-in-place-remote-query",
       "branch": "agent/queue/search-in-place-remote-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-915",
       "dependsOn": [],
       "epic": "ROADMAP",
