@@ -1,4 +1,6 @@
-// JOBS-catalog-sync-scale (D-503 (5)): the production store and run on real MySQL. A publication writes only
+
+const BEFORE = new Date("2026-12-10T10:00:00.000Z");
+
 // the jobs that changed, many rows a statement, and a run keeps hundreds of boards fresh inside its budget.
 // No application server and no live provider; the worker owns a random database, never the URL's schema.
 //
