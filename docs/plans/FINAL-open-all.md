@@ -35,9 +35,9 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Suggesting a company (`/api/company-suggestions`) | built and live | on | `QA-final-safety` |
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
 | Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
-| Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `PRIVACY-erasure-release` (owner; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
+| Account deletion | request and completion paths built; live completion unverified (§5.14) | `ERASURE_COMPLETION_ENABLED` and `VITE_ERASURE_COMPLETION_ENABLED` configured `true` | `PRIVACY-erasure-release` (owner; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
-| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111 — `MERGEABLE`, checks `SUCCESS`, still a draft because its row is the owner's) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-build` (D-1126, todo: land the entry point behind the off switch), then `FREE-credits-card-release` (D-939, owner: the flip after the Chargebee TEST-site QA and the owner's yes) |
+| Free allowance verified card (D-079, D-219 (3)) | hosted page and webhook built; no client call or first-cycle gate at `98f242be8` (§5.14) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` and `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` both `true` in source | `FREE-credits-card-build` (D-1126, [open PR #4822](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4822)), then `FREE-credits-card-release` (D-939, owner) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -455,3 +455,23 @@ secrets and webhook endpoint; its build dependency `QA-demo-test-billing-parts` 
 `P1-job-source-create-bounded` (one admin session POST for a slow board; the bounded read, 422 timeout and 500 JSON
 are merged and unit-tested) and `ANALYTICS-clarity-live` (the public Clarity project id secret). No owner row has a
 build precondition left; no new row is needed.
+
+### 5.14 December 23 2026 recount: configured switches and the free allowance (D-481, D-1126)
+
+At `98f242be8` this supersedes §5.13 and §5.9 on these switches and the wallet gate only.
+
+**Configuration, not deployment.** #4823 (`9317a630d`) set nine Worker variables to `true`. #4893 (`88fd0fc24`)
+restored `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` to `false` pending test-only proof from paid order to claimed seat.
+Group, PayForward, WhatsApp and Reach are off in source and have finishing rows. Of the eight still `true` in
+`wrangler.jsonc:108-115`, six also have `VITE_*` set to `true` in `.github/workflows/deploy-pages.yml:167-172`:
+erasure completion, agent payment grants, Web Push, reasons coach, referrer continuity and employment change. The other
+two are `DEMO_TEST_BILLING_ENABLED` and `FREE_CREDITS_REQUIRE_CARD_VALIDATION`. `runtimeFlag(..., false)` supplies a
+fallback. #4895 (`ed3acc723`) records actual client build inputs in `/build-info.json`; source alone cannot prove deployment.
+
+**The wallet does not enforce the card requirement.** `shared/planFamily.ts:102` selects “verified card required” in
+`client/src/pages/PlansV2.tsx:62`, but `client/src` has no call to `POST /api/chargebee/card-validation`. The Dec 23
+public `/plans` read showed “no card needed” on web `ae88c1517`, which predates #4823. `server/creditCycles.ts:64-80`
+grants three referrals without validation; lines 137 and 214 handle recovery, not first-cycle gating. `server/db.ts:6320`
+returns `freeCreditsLocked: false`. The Dec 23 fixture run (51/51 at `1101e7f27`; five suites and wallet code unchanged)
+confirms the unvalidated grant and unlocked summary, not enforcement. Verification still requires resolving the wallet
+contract and proving the flow on Chargebee TEST. Neither configuration nor these tests establish owner approval or a charge.
