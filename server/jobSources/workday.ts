@@ -256,7 +256,11 @@ export async function fetchWorkdayPostingFacts(
  * is reached. `total` is read for nothing and never ends the read.
  */
 export async function fetchWorkdayJobBoard(
-  source: { provider: string; boardToken: string; evidenceUrl?: string },
+  // `etag` is our own stored resume cursor for this board, not a validator: Workday's search endpoint is a POST and
+  // fetchGuardedWorkdayJobs sends no conditional request, so nothing here compares it against the host. Declared for
+  // the same reason greenhouse declares it - the sync hands the stored row's etag to every reader - and read below to
+  // start where the last sweep stopped (JOBS-accumulate, 23 Dec 2026).
+  source: { provider: string; boardToken: string; evidenceUrl?: string; etag?: string | null },
   opts: {
     fetchImpl?: GuardedFetchOptions["fetchImpl"]; maxPages?: number; searchText?: string; now?: () => number;
     /**
