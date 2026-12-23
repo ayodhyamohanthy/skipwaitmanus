@@ -5,7 +5,7 @@
 | Task / tier | `REFER-signin-dialog-close-label` / Tier 2 |
 | Lane / branch | `refer-signin-dialog-close-label` / `agent/queue/refer-signin-dialog-close-label` |
 | Packet | `docs/plans/REFER-signin-dialog-close-label.md` |
-| Checked | main `8bb870ac8`, D-1130 |
+| Checked | main `586a30bb0`, D-1130 |
 | Depends on | none |
 
 ## What changed
@@ -41,6 +41,13 @@ Keep the employer-policy step before work-email sign-in (D-508, D-511).
   the policy page and preserved the return path. The deployed `GoalReferrer-DtR483kU.js`
   contained one “Close setup” label and no sign-in dialog title.
 
+### Make-green evidence
+
+- [Run 51203516928](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51203516928) failed on an ambiguous “Job link” in `reasons-coach` and a “Search companies” timeout in `mobile-v2-release`. Main includes the fixes from #4825 and #4826.
+- On `78d5d9c08`, disabling focus restoration failed the direct work-email close test (D-1094). With restoration enabled, 83/83 tests passed (report `42484ba87`).
+- [Run 51222285419](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51222285419) failed on queue drift (72 missing lines; 80 reproduced against `e5a663ff5`) and an external Cloudflare beacon at all four referrer widths. Integrating `586a30bb0` retains main's queue except for this PR's row and brings in #4848's local response for `https://static.cloudflareinsights.com/beacon.min.js` only. The test still rejects other external requests.
+- D-1129: `git merge-base --is-ancestor 75d911ebc 586a30bb0` confirmed #4198 removed the mislabeled sign-in dialog on main. That verifies the D-1053 fix, not the landing of #4539's regression tests.
+
 ## Status
 
-- REFER-signin-dialog-close-label: done — `75d911ebc` removed the sign-in dialog (D-973). GPT-6.3 Astra (Xingchi 4) · c3e1 — 2026-12-23 — takeover `d62fa6fac`, [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539) checks pending.
+- REFER-signin-dialog-close-label: done on branch — `75d911ebc` removed the sign-in dialog; GPT-6.3 Astra (Xingchi 4) · c3e1, 2026-12-23, claim `37d032f75`. [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539): integrated checks, exact-head CI, landing and BrowserStack proof pending.

@@ -1699,7 +1699,7 @@
       "tier": 2,
       "lane": "jobs-filters-company-sort",
       "branch": "agent/queue/jobs-filters-company-sort",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
@@ -1740,7 +1740,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-503",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-link-company",
       "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
@@ -1846,7 +1846,7 @@
     {
       "row": "ROADMAP",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-501",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -1874,7 +1874,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
       "syncedTo": "D-501",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LOC-typeahead",
       "tier": 2,
@@ -1924,7 +1924,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
       "syncedTo": "D-501",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LOC-job-places",
       "tier": 1,
@@ -2226,7 +2226,7 @@
       "tier": 2,
       "lane": "jobs-sources-readers",
       "branch": "agent/queue/jobs-sources-readers",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-524",
       "dependsOn": [
         "JOBS-sources-review"
@@ -2422,7 +2422,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-501",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -2683,7 +2683,13 @@
         "e2e/devices/playwright.devices.config.ts",
         "e2e/devices/production-journeys.devices.ts",
         "scripts/browserstack-devices.mjs",
-        "AGENTS.md"
+        "AGENTS.md",
+        "docs/MOBILE-PWA-STANDARD.md",
+        "docs/DEVICE-GUIDELINES.md",
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts",
+        "e2e/devices/playwright.android.config.ts",
+        "e2e/devices/measure.ts"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"
@@ -36424,6 +36430,76 @@
         "docs/plans/CI-deploy-head-move.md"
       ],
       "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+    },
+    {
+      "id": "FIX-e2e-job-link-locator",
+      "title": "Red main: the e2e journeys resolve the company search box by its D-506 name (five files)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-e2e-job-link-locator.md",
+      "tier": 2,
+      "lane": "fix-e2e-job-link-v2",
+      "branch": "agent/queue/fix-e2e-job-link-v2",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "e2e/reasons-coach.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "docs/plans/FIX-e2e-job-link-locator.md",
+        "e2e/mobile-install-release.e2e.ts",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CI run 51184564051 e2e: shard 1 failed because getByLabel('Job link') also matches /explore's 'Job title, company or job link' search box (substring match); shard 2 failed because mobile-v2-release still filled the pre-D-506 label 'Search companies'. Test-only fixes: anchor the composer label at the start and fill the company search by its current name in the visible bar. No product, price, money, login or copy change."
+    },
+    {
+      "id": "ACTIVATION-coverage-before-resume",
+      "title": "A seeker learns a company has no referrers before spending a resume: coarse coverage under \"Company identified\" on /start (#99)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ACTIVATION-coverage-before-resume.md",
+      "tier": 2,
+      "lane": "activation-coverage-v2",
+      "branch": "agent/queue/activation-coverage-v2",
+      "status": "done",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyCoverage.ts",
+        "server/companyCoverageRoutes.ts",
+        "server/companyCoverageRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/startGoal.coverage.test.tsx",
+        "docs/plans/ACTIVATION-coverage-before-resume.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "P0 growth issue #99 (owner, 23 Sep 2026). GET /api/company-coverage/:domain answers only covered|waiting (+ a display name) from the directory's own presence, rate limited, no person/count/request (D-174); /start shows the line under Company identified before the resume, using D-439's owner-approved waiting copy, and logs step1_coverage_shown.<state>. A failed read shows nothing."
+    },
+    {
+      "id": "SHARE-unfurl-company",
+      "title": "Share cards unfurl naming the company they were accepted at instead of the generic homepage card (#97)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-unfurl-company.md",
+      "tier": 2,
+      "lane": "share-unfurl-company",
+      "branch": "agent/queue/share-unfurl-company",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "shared/inviteUnfurl.ts",
+        "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
+        "server/inviteUnfurlStore.ts",
+        "server/inviteUnfurlShare.test.ts",
+        "server/inviteUnfurlRoutes.test.ts",
+        "functions/share-card/[token].ts",
+        "scripts/shareCardFunction.test.ts",
+        "docs/plans/SHARE-unfurl-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
     }
   ]
 }

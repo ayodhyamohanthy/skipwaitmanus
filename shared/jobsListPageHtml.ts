@@ -2,7 +2,7 @@
 // 50-role page, total count and numbered page links the app shows, as real anchors a plain fetch can follow.
 import { jobPath } from "./jobPath";
 import {
-  jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE, locatedJobsNoMatchSentence,
+  buildJobsResultsSearch, jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE, locatedJobsNoMatchSentence,
   type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
 } from "./jobsResults";
 import { searchListUpdatedLabel } from "./search";
@@ -129,7 +129,24 @@ export function renderJobsListPage(shell: string, response: JobsResultsResponse,
   if (rewritten === null) return null;
   return rewritten
     .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page, now)}</div>`)
-    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
+    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`)
+    .replace("</body>", () => `${jobsPageSeedScript(response, filters, page)}</body>`);
+}
+
+/**
+ * JOBS-page-seed (23 Dec 2026): the page-1 answer the worker already fetched, so the app paints those rows
+ * instead of fetching the same page a second time. `key` is exactly the request the client would make for the
+ * same page, so a seeded answer is only ever used when it answers that request; a location default, a typed
+ * place or any other difference makes the keys differ and the client fetches as it always did.
+ */
+export function jobsPageSeedKey(filters: JobsResultsFilters, page: number): string {
+  const params = new URLSearchParams(buildJobsResultsSearch(filters));
+  params.set("offset", String((Math.max(1, page) - 1) * JOBS_RESULTS_PAGE_SIZE));
+  return `/api/jobs/results?${params.toString()}`;
+}
+
+export function jobsPageSeedScript(response: JobsResultsResponse, filters: JobsResultsFilters, page: number): string {
+  return `<script type="application/json" data-skipwait-jobs-seed="1">${safeJson({ key: jobsPageSeedKey(filters, page), response })}</script>`;
 }
 
 export type JobsListShellParts = { readonly head: string; readonly tail: string };
@@ -194,6 +211,6 @@ export function renderJobsListStream(shell: string, response: JobsResultsRespons
   const cleanup = `<script>(function(){var r=document.getElementById("root");var s=r&&r.querySelector('[data-skipwait-snapshot="jobs"]');if(s&&r.childNodes.length>1)s.remove();})();</script>`;
   return {
     head: parts.head,
-    body: `${jobsListMarkup(response, filters, selectedId, page, now)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${parts.tail}`,
+    body: `${jobsListMarkup(response, filters, selectedId, page, now)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${jobsPageSeedScript(response, filters, page)}${parts.tail}`,
   };
 }
