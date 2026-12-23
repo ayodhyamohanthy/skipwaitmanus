@@ -36424,6 +36424,25 @@
         "docs/plans/CI-deploy-head-move.md"
       ],
       "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+    },
+    {
+      "id": "BEST-BETS-cold-load",
+      "title": "A slow best-bets load on the referrer home retries once and says it is slow instead of calling it broken",
+      "row": "ROADMAP",
+      "packet": "docs/plans/BEST-BETS-cold-load.md",
+      "tier": 2,
+      "lane": "best-bets-cold-load",
+      "branch": "agent/queue/BEST-BETS-cold-load",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/home/BestBets.tsx",
+        "client/src/components/home/BestBets.test.tsx",
+        "docs/plans/BEST-BETS-cold-load.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "The 5s bound stays per attempt; a cold-load miss retries once before any failure renders, and a genuine timeout gets its own words instead of the outage copy. Client only; no server, schema, route, price, money or switch change."
     }
   ]
 }

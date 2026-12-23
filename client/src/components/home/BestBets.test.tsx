@@ -3,7 +3,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import BestBets, { BEST_BETS_TIMEOUT_MS } from "./BestBets";
+import BestBets, { BEST_BETS_ATTEMPTS, BEST_BETS_LOAD_ERROR, BEST_BETS_SLOW_COPY, BEST_BETS_TIMEOUT_MS, loadBestBets } from "./BestBets";
 
 const { auth, flag } = vi.hoisted(() => ({ auth: { isSignedIn: true }, flag: { on: true } }));
 vi.mock("@shared/bestBets", async importOriginal => ({
@@ -44,10 +44,12 @@ describe("BestBets component (D-456, D-475)", () => {
     vi.stubGlobal("fetch", hanging);
     mount();
     expect(await screen.findByLabelText("Loading your best bets")).toBeTruthy();
-    expect(await screen.findByRole("alert", {}, { timeout: BEST_BETS_TIMEOUT_MS + 2_000 })).toBeTruthy();
+    // A cold-load miss retries once inside the same bound before anything is called a failure.
+    expect(await screen.findByRole("alert", {}, { timeout: BEST_BETS_TIMEOUT_MS * BEST_BETS_ATTEMPTS + 3_000 })).toHaveProperty("textContent", BEST_BETS_SLOW_COPY);
     expect(screen.getByText("Try again")).toBeTruthy();
     expect(screen.queryByLabelText("Loading your best bets")).toBeNull();
-  }, BEST_BETS_TIMEOUT_MS + 5_000);
+    expect(hanging).toHaveBeenCalledTimes(BEST_BETS_ATTEMPTS);
+  }, BEST_BETS_TIMEOUT_MS * BEST_BETS_ATTEMPTS + 8_000);
 
   it("renders nothing and fetches nothing while the switch is off", () => {
     flag.on = false;
@@ -93,16 +95,19 @@ describe("BestBets component (D-456, D-475)", () => {
     expect(screen.getByRole("link", { name: "Add your title and city" }).getAttribute("href")).toBe("/onboarding");
   });
 
-  it("recovers from a failed load with an explicit retry", async () => {
+  it("retries a real failure once by itself, then recovers from the explicit retry", async () => {
     const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ error: "down" }, 503))
       .mockResolvedValueOnce(json({ error: "down" }, 503))
       .mockResolvedValueOnce(json({ profilePrompt: false, bets: [bet(4)] }));
     vi.stubGlobal("fetch", fetchMock);
     mount();
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "We could not load your best bets. Try again.");
+    // A server answer is not a slow load: the alert keeps the failure words, and it only appears after the automatic retry.
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", BEST_BETS_LOAD_ERROR);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(BEST_BETS_ATTEMPTS));
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("link", { name: "Senior Product Designer 4" })).toBeTruthy();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(BEST_BETS_ATTEMPTS + 1));
   });
 
   it("keeps loaded bets readable offline and names the offline state", async () => {
@@ -121,5 +126,48 @@ describe("BestBets component (D-456, D-475)", () => {
     mount();
     expect(screen.getByText("You’re offline. Connect to see your best bets.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadBestBets: one retry inside the same bound, and slow is not the same as broken", () => {
+  const ok = { profilePrompt: false, bets: [bet(1)] } as const;
+  const respondWith = (...results: Array<Response | Error>) => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const impl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      const next = results[Math.min(calls.length - 1, results.length - 1)];
+      if (next instanceof Error) throw next;
+      return next;
+    });
+    return { impl: impl as unknown as typeof fetch, calls };
+  };
+
+  it("returns the answer when the second attempt succeeds, without the caller ever seeing the first miss", async () => {
+    const { impl, calls } = respondWith(json({ error: "down" }, 503), json(ok));
+    await expect(loadBestBets({ token: "t", fetchImpl: impl })).resolves.toEqual(ok);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toBe("/api/best-bets");
+  });
+
+  it("says the answer was slow, not broken, when both attempts run out of time", async () => {
+    const hanging = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    }));
+    await expect(loadBestBets({ token: "t", fetchImpl: hanging as unknown as typeof fetch, timeoutMs: 20 })).rejects.toThrow(BEST_BETS_SLOW_COPY);
+    expect(hanging).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the failure words for a server error and tries only the configured number of times", async () => {
+    const { impl, calls } = respondWith(json({ error: "down" }, 503));
+    await expect(loadBestBets({ token: "t", fetchImpl: impl, attempts: 2 })).rejects.toThrow(BEST_BETS_LOAD_ERROR);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("does not retry after the caller left the page", async () => {
+    const { impl, calls } = respondWith(json({ error: "down" }, 503));
+    const controller = new AbortController();
+    controller.abort();
+    await expect(loadBestBets({ token: "t", fetchImpl: impl, signal: controller.signal })).rejects.toBeTruthy();
+    expect(calls).toHaveLength(1);
   });
 });
