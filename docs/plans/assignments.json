@@ -36705,6 +36705,35 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 agent-readiness review, D-1158: all three live pairs on 23 Dec 2026 changed from 3,822 to 128 jobs when only sort=newest was added. Offer rank or filter with a location, preserve strict defaults for narrowing filters and optional paging, and report known location facts from the selected job source. No store or permission change."
+    },
+    {
+      "id": "AGENT-ACT-invite-status",
+      "title": "Let a seeker’s assistant check one-time invitation status on the request list",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-invite-status.md",
+      "tier": 2,
+      "lane": "agent-act-invite-status",
+      "branch": "agent/queue/agent-act-invite-status",
+      "status": "todo",
+      "syncedTo": "D-1161",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/askInviteMine.ts",
+        "server/privateReferralRoutes.ts",
+        "server/seekerAgentInviteStatus.test.ts",
+        "server/askInvites.minePayload.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/AGENT-ACT-invite-status.md",
+        "docs/plans/tasks/1420-AGENT-ACT-invite-status.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 review, D-1161 (L2): three local runs showed 5/5 invitation states on My Requests and 0/5 on the agent list. Reuse the owner-only projection in GET /api/agent/v1/requests. Return only state and dates, never the link or employee identity. D-895 writes still require send."
     }
   ]
 }

@@ -3714,3 +3714,19 @@ D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-06
 Keep the search and agent checks for pasted links, remote roles, the 28 raw location labels across 77 jobs recorded in D-769 and owner-only exports. D-778 limits D-762: prefer the region for shared canonical names and keep bare New York. D-770 merged in #3712 (`9c1b37631`, ancestor of the cutoff); its [packet](JOBS-inline-place-query.md) still says in progress. D-782 removed the duplicate D-779 restoration. For D-776, `e2928d20b` removed the wait for offer availability; check that the selected plan survives sign-in.
 
 - Cursor: next extant entry **D-782**.
+
+## 23 Dec 2026 · D-515 review 11cb · one-time invitation status
+
+**Active · [D-1161](../decisions/D-1161.md), 7/10.** D-895 shipped two writes in [#4034](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4034). Neither tells the seeker whether the link is still active. In three runs of one six-request fixture the person received 5/5 invite states and the agent 0/5 each time. Queue [the owner-only read](AGENT-ACT-invite-status.md) under D-090/141/178/443. No new owner choice.
+
+**Prior decisions.** Retain D-1157 and D-1158 at 8/10 each: a claim on a link does not establish review of a request, and sorting must not change the location filter. Preserve both tasks from #5058. The five open items, ratings and checks in the preceding review also apply to this claim board. Keep #4843 on hold: [#5036](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5036) reports 16 successful page responses but no saved-and-idle proof.
+
+**Limits.** The scorecard on `094a3a66c` reported API `51a7c7cf` and web `21e3717c`. Five relevant server/shared files and two client files matched the tested source. This is not a live grant check. [Public proof](https://skipwait.me/api/public-proof) returned `insufficient` for 4/4 measures over 90 days as of 23 Dec; private funnel, supply and money figures are unmeasured.
+
+**Cursor · 20 active decisions plus two historical checks on `0c6b6f448`.** D-782 and D-784 (historical, 7/10): one `PLANS-claim-signin-return` row remains and the watchdog has a recorded row. Keep duplicate-ID and branch checks. The following actions have `done` rows, not fresh live passes:
+
+- **8/10:** D-783, D-786, D-789, D-790, D-795–798, D-802. Compare natural-language searches with explicit filters, including “part time” versus the place Time and job titles versus partial company names. D-792: verify returning work-email passkeys on a device. D-803: retest matched and unmatched refunds beyond row 500 with synthetic records.
+- **7/10:** D-785, D-793, D-794, D-799–801. Retain own-draft and country-alias tests, reconcile eligible external counts and demand beyond 12 companies, and keep sandbox requests isolated.
+- **6/10:** D-787, D-788, D-791. Check rendered referral terminology and keep the local total distinct from the worldwide total.
+
+- Cursor: next extant entry **D-804**.
