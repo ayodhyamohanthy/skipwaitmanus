@@ -36568,7 +36568,7 @@
       "syncedTo": "D-1146",
       "lane": "start-fresh-link-wins",
       "branch": "agent/queue/start-fresh-link-wins",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/start/GoalStart.tsx",
