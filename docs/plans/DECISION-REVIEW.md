@@ -3714,3 +3714,23 @@ D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-06
 Keep the search and agent checks for pasted links, remote roles, the 28 raw location labels across 77 jobs recorded in D-769 and owner-only exports. D-778 limits D-762: prefer the region for shared canonical names and keep bare New York. D-770 merged in #3712 (`9c1b37631`, ancestor of the cutoff); its [packet](JOBS-inline-place-query.md) still says in progress. D-782 removed the duplicate D-779 restoration. For D-776, `e2928d20b` removed the wait for offer availability; check that the selected plan survives sign-in.
 
 - Cursor: next extant entry **D-782**.
+
+## 23 Dec 2026 · D-515 CEO review 41ff · seeker search, request and pricing
+
+On web `21e3717c3`, one signed-out Chrome search for “Product Manager” showed 98 results in India and 1,397 across all locations. The Sarvam AI result opened the right job. The request dialog named the wrong person as accepting in both views (1280 and 390, one browser). `/pricing` and `/plans` agreed on all three INR plan amounts. No request sent, checkout or card verification attempted. D-018/D-054 conversion, D-065 reconciliation and D-064 supply remain unmeasured here.
+
+**Decisions · active, 8/10 each.** Keep D-1157 and D-1158 from #5058: the 9 identical request reads and 3 inconsistent search pairs warrant tests for review state and location mode. Two new registrations, not releases:
+
+- [D-1159](../decisions/D-1159.md) · [ASK-ai-summary-consent](ASK-ai-summary-consent.md). Tell the seeker who may read the optional summary before accepting, separately from the locked resume. Test the accessible description independently of the referrer's copy.
+- [D-1160](../decisions/D-1160.md) · [QA-device-no-show-state](QA-device-no-show-state.md). [BrowserStack build skipwait-devices-51354920443](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51354920443) skipped iOS after an unexpected state reply. Android timed out at sign-in. Neither proved the request. The tests require two warnings the disabled UI omits. Nine existing evidence, policy, route and runner suites passed 143/143 on `094a3a66c` without detecting either gap.
+
+**First five open items on the assignment board (active):**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Retest `/jobs` on the same network profile against [4,204 ms LCP](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206) and the 4,000 ms bound.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. [Run 51354920991](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51354920991/artifacts/17673485579) recorded 4/4 HTTP 200 for home and setup at 1280/390 (web/API `dcddcfe7d`). Navigation cannot prove saved preferences. Keep #4843 held; #5036 at `3113afdbc` conflicts with main's D-1154. Reconcile the existing fixture proposal.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Verify employer ownership separately from the owner's Firecrawl credit decision.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. Keep the two contradictory-state regressions separate from the owner's disposition and test-account requirements. No new owner decision.
+
+**Cursor · D-782–D-801.** **8/10:** D-783, D-786, D-789, D-790, D-792, D-795–D-798. **7/10:** D-782, D-784, D-785, D-793, D-794, D-799–D-801. **6/10:** D-787, D-788, D-791. D-782 and D-784 are historical queue repairs (one D-776 row remains; #3660 is recorded); the rest remain active. Keep the 20 Dec query contrasts (“engineer jobs” 0 vs “engineer” 11,869; Meta matched Metal), passkey-first and referral wording checks. Check local totals separately from global totals, and exclude stale and internal accounts from supply metrics. Keep sandbox activity out of real demand.
+
+- Cursor: next extant entry **D-802**.

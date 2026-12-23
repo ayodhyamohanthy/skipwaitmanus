@@ -1,0 +1,23 @@
+{
+  "id": "ASK-ai-summary-consent",
+  "title": "Tell seekers who can see the optional AI summary before accepting a referral request",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-ai-summary-consent.md",
+  "tier": 2,
+  "syncedTo": "D-1159",
+  "lane": "ask-ai-summary-consent",
+  "branch": "agent/queue/ask-ai-summary-consent",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "shared/vouchEvidence.ts",
+    "shared/vouchEvidence.test.ts",
+    "client/src/components/ask/evidenceChoices.test.tsx",
+    "client/src/pages/ask.test.tsx",
+    "client/src/pages/exploreDrawer.test.tsx",
+    "design/goal-ui/captures/ask-ai-summary-consent/",
+    "docs/plans/ASK-ai-summary-consent.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1159: 2/2 Chrome viewport checks on web 21e3717c3 told the seeker they accept; 0/2 explained pre-acceptance summary visibility. Correct only VOUCH_AI_CONSENT_NOTE and test both roles. Preserve default-off consent per request, the reviewer note and resume access. Device proof unverified."
+}

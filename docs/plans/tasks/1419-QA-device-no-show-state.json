@@ -1,0 +1,26 @@
+{
+  "id": "QA-device-no-show-state",
+  "title": "Verify the no-show state before BrowserStack sessions and check the right warnings before Send and Accept",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-device-no-show-state.md",
+  "tier": 2,
+  "syncedTo": "D-1160",
+  "lane": "qa-device-no-show-state",
+  "branch": "agent/queue/qa-device-no-show-state",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa-devices-live.yml",
+    "scripts/browserstack-devices.mjs",
+    "scripts/liveQaDeviceNoShow.mjs",
+    "scripts/liveQaDeviceNoShow.test.ts",
+    "scripts/liveQaDeviceNoShowWorkflow.test.ts",
+    "e2e/devices/journeys.ts",
+    "e2e/devices/production-journeys.devices.ts",
+    "e2e/devices/production-journeys.sdk.devices.ts",
+    "docs/plans/QA-device-no-show-state.md",
+    "docs/plans/tasks/1419-QA-device-no-show-state.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1160: repair the #4865 regression after QA-device-cloud. Run 51354920443 admitted Android after failed preflight; neither warning was reached. Require verified state for both runners, check both warnings off and on, and budget suspended proof only when enabled. No rollout or sign-in change."
+}
