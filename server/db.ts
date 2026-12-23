@@ -160,6 +160,7 @@ import { PaymentReviewRefusedError, closeRefundedPaymentReviewTx } from "./payme
 import { PAYMENT_REVIEW_NOTE_MAX, paymentReviewKind, paymentReviewRefusal, type PaymentReviewDecision, type PaymentReviewOutcome, type RefundReviewReason } from "../shared/paymentReview";
 import { recordPaidEvidenceTx, recordedRefundsCoverPaymentTx, refundEventRecordedTx, settleRefundOfNonCreditedPaymentTx, summariseRecordedRefunds } from "./paymentRefundEvents";
 import { validateOpportunityTargetUrl } from "./opportunityTargetUrl";
+import { employerPostingDomain, readEmployerPosting } from "./employerPosting";
 import { publicDisplayNameOf, publicFirstNameOf } from "./publicName";
 import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
@@ -7822,7 +7823,28 @@ export async function listAdminApprovalQueue(limit: number = 100) {
     const duplicateDomainCount = domain ? employerApplications.filter(other => other.id !== application.id && other.billingEmail.endsWith(`@${domain}`)).length : 0;
     items.push({ kind:"employer_application", id:application.id, status:application.status === "approved" ? "approved" : application.status === "rejected" || application.status === "revoked" ? "declined" : application.status === "pending" ? "pending" : "under_review", companyDomain:domain, createdAt:application.submittedAt, updatedAt:application.updatedAt, summary:`${application.companyName} employer access application`, meta:{ companyName:application.companyName, billingEmail:application.billingEmail, duplicatePersonCount, duplicateDomainCount, evidenceVersion:application.evidenceVersion, reviewDueAt:new Date(application.submittedAt.getTime()+24*60*60*1000) } });
   }
-  return items.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, safeLimit);
+  return capApprovalQueue(items, safeLimit);
+}
+
+const OPEN_APPROVAL_STATUSES = new Set<AdminApprovalQueueStatus>(["pending", "under_review", "requires_review"]);
+
+/**
+ * The queue's cap keeps one row of every kind before the newest rows fill the rest, so a busy
+ * queue trims each kind's own tail and never drops a whole kind. Without it, 250 newer seeker
+ * requests hide a long-pending employer application that is the one record waiting for a decision.
+ * A kind contributes its newest open row, or its newest row when nothing in it is open.
+ */
+export function capApprovalQueue<T extends { kind: string; status: string; updatedAt: Date }>(items: readonly T[], limit: number): T[] {
+  const sorted = [...items].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  if (sorted.length <= limit) return sorted;
+  const reserved = new Map<string, T>();
+  for (const item of sorted) {
+    const held = reserved.get(item.kind);
+    if (!held || (OPEN_APPROVAL_STATUSES.has(item.status as AdminApprovalQueueStatus) && !OPEN_APPROVAL_STATUSES.has(held.status as AdminApprovalQueueStatus))) reserved.set(item.kind, item);
+  }
+  const kept = new Set<T>(Array.from(reserved.values()).slice(0, limit));
+  for (const item of sorted) { if (kept.size >= limit) break; kept.add(item); }
+  return sorted.filter(item => kept.has(item));
 }
 
 export async function resolveAdminApproval(adminUserId: number, itemKind: AdminApprovalQueueKind, itemId: number, decision: "approved" | "rejected", note?: string) {
@@ -7847,7 +7869,7 @@ export async function resolveAdminApproval(adminUserId: number, itemKind: AdminA
       if(Number(updated[0]?.affectedRows??0)!==1) throw new Error("This record was already resolved");
       if(target !== "approved"){ await tx.update(profileUnlocks).set({revokedAt:now,revocationReason:"employer_access_rejected"}).where(and(eq(profileUnlocks.employerUserId,row.userId),isNull(profileUnlocks.revokedAt))); await tx.update(employerTalentRefs).set({revokedAt:now}).where(and(eq(employerTalentRefs.employerUserId,row.userId),isNull(employerTalentRefs.revokedAt))); }
       await tx.insert(operationalActivityLogs).values({actorUserId:adminUserId,action:`admin.employer_${target}`,outcome:"success",resourceType:"employer_application",resourceId:String(itemId),companyDomain:row.billingEmail.split("@")[1],metadata:JSON.stringify({note:trimmedNote,evidenceVersion:row.evidenceVersion,applicationVersion:row.applicationVersion})});
-      await tx.insert(notifications).values({userId:row.userId,category:"system",title:`Employer access ${target}`,body:target === "approved" ? "Your employer workspace is approved." : "Your employer application was not approved. Review the note and resubmit corrected evidence.",eventKey:`employer-application:${itemId}:${row.applicationVersion}:${target}`}).onDuplicateKeyUpdate({set:{eventKey:`employer-application:${itemId}:${row.applicationVersion}:${target}`}});
+      await tx.insert(notifications).values({userId:row.userId,category:"system",title:`Employer access ${target}`,body:target === "approved" ? "Your employer workspace is approved." : trimmedNote ? "Your employer application was not approved. Review the note and resubmit corrected evidence." : "Your employer application was not approved. Resubmit with corrected company details if you think this was a mistake.",eventKey:`employer-application:${itemId}:${row.applicationVersion}:${target}`}).onDuplicateKeyUpdate({set:{eventKey:`employer-application:${itemId}:${row.applicationVersion}:${target}`}});
       return {kind:itemKind,id:itemId,status:target === "approved" ? "approved" as const : "declined" as const};
     });
   }
@@ -8277,6 +8299,35 @@ export async function listEmployerOpportunities(userId: number) {
   const rows = await db.select({ id: companyOpportunities.id, companyDomain: companyOpportunities.companyDomain, kind: companyOpportunities.kind, roleTitle: companyOpportunities.roleTitle, location: companyOpportunities.location, compensation: companyOpportunities.compensation, isActive: companyOpportunities.isActive, sponsoredTier: companyOpportunities.sponsoredTier, sponsoredUntil: companyOpportunities.sponsoredUntil, createdAt: companyOpportunities.createdAt }).from(companyOpportunities).where(eq(companyOpportunities.ownerId, userId)).orderBy(desc(companyOpportunities.createdAt)).limit(50);
   const now = Date.now();
   return rows.map(row => ({ ...row, isSponsored: Boolean(row.sponsoredUntil && row.sponsoredUntil.getTime() > now) }));
+}
+
+/**
+ * EMPLOYER-post-urgent-role: an approved employer account posts an urgent
+ * (hiring_now) role. Publishing an opportunity used to require a personal
+ * verified work email, so an approved employer had no way to post at all; the
+ * approved employer account is the authority here, and its directory identity
+ * names the company (server/employerPosting.ts). The role link is validated
+ * against that company's domains, and the posting allowance and expiry clock
+ * are the ones an employee post uses (D-022). A paid placement still buys no
+ * priority (D-040).
+ */
+export async function publishEmployerOpportunity(userId: number, body: unknown) {
+  const parsed = readEmployerPosting(body);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const account = (await db.select({ companyName: employerAccounts.companyName, billingEmail: employerAccounts.billingEmail, approvalStatus: employerAccounts.approvalStatus }).from(employerAccounts).where(eq(employerAccounts.userId, userId)).limit(1))[0];
+  if (!account || account.approvalStatus !== "approved") throw new Error("Employer access is required");
+  const identity = { companyName: account.companyName, billingEmail: account.billingEmail };
+  const company = employerPostingDomain(identity, await resolveEmployerDirectoryCompany(db, identity));
+  if (!company.ok) throw new Error(company.error);
+  const family = await resolveListedCompanyDomainFamily(db, company.domain);
+  const targetRoleUrl = await validateOpportunityTargetUrl(parsed.value.targetRoleUrl, family.domains.length ? family.domains : [company.domain], resolveEmployerDomainFromTargetUrl);
+  const [openRow] = await db.select({ n: count() }).from(companyOpportunities).where(and(eq(companyOpportunities.ownerId, userId), liveOpportunityCondition()));
+  const [dayRow] = await db.select({ n: count() }).from(companyOpportunities).where(and(eq(companyOpportunities.ownerId, userId), gt(companyOpportunities.createdAt, new Date(Date.now() - 86_400_000))));
+  const blocked = checkPostingAllowance({ openCount: Number(openRow?.n ?? 0), lastDayCount: Number(dayRow?.n ?? 0) });
+  if (blocked) throw new Error(blocked);
+  const result = await db.insert(companyOpportunities).values({ ownerId: userId, companyDomain: family.primaryDomain, kind: "hiring_now", roleTitle: parsed.value.roleTitle, targetRoleUrl, location: parsed.value.location, compensation: parsed.value.compensation, isActive: true, showPosterFirstName: false, expiresAt: opportunityWindowEnd(Date.now()) });
+  return { id: Number(result[0].insertId), companyDomain: family.primaryDomain, kind: "hiring_now" as const, roleTitle: parsed.value.roleTitle, location: parsed.value.location, compensation: parsed.value.compensation };
 }
 
 // D-040: a paid placement never buys priority. Employee posts stay newest-first

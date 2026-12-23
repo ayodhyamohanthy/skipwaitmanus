@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryResponseSchema, type AdminCompany, type PublicCompany } from "../shared/companies";
-import { GLOBAL_LANDING, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { LANDING_PRESENCE_COMPANIES, landingWordmarksResponseSchema } from "../shared/landingContent";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
 import { computeOpportunityRulesVersion } from "../shared/opportunityAskRules";
@@ -21,6 +21,53 @@ function appWith(deps: Partial<CompanyDirectoryRouteDeps> = {}) {
   return { app, activity };
 }
 
+// PERF-companies-etag (owner, 22 Dec 2026): the list is 138KB for 875 companies. It carries a version tag over the rows
+// it is built from, answers 304 when the caller already holds that version, and keeps the 200 body byte for byte.
+describe("GET /api/companies carries a version tag", () => {
+  const directory = { companies: [wipro, { ...wipro, slug: "tcs", name: "TCS", domains: ["tcs.com"] }] };
+
+  it("answers 200 with the tag and the unchanged body", async () => {
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => ({ directory, etag: '"v1"' }) });
+    const response = await request(app).get("/api/companies");
+    expect(response.status).toBe(200);
+    expect(response.headers.etag).toBe('"v1"');
+    expect(response.headers["cache-control"]).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=60");
+    expect(response.body).toEqual(directory);
+  });
+
+  it("answers 304 with no body when the caller already holds that version", async () => {
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => ({ directory, etag: '"v1"' }) });
+    const response = await request(app).get("/api/companies").set("If-None-Match", '"v1"');
+    expect(response.status).toBe(304);
+    expect(response.text).toBe("");
+    expect(response.headers.etag).toBe('"v1"');
+    expect(response.headers["cache-control"]).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=60");
+  });
+
+  it.each([
+    ["a weak validator", 'W/"v1"'],
+    ["a list containing it", '"other", "v1"'],
+    ["any current representation", "*"],
+  ])("accepts %s", async (_label, header) => {
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => ({ directory, etag: '"v1"' }) });
+    expect((await request(app).get("/api/companies").set("If-None-Match", header)).status).toBe(304);
+  });
+
+  it("serves the body when the caller holds a different version", async () => {
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => ({ directory, etag: '"v2"' }) });
+    const response = await request(app).get("/api/companies").set("If-None-Match", '"v1"');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(directory);
+  });
+
+  it("never caches the failure", async () => {
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => { throw new CompanyDirectoryUnavailableError(); } });
+    const response = await request(app).get("/api/companies");
+    expect(response.status).toBe(503);
+    expect(response.headers["cache-control"]).toBe("no-store");
+  });
+});
+
 describe("GET /api/companies/search", () => {
   const list = async () => ({ companies: [wipro, { ...wipro, slug: "tcs", name: "TCS", domains: ["tcs.com"] }], openCount: 2 });
   it("is not swallowed by /:slug and finds TCS by alias", async () => {
@@ -32,9 +79,22 @@ describe("GET /api/companies/search", () => {
     expect(r.headers["cache-control"]).toBe("public, max-age=60");
     expect(r.body.companies.map((c: { slug: string }) => c.slug)).toEqual(["tcs"]);
   });
-  it("refuses unknown query keys", async () => {
+  // SEARCH-ignore-unknown-params (owner, 22 Dec 2026): a stray tracking parameter used to break company search with a
+  // 400. Unknown keys are ignored now; a malformed value of a key this route reads still fails.
+  it("ignores an unknown query key instead of refusing the search", async () => {
+    const { app } = appWith({ listCompanyDirectory: list, discoverCompanies: async () => ({ companies: [], degraded: false }) });
+    const tagged = await request(app).get("/api/companies/search?q=tcs&utm_source=newsletter&industry=x");
+    expect(tagged.status).toBe(200);
+    expect(tagged.body.companies.map((c: { slug: string }) => c.slug)).toEqual(["tcs"]);
+  });
+
+  it.each([
+    ["a malformed exact", "?q=tcs&exact=0"],
+    ["an over-long q", `?q=${"x".repeat(81)}`],
+    ["a repeated q", "?q=tcs&q=wipro"],
+  ])("still refuses %s", async (_label, query) => {
     const { app } = appWith({ listCompanyDirectory: list });
-    expect((await request(app).get("/api/companies/search?q=tcs&industry=x")).status).toBe(400);
+    expect((await request(app).get(`/api/companies/search${query}`)).status).toBe(400);
   });
   it("carries no availability field", async () => {
     const { app } = appWith({ listCompanyDirectory: list, discoverCompanies: async () => ({ companies: [], degraded: false }) });
@@ -152,12 +212,14 @@ describe("GET /api/companies/search", () => {
 });
 
 describe("public company directory routes", () => {
-  it("serves the listed directory with a public cache header", async () => {
-    const { app } = appWith({ listCompanyDirectory: async () => ({ companies: [wipro], openCount: 1 }) });
+  it("serves the listed directory with a public cache header and its version", async () => {
+    const directory = { companies: [wipro], openCount: 1 };
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => ({ directory, etag: '"v1"' }) });
     const response = await request(app).get("/api/companies?purpose=verify");
     expect(response.status).toBe(200);
-    expect(response.headers["cache-control"]).toBe("public, max-age=60");
-    expect(companyDirectoryResponseSchema.parse(response.body)).toEqual({ companies: [wipro], openCount: 1 });
+    expect(response.headers["cache-control"]).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=60");
+    expect(response.headers.etag).toBe('"v1"');
+    expect(companyDirectoryResponseSchema.parse(response.body)).toEqual(directory);
   });
 
   it("serves one company and 404s an unknown or hidden slug with the kit copy", async () => {
@@ -179,7 +241,7 @@ describe("public company directory routes", () => {
   });
 
   it("answers 503 when the directory is unavailable and never caches the failure", async () => {
-    const { app } = appWith({ listCompanyDirectory: async () => { throw new CompanyDirectoryUnavailableError(); } });
+    const { app } = appWith({ listCompanyDirectoryWithTag: async () => { throw new CompanyDirectoryUnavailableError(); } });
     const response = await request(app).get("/api/companies");
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toBe("no-store");
@@ -217,9 +279,11 @@ describe("GET /api/landing/wordmarks (LANDING-hero-referrer-presence, D-592)", (
       { slug: "openai", present: false },
       { slug: "coinbase", present: false },
       { slug: "pinterest", present: false },
+      { slug: "mongodb", present: false },
+      { slug: "ibm", present: false },
     ] });
     expect(landingWordmarksResponseSchema.parse(response.body)).toEqual(response.body);
-    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual([...GLOBAL_LANDING.wordmarks]);
+    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual([...LANDING_PRESENCE_COMPANIES]);
   });
 
   it("carries no person, count or availability field", async () => {
