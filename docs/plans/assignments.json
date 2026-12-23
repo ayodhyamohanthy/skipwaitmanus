@@ -3135,7 +3135,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/GAPS-dec9.md",
       "syncedTo": "D-530",
-      "status": "todo",
+      "status": "done",
       "epic": "GAPS-dec9",
       "id": "PRIVACY-chat-check-line",
       "title": "Publish the owner-approved chat-check sentence in /privacy section 03, word for word (D-530)",
