@@ -142,6 +142,22 @@ Every figure carries its source, its date and its sample, exactly as `docs/DESIG
 
 The comparable is named in every case. "Above the median" is a claim about a specific set of peers, and if the peer set is not named the claim does not count.
 
+Additional domains for the measurement rule (owner, 23 Dec 2026): distribution, channels and markets.
+
+- **Distribution:** where we actually appear, not where we have submitted. Counted per surface: launch and directory listings that are live, brand profiles that exist and post, pages indexed by each search engine, and the share of AI answers that name us. A submission that was never published is a zero, not an attempt.
+- **Channels:** per channel, and always with the free ones counted as zero cost rather than unmeasured. Reach, engagement, signups and referrer verifications, attributed to the channel that produced them. A channel with no attribution is recorded as unattributed rather than credited to whoever wants it.
+- **Markets:** per geography, never as "global". Indexed pages, signups, verified referrers, and jobs covered, split by market. "Global" is a claim about specific markets and has to name them.
+
+The same rule applies to all three as to everything else: a named comparable, a date, a sample, and a stated zero where the number is zero.
+
+### The target is above the top performer, not at the median (owner, 23 Dec 2026)
+
+A published pass line is a floor we must clear to be acceptable. The median is where the field sits. Neither is the target. **The target is the best measured figure in the class, and we aim above it.** Where a published threshold and the top performer's real figure disagree, the higher wins.
+
+This applies to every domain above: performance, accessibility, code quality, marketing, sales, distribution, channels, markets, price, pitch and store presence.
+
+Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
