@@ -37,9 +37,11 @@ for (const viewport of [{ name: "390", width: 390, height: 844 }, { name: "deskt
     const delayMs = Number(process.env.E2E_SLOW_ROUTE_DELAY_MS) > 0 ? Number(process.env.E2E_SLOW_ROUTE_DELAY_MS) : DEFAULT_SLOW_ROUTE_DELAY_MS;
     await holdRoutes(page, [{ path: OFFER_PATH, delayMs }]);
 
+    // The offer request is what makes this the plans screen whose answer is late;
+    // waiting for it avoids presuming any heading text.
+    const offerRequested = page.waitForRequest(request => request.url().includes(OFFER_PATH), { timeout: 20_000 });
     await page.goto("/plans");
-    // The page shell renders before the held answer arrives.
-    await expect(page.getByRole("heading", { name: /plan/i }).first()).toBeVisible();
+    await offerRequested;
 
     // Assert while the offer is genuinely still outstanding, not after it lands.
     expect(await offerStillPending(page, OFFER_PATH), "the offer answer is still outstanding").toBe(true);
@@ -55,6 +57,8 @@ test("the environment can ask for held routes without editing this spec", async 
   const routes = heldRoutesFromEnv();
   expect(Array.isArray(routes)).toBe(true);
   await holdRoutes(page, routes);
+  const offerRequested = page.waitForRequest(request => request.url().includes(OFFER_PATH), { timeout: 20_000 });
   await page.goto("/plans");
-  await expect(page.getByRole("heading", { name: /plan/i }).first()).toBeVisible();
+  await offerRequested;
+  await expect(page.locator("main")).toBeVisible();
 });
