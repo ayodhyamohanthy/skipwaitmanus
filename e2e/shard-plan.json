@@ -33,6 +33,7 @@
       "e2e/withdraw.e2e.ts"
     ],
     "2": [
+      "e2e/agent-request-review-state.e2e.ts",
       "e2e/alert-channels-release.e2e.ts",
       "e2e/ask-cost.e2e.ts",
       "e2e/banded-checkout.e2e.ts",
