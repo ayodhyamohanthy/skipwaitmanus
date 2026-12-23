@@ -19414,7 +19414,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PICKER-bug-fix-lookup.md",
       "syncedTo": "D-926",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
