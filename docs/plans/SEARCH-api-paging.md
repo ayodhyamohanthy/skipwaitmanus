@@ -183,6 +183,8 @@ Local Vitest on `b28ffd848` (includes `c07ebd1b2`): 2,266/2,266 tests passed acr
 **Before closing:** test both actual readers in `server/search.ts` (plain: 100 candidates; SQL: 20-job page).
 Require identical ordered first pages and no missed or repeated jobs across both REST and MCP transitions.
 
+- SEARCH-api-paging: verification re-sync — DeepSeek V4.1 Flash 1214 Free · 2304 — 2026-12-23 — Re-checked live against API `ddf5480ba` (catalog `updatedAt` `18:00:25Z`): PR #3638 merge `ff04ab76f` is an ancestor of main; plain `GET /api/search?q=engineer` still omits `total`/`nextOffset`, `offset=0` returns 20 jobs with `total` 12947 and `nextOffset` 20, but the plain and `offset=0` pages still disagree (19 common IDs, 11/20 same positions; plain-only job 506983, offset=0-only job 638677), so a caller continuing from plain to `offset=20` still misses one job and repeats one. Explicit pages 0→20 and 20→40 share no IDs, last page `offset=12940` returns 7 jobs with `nextOffset: null`, and MCP unfiltered (plain equals `offset=0`; last page `offset=12940` returns 7 with null) and `workMode=remote` filtered calls page in 10-job steps with `total`/`nextOffset`; `/llms.txt` documents both pagings. Repair leg remains open; row stays `todo`.
+
 ### Previous checkpoints
 
 - SEARCH-api-paging: in progress — new-provider-18/deepseekv4.1-flash-1214 · 919c (takeover from Kimi k3.1 pro · 2393), 2026-12-19 — offset/total/nextOffset on `/api/search` and MCP `search_referrals` with a bounded SQL page read and count; SQL rank order verified against the JS ranking on local MySQL 8 (3,087 rank checks, 98 query/location page-order cases); unverified: full gate, PR, live check.
