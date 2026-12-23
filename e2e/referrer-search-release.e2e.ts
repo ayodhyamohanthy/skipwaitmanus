@@ -213,6 +213,11 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       await adaPage.locator("#find-me-location").selectOption("remote");
       await adaPage.locator("#find-me-open-to").fill(uniqueRole);
       await adaPage.locator("#find-me-pitch").fill("I design reliable products and test them with people.");
+      // The rule this branch ships is choose-the-companies, not findable-by-everyone-except: the switch
+      // refuses to turn on until at least one company is chosen, so the journey chooses this run's
+      // fictional company the way a person would, through the search beside the switch.
+      await adaPage.locator("#find-me-company-search").fill(company.name);
+      await adaPage.getByRole("button", { name: `Choose ${company.name}` }).click();
       await expect(adaPage.getByRole("switch", { name: "Let verified employees find me" })).toHaveAttribute("aria-checked", "false");
       await adaPage.getByRole("switch", { name: "Let verified employees find me" }).click();
       await expect(adaPage.getByText("You’re visible to verified employees at the companies you chose. Nobody else can find you. You can turn this off any time.")).toBeVisible({ timeout: 15_000 });
