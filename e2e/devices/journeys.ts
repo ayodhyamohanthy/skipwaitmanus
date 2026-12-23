@@ -279,6 +279,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         if (!visible) throw new Error("TAP FORENSICS: the company link never became visible");
         await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
         await page.waitForTimeout(2_000);
+        const boxBefore = await link.boundingBox();
+        // The first run measured the row at y=1185, below the fold, and elementFromPoint answered "nothing at that point".
+        // Scroll it into view the way a click does, then measure again: if the row moves after the scroll, that is the bug.
+        await link.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => {});
+        await page.waitForTimeout(600);
         const box = await link.boundingBox();
         const aim = box ? { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) } : null;
         const at = aim ? await page.evaluate(({ x, y }) => {
@@ -308,7 +313,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         await page.waitForTimeout(1_500);
         const after = page.url();
         throw new Error(`TAP FORENSICS ${JSON.stringify({
-          link: { box: box ? { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) } : null, aim },
+          link: {
+            boxBefore: boxBefore ? { y: Math.round(boxBefore.y), h: Math.round(boxBefore.height) } : null,
+            boxAfterScroll: box ? { y: Math.round(box.y), h: Math.round(box.height) } : null,
+            aim,
+            viewport: await page.evaluate(() => ({ h: window.innerHeight, scrollY: Math.round(window.scrollY) })).catch(() => null),
+          },
           atAim: at,
           navigated: before !== after,
           urlBefore: before.split("?")[0],
