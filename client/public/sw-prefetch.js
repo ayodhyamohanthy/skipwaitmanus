@@ -20,12 +20,14 @@
     // signed out, so every visitor can start it.
     window.__swAuthMe = { at: Date.now(), response: fetch("/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D", { credentials: "include" }) };
     if (signedIn) {
-      // The shell's credits pill is aria-busy while it loads and the claim-offer check reads the same URL;
-      // two early answers let both resolve with the page instead of after the app mounts.
+      // Always start the shell's credit balance with the page.
       window.__swCredits = { at: Date.now(), responses: [
-        fetch("/api/credits/summary?role=job_seeker", { credentials: "include" }),
         fetch("/api/credits/summary?role=job_seeker", { credentials: "include" })
       ] };
+      // GoalShell hides Claim offer below 500px. Keep its separate read when the width is unknown.
+      if (typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 500px)").matches) {
+        window.__swCredits.responses.push(fetch("/api/credits/summary?role=job_seeker", { credentials: "include" }));
+      }
       // The private trust-score card is aria-busy while it loads; start its read with the HTML too.
       window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
     }

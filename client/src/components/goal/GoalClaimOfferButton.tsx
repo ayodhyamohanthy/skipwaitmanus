@@ -13,6 +13,7 @@ import {
   shouldShowClaimOffer,
 } from "@shared/earlyBirdOffer";
 import { bandedOfferResponseSchema } from "@shared/subscriptionManagement";
+import { useMinWidth } from "./useIsDesktop";
 
 const BANDED_OFFER_ENDPOINT = "/api/chargebee/banded/offer";
 
@@ -89,6 +90,7 @@ export function useClaimOfferPaidPlanBlocked({
     const resolvePaidPlan = async () => {
       try {
         const token = getToken ? await getToken() : null;
+        if (cancelled) return;
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
         // PERF-phone-budget-2500-next: a cookie-only session may take the early credit summary sw-prefetch.js started.
         const earlySummary = token ? null : takePrefetchedCredits();
@@ -266,8 +268,10 @@ export function useShellClaimOfferSlots({
 }) {
   const [path] = useLocation();
   const onPlansRoute = /^\/plans(?:\/|\?|$)/.test(path);
+  // GoalShell hides even the compact offer below 500px (max-[500px]:hidden).
+  const hasOfferSpace = useMinWidth(500);
   const blockedByPlan = useClaimOfferPaidPlanBlocked({
-    enabled,
+    enabled: enabled && hasOfferSpace,
     isLoaded,
     isSignedIn,
     getToken,

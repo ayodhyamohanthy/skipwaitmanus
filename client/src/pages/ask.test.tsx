@@ -29,11 +29,14 @@ const { go, searchState, authState, signIn } = vi.hoisted(() => ({
   signIn: vi.fn(),
 }));
 
-vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken: async () => (authState.isSignedIn ? "test-token" : null) }),
-  useUser: () => ({ user: authState.isSignedIn ? { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } : null }),
-  SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock("@/_core/auth", () => {
+  const getToken = async () => (authState.isSignedIn ? "test-token" : null);
+  return {
+    useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken }),
+    useUser: () => ({ user: authState.isSignedIn ? { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } : null }),
+    SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  };
+});
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/ask", go],
@@ -139,6 +142,28 @@ describe("Ask composer page (goal, W2)", () => {
     expect(screen.queryByLabelText("Job function")).toBeNull();
     expect(document.querySelector(".page-content, .page-heading")).toBeNull();
     expect(document.querySelector("[data-skipwait-screen='ask']")).toBeTruthy();
+  });
+
+  it("skips the hidden Claim offer request at 390px while showing the balance and composer", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    const matchMedia = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => query === "(min-width: 500px)"
+      ? { ...matchMedia(query), matches: window.innerWidth >= 500 }
+      : matchMedia(query));
+    const rest = stub();
+    const offer = vi.fn(() => json(503, { error: "unavailable" }));
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path === "/api/credits/summary?role=job_seeker") return json(200, { summary: { plan: "free", subscriptionStatus: null, totalAvailable: 3 } });
+      if (path === "/api/chargebee/banded/offer") return offer();
+      return rest(path, init);
+    });
+
+    renderPage();
+    await screen.findAllByLabelText("3 referrals left. Open plan details");
+    expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it");
+    expect(screen.getByLabelText("Job link")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy();
+    expect(offer).not.toHaveBeenCalled();
   });
 
   it("resolves the company from the job link: privacy mark, back link and honest hint follow (D-176)", async () => {

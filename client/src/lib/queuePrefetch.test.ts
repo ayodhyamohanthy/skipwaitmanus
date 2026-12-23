@@ -98,19 +98,31 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
     }
   });
 
-  it("starts two credit-summary reads on a signed-in browser so the aria-busy credits pill and the claim-offer check resolve with the page", () => {
-    const calls: string[] = [];
+  it.each([
+    { route: "/ask", width: 390, reads: 1 },
+    { route: "/ask", width: 500, reads: 2 },
+    { route: "/ask", width: 1280, reads: 2 },
+    { route: "/requests", width: undefined, reads: 2 }, // No matchMedia support.
+  ])("starts and stores $reads signed-in credit-summary reads on $route at width $width", ({ route, width, reads }) => {
+    const calls: Array<{ url: string; credentials?: RequestCredentials }> = [];
     const dom = new JSDOM(`<!doctype html><html><head><script>${PREFETCH}</script></head><body></body></html>`, {
-      url: "https://skipwait.me/requests",
+      url: `https://skipwait.me${route}`,
       runScripts: "dangerously",
       beforeParse(window) {
         window.localStorage.setItem("sw-signed-in", "1");
-        Object.assign(window, { fetch: (target: string) => { calls.push(target); return new Promise(() => {}); } });
+        if (width !== undefined) {
+          Object.assign(window, { matchMedia: (query: string) => ({ matches: query === "(min-width: 500px)" && width >= 500 }) });
+        }
+        Object.assign(window, { fetch: (target: string, init?: RequestInit) => {
+          if (target.startsWith("/api/credits/summary")) calls.push({ url: target, credentials: init?.credentials });
+          return new Promise(() => {});
+        } });
       },
     });
     opened.push(dom);
-    expect(calls.filter(url => url === "/api/credits/summary?role=job_seeker")).toHaveLength(2);
-    expect((dom.window as unknown as { __swCredits?: { at: number; responses: unknown[] } }).__swCredits?.responses).toHaveLength(2);
+    expect(calls).toEqual(Array(reads).fill({ url: "/api/credits/summary?role=job_seeker", credentials: "include" }));
+    expect(dom.window).toHaveProperty("__swCredits.at", expect.any(Number));
+    expect(dom.window).toHaveProperty("__swCredits.responses.length", reads);
   });
 
   it("starts no credit-summary read on a signed-out browser", () => {
