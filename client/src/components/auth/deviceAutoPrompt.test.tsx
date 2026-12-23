@@ -327,6 +327,48 @@ describe("D-510 device prompt orchestration", () => {
     expect(trackSignupComplete).not.toHaveBeenCalled();
   });
 
+  it("never asks Google for a prompt on a narrow phone, where the prompt would cover the hero input", async () => {
+    // ONE-TAP-narrow-phone (23 Dec 2026): on production 64f62f284 the One Tap iframe covered the hero input and
+    // the create-account link at 320 and 360. A prompt that cannot sit is not requested, and no ceremony is spent.
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async () => { throw new Error("no network call expected on a narrow phone"); });
+    vi.stubGlobal("fetch", fetchMock);
+    for (const width of [320, 360]) {
+      const attempt = fixture();
+      const result = await maybeRunDeviceAutoPrompt({
+        ...base, storage: attempt.storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+        passkeyHint: () => false, passkeySupported: () => false, viewportWidth: width,
+      });
+      expect(result).toBe("attempted");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(initialize).not.toHaveBeenCalled();
+      expect(prompt).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks Google for the prompt at 390 and wider, where it sits clear of the input and the link", async () => {
+    const { storage } = fixture();
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) } as Response;
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390,
+    });
+    expect(result).toBe("attempted");
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
   it("initializes Google One Tap with the nonce, verifies the credential and navigates", async () => {
     const { storage } = fixture();
     const initialize = vi.fn();
