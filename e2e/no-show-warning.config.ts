@@ -13,6 +13,6 @@ export default defineConfig({
   ...base,
   testMatch: "no-show-warning.e2e.ts",
   webServer: webServer
-    ? { ...webServer, env: { ...(webServer.env ?? {}), NO_SHOW_BAN_ENABLED: "true" } }
+    ? { ...webServer, env: { ...(webServer.env ?? {}), NO_SHOW_BAN_ENABLED: "true", NO_SHOW_WARNING_PROOF: "1" } }
     : webServer,
 });
