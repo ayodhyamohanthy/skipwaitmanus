@@ -258,6 +258,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      // The row sits below the fold on a phone (run 51265093101 measured it at y=1185 in a 796-tall viewport), so bring it
+      // into view deliberately and let the list settle before tapping, rather than trusting the click's own scroll.
+      await companyLink.scrollIntoViewIfNeeded({ timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(800);
       await companyLink.click({ timeout: STEP_TIMEOUT });
       const sheetAction = page.getByRole("button", { name: /request a referral/i }).first();
       const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
