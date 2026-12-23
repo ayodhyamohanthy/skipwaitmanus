@@ -1,0 +1,52 @@
+// #4769: /plans must keep a route to a cart while the plan availability check is
+// slow. On 22 Dec 2026 the offer request stalled at 20 s and the page showed
+// "The plan check didn't answer in time" with no Claim button at all, so a
+// visitor could not reach a cart. This journey holds the offer answer for
+// E2E_SLOW_ROUTE_DELAY_MS (20 s by default) and asserts the purchase control is
+// present and actionable while that answer is still outstanding, at 390 and at
+// desktop.
+//
+// With the fix absent this fails twice over: no purchase control renders, and
+// the timeout sentence appears. That is the negative the spec is built to catch.
+import { devSignIn, expect, test } from "./fixtures";
+import { holdRoutes, offerStillPending, heldRoutesFromEnv, DEFAULT_SLOW_ROUTE_DELAY_MS } from "./support/slowRoutes";
+
+const OFFER_PATH = "/api/chargebee/banded/offer";
+const TIMEOUT_SENTENCE = /didn.t answer in time|plan check didn.t answer/i;
+// The purchase control the page offers for a plan: Claim on the referrer-plan
+// cards, Apply for a by-application plan, and the newer plans screen's buy or
+// upgrade action. Any one of them is a route to a cart.
+const PURCHASE_ACTION = /^(Claim|Apply|Buy|Upgrade|Start with)/i;
+
+async function purchaseActions(page: import("playwright/test").Page) {
+  return page.getByRole("button", { name: PURCHASE_ACTION }).or(page.getByRole("link", { name: PURCHASE_ACTION }));
+}
+
+for (const viewport of [{ name: "390", width: 390, height: 844 }, { name: "desktop", width: 1280, height: 900 }]) {
+  test(`a slow plan check still leaves a route to a cart at ${viewport.name}`, async ({ context, page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await devSignIn(context);
+    const delayMs = Number(process.env.E2E_SLOW_ROUTE_DELAY_MS) > 0 ? Number(process.env.E2E_SLOW_ROUTE_DELAY_MS) : DEFAULT_SLOW_ROUTE_DELAY_MS;
+    await holdRoutes(page, [{ path: OFFER_PATH, delayMs }]);
+
+    await page.goto("/plans");
+    // The page shell renders before the held answer arrives.
+    await expect(page.getByRole("heading", { name: /plan/i }).first()).toBeVisible();
+
+    // Assert while the offer is genuinely still outstanding, not after it lands.
+    expect(await offerStillPending(page, OFFER_PATH), "the offer answer is still outstanding").toBe(true);
+    const action = purchaseActions(page).first();
+    await expect(action, "a route to a cart is present while the check is slow").toBeVisible({ timeout: 15_000 });
+    await expect(action).toBeEnabled();
+    await expect(page.getByText(TIMEOUT_SENTENCE)).toHaveCount(0);
+  });
+}
+
+test("the environment can ask for held routes without editing this spec", async ({ context, page }) => {
+  await devSignIn(context);
+  const routes = heldRoutesFromEnv();
+  expect(Array.isArray(routes)).toBe(true);
+  await holdRoutes(page, routes);
+  await page.goto("/plans");
+  await expect(page.getByRole("heading", { name: /plan/i }).first()).toBeVisible();
+});
