@@ -33,6 +33,12 @@ const FAQ_ES: LandingContent["faq"] = [
     { question: "¿Un referido garantiza una entrevista?", answer: "No. Los empleados eligen si ayudar, y un referido nunca garantiza una entrevista, una oferta ni un empleo. Puedes retirar una solicitud no reclamada en cualquier momento." },
 ];
 
+// 23 Dec 2026 (LANDING-hero-referrer-presence amendment): the English hero now carries the Ashby
+// conversion claim with its attribution in h1Sr. These translations keep their existing hero rather
+// than ship a translated 40%/3% number without a translated attribution and sample, which would be a
+// number without its source. When the copy is translated with the attribution intact, the claim moves
+// here too.
+
 export const LANDING_ES: LandingContent = {
   title: "Consigue un referido de un empleado verificado",
   summary: "skipwait.me es una plataforma de referidos de empleo donde empleados verificados refieren candidatos.",
