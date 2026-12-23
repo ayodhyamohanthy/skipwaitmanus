@@ -2,7 +2,10 @@
 // (HTTP 404 Invalid Command), so Android runs through the provider's Node SDK: `browserstack-node-sdk playwright test`
 // reads browserstack.yml, starts a real device, and hands this test the remote browser's `page`. The journeys are the
 // same code as the iOS entry point (journeys.ts).
-import { test } from "playwright/test";
+// The SDK patches @playwright/test's fixtures, so this entry point imports the test runner from there. The CDP entry
+// point keeps "playwright/test": it connects to the provider itself and needs no injected fixture. Both resolve to the
+// same playwright-core, and the journey module is shared.
+import { test } from "@playwright/test";
 import { runAskAndAccept } from "./journeys";
 
 test.describe.configure({ mode: "serial" });
