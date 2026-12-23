@@ -8,6 +8,7 @@ import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
+import { AlertsTabBadge } from "./AlertsTabBadge";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
 import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
@@ -356,7 +357,7 @@ export function GoalShell({
               )}
             >
               <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              {item.railLabel}
+              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
             </a>
           ))}
           <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
