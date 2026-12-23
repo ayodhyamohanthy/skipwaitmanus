@@ -34509,7 +34509,7 @@
       "tier": 2,
       "lane": "agent-act-best-bets",
       "branch": "agent/queue/agent-act-best-bets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1007",
       "dependsOn": [],
       "epic": "ROADMAP",
