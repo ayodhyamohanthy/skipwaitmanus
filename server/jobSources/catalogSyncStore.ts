@@ -25,9 +25,9 @@ export const JOB_CATALOG_WRITE_CHUNK = 200;
 export const JOB_CATALOG_CLOSE_CHUNK = 500;
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
 
-// The status rules live in sourceStatus.ts so they can be tested without a database.
-import { statusAfterEmptyReads, statusAfterSuccessfulFetch } from "./sourceStatus";
-export { EMPTY_READ_REASON, EMPTY_READ_RETIRE_AFTER, statusAfterEmptyReads, statusAfterSuccessfulFetch } from "./sourceStatus";
+export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
+  return status === "failing" ? "verified" : status;
+}
 
 /** Never-fetched boards first, then the longest since their last fetch. */
 export function dueOldestFirst<T extends { id: number; lastFetchedAt?: Date | null }>(rows: T[]): T[] {
@@ -425,25 +425,9 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         // 304 is metadata only: retain the exact sent tag and stored count.
         const count = publication.notModified ? locked.lastCount ?? null : new Set(publication.jobs.map(job => job.externalId)).size;
         const etag = publication.notModified ? locked.etag ?? null : parseJobSourceEtag(publication.etag);
-        // JOBS-empty-boards: a read that publishes nothing counts towards retirement; the first posting clears both the
-        // count and the reason, so a board that comes back to life is verified again without anyone touching it.
-        const empty = !publication.notModified && (count ?? 0) === 0;
-        const zeroReads = empty ? (locked.zeroPostingReads ?? 0) + 1 : 0;
-        const retirement = statusAfterEmptyReads(zeroReads);
-        const status = retirement.retire ? "unverified" as const : statusAfterSuccessfulFetch(locked.status);
-        if (status !== locked.status) {
-          console.warn(JSON.stringify({
-            event: "job_source_status",
-            sourceId: locked.id, provider: locked.provider, boardToken: locked.boardToken,
-            from: locked.status, to: status, reason: retirement.reason ?? (empty ? null : "postings returned"),
-            zeroPostingReads: zeroReads,
-          }));
-        }
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
-          zeroPostingReads: zeroReads,
-          status,
-          statusReason: retirement.reason,
+          status: statusAfterSuccessfulFetch(locked.status),
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
       });
