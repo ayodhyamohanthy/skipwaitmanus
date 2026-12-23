@@ -53,6 +53,7 @@ describe("GET invite unfurl metadata", () => {
 
   it.each<InviteUnfurlRequest>([
     FAST, { kind: "refer", companySlug: "example", vanityAlias: "priya" }, { kind: "invite", token: TOKEN },
+    { kind: "share", token: "b".repeat(43) },
   ])("passes only the validated $kind descriptor and clock to the reader", async descriptor => {
     const readMetadata = vi.fn(async () => AVAILABLE);
     const res = await get(appWith({ readMetadata }), descriptor);
@@ -65,7 +66,8 @@ describe("GET invite unfurl metadata", () => {
   it.each([
     {}, { kind: "fast" }, { kind: "fast", linkCode: "https://private.test/secret" },
     { kind: "fast", linkCode: ["one", "two"] }, { ...FAST, viewerId: "123" },
-    { kind: "invite", token: "bad" }, { kind: "refer", companySlug: "EXAMPLE", vanityAlias: "priya" },
+    { kind: "invite", token: "bad" }, { kind: "share", token: "short" }, { kind: "share", token: "has spaces in it" },
+    { kind: "refer", companySlug: "EXAMPLE", vanityAlias: "priya" },
     { kind: "refer", companySlug: "example", vanityAlias: "bad/name" },
   ])("returns the same neutral result for invalid query %# without a read", async query => {
     const readMetadata = vi.fn(async () => AVAILABLE);
