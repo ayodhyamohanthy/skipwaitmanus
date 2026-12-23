@@ -27,9 +27,10 @@ import type { Measurement, MeasurementSet } from "./measure";
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
 
-export function password(role: "seeker" | "referrer"): string {
-  const value = (role === "seeker" ? process.env.REVIEWER_SEEKER_PASSWORD : process.env.REVIEWER_REFERRER_PASSWORD) ?? "";
-  if (!value.trim()) throw new Error(`device run: missing repository secret ${role === "seeker" ? "REVIEWER_SEEKER_PASSWORD" : "REVIEWER_REFERRER_PASSWORD"}`);
+export function password(role: "seeker" | "referrer" | "suspended"): string {
+  const env = role === "seeker" ? "REVIEWER_SEEKER_PASSWORD" : role === "referrer" ? "REVIEWER_REFERRER_PASSWORD" : "REVIEWER_SUSPENDED_PASSWORD";
+  const value = process.env[env] ?? "";
+  if (!value.trim()) throw new Error(`device run: missing repository secret ${env}`);
   return value;
 }
 
@@ -86,6 +87,10 @@ async function pageBuildCommit(page: Page): Promise<string> {
     return (named?.getAttribute("content") ?? "").trim();
   }).catch(() => "");
 }
+
+/** NO-SHOW-ban (D-1141): the demo identity suspended on purpose for the device pass. It is not one of
+ * the public three in scripts/live-qa-signed-in.mjs, because it can never hold a session. */
+const SUSPENDED_ACCOUNT = "suspended@reviewer.skipwait.me";
 
 /** A screenshot of the moment that broke, saved for the workflow artifact and attached to the test. */
 export async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
@@ -335,6 +340,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
       // The one price the seeker is shown, before anything is spent.
       await expect(page.getByTestId("goal-ask-cost")).toContainText("Uses 1 from your balance", { timeout: STEP_TIMEOUT });
+      // D-1141: the no-show consequence is on the screen where the seeker commits, on a real device.
+      await expect(page.getByTestId("no-show-consequence-seeker")).toBeVisible({ timeout: STEP_TIMEOUT });
       const sent = page.waitForResponse(
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
         { timeout: STEP_TIMEOUT },
@@ -400,6 +407,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
       await expect(group).toBeVisible({ timeout: STEP_TIMEOUT });
+      // D-1141: and the same consequence is on the referrer's accept step, because the ladder runs both ways.
+      await expect(page.getByTestId("no-show-consequence-referrer")).toBeVisible({ timeout: STEP_TIMEOUT });
       await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
       await group.getByRole("group", { name: "How do you know this person?" })
         .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
@@ -459,4 +468,46 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   await writeFile(path.join(CAPTURES, `measurements-${info.project.name}.json`), JSON.stringify(measured, null, 2)).catch(() => {});
 
   return { failure, leftovers, requestId };
+}
+
+export type SuspendedJourneyResult = { failure: Error | null };
+
+/**
+ * NO-SHOW-ban (D-1141): the third journey. The suspended sign-in screen is the one place a person who
+ * believes they were banned wrongly is told the rule, the call and the date they can appeal, so it is
+ * proved on a real device rather than remembered at the end of a long night.
+ *
+ * The account it uses is provisioned once: a demo identity with an open no-show report whose call both
+ * sides confirmed, left suspended. It can never hold a session, so this journey is read-only and leaves
+ * nothing behind. The call-time assertion is deliberately strict: if the demo account has no call on
+ * file, the journey fails and says so, because a notice that names no call is not the notice the owner
+ * asked for.
+ */
+export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<SuspendedJourneyResult> {
+  let failure: Error | null = null;
+  try {
+    await step(page, info, "suspended-sign-in", async () => {
+      await signOut(page);
+      await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+      await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
+      await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
+      await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+
+      // The refusal is shown on the form, and it names the rule, the call and the appeal date.
+      await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
+        .toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(page.getByText(/skipwait\.me\/appeal/)).toBeVisible({ timeout: STEP_TIMEOUT });
+
+      // And no session was created: the person stays on the sign-in form.
+      await expect(page).toHaveURL(/\/reviewer-sign-in/, { timeout: STEP_TIMEOUT });
+      await expect(page.getByRole("button", { name: "Sign in to review", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+    });
+  } catch (error) {
+    failure = error as Error;
+  }
+  return { failure };
 }
