@@ -173,6 +173,14 @@ This applies to every domain above: performance, accessibility, code quality, ma
 
 Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
 
+### A proven improvement is applied, not proposed (owner, 23 Dec 2026)
+
+**The owner's words:** "Always compare benchmarks scores conversions quality with quantitative data so we know what's the score of top leaderboard and where we are lacking" (phonemsg-01MAHSHE1B1QV07W486S60SQEW). "If something is proven to be working and backed by data . You can blindly use that for us" (phonemsg-01MAHSJJE0G8D37DJ6Q0BT76Z1). "Without asking" (phonemsg-01MAHSJN7X0YVYFS854MFYVN6M). "If something is off I will let you know but we should be competitive or top the benchmarks scores ranks percentages whatever we are comparing with ." (phonemsg-01MAHSMBKQPEFZTT6VVSE7J4CS).
+
+- When a measurement on our own instrument shows a change beats what we have, apply it without asking first. The evidence is the method in the rule above: the same tool, the same conditions, at least three runs, worst or median named, before and after recorded.
+- Asking is for a decision that is his by rule - money, prices, legal text, store fees, the frozen goal-focused decisions - not for a change the data has already settled.
+- The check runs the other way: if he disagrees with an applied change, he says so and it is reverted. Silence is not a veto and a question is not required.
+
 ## The pull is being found, not asking (owner, 23 Dec 2026)
 
 **The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGB6C5050MG3TRNPES8TH59`: "There should be a strong pull, like a LinkedIn profile, for us too"; `phonemsg-01MAGBGQTRDHM8HKVND7BPWA4C`: "Need a stronger pull"; `phonemsg-01MAGBWTVNWW2MFBTYR2H0CEJB`: "Push to repo"). His purpose, stated with it: the product must have a pull of its own, the way a LinkedIn profile pulls recruiters, instead of every flow depending on the seeker acting first.

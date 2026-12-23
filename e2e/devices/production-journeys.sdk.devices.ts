@@ -7,6 +7,10 @@
 // same playwright-core, and the journey module is shared.
 import { test } from "@playwright/test";
 import { runAskAndAccept, runSuspendedSignIn } from "./journeys";
+import { parseNoShowExpectation, suspendedJourneyRequired } from "./noShowExpectation";
+
+// P0-device-no-show-state (D-1165): missing or invalid NO_SHOW_EXPECTED fails here, before any SDK page is requested.
+const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
 
 test.describe.configure({ mode: "serial" });
 
@@ -19,8 +23,12 @@ test("seeker asks for a referral and the referrer accepts it", async ({ page }, 
   if (failure) throw failure;
 });
 
-// NO-SHOW-ban (D-1141): the same third journey on Android Chrome.
-test("a suspended account is told the rule, the call and the appeal date", async ({ page }, info) => {
-  const { failure } = await runSuspendedSignIn(page, info);
-  if (failure) throw failure;
+// NO-SHOW-ban (D-1141, D-1165): the same third journey on Android Chrome. When the switch is off, skip
+// only this test at describe level, before an extra device or an SDK page is requested.
+test.describe("suspended account notice", () => {
+  test.skip(!suspendedJourneyRequired(expectation), "NO_SHOW_EXPECTED=off: the suspended-account journey is skipped before an SDK page is requested");
+  test("a suspended account is told the rule, the call and the appeal date", async ({ page }, info) => {
+    const { failure } = await runSuspendedSignIn(page, info);
+    if (failure) throw failure;
+  });
 });
