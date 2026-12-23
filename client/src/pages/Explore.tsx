@@ -56,6 +56,10 @@ import CookieConsent from "@/components/CookieConsent";
 
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
+// EXPLORE-real-device-paint (D-1168, issue 4994): opening a company loads the ask drawer's 43-asset chunk
+// graph (~75 KB, ~1.5 s on slow 4G) before the drawer's first paint. Warm that chunk after the first paint
+// so the drawer opens without waiting for it; the visible page is unchanged.
+const warmExploreAskDrawer = () => import("./explore/ExploreAskDrawer");
 // PERF-phone-budget-2500-next: the below-the-fold panels (best bets, company demand, discovered-company
 // jobs) are not needed for the first paint; loading them on demand keeps their chunks out of the graph.
 const BestBets = lazy(() => import("@/components/home/BestBets"));
@@ -125,6 +129,27 @@ export default function Explore() {
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
+  // EXPLORE-real-device-paint (D-1168, issue 4994): warm the ask drawer's chunk graph after the first paint,
+  // so opening a company does not wait for its 43 assets on a slow phone. No visible change.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let cancelled = false;
+    const warm = () => { if (!cancelled) void warmExploreAskDrawer(); };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number }).requestIdleCallback;
+    if (typeof idle === "function") {
+      const id = idle(warm, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+      };
+    }
+    if (typeof window.requestAnimationFrame === "function") {
+      const frame = window.requestAnimationFrame(() => { window.setTimeout(warm, 0); });
+      return () => { cancelled = true; window.cancelAnimationFrame(frame); };
+    }
+    const timer = window.setTimeout(warm, 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, []);
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
