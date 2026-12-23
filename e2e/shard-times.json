@@ -118,7 +118,8 @@
     "e2e/vouch-evidence-migration.e2e.ts": 0.36,
     "e2e/web-push.e2e.ts": 0.34,
     "e2e/withdraw.e2e.ts": 3.4,
-    "e2e/release-captures.e2e.ts": 0.98
+    "e2e/release-captures.e2e.ts": 0.98,
+    "e2e/no-show-ladder.e2e.ts": 4.0
   },
   "_unmeasured": [
     "e2e/release-captures.e2e.ts \u2014 not exercised in the measured run (skipped there); given the median so it still lands in a shard"

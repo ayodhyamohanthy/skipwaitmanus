@@ -6,7 +6,7 @@
 // point keeps "playwright/test": it connects to the provider itself and needs no injected fixture. Both resolve to the
 // same playwright-core, and the journey module is shared.
 import { test } from "@playwright/test";
-import { runAskAndAccept } from "./journeys";
+import { runAskAndAccept, runSuspendedSignIn } from "./journeys";
 
 test.describe.configure({ mode: "serial" });
 
@@ -16,5 +16,11 @@ test("seeker asks for a referral and the referrer accepts it", async ({ page }, 
     await info.attach("leftovers", { body: leftovers.join("\n"), contentType: "text/plain" });
     console.warn(`device run: ${info.project.name} - ${leftovers.join("; ")}`);
   }
+  if (failure) throw failure;
+});
+
+// NO-SHOW-ban (D-1141): the same third journey on Android Chrome.
+test("a suspended account is told the rule, the call and the appeal date", async ({ page }, info) => {
+  const { failure } = await runSuspendedSignIn(page, info);
   if (failure) throw failure;
 });
