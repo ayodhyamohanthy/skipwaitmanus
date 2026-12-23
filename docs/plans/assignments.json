@@ -6044,7 +6044,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-486",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
