@@ -3,18 +3,44 @@ import React from "react";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ signed: true, dashboard: false, go: vi.fn() }));
-vi.mock("@/components/SeekerSignIn", () => ({ SeekerSignIn: () => <div>Company account sign-in</div> }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: state.signed }) }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/company/claim", state.go], useRoute: () => [state.dashboard, state.dashboard ? { slug: "quillmint" } : undefined] }));
 import CompanyClaim from "./CompanyClaim";
-beforeEach(() => { vi.stubEnv("VITE_COMPANY_CLAIM", "true"); state.signed = true; state.dashboard = false; state.go.mockClear(); window.history.replaceState(null, "", "/company/claim"); });
+beforeEach(() => {
+  vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+  state.signed = true; state.dashboard = false; state.go.mockClear();
+  window.history.replaceState(null, "", "/company/claim");
+  document.head.querySelectorAll('link[rel="canonical"], meta[name="robots"], meta[name="description"], meta[property^="og:"], script[data-skipwait-jsonld]').forEach(node => node.remove());
+  document.title = "";
+});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("company access UI", () => {
   it("company sign-in never uses the referrer enrollment funnel", () => {
     state.signed = false;
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
     render(<CompanyClaim />);
-    expect(screen.getByText("Company account sign-in")).toBeTruthy();
-    expect(document.querySelector('a[href*="intent=referrer"]')).toBeNull();
+    expect(screen.getByTestId("seeker-sign-in").closest(".g-scope")).toBeTruthy();
+    for (const provider of ["Google", "Microsoft", "GitHub", "LinkedIn", "Slack"]) {
+      expect(screen.getByRole("button", { name: `Continue with ${provider}` })).toBeTruthy();
+    }
+    expect(screen.getByRole("button", { name: "Create a free account" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+    expect(screen.getByLabelText("Email address")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.queryByLabelText(/code/i)).toBeNull();
+    // D-107: the claim sign-in itself is the generic inline account sign-in, never the referrer funnel.
+    expect(screen.getByTestId("seeker-sign-in").querySelector('a[href*="intent=referrer"]')).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("offers the referrer path to an employee who wants to give referrals instead", () => {
+    state.signed = false;
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+    render(<CompanyClaim />);
+    expect(screen.getByText("Want to give referrals instead?")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Verify your work email" });
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    expect(link.closest('[data-testid="seeker-sign-in"]')).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
   });
   it("flag off never reads or exposes company stats", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "false");
@@ -62,5 +88,21 @@ describe("company access UI", () => {
     vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "insufficient" } }) })));
     render(<CompanyClaim />); await screen.findAllByText("Not enough data yet");
     expect(screen.queryByText("Asks answered")).toBeNull(); expect(screen.queryByText("Employees verified")).toBeNull();
+  });
+  it("gives /company/claim its own tab title, description and canonical after hydration", () => {
+    render(<CompanyClaim />);
+    expect(document.title).toBe("Claim your company · skipwait.me");
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/company/claim");
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe("https://skipwait.me/company/claim");
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")?.trim().length).toBeGreaterThan(20);
+  });
+  it("gives the company dashboard its own title and noindex without claiming the home canonical", async () => {
+    state.dashboard = true;
+    window.history.replaceState(null, "", "/company/dashboard/quillmint");
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "insufficient" } }) })));
+    render(<CompanyClaim />);
+    await waitFor(() => expect(document.title).toBe("Quillmint · Company dashboard · skipwait.me"));
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex, nofollow");
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
   });
 });

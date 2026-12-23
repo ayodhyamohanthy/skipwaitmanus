@@ -22,4 +22,11 @@ export const COMPANY_NAME_ALIASES: Readonly<Record<string, readonly string[]>> =
   hashicorp: ["Hashi Corp"],
   blackstone: ["Black Stone"],
   "bnp-paribas": ["BNP", "BNP Paribas"],
+  // PERF/SEARCH alias abbreviations (owner, 21 Dec 2026): the shorthand people in the industry actually type.
+  // A company whose shorthand is not here answers nothing rather than something wrong, which is the rule this
+  // table exists to keep: no alias, no confident wrong company.
+  "jpmorgan-chase": ["JPMC", "JP Morgan", "JP Morgan Chase", "Morgan Chase", "JPM"],
+  "goldman-sachs": ["GS", "Goldman"],
+  "bank-of-america": ["BofA", "BoA", "BAC", "Bank of America Corp"],
+  "morgan-stanley": ["MS", "Morgan Stanley Smith Barney"],
 };

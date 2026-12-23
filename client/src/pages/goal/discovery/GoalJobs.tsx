@@ -9,10 +9,12 @@ import { useLocation } from "wouter";
 import { ArrowLeft, Bookmark, BookmarkCheck } from "lucide-react";
 import { useAuth } from "@/_core/auth";
 import { GOAL_NAV, GoalButton, GoalEmptyState, GoalErrorState, GoalFilterChip, GoalNextStep, GoalSearchInput, GoalSkeletonRows, GoalTextInput } from "@/components/goal";
+import { LocationPicker } from "@/components/location/LocationPicker";
 import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { applySeo, jobsJsonLd } from "@/lib/seo";
 import { cn } from "@/lib/utils";
+import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { DiscoveryFrame } from "./DiscoveryFrame";
 import { emptyBody, JobsCatalogAnswer, searchCatalog, type CatalogAnswer } from "./JobsCatalogAnswer";
@@ -32,6 +34,7 @@ function jobMetadata(job: JobRow) {
 export default function GoalJobs() {
   const { isSignedIn, openSignIn } = useAuth();
   const [, go] = useLocation();
+  const recordReach = useReachTelemetry();
   // SEO contract (as on the kit page): /jobs?q={term} seeds the search and
   // /jobs?job={id} selects and scrolls to that role.
   const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -111,9 +114,14 @@ export default function GoalJobs() {
     }
   };
 
-  const pasteInstead = () => { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); };
+  // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
+  const pasteInstead = () => { go("/start"); };
 
   const requestReferral = (job: JobRow) => handOff(job.targetRoleUrl);
+  const requestCatalogReferral = (companySlug: string, roleUrl: string) => {
+    if (searched.query.trim()) recordReach({ kind: "directory", slug: companySlug });
+    handOff(roleUrl);
+  };
   const handOff = (roleUrl: string | null | undefined) => {
     if (!isValidTargetRoleUrl(roleUrl)) { setNotice("We could not use this job link. Open the role on the careers site and paste its link instead."); return; }
     try {
@@ -165,7 +173,7 @@ export default function GoalJobs() {
       <div className="mt-6 max-w-2xl">
         {jobs.length > 0
           ? <GoalEmptyState className="px-0 max-gdesk:px-0" title="No jobs match. Try a broader search." body={emptyBody(searched.location)} />
-          : <JobsCatalogAnswer query={searched.query} location={searched.location} answer={catalog} onRetry={() => { void loadJobs(); }} onAsk={handOff} />}
+          : <JobsCatalogAnswer query={searched.query} location={searched.location} answer={catalog} onRetry={() => { void loadJobs(); }} onAsk={requestCatalogReferral} />}
         <div className="mt-4">
           <GoalNextStep reason="Have the employer’s job link? Paste it and request a referral for that role.">
             <div className="mt-4"><GoalButton variant="primary" onClick={pasteInstead}>Paste a job link</GoalButton></div>
@@ -197,7 +205,7 @@ export default function GoalJobs() {
                 {isSelected ? <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 w-0.5 rounded-r-[2px] bg-g-ink" /> : null}
                 <button type="button" aria-current={isSelected ? "true" : undefined} onClick={() => setSelectedId(job.id)} className="min-h-16 min-w-0 flex-1 px-3 py-2.5 text-left">
                   <span className="block truncate text-g-label text-g-ink">{job.title}</span>
-                  <span className="block truncate text-g-meta text-g-ink-3">{jobMetadata(job).join(" · ")}{job.company.toLowerCase() === "acme.com" ? " · Sample role" : ""}</span>
+                  <span className="block truncate text-g-meta text-g-ink-3">{jobMetadata(job).join(" · ")}</span>
                 </button>
                 <GoalButton size="sm" variant="ghost" aria-pressed={saved} aria-label={`${saved ? "Saved" : "Save"} ${job.title}`} leadingIcon={saved ? BookmarkCheck : Bookmark} onClick={() => { void toggleSave(job.id); }}>{saved ? "Saved" : "Save"}</GoalButton>
               </li>
@@ -216,7 +224,7 @@ export default function GoalJobs() {
       </header>
       <form role="search" aria-label="Search roles" onSubmit={event => { event.preventDefault(); void loadJobs(); }} className="mt-5 grid max-w-3xl gap-2 gdesk:grid-cols-[minmax(0,1fr)_220px_auto]">
         <GoalSearchInput label="Search roles" value={query} onChange={setQuery} placeholder="Role, company, or keyword" />
-        <GoalTextInput className="h-11" aria-label="Filter by location" value={location} onChange={event => setLocation(event.target.value)} placeholder="Location" />
+        <LocationPicker label="Filter by location" value={location} onChange={setLocation} placeholder="Location" />
         <GoalButton type="submit" variant="outline" className="h-11">Search</GoalButton>
       </form>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-g-meta text-g-ink-2">

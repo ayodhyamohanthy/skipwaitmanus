@@ -131,9 +131,9 @@ describe("whole-body operation binding without browser crypto", () => {
 
 // Candidates carry authoritative storage facts; this helper never establishes permission.
 describe("company projection of latest consenting seeker reports", () => {
-  it("documents the default-off source flag without a Worker or client environment bypass", () => {
+  it("documents the released source flag without a Worker or client environment bypass", () => {
     const example = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
-    expect(example.match(/^REFERRAL_OUTCOMES_ENABLED=false$/gm)).toHaveLength(1);
+    expect(example.match(/^REFERRAL_OUTCOMES_ENABLED=true$/gm)).toHaveLength(1);
     for (const path of ["../src/worker.ts", "../wrangler.jsonc", "../wrangler.toml"]) {
       expect(readFileSync(new URL(path, import.meta.url), "utf8")).not.toContain("REFERRAL_OUTCOMES_ENABLED");
     }

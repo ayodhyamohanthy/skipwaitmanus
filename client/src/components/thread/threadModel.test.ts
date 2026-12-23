@@ -37,6 +37,13 @@ describe("seekerWaitingCopy", () => {
     expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "waiting_for_coverage" }, now)).toBe("No verified Acme employee is available yet. Your ask waits at no cost, and when one can see it, 1 is deducted from your balance — we'll notify you.");
     expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "held_for_credit" }, now)).toBe("A verified Acme employee can see asks now. Add a credit to send yours.");
   });
+
+  it("tells the seeker an anonymous employee passed and what happens next (FIRSTVISIT-inbox-alerts)", () => {
+    expect(seekerWaitingCopy({ ...base, referrerId: null, passedAt: new Date(now - 3600_000).toISOString() }, now))
+      .toBe("A verified Acme referrer passed on your request. It stays active for other verified employees at Acme; you can leave it open or withdraw it.");
+    expect(seekerWaitingCopy({ ...base, companyDomain: "skipwait.me", companyName: null, companyInitials: null, referrerId: null, passedAt: new Date(now).toISOString() }, now))
+      .toBe("A verified referrer passed on your request. It stays active for other verified employees; you can leave it open or withdraw it.");
+  });
 });
 
 // F5 (packet item 1): the refund caveat is `shared/moneyCopy.ts`'s, never retyped

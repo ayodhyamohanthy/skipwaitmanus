@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** D-476: starts false until PITCH-ui and PITCH-release complete captures. */
-export const PITCH_BUILDER_ENABLED = false;
+/** D-476: ships on after PITCH-release proof; setting false is the rollback. */
+export const PITCH_BUILDER_ENABLED = true;
 
 const MAX_SLOT_LEN = 300;
 const CONTROL_OR_HTML_TAG = /<(?:!|\?|\/?[A-Za-z])|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;

@@ -28,6 +28,7 @@ import {
   type Sponsorship,
 } from "./adminOpsApi";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Curate partner slots and sponsored roles." } as const;
 const BODY = "Curate the contextual third-party slots shown inside seeker feeds, and audit the self-serve sponsorships currently buying placement.";
@@ -57,6 +58,7 @@ const moduleMeta = (module: PartnerModule) => [module.partnerName, CATEGORY_LABE
 const sponsorshipMeta = (item: Sponsorship) => [item.companyDomain, item.sponsoredTier ? `Tier: ${item.sponsoredTier}` : null, item.sponsoredUntil ? `Until ${new Date(item.sponsoredUntil).toLocaleDateString()}` : null].filter(Boolean).join(" · ");
 
 export default function GoalAdminPartners() {
+  useGoalPageTitle("adminPartners");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();

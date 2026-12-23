@@ -8,12 +8,17 @@ const suggestion = {
   topSkills: ["TypeScript", "React"], suggestedHighlights: ["Reduced build time by 40%."],
 };
 
+describe("resume autofill release switch", () => {
+  it("ships on (AUTOFILL-release, D-475, D-497); rollback is false", () => {
+    expect(RESUME_AUTOFILL_ENABLED).toBe(true);
+  });
+});
+
 describe("resume autofill boundary", () => {
   it("round-trips factual suggestions and represents uncertainty without invented defaults", () => {
     expect(resumeAutofillResponseSchema.parse(JSON.parse(JSON.stringify(suggestion)))).toEqual(suggestion);
     const empty = { jobFunction: null, levelBand: null, yearsExperience: null, topSkills: [], suggestedHighlights: [] };
     expect(resumeAutofillResponseSchema.parse(empty)).toEqual(empty);
-    expect(RESUME_AUTOFILL_ENABLED).toBe(false);
   });
 
   it.each([{}, { attachmentId: 0 }, { attachmentId: -1 }, { attachmentId: 1.5 }, { attachmentId: "1" },

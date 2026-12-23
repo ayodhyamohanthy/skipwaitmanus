@@ -2,7 +2,8 @@ import { z } from "zod";
 import { companyDomainSchema } from "./companies";
 
 // FLYWHEEL-colleague-invite: one shared release switch; no reward or referral grant.
-export const COLLEAGUE_INVITE_ENABLED = false;
+// Released by FLYWHEEL-colleague-invite-release (D-475, D-538); rollback is setting this back to false.
+export const COLLEAGUE_INVITE_ENABLED = true;
 export const COLLEAGUE_INVITE_PATH = "/api/referrer/colleague-invite";
 export const colleagueInviteQuerySchema = z.strictObject({});
 export const colleagueInviteResponseSchema = z.strictObject({

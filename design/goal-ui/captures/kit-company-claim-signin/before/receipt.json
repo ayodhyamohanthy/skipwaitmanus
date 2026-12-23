@@ -1,0 +1,3484 @@
+{
+  "sourceSha": "6873d2863a11bb20232a921a7a659c3010185750",
+  "sourceHashes": {
+    "client/src/pages/CompanyClaim.tsx": "8af093bdec66cb203acb592a6d4a235c642a77b0b56aced90e45dacccf262189",
+    "client/src/components/SeekerSignIn.tsx": "15a32251033e7b1d7b193cc384a2fb28a3a4161c04d8617c61575ca121adeba5",
+    "client/src/components/seeker-sign-in/PasswordForm.tsx": "a75af4a04228f431a59aaf59156d911903ea486cfa3c403f9df6b7f8db870a7d",
+    "client/src/components/seeker-sign-in/CheckEmailStep.tsx": "e6cf4cf264c582650842693290995d66e719eacc8a11de6bc987ff4c05343b1c",
+    "client/src/index.css": "f8f80024c062048679e68f871a1980ac449c99532820f1078cc802d2715bc1fd"
+  },
+  "base": "http://127.0.0.1:4176",
+  "fixtures": "Signed out; all API calls synthetic; external HTTP blocked; no provider navigation",
+  "viewportPolicy": "Actual 1280x900, 390x844 and 320x740 viewports; full-page images do not resize the viewport",
+  "states": [
+    {
+      "state": "methods",
+      "width": 1280,
+      "height": 900,
+      "paths": {
+        "full": "before/methods-1280-page.png",
+        "panel": "before/methods-1280-panel.png",
+        "initialViewport": "before/methods-1280-initial-viewport.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scroll": {
+        "x": 0,
+        "y": 269
+      },
+      "pageHeight": 1299,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 360,
+        "y": 402.53,
+        "width": 560,
+        "height": 497.78,
+        "pageY": 671.53
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "GContinue with Google",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 457.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 726.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "MContinue with Microsoft",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 521.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 790.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Continue with GitHub",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 585.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 854.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "inContinue with LinkedIn",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 649.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 918.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "SContinue with Slack",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 713.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 982.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Continue with email",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 802.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 1071.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 621.45,
+            "y": 864.31,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1133.31
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "password",
+      "width": 1280,
+      "height": 900,
+      "paths": {
+        "full": "before/password-1280-page.png",
+        "panel": "before/password-1280-panel.png",
+        "keyboardFocus": "before/password-1280-focus.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scroll": {
+        "x": 0,
+        "y": 248
+      },
+      "pageHeight": 1277,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 360,
+        "y": 423.53,
+        "width": 560,
+        "height": 476.17,
+        "pageY": 671.53
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 398.17,
+            "y": 521.81,
+            "width": 509.83,
+            "height": 21,
+            "pageY": 769.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 396.89,
+            "y": 609.81,
+            "width": 469.58,
+            "height": 21,
+            "pageY": 857.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 876.47,
+            "y": 602.31,
+            "width": 31.53,
+            "height": 36,
+            "pageY": 850.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 770.94,
+            "y": 655.31,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 903.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 705.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 953.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 817.7,
+            "width": 560,
+            "height": 36,
+            "pageY": 1065.7
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 621.45,
+            "y": 863.7,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1111.7
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": [],
+      "focusPath": {
+        "entry": "Email input focused; following steps use actual Tab key events",
+        "steps": [
+          {
+            "tag": "INPUT",
+            "id": "seeker-email",
+            "text": "",
+            "focusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(10, 10, 10)",
+            "boxShadow": "none",
+            "scrollY": 248
+          },
+          {
+            "tag": "INPUT",
+            "id": "seeker-password",
+            "text": "",
+            "focusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(10, 10, 10)",
+            "boxShadow": "none",
+            "scrollY": 248
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Show password",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 248
+          },
+          {
+            "tag": "A",
+            "id": "",
+            "text": "Forgot password?",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 248
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Use another method",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 248
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Create a free account",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 248
+          }
+        ]
+      }
+    },
+    {
+      "state": "create",
+      "width": 1280,
+      "height": 900,
+      "paths": {
+        "full": "before/create-1280-page.png",
+        "panel": "before/create-1280-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scroll": {
+        "x": 0,
+        "y": 182
+      },
+      "pageHeight": 1212,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 360,
+        "y": 489.53,
+        "width": 560,
+        "height": 410.95,
+        "pageY": 671.53
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "We'll email you a link to set your password. It's how we know the address is yours.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Already have an account? Sign in",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 398.17,
+            "y": 587.81,
+            "width": 509.83,
+            "height": 21,
+            "pageY": 769.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create account",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 757.48,
+            "width": 560,
+            "height": 52,
+            "pageY": 939.48
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 818.48,
+            "width": 560,
+            "height": 36,
+            "pageY": 1000.48
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 685.53,
+            "y": 864.48,
+            "width": 76.02,
+            "height": 36,
+            "pageY": 1046.48
+          },
+          "focused": true
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "check-email",
+      "width": 1280,
+      "height": 900,
+      "paths": {
+        "full": "before/check-email-1280-page.png",
+        "panel": "before/check-email-1280-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scroll": {
+        "x": 0,
+        "y": 113
+      },
+      "pageHeight": 1142,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 360,
+        "y": 558.53,
+        "width": 560,
+        "height": 341.13,
+        "pageY": 671.53
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Check your email",
+          "className": "flex items-center gap-2 text-sm font-semibold",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "600",
+          "display": "flex"
+        },
+        {
+          "text": "If capture@example.test can use a password on skipwait.me, we've sent it a link to set one. Open it to finish creating your account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Give referrals? Referrers have no password: sign in with your work email.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "A",
+          "id": "",
+          "name": "sign in with your work email",
+          "type": null,
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 637.3,
+            "y": 816.27,
+            "width": 180.56,
+            "height": 34,
+            "pageY": 929.27
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use a different email",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 863.66,
+            "width": 560,
+            "height": 36,
+            "pageY": 976.66
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "invalid-credentials",
+      "width": 1280,
+      "height": 900,
+      "paths": {
+        "full": "before/invalid-credentials-1280-page.png",
+        "panel": "before/invalid-credentials-1280-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scroll": {
+        "x": 0,
+        "y": 299
+      },
+      "pageHeight": 1329,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 360,
+        "y": 372.53,
+        "width": 560,
+        "height": 527.56,
+        "pageY": 671.53
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "That email and password don't match. Try again, or reset your password.",
+          "className": "text-sm text-[#B91C1C]",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": {
+        "text": "That email and password don't match. Try again, or reset your password.",
+        "className": "text-sm text-[#B91C1C]",
+        "color": "rgb(107, 107, 115)",
+        "fontSize": "14px",
+        "lineHeight": "22.4px",
+        "marginTop": "10px",
+        "marginBottom": "10px",
+        "fontWeight": "400",
+        "display": "block"
+      },
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 398.17,
+            "y": 470.81,
+            "width": 509.83,
+            "height": 21,
+            "pageY": 769.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 396.89,
+            "y": 558.81,
+            "width": 469.58,
+            "height": 21,
+            "pageY": 857.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 876.47,
+            "y": 551.31,
+            "width": 31.53,
+            "height": 36,
+            "pageY": 850.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 770.94,
+            "y": 604.31,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 903.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 705.7,
+            "width": 560,
+            "height": 52,
+            "pageY": 1004.7
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 818.09,
+            "width": 560,
+            "height": 36,
+            "pageY": 1117.09
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 621.45,
+            "y": 864.09,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1163.09
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "busy",
+      "width": 1280,
+      "height": 900,
+      "paths": {
+        "full": "before/busy-1280-page.png",
+        "panel": "before/busy-1280-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scroll": {
+        "x": 0,
+        "y": 248
+      },
+      "pageHeight": 1277,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 360,
+        "y": 423.53,
+        "width": 560,
+        "height": 476.17,
+        "pageY": 671.53
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 398.17,
+            "y": 521.81,
+            "width": 509.83,
+            "height": 21,
+            "pageY": 769.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 396.89,
+            "y": 609.81,
+            "width": 469.58,
+            "height": 21,
+            "pageY": 857.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 876.47,
+            "y": 602.31,
+            "width": 31.53,
+            "height": 36,
+            "pageY": 850.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 770.94,
+            "y": 655.31,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 903.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Signing in…",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 705.31,
+            "width": 560,
+            "height": 52,
+            "pageY": 953.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 360,
+            "y": 817.7,
+            "width": 560,
+            "height": 36,
+            "pageY": 1065.7
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 621.45,
+            "y": 863.7,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1111.7
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "methods",
+      "width": 390,
+      "height": 844,
+      "paths": {
+        "full": "before/methods-390-page.png",
+        "panel": "before/methods-390-panel.png",
+        "initialViewport": "before/methods-390-initial-viewport.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scroll": {
+        "x": 0,
+        "y": 443
+      },
+      "pageHeight": 1434,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 311.78,
+        "width": 350,
+        "height": 532.17,
+        "pageY": 754.78
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "GContinue with Google",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 388.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 831.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "MContinue with Microsoft",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 454.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 897.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Continue with GitHub",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 520.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 963.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "inContinue with LinkedIn",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 586.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 1029.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "SContinue with Slack",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 652.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 1095.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Continue with email",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 743.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 1186.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 176.45,
+            "y": 807.95,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1250.95
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "password",
+      "width": 390,
+      "height": 844,
+      "paths": {
+        "full": "before/password-390-page.png",
+        "panel": "before/password-390-panel.png",
+        "keyboardFocus": "before/password-390-focus.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scroll": {
+        "x": 0,
+        "y": 434
+      },
+      "pageHeight": 1425,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 320.78,
+        "width": 350,
+        "height": 522.95,
+        "pageY": 754.78
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.66,
+            "y": 441.45,
+            "width": 300.34,
+            "height": 21,
+            "pageY": 875.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 55.72,
+            "y": 529.45,
+            "width": 263.22,
+            "height": 21,
+            "pageY": 963.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 328.94,
+            "y": 521.95,
+            "width": 29.06,
+            "height": 36,
+            "pageY": 955.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 220.94,
+            "y": 574.95,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 1008.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 624.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 1058.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 761.73,
+            "width": 350,
+            "height": 36,
+            "pageY": 1195.73
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 176.45,
+            "y": 807.73,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1241.73
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": [],
+      "focusPath": {
+        "entry": "Email input focused; following steps use actual Tab key events",
+        "steps": [
+          {
+            "tag": "INPUT",
+            "id": "seeker-email",
+            "text": "",
+            "focusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(10, 10, 10)",
+            "boxShadow": "none",
+            "scrollY": 434
+          },
+          {
+            "tag": "INPUT",
+            "id": "seeker-password",
+            "text": "",
+            "focusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(10, 10, 10)",
+            "boxShadow": "none",
+            "scrollY": 434
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Show password",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 434
+          },
+          {
+            "tag": "A",
+            "id": "",
+            "text": "Forgot password?",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 434
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Use another method",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 434
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Create a free account",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 434
+          }
+        ]
+      }
+    },
+    {
+      "state": "create",
+      "width": 390,
+      "height": 844,
+      "paths": {
+        "full": "before/create-390-page.png",
+        "panel": "before/create-390-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scroll": {
+        "x": 0,
+        "y": 391
+      },
+      "pageHeight": 1382,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 363.78,
+        "width": 350,
+        "height": 480.13,
+        "pageY": 754.78
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "We'll email you a link to set your password. It's how we know the address is yours.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Already have an account? Sign in",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.66,
+            "y": 484.45,
+            "width": 300.34,
+            "height": 21,
+            "pageY": 875.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create account",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 698.91,
+            "width": 350,
+            "height": 54,
+            "pageY": 1089.91
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 761.91,
+            "width": 350,
+            "height": 36,
+            "pageY": 1152.91
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 240.53,
+            "y": 807.91,
+            "width": 76.02,
+            "height": 36,
+            "pageY": 1198.91
+          },
+          "focused": true
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "check-email",
+      "width": 390,
+      "height": 844,
+      "paths": {
+        "full": "before/check-email-390-page.png",
+        "panel": "before/check-email-390-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scroll": {
+        "x": 0,
+        "y": 341
+      },
+      "pageHeight": 1333,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 413.78,
+        "width": 350,
+        "height": 430.69,
+        "pageY": 754.78
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Check your email",
+          "className": "flex items-center gap-2 text-sm font-semibold",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "600",
+          "display": "flex"
+        },
+        {
+          "text": "If capture@example.test can use a password on skipwait.me, we've sent it a link to set one. Open it to finish creating your account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Give referrals? Referrers have no password: sign in with your work email.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "A",
+          "id": "",
+          "name": "sign in with your work email",
+          "type": null,
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 738.69,
+            "width": 320.02,
+            "height": 56.39,
+            "pageY": 1079.69
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use a different email",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 808.47,
+            "width": 350,
+            "height": 36,
+            "pageY": 1149.47
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "invalid-credentials",
+      "width": 390,
+      "height": 844,
+      "paths": {
+        "full": "before/invalid-credentials-390-page.png",
+        "panel": "before/invalid-credentials-390-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scroll": {
+        "x": 0,
+        "y": 508
+      },
+      "pageHeight": 1499,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 246.78,
+        "width": 350,
+        "height": 596.73,
+        "pageY": 754.78
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "That email and password don't match. Try again, or reset your password.",
+          "className": "text-sm text-[#B91C1C]",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": {
+        "text": "That email and password don't match. Try again, or reset your password.",
+        "className": "text-sm text-[#B91C1C]",
+        "color": "rgb(107, 107, 115)",
+        "fontSize": "14px",
+        "lineHeight": "22.4px",
+        "marginTop": "10px",
+        "marginBottom": "10px",
+        "fontWeight": "400",
+        "display": "block"
+      },
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.66,
+            "y": 367.45,
+            "width": 300.34,
+            "height": 21,
+            "pageY": 875.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 55.72,
+            "y": 455.45,
+            "width": 263.22,
+            "height": 21,
+            "pageY": 963.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 328.94,
+            "y": 447.95,
+            "width": 29.06,
+            "height": 36,
+            "pageY": 955.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 220.94,
+            "y": 500.95,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 1008.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 624.73,
+            "width": 350,
+            "height": 54,
+            "pageY": 1132.73
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 761.52,
+            "width": 350,
+            "height": 36,
+            "pageY": 1269.52
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 176.45,
+            "y": 807.52,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1315.52
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "busy",
+      "width": 390,
+      "height": 844,
+      "paths": {
+        "full": "before/busy-390-page.png",
+        "panel": "before/busy-390-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scroll": {
+        "x": 0,
+        "y": 434
+      },
+      "pageHeight": 1425,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 320.78,
+        "width": 350,
+        "height": 522.95,
+        "pageY": 754.78
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.66,
+            "y": 441.45,
+            "width": 300.34,
+            "height": 21,
+            "pageY": 875.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 55.72,
+            "y": 529.45,
+            "width": 263.22,
+            "height": 21,
+            "pageY": 963.45
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 328.94,
+            "y": 521.95,
+            "width": 29.06,
+            "height": 36,
+            "pageY": 955.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 220.94,
+            "y": 574.95,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 1008.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Signing in…",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 624.95,
+            "width": 350,
+            "height": 54,
+            "pageY": 1058.95
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 761.73,
+            "width": 350,
+            "height": 36,
+            "pageY": 1195.73
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 176.45,
+            "y": 807.73,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1241.73
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "methods",
+      "width": 320,
+      "height": 740,
+      "paths": {
+        "full": "before/methods-320-page.png",
+        "panel": "before/methods-320-panel.png",
+        "initialViewport": "before/methods-320-initial-viewport.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "scroll": {
+        "x": 0,
+        "y": 769
+      },
+      "pageHeight": 1563,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 92.64,
+        "width": 280,
+        "height": 554.56,
+        "pageY": 861.64
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "GContinue with Google",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 169.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 938.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "MContinue with Microsoft",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 235.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1004.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Continue with GitHub",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 301.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1070.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "inContinue with LinkedIn",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 367.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1136.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "SContinue with Slack",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 433.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1202.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Continue with email",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 524.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1293.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 74.41,
+            "y": 611.2,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1380.2
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "password",
+      "width": 320,
+      "height": 740,
+      "paths": {
+        "full": "before/password-320-page.png",
+        "panel": "before/password-320-panel.png",
+        "keyboardFocus": "before/password-320-focus.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "scroll": {
+        "x": 0,
+        "y": 764
+      },
+      "pageHeight": 1554,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 97.64,
+        "width": 280,
+        "height": 545.34,
+        "pageY": 861.64
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.31,
+            "y": 218.31,
+            "width": 230.69,
+            "height": 21,
+            "pageY": 982.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 54.98,
+            "y": 306.31,
+            "width": 195.52,
+            "height": 21,
+            "pageY": 1070.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 260.5,
+            "y": 298.81,
+            "width": 27.5,
+            "height": 36,
+            "pageY": 1062.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 150.94,
+            "y": 351.81,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 1115.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 401.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1165.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 538.59,
+            "width": 280,
+            "height": 36,
+            "pageY": 1302.59
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 74.41,
+            "y": 606.98,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1370.98
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": [],
+      "focusPath": {
+        "entry": "Email input focused; following steps use actual Tab key events",
+        "steps": [
+          {
+            "tag": "INPUT",
+            "id": "seeker-email",
+            "text": "",
+            "focusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(10, 10, 10)",
+            "boxShadow": "none",
+            "scrollY": 764
+          },
+          {
+            "tag": "INPUT",
+            "id": "seeker-password",
+            "text": "",
+            "focusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "3px",
+            "outlineColor": "rgb(10, 10, 10)",
+            "boxShadow": "none",
+            "scrollY": 764
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Show password",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 764
+          },
+          {
+            "tag": "A",
+            "id": "",
+            "text": "Forgot password?",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 764
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Use another method",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 764
+          },
+          {
+            "tag": "BUTTON",
+            "id": "",
+            "text": "Create a free account",
+            "focusVisible": true,
+            "outlineStyle": "solid",
+            "outlineWidth": "3px",
+            "outlineColor": "oklch(0.452 0.313 264.05)",
+            "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.704 0.04 256.788) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+            "scrollY": 764
+          }
+        ]
+      }
+    },
+    {
+      "state": "create",
+      "width": 320,
+      "height": 740,
+      "paths": {
+        "full": "before/create-320-page.png",
+        "panel": "before/create-320-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "scroll": {
+        "x": 0,
+        "y": 732
+      },
+      "pageHeight": 1489,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 129.64,
+        "width": 280,
+        "height": 480.13,
+        "pageY": 861.64
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "We'll email you a link to set your password. It's how we know the address is yours.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Already have an account? Sign in",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.31,
+            "y": 250.31,
+            "width": 230.69,
+            "height": 21,
+            "pageY": 982.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create account",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 464.77,
+            "width": 280,
+            "height": 54,
+            "pageY": 1196.77
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 527.77,
+            "width": 280,
+            "height": 36,
+            "pageY": 1259.77
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 205.53,
+            "y": 573.77,
+            "width": 76.02,
+            "height": 36,
+            "pageY": 1305.77
+          },
+          "focused": true
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "check-email",
+      "width": 320,
+      "height": 740,
+      "paths": {
+        "full": "before/check-email-320-page.png",
+        "panel": "before/check-email-320-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "scroll": {
+        "x": 0,
+        "y": 729
+      },
+      "pageHeight": 1484,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 132.64,
+        "width": 280,
+        "height": 475.47,
+        "pageY": 861.64
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Check your email",
+          "className": "flex items-center gap-2 text-sm font-semibold",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "600",
+          "display": "flex"
+        },
+        {
+          "text": "If capture@example.test can use a password on skipwait.me, we've sent it a link to set one. Open it to finish creating your account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Give referrals? Referrers have no password: sign in with your work email.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "A",
+          "id": "",
+          "name": "sign in with your work email",
+          "type": null,
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 524.72,
+            "width": 180.56,
+            "height": 34,
+            "pageY": 1253.72
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use a different email",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 572.11,
+            "width": 280,
+            "height": 36,
+            "pageY": 1301.11
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "invalid-credentials",
+      "width": 320,
+      "height": 740,
+      "paths": {
+        "full": "before/invalid-credentials-320-page.png",
+        "panel": "before/invalid-credentials-320-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "scroll": {
+        "x": 0,
+        "y": 801
+      },
+      "pageHeight": 1628,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 60.64,
+        "width": 280,
+        "height": 619.13,
+        "pageY": 861.64
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "That email and password don't match. Try again, or reset your password.",
+          "className": "text-sm text-[#B91C1C]",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": {
+        "text": "That email and password don't match. Try again, or reset your password.",
+        "className": "text-sm text-[#B91C1C]",
+        "color": "rgb(107, 107, 115)",
+        "fontSize": "14px",
+        "lineHeight": "22.4px",
+        "marginTop": "10px",
+        "marginBottom": "10px",
+        "fontWeight": "400",
+        "display": "block"
+      },
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.31,
+            "y": 181.31,
+            "width": 230.69,
+            "height": 21,
+            "pageY": 982.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 54.98,
+            "y": 269.31,
+            "width": 195.52,
+            "height": 21,
+            "pageY": 1070.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 260.5,
+            "y": 261.81,
+            "width": 27.5,
+            "height": 36,
+            "pageY": 1062.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 150.94,
+            "y": 314.81,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 1115.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Sign in",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 438.59,
+            "width": 280,
+            "height": 54,
+            "pageY": 1239.59
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 575.38,
+            "width": 280,
+            "height": 36,
+            "pageY": 1376.38
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 74.41,
+            "y": 643.77,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1444.77
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    },
+    {
+      "state": "busy",
+      "width": 320,
+      "height": 740,
+      "paths": {
+        "full": "before/busy-320-page.png",
+        "panel": "before/busy-320-panel.png"
+      },
+      "initialScroll": {
+        "x": 0,
+        "y": 0
+      },
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "scroll": {
+        "x": 0,
+        "y": 764
+      },
+      "pageHeight": 1554,
+      "horizontalOverflowPx": 0,
+      "panelRect": {
+        "x": 20,
+        "y": 97.64,
+        "width": 280,
+        "height": 545.34,
+        "pageY": 861.64
+      },
+      "paragraphs": [
+        {
+          "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+          "className": "",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+          "className": "text-xs leading-relaxed text-muted-foreground",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        },
+        {
+          "text": "New to skipwait.me? Create a free account",
+          "className": "auth-new",
+          "color": "rgb(107, 107, 115)",
+          "fontSize": "14px",
+          "lineHeight": "22.4px",
+          "marginTop": "10px",
+          "marginBottom": "10px",
+          "fontWeight": "400",
+          "display": "block"
+        }
+      ],
+      "alert": null,
+      "controls": [
+        {
+          "tag": "INPUT",
+          "id": "seeker-email",
+          "name": "",
+          "type": "email",
+          "autocomplete": "username",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 57.31,
+            "y": 218.31,
+            "width": 230.69,
+            "height": 21,
+            "pageY": 982.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "INPUT",
+          "id": "seeker-password",
+          "name": "",
+          "type": "password",
+          "autocomplete": "current-password",
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 54.98,
+            "y": 306.31,
+            "width": 195.52,
+            "height": 21,
+            "pageY": 1070.31
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Show password",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 260.5,
+            "y": 298.81,
+            "width": 27.5,
+            "height": 36,
+            "pageY": 1062.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "A",
+          "id": "",
+          "name": "Forgot password?",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 150.94,
+            "y": 351.81,
+            "width": 149.06,
+            "height": 36,
+            "pageY": 1115.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Signing in…",
+          "type": "submit",
+          "autocomplete": null,
+          "disabled": true,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 401.81,
+            "width": 280,
+            "height": 54,
+            "pageY": 1165.81
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Use another method",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 20,
+            "y": 538.59,
+            "width": 280,
+            "height": 36,
+            "pageY": 1302.59
+          },
+          "focused": false
+        },
+        {
+          "tag": "BUTTON",
+          "id": "",
+          "name": "Create a free account",
+          "type": "button",
+          "autocomplete": null,
+          "disabled": false,
+          "ariaDisabled": null,
+          "rect": {
+            "x": 74.41,
+            "y": 606.98,
+            "width": 171.17,
+            "height": 36,
+            "pageY": 1370.98
+          },
+          "focused": false
+        }
+      ],
+      "overflowElements": []
+    }
+  ],
+  "issues": [
+    {
+      "width": 1280,
+      "network": {
+        "localAssetRequests": 214,
+        "syntheticApi": [
+          {
+            "method": "GET",
+            "pathname": "/api/trpc/auth.me",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-up",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-in",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-in",
+            "mode": "busy"
+          }
+        ],
+        "blockedExternal": [],
+        "unexpectedApi": [],
+        "failedLocal": [],
+        "unexpectedMutation": []
+      },
+      "consoleMessages": [
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: net::ERR_FAILED"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "width": 390,
+      "network": {
+        "localAssetRequests": 214,
+        "syntheticApi": [
+          {
+            "method": "GET",
+            "pathname": "/api/trpc/auth.me",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-up",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-in",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-in",
+            "mode": "busy"
+          }
+        ],
+        "blockedExternal": [],
+        "unexpectedApi": [],
+        "failedLocal": [],
+        "unexpectedMutation": []
+      },
+      "consoleMessages": [
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: net::ERR_FAILED"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "width": 320,
+      "network": {
+        "localAssetRequests": 214,
+        "syntheticApi": [
+          {
+            "method": "GET",
+            "pathname": "/api/trpc/auth.me",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-up",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-in",
+            "mode": "invalid"
+          },
+          {
+            "method": "POST",
+            "pathname": "/api/auth/password/sign-in",
+            "mode": "busy"
+          }
+        ],
+        "blockedExternal": [],
+        "unexpectedApi": [],
+        "failedLocal": [],
+        "unexpectedMutation": []
+      },
+      "consoleMessages": [
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: net::ERR_FAILED"
+        }
+      ],
+      "pageErrors": []
+    }
+  ],
+  "finalSha": "6873d2863a11bb20232a921a7a659c3010185750",
+  "sourceHashesUnchanged": true
+}

@@ -22,7 +22,7 @@
 // NODE_ENV=test and no WorkOS keys, so the dev sign-in plane is on. Nothing here
 // may point at a real database: it refuses any host other than localhost.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
@@ -50,6 +50,7 @@ async function resetDatabase(db, { drop }) {
   const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
+    // Keep ordinary table defaults; BUG-2366 leaves exact deploy-owned DDL to its migrations below.
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
   } finally { await connection.end(); }
 }
@@ -87,10 +88,75 @@ function referenceDatabase(db) {
   return { ...db, name: REFERENCE_DATABASE, url: urlFor(db, REFERENCE_DATABASE) };
 }
 
-/** Ruling 5: the base `schema.ts` is read with `git show`, never written by hand. */
+/**
+ * BUG-2366: tables a deploy migration must create itself. drizzle-kit push cannot give them the
+ * migration's exact shape: it has no table options (so the table collation is the database default,
+ * not utf8mb4_bin) and it sends CREATE TABLE as a prepared statement (so MySQL stores ascii-column
+ * CHECK literals as `_ascii'…'`, not `_utf8mb4'…'`). The immutable migration's strict compatibility
+ * guard then rightly refuses the pushed copy. Production never pushes; it runs the migration, so the
+ * base drops exactly these tables and the migration's own CREATE TABLE runs for real. Every guard,
+ * the apply-twice check and the drift comparison stay in force. Children before parents (FKs).
+ */
+export const DEPLOY_OWNED_TABLES = Object.freeze([
+  "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
+  "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
+  "privacyErasureRecovery", // 0142_privacy_erasure_recovery.sql
+  "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143_browser_push.sql
+  "referralOutcomeReports", // 0145_referral_outcomes.sql
+  "trustScoreSnapshots", // 0146_two_sided_scoring.sql
+  "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147_seeker_job_alerts.sql
+  "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153_referrer_candidate_search.sql
+  "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139_referral_drives.sql
+  "referralCircleMembers", "referralCircles", // 0165_referral_circles.sql
+  "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162_pre_accept_questions.sql
+  "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173_vouch_evidence.sql
+  "alertChannelDeliveries", "alertChannelDestinations", // 0172_alert_channels.sql
+  "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
+  "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
+  "referrerRequestEmailOutbox", // 0183_referrer_request_email_outbox.sql
+]);
+
+async function dropDeployOwnedTables(db) {
+  const connection = await connect(db, db.name);
+  try {
+    for (const table of DEPLOY_OWNED_TABLES) {
+      if (!/^[A-Za-z0-9_]+$/.test(table)) throw new Error(`unexpected deploy-owned table name: ${table}`);
+      await connection.query(`DROP TABLE IF EXISTS \`${table}\``);
+    }
+  } finally { await connection.end(); }
+  log(`base: dropped ${DEPLOY_OWNED_TABLES.length} deploy-owned tables for their migration to create (BUG-2366)`);
+}
+
+/**
+ * Top-level directories a base `schema.ts` imports values from (`import { X } from "../shared/…"`).
+ * Type-only imports are erased before drizzle-kit runs, so they need nothing.
+ */
+export function baseSchemaValueImportDirs(source) {
+  const dirs = new Set();
+  for (const match of source.matchAll(/^import\s+(?!type\b)[^;]*?\bfrom\s+["']\.\.\/([A-Za-z0-9_-]+)\//gm)) {
+    if (match[1] !== "drizzle" && match[1] !== "node_modules") dirs.add(match[1]);
+  }
+  return [...dirs].sort();
+}
+
+/**
+ * Ruling 5: the base `schema.ts` is read with `git show`, never written by hand. Since #2371 it value-imports
+ * `../shared/reasonsCoachBudget`; written alone under e2e/.results that import did not resolve, so every base
+ * push failed and the run fell back to the head schema. Each directory it value-imports is therefore read
+ * from the same base revision with `git archive` and placed beside it, never copied from the head checkout.
+ */
 function baseSchemaFile(sha) {
   const shown = spawnSync("git", ["show", `${sha}:drizzle/schema.ts`], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   if (shown.status !== 0) return { ok: false, reason: `git show ${sha}:drizzle/schema.ts: ${(shown.stderr || "").trim().slice(0, 200)}` };
+  const baseRoot = dirname(BASE_SCHEMA_DIR);
+  for (const dir of baseSchemaValueImportDirs(shown.stdout)) {
+    const archived = spawnSync("git", ["archive", "--format=tar", sha, "--", dir], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
+    if (archived.status !== 0) return { ok: false, reason: `git archive ${sha} ${dir}: ${String(archived.stderr || "").trim().slice(0, 200)}` };
+    rmSync(join(baseRoot, dir), { recursive: true, force: true });
+    mkdirSync(baseRoot, { recursive: true });
+    const extracted = spawnSync("tar", ["-x", "-C", baseRoot], { input: archived.stdout, maxBuffer: 32 * 1024 * 1024 });
+    if (extracted.status !== 0) return { ok: false, reason: `extract ${dir} at ${sha}: ${String(extracted.stderr || "").trim().slice(0, 200)}` };
+  }
   mkdirSync(BASE_SCHEMA_DIR, { recursive: true });
   const file = join(BASE_SCHEMA_DIR, "schema.ts");
   writeFileSync(file, shown.stdout);
@@ -153,6 +219,8 @@ async function prepare() {
       throw new Error("drizzle-kit push of the head schema failed");
     }
   }
+
+  await dropDeployOwnedTables(db);
 
   const deployEnv = { DB_HOST: db.host, DB_PORT: String(db.port), DB_USER: db.user, DB_NAME: db.name, MYSQL_PWD: db.password, GITHUB_STEP_SUMMARY: "" };
   const deployRuns = [];

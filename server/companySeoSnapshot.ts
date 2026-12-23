@@ -5,7 +5,7 @@ import { types } from "node:util";
 import { z } from "zod";
 import {
   COMPANY_SEO_MAX_BYTES, companySeoIdentitySchema, companySeoJobSchema, companySeoSourceSchema,
-  createCompanySeoDocumentSchema, createCompanySeoPublicationSchema,
+  createCompanySeoDocumentSchema,
 } from "../shared/companySeo";
 
 const INVALID = "Invalid company SEO snapshot";
@@ -21,6 +21,7 @@ const snapshotShape = z.strictObject({
 export type CompanySeoSnapshotPayload = z.infer<typeof snapshotShape>;
 export type CompanySeoSnapshotInput = Omit<CompanySeoSnapshotPayload, "digest">;
 const inputShape = snapshotShape.omit({ digest: true });
+const SNAPSHOT_KEYS = new Set(Object.keys(snapshotShape.shape));
 
 /** Reject values JSON would discard/coerce BEFORE a schema can project them away.
  * No getters/toJSON are invoked, and only plain objects and dense arrays pass.
@@ -76,20 +77,36 @@ function contentDigest(snapshot: CompanySeoSnapshotInput): string {
  * Reserve the ready publication envelope with canonical millisecond lastmod.
  * Serving must reparse again after joining fresh optional presence/demand. */
 export function createCompanySeoSnapshotSchema(clock: () => number) {
-  return jsonObjectSchema.pipe(snapshotShape).superRefine((snapshot, ctx) => {
-    const reject = () => ctx.addIssue({ code: "custom", message: INVALID });
+  return z.unknown().transform((value, ctx): CompanySeoSnapshotPayload | typeof z.NEVER => {
+    const fail = () => {
+      ctx.addIssue({ code: "custom", message: INVALID });
+      return z.NEVER;
+    };
     try {
+      if (value === null || typeof value !== "object" || types.isProxy(value) || Array.isArray(value)) return fail();
+      assertJsonData(value);
+      const record = value as Record<string, unknown>;
+      const keys = Object.keys(record);
+      if (keys.length !== SNAPSHOT_KEYS.size || keys.some(key => !SNAPSHOT_KEYS.has(key))) return fail();
+      if (record.version !== 1 || (record.state !== "ready" && record.state !== "empty")) return fail();
       const nowMs = clock();
-      if (Buffer.byteLength(JSON.stringify(snapshot), "utf8") > COMPANY_SEO_MAX_BYTES) { reject(); return; }
-      const publicDocument = createCompanySeoDocumentSchema(() => nowMs).safeParse({
-        ...snapshot, presence: "unknown", indexable: snapshot.state === "ready",
+      const document = createCompanySeoDocumentSchema(() => nowMs).safeParse({
+        ...record, presence: "unknown", indexable: record.state === "ready",
       });
-      if (!publicDocument.success) { reject(); return; }
-      if (snapshot.state === "ready" && !createCompanySeoPublicationSchema(() => nowMs).safeParse({
-        version: 1, document: publicDocument.data, lastmod: new Date(Date.parse(snapshot.generatedAt)).toISOString(),
-      }).success) { reject(); return; }
-      if (snapshot.digest !== contentDigest(snapshot)) reject();
-    } catch { reject(); }
+      if (!document.success) return fail();
+      const data = document.data;
+      if (data.state !== "ready" && data.state !== "empty") return fail();
+      if (data.checkedAt === null || data.total === null) return fail();
+      if (data.state === "ready"
+        && Buffer.byteLength(JSON.stringify({ version: 1, document: data, lastmod: new Date(Date.parse(data.generatedAt)).toISOString() }), "utf8") > COMPANY_SEO_MAX_BYTES) return fail();
+      const snapshot: CompanySeoSnapshotPayload = {
+        version: 1, state: data.state, identity: data.identity, canonicalPath: data.canonicalPath,
+        name: data.name, officialWebsite: data.officialWebsite, jobs: data.jobs, sources: data.sources,
+        checkedAt: data.checkedAt, total: data.total, truncated: data.truncated,
+        generatedAt: data.generatedAt, validUntil: data.validUntil, digest: data.digest,
+      };
+      return snapshot.digest === contentDigest(snapshot) ? snapshot : fail();
+    } catch { return fail(); }
   });
 }
 

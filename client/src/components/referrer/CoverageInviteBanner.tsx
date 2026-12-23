@@ -9,14 +9,12 @@ export function ReferralCoverageInviteBanner({ companyDomain, inviteCode }: { co
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
   const link = `${origin}/referrer?company=${encodeURIComponent(companyDomain)}${inviteCode ? `&invite=${encodeURIComponent(inviteCode)}` : ""}`;
   return (
-    <section aria-label={`Strengthen private coverage at ${companyDomain}`} className="w-full rounded-[8px] border border-border bg-muted p-4 text-left">
-      <p className="eyebrow text-foreground">Strengthen private coverage</p>
-      <p className="mt-2 text-sm leading-6 text-foreground">
-        <strong>{companyDomain}</strong> has a waiting private referral request. Share one link with a trusted colleague there — they verify a work email and choose whether to help.
-      </p>
+    <section aria-label={`Strengthen private coverage at ${companyDomain}`} className="w-full rounded-[8px] border border-g-hairline bg-g-surface-hover p-4 text-left">
+      <p className="eyebrow text-g-ink">Strengthen private coverage</p>
+      <p className="mt-2 text-sm leading-6 text-g-ink">A colleague at <strong>{companyDomain}</strong> invited you to verify your work email and choose whether to help. Your name and work email stay private.</p>
       <OneTapShareActions
         title={`Strengthen private coverage at ${companyDomain}`}
-        message={`A private referral request is waiting at ${companyDomain}. If you work there, verify a work email and choose whether to help:`}
+        message={`If you work at ${companyDomain}, verify a work email and choose whether to help:`}
         link={link}
         className="mt-3"
       />

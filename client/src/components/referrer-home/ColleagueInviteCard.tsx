@@ -1,19 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNum, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { trackClarityEvent } from "@/lib/clarity";
 import { COLLEAGUE_INVITE_ENABLED, COLLEAGUE_INVITE_PATH, colleagueInviteResponseSchema, colleagueInviteUrl } from "@shared/colleagueInvite";
 import { getJson } from "./referrerData";
 
-type Props = { companyName: string | null; companyDomain: string };
+type Props = { companyName: string | null; companyDomain: string; fallback?: ReactNode };
 const LOAD_FAILED = "We could not load the colleague invite. Try again.";
 
 export function ColleagueInviteCard(props: Props) {
   const { isSignedIn, userId } = useAuth();
   const domain = colleagueInviteResponseSchema.shape.companyDomain.safeParse(props.companyDomain);
-  if (!COLLEAGUE_INVITE_ENABLED || !isSignedIn || !userId || !domain.success) return null;
+  // Without a signed-in referrer and a valid company domain the personal card cannot show;
+  // the caller's fallback keeps the plain invite entry point instead of an empty slot.
+  if (!COLLEAGUE_INVITE_ENABLED || !isSignedIn || !userId || !domain.success) return <>{props.fallback ?? null}</>;
   // Changing accounts or employers also resets clipboard feedback and ignores in-flight state from the old card.
   return <CompanyInvite key={`${userId}:${domain.data}`} companyName={props.companyName} companyDomain={domain.data} userId={userId} />;
 }

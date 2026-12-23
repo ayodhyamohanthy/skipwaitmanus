@@ -9,9 +9,17 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { GoalButton, GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { ReferrerRecordSections } from "@/components/referrer-record/ReferrerRecordSections";
+import { GivingCardSettings } from "@/components/giving-card";
+import { PrivateReferrerHistory } from "@/components/continuity/PrivateReferrerHistory";
+import { REFERRER_CONTINUITY_ENABLED } from "@shared/referrerContinuity";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+import { useReferrerContinuityState } from "@/hooks/useReferrerContinuity";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
 
@@ -34,8 +42,8 @@ function Stat({ value, label }: { value: number; label: string }) {
 function Frame({ screen, children }: { screen: string; children: React.ReactNode }) {
   return (
     <main data-skipwait-screen={screen} className="page-content bg-g-canvas font-g-sans text-g-ink">
-      <Kicker>REFERRER WORKSPACE</Kicker>
-      <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">Open doors. On your terms.</h1>
+      <Kicker>REFERRAL DESK</Kicker>
+      <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
       <div className="mt-5"><GoalWorkspaceNav /></div>
       <div className="mt-6 max-w-[640px]">{children}</div>
     </main>
@@ -43,12 +51,24 @@ function Frame({ screen, children }: { screen: string; children: React.ReactNode
 }
 
 export default function GoalReferrerImpact() {
+  useGoalPageTitle("referrerImpact");
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const [summary, setSummary] = useState<ReferrerImpactSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const access = useReferrerAccess();
   const hasVerifiedWorkEmail = access.status === "verified";
+  const continuity = useReferrerContinuityState();
+  const privateHistory = REFERRER_CONTINUITY_ENABLED && isSignedIn &&
+    (continuity.status === "ready" || continuity.status === "checking" || continuity.status === "error" || continuity.status === "offline")
+    ? (
+      <PrivateReferrerHistory heading="h2"
+        status={continuity.status}
+        state={continuity.status === "ready" ? continuity.state : null}
+        {...(continuity.status === "error" || continuity.status === "ready" ? { onRetry: continuity.retry } : {})} />
+    )
+    : null;
   const loadSummary = async () => {
     if (!isSignedIn) return;
     setLoading(true); setError("");
@@ -72,25 +92,26 @@ export default function GoalReferrerImpact() {
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email to see your referral impact.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Accepted referrals, pending decisions, and private messages - all in one private view.</p>
-          <div className="mt-5"><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/impact")}>Sign in with work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+          <div className="mt-5 flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild><Link href={referDoorHref("/referrer/impact")}>Sign in with work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer/impact" /></div>
         </div>
       </Frame>
     );
   }
 
-  if (access.status === "error") return <Frame screen="referrer-impact-access-error"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></Frame>;
+  if (access.status === "error") return <Frame screen="referrer-impact-access-error">{privateHistory}<GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></Frame>;
 
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
-  if (access.status === "code_required") return <Frame screen="referrer-impact-step-up"><GoalWorkEmailStepUp access={access.access} /></Frame>;
+  if (access.status === "code_required") return <Frame screen="referrer-impact-step-up">{privateHistory}<GoalWorkEmailStepUp access={access.access} /></Frame>;
 
   if (!hasVerifiedWorkEmail) {
     return (
       <Frame screen="referrer-impact-setup">
-        <div className="rounded-[10px] border border-g-hairline p-5 gdesk:p-6">
+        {privateHistory}
+        <div className={`${privateHistory ? "mt-4 " : ""}rounded-[10px] border border-g-hairline p-5 gdesk:p-6`}>
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify your work email.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Confirm a company email with a one-time code to unlock your private referral impact.</p>
-          <div className="mt-5"><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/impact")}>Add work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+          <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/verify">Add work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
       </Frame>
     );
@@ -110,6 +131,8 @@ export default function GoalReferrerImpact() {
           <div aria-label="Your private impact" className="mt-4 grid grid-cols-3 gap-2 max-gdesk:grid-cols-1"><Stat value={summary.introductions} label="introductions" /><Stat value={summary.activeConversations} label="active conversations" /><Stat value={summary.outcomesShared} label="outcomes shared" /></div>
           <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/queue">See how a request looks<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
+        <ReferrerRecordSections />
+        <GivingCardSettings />
       </Frame>
     );
   }
@@ -142,6 +165,8 @@ export default function GoalReferrerImpact() {
         </nav>
         <p className="mt-5 flex items-start gap-2 text-g-meta leading-[1.5] text-g-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Your identity stays hidden unless you accept a request. Job seekers never see your work email.</p>
       </div>
+      <ReferrerRecordSections />
+      <GivingCardSettings />
     </Frame>
   );
 }

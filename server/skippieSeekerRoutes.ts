@@ -1,7 +1,8 @@
 /**
  * Seeker Skippy routes (step 2, D-136..D-142). Off unless SKIPPIE_SEEKER_ENABLED=true
- * and even then only for the account ids in SKIPPIE_SEEKER_USER_IDS (the test
- * seeker). Daily caps are enforced server-side (D-138). Every turn is audited.
+ * and even then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or the exact
+ * value "all" for every signed-in account (D-444 convention, D-540). Daily caps are
+ * enforced server-side (D-138). Every turn is audited.
  */
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import { bandedSalesEnabled } from "./billingSettings";
 import { beginBandedReferralCheckout, customerOf } from "./bandedCheckoutRoutes";
 import type { BandedCheckoutDeps } from "./bandedCheckout";
 import { approveSkippieMoneyCard, createSkippieCardStore, type MoneyCardCheckoutResult, type SkippieCardStore } from "./skippieMoneyCards";
-import { parseSkippieAllowedIds } from "./skippieAllowList";
+import { parseSkippieAllowAll, parseSkippieAllowedIds } from "./skippieAllowList";
 import { captureServerError } from "./sentry";
 import {
   SKIPPIE_SEEKER_DAILY_CAP,
@@ -32,9 +33,9 @@ type ActivityInput = { actorUserId?: number; action: string; outcome: "success" 
 export type SkippieSeekerRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;
   recordActivity: (input: ActivityInput) => void;
-  /** Flag + test-seeker allowlist. Off everywhere unless both allow it. */
+  /** Flag + allow-list predicate. Off everywhere unless the switch is on and this account is allowed. */
   enabled: () => boolean;
-  allowedUserIds: () => ReadonlySet<number>;
+  allowed: (userId: number) => boolean;
   deps: () => SkippieSeekerDeps;
   listOwnedResumes: (userId: number) => Promise<Array<{ id: number; fileName: string; mimeType?: string }>>;
   /** Runs after a covered ask is created (same referrer notifications as the normal page). */
@@ -89,19 +90,28 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
   const cards = deps.moneyCards ?? createSkippieCardStore({ now });
   const stateDeps = (): SkippieSeekerDeps => ({ ...deps.deps(), createMoneyCard: input => cards.create(input) });
 
-  /** 404 while the flag is off or the caller is not the test seeker; 401 signed out. */
+  /** 404 while the flag is off or the caller is not allowed; 401 signed out. */
   async function gate(req: Request, res: Response): Promise<Identity | undefined> {
     res.set("Cache-Control", "private, no-store");
     if (!deps.enabled()) { res.status(404).json({ error: "Not found" }); return undefined; }
     const identity = await deps.resolveIdentity(req);
     if (!identity) { res.status(401).json({ error: "Sign in to continue" }); return undefined; }
-    if (!deps.allowedUserIds().has(identity.account.id)) {
+    if (!deps.allowed(identity.account.id)) {
       deps.recordActivity({ actorUserId: identity.account.id, action: "skippie_seeker.denied", outcome: "denied", resourceType: "skippie" });
       res.status(404).json({ error: "Not found" });
       return undefined;
     }
     return identity;
   }
+
+  // SKIPPY-surface (D-540): signed-in screens ask whether this account can use Skippy before showing a
+  // link (D-153 zero dead links). Never returns session, resumes or any private data.
+  app.get("/api/skippie/access", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in to continue" });
+    return res.json({ available: deps.enabled() && deps.allowed(identity.account.id) });
+  });
 
   function underCaps(userId: number): boolean {
     const day = new Date(now()).toISOString().slice(0, 10);
@@ -210,4 +220,11 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
 /** Env parsing kept in one place for the wiring in _core/index.ts. */
 export function skippieSeekerAllowedIds(env: NodeJS.ProcessEnv = process.env): ReadonlySet<number> {
   return parseSkippieAllowedIds(env.SKIPPIE_SEEKER_USER_IDS);
+}
+
+/** D-444 convention (D-540): the switch plus the allow-list; the exact value "all" opens it to every signed-in account. */
+export function skippieSeekerAllowed(userId: number, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!Number.isInteger(userId) || userId <= 0) return false;
+  if (parseSkippieAllowAll(env.SKIPPIE_SEEKER_USER_IDS)) return true;
+  return skippieSeekerAllowedIds(env).has(userId);
 }

@@ -13,8 +13,8 @@ import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 
 const TIMEOUT = 30_000;
-const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
-const SIGNED_IN = { seeker: ["/requests", "/ask"], referrer: ["/referrer-home", "/inbox", "/queue"] };
+export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
+export const SIGNED_IN = { seeker: ["/requests", "/ask", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"], referrer: ["/referrer-home", "/inbox", "/queue"] };
 const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 
@@ -197,10 +197,25 @@ function markdownOf(summary) {
   return `${lines.join("\n")}\n`;
 }
 
+/** LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release. */
+export const A11Y_RELEASE_ATTEMPTS = 3;
+export const RELEASE_UNSTABLE = "exact web/API releases were not ready and unchanged throughout the run";
+export function releaseStable(start, after) {
+  return Boolean(start?.api && start?.web && after?.api === start.api && after?.web === start.web);
+}
+/** Retry only when the release changed, the attempt cleaned up and attempts remain; never stack an unclean teardown. */
+export function shouldRetryA11y({ start, after, cleanup, attempt } = {}) {
+  if (!start?.api || !start?.web || releaseStable(start, after)) return false;
+  if (cleanup !== true) return false;
+  return Number.isSafeInteger(attempt) && attempt < A11Y_RELEASE_ATTEMPTS;
+}
+export function a11yCleanupProved(summary) {
+  return !(summary?.roles ?? []).some(role => (role.routes ?? []).some(entry => entry.route === "/demo-request" && (entry.fails?.length ?? 0) > 0));
+}
+
 /** Inject only I/O for fixture proof; production origin, accounts and allowed operations are fixed. */
-export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa", now = Date.now() } = {}) {
-  const summary = { origin: ORIGIN, mode: "a11y", release: await releaseOf(fetchText), roles: [roleOf("public"), roleOf("seeker"), roleOf("referrer")], demoRequest: null };
-  const redact = redactor(Object.values(passwords));
+async function measureA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdir: makeDir = mkdir, writeFile: write = writeFile, outDir = "live-qa", now = Date.now(), release } = {}) {
+  const summary = { origin: ORIGIN, mode: "a11y", release, roles: [roleOf("public"), roleOf("seeker"), roleOf("referrer")], demoRequest: null };
   const root = path.join(outDir, "a11y");
   let browser;
 
@@ -401,12 +416,6 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
     summary.roles[0].routes.push(entry);
   } finally { await browser?.close().catch(() => {}); }
 
-  const after = await releaseOf(fetchText);
-  if (!summary.release.api || !summary.release.web || after.api !== summary.release.api || after.web !== summary.release.web) {
-    const entry = entryOf("/release", 0);
-    entry.fails.push("exact web/API releases were not ready and unchanged throughout the run");
-    summary.roles[0].routes.push(entry);
-  }
   for (const role of summary.roles) {
     if (!role.signIn.ok) continue;
     const audience = role.role.slice("a11y-".length);
@@ -416,6 +425,32 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
         entry.fails.push("required screen was not scanned");
         role.routes.push(entry);
       }
+    }
+  }
+  return summary;
+}
+
+/** Inject only I/O for fixture proof; production origin, accounts and allowed operations are fixed. */
+export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa", now = Date.now() } = {}) {
+  const redact = redactor(Object.values(passwords));
+  const root = path.join(outDir, "a11y");
+  let summary;
+  for (let attempt = 1; attempt <= A11Y_RELEASE_ATTEMPTS; attempt += 1) {
+    const release = await releaseOf(fetchText);
+    summary = await measureA11y({ passwords, launch, fetchText, AxeBuilder, mkdir: makeDir, writeFile: write, outDir, now, release });
+    if (!release.api || !release.web) {
+      const entry = entryOf("/release", 0);
+      entry.fails.push(RELEASE_UNSTABLE);
+      summary.roles[0].routes.push(entry);
+      break;
+    }
+    const after = await releaseOf(fetchText);
+    if (releaseStable(release, after)) break;
+    if (!shouldRetryA11y({ start: release, after, cleanup: a11yCleanupProved(summary), attempt })) {
+      const entry = entryOf("/release", 0);
+      entry.fails.push(RELEASE_UNSTABLE);
+      summary.roles[0].routes.push(entry);
+      break;
     }
   }
   await makeDir(root, { recursive: true });

@@ -32,8 +32,8 @@ const populated = {
 };
 
 describe("supply reward policy (D-457/D-473)", () => {
-  it("stays off with the exact immutable, non-cash rules", () => {
-    expect(SUPPLY_REWARD_V2_ENABLED).toBe(false);
+  it("is released with the exact immutable, non-cash rules", () => {
+    expect(SUPPLY_REWARD_V2_ENABLED).toBe(true);
     expect(SUPPLY_REWARD_RULES).toEqual({
       requestsPerCompany: 3, monthlyCompaniesCap: 3, expiryDays: 90,
       cashValue: 0, refundable: false, transferable: false, convertible: false,

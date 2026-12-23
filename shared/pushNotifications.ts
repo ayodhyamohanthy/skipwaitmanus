@@ -1,11 +1,13 @@
 import { z } from "zod";
+import { runtimeFlag } from "./runtimeFlag";
 export { PUSH_STORAGE_BLUEPRINT, pushStorageBlueprint } from "./pushNotificationStorage";
 export type {
   PushStorageColumn, PushStorageForeignKey, PushStorageIndex, PushStorageCheck, PushStorageTable, PushStorageBlueprint,
 } from "./pushNotificationStorage";
 
-/** Contracts only; delivery, persistence and activation belong to later PUSH rows. */
-export const WEB_PUSH_ENABLED = false;
+/** Contracts only by default. The deployed Worker overrides it from WEB_PUSH_ENABLED,
+ *  so activation reverses without a rebuild. */
+export const WEB_PUSH_ENABLED = runtimeFlag("WEB_PUSH_ENABLED", false);
 export const MAX_PUSH_UPDATES_PER_UTC_DAY = 1;
 export const MAX_ACTIVE_PUSH_INSTALLATIONS = 3;
 export const MAX_PUSH_ENDPOINT_LENGTH = 2048;

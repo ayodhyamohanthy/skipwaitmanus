@@ -2,6 +2,8 @@
 
 Owner, Dec 1 2026 (D-425). A seeker who chooses to can be found by verified employees at the companies they pick. A referrer sees anonymous cards for their own company only, taps "Interested" for one of their company's open roles, and the seeker decides. Nothing is visible without the seeker's yes, nobody at the seeker's current employer ever sees them, and messaging opens under today's rule.
 
+**Released by `OPEN-release` (D-425 as amended by D-497, Dec 18 2026):** `OPEN_TO_REFERRALS_ENABLED = true` (setting it `false` is the one-line rollback). The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and an empty list admits every **listed** company. Proof and captures: [OPEN-release proof](#open-release-proof--december-18-2026) and `design/goal-ui/captures/open-to-referrals/`.
+
 Why: the owner's growth question ("referrers can see all candidate profiles ... Interested in you / Pending / Shortlisted / Closed", "hrs are the bottlenecks now", "we would be democraticing candidate profiles"). Referrers get a reason to come back (pull, not only push, D-087), and every referral that comes out of it is tied to a real open role at that company, which is what HR acts on. The open, everyone-sees-everyone form was not adopted: it breaks "Your name and resume stay private until they accept" (D-019 (e)), exposes employed seekers to their own colleagues (the leak the own-employer guard exists to stop, D-414 (3), D-415 (2)), floods the scarce side with unsolicited messages (D-087, the DM referrer gate) and reads as outside recruiting at strict employers (D-323).
 
 ## Rules every row keeps
@@ -17,11 +19,11 @@ Why: the owner's growth question ("referrers can see all candidate profiles ... 
 9. **Messaging unchanged.** Messaging opens only when that referrer accepts the resulting request (the existing DM referrer gate, `server/dmReferrerGate.ts`).
 10. **Tabs.** The seeker's requests read as **Interested in you · Pending · Shortlisted · Closed**: Interested in you = open interests; Pending = sent requests waiting on a referrer; Shortlisted = a referrer accepted; Closed = referred, declined, withdrawn or closed.
 11. **No paid placement.** Nobody buys visibility, order or interest in this pool (D-006, D-040).
-12. **Switch off.** `OPEN_TO_REFERRALS_ENABLED = false` (shared, the D-193 pattern) plus a company allowlist for the pilot; off means 404 and no UI anywhere.
+12. **Switch and rollback.** Released by `OPEN-release` (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`, with `false` as the one-line rollback. The D-425 pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` is empty and every consumer treats an empty list as every listed company. Off means 404 and no UI anywhere; the hourly `open-referrals-sweep` job does nothing while off.
 
-## The test (release row)
+## The test (watching after release, D-497)
 
-Pilot at a few directory companies for two weeks, decided up front. Pass: opt-in after a sent request at least 30%; opted-in seekers who receive an "Interested" at least 20%; of those, at least half accepted by the referrer faster than ordinary requests' median; referrer weekly activity up against the two weeks before. Kill at once on any privacy complaint, or if opt-out after an interest exceeds 10%. Below the pass bar, it stays off and the numbers go to the owner.
+D-497 (Dec 9 2026) drops the two-week pilot at named companies and the second word to widen: the feature is on for every listed company once its sandbox QA and captures pass (met by `OPEN-release`, Dec 18 2026). The pass numbers are watched after release, not waited for: opt-in after a sent request at least 30%; opted-in seekers who receive an "Interested" at least 20%; of those, at least half accepted by the referrer faster than ordinary requests' median; referrer weekly activity up against the two weeks before. Kill at once on any privacy complaint, or if opt-out after an interest exceeds 10%, by setting `OPEN_TO_REFERRALS_ENABLED = false`. Below the pass bar, the numbers go to the owner; no date or watch period holds the release (D-497).
 
 ## Rows (each lands alone on green required CI; switch off until OPEN-release)
 
@@ -404,7 +406,107 @@ Paths: `server/openToReferralsReferrerRoutes.ts`, `server/openToReferralsReferre
 
 Keep switch false and pilot empty; use current work-email verification, no new age cutoff. 0131 adds no mutex shared with external block/work-email writers: prove safe locking/gap-range reads and concurrent changes on real MySQL or report blocked. Register routes only after the real adapter passes this gate. Test off/auth/rate/schema refusals; D-471 ceiling, policy, privacy filters and k; cursor scope/staleness; role ownership, replay, pair/quota races/rollback; real-MySQL isolation and cross-user behavior; UI privacy, loading/empty/error/offline and lost-response retry. No activation or production proof is implied.
 
+## OPEN-interest-inbox integration preflight — December 7, 2026
+
+**Historical preflight — technical-ruling blocker resolved by D-480 (2)(b).**
+The [executed receipt](../qa/open-interest-inbox-preflight-20261207.md) records
+that, at that checkpoint, the strict interest-decision body could not carry the
+seeker's résumé/note, and the ordinary creator owned its transaction with no
+transaction-sharing seam. Its 101 passing focused tests are historical baseline
+evidence, not current acceptance proof.
+Do not implement acceptance as separate creator and interest commits. Lock the
+seeker-confirmed request-selection contract and typed same-transaction creator
+integration first, preserving existing quote/spend, privacy, ownership and replay
+checks. The prerequisite source adapters and mounts remain unimplemented despite
+merged partial carriers. D-480 resolves the contract/atomicity ruling, not its
+implementation: source runtime/UI remain unimplemented and acceptance/CI/release
+unverified, with the switch false and pilot list empty.
+
+10/10 precheck: a seeker reviewing interest sees the real company/role, exact
+cost and their selected note/résumé before confirming. Keyboard/screen-reader,
+1280/390/320, supported-language, empty/error/slow/offline paths preserve choices;
+retry creates one request/debit and only the referrer's later acceptance opens
+identity/documents/messaging. Human: autonomy and uncertainty reduction
+(`docs/PSYCHOLOGY.md`, Ryan & Deci 2000; Hirsh, Mar & Peterson 2012) require explicit
+selection and truthful progress. They would thank us for control and no partial
+charge. No surface or new product policy is supplied by this handoff.
+
+### D-480 (2)(b) implementation ruling — December 7, 2026
+
+Acceptance never auto-attaches a résumé or synthesizes a pitch. **Accept & prepare
+request** routes the seeker into the existing `/ask` composer prefilled with the
+interest's `companySlug`, `catalogJobId` and bound `openInterestRef`, or uses an
+inline composer for owned `attachmentIds`, `personalPitch` and confirmed
+`acceptedCost` validated by `acceptedAskCostSchema`. Extend
+`openReferralDecisionInputSchema`'s `accept` branch in `shared/openToReferrals.ts`
+with required `attachmentIds` (1–3 positive integers) and `personalPitch` (trimmed,
+non-empty reason).
+
+The canonical seeker inbox API contract will be exported from
+`shared/openToReferrals.ts`, using the existing
+`client/src/components/requests/requestsApi.ts` fetch/response boundary. The typed
+endpoints will be `GET /api/open-referrals/seeker/interests` and
+`POST /api/open-referrals/seeker/interests/:interestRef/decision`; both are
+default-off and `no-store`.
+
+Request creation is direct-referrer-only through the existing D-050 personal-link
+routing. Never accept a referrer ID from the request body: derive and bind the
+target from the locked interest. Refuse if verified company access, blocked-pair,
+role or consent checks fail.
+
+Extract `createCompanyReferralRequestInTx(tx, userId, input)` in `server/db.ts`,
+keeping `createCompanyReferralRequest` as its thin transaction wrapper.
+`openToReferralsInterest.ts` must run request creation, banded debit,
+`openReferralInterests` transition (`state = 'accepted'`, `referralRequestId`) and
+`open_referrals.interest_accepted` / `request_created` events inside one MySQL
+transaction, with the seeker-confirmed cost. D-480 adds
+`shared/openToReferrals.ts`, `shared/openToReferrals.test.ts`, `server/db.ts`,
+`server/_core/index.ts`, `client/src/components/requests/requestsApi.ts` and
+`client/src/pages/myRequests.openToReferrals.test.tsx` to `OPEN-interest-inbox.owns`,
+along with `server/db.opportunityFirstLook.test.ts`. Its existing in-memory
+fixture executes the real `createCompanyReferralRequest` DB transaction; extend
+it with coverage for the creator wrapper and OPEN rollback/replay regression.
+This in-memory transaction rollback/replay proof is distinct from, and does not
+replace, mandatory real-MySQL acceptance/e2e proof. This preserves main's
+ruling; it is not proof of a runtime implementation or activation.
+
+### OPEN-referrer-cards implementation receipt — December 16, 2026
+
+`new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d923` built the missing runtime on fresh carrier `agent/queue/open-referrer-cards-complete` from main `cb2b1b467`. Implementation: `server/openToReferralsReferrerStore.ts` (typed store interface + Drizzle adapter: SERIALIZABLE transactions with FOR SHARE reads, chunked reads, card grants, interest/idempotency/pair lookups, locked UTC-Monday counter, outbox insert), `server/openToReferralsReferrerService.ts` (`createOpenToReferralsReferrerService`: viewer company + verified access + D-057/D-408 session gate, complete private snapshot through `evaluateOpenReferralCohort`, k-anonymity, signed 15-minute snapshot-bound cursor, hash-bound 15-minute card grants, role-tied interest with exact replay, pair uniqueness, five-per-ISO-week quota, `interest_created` outbox row in the same transaction, bounded deadlock retry), `server/openToReferralsReferrerRoutes.ts` and its `server/_core/index.ts` registration (off switch answers 404 before body parsing, identity or storage; verified access + session proof before any read; fixed refusal bodies; scrubbed 503), `client/src/components/referrer-home/OpenCandidates.tsx` and `OpenCandidateInterest.tsx` (strict card fields only, loading/empty/error/offline, paginated cards, server role search, idempotent retry reusing the key while the role is unchanged) mounted behind `OPEN_TO_REFERRALS_ENABLED` in `GoalReferrerHome.tsx`. The switch stays false and the pilot list empty. The goal boundary/coverage registries (`client/src/components/goal/goalBoundary.test.ts`, `client/src/test/goalPagesBoundary.test.ts`, `docs/plans/GOAL_UI_COVERAGE.md`) name the two new goal-styled components.
+
+Proof run locally: 46 focused Vitest tests (service 26, routes 10, client 10) passed; `pnpm check`, `pnpm build`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` passed; full local Vitest 20487 passed with the three macOS-only process-test failures (`scripts/branchHygiene.test.ts`, `scripts/syncClone.test.ts`, `scripts/syncTidy.test.ts`) that fail identically on clean main here and are unrelated. Real-MySQL concurrency proof is committed as `e2e/open-referrals-referrer.e2e.ts` (lock wait from a second connection against a block insert and a work-email update; replay; pair and quota races) for the required CI e2e job; it was not run locally because this machine has no Docker/MySQL. Required CI, that e2e run, signed-in 1280/390 captures under `design/goal-ui/captures/open-to-referrals/` and activation remain unverified; nothing is live while `OPEN_TO_REFERRALS_ENABLED` is false.
+
+## OPEN-release proof — December 18, 2026
+
+Session `DeepSeek V4.1 Flash 1214 · 87e9` (branch `agent/queue/open-release`) released the feature under D-425/D-471/D-480/D-497 and the D-528 10/10 bar.
+
+**Release change.** `OPEN_TO_REFERRALS_ENABLED = true`; `OPEN_REFERRAL_PILOT_COMPANIES` stays empty as the retired allowlist (empty admits every listed company). The seeker store now uses the same retired-allowlist rule as the referrer service and interest decision (`server/openToReferralsStore.ts`), removing the panic path where empty denied every company for seekers while allowing referrers.
+
+**Defects found by sandbox QA and fixed in the release.**
+- `server/openToReferralsSweep.ts` (registered as hourly `open-referrals-sweep` in `shared/scheduledJobs.ts` and `server/scheduledJobRegistry.ts`, before the two search sweeps) implements what the packet's transaction acceptance item 5 and rule 7 promise: closes open interests after their exact 14-day window with one `open_referrals.interest_closed` outbox event (releasing the pair slot and closing any unsent interest email), and delivers pending `interest_created` rows as one short, anonymous email per canonical person per UTC day with a direct `/requests` link. Failed sends stay due with a scrubbed Sentry capture and no PII; suppressed addresses close without retry; nothing runs while the switch is off.
+- `GET /api/company-referrals/quote?catalogJobId=...` (used by the seeker's accept composer) now resolves the job level through `resolveAskJobContext` when banded sales is off, instead of throwing on an empty URL; production stays on the banded path (`BANDED_SALES_ENABLED=true`).
+- The phone GoalShell header no longer overflows horizontally (84 px at 390) when the Claim offer pill, Give a referral door, credits pill and alerts are all visible; the offer pill hides below 500 px.
+- The seeker opt-in editor's selected-company row wraps long company names instead of forcing 15 px of horizontal overflow at 390.
+
+**Sandbox proof.** Real Express server, real built client bundle and real MySQL 8.0.46 on the local e2e schema (no WorkOS keys, dev-auth plane, fictional accounts and company only): `e2e/open-referrals-release.e2e.ts` starts a server with the released production sales configuration (`BANDED_SALES_ENABLED=true`) and drives the whole journey at 1280×900 and 390×844: seeker Settings opt-in → ceiling preview → consent; two more opted-in seekers meet k=3 (one via `after_request`); verified referrer sees exactly three anonymous cards at their own company (no names/resumes) → role-tied Interested; seeker sees it under **Interested in you** with the real quote → Accept with her own résumé and note creates the normal pending request; administrator `GET /api/admin/open-referrals/metrics` panel renders aggregate-only data with no seeker email or name. All 18 captured states pass 0 horizontal overflow and 0 axe WCAG 2.2 AA findings; fixtures fail the journey on any page error or 5xx. Captures and raw results: `design/goal-ui/captures/open-to-referrals/` and `PROOF.md`.
+
+`e2e/open-referrals-sweep.e2e.ts` proves the sweep on real MySQL (idempotent expiry, pair-slot release, skipped closed-interest email, exclusive claims, failure reset, daily cap, canonical recipient resolution). `server/openToReferralsSweep.test.ts` (14), the focused OPEN suites (445) and `server/askQuoteRoute.test.ts` (10) pass; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass. `Gauge: intent 2 · win 2 · trust 2 · return 2 = 8/8`, `Human:` explicit opt-in, anonymous cards, seeker decides, immediate revoke; `Agent: read 4 · act 4` (documented public/private endpoints unchanged, no automation of consent). Required CI on the exact PR head, the deploy, and the post-deploy canonical live check remain to be confirmed by the pull request and the release report (D-520 (4)); the 24 h Sentry watch follows the flip as monitoring (D-497).
+
 ## Status
+- OPEN-release: make-green takeover — Claude Code · db76 — 2026-12-18 — branch agent/queue/open-release (PR #3136 red on e2e: 8 failures). Causes and fixes: (1) `/requests` opened on "Interested in you" even with nothing to decide, hiding the seeker's own requests (reconfirm and referral-title journeys, perf readiness); it now opens there only when an open interest waits, otherwise on the first tab holding a request, and waits for the inbox's first answer so the tab never jumps. (2) A verification refusal on the referrer cards (403, no step-up code) showed a retry box that cannot help; it now shows "Verify your work email to see open referrals." with a link to `/verify`. The "People open to referrals" section now follows the requests waiting for review (the referrer's time-bound next step) instead of pushing them below the first phone screen. (3) The coach journeys' strict mock list gains the sent-state `GET /api/open-referrals/seeker/state`. E2E accounts (seed and dev sign-in) carry no canonical person, unlike real sign-in, so both reads refuse them; production sign-in always links one.
+- OPEN-release: done — 996acbb33 — DeepSeek V4.1 Flash 1214 · 87e9 — 2026-12-18 — branch agent/queue/open-release: `OPEN_TO_REFERRALS_ENABLED = true` with `OPEN_REFERRAL_PILOT_COMPANIES` retired (empty = every listed company across seeker store, referrer service and interest decision; `false` is the rollback); `server/openToReferralsSweep.ts` hourly job closes the 14-day interest window and delivers one D-060 interest email per canonical person per UTC day, registered as `open-referrals-sweep`; legacy catalog-job quote level fix; phone header and opt-in editor overflow fixes; real-server/real-MySQL journey `e2e/open-referrals-release.e2e.ts` and `e2e/open-referrals-sweep.e2e.ts`; 1280/390 captures + `PROOF.md` under `design/goal-ui/captures/open-to-referrals/`. Focused 445 + 14 + 10 tests, typecheck, token audit, migration lint, deploy triggers and build pass; exact-head required CI, deploy and live verification follow in the release report (D-520 (4)); 24 h Sentry watch is post-flip monitoring (D-497).
+- OPEN-interest-inbox: done — 86dda771b — DeepSeek V4.1 Flash · 94aa — 2026-12-17 — branch agent/queue/open-interest-inbox-complete: `server/openToReferralsInterest.ts` (GET `/api/open-referrals/seeker/interests`, POST `/api/open-referrals/seeker/interests/:interestRef/decision`, off-switch 404 before identity/storage, private no-store, 120/min per-route rate limit, strict contracts), `createCompanyReferralRequestInTx(tx, userId, input)` in `server/db.ts` with a server-only `directReferrerId` bound from the locked interest through that routing, one transaction for request/banded debit/interest state/outbox `interest_accepted` + `request_created`, D-471 consent/role/own-employer/verified-referrer/block/expiry revalidation with closure reasons and one `interest_closed`, idempotent accept replay, quote-price-changed/insufficient-credit/attachment refusals keep the interest open, `requestsApi` fetchers, `InterestedInYou.tsx` quote-before-accept resume+pitch panel, `MyRequests.tsx` Interested in you · Pending · Shortlisted · Closed tabs (old layout untouched while off). Focused: 28 server routes/store + 36 `db.opportunityFirstLook` (including transaction rollback/replay) + 8 component + 6 page tests, plus 151 existing MyRequests/boundary tests green; `pnpm check` and design-token audit green. `OPEN_TO_REFERRALS_ENABLED` stays false; required CI, real-MySQL concurrency/e2e, outbox email worker, 1280/390 captures and activation remain unverified.
+- OPEN-seeker-optin: make green — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · bfc8 — 2026-12-17 — PR #2728: merged origin/main `593384557` (conflicts kept both sides in `client/src/test/goalPagesBoundary.test.ts`, `docs/plans/GOAL_UI_COVERAGE.md`, `docs/plans/OPEN-to-referrals.md` and `server/_core/index.ts`); local `pnpm check`, focused 105 tests and build green on `43df4f18f`; PR body ten-gate evidence updated; exact-head CI and landing pending.
+- OPEN-seeker-optin: done — 7639b727e — DeepSeek V4.1 Flash · f180 — 2026-12-16 — branch agent/queue/open-seeker-optin-complete: seeker consent store/routes, D-471 ceiling preview/editor UI, after-send and settings mounts; 22 server + 7 client tests green, switch off; required CI/release unverified.
+- OPEN-metrics: done — ZCode · 7a9f — 2026-12-17 — code head 1c72c74de: D-531 fresh carrier built the Drizzle snapshot reader (`server/openToReferralsMetricsReader.ts`), private admin route `GET /api/admin/open-referrals/metrics` behind `OPEN_TO_REFERRALS_ENABLED = false` and the `/admin/open-referrals` goal panel with focused tests (reader 4, route 17, panel 10; 199 focused checks across 11 touched suites), typecheck, design-token audit, deploy-trigger and migration checks and production build; `OPEN_TO_REFERRALS_ENABLED` stays false; required CI, signed-in 1280/390 captures, real-MySQL snapshot proof and OPEN-release activation unverified.
+- OPEN-referrer-cards: done — 7f701c9bf — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf — 2026-12-17 — branch agent/queue/open-referrer-cards-complete, [PR #2732](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2732). CodeQL flagged 3 missing rate limits on the three referrer routes; mounted one `express-rate-limit` middleware per route (60/min default, test-overridable window/limit) after the off switch and before identity/storage work (429 with Retry-After and fixed body, window recovery) with a red-first route test (route suite 11/11, focused 219/219), and merged latest main. Exact-head CI (typecheck, unit shards, build, e2e, CodeQL) green on `6ac7b02a0`; local `pnpm check`, token audit, migration lint, deploy triggers and build pass; the e2e base also drops `referralOutcomeReports` before 0145 (same BUG-2366 fix as the referrer-passkeys branch, pinned in `scripts/e2eServerBase.test.ts` and `scripts/migrationGateCleanup.test.ts`, 66/66) so the migration gate passes on current main; switch stays off until OPEN-release.
+- OPEN-seeker-optin: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2131 merged only the shared seeker contract and client model; the runtime the packet owns (`server/openToReferralsStore.ts`, `openToReferralsSeekerRoutes.ts`, `OpenToReferralsPrompt.tsx`, `useAskComposer` mount) is absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-seeker-optin-complete`.
+- OPEN-referrer-cards: built — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d923 — 2026-12-16 — branch agent/queue/open-referrer-cards-complete: store/service/routes + `_core/index.ts` registration + goal referrer-home UI (switch off, pilot empty); focused 46/46, check/build/audits green, real-MySQL e2e committed for CI; required CI, e2e MySQL run, 1280/390 captures and activation UNVERIFIED (see receipt above).
+- OPEN-interest-inbox: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2349 merged only docs and shared contracts; `server/openToReferralsInterest.ts`, `createCompanyReferralRequestInTx`, `InterestedInYou.tsx`, the `MyRequests` tabs and `requestsApi` wiring are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-interest-inbox-complete`.
+- OPEN-metrics: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2143 merged only the shared types and pure calculator; the Drizzle reader, admin route and admin panel are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-metrics-complete`.
+- OPEN-release: waits on its two unbuilt dependencies — ZCode · 6f6e — 2026-12-16 — D-531: the OPEN runtime is absent on main `43c9d1da7`, so the switch and allowlist are not flipped here; `OPEN_TO_REFERRALS_ENABLED = false` and `OPEN_REFERRAL_PILOT_COMPANIES` stays empty until the runtime, sandbox QA and 1280/390 captures exist.
+- OPEN-release: pilot wait removed, not built — Claude Fable 5.2 · c904 — 2026-12-09 — D-497 amends D-425 (4): no two-week pilot at named companies and no second word to widen. The release turns the feature on for every listed company once sandbox QA and captures pass; this packet's pilot wording is read under D-497; the pass numbers are watched after release; off at once on a privacy complaint.
+- OPEN-interest-inbox: in progress — GPT-6.1 Sol · 2255 — 2026-12-08 — [PR #2349](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2349): implementation begins with these typed endpoints and atomicity; source runtime/UI acceptance, CI and release remain unverified, switch off, pilot empty.
 - OPEN-referrer-cards: integration and compatibility fix complete — GPT-6.1 Sol · f7df — 2026-12-06 — carrier [draft PR #2194](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2194), `agent/queue/open-referrer-cards`: shared contracts, filtered cohort evaluator and signed cursor implemented; focused suites 192/192, evaluator suite 40/40, and `pnpm check` green. Actual routes/services/UI, required CI and signed-in/live acceptance remain unverified; switch off, pilot list empty.
 - OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
 - OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.

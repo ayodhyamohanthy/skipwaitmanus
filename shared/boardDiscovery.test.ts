@@ -23,13 +23,14 @@ const roots = [
 ] as const;
 
 describe("board discovery contracts", () => {
-  it("stays off and admits only the seven permitted providers and two sources", () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
-    expect(BOARD_DISCOVERY_PROVIDERS).toEqual(["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee"]);
+  it("is released (false is the rollback) and admits the permitted providers as a named set", () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
+    // A set, not a count (D-1105): adding a provider means naming it here, its grammar and its canonical root.
+    expect([...BOARD_DISCOVERY_PROVIDERS].sort()).toEqual(["ashby", "greenhouse", "lever", "personio", "recruitee", "smartrecruiters", "teamtailor", "workable"]);
     expect(BOARD_DISCOVERY_SOURCES).toEqual(["common_crawl", "wikidata"]);
     for (const provider of BOARD_DISCOVERY_PROVIDERS) expect(boardDiscoveryProviderSchema.parse(provider)).toBe(provider);
     for (const source of BOARD_DISCOVERY_SOURCES) expect(boardDiscoverySourceSchema.parse(source)).toBe(source);
-    for (const provider of ["workday", "smartrecruiters", "rippling", "bamboohr", "schema", "other"]) {
+    for (const provider of ["workday", "rippling", "bamboohr", "schema", "other"]) {
       expect(boardDiscoveryProviderSchema.safeParse(provider).success).toBe(false);
       expect(boardDiscoveryCandidateSchema.safeParse({ ...board, provider }).success).toBe(false);
     }
@@ -80,7 +81,11 @@ describe("board discovery contracts", () => {
     expect(BOARD_DISCOVERY_MAX_URL_LENGTH).toBe(2_000);
     expect(boardDiscoveryTokenSchema.parse("a-1")).toBe("a-1");
     expect(boardDiscoveryTokenSchema.safeParse("a".repeat(63)).success).toBe(true);
-    for (const token of ["", "Acme", "a".repeat(64), "ac_me", "ac.me", "-acme", "acme/other", "acme\\other", "a b", "é"]) {
+    // D-1105: the shared grammar is the permissive superset so a provider that names its companies in capitals
+    // (smartrecruiters: "Freshworks") can be recorded; the provider's own grammar still decides in
+    // jobsIndexBoardSourceSchema, where a capitalised greenhouse token is refused.
+    expect(boardDiscoveryTokenSchema.parse("Acme")).toBe("Acme");
+    for (const token of ["", "a".repeat(64), "ac_me", "ac.me", "-acme", "acme/other", "acme\\other", "a b", "é"]) {
       expect(boardDiscoveryTokenSchema.safeParse(token).success, token).toBe(false);
     }
     const normalized = boardDiscoveryCompanyCandidateSchema.parse({ ...company, name: "  株式会社 Acme  ", domain: " ACME.COM ", employeeCount: 0 });

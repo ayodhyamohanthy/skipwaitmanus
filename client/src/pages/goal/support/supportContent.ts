@@ -17,11 +17,12 @@
 // this person" (no product link opens Report with that toggle, review
 // 6566372499), or any claim that support will block someone.
 // Money lines follow D-173/D-180: every one with a shared/moneyCopy.ts export is
-// imported, never retyped (D-063, D-134); "Do credits expire?" is mirrored kit
-// money wording kept byte-identical (see the note on it below).
+// imported, never retyped (D-063, D-134). The carry-over answer reads its rules
+// from shared/planFamily.ts flags (HELP-plan-carryover-truth, see below).
 import { ASK_COST_SENTENCE, CREDIT_RULE, MONEY_SENTENCE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { ASK_NO_EXPIRY_ENABLED } from "@shared/askNoExpiry";
 import { FREE_PLAN } from "@shared/planCatalog";
+import { FREE_ALLOWANCE_NO_CARRY_FORWARD, PAID_CREDITS_NEVER_EXPIRE } from "@shared/planFamily";
 import { EMPLOYER_RULES_LEAD, EMPLOYER_RULES_QUESTION } from "@shared/employerRulesCopy";
 
 export const HELP_CATEGORIES = ["Asking", "Referring", "Plans & referrals", "Account & privacy", "Safety"] as const;
@@ -41,12 +42,21 @@ export const HELP_ANSWERS: ReadonlyArray<HelpAnswer> = [
   { category: "Referring", question: "How do I become a referrer?", answer: "Verify your work email with a one-time code, then choose your job areas and monthly capacity." },
   { category: "Referring", question: "My company uses a different email domain.", answer: "Contact support with your company name and work email domain." },
   { category: "Referring", question: "Will seekers see my name?", answer: "Only after you accept their referral request. Passing is private." },
-  // Review 6565471121 (4): this question and its answer are retyped kit copy,
-  // not imported from shared/moneyCopy, and both are money wording. D-173 keeps
-  // money lines byte-identical until the D-132 audit, and D-180 freezes money
-  // wording, so "credits" stays here; the rename belongs to the terminology
-  // lane (PR 598) and the D-180 owner (PR 704), not this row.
-  { category: "Plans & referrals", question: "Do credits expire?", answer: "Purchased credits never expire. Plan credits roll over based on your plan." },
+  // HELP-plan-carryover-truth (docs/plans/QUALITY-ten.md) replaced the legacy
+  // "Do credits expire?" answer, which said plan credits roll over. The plans on
+  // sale are the banded plans: their included referrals carry nothing forward
+  // (server/bandedGrants.ts rule 1), and neither does the free allowance
+  // (FREE_ALLOWANCE_NO_CARRY_FORWARD). Bought referrals never expiring is said
+  // only while PAID_CREDITS_NEVER_EXPIRE is true. An older plan's carry-over is
+  // worded from closeCycleTx in server/creditCycles.ts: leftovers carry only for
+  // the same subscription and only inside that plan's carry-over window.
+  { category: "Plans & referrals", question: "Do unused referrals expire or carry over?", answer: [
+    PAID_CREDITS_NEVER_EXPIRE ? "Referrals you buy never expire." : null,
+    FREE_ALLOWANCE_NO_CARRY_FORWARD
+      ? "Referrals your plan includes last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward."
+      : "Referrals your plan includes last for that billing month; unused ones don't carry forward.",
+    "On an older plan you still subscribe to, unused included referrals carry over only while that same subscription continues, and for no longer than that plan allows.",
+  ].filter(Boolean).join(" ") },
   { category: "Plans & referrals", question: "Does paying move me up the queue?", answer: "Never. Every referral request is shown on equal terms." },
   { category: "Plans & referrals", question: "How do I cancel?", answer: "Open Plans and manage your subscription there. You keep access until the period ends." },
   { category: "Account & privacy", question: "Who can see my resume?", answer: "Only a referrer who accepted your referral request." },

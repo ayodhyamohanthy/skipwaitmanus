@@ -1,0 +1,383 @@
+// QA-device-cloud: the numbers a device run reports next to its pass or fail.
+//
+// The benchmarks lane asked for device proof of the things headless Chrome cannot show: real-device LCP, the tap-target
+// sizes a thumb actually meets, the keyboard focus ring and tab order, and what a person sees offline. Screen-reader
+// traversal (VoiceOver on iOS, TalkBack on Android) is NOT measurable from a Playwright session on a real device: it
+// drives the platform's accessibility service, not the page, so this module records it as unverified rather than
+// guessing.
+//
+// Every measurement is failure-tolerant by design: a measurement that cannot be taken is recorded as unverified with
+// its reason and never turns a working journey into a failing one. A number with no measurement behind it is not a
+// claim, and neither is a measurement that quietly disappeared.
+import type { Page } from "playwright/test";
+
+export type Measurement = { name: string; value: number | string | null; detail?: string };
+export type MeasurementSet = { device: string; taken: Measurement[]; unverified: string[] };
+
+const INTERACTIVE = "a[href], button, input, select, textarea, [role=button], [role=link], [tabindex]:not([tabindex='-1'])";
+
+/** Installs the performance observers a later read needs. Call before the first navigation. */
+export async function watchPerformance(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
+    w.__lcp = 0;
+    w.__cls = 0;
+    try {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (entry.startTime < (w.__lcp ?? 0)) continue;
+          w.__lcp = entry.startTime;
+          // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
+          // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
+          // element, so its absence is recorded as such rather than guessed.
+          const paint = entry as unknown as { element?: Element | null; url?: string };
+          const element = paint.element ?? null;
+          w.__lcpElement = {
+            tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
+            src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
+            text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+          };
+        }
+      }).observe({ type: "largest-contentful-paint", buffered: true });
+    } catch { /* not supported on this engine */ }
+    try {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+          if (!entry.hadRecentInput) w.__cls = (w.__cls ?? 0) + entry.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    } catch { /* not supported on this engine */ }
+  });
+}
+
+/**
+ * Real-device LCP and CLS for the page currently shown, with what the page was waiting on.
+ *
+ * Run 51299348666 read /explore at 17,635 ms of LCP on the same device that read /plans at 0 (no entry at all). One
+ * number that large is either the page or the device's connection, and a reading cannot tell which on its own - so the
+ * network the device reported and the slowest request the page made are recorded beside it, every time.
+ */
+export async function performance(page: Page): Promise<Measurement[]> {
+  const read = await page.evaluate(() => {
+    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
+    const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
+    const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const slowest = [...resources].sort((a, b) => b.duration - a.duration);
+    // 201 requests for a search page is a problem on its own, and where they go decides what kind of problem: our API,
+    // our chunks, third-party fetches, or images (the company logos are hotlinked). Counted, never assumed.
+    const hosts = new Map<string, number>();
+    const buckets = { ownApi: 0, assets: 0, thirdParty: 0, images: 0 };
+    for (const entry of resources) {
+      let url: URL;
+      try { url = new URL(entry.name, location.href); } catch { continue; }
+      hosts.set(url.host, (hosts.get(url.host) ?? 0) + 1);
+      const image = entry.initiatorType === "img" || /\.(png|jpe?g|svg|webp|avif|gif)$/i.test(url.pathname);
+      if (url.origin === location.origin) {
+        if (url.pathname.startsWith("/api/")) buckets.ownApi += 1;
+        else if (url.pathname.startsWith("/assets/")) buckets.assets += 1;
+      } else {
+        buckets.thirdParty += 1;
+      }
+      if (image) buckets.images += 1;
+    }
+    const topHosts = [...hosts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([host, count]) => `${host} ${count}`).join(" | ");
+    const describe = (entry?: PerformanceResourceTiming) => entry
+      ? `${entry.name.replace(location.origin, "").split("?")[0].slice(0, 60)} ${Math.round(entry.duration)}ms`
+      : "none";
+    return {
+      lcp: w.__lcp ?? null,
+      cls: w.__cls ?? null,
+      lcpElement: w.__lcpElement ?? null,
+      network: connection
+        ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
+        : "not reported",
+      slowest: describe(slowest[0]),
+      slowestApi: describe(slowest.find(entry => entry.name.includes("/api/"))),
+      slowRequests: resources.filter(entry => entry.duration >= 1000).length,
+      requests: resources.length,
+      buckets,
+      topHosts,
+    };
+  }).catch(() => null);
+  if (!read) return [{ name: "lcp_ms", value: null }, { name: "cls", value: null }];
+  return [
+    { name: "lcp_ms", value: read.lcp === null ? null : Math.round(read.lcp) },
+    { name: "cls", value: read.cls === null ? null : Math.round(read.cls * 1000) / 1000 },
+    { name: "lcp_element", value: read.lcpElement
+      ? `${read.lcpElement.tag}${read.lcpElement.src ? ` ${read.lcpElement.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${read.lcpElement.text ? ` "${read.lcpElement.text}"` : ""}`
+      : "not reported by this engine" },
+    { name: "network", value: read.network },
+    { name: "slowest_request", value: read.slowest },
+    { name: "slowest_api_request", value: read.slowestApi },
+    { name: "requests_over_1s", value: `${read.slowRequests} of ${read.requests}` },
+    { name: "requests_own_api", value: read.buckets.ownApi },
+    { name: "requests_assets", value: read.buckets.assets },
+    { name: "requests_third_party", value: read.buckets.thirdParty },
+    { name: "requests_images", value: read.buckets.images },
+    { name: "requests_by_host", value: read.topHosts },
+  ];
+}
+
+/**
+ * Waits until the page has stopped fetching, so a measurement describes the page a person sees and not its skeleton.
+ * A settled page is the difference between "one control, all big enough" and a real sample.
+ */
+async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(750);
+}
+
+type TargetSample = { total: number; small: number; worst: { label: string; width: number; height: number }[] } | null;
+
+async function readTargets(page: Page, minimum: number): Promise<TargetSample> {
+  return page.evaluate(({ selector, min }) => {
+    const elements = [...document.querySelectorAll(selector)] as HTMLElement[];
+    const visible = elements.filter(element => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    });
+    const small = visible
+      .map(element => {
+        const box = element.getBoundingClientRect();
+        const label = (element.getAttribute("aria-label") || element.textContent || element.getAttribute("name") || element.tagName)
+          .trim().replace(/\s+/g, " ").slice(0, 40);
+        return { label, width: Math.round(box.width), height: Math.round(box.height), side: Math.min(box.width, box.height) };
+      })
+      .filter(entry => entry.side < min);
+    return { total: visible.length, small: small.length, worst: small.slice(0, 8) };
+  }, { selector: INTERACTIVE, min: minimum }).catch(() => null) as Promise<TargetSample>;
+}
+
+/**
+ * Tap-target sizes on the page currently shown. `minimum` is 44 for iOS (HIG, points) and 48 for Android (Material,
+ * dp); both are compared against the CSS pixel box the device actually renders.
+ */
+export async function tapTargets(page: Page, minimum: number): Promise<Measurement[]> {
+  await settle(page);
+  let result = await readTargets(page, minimum);
+  // A page that is still mounting can answer with a single control and read as clean. Take a thin sample again before
+  // believing it: "1 checked, 0 under 44" is not a claim about the page.
+  if (result && result.total < 3) {
+    await page.waitForTimeout(2_500);
+    result = (await readTargets(page, minimum)) ?? result;
+  }
+  if (!result) return [{ name: "tap_targets", value: null, detail: "unreadable" }];
+  return [
+    { name: "tap_targets_checked", value: result.total },
+    { name: `tap_targets_under_${minimum}`, value: result.small },
+    { name: "tap_targets_sample", value: result.total < 3 ? "thin" : "ok" },
+    { name: "tap_targets_worst", value: result.worst.map(entry => `${entry.label} ${entry.width}x${entry.height}`).join(" | ") || "none" },
+  ];
+}
+
+/**
+ * Spacing between neighbouring tap targets. Material asks for 8dp between touch targets and HIG for comfortable
+ * separation; touching or overlapping boxes are the failure that makes a thumb hit the wrong control. Reported as a
+ * count with the worst pair named, never as a pass.
+ */
+export async function tapSpacing(page: Page, minimumGap: number): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(({ selector, gap }) => {
+    const boxes = ([...document.querySelectorAll(selector)] as HTMLElement[])
+      .filter(element => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+      })
+      .map(element => {
+        const box = element.getBoundingClientRect();
+        const label = (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 30);
+        return { label, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      });
+    const close: string[] = [];
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const horizontal = Math.max(b.left - a.right, a.left - b.right);
+        const vertical = Math.max(b.top - a.bottom, a.top - b.bottom);
+        const distance = Math.max(horizontal, vertical);
+        if (distance < gap) close.push(`${a.label} / ${b.label} ${Math.round(distance)}px`);
+      }
+    }
+    return { checked: boxes.length, close: close.length, worst: close.slice(0, 6) };
+  }, { selector: INTERACTIVE, gap: minimumGap }).catch(() => null);
+  if (!result) return [{ name: "tap_spacing", value: null, detail: "unreadable" }];
+  return [
+    { name: "tap_spacing_checked", value: result.checked },
+    { name: `tap_spacing_under_${minimumGap}`, value: result.close },
+    { name: "tap_spacing_worst", value: result.worst.join(" | ") || "none" },
+  ];
+}
+
+/**
+ * The safe-area inset the device actually resolves, and whether a bar pinned to the bottom accounts for it. An iPhone
+ * with a home indicator draws over anything that ignores it, so this is measured rather than assumed.
+ */
+export async function safeArea(page: Page): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;";
+    document.body.appendChild(probe);
+    const inset = Math.round(probe.getBoundingClientRect().height);
+    probe.remove();
+    const pinned = ([...document.querySelectorAll("body *")] as HTMLElement[])
+      .filter(element => {
+        const style = getComputedStyle(element);
+        if (style.position !== "fixed" && style.position !== "sticky") return false;
+        const box = element.getBoundingClientRect();
+        return box.height > 0 && box.bottom >= window.innerHeight - 2 && box.width > window.innerWidth / 3;
+      })
+      .map(element => {
+        const style = getComputedStyle(element);
+        const padding = Math.round(parseFloat(style.paddingBottom || "0"));
+        const label = (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 30);
+        return { label, padding };
+      });
+    return { inset, pinned };
+  }).catch(() => null);
+  if (!result) return [{ name: "safe_area", value: null, detail: "unreadable" }];
+  const ignoring = result.pinned.filter(entry => entry.padding < result.inset);
+  return [
+    { name: "safe_area_inset_px", value: result.inset },
+    { name: "safe_area_pinned_bars", value: result.pinned.length },
+    { name: "safe_area_bars_ignoring_inset", value: ignoring.length },
+    { name: "safe_area_worst", value: ignoring.map(entry => `${entry.label} padding ${entry.padding}px`).join(" | ") || "none" },
+  ];
+}
+
+/**
+ * Overlays against the primary action: a consent bar or a sign-in prompt that covers the one control the page exists for
+ * is a first-visit experience problem, not a tap-target one. Measured at the device's own width (a phone renders at its
+ * own width; the narrow and wide cases belong to the headless lane and to the small-device rows of the full matrix).
+ */
+export async function overlaysVsPrimaryAction(page: Page): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(() => {
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    };
+    const overlays = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"],aside,[class*="fixed"],[class*="sticky"]')]
+      .filter(visible)
+      .filter(element => {
+        const style = getComputedStyle(element as HTMLElement);
+        return style.position === "fixed" || style.position === "sticky";
+      })
+      .map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          label: (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 40),
+          top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height),
+        };
+      });
+    const primary = document.querySelector('[data-g-primary="true"], main form button[type="submit"], main a[href], main button') as HTMLElement | null;
+    if (!primary) return { overlays, primary: null };
+    const rect = primary.getBoundingClientRect();
+    const centre = { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y) as HTMLElement | null;
+    const reachable = Boolean(hit && (hit === primary || primary.contains(hit)));
+    const coveredBy = overlays.filter(overlay => overlay.top < centre.y + rect.height / 2 && overlay.bottom > centre.y - rect.height / 2 && overlay.height > 40);
+    return {
+      overlays,
+      primary: {
+        label: (primary.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+        box: { y: Math.round(rect.y), h: Math.round(rect.height) },
+        reachable,
+        coveredBy: coveredBy.map(overlay => `${overlay.label} (${overlay.top}-${overlay.bottom})`),
+      },
+    };
+  }).catch(() => null);
+  if (!result) return [{ name: "overlay_primary", value: null, detail: "unreadable" }];
+  return [
+    { name: "overlay_fixed_visible", value: result.overlays.length },
+    { name: "overlay_labels", value: result.overlays.map(overlay => overlay.label).join(" | ") || "none" },
+    { name: "overlay_primary_action", value: result.primary ? result.primary.label : "no primary action found" },
+    { name: "overlay_primary_reachable", value: result.primary ? (result.primary.reachable ? "yes" : "no") : "unknown" },
+    { name: "overlay_primary_covered_by", value: result.primary ? (result.primary.coveredBy.join(" | ") || "none") : "unknown" },
+  ];
+}
+
+/**
+ * The same surfaces the headless audit measured, on the device in hand: LCP, CLS and 44/48 tap targets per page, plus the
+ * keyboard's first stops on the entry page. Each page is measured from a fresh load. A page that cannot be read is
+ * reported by its own line instead of ending the audit, so one broken route never hides the other numbers.
+ */
+export async function pageAudit(page: Page, targets: { label: string; url: string }[], minimum: number): Promise<Measurement[]> {
+  const out: Measurement[] = [];
+  for (const [index, target] of targets.entries()) {
+    try {
+      await page.goto(target.url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      await settle(page);
+      for (const entry of await performance(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await tapTargets(page, minimum)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await tapSpacing(page, 8)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await safeArea(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await overlaysVsPrimaryAction(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      if (index === 0) {
+        for (const entry of await focusWalk(page, 10)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      }
+      out.push({ name: `${target.label}.landed`, value: page.url().replace(/\?.*$/, "") });
+    } catch (error) {
+      out.push({ name: `${target.label}.unreadable`, value: (error as Error)?.message ?? String(error) });
+    }
+  }
+  return out;
+}
+
+/** The keyboard's first stops: does focus move in a sane order and is it visible? */
+export async function focusWalk(page: Page, stops = 10): Promise<Measurement[]> {
+  const seen: string[] = [];
+  let visibleRings = 0;
+  for (let index = 0; index < stops; index += 1) {
+    await page.keyboard.press("Tab").catch(() => {});
+    const stop = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      if (!element || element === document.body) return null;
+      const style = getComputedStyle(element);
+      const ring = (style.outlineStyle !== "none" && parseFloat(style.outlineWidth || "0") > 0) || style.boxShadow !== "none";
+      const label = (element.getAttribute("aria-label") || element.textContent || element.getAttribute("name") || element.tagName)
+        .trim().replace(/\s+/g, " ").slice(0, 40);
+      return { label, ring };
+    }).catch(() => null);
+    if (!stop) continue;
+    seen.push(stop.label);
+    if (stop.ring) visibleRings += 1;
+  }
+  return [
+    { name: "focus_stops", value: seen.length },
+    { name: "focus_visible_ring", value: visibleRings },
+    { name: "focus_order", value: seen.join(" > ") || "no stop took focus" },
+  ];
+}
+
+/** What a person sees with no network: the service worker's offline shell, or a browser error. */
+export async function offlineNavigation(page: Page, path = "/requests"): Promise<Measurement[]> {
+  const context = page.context();
+  try {
+    await context.setOffline(true);
+    const response = await page.goto(`https://skipwait.me${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => null);
+    const text = await page.locator("body").innerText({ timeout: 8_000 }).then(value => value.replace(/\s+/g, " ").slice(0, 160)).catch(() => "");
+    const shell = /skipwait|offline|connection/i.test(text);
+    return [
+      { name: "offline_status", value: response ? response.status() : "no response" },
+      { name: "offline_shows_shell", value: shell ? "yes" : "no" },
+      { name: "offline_text", value: text || "empty" },
+    ];
+  } catch (error) {
+    return [{ name: "offline", value: null, detail: `unverified: ${(error as Error)?.message ?? error}` }];
+  } finally {
+    await context.setOffline(false).catch(() => {});
+  }
+}
+
+/** Folds a set of measurements into the log and a JSON artifact, keeping unverified lines visible. */
+export function report(set: MeasurementSet): string {
+  const lines = set.taken.map(entry => `${entry.name}=${entry.value ?? "unverified"}${entry.detail ? ` (${entry.detail})` : ""}`);
+  for (const line of set.unverified) lines.push(`unverified: ${line}`);
+  return `${set.device}: ${lines.join("; ")}`;
+}

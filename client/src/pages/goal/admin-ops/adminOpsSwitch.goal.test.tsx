@@ -12,11 +12,13 @@ import AdminFlowHealth from "../../AdminFlowHealth";
 import AdminSchema from "../../AdminSchema";
 import AdminSmoke from "../../AdminSmoke";
 import AdminPartners from "../../AdminPartners";
+import AdminSkippie from "../../AdminSkippie";
 import { GOAL_PAGE as ACTIVITY_PAGE } from "./GoalAdminActivity";
 import { GOAL_PAGE as FLOW_HEALTH_PAGE } from "./GoalAdminFlowHealth";
 import { GOAL_PAGE as SCHEMA_PAGE } from "./GoalAdminSchema";
 import { GOAL_PAGE as SMOKE_PAGE } from "./GoalAdminSmoke";
 import { GOAL_PAGE as PARTNERS_PAGE } from "./GoalAdminPartners";
+import { GOAL_PAGE as SKIPPIE_PAGE } from "./GoalAdminSkippie";
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: false, getToken: async () => null }),
@@ -35,6 +37,7 @@ const CASES = [
   ["AdminSchema", AdminSchema, SCHEMA_PAGE],
   ["AdminSmoke", AdminSmoke, SMOKE_PAGE],
   ["AdminPartners", AdminPartners, PARTNERS_PAGE],
+  ["AdminSkippie", AdminSkippie, SKIPPIE_PAGE],
 ] as const;
 
 beforeEach(() => {

@@ -11,14 +11,18 @@
 // It passes only when all of these hold, and refuses (exit 1) on anything else: a red,
 // cancelled, skipped, missing or still-running check, a GitHub error, or a timeout.
 //   - The workflow runs for a push to main or a manual dispatch of main (GITHUB_REF).
-//   - The commit (GITHUB_SHA) is on main.
+//   - The commit to judge (RELEASE_TARGET_SHA when it is a full 40-hex SHA, else
+//     GITHUB_SHA; --recovery uses RECOVERY_COMMIT) is on main.
 //   - Every CI run of that commit on main (push or workflow_dispatch; a pull_request run
 //     tests a merge ref, not this commit) is completed and succeeded in its newest attempt,
 //     and in each one the jobs "typecheck", "unit + component + route tests" and
 //     "production build" succeeded on this commit. An older green run never hides a newer
-//     red one: a failed run must itself be re-run green.
+//     red one: a failed run must itself be re-run green. A commit whose runs were all cancelled or
+//     skipped may still release on a green CI run of a different commit on main carrying the identical
+//     tree sha - the same bytes, actually tested - and the pass names that run and that commit.
 //   - Production does not already run a newer commit (a stale rerun would roll it back):
-//     refs/tags/api-runtime for the API, the newest successful Pages deploys for the Web.
+//     refs/tags/api-runtime for the API, the live site's git-commit tag for the Web (the newest
+//     successful Pages runs only when the site cannot be read).
 // There is no switch that skips it. A commit that skipped CI ([skip ci]) gets a CI run by
 // dispatching the CI workflow on main; the gate waits for it.
 //
@@ -37,6 +41,8 @@
 //
 // Environment (GitHub Actions sets the first five): GITHUB_SHA, GITHUB_REF, GITHUB_EVENT_NAME,
 // GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_API_URL; optional
+// RELEASE_TARGET_SHA (the resolved API deploy target; when it is a full 40-hex SHA the
+// gate judges it instead of GITHUB_SHA),
 // RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
 // RELEASE_GATE_INTERVAL_SECONDS (30). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
@@ -46,7 +52,19 @@ import { pathToFileURL } from "node:url";
 export const RELEASE_BRANCH = "main";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const REQUIRED_JOBS = Object.freeze(["typecheck", "unit + component + route tests", "production build"]);
+// CI-journeys-executed (owner, 23 Dec 2026): a required job that can conclude success without running is not
+// evidence. Three times tonight a tip was called green while the journey lane had executed nothing: a docs-only
+// diff sends the e2e shards down the "Docs-only change exits green" path, every step from "Does this change
+// reach a journey?" to "Journeys" is skipped, and the job still reports success. On 586a30bb0 that hid two e2e
+// files that could not even load (they read a migration the same day's revert had deleted). The shard's own
+// "Journeys" step is the one place that says tests ran, so the gate reads it.
+const JOURNEY_SHARD = /^e2e journeys \(shard \d+\/\d+\)$/;
+const JOURNEY_JOB = "e2e journeys";
+const JOURNEY_STEP = "Journeys";
 const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
+// The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
+// decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
+const DEPLOY_EVENTS = new Set(["push", "workflow_dispatch", "workflow_run"]);
 const TARGETS = new Set(["api", "web"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const MAX_API_ERRORS = 5;
@@ -59,7 +77,11 @@ export function contextProblem({ sha, ref, event, target, recovery = false }) {
   if (!TARGETS.has(target)) return `unknown target "${target}" (use --target api or --target web)`;
   if (!FULL_SHA.test(sha ?? "")) return `no full commit SHA to release (got "${sha ?? ""}")`;
   if (recovery && event !== "workflow_dispatch") return `a recovery runs only from a manual dispatch of ${RELEASE_BRANCH}, never from a ${event} run`;
-  if (!RELEASE_EVENTS.has(event)) return `a ${event} run never releases; only a push to ${RELEASE_BRANCH} or a manual dispatch of ${RELEASE_BRANCH} does`;
+  // DEPLOY-on-ci-completion (20 Dec 2026): a run started by CI completing on main is the strongest form of
+  // this gate's own condition - the trigger only fires once that commit's CI has concluded success, and
+  // resolve-target refuses a CI run that did not. It used to be refused outright, which is why every deploy
+  // run from the new trigger failed while the old push trigger was already gone.
+  if (!DEPLOY_EVENTS.has(event)) return `a ${event} run never releases; only a push to ${RELEASE_BRANCH}, a manual dispatch of ${RELEASE_BRANCH} or CI completing on ${RELEASE_BRANCH} does`;
   if (ref !== `refs/heads/${RELEASE_BRANCH}`) return `releases run from ${RELEASE_BRANCH} only; this run is on ${ref}`;
   return null;
 }
@@ -82,27 +104,111 @@ export function releaseRuns(sha, runs) {
 
 const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
 
+// A cancelled or skipped run reached no verdict about the commit. On main, cancel-in-progress supersedes CI
+// runs constantly (commit 2880bd2c's only CI run was cancelled by the next push at 23:47 on 20 Dec 2026),
+// and treating that as red refused a deploy for a reason that had nothing to do with the commit's code.
+// A run that reached a real conclusion still decides, and the newest real conclusion still wins: an older
+// green never hides a newer red.
+const NO_VERDICT = new Set(["cancelled", "skipped"]);
+// How many green CI runs on main the same-tree search looks at, newest first, before refusing. Bounded
+// because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
+const SAME_TREE_CANDIDATES = 10;
+
+/**
+ * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is
+ * not enough: the e2e shards conclude success on a docs-only diff with every step skipped, and that is the
+ * shape that called three tips green tonight while the journeys had executed nothing.
+ */
+export function journeyProblem(jobs, sha, label) {
+  const shards = jobs.filter(j => JOURNEY_SHARD.test(j.name));
+  const candidates = shards.length ? shards : jobs.filter(j => j.name === JOURNEY_JOB);
+  if (!candidates.length) {
+    const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
+    return { state: "red", reason: `${label} has no "${JOURNEY_JOB}" job, so nothing proves the journeys ran on ${sha}; found: ${found}` };
+  }
+  for (const job of candidates) {
+    if (job.status !== "completed") return { state: "pending", reason: `"${job.name}" in ${label} is ${job.status}` };
+    if (job.conclusion !== "success" || job.head_sha !== sha) return { state: "red", reason: `"${job.name}" in ${label} ${job.head_sha !== sha ? `ran on ${job.head_sha}` : `concluded ${job.conclusion ?? "without a result"}`}` };
+    const step = job.steps.find(s => s.name === JOURNEY_STEP);
+    if (!step) return { state: "red", reason: `"${job.name}" in ${label} has no "${JOURNEY_STEP}" step, so nothing proves the journeys ran on ${sha}` };
+    if (step.status !== "completed") return { state: "pending", reason: `the "${JOURNEY_STEP}" step of "${job.name}" in ${label} is ${step.status}` };
+    if (step.conclusion !== "success") return { state: "red", reason: `"${job.name}" in ${label} concluded success but its "${JOURNEY_STEP}" step was ${step.conclusion ?? "without a result"}, so no journey test ran on ${sha}; a green run that executed nothing is not evidence` };
+  }
+  return null;
+}
+
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
 export function ciVerdict({ sha, runs, jobsByRun }) {
   const own = releaseRuns(sha, runs);
   if (!own.length) return { state: "missing", reason: `no CI run of ${sha} on ${RELEASE_BRANCH} yet` };
   const running = own.find(r => r.status !== "completed");
   if (running) return { state: "pending", reason: `${runName(running)} is ${running.status}` };
-  const failed = own.find(r => r.conclusion !== "success");
-  if (failed) return { state: "red", reason: `${runName(failed)} concluded ${failed.conclusion ?? "without a result"}; re-run that run until it passes` };
-  for (const r of own) {
+  const decided = own.filter(r => !NO_VERDICT.has(r.conclusion ?? ""));
+  if (!decided.length) {
+    return { state: "red", untested: true, reason: `every CI run of ${sha} was cancelled or skipped (${own.map(runName).join(", ")}), so nothing ever tested this commit; dispatch the CI workflow on ${RELEASE_BRANCH} for ${sha}, then re-run this workflow` };
+  }
+  // Newest by run id, never by array order: GitHub returns runs newest first, but the gate must not depend
+  // on that ordering to keep "an older green never hides a newer red" true.
+  const latest = decided.reduce((newest, r) => (r.id > newest.id ? r : newest));
+  if (latest.conclusion !== "success") return { state: "red", reason: `${runName(latest)} concluded ${latest.conclusion ?? "without a result"}; re-run that run until it passes` };
+  {
+    const r = latest;
     const jobs = jobsByRun.get(r.id);
     if (!jobs) return { state: "pending", reason: `the jobs of ${runName(r)} are not read yet` };
     for (const name of REQUIRED_JOBS) {
       const named = jobs.filter(j => j.name === name);
-      if (!named.length) return { state: "red", reason: `${runName(r)} has no "${name}" job` };
+      // A name that is absent is a mismatch between what this gate requires and what the workflow produces,
+      // not a wait: the job will never appear on a run that has already completed. Refuse at once and print
+      // both lists, because the fix is a rename on one side or the other and nobody should have to guess
+      // which. (On 20 Dec 2026 the workflow's jobs were renamed and re-sharded repeatedly in one night.)
+      if (!named.length) {
+        const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
+        return { state: "red", reason: `${runName(r)} has no "${name}" job, and a completed run never gains one; required: ${REQUIRED_JOBS.join(", ")}; found: ${found}` };
+      }
       const open = named.find(j => j.status !== "completed");
       if (open) return { state: "pending", reason: `"${name}" in ${runName(r)} is ${open.status}` };
       const bad = named.find(j => j.conclusion !== "success" || j.head_sha !== sha);
       if (bad) return { state: "red", reason: `"${name}" in ${runName(r)} ${bad.head_sha !== sha ? `ran on ${bad.head_sha}` : `concluded ${bad.conclusion ?? "without a result"}`}` };
     }
+    const journey = journeyProblem(jobs, sha, runName(r));
+    if (journey) return journey;
   }
-  return { state: "green", reason: `${own.map(runName).join(", ")}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}` };
+  const skippedRuns = own.length - decided.length;
+  return { state: "green", reason: `${runName(latest)}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}${skippedRuns ? ` (${skippedRuns} cancelled or skipped CI run${skippedRuns === 1 ? "" : "s"} of this commit reached no verdict and did not count)` : ""}` };
+}
+
+/**
+ * The substitute evidence for a commit whose own CI never reached a verdict: a green CI run of a *different*
+ * commit on main whose tree is byte-identical to this one. Exact tree sha equality only - not a merge base,
+ * not a subset, not an equivalent diff - because the same tree is the same bytes and that is the only thing
+ * that makes the substitution honest.
+ *
+ * It never decides anything on its own. The caller asks only after ciVerdict has reported that the target's
+ * own runs all reached no verdict, so a red, failed, missing or still-running run refuses or waits exactly as
+ * before. The pass names the run id and the tested commit, so the deploy log says which commit's tests the
+ * release is standing on.
+ */
+export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
+  const target = await gh.commitTree(sha);
+  if (!target) return null;
+  const green = (await gh.greenMainRuns(SAME_TREE_CANDIDATES))
+    .filter(r => r.status === "completed" && r.conclusion === "success" && r.head_sha !== sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, SAME_TREE_CANDIDATES);
+  for (const r of green) {
+    if ((await gh.commitTree(r.head_sha)) !== target) continue;
+    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    // The substitute run has to have executed the journeys too: the same bytes are only evidence if the run
+    // that tested them actually ran the tests.
+    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
+    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
+  }
+  return null;
 }
 
 // GitHub's compare base...head, exactly as GitHub reports it: a known status and whole, non-negative
@@ -125,18 +231,54 @@ const compare = async (gh, base, head) => parseCompare(await gh.compare(base, he
 // "ahead" with nothing behind means head strictly descends from base.
 const descends = c => c.status === "ahead" && c.behind_by === 0;
 
+// The live site's own build marker: the commit the Web actually serves.
+const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
+export async function readLiveWebMarker(attempts = 3, delayMs = 1_000) {
+  // REL-web-marker-retry (23 Dec 2026): a single read is not a measurement. The 05:09Z Deploy Web
+  // re-check could not read the site once, fell through to the run list and refused a legitimate
+  // target as superseded while the site was serving an older commit. Three attempts, short backoff.
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+      if (res.ok) {
+        const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+        if (m) return m[1];
+      }
+    } catch {
+      // A transport failure is retried like a non-200; only a spent attempt count is a null read.
+    }
+    if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, delayMs * (attempt + 1)));
+  }
+  return null;
+}
+
 /** Production already runs a commit newer than sha: the reason, or null. */
 async function supersededBy({ gh, sha, target, runId }) {
   if (target === "api") {
     const marker = await gh.apiRuntimeMarker();
     if (!marker || marker === sha) return null;
-    return descends(await compare(gh, sha, marker)) ? `the API already runs ${marker} (refs/tags/api-runtime), which is newer than ${sha}` : null;
+    return descends(await compare(gh, sha, marker)) ? { kind: "superseded", reason: `the API already runs ${marker} (refs/tags/api-runtime), which is newer than ${sha}` } : null;
+  }
+  // REL-web-live-marker (23 Dec 2026): a Pages run deploys the commit the live API served when it started
+  // (REL-web-follows-api), not its own head_sha, so the run list answers a different question than "what
+  // does production serve". Run 51221598425 has head_sha b3788409 and published 3bc8ea1c0 (its log:
+  // "Published the preview-tested output for 3bc8ea1c0... to production", then "SYNC OK: live site carries
+  // 3bc8ea1c0"). Comparing the target with that head_sha refused every web deploy from 07:16 to 07:50 on
+  // 23 Dec 2026 while production stayed on 3bc8ea1c0, and the Web fell 49 commits behind main. Read what
+  // the site serves; the run list stays the fallback for a site that cannot be read.
+  const live = await (gh.liveWebMarker ? gh.liveWebMarker() : readLiveWebMarker()).catch(() => null);
+  if (live) {
+    if (live === sha) return null;
+    return descends(await compare(gh, sha, live)) ? { kind: "superseded", reason: `the Web already serves ${live} (measured: the live site's git-commit tag), which is newer than ${sha}` } : null;
   }
   const deployed = (await gh.pagesRuns())
     .filter(r => r.conclusion === "success" && r.head_branch === RELEASE_BRANCH && String(r.id) !== String(runId) && r.head_sha !== sha)
     .map(r => r.head_sha);
+  // The run list answers "which commit did the run carry", not "what does the site serve": a Pages run
+  // deploys the live API's commit (REL-web-follows-api), so this fallback is a guess and says so. It is
+  // reached only when the site could not be read at all, and it must never read as a fact about production.
   for (const other of [...new Set(deployed)].slice(0, 10)) {
-    if (descends(await compare(gh, sha, other))) return `the Web already serves ${other}, which is newer than ${sha}`;
+    if (descends(await compare(gh, sha, other))) return { kind: "unmeasured", reason: `the live site's git-commit tag could not be read after three attempts; the fallback is the last successful Pages run, which ran from ${other} and is newer than ${sha}. That is a run's commit, not what production serves` };
   }
   return null;
 }
@@ -159,7 +301,10 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
   const runs = await gh.ciRuns(sha);
   const jobsByRun = new Map();
   for (const r of releaseRuns(sha, runs)) if (r.status === "completed" && r.conclusion === "success") jobsByRun.set(r.id, await gh.ciJobs(r.id));
-  const ci = ciVerdict({ sha, runs, jobsByRun });
+  let ci = ciVerdict({ sha, runs, jobsByRun });
+  // Only the untested case may look for another commit's green run on the same tree; nothing else is
+  // turned into a pass this way.
+  if (ci.untested) ci = (await sameTreeVerdict({ gh, sha, jobsByRun })) ?? ci;
   if (ci.state !== "green") return ci;
   if (recovery) {
     const drift = await schemaDrift(gh, sha, workflowSha);
@@ -167,7 +312,12 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
     return { state: "green", reason: `${ci.reason}; schema contract identical to ${RELEASE_BRANCH} ${workflowSha}` };
   }
   const newer = await supersededBy({ gh, sha, target, runId });
-  return newer ? { state: "red", reason: `superseded: ${newer}; dispatch this workflow on ${RELEASE_BRANCH} to release the newest commit` } : ci;
+  if (!newer) return ci;
+  // A refusal has to say whether it measured production or fell back to a run's commit: on 23 Dec 2026 the
+  // fallback was printed as "the Web already serves 1101e7f27", a fact it had not established.
+  return newer.kind === "unmeasured"
+    ? { state: "red", reason: `unmeasured: ${newer.reason}; re-dispatch this workflow once the site can be read` }
+    : { state: "red", reason: `superseded: ${newer.reason}; dispatch this workflow on ${RELEASE_BRANCH} to release the newest commit` };
 }
 
 /** Wait for CI (with once, never: only GitHub errors are retried, MAX_API_ERRORS at most) and return { ok, reason }. Only a green verdict is ok. A recovery releases intent.commit. */
@@ -213,18 +363,46 @@ const parseRun = r => ({
   path: text(r.path, "run path"), event: text(r.event, "run event"), status: text(r.status, "run status"), conclusion: textOrNull(r.conclusion, "run conclusion"),
   run_attempt: typeof r.run_attempt === "number" ? r.run_attempt : bad("run_attempt"),
 });
-const parseJob = j => ({ name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha") });
+const parseJob = j => ({
+  name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha"),
+  // A job's own conclusion says nothing about whether its steps ran: a docs-only diff leaves the e2e shards
+  // completed/success with every step skipped. The steps are the only place that difference is visible.
+  steps: Array.isArray(j?.steps) ? j.steps.map(s => ({ name: text(s?.name, "step name"), status: text(s.status, "step status"), conclusion: textOrNull(s.conclusion, "step conclusion") })) : [],
+});
 
 /** The GitHub REST reads the gate makes (no writes). */
-export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch }) {
-  const get = async (path, { missingOk = false } = {}) => {
+// A read that can hang is a gate that can hang, and a gate that hangs for sixteen minutes makes a green
+// board meaningless. Every call is bounded: a 20 s timeout, at most READ_ATTEMPTS tries, backoff between
+// them, and then it throws so the caller refuses loudly instead of waiting.
+const READ_ATTEMPTS = 3;
+const READ_BACKOFF_MS = [250, 1_000];
+// Worth another try: a timeout, a network failure, a rate limit, or a server error. A 404 (when allowed),
+// a 401 or a 422 is an answer, not a hiccup, and retrying it only wastes the gate's minutes.
+const retryable = status => status === undefined || status === 429 || status >= 500;
+
+export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+  const once = async (path, missingOk) => {
     const res = await fetchImpl(`${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`, {
       headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       signal: AbortSignal.timeout(20_000),
     });
     if (missingOk && res.status === 404) return null;
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${path.split("?")[0]}`);
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
     return res.json();
+  };
+  const get = async (path, { missingOk = false } = {}) => {
+    let last;
+    for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+      try {
+        return await once(path, missingOk);
+      } catch (error) {
+        last = error;
+        if (!retryable(error?.status)) break;
+        if (attempt < READ_ATTEMPTS - 1) await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+      }
+    }
+    const why = last instanceof Error ? last.message : String(last);
+    throw new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`);
   };
   return {
     async compare(base, head) {
@@ -232,6 +410,13 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch }) {
     },
     async ciRuns(sha) {
       return list((await get(`/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
+    async commitTree(sha) {
+      return text((await get(`/commits/${sha}`))?.commit?.tree?.sha, "commit tree sha");
+    },
+    // Green CI runs on main, newest first, for the same-tree search. The caller bounds how many it reads.
+    async greenMainRuns(limit) {
+      return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
     },
     async ciJobs(runId) {
       return list((await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`))?.jobs, "jobs").map(parseJob);
@@ -270,7 +455,8 @@ async function main() {
   const recovery = args.includes("--recovery");
   const env = process.env;
   const intent = recovery ? { system: env.RECOVERY_SYSTEM, commit: env.RECOVERY_COMMIT, confirm: env.RECOVERY_CONFIRM, reason: env.RECOVERY_REASON } : null;
-  const sha = (recovery ? env.RECOVERY_COMMIT : env.GITHUB_SHA) || "";
+  const releaseTarget = env.RELEASE_TARGET_SHA ?? "";
+  const sha = (recovery ? env.RECOVERY_COMMIT : (FULL_SHA.test(releaseTarget) ? releaseTarget : env.GITHUB_SHA)) || "";
   const result = await runGate({
     gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN }),
     sha, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "", target, runId: env.GITHUB_RUN_ID ?? "", once,

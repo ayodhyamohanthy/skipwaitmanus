@@ -27,12 +27,14 @@ const sectionText = (container: HTMLElement) => (container.textContent ?? "").re
 beforeEach(() => { visible.list = []; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("Goal Region section with the reviewed registry (en, es, pt)", () => {
-  it("says the language follows the reader's choice and only currency follows the device", () => {
+describe("Goal Region section with the reviewed but untranslated registry (en, es, pt)", () => {
+  it("hides the switch and says English is the language available today", () => {
     const { container } = render(<RegionSection />);
     const text = sectionText(container);
-    expect(text).toContain("Language follows your choice");
+    expect(text).toContain("English is the language available today");
     expect(text).toContain("Currency follows this device");
+    expect(text).not.toContain("Language follows your choice");
+    expect(container.querySelector('select[aria-label="Language"]')).toBeNull();
   });
 
   it("does not restore the old device-language claim, a choice promise, or a future-language promise", () => {
@@ -43,13 +45,11 @@ describe("Goal Region section with the reviewed registry (en, es, pt)", () => {
     expect(text).not.toMatch(/coming|soon|more languages/i);
   });
 
-  it("renders the picker with the reviewed endonyms and their own lang attributes", () => {
+  it("offers no untranslated language options", () => {
     const { container } = render(<RegionSection />);
-    const select = container.querySelector('select[aria-label="Language"]');
-    expect(select).toBeTruthy();
-    const options = Array.from(select!.querySelectorAll("option"));
-    expect(options.map(option => option.textContent)).toEqual(["English", "español", "Português (Brasil)"]);
-    expect(options.map(option => option.getAttribute("lang"))).toEqual(["en", "es", "pt"]);
+    expect(container.querySelector('select[aria-label="Language"]')).toBeNull();
+    expect(container.textContent ?? "").not.toMatch(/español|Português/);
+    expect(container.textContent ?? "").toContain("English");
   });
 });
 

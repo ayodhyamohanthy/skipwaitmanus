@@ -1,0 +1,21 @@
+{
+  "id": "P0-company-seo-still-current",
+  "title": "P0: fresh-directory SEO refresh is superseded by the stale cached view, so a newly listed company answers 503 (red main e2e referral-title at 390)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-company-seo-still-current.md",
+  "tier": 2,
+  "lane": "p0-company-seo-still-current",
+  "branch": "agent/queue/p0-company-seo-still-current",
+  "status": "done",
+  "syncedTo": "D-1071",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/companySeoService.ts",
+    "server/companySeoService.test.ts",
+    "docs/plans/P0-company-seo-still-current.md",
+    "docs/plans/tasks/1366-P0-company-seo-still-current.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Follow-up to P0-company-seo-directory-cache (PR #4524). Main CI run 50942951709 failed e2e/referral-title.e2e.ts at 390: GET /api/company-seo/directory/<slug> answered 503 while GET /api/companies/<slug> answered 200. lookup resolved the newly listed company from the fresh directory read, but refreshOnce's stillCurrent re-resolved against the stale cached view, returned false and ended superseded, so nothing published. Fix: stillCurrent checks the cached view first, then re-reads fresh once when loadDirectoryFresh is wired and the cached view misses the target. Red-first test in server/companySeoService.test.ts (503 -> 200); 56 tests across companySeoService/companySeoRoutes/companySeoRefresh pass, pnpm check passes. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/P0-company-seo-still-current.md."
+}

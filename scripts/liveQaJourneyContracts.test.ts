@@ -217,6 +217,14 @@ describe("sandbox mutation response projections", () => {
     expect(uploadedAttachment({ status: 201, body: { ...upload, unused: true } })).toBe(501);
   });
 
+  it("accepts the seeker journey's own uploaded file name and refuses any other (Refs #3868)", () => {
+    const runUpload = { ...upload, fileName: "qa-seeker-abc123.png" };
+    expect(uploadedAttachment({ status: 201, body: runUpload }, "qa-seeker-abc123.png")).toBe(501);
+    expect(uploadedAttachment({ status: 201, body: runUpload })).toBeNull();
+    expect(uploadedAttachment({ status: 201, body: runUpload }, "qa-seeker-other.png")).toBeNull();
+    expect(uploadedAttachment({ status: 201, body: { ...runUpload, fileName: "qa-demo-resume.png" } }, "qa-seeker-abc123.png")).toBeNull();
+  });
+
   it("rejects invalid creation ids, company, coverage and statuses", () => {
     for (const body of [null, [], {}, { request: created },
       ...[{ requestId: 0 }, { requestId: 1.5 }, { requestId: "71" }, { companyDomain: "other.com" },

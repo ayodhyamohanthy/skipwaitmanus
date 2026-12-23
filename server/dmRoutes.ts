@@ -4,6 +4,7 @@ import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendB
 import { DirectMessageFollowRequiredError, dmRecipientExists, dmThreadExists, getDb, isMutualFollow, listDmThread, listDmThreads, sendDirectMessage } from "./db";
 import { DirectMessageReferrerGateError, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_WINDOW_MS, DM_SEND_ACTION, countRecentDmRefusals, isDmRefusalLimited } from "./dmRefusalLimit";
+import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 
 type Account = { id: number; openId: string; role?: "user" | "admin" };
 type EmailAddress = { emailAddress: string; verification?: { status?: string } | null };
@@ -76,7 +77,7 @@ export function registerDmRoutes(app: Express, deps: DmRouteDeps) {
       if (!thread) return res.status(404).json({ error: "No direct messages with this member yet" });
       const gate = await referrerGate(identity.account.id, counterpartUserId);
       res.set("Cache-Control", "private, no-store");
-      res.json({ thread, sendBlock: dmSendBlockFor(gate) });
+      res.json({ thread: { ...thread, messages: flagMoneyRequestMessages(thread.messages) }, sendBlock: dmSendBlockFor(gate) });
     } catch { res.status(500).json({ error: "We could not open this conversation" }); }
   });
 
@@ -116,6 +117,8 @@ export function registerDmRoutes(app: Express, deps: DmRouteDeps) {
       if (deps.countRecentMessagesBySender) { const legacyCount=await deps.countRecentMessagesBySender(actorUserId,new Date(Date.now()-3600_000)); if(legacyCount>=DM_RATE_LIMIT_PER_HOUR)return res.status(429).json({error:"You're sending messages too quickly. Try again in a few minutes."}); }
       const message = await send(actorUserId, counterpartUserId, body, idempotencyKey);
       record({ actorUserId, action: "dm.sent", outcome: "success", resourceType: "direct_message", metadata: { bodyLength: body.length, threadStarted: !existing } });
+      // A replayed idempotent send is the same message: count it once, not again.
+      if (!message.replayed && isGuardedMoneyRequest(body)) record({ actorUserId, action: "chat.money_request_detected", outcome: "success", resourceType: "direct_message", resourceId: message.id, metadata: { bodyLength: body.length } });
       res.status(message.replayed?200:201).json({ message });
     } catch (error) {
       if (error instanceof DirectMessageReferrerGateError || error instanceof DirectMessageFollowRequiredError) {

@@ -21,6 +21,8 @@
  * rail is configured, not transaction-verified at scale.
  */
 
+import { bookAmountsBoth, type PriceBookBandId, type PriceBookReferralLevel } from "./priceBooks";
+
 export const PLAN_FAMILY_IDS = ["early_to_mid", "mid_to_senior", "senior_to_executive"] as const;
 export type PlanFamilyId = (typeof PLAN_FAMILY_IDS)[number];
 
@@ -58,20 +60,59 @@ export type PlanFamilyEntry = {
   byApplication?: boolean;
 };
 
+/** A band's monthly price in both books (shared/priceBooks.ts); the entry fields keep their existing names. */
+const monthly = (id: PriceBookBandId): Pick<PlanFamilyEntry, "monthlyUsdCents" | "monthlyInrPaise"> => {
+  const amounts = bookAmountsBoth(`${id}.monthly`);
+  return { monthlyUsdCents: amounts.USD, monthlyInrPaise: amounts.INR };
+};
+
+/** One level's top-up price in both books, under the field names TOPUP_PRICE already used. */
+const topup = (level: PriceBookReferralLevel): { usdCents: number; inrPaise: number } => {
+  const amounts = bookAmountsBoth(`topup.${level}`);
+  return { usdCents: amounts.USD, inrPaise: amounts.INR };
+};
+
 export const PLAN_FAMILY: readonly PlanFamilyEntry[] = [
-  { id: "early_to_mid", label: "Early to Mid", monthlyUsdCents: 449, monthlyInrPaise: 22_900, includedReferrals: { early: 3, mid: 1 }, foundingCap: 500 },
-  { id: "mid_to_senior", label: "Mid to Senior", monthlyUsdCents: 1_799, monthlyInrPaise: 89_900, includedReferrals: { mid: 3, senior: 2 }, foundingCap: 250 },
-  { id: "senior_to_executive", label: "Senior to Executive", monthlyUsdCents: 2_599, monthlyInrPaise: 129_900, includedReferrals: { senior: 3, executive: 1 }, foundingCap: 100, byApplication: true },
+  { id: "early_to_mid", label: "Early to Mid", ...monthly("early_to_mid"), includedReferrals: { early: 3, mid: 1 }, foundingCap: 500 },
+  { id: "mid_to_senior", label: "Mid to Senior", ...monthly("mid_to_senior"), includedReferrals: { mid: 3, senior: 2 }, foundingCap: 250 },
+  { id: "senior_to_executive", label: "Senior to Executive", ...monthly("senior_to_executive"), includedReferrals: { senior: 3, executive: 1 }, foundingCap: 100, byApplication: true },
 ] as const;
 
 /**
- * FREE ALLOWANCE (controlling rule, unchanged): 3 referrals per month at ANY
- * level including Executive, verified card required, no carry-forward.
- * Additional to the paid bundles. The $1 starter pack was NOT adopted.
+ * D-968 (GROUP-qa gap 7): open referral requests a banded-plan wallet may hold at once.
+ * The banded plans replaced the legacy catalog plans, so each band takes the paid cap of
+ * the catalog tier it replaced: Start 8, Momentum 15, Land Focus 30. This is an anti-spam
+ * entitlement, not a price or an included-referral count (D-219 unchanged).
+ */
+export const BANDED_OPEN_REQUESTS: Readonly<Record<PlanFamilyId, number>> = {
+  early_to_mid: 8,
+  mid_to_senior: 15,
+  senior_to_executive: 30,
+};
+
+/**
+ * FREE ALLOWANCE (controlling rule, D-219 (3)): 3 referrals per month at ANY
+ * level including Executive, no carry-forward. D-079's card check is built
+ * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
+ * (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is
+ * required today. Flip this with that switch; shared/planFamily.test.ts fails
+ * if the two disagree.
  */
 export const FREE_REFERRALS_PER_MONTH = 3;
 export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true;
 export const FREE_ALLOWANCE_NO_CARRY_FORWARD = true;
+
+/**
+ * WHAT IS ON SALE (D-219, D-370 (6); live since BANDED-release #1664): the
+ * banded plans and in-band extra referrals are on sale, Senior to Executive by
+ * application; legacy credit packs are paused, passes are unsold and no
+ * referrer plan is sold. The Worker reads BANDED_SALES_ENABLED (wrangler.jsonc
+ * sets the exact string "true"; server/bandedCheckout.ts). The prerendered
+ * pages (/pricing, /premium, the /plans free card) fetch nothing, so they
+ * state this mirror of the same switch; shared/planFamily.test.ts fails if
+ * the two disagree. Flip both together.
+ */
+export const BANDED_SALES_ON = true;
 
 /**
  * Purchased referrals never expire; free monthly referrals still end with the
@@ -86,10 +127,10 @@ export const PAID_CREDITS_NEVER_EXPIRE = true;
  * your band's access; buying never unlocks another level.
  */
 export const TOPUP_PRICE: Record<ReferralLevel, { usdCents: number; inrPaise: number }> = {
-  early: { usdCents: 100, inrPaise: 4_900 },
-  mid: { usdCents: 400, inrPaise: 19_900 },
-  senior: { usdCents: 800, inrPaise: 39_900 },
-  executive: { usdCents: 1_600, inrPaise: 79_900 },
+  early: topup("early"),
+  mid: topup("mid"),
+  senior: topup("senior"),
+  executive: topup("executive"),
 } as const;
 
 /** Volume discounts on a mixed cart; quantities count actual requests. */

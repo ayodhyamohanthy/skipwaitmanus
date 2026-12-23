@@ -11,9 +11,49 @@ import { FREE_PLAN } from "./planCatalog";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS, REFERRED_DEADLINE_ENABLED } from "./referral";
+import { BANDED_SALES_ON, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD, FREE_REFERRALS_PER_MONTH } from "./planFamily";
 
 /** Free asks every account gets each UTC calendar month (D-039). */
 export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
+
+/**
+ * FIRSTVISIT-pricing-consistency (packet §2.13, D-219, D-079, D-370 (6)):
+ * what is on sale and how the free allowance works, from the two mirrors in
+ * shared/planFamily.ts. Every pricing surface (/plans, /pricing, /premium,
+ * their search descriptions) renders these strings instead of writing its own,
+ * so they cannot drift from the deployed switches. No price is stated here
+ * (D-219: prices stay in shared/planFamily.ts and are owner-reserved).
+ */
+/** D-219 (3), D-079: the free allowance; the card condition is off in production. */
+export const FREE_ALLOWANCE_LINE = `${FREE_REFERRALS_PER_MONTH} free referrals a month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : ""}; no carry-forward.`;
+/** The same fact as the /plans introduction words it. */
+export const FREE_ALLOWANCE_EVERY_MONTH = `${FREE_REFERRALS_PER_MONTH} free referrals every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}`;
+/** D-219, D-370 (6): what is on sale, one source for every pricing surface. */
+export const PLANS_ON_SALE_LINE = BANDED_SALES_ON
+  ? "Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application."
+  : "Plans are not on sale yet.";
+export const EXTRA_REFERRALS_SALE_LINE = BANDED_SALES_ON
+  ? "Extra referrals can be bought for the referral levels your plan covers, with volume discounts."
+  : "Extra referrals are not sold right now.";
+/** Legacy packs stay paused whatever the banded switch says (D-219 (6)). */
+export const LEGACY_PACKS_PAUSED_LINE = "Legacy referral packs are paused, and referral requests already bought still work.";
+/** One paragraph for the static pricing pages: what is on sale and what is not. */
+export const ON_SALE_SENTENCE = `${PLANS_ON_SALE_LINE} ${EXTRA_REFERRALS_SALE_LINE} ${LEGACY_PACKS_PAUSED_LINE}`;
+/** /premium: where extra referral requests are bought while banded sales are on. */
+export const PREMIUM_EXTRAS_LABEL = BANDED_SALES_ON ? "Extra referrals come with a plan." : "Extra referral requests are paused.";
+export const PREMIUM_EXTRAS_REASON = BANDED_SALES_ON
+  ? "Choose a plan, then get extra referrals for the referral levels it covers on the plans page. Referral requests already in your account still work."
+  : "We are not selling extra referral requests right now. Referral requests already in your account still work.";
+export const PREMIUM_PAGE_DESCRIPTION = BANDED_SALES_ON
+  ? "Extra referrals are sold with a plan. Choose a plan, then get extra referrals for the levels it covers. Existing balances still work."
+  : "Extra referral requests are paused. Existing balances still work. Get help with a recent payment.";
+/** The /premium next step, shared by the page and its no-JavaScript snapshot. */
+export const PREMIUM_NEXT_LABEL = BANDED_SALES_ON ? "See plans and prices" : "Back to my referral request";
+export const PREMIUM_NEXT_HREF = BANDED_SALES_ON ? "/plans" : "/request";
+/** /pricing's search description, in the same words as the page. */
+export const PRICING_PAGE_DESCRIPTION = BANDED_SALES_ON
+  ? "skipwait.me pricing: plans on sale from founding prices, 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere."
+  : "skipwait.me pricing: 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere, cost shown before checkout.";
 
 /** A chip or trust-row label: the seeker half alone, never "free" on its own. */
 /** D-079: with card validation on, the seeker's free asks wait behind a one-time card check the provider owns (no charge). */
@@ -21,6 +61,19 @@ export const FREE_ASKS_CHIP = `${FREE_ASKS_PER_MONTH} free referrals every month
 
 /** The seeker half of the money sentence: what asking costs. */
 export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use your balance.`;
+
+/**
+ * SPEC-first-ask C: the one sentence about price above Send, the same in every case. The edge cases
+ * (when the charge comes back, what is not refunded) live on /help#charging behind the link, so the
+ * moment of commitment carries one sentence instead of a paragraph of conditions.
+ *
+ * It carries no count on purpose. The allowance is a monthly figure, so "1 of your 3 free asks" would
+ * be false for anyone past their first ask of the month; the true number is the balance, and the cost
+ * line immediately above this sentence already states it ("Uses 1 from your balance of 2"). A sentence
+ * about money must not contain a number that is not the number true at that moment, and one that only
+ * makes sense in states where it is not shown is the wrong sentence. Do not add the count back.
+ */
+export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employee can see your request, and you get it back if you withdraw before someone picks it up.";
 
 /** The shortest referrer fact, for chips and footers. */
 export const REFERRERS_NEVER_PAID = "Referrers are never paid.";
@@ -43,6 +96,11 @@ export const MONEY_SENTENCE_SHORT = `${ASK_COST_SENTENCE} ${REFERRERS_NEVER_PAID
  * "nothing is used", never "credit".
  */
 /** D-174: with the ask clocks off, a waiting request stays open until it is answered or withdrawn. */
+/**
+ * COMPANY-page-rows (owner, 22 Dec 2026): the same promise the box makes, in the place a row-skimmer looks.
+ * Not "free until an employee sees it": free reads as the referral being free once seen, which is false.
+ */
+export const ROW_NOTHING_SPENT_LINE = "Nothing spent until an employee sees it.";
 export const COVERAGE_WAIT_REASON_NO_EXPIRY = "No verified employee can see referral requests yet. Yours waits at no cost until one can, and nothing is used until then.";
 export const COVERAGE_WAIT_REASON = ASK_NO_EXPIRY_ENABLED ? COVERAGE_WAIT_REASON_NO_EXPIRY : `No verified employee can see referral requests yet. Yours waits at no cost until one can - up to ${COVERAGE_WAIT_DAYS} days - and nothing is used until then.`;
 
@@ -119,7 +177,7 @@ export type AskCostLine = { line: string; detail: string; blockedReason: string 
  * behind its flags, so when it ships this function alone changes and every
  * surface that quotes a cost follows (D-048-p3-live-review item 3).
  */
-export function askCostLine(input: { open: boolean | null; balance: number | null; /** Credits this ask costs; null when unpriced/pending quote, 1 by default (D-132). */ cost?: number | null }): AskCostLine {
+export function askCostLine(input: { open: boolean | null; balance: number | null; /** Credits this ask costs; null when unpriced/pending quote, 1 by default (D-132). */ cost?: number | null; /** True only when a server quote came back without a balance, so the line says so instead of reading as zero. */ balanceUnavailable?: boolean }): AskCostLine {
   const cost = Math.max(1, Math.round(input.cost ?? 1));
   if (input.open === false) {
     // A known-uncovered ask waits free. The deferred charge is named only when
@@ -135,12 +193,13 @@ export function askCostLine(input: { open: boolean | null; balance: number | nul
       blockedReason: null,
     };
   }
-  // D-174: with the clocks off the only way the charge comes back is a withdrawal before pickup.
+  // D-174: with the clocks off the only way the charge comes back is a withdrawal before pickup or a pass,
+  // or after an accepted employee steps back or misses the Referred deadline (D-038/D-066, D-147, D-411).
   const detail = ASK_NO_EXPIRY_ENABLED
-    ? `The charge is refunded if you withdraw before anyone picks it up, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass.`
+    ? `The charge is refunded if you withdraw before any verified employee picks it up or passes, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass — unless they step back or don’t confirm the referral in time, when it reopens to other verified employees and you can withdraw it for a refund.`
     : `The charge is refunded if you withdraw before anyone picks it up, or if nobody picks it up within ${ASK_TTL_DAYS} days, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass.`;
   if (input.open === null) return { line: `Uses ${cost} from your balance when a verified employee can see it`, detail, blockedReason: null };
-  if (input.balance === null) return { line: `Uses ${cost} from your balance`, detail, blockedReason: null };
+  if (input.balance === null) return { line: `Uses ${cost} from your balance`, detail: input.balanceUnavailable ? `${detail} We could not load your balance just now.` : detail, blockedReason: null };
   if (cost > 1 && input.balance < cost) {
     const short = `This referral request uses ${cost} from your balance. You have ${input.balance}. Add ${cost - input.balance} more.`;
     return { line: short, detail: "Top up in Plans to send this referral request now.", blockedReason: short };
@@ -171,13 +230,12 @@ export const LANDING_REFERRAL_COST = {
 } as const;
 
 /**
- * Neutral /plans SEO + sitemap copy (designer Oct 21): paid plans are not
- * live, so the meta must not promise what they do ("Passes and Keep warm
- * replace the 3 free asks" pre-announced D-115 mechanics - D-042: copy never
- * promises what the product does not do). One config source; change here when
- * the plan family goes live.
+ * Link summary and search description for /plans (D-219, D-370 (6)): what the
+ * page sells today, from the same switch as every other pricing surface.
  */
-export const PAID_PLANS_SENTENCE = "Extra referrals when you need them; paid plans arrive soon.";
+export const PAID_PLANS_SENTENCE = BANDED_SALES_ON
+  ? "Plans are on sale: Early to Mid and Mid to Senior at founding prices, Senior to Executive by application; extra referrals within your plan's band."
+  : "Extra referrals when you need them; paid plans arrive soon.";
 
 /** D-193: an old waiting request needs the seeker's consent before first visibility. */
 export const ASK_RECONFIRM_PROMPT = "Still want this referral request sent? Confirm to send it.";

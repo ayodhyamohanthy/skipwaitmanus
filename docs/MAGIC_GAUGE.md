@@ -50,7 +50,7 @@ The first session leaves something real that will change, and the person knows h
 ## How to score
 Score each check **0** (fails), **1** (partly) or **2** (passes) for the audience the change serves: seeker, referrer or admin.
 - Every pull request that changes a user surface writes its score as `Gauge: intent n · win n · trust n · return n = n/8` in the pull request body, with one line of evidence each (a capture, a timing or a test).
-- **8/8** is the bar. **6–7** ships only with the gap named and queued. **Below 6** does not ship unless it fixes a P0.
+- **8/8** is the bar, and only 8/8 ships (D-528, owner, Dec 16 2026). The one exception is a P0 fix for live breakage or a money, privacy, safety or sign-in defect: it ships at once and its row stays open until the surface is back at 8/8. A score without an evidence link counts as 0. The full 10/10 definition is in [`plans/QUALITY-ten.md`](./plans/QUALITY-ten.md).
 - Prove timings on a cold load at 390 px and at 1280 px (D-437 captures). "It feels fast" is not evidence.
 - Instrument the first win: each new surface fires its consent-respecting `journey_*` event, so time to first win can be measured, not guessed.
 

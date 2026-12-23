@@ -3,7 +3,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 
 const { go, auth, flags } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -62,7 +62,7 @@ function stubPage(rows: unknown[]) {
 }
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 afterEach(() => {
@@ -159,5 +159,71 @@ describe("My asks BYOR invite action", () => {
     expect(await screen.findByText("Your insider has your referral request.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Invite someone|Link active|Revoke/ })).toBeNull();
     expect(document.querySelector("main")?.textContent).not.toContain("503");
+  });
+
+  it("shows the company-coverage invitation action only when the waiting row carries its code", async () => {
+    stubPage([
+      openAsk(42, { coverageInviteCode: "cov-code-42" }),
+      openAsk(43, { waitingForCoverage: false, referrerId: 503 }),
+      openAsk(44, { status: "closed", waitingForCoverage: false }),
+    ]);
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Invite a colleague at Acme" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Invite a colleague at Acme" })).toHaveLength(1);
+    // The existing ask-invite action is still there beside it.
+    expect(screen.getByRole("button", { name: "Invite someone you know" })).toBeTruthy();
+  });
+
+  it("opens the company invitation sheet with the encoded code, copy and the reward terms", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    stubPage([openAsk(42, { coverageInviteCode: "cov code/42" })]);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Invite a colleague at Acme" }));
+    const dialog = await screen.findByRole("dialog");
+    const link = screen.getByRole("textbox", { name: "Company invitation link" }) as HTMLInputElement;
+    expect(link.value).toBe(`${window.location.origin}/referrer?company=acme.com&source=coverage&invite=${encodeURIComponent("cov code/42")}`);
+    expect(dialog.textContent).toContain("3 extra referral requests");
+    expect(dialog.textContent).toContain("90 days");
+    expect(dialog.textContent).toContain("never paid to refer");
+    expect(dialog.textContent).not.toMatch(/\bcredit/i);
+    expect(dialog.textContent).not.toMatch(/\bcash\b/i);
+    expect(dialog.textContent).not.toMatch(/you and I each receive/i);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(link.value));
+  });
+
+  it("hides the company invitation action when the waiting row has no code", async () => {
+    stubPage([openAsk(42)]);
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Invite someone you know" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Invite a colleague/ })).toBeNull();
+  });
+
+  it("announces the invite sheet dialog state on its triggers (D-153, D-437)", async () => {
+    stubPage([openAsk(42)]);
+    renderPage();
+    const invite = await screen.findByRole("button", { name: "Invite someone you know" });
+    expect(invite.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(invite.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(invite);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(invite.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Close invite sheet" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const closed = screen.getByRole("button", { name: "Invite someone you know" });
+    expect(closed.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("announces the active-link sheet dialog state on the Link active trigger (D-153, D-437)", async () => {
+    stubPage([openAsk(42, { askInvite: { state: "active", createdAt: iso(Date.now()), expiresAt: iso(Date.now() + 7 * day) } })]);
+    renderPage();
+    const active = await screen.findByRole("button", { name: "Link active" });
+    expect(active.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(active.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(active);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(active.getAttribute("aria-expanded")).toBe("true");
   });
 });

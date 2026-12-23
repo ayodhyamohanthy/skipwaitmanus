@@ -38,6 +38,187 @@ const call = async (app: express.Express, name: string, args?: unknown) => {
   return { response, result, text: result.content[0].text };
 };
 
+describe("search_referrals company-name typos (SEARCH-company-typos, D-498)", () => {
+  it("says which company the results are for, or offers the names it may mean, each with its request page", async () => {
+    const corrected = appWith({ search: vi.fn(async () => ({ ...answer, query: "opnai", correctedQuery: "OpenAI" })) });
+    const one = JSON.parse((await call(corrected.app, "search_referrals", { query: "opnai" })).text);
+    expect(one.showingResultsFor).toBe("OpenAI");
+    expect(one.searchedFor).toBe("opnai");
+    expect(one.didYouMean).toBeUndefined();
+    const unclear = appWith({ search: vi.fn(async () => ({ ...answer, companies: [], query: "acmz", suggestions: [{ slug: "acmd", name: "Acmd" }, { slug: "acmf", name: "Acmf" }] })) });
+    const two = JSON.parse((await call(unclear.app, "search_referrals", { query: "acmz" })).text);
+    expect(two.showingResultsFor).toBeUndefined();
+    expect(two.didYouMean).toEqual([{ name: "Acmd", slug: "acmd", requestPage: "https://skipwait.me/explore/acmd" }, { name: "Acmf", slug: "acmf", requestPage: "https://skipwait.me/explore/acmf" }]);
+    const plain = JSON.parse((await call(appWith().app, "search_referrals", { query: "openai" })).text);
+    expect("showingResultsFor" in plain || "didYouMean" in plain).toBe(false);
+  });
+});
+
+describe("search_referrals job filters (JOBS-filters-more, D-501)", () => {
+  const explorerPage = {
+    jobs: [{
+      id: 9, companySlug: "openai", companyName: "OpenAI", title: "Staff Engineer", locations: ["Remote"], workMode: "remote",
+      department: null, jobFunction: null, level: 8, applyUrl: "https://jobs.ashbyhq.com/openai/9", snippet: "",
+      publishedAt: "2026-12-01T00:00:00.000Z", referrerPresence: "present",
+      employmentType: "full_time", postedSalary: { min: 150000, max: 200000, currency: "USD", period: "year" },
+    }],
+    total: 42, nextOffset: null,
+    facets: { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {}, employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} },
+  };
+
+  it("accepts the same filters as /jobs, runs the same catalog query and returns honest filtered jobs", async () => {
+    const searchJobs = vi.fn(async () => explorerPage);
+    const { app, deps } = appWith({ searchJobs });
+    const { result, text } = await call(app, "search_referrals", {
+      query: "engineer", location: "Bengaluru", company: ["openai"], employmentType: "full_time",
+      postedSalary: "posted", referrer: "verified", industry: "AI research", sort: "relevant",
+    });
+    expect(result.isError).toBeUndefined();
+    expect(deps.search).toHaveBeenCalledWith("engineer", expect.any(String), "Bengaluru", false, true);
+    expect(searchJobs).toHaveBeenCalledExactlyOnceWith({
+      q: "engineer", location: "Bengaluru", company: ["openai"], employmentType: "full_time",
+      postedSalary: "posted", referrer: "verified", industry: "AI research", sort: "relevant", offset: 0,
+    });
+    const body = JSON.parse(text);
+    expect(body.total).toBe(42);
+    expect(body.jobs).toEqual([{
+      title: "Staff Engineer", company: "OpenAI", locations: ["Remote"],
+      applyOnCareersSite: "https://jobs.ashbyhq.com/openai/9", insiders: "Referrers here",
+      requestPage: "https://skipwait.me/explore/openai", posted: "2026-12-01T00:00:00.000Z",
+      employmentType: "full_time", postedSalary: { min: 150000, max: 200000, currency: "USD", period: "year" },
+    }]);
+    expect(body.companies[0].slug).toBe("openai");
+    expect(text).not.toMatch(/"id"|"level"|"initials"|"domains"/);
+    const tool = PUBLIC_MCP_TOOLS.find(item => item.name === "search_referrals");
+    const properties = (tool?.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+    for (const filter of ["company", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"]) {
+      expect(properties[filter]).toBeDefined();
+    }
+  });
+
+  it("does not run the catalog query when no filter is sent", async () => {
+    const searchJobs = vi.fn(async () => explorerPage);
+    const { app } = appWith({ searchJobs });
+    const body = JSON.parse((await call(app, "search_referrals", { query: "openai" })).text);
+    expect(searchJobs).not.toHaveBeenCalled();
+    expect(body.total).toBeUndefined();
+    expect(body.jobs[0].title).toBe("Engineer");
+  });
+
+  it("refuses invalid filter arguments without reading any data source", async () => {
+    const searchJobs = vi.fn(async () => explorerPage);
+    const { app, deps } = appWith({ searchJobs });
+    for (const args of [
+      { query: "engineer", employmentType: "unknown" }, { query: "engineer", employmentType: "freelance" },
+      { query: "engineer", postedSalary: "yes" }, { query: "engineer", referrer: "present" },
+      { query: "engineer", company: ["BAD_SLUG"] }, { query: "engineer", industry: "x".repeat(81) },
+      { query: "engineer", sort: "oldest" }, { query: "engineer", level: 11 },
+    ]) {
+      expect((await call(app, "search_referrals", args)).result.isError).toBe(true);
+    }
+    expect(deps.search).not.toHaveBeenCalled();
+    expect(searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("turns an unavailable catalog read into a plain tool error", async () => {
+    const { app } = appWith({ searchJobs: vi.fn(async () => { throw new Error("db password=secret"); }) });
+    const { result, text } = await call(app, "search_referrals", { query: "engineer", referrer: "verified" });
+    expect(result.isError).toBe(true);
+    expect(text).toBe("Job listings are unavailable right now. Try again in a moment.");
+    expect(text).not.toContain("secret");
+  });
+});
+
+describe("search_referrals paging (SEARCH-api-paging)", () => {
+  const jobs = Array.from({ length: 45 }, (_, index) => ({
+    id: index + 1, companySlug: "openai", companyName: "OpenAI", title: `Engineer ${index + 1}`, locations: ["Remote"],
+    applyUrl: `https://jobs.ashbyhq.com/openai/${index + 1}`, publishedAt: null, level: 5, referrerPresence: "present" as const,
+  }));
+  const explorerJob = {
+    id: 9, companySlug: "openai", companyName: "OpenAI", title: "Staff Engineer", locations: ["Remote"], workMode: "remote",
+    department: null, jobFunction: null, level: 8, applyUrl: "https://jobs.ashbyhq.com/openai/9", snippet: "",
+    publishedAt: "2026-12-01T00:00:00.000Z", referrerPresence: "present",
+    employmentType: "full_time", postedSalary: { min: 150000, max: 200000, currency: "USD", period: "year" },
+  };
+  const facets = { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {}, employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} };
+
+  it("pages the unfiltered answer in 10-job steps with total and nextOffset", async () => {
+    const search = vi.fn(async (_q: string, _key?: string, _loc?: string, _details?: boolean, _typos?: boolean, _locationDefault?: boolean, offset?: number) => {
+      const at = offset ?? 0;
+      return { ...answer, jobs: jobs.slice(at, at + 20), total: 45, nextOffset: at + 20 < 45 ? at + 20 : null };
+    });
+    const { app } = appWith({ search });
+    const first = await call(app, "search_referrals", { query: "openai", offset: 0 });
+    expect(search).toHaveBeenLastCalledWith("openai", expect.any(String), undefined, false, true, false, 0);
+    const body = JSON.parse(first.text);
+    expect(body.jobs).toHaveLength(10);
+    expect(body.jobs[0].title).toBe("Engineer 1");
+    expect(body.total).toBe(45);
+    expect(body.nextOffset).toBe(10);
+    const second = await call(app, "search_referrals", { query: "openai", offset: 10 });
+    expect(search).toHaveBeenLastCalledWith("openai", expect.any(String), undefined, false, true, false, 10);
+    const secondBody = JSON.parse(second.text);
+    expect(secondBody.jobs[0].title).toBe("Engineer 11");
+    expect(secondBody.nextOffset).toBe(20);
+    const last = await call(app, "search_referrals", { query: "openai", offset: 40 });
+    const lastBody = JSON.parse(last.text);
+    expect(lastBody.jobs).toHaveLength(5);
+    expect(lastBody.total).toBe(45);
+    expect(lastBody.nextOffset).toBeNull();
+  });
+
+  it("keeps the plain unfiltered answer without total or nextOffset", async () => {
+    const { app, deps } = appWith();
+    const body = JSON.parse((await call(app, "search_referrals", { query: "openai" })).text);
+    expect(deps.search).toHaveBeenCalledWith("openai", expect.any(String), undefined, false, true);
+    expect("total" in body || "nextOffset" in body).toBe(false);
+  });
+
+  it("pages the filtered answer in 10-job steps with total and nextOffset", async () => {
+    const page = (offset: number) => ({
+      jobs: Array.from({ length: Math.max(0, Math.min(50, 42 - offset)) }, (_, index) => ({ ...explorerJob, id: offset + index + 1, title: `Role ${offset + index + 1}` })),
+      total: 42, nextOffset: offset + 50 < 42 ? offset + 50 : null, facets,
+    });
+    const searchJobs = vi.fn(async (query: { offset?: number }) => page(query.offset ?? 0));
+    const { app } = appWith({ searchJobs });
+    const first = await call(app, "search_referrals", { query: "engineer", referrer: "verified", offset: 0 });
+    expect(searchJobs).toHaveBeenLastCalledWith({ q: "engineer", referrer: "verified", offset: 0 });
+    const body = JSON.parse(first.text);
+    expect(body.jobs).toHaveLength(10);
+    expect(body.jobs[0].title).toBe("Role 1");
+    expect(body.total).toBe(42);
+    expect(body.nextOffset).toBe(10);
+    const second = await call(app, "search_referrals", { query: "engineer", referrer: "verified", offset: 10 });
+    expect(searchJobs).toHaveBeenLastCalledWith({ q: "engineer", referrer: "verified", offset: 10 });
+    const secondBody = JSON.parse(second.text);
+    expect(secondBody.jobs[0].title).toBe("Role 11");
+    expect(secondBody.nextOffset).toBe(20);
+    const last = await call(app, "search_referrals", { query: "engineer", referrer: "verified", offset: 40 });
+    const lastBody = JSON.parse(last.text);
+    expect(lastBody.jobs).toHaveLength(2);
+    expect(lastBody.total).toBe(42);
+    expect(lastBody.nextOffset).toBeNull();
+  });
+
+  it("refuses invalid offsets without reading any data source", async () => {
+    const searchJobs = vi.fn(async () => ({ jobs: [], total: 0, nextOffset: null, facets }));
+    const { app, deps } = appWith({ searchJobs });
+    for (const offset of [-1, 1.5, 1_000_001, "abc", null]) {
+      expect((await call(app, "search_referrals", { query: "engineer", offset })).result.isError).toBe(true);
+      expect((await call(app, "search_referrals", { query: "engineer", referrer: "verified", offset })).result.isError).toBe(true);
+    }
+    expect(deps.search).not.toHaveBeenCalled();
+    expect(searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("advertises offset on the search_referrals tool", () => {
+    const tool = PUBLIC_MCP_TOOLS.find(item => item.name === "search_referrals");
+    const properties = (tool?.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+    expect(properties.offset).toBeDefined();
+    expect(tool?.description).toContain("offset");
+  });
+});
+
 describe("public MCP protocol", () => {
   it("initializes without any token and lists exactly three read-only tools", async () => {
     const { app } = appWith();
@@ -46,6 +227,11 @@ describe("public MCP protocol", () => {
     expect(init.headers["cache-control"]).toBe("no-store");
     expect(init.body.result).toMatchObject({ serverInfo: { name: "skipwait-public" }, capabilities: { tools: {} } });
     expect(init.body.result.instructions).toContain("Nothing here sends, spends or signs anyone in");
+    // D-780: the read-only promise stays, and acting points at the person's own live grant.
+    expect(init.body.result.instructions).toContain("only under that person's own live grant");
+    expect(init.body.result.instructions).toContain("https://skipwait.me/llms.txt");
+    expect(init.body.result.instructions).not.toContain("not open yet");
+    expect(init.body.result.instructions).not.toContain("only inside that person's own signed-in account");
     const list = await rpc(app, "tools/list");
     const tools = list.body.result.tools as Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }>;
     expect(tools.map(tool => tool.name)).toEqual(["search_referrals", "get_company", "how_it_works"]);
@@ -81,7 +267,8 @@ describe("public MCP tools", () => {
     const { app, deps } = appWith();
     const { result, text } = await call(app, "search_referrals", { query: "openai", location: "Bengaluru" });
     expect(result.isError).toBeUndefined();
-    expect(deps.search).toHaveBeenCalledWith("openai", expect.any(String), "Bengaluru");
+    // SEARCH-company-typos (D-498): agents get the same typo help as the search box.
+    expect(deps.search).toHaveBeenCalledWith("openai", expect.any(String), "Bengaluru", false, true);
     const body = JSON.parse(text);
     expect(body.companies[0]).toEqual({ name: "OpenAI", slug: "openai", industry: "AI research", insiders: "Request now · goes to OpenAI employees as they join", requestPage: "https://skipwait.me/explore/openai" });
     expect(body.worldwideCompanies[0]).toEqual({ name: "OpenAIRE", domain: "openaire.eu", requestPage: "https://skipwait.me/explore?q=OpenAIRE" });
@@ -114,13 +301,31 @@ describe("public MCP tools", () => {
     expect(deps.getCompany).not.toHaveBeenCalled();
   });
 
-  it("how_it_works states privacy, cost location and the agent limits, with no price", async () => {
+  it("how_it_works states privacy, cost location and the live grant acting surface, with no price (D-780)", async () => {
     const { app } = appWith();
     const text = (await call(app, "how_it_works")).text;
+    const body = JSON.parse(text);
     expect(text).toContain("stay hidden until an employee accepts");
     expect(text).toContain("https://skipwait.me/pricing");
-    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).toContain("No referral or interview is guaranteed.");
     expect(text).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
+    // D-780: the public MCP must not say acting is closed; it points at the live grant surface.
+    expect(text).not.toContain("not open yet");
+    expect(text).not.toContain("only inside that person's own signed-in account");
+    expect(body.assistants).toContain("only under that person's own live grant");
+    expect(body.assistants).toContain("OAuth 2.0 authorization code + PKCE");
+    expect(body.assistants).toContain("/connect-assistant");
+    expect(body.assistants).toContain("POST https://skipwait.me/api/mcp");
+    expect(body.assistants).toContain("/api/agent/v1/*");
+    expect(body.assistants).toContain("approval by default");
+    expect(body.assistants).toContain("auto-send inside the grant's limits");
+    expect(body.assistants).toContain("never as a referrer");
+    expect(body.assistants).toContain("https://skipwait.me/llms.txt");
+    // D-780: the seeker sign-in step names the real ways in.
+    expect(body.steps[1]).toContain("email");
+    expect(body.steps[1]).toContain("one-click link and code");
+    expect(body.steps[1]).toContain("password");
+    expect(body.steps[1]).toContain("social");
   });
 
   it("a failing data source becomes a plain tool error, never a stack trace", async () => {

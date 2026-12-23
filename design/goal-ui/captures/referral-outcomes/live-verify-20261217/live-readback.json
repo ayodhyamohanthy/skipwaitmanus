@@ -1,0 +1,39 @@
+{
+  "capturedAt": "2026-12-17T19:08:49.278Z",
+  "origin": "https://skipwait.me",
+  "api": {
+    "status": 200,
+    "ok": true,
+    "state": "ready",
+    "commitSha": "a35d33a3b6b3ba457d515e4ef4f88c66bb10c715"
+  },
+  "web": {
+    "status": 200,
+    "commitSha": "a35d33a3b6b3ba457d515e4ef4f88c66bb10c715"
+  },
+  "publicOutcomes": {
+    "status": 200,
+    "cacheControl": "no-store",
+    "shapeOk": true,
+    "body": {
+      "counts": [],
+      "asOf": "2026-12-17"
+    }
+  },
+  "signedOutPrivateOutcomes": {
+    "status": 401,
+    "cacheControl": "private, no-store",
+    "body": {
+      "error": "sign_in_required"
+    }
+  },
+  "llms": {
+    "status": 200,
+    "hasOutcomeRead": true,
+    "line": "- Referral outcomes (D-426, released Dec 17 2026): `GET /api/companies/<slug>/outcomes` is public, read-only and `no-store`. It answers `{ \"counts\": [ { \"value\", \"count\" } ], \"asOf\": \"YYYY-MM-DD\" }` with only self-reported, seeker-consented all-time buckets where at least three distinct people and three accepted referrers report the same outcome (`referred`, `interview`, `offer` or `hired`); the list is empty when nothing qualifies and `no_news` stays private. No person, request, ranking, percentage, total or hidden bucket is returned. An unknown or hidden company returns 404 `not_available`, throttling 429 with `Retry-After`, and an unavailable read 503 `temporarily_unavailable`; each reply is limited to 60 calls per client per minute. These counts are self-reported, not employer-verified."
+  },
+  "robots": {
+    "status": 200,
+    "allowsCompanies": true
+  }
+}

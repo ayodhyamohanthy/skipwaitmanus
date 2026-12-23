@@ -1,0 +1,71 @@
+{
+  "note": "Fictional local fixtures; build has REFERRAL_DRIVES_ENABLED = true.",
+  "cases": [
+    {
+      "label": "1280",
+      "page": "drive",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "drive-1280.png"
+    },
+    {
+      "label": "1280",
+      "page": "create",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "create-drive-1280.png"
+    },
+    {
+      "label": "390",
+      "page": "drive",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "drive-390.png"
+    },
+    {
+      "label": "390",
+      "page": "create",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "create-drive-390.png"
+    },
+    {
+      "label": "320",
+      "page": "drive",
+      "width": 320,
+      "height": 640,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "drive-320.png"
+    },
+    {
+      "label": "320",
+      "page": "create",
+      "width": 320,
+      "height": 640,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "create-drive-320.png"
+    }
+  ]
+}

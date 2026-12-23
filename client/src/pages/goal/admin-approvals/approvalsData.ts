@@ -7,6 +7,7 @@
 // guidance states the current rules without a price (D-034/D-047/D-055/D-147,
 // findings F3-F5) and reuses shared/moneyCopy where a sentence exists.
 import { CREDIT_ENDED_CAVEAT, REFERRERS_NEVER_PAID } from "@shared/moneyCopy";
+import { APPEAL_DECISION_LABELS, displayAppealRef } from "@shared/appeals";
 import type { GoalStatusValue } from "@/components/goal/GoalStatus";
 import { approvalStatusLabels, compactDate, compactDateTime, formatAmount, historyLabels, itemTitle, type AdminApprovalQueueItem, type AdminApprovalQueueStatus } from "@/lib/adminApproval";
 import { readApiJson } from "@/lib/apiResponse";
@@ -17,19 +18,22 @@ export type HistoryEvent = { id: string; label: string; actor: string; time: str
 export type ActivityEvent = { id: number; action: string; outcome: "success" | "failure" | "denied"; resourceType: string | null; resourceId: string | null; metadata: string | null; createdAt: string | Date; actorName: string | null; actorEmail: string | null };
 type TokenSource = () => Promise<string | null | undefined>;
 
-/** Every kind the server's approval queue emits (server/db.ts AdminApprovalQueueKind). */
-export const APPROVAL_KINDS = ["referral_request", "referrer_enrollment", "payment", "employer_application"] as const;
+/** Every kind the server's approval queue emits (server/db.ts AdminApprovalQueueKind; moderation_appeal from server/appeals.ts). */
+export const APPROVAL_KINDS = ["referral_request", "referrer_enrollment", "payment", "employer_application", "moderation_appeal"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export const isApprovalKind = (value: unknown): value is ApprovalKind => typeof value === "string" && (APPROVAL_KINDS as readonly string[]).includes(value);
 /** The employer access application's read metadata, exactly as listAdminApprovalQueue sends it. */
 export type EmployerApplicationMeta = { companyName?: string | null; billingEmail?: string | null; duplicatePersonCount?: number | null; duplicateDomainCount?: number | null; evidenceVersion?: string | null; reviewDueAt?: string | Date | null; approvalNote?: string | null };
 export type EmployerApplicationItem = Omit<AdminApprovalQueueItem, "kind" | "meta"> & { kind: "employer_application"; meta: EmployerApplicationMeta };
-export type ApprovalItem = AdminApprovalQueueItem | EmployerApplicationItem;
+/** AUDIT-appeal-path (D-490 B9): one appeal against an enforcement decision, beside its report in the same queue. */
+export type ModerationAppealMeta = { decisionKind?: "warning" | "restriction" | "suspension" | "ban" | null; decisionReason?: string | null; statement?: string | null; userEmail?: string | null; issuedAt?: string | Date | null; deadlineAt?: string | Date | null; submittedAt?: string | Date | null; outcome?: "upheld" | "overturned" | null; answerNote?: string | null; answeredAt?: string | Date | null; emailStatus?: string | null; reportId?: number | null; approvalNote?: string | null };
+export type ModerationAppealItem = Omit<AdminApprovalQueueItem, "kind" | "meta"> & { kind: "moderation_appeal"; meta: ModerationAppealMeta };
+export type ApprovalItem = AdminApprovalQueueItem | EmployerApplicationItem | ModerationAppealItem;
 /** A queue row of a kind this page does not know is left out, never rendered as another kind. */
 const knownItems = (items: readonly ApprovalItem[] | undefined): ApprovalItem[] => (items || []).filter(item => isApprovalKind(item?.kind));
 export const approvalKey = (item: { kind: ApprovalKind; id: number }) => `${item.kind}:${item.id}`;
 /** The row title: the employer's company name, else the shared vocabulary's title. */
-export const approvalTitle = (item: ApprovalItem) => (item.kind === "employer_application" ? item.meta.companyName || `Employer application ${1000 + item.id}` : itemTitle(item));
+export const approvalTitle = (item: ApprovalItem) => (item.kind === "employer_application" ? item.meta.companyName || `Employer application ${1000 + item.id}` : item.kind === "moderation_appeal" ? displayAppealRef(item.id) : itemTitle(item));
 
 export const QUEUE_LOAD_FALLBACK = "We could not load the approval queue";
 export const RECORD_LOAD_FALLBACK = "We could not load the approval record";
@@ -140,11 +144,12 @@ const GOAL_TONE: Record<AdminApprovalQueueStatus, GoalStatusValue> = { pending: 
 /** Dot + text status with the queue's own labels (lib/adminApproval.ts). */
 export const approvalStatus = (status: AdminApprovalQueueStatus) => ({ status: GOAL_TONE[status], label: approvalStatusLabels[status].label });
 
-export const KIND_LABEL: Record<ApprovalKind, string> = { referral_request: "Seeker request", referrer_enrollment: "Referrer enrollment", payment: "Credit pack", employer_application: "Employer access" };
+export const KIND_LABEL: Record<ApprovalKind, string> = { referral_request: "Seeker request", referrer_enrollment: "Referrer enrollment", payment: "Credit pack", employer_application: "Employer access", moderation_appeal: "Moderation appeal" };
 
 /** The kit card's context line, word for word; an employer application states its domain, submission and review due time. */
 export function rowContext(item: ApprovalItem) {
   if (item.kind === "employer_application") return `${item.companyDomain || "No domain"} · submitted ${compactDate(item.createdAt)}${item.meta.reviewDueAt ? ` · review due ${compactDateTime(item.meta.reviewDueAt)}` : ""}`;
+  if (item.kind === "moderation_appeal") return `${item.meta.decisionKind ? APPEAL_DECISION_LABELS[item.meta.decisionKind] : "Enforcement decision"} · appeal submitted ${compactDate(item.createdAt)}${item.meta.reportId ? ` · report #${item.meta.reportId}` : ""}`;
   if (item.kind === "referral_request") return `${item.companyDomain} · opened ${compactDate(item.createdAt)} · ${item.meta.claimTime ? `claimed ${compactDateTime(item.meta.claimTime)}` : item.meta.waitingForCoverage ? "awaiting company coverage" : "awaiting claim"}`;
   if (item.kind === "referrer_enrollment") return `${item.companyDomain} · OTP verified ${item.meta.otpTime ? compactDateTime(item.meta.otpTime) : "—"}`;
   return `${item.provider || item.meta.role || "Payment"} · ${formatAmount(item.amount ?? 0, item.currency ?? "")} · ${compactDate(item.createdAt)}`;
@@ -165,9 +170,9 @@ export function adminSignInHref(path: string): string {
   return `/sign-in?${new URLSearchParams({ returnTo: target.startsWith("/admin") ? target : "/admin" })}`;
 }
 
-const activityResourceTypes: Record<ApprovalKind, string[]> = { referral_request: ["referral_request"], referrer_enrollment: ["referrer_enrollment"], payment: ["payment_fulfillment"], employer_application: ["employer_application"] };
+const activityResourceTypes: Record<ApprovalKind, string[]> = { referral_request: ["referral_request"], referrer_enrollment: ["referrer_enrollment"], payment: ["payment_fulfillment"], employer_application: ["employer_application"], moderation_appeal: ["moderation_appeal"] };
 // The employer resolver logs admin.employer_<target> beside the route's admin.approval_<decision>; one label keeps one line.
-const HISTORY_LABELS: Record<string, string> = { ...historyLabels, "admin.employer_approved": "Approved by admin", "admin.employer_rejected": "Rejected by admin" };
+const HISTORY_LABELS: Record<string, string> = { ...historyLabels, "admin.employer_approved": "Approved by admin", "admin.employer_rejected": "Rejected by admin", "moderation.appeal_submitted": "Appeal submitted", "moderation.appeal_answered": "Appeal answered" };
 
 function metadataNote(metadata: string | null, note: string | null | undefined): string | undefined {
   if (note) return String(note);
@@ -201,4 +206,6 @@ export function buildHistory(item: ApprovalItem, activity: ActivityEvent[]): His
 }
 
 /** The decision line the record adds locally after a saved decision (kit wording). */
-export const decisionLabel = (decision: ApprovalDecision) => (decision === "approved" ? "Approved by admin" : "Rejected by admin");
+export const decisionLabel = (decision: ApprovalDecision, kind?: ApprovalKind) => (kind === "moderation_appeal" ? (decision === "approved" ? "Appeal approved — decision overturned" : "Appeal rejected — decision upheld") : decision === "approved" ? "Approved by admin" : "Rejected by admin");
+/** The record's answer note is required for an appeal: it is the answer emailed to the person. */
+export const requiresDecisionNote = (kind: ApprovalKind) => kind === "moderation_appeal";

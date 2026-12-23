@@ -9,6 +9,7 @@ import {
 } from "../drizzle/schema";
 import { OPEN_TO_REFERRALS_ENABLED, OPEN_REFERRAL_PILOT_COMPANIES } from "../shared/openToReferrals";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
+import { healthySessionRevocationRows } from "./testFixtures/sessionRevocationMetadata";
 
 const migration = readFileSync(new URL("../drizzle/deploy/0131_open_to_referrals.sql", import.meta.url), "utf8");
 const dialect = new MySqlDialect();
@@ -137,8 +138,8 @@ describe("OPEN-schema exact 0131 metadata (not production migration proof)", () 
     expect(openReferralInterests.createdAt.mapFromDriverValue("2026-12-02 03:04:05.123")).toEqual(createdAt);
   });
 
-  it("keeps all audience exposure disabled", () => {
-    expect(OPEN_TO_REFERRALS_ENABLED).toBe(false);
+  it("ships the released switch on with the allowlist retired for every listed company", () => {
+    expect(OPEN_TO_REFERRALS_ENABLED).toBe(true);
     expect(OPEN_REFERRAL_PILOT_COMPANIES).toEqual([]);
   });
 });
@@ -158,9 +159,12 @@ async function readiness(rows = presenceRows, foreignKeys = foreignKeyRows) {
   // Isolate OPEN presence/uniqueness checks from the separately tested banded validator.
   vi.doMock("./bandedSchemaValidation", () => ({ validateBandedSchema: async () => [] }));
   vi.doMock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
+  vi.doMock("../shared/feedback", () => ({ GIVE_FEEDBACK_ENABLED: false }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql;
     calls.push(text);
+    const sessionRows = healthySessionRevocationRows(text);
+    if (sessionRows !== null) return [sessionRows, []];
     if (text.includes("UNION ALL")) return [rows(), []];
     if (text.includes("KEY_COLUMN_USAGE")) return [foreignKeys(), []];
     throw new Error(`Unexpected readiness query: ${text}`);

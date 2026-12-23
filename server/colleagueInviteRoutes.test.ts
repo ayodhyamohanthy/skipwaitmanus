@@ -54,19 +54,22 @@ describe("colleague invite contract", () => {
 });
 
 describe("GET colleague invite", () => {
-  it("uses the production default-off switch before identity, access or count reads", async () => {
-    const { app, resolveIdentity, getAccess, loadCount } = appFor({}, { useDefaultSwitch: true });
-    const response = await request(app).get(COLLEAGUE_INVITE_PATH).expect(404);
+  it("uses the production default-on switch and still writes no reward or ledger row", async () => {
+    const { app, data, resolveIdentity, getAccess, loadCount } = appFor({}, { useDefaultSwitch: true });
+    const before = [tokenTransactions, companyCoverageRewards, personalReferralRewards, referralRequests].map(table => data.rows(table));
+    const response = await request(app).get(COLLEAGUE_INVITE_PATH).expect(200);
     expect(response.headers["cache-control"]).toBe("private, no-store");
-    expect(response.body).toEqual({ error: "Not found" });
-    expect(resolveIdentity).not.toHaveBeenCalled();
-    expect(getAccess).not.toHaveBeenCalled();
-    expect(loadCount).not.toHaveBeenCalled();
+    expect(response.body).toEqual({ companyDomain: "lumen.example", waitingCount: 2 });
+    expect(resolveIdentity).toHaveBeenCalledTimes(1);
+    expect(getAccess).toHaveBeenCalledTimes(1);
+    expect(loadCount).toHaveBeenCalledTimes(1);
+    expect([tokenTransactions, companyCoverageRewards, personalReferralRewards, referralRequests].map(table => data.rows(table))).toEqual(before);
   });
-  it("stays dark without resolving identity, company, session proof or count", async () => {
+  it("rollback: stays dark when switched off, without resolving identity, company, session proof or count", async () => {
     const { app, resolveIdentity, getAccess, loadCount } = appFor({ enabled: () => false });
     const response = await request(app).get(COLLEAGUE_INVITE_PATH).expect(404);
     expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({ error: "Not found" });
     expect(resolveIdentity).not.toHaveBeenCalled();
     expect(getAccess).not.toHaveBeenCalled();
     expect(loadCount).not.toHaveBeenCalled();

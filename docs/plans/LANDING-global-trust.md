@@ -2,14 +2,16 @@
 
 | Field | Contract |
 | --- | --- |
-| Status | `todo` continuation; PR #2321 merged, remaining repair and acceptance unverified |
-| Authority | Dec 7 approval preserved at `2fa251e721e1b3f95578804b2002881a139abcc3`, later exact-concept correction in PR #2321; reconciled in `docs/DECISIONS.md`, checked through D-478 |
+| Status | `done` — superseded by D-508 (D-546 unblock ruling, 2026-12-17); no implementation under this row; PR #2340 preserved, not merged |
+| Authority | Superseded by D-508 (owner, Dec 10 2026) and closed by D-546; earlier Dec 7 approval preserved at `2fa251e721e1b3f95578804b2002881a139abcc3` and PR #2321 as history |
 | Task / branch | `LANDING-global-trust` / `agent/queue/global-trust-landing-acceptance-20261207` (fresh carrier, not created by registration) |
 | Tier / lane / size | 2 / `landing-global-trust` / M, one bounded presentation slice |
 | Version / order | Existing `ROADMAP` row and FIFO position retained; no Base/v1 promotion or new version gate |
 | Dependencies | None: required landing/search primitives are already merged; file overlap is not an output dependency (D-314) |
 | Inspected source | Merged main `628ede1f847fb6669bc6476ab944428ba486398e`, 2026-12-07; refresh current main and ownership before an ordinary implementation claim |
 | Growth | L1 demand-to-supply and L4 employee request-inbox |
+
+> **Superseded by D-508 (owner, Dec 10 2026) and closed by D-546 (Dec 17 2026).** The landing is the link-first front door owned and completed by `LANDING-link-first` and `REFER-door`: Job link is primary, Search is a BETA second tab, and `/refer` comes before work email. The globe hero stays and its cards link to company pages; "How it goes" is told in pictures with the FAQ kept closed. Sections 2–5 below are the historical pre-D-508 concept, not a build contract. Preserve PR #2340 as an unmerged draft; do not merge it as-is or restore the superseded composition without a new owner-aligned packet. No source edit is authorized by this row.
 
 ## 1. Person, outcome and limits
 
@@ -301,3 +303,5 @@ acceptance, Gauge/Agent evidence and the remaining release gates are still owed.
 ## Status
 
 2026-12-07: existing row corrected to `todo` on a fresh uncreated acceptance carrier, synced through D-478; PR #2321's merged/deployed baseline and prior 46-test pass are recorded in §7, while repairs, signed-in/browser/performance acceptance and completion remain unverified.
+
+2026-12-17 (D-546, unblock ruling under D-200): closed as superseded by D-508. `LANDING-link-first` and `REFER-door` are done and own the live landing and `/refer`; no source edits, duplicate implementation or release is authorized by this row. PR #2340 stays preserved as an unmerged draft; any non-conflicting repair would need a fresh D-508-aligned packet.

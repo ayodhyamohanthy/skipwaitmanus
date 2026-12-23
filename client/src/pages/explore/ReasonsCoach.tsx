@@ -29,17 +29,34 @@ export function ReasonsCoach({ reasons, signedIn, roleTitle, companyName }: Reas
 
 class CoachingLimitError extends Error {}
 
+// One deliberate press owns one stable attempt key. Passing it as the mutation
+// variable keeps the same key if the transport replays that attempt, while a
+// new press mints a new key (D-094 packet §4.1/§4.4).
+function newAttemptKey(): string {
+  const crypto = globalThis.crypto;
+  if (crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID().toLowerCase();
+  const bytes = new Uint8Array(16);
+  if (crypto && typeof crypto.getRandomValues === "function") crypto.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  const sixth = bytes[6] ?? 0;
+  bytes[6] = (sixth & 0x0f) | 0x40;
+  const eighth = bytes[8] ?? 0;
+  bytes[8] = (eighth & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function ActiveReasonsCoach({ input }: { input: ReasonsCoachInput }) {
   const { getToken } = useAuth();
   const coaching = useMutation({
     retry: false,
-    mutationFn: async () => {
+    mutationFn: async (attemptKey: string) => {
       const parsed = reasonsCoachInputSchema.safeParse(input);
       if (!parsed.success) return { questions: [] };
       const token = await getToken();
       const response = await fetch("/api/ask/reasons-coach", {
         method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": attemptKey, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(parsed.data),
         signal: AbortSignal.timeout(35_000),
       });
@@ -54,7 +71,7 @@ function ActiveReasonsCoach({ input }: { input: ReasonsCoachInput }) {
   const questions = coaching.data?.questions ?? [];
   return (
     <div className="grid gap-2">
-      <GoalButton variant="ghost" size="sm" className="w-fit" busy={coaching.isPending} busyLabel="Finding questions…" onClick={() => coaching.mutate()}>
+      <GoalButton variant="ghost" size="sm" className="w-fit" busy={coaching.isPending} busyLabel="Finding questions…" onClick={() => coaching.mutate(newAttemptKey())}>
         Sharpen this
       </GoalButton>
       <div aria-live="polite">

@@ -35,8 +35,8 @@ describe("App states page", () => {
     expect((await screen.findByRole("link", { name: "Go home" })).getAttribute("href")).toBe("/");
 
     await chip("Push permission");
-    expect(await screen.findByText(/sends no device push today/)).toBeTruthy();
-    expect(screen.getByText(/only sets the browser permission/)).toBeTruthy();
+    expect(await screen.findByText(/only shows the state/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open notification settings" }).getAttribute("href")).toBe("/settings?section=notifications");
 
     await chip("Something went wrong");
     expect((await screen.findByRole("link", { name: "Contact support" })).getAttribute("href")).toBe("/support");
@@ -90,31 +90,16 @@ describe("App states page", () => {
     expect(prompt).toHaveBeenCalledTimes(1);
   });
 
-  it("asks once when Allow is chosen and reports denied notification permission", async () => {
-    const requestPermission = vi.fn().mockResolvedValue("denied");
-    vi.stubGlobal("Notification", { requestPermission });
-    render(<AppStates />);
-    await chip("Push permission");
-    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Notifications are blocked. Allow them in your browser settings to change that.");
-    expect(requestPermission).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves notification permission untouched on Maybe later", async () => {
+  it("keeps the push demo non-enrolling, links to Settings and leaves browser permission untouched", async () => {
     const requestPermission = vi.fn();
     vi.stubGlobal("Notification", { requestPermission });
     render(<AppStates />);
     await chip("Push permission");
-    fireEvent.click(await screen.findByRole("button", { name: "Maybe later" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Notifications stay off until you allow them.");
+    expect(screen.getByRole("link", { name: "Open notification settings" }).getAttribute("href")).toBe("/settings?section=notifications");
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Notifications stay off until you turn them on in Settings.");
     expect(requestPermission).not.toHaveBeenCalled();
-  });
-
-  it("reports when notification permission is unsupported without calling the API", async () => {
-    vi.stubGlobal("Notification", undefined);
-    render(<AppStates />);
-    await chip("Push permission");
-    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
-    expect((await screen.findByRole("status")).textContent).toBe("This browser doesn't support notifications.");
+    expect(screen.getByText(/only shows the state/)).toBeTruthy();
   });
 });

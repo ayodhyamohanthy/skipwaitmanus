@@ -1,0 +1,43 @@
+{
+  "width": 390,
+  "network": {
+    "localAssetRequests": 214,
+    "syntheticApi": [
+      {
+        "method": "GET",
+        "pathname": "/api/trpc/auth.me",
+        "mode": "invalid"
+      },
+      {
+        "method": "POST",
+        "pathname": "/api/auth/password/sign-up",
+        "mode": "invalid"
+      },
+      {
+        "method": "POST",
+        "pathname": "/api/auth/password/sign-in",
+        "mode": "invalid"
+      },
+      {
+        "method": "POST",
+        "pathname": "/api/auth/password/sign-in",
+        "mode": "busy"
+      }
+    ],
+    "blockedExternal": [],
+    "unexpectedApi": [],
+    "failedLocal": [],
+    "unexpectedMutation": []
+  },
+  "consoleMessages": [
+    {
+      "type": "error",
+      "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ],
+  "pageErrors": []
+}

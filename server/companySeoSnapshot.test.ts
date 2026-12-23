@@ -43,7 +43,7 @@ describe("healthy aggregate-free company SEO snapshots", () => {
       expect(Object.keys(payload)).toEqual(["version", "state", "identity", "canonicalPath", "name", "officialWebsite", "jobs", "sources", "checkedAt", "total", "truncated", "generatedAt", "validUntil", "digest"]);
       expect(createCompanySeoDocumentSchema(() => NOW).safeParse({ ...payload, presence: "unknown", indexable: input.state === "ready" }).success).toBe(true);
     }
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+    expect(COMPANY_SEO_ENABLED).toBe(true);
   });
   it("pins the exact SHA-256 content digest and canonical nested field order", () => {
     const original = serializeCompanySeoSnapshot(ready(), NOW);

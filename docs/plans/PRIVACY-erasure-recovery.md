@@ -185,7 +185,126 @@ success. Contract fixtures do not prove a mounted audience/device journey.
 
 Rating 9/10: a durable recovery boundary addresses reproduced false completion and duplication; the strongest counterargument is that no local transaction makes an external send exactly once. The explicit uncertain state and release gate prevent that unsupported promise. Loop L6: trustworthy saved account state and recovery; no fabricated conversion or retention metrics.
 
+## Migration 0142 local evidence — December 7, 2026
+
+`0142_privacy_erasure_recovery.sql` creates only the empty additive InnoDB table:
+36 columns, 14 enforced checks, seven indexes (primary/notice uniqueness included)
+and three signed-parent `RESTRICT` foreign keys. Preflight compares exact column,
+index, constraint, FK and CHECK definitions before CREATE; unknown/incompatible
+tables, views, triggers, partitions and disabled integrity checks refuse without
+rewriting existing definitions or rows. Expected CHECK literals alone are encoded
+to MySQL metadata's quote representation; actual metadata is never normalized.
+
+Red-first boundary proof reproduced a valid UUID plus newline being silently
+truncated by MySQL's fixed-width string assignment, despite strict mode. UUID/hex
+columns now use VARCHAR capacity one above the contract maximum, with unchanged
+exact-length/alphabet checks: suffixes remain visible for rejection. Nil and
+lowercase max UUIDs plus mixed-case versions 1–8 are valid; uppercase/mixed-case
+max, bad versions/variants and whitespace suffixes are rejected, matching the
+installed Zod contract. Runtime models must preserve these physical widths and
+continue validating the complete strict receipt before writes and after reads.
+
+Local MySQL 8.0.46 (`lower_case_table_names=2`), explicitly owned loopback schemas,
+temporary no-web-server Playwright configuration: **35/35 pass**. This includes
+fresh apply/replay, populated replay with byte/millisecond/parent preservation,
+connection-loss recovery, FK/unique refusal, every ordered deletion prefix,
+malformed scalar/JSON/envelope/notice/completion states, exact drift refusal and
+independent concurrent claims, stale fences/expiry cancellation and rollback.
+All per-test schemas are cleaned; the test-only CAS seam is not a runtime repair.
+Strict E2E TypeScript and `pnpm check` pass; five focused contract/migration-gate
+suites pass **119/119**. Migration lint, deploy-trigger and design-token audits pass.
+SQL SHA-256: `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
+
+Build, exact-head CI/all E2E (including Linux `lower_case_table_names=0`), protected
+landing, production guarded application/checksum/schema/readiness remain pending.
+No schema-dependent runtime landing before verified production migration. Scope
+ownership, immutable bindings, monotonic mutations, provider idempotency/evidence,
+encryption and purge orchestration remain the runtime child's obligations. Original
+probe, legal/provider/live-account and activation gates remain; completion is off.
+
+## December 8 migration verification
+
+Official make-green takeover `GPT-6.1 Sol · 4f81`, `8b1607d63`, retains
+implementation `033783101` and integrated main `b34b0e806`; decisions D-438
+through D-480 do not alter this storage-only contract. The registry now names
+the already-committed schema fixture explicitly, without changing task order,
+dependencies, carrier or status. No SQL or runtime change is supplied here.
+
+Independent local proof on owned loopback MySQL 8.0.46
+(`lower_case_table_names=2`): the committed
+`e2e/privacy-erasure-recovery-schema.e2e.ts`, through a temporary configuration
+without a web server, passes **35/35**; all temporary test schemas are removed.
+The original UUID/hex suffix, malformed-state, replay, restrictive-parent,
+concurrent-claim, stale-fence and rollback cases remain unchanged. The five-file
+focused run below passes **78/78**; this is distinct from the prior 119-test run:
+
+```sh
+LANG=en_US.UTF-8 pnpm vitest run shared/privacyErasureRecovery.test.ts shared/privacyErasure.test.ts scripts/migrationGate.test.ts scripts/lintDeployMigrations.test.ts server/deployMigrations.test.ts --maxWorkers=1
+```
+
+[Exact takeover CI 47971102776](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47971102776)
+passes typecheck, all three unit shards and production build. E2E fails before
+0142 is reached: unchanged `0137_board_discovery.sql` rejects the scratch schema
+at line 313 (MySQL 3141). The same failure is in inherited
+[CI 47952465466](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47952465466).
+The initial scratch-schema repair request on
+[PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356#issuecomment-7503930468)
+is historical. The active prerequisite is now
+[BUG-2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366), owned by
+`GPT-6.1 Sol · 5415` on its existing `agent/bug/2366-ci-canonical-drizzle-schema-fails-migration-0137-compatibility-preflight`
+carrier. Integrate its published repair through the normal landing path, then
+rerun #2347's exact integrated CI; do not duplicate it or weaken immutable 0137.
+Local `pnpm check` exceeded its 180-second command deadline without diagnostics;
+the exact-head CI pass is separate evidence, not a local pass.
+
+Shared package links pointed into a removed temporary worktree; an isolated
+symlink view reuses the intact installed payloads without an install, manifest
+change or shared-tree mutation. Linux case-sensitive/integrated E2E, protected
+landing and production guarded checksum/schema/readiness proof remain pending.
+PR #2347 stays draft; no schema-dependent consumer lands before that proof and
+`ERASURE_COMPLETION_ENABLED` remains false.
+
+## December 8 make-green continuation
+
+Official takeover `Cline · 1563` at `7ae6a4de76` independently checked the
+published migration and retained the existing carrier. Current main
+`2241271122` is already an ancestor; D-438 through D-480 and the prior
+#2347/#2366 outcomes preserve this storage contract and completion-off state.
+The isolated checkout immediately links the existing dependency installation;
+no manifest, lockfile, shared package or SQL change is made.
+
+Fresh focused checks pass **121/121** across six files:
+
+```sh
+LANG=en_US.UTF-8 pnpm vitest run shared/privacyErasureRecovery.test.ts shared/privacyErasure.test.ts scripts/migrationGate.test.ts scripts/lintDeployMigrations.test.ts scripts/registerShape.test.ts scripts/briefContract.test.ts --maxWorkers=1
+```
+
+Direct migration lint passes and the unchanged 0142 SHA-256 matches the
+recorded value above. The committed standalone schema suite also independently
+passes **35/35** on an isolated MySQL 8.0.46 loopback instance with
+`lower_case_table_names=2`, using a temporary no-web-server Playwright config
+and the existing tests unchanged. Apply/replay, exact schema drift refusal,
+parent preservation, two-connection claims and stale fencing all pass; readback
+confirms no `sw_erasure_*` scratch schema remains. This macOS run is not Linux
+or integrated migration proof.
+[Exact takeover CI 48035779200](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48035779200)
+passes typecheck, all unit shards/aggregate and production build, but its
+[E2E preparation](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48035779200/job/147372052387)
+again fails at `0137_board_discovery.sql:313`, MySQL 3141, before 0142 or
+journeys. The owning generator, Drizzle schema and immutable 0137 are identical
+to main. BUG-2366's published carrier still contains its ownership marker only;
+no prerequisite repair is available to integrate. Keep #2347 draft and do not
+weaken migration refusal, duplicate the existing repair, claim production
+application or enable erasure completion.
+
+
 ## Status
 
+- PRIVACY-erasure-recovery-contracts: todo — GPT-6.3 Astra (Xingchi 10) · e51e — 2026-12-23 — D-986/D-1129 verification of PR #2185 (merge `90b51d357`, [CI 47619560130](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47619560130)): 29/29 existing tests passed, but 2 of 6 additional synthetic schema cases failed on inconsistent administrative recovery states (report `69f782463`). Cross-field validation and regression tests remain necessary before closure. No live deletion, delivery or release was tested.
+- PRIVACY-erasure-recovery-contracts: todo — new-provider-19/deepseekv4.1-flash-1214 · 6be8 — 2026-12-23 — verification re-sync (D-986): PR #2185 merge `90b51d357` is an ancestor of main `b6e99577c`; `shared/privacyErasureRecovery.test.ts` passes 21/21 on main. Re-probed the two contradictory states on main and both still validate: `erasureRecoveryAdminViewSchema` accepts action `send_notice` with `deletionConfirmed: false` (`shared/privacyErasureRecovery.ts:157`), and `erasureRecoveryCompletionResponseSchema` accepts a completed response whose recovery view is `status: "in_review"` (`shared/privacyErasureRecovery.ts:197`); valid controls also pass. Cross-field validation and regression tests remain necessary before closure; no live deletion, delivery or release was tested.
+- PRIVACY-erasure-recovery-contracts: todo — new-provider-18/deepseekv4.1-flash-1214 · 9753 — 2026-12-23 — CEO review (D-1148, D-200, D-373 (6), D-986, D-1129): the row's own branch `agent/queue/privacy-erasure-recovery-contracts` already has merged PR #2185, so the picker keeps handing verification re-syncs instead of the build the blocked report asks for; moved to fresh build carrier `agent/queue/privacy-erasure-recovery-contracts-repair` with the same id, lane, tier and `todo`. PR #4946 (`a70524759`) is a verification re-sync that left the row todo; both contradictory recovery states still validate (`send_notice` with `deletionConfirmed` false; completed response with `in_review` recovery). The fresh carrier carries the cross-field validation and regression tests; no live deletion, delivery or activation is claimed.
+- PRIVACY-erasure-recovery: done — c2cf82b77 — DeepSeek V4.1 Flash · e03e — 2026-12-17 — branch agent/queue/privacy-erasure-recovery: v2 receipt store (`server/privacyErasureRecoveryStore.ts`, `drizzle/schema.ts`), pure transitions (`server/privacyErasureRecoveryState.ts`), AES-256-GCM recipient envelope + pinned single-provider delivery adapter (`server/privacyErasureDelivery.ts`), orchestrator rewrite (`server/privacyErasure.ts`), 0142 schema readiness (`server/privacyErasureRecoverySchema.ts`), expiry-purge/lease-recovery tick (`server/privacyErasureRecoveryTick.ts`, production container loop every 60 s plus hourly job), key ring `ERASURE_RECOVERY_KEY_RING` (`.env.example`, `src/worker.ts`), admin recovery view copy. Original probe green (0 violations: 0 emails on identity failure, 1 email across lost-save retry); focused suites pass; local `pnpm check`/`pnpm build` pass. Real-MySQL recovery E2E added (`e2e/privacy-erasure-recovery.e2e.ts`, all four tests green in CI) and schema readiness verified locally against MySQL 8.0.46; exact-head CI/landing and production migration proof pending; `ERASURE_COMPLETION_ENABLED` stays false.
+- PRIVACY-erasure-recovery-migration: make-green — ZCode GPT-6.1 Sol · 44c7 — 2026-12-09 — [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347), takeover `e32f92a13f`, pushed checkpoint `8921c824e8`: exact main `5ffa728c71` integrated; prior six focused suites pass 121/121 (21.30 s), local `pnpm check` passes without diagnostics (168.01 s within 180 s), migration lint passes (12.75 s), 0142 checksum unchanged. Follow-up four-suite validation passes 95/95 (30.65 s). [Checkpoint CI 48275239268](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48275239268) is green: typecheck, all unit shards/aggregate, build, “Base schema, deploy migrations applied twice, drift check” and [E2E Journeys](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48275239268/job/148203167831) pass. Final integrated CI and production proof pending; completion off.
+- PRIVACY-erasure-recovery-migration: done — 76430c3ef — verified 2026-12-23 (verification re-sync, D-986) by DeepSeek V4.1 Flash 1214 · e3ce against main `c447dbf80` — [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347) (head `facb138de`, merged 2026-12-09T11:10:30Z) is merged as `76430c3ef`, an ancestor of main. On main `drizzle/deploy/0142_privacy_erasure_recovery.sql` exists (SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`) and migration lint passes. `e2e/privacy-erasure-recovery-schema.e2e.ts` passes 35/35 on main `c447dbf80` against local MySQL 8.0.46 (`E2E_DATABASE_URL=mysql://root:e2e@127.0.0.1:3306/skipwait`): 0142 creates exactly one empty additive table with exact metadata, replays twice, preserves every byte and millisecond across reconnect, enforces request/notice uniqueness and signed FK RESTRICT, refuses every metadata drift before CREATE, and the storage seam has one claim winner with stale revision/fence/expired lease writes failing after reconnect. Production migration verified in Deploy API run 51266095612 (commit `030badc33`, 2026-12-23 06:33 UTC): `skip 0142_privacy_erasure_recovery.sql (already applied)` and `migration gate passed: 0 applied`. The schema-dependent runtime row `PRIVACY-erasure-recovery` is done (`c2cf82b77`). No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
