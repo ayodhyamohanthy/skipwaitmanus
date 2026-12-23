@@ -21,9 +21,7 @@ import {
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
 const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
-// 0185 adds zeroPostingReads and statusReason to companyJobSources, both of which the sync now selects.
-const emptyReadsMigration = readFileSync(new URL("../drizzle/deploy/0185_job_source_empty_reads.sql", import.meta.url), "utf8");
-const BEFORE = new Date("2026-12-10T10:00:00.000Z");
+
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
 interface WrittenRow extends RowDataPacket { inserted: number; updated: number }
