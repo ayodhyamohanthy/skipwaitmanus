@@ -22022,7 +22022,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-catch-up-any-earlier-run.md",
       "syncedTo": "D-965",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
