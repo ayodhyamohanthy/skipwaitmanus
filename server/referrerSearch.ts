@@ -427,9 +427,14 @@ async function writeVisibility(options: ResolvedOptions, userId: number, input: 
   const now = currentTime(options);
   return options.store.transaction(async tx => {
     const account = await tx.loadAccount(userId);
-    if (!account || account.canonicalPersonId === null || account.suspended) return { state: "unavailable" };
+    // A 503 with no other symptom is the hardest thing in this file to diagnose: every one of these returns
+    // the same state, so the reason has to be named where it is decided. No user data, no identifiers.
+    if (!account) { console.warn("[referrer-search] visibility unavailable: no account"); return { state: "unavailable" }; }
+    if (account.canonicalPersonId === null) { console.warn("[referrer-search] visibility unavailable: account has no canonical person"); return { state: "unavailable" }; }
+    if (account.suspended) { console.warn("[referrer-search] visibility unavailable: account suspended"); return { state: "unavailable" }; }
     const person = await tx.loadPerson(account.canonicalPersonId);
-    if (!person || person.suspended) return { state: "unavailable" };
+    if (!person) { console.warn("[referrer-search] visibility unavailable: person not found"); return { state: "unavailable" }; }
+    if (person.suspended) { console.warn("[referrer-search] visibility unavailable: person suspended"); return { state: "unavailable" }; }
     const payloadDigest = referrerSearchPayloadDigest(input);
     const prior = await tx.findConsentByOperation(account.canonicalPersonId, input.idempotencyKey);
     if (prior) {
