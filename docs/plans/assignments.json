@@ -36641,6 +36641,7 @@
         "scripts/next-task.mjs",
         "scripts/nextTaskText.mjs",
         "scripts/nextTaskResyncLease.test.ts",
+        "scripts/nextTaskAuthoritativeRefs.test.ts",
         "scripts/nextTask.test.ts",
         "docs/plans/PICKER-resync-lease.md",
         "docs/plans/tasks/1414-PICKER-resync-lease.json",
