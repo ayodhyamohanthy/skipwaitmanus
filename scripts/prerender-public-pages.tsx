@@ -31,6 +31,7 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
+import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
 import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
 import { GUIDES, guideInlinePlainText } from "../client/src/content/guides";
@@ -304,7 +305,7 @@ export function publicSnapshots(): PublicSnapshot[] {
   return [
     {
       route: "/jobs",
-      markup: `<main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p><p><a href="/jobs">Open the role search</a> · <a href="/start">Request a referral for a role link you already have</a> · <a href="/wall">See openings employees published themselves</a> · <a href="/explore">Explore companies</a></p></main>`,
+      markup: JOBS_LIST_STATIC_SNAPSHOT,
     },
     {
       // Kit /explore copy and the company directory's deterministic launch
@@ -700,7 +701,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   // Refs #3528: the /jobs Pages Function serves the server-rendered list inside this shell, so the
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
-  writeFileSync(path.join(dist, "jobs-shell.html"), routeTemplates.get("/jobs") ?? companyTemplate);
+  // Refs #4987: the streamed /jobs page reveals its snapshot after the four Instrument Sans weights load,
+  // so jobs-shell.html starts them with the HTML like the /jobs snapshot and the route shells do.
+  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);

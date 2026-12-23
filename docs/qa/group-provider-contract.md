@@ -317,6 +317,21 @@ Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/
 mapping, buyer recurring consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
 remains incomplete provider acceptance on `agent/queue/group-provider-refund-complete`.
 
+### December 24 ledger and quote research (takeover `new-provider-19/deepseekv4.1-flash-1214 · da3c`)
+
+Read on 2026-12-24 to look for a documented funding/reservation resource for the three order shapes:
+
+| Source | Read | What it established |
+| --- | --- | --- |
+| https://apidocs.chargebee.com/docs/api/hosted_pages/create-checkout-for-a-new-subscription | 2026-12-24 | `terms_to_charge` (min 1) invoices that many subscription cycles in advance; the page documents no `start_date`, prepaid or future-start field. |
+| https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items | 2026-12-24 | `start_date` defaults to immediate; `terms_to_charge` invoices future cycles of an active subscription; `trial_end`/`free_period` are not prepaid funding. |
+| https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices | 2026-12-24 | Advance invoices bill future terms of an existing subscription; scheduling needs access/support; an advance invoice cannot be edited, only voided and regenerated. |
+| https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer | 2026-12-24 | Creates an offline payment in the customer's excess balance; Chargebee auto-applies it to future invoices subject to site limits or a subscription's `billing_override`, and it can be applied ad hoc to an invoice. Customer-level, not per-allocation. |
+| https://github.com/chargebee/openapi (`spec/chargebee_api_v2_pc_v2_spec.json`) | 2026-12-24 | Documents the Credit Grants ledger: `POST /ledger_operations/authorize` moves credits from usable to held (reserved), `capture_authorization` converts held to consumed, `release_authorization` returns held to usable; `allocate`/`promotional_grants` add grants to a subscription's provisioned balance; `GET /ledger_account_balances` reads per-subscription/unit balances; `POST /credit_units` creates a credit unit. `GrantBlock` carries `subscription_id`, `unit_id`, `account_type` (provisioned/overdraft), `effective_from`, `expires_at`, `grant_source` and `billing_metadata` (associated item price and invoice line items). |
+| https://github.com/chargebee/openapi (`/quotes/{quote-id}/convert`, `/hosted_pages/accept_quote`) | 2026-12-24 | A quote converts to an invoice; the hosted accept-quote page cannot be generated for new subscriptions in V1/V2 hosted pages. No prepaid reservation is documented. |
+
+**Assessment.** The ledger `authorize`/`capture_authorization`/`release_authorization` operations are the first documented hold-then-capture primitive found. They operate on a **subscription's** credit balance (`unit_id`), and the provisioned balance is funded through a configured credit-grant item price (or ad-hoc `allocate`/`promotional_grants`, which are not buyer payments). The existing banded catalog (`shared/bandedCatalog.ts`) has no credit unit or credit-grant item price, so using this route needs a catalog change (a credit unit and a credit-grant item price) plus a subscription to hold the balance. D-1166 authorizes no new SKU, price or term and routes a newly evidenced catalog/gateway/settings step to the owner; this is that step. No provider call, catalog write, payment or switch change was made.
+
 ## 5. Not claimed
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.

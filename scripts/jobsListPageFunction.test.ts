@@ -385,6 +385,28 @@ describe("functions/jobs (numbered pages)", () => {
           ? [{ key: keys()[1], response: ranked }] : [{ key: keys()[0], response: plain }]);
       } finally { vi.useRealTimers(); }
     });
+
+    it("Refs #4987: a stalled plain read still closes with the static snapshot and the ranked seed after the early-reveal script", async () => {
+      vi.useFakeTimers();
+      try {
+        const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+        const { ctx } = context("", { country: "US", shell: new Response(shell, { status: 200 }), api: url => {
+          if (url.includes("locDefault=1")) return Response.json(ranked);
+          return new Promise<Response>(() => {});
+        } });
+        const page = run(ctx).then(response => response.text());
+        await vi.advanceTimersByTimeAsync(2000);
+        const html = await page;
+        expect(html).toContain('data-skipwait-snapshot="jobs"');
+        expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+        expect(html).toContain("childNodes.length>1");
+        const reveal = html.indexOf("__swSnapshotEarly");
+        const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+        expect(reveal).toBeGreaterThan(-1);
+        expect(seed).toBeGreaterThan(reveal);
+        expect(seedsOf(html)).toEqual([{ key: keys()[1], response: ranked }]);
+      } finally { vi.useRealTimers(); }
+    });
   });
 
   it("D-925: closes the streamed shell after the bounded list wait when the API is still pending", async () => {
@@ -405,7 +427,12 @@ describe("functions/jobs (numbered pages)", () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(second).not.toBeNull();
       const rest = decoder.decode(second!.value, { stream: true }) + decoder.decode();
-      expect(rest).toBe("</div></body></html>");
+      // Refs #4987: the closed stream keeps the static snapshot so the page paints before React mounts.
+      expect(rest).toContain('data-skipwait-snapshot="jobs"');
+      expect(rest).toContain("<h1>Browse roles worth a referral.</h1>");
+      expect(rest).toContain("childNodes.length>1");
+      expect(rest).toContain("</div>");
+      expect(rest.endsWith("</body></html>")).toBe(true);
       expect(next).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
@@ -460,7 +487,12 @@ describe("functions/jobs (numbered pages)", () => {
     }
     rest += decoder.decode();
     const html = firstText + rest;
-    expect(html).toContain("</div></body></html>");
+    // Refs #4987: the failed read keeps the static snapshot so the page paints before React mounts.
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).toContain("childNodes.length>1");
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
     expect(html).not.toContain("Platform Engineer 1");
     expect(html).not.toContain("Job results");
     expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
