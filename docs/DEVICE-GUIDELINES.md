@@ -46,3 +46,69 @@ Each rule below is written as **What** (the platform's own requirement, in one l
 ## Reporting a deviation
 
 A deviation is a line in the run report, not a note in a thread: **device, OS version, browser, journey step, what was expected, what the device showed, the screenshot, and the session id or build name.** A rule that was not checked on a device class is reported as unverified for that class, never as met.
+
+## Conformance on a real device: the rows, and how each one is measured
+
+Each row names the bar, the measurement behind it, and the reading on the devices we have run. A row with no reading
+says so; a number without a sample size is not a reading either. All readings below are from 23 Dec 2026, production
+https://skipwait.me, on BrowserStack real devices.
+
+| Rule | Bar | Measured by | iOS reading | Android reading |
+| --- | --- | --- | --- | --- |
+| Tap targets | 44pt (HIG) / 48dp (Material) | `measure.ts tapTargets` -> `tap_targets_checked`, `tap_targets_under_<min>`, `tap_targets_worst` | /plans: 16 targets checked, 4 under 44: "3 referrals left. Open plan details" 91x36, "Dismiss welcome" 32x32, "How plans work" 118x24, "Try again" 102x26. /explore: 55 targets checked, 28 under 44: "Add your title and city" 135x17, "Privacy" 40x15, "Wipro" 67x32, "Stripe" 66x32, "Engineer in Bengaluru" 173x32, "Remote roles" 113x32. Ask sheet: 40 targets checked, 21 under 44: "2 referrals left. Open plan details" 91x36, "Dismiss welcome" 32x32, "Add your title and city" 135x17. All from run 51299348666, page build 597bd3963 | /plans: 15 targets checked, 10 under 48, including "Account menu" 44x44, "Give a referral" 93x44, "Start with 3 free" 147x44 |
+| Spacing between targets | 8dp between neighbours | `measure.ts tapSpacing` -> `tap_spacing_under_8`, `tap_spacing_worst` | not yet read | not yet read |
+| Safe-area insets | a bar pinned to the bottom clears the home-indicator inset | `measure.ts safeArea` -> `safe_area_inset_px`, `safe_area_bars_ignoring_inset` | not yet read | not yet read |
+| Largest contentful paint | 2.5s | `measure.ts performance` -> `lcp_ms` | /plans: 110ms, 131ms, 187ms, 242ms over four runs. Run 51253847389 reported 0 - that is the instrument failing, not a fast page: the largest-contentful-paint observer recorded no entry at all, so 0 is read as no measurement and never as a pass . /explore on the same profile read 17,635 ms (run 51299348666), 18,496 ms (51302020077) and 18,418 ms (51307930060) - three of three in the same place, and in each the largest paint is a paragraph, 'Referrers see your job link and reasons.', not an image. The request counts say where the weight is: /explore makes 199 requests with 162 to our own /assets, 21 to our API, 13 third-party and 1 image (commons.wikimedia.org: one request, so the hotlinked logo is not the cause), slowest `/api/company-referrals/access` at 3,244-4,795 ms; /plans on the same phone in the same run makes 64 with none over a second. Issue #4994 carries the readings and the direction. Still open: Safari on this profile reports neither its network type nor the element's load time, so how much of the 18s is the connection is unmeasured, not assumed | not yet read (journey stops before a page is measured) |
+| Layout shift | 0.1 | `measure.ts performance` -> `cls` | /plans: 0 on every run | not yet read |
+| Keyboard focus ring and tab order | focus visible on every stop | `measure.ts focusWalk` -> `focus_visible_ring`, `focus_order` | not yet read | not applicable (touch-first, still recorded) |
+| Deep link under an active service worker | the URL asked for is the page rendered | `journeys.ts` sign-in capture: headings, inputs, email-field presence, spinner count, readyState, script list, redirects, broken requests | No confirmed product failure. One capture (run 51255750130) showed a document, path and mounted component that did not agree - the home document at /reviewer-sign-in - and it was subsequently traced to the harness carrying session state between runs, not to the app: the service worker is network-first for navigations and caches no shell, the CDN serves the reviewer document with `max-age=0, must-revalidate` and the reviewer copy in its body, and no guard in ReviewerSignIn or GoalAuthFrame bounces a session. Re-measure on a cold profile before recording a failure here | same capture available; not yet read |
+| Referral link `/r/<token>` and `/refer/<companySlug>`, signed out and cold | the landing page renders and the token or slug is still in the app's state | `journeys.ts` capture plus the state the app holds after the landing (the request the page makes, the slug in the URL it keeps) | not yet read | not yet read |
+| Referral link, signed in and warm | same, with the session's own state not replacing the link's | as above, with a warm session | not yet read | not yet read |
+| Referral link, no network at the click | the link does not render a page that looks right and has lost the token | as above, with the network cut at the click | not yet read | not yet read |
+
+The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
+reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
+these rows stay unread here and the build lane's end-to-end matrix owns the case. A row that says why it has no number is
+worth keeping; a row filled in from a page that never had a token would be worse than empty.
+| Screen-reader traversal | every control announced in order | not measurable from a Playwright device session - recorded as unverified, never as a pass | unverified | unverified |
+| Bottom sheet and menu patterns | the platform's own pattern for a sheet and a menu | not yet instrumented | unverified | unverified |
+
+The deep-link row is a UX property, not only a bug: a returning visitor whose service worker is active must get the page
+they asked for. It stays in this table whether or not it has ever failed, and a stated zero is worth more than a failure
+we cannot reproduce. Its acceptance test is the capture shape above, run three times in a row, because an intermittent
+failure is not fixed by one green run - and any reading taken with state carried over from an earlier run in the same
+session is not a reading at all.
+
+The referral rows extend the same rule to the links the product is built on: a correct-looking page that has dropped the
+token or the slug looks like success in a screenshot, and it is the failure this table exists to catch.
+
+### What minting an invite link costs, and how it is cleaned up
+
+The invite-link rows are measured by minting the link the product itself mints, through `POST
+/api/company-referrals/<id>/invite-link` as the signed-in QA seeker whose ask the same run just sent. Nothing is minted
+against a live referrer and no one else's credit is touched: the link belongs to that run's own ask.
+
+What a run writes, and where:
+
+- one row in `askInviteLinks`, carrying the hashed token, the request id and the seeker's id;
+- the ask itself, in `referralRequests`, which the journey already sends and withdraws (one free referral, refunded on
+  withdrawal);
+- two `operationalActivityLogs` entries, `ask_invite.created` and `ask_invite.revoked`, which are the audit trail and
+  are not deleted by the run.
+
+Cleanup is automatic: the link is revoked with `POST /api/company-referrals/<id>/invite-link/revoke` in the same step
+that measures it, and the ask is withdrawn at the end of the journey, which is the existing sandbox restore. A run that
+dies between the mint and the revoke leaves one active link that expires with `ASK_INVITE_TTL_MS`; the journey records
+that as a leftover rather than pretending it did not happen.
+
+### Assert the intended outcome, not a navigation
+
+A tap that does not change the URL is not a failure until you know what the control is meant to do. On a phone, the
+explore result row opens a sheet with "Request a referral" in it; on a wide screen the same row navigates to the company
+page. A journey that asserts the URL therefore fails on a correct product and sends everyone hunting a defect that is not
+there - which is exactly what happened on 23 Dec 2026, and it cost a morning across three lanes.
+
+So a journey asserts the outcome the product intends for that surface - a sheet opening with its action, or a URL - and
+never "a navigation happened" as a stand-in for "the thing worked". When a tap does nothing at all, check the overlays
+first: a cookie bar or a consent sheet that is present until dismissed is the most common thing between a finger and a
+control.

@@ -632,7 +632,9 @@ const has = (step: Step, pattern: RegExp) => step.body.some(l => pattern.test(l)
 // production step and failed "no production step before the re-check" on a workflow that was correct. A comment
 // is not a write.
 const PRODUCTION = /npx wrangler|wrangler deploy|wrangler pages deploy|deploy-cloudflare-gated|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime|gh api --method PATCH .*git\/refs\/tags\/api-runtime/;
-const RECHECK = (target: string) => new RegExp(`node scripts/require-green-release\\.mjs --target ${target} --once`);
+const RECHECK = (target: string) => target === "web"
+  ? /^ {8}run: node "\$RUNNER_TEMP\/pages-tools\/require-green-release\.mjs" --target web --once$/
+  : /^ {8}run: node scripts\/require-green-release\.mjs --target api --once$/;
 
 describe.each([
   { file: "deploy-api.yml", target: "api", sideJobs: ["migrate-db", "deploy"] },

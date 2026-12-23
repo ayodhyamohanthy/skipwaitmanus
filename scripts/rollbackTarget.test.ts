@@ -346,8 +346,8 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
   });
 
   it("keeps the API wait as a backstop against the resolved target, before the deploy", () => {
-    const classify = at(/bash scripts\/classify-api-changes\.sh/);
-    const wait = at(/node scripts\/rollbackTarget\.mjs wait-api/);
+    const classify = at(/^ {8}run: bash "\$RUNNER_TEMP\/pages-tools\/classify-api-changes\.sh" >> "\$GITHUB_OUTPUT"$/m);
+    const wait = at(/^ {8}run: node "\$RUNNER_TEMP\/pages-tools\/rollbackTarget\.mjs" wait-api$/m);
     const deploy = at(/wrangler pages deploy/);
     expect(classify).toBeGreaterThanOrEqual(0);
     expect(steps[classify]).toMatch(/BEFORE_SHA: \$\{\{ github\.event\.before \}\}/);
@@ -384,7 +384,7 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
   });
 
   it("fails closed: a failed wait stops the job before any production write and records why", () => {
-    const wait = at(/node scripts\/rollbackTarget\.mjs wait-api/);
+    const wait = at(/^ {8}run: node "\$RUNNER_TEMP\/pages-tools\/rollbackTarget\.mjs" wait-api$/m);
     const deploy = at(/wrangler pages deploy/);
     const record = at(/steps\.api-wait\.outcome == 'failure'/);
     // The wait is an ordinary step, so its non-zero exit skips every later step but the record.
