@@ -131,6 +131,11 @@ describe("Goal /referrer workspace", () => {
     renderWithQuery(<Referrer />);
     expect(await screen.findByText("REFERRER SETUP · 2 OF 3")).toBeTruthy();
     expect(screen.getByText("Verify work email.")).toBeTruthy();
+    const setupDialog = screen.getByRole("dialog", { name: "Verify work email." });
+    expect(within(setupDialog).queryByRole("button", { name: /^Close sign[ -]in$/i })).toBeNull();
+    fireEvent.click(within(setupDialog).getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Set up as a referrer" }));
   });
 
   it("sends a signed-in account without a verified domain to /verify from the setup dialog", async () => {

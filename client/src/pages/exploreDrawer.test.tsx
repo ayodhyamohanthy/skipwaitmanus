@@ -30,7 +30,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
-import { CREDIT_ENDED_CAVEAT, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ASK_TRUST_LINE, CREDIT_ENDED_CAVEAT } from "@shared/moneyCopy";
 import { COMPANY_CAP_REACHED, companyCapCopy, SLOT_CAP_REACHED } from "@shared/openAskSlots";
 import { OWN_EMPLOYER, OWN_EMPLOYER_ACTION, ownEmployerMessage } from "@shared/ownEmployer";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
@@ -158,7 +158,7 @@ describe("ask drawer", () => {
     expect(within(drawer).getByText("Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.")).toBeTruthy();
     await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
     // The cost is stated in one shared sentence pair (D-063): no retyped price.
-    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(MONEY_SENTENCE);
+    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(ASK_TRUST_LINE);
     expect(within(drawer).getByText("ada-resume.pdf")).toBeTruthy();
     expect(within(drawer).getByText("Shared after a referrer accepts")).toBeTruthy();
     expect(within(drawer).getByRole("group", { name: "Why me" })).toBeTruthy();
@@ -559,7 +559,7 @@ describe("ask drawer answer-time context (D-438, switch off)", () => {
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(reads()).toEqual([]);
     // The money sentence and the one commit are still there: only the hedge went.
-    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(MONEY_SENTENCE);
+    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(ASK_TRUST_LINE);
     expect(within(drawer).getAllByRole("button", { name: "Send referral request" })).toHaveLength(1);
   });
 });

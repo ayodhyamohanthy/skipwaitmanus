@@ -291,6 +291,33 @@ describe("build-deploy-secrets", () => {
   });
 });
 
+// PUSH-vapid-transport: the VAPID pair and the endpoint encryption key ride the release with the Worker
+// version. A deploy that does not carry them must leave the existing bindings alone, so a blank value is
+// omitted rather than uploaded empty.
+describe("build-deploy-secrets push transport keys", () => {
+  const PUBLIC = "B".repeat(87);
+  const PRIVATE = "c".repeat(43);
+  const ENCRYPTION = "d".repeat(43);
+
+  it("uploads all three when the release carries them, and prints only their names", () => {
+    const r = run({ PUSH_VAPID_PUBLIC_KEY: PUBLIC, PUSH_VAPID_PRIVATE_KEY: PRIVATE, PUSH_ENDPOINT_ENCRYPTION_KEY: ENCRYPTION });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.body ?? "")).toEqual({
+      PUSH_VAPID_PUBLIC_KEY: PUBLIC, PUSH_VAPID_PRIVATE_KEY: PRIVATE, PUSH_ENDPOINT_ENCRYPTION_KEY: ENCRYPTION,
+    });
+    expect(r.stdout).toContain("PUSH_VAPID_PUBLIC_KEY");
+    expect(r.stdout + r.stderr).not.toContain(PUBLIC);
+    expect(r.stdout + r.stderr).not.toContain(PRIVATE);
+    expect(r.stdout + r.stderr).not.toContain(ENCRYPTION);
+  });
+
+  it("omits blank values so a deploy without them keeps the existing Worker bindings", () => {
+    const r = run({ PUSH_VAPID_PUBLIC_KEY: "", PUSH_VAPID_PRIVATE_KEY: "  ", PUSH_ENDPOINT_ENCRYPTION_KEY: "" });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.body ?? "")).toEqual({});
+  });
+});
+
 // QA-sandbox-email-transport (D-516/D-482): the protected Testmail namespace is server routing configuration;
 // the API key is Actions-only and is never uploaded with the Worker.
 describe("build-deploy-secrets Testmail namespace (D-516)", () => {

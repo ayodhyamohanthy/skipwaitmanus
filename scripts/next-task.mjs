@@ -2041,13 +2041,14 @@ async function runCommand(args) {
     return;
   }
   if (args.heartbeat) {
-    const { doc, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, branches, reports } = await state();
+    const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, branches, reports } = await state();
     // Without the pull requests, a Tier 1 branch under review would look like a build to keep alive, and a claim marker would land on it.
     if (openPrs === null || mergedHeads === null) fail("cannot read the pull requests from GitHub; a heartbeat now could push a claim onto a branch under review (D-085); run this again when GitHub answers", 2);
     const mainSha = mainCi.state === "red" || mainCi.state === "running-after-red" ? mainCi.sha : null;
     // A heartbeat keeps what you hold alive whatever main's CI says (D-085).
     // D-134: every claim you hold stays alive, not only the first one in queue order.
-    const helds = heldAllBy({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, reports, claimant: args.as, mainSha, now: Date.now() });
+    // PICKER-resync-lease (D-1155): with the register, a held D-202 re-sync lock is kept alive too.
+    const helds = heldAllBy({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, reports, register, claimant: args.as, mainSha, now: Date.now() });
     if (!helds.length) fail(`"${args.as}" holds no task, so there is nothing to keep alive; run --claim to take one`);
     // Commits only on this machine are the real heartbeat: push them first, or a marker on origin would leave your branch diverged.
     const { local, mainBehind } = localState();
@@ -2114,7 +2115,7 @@ async function runCommand(args) {
       const mainSha = mainCi.state === "red" || mainCi.state === "running-after-red" ? mainCi.sha : null;
       const choice = chooseSessionName({
         requested: args.requested, newSession: Boolean(args.newSession), records: readSessionRecords(), tag: args.tag, now, mainSha,
-        tasks: doc.tasks, branches, openPrs, prCi, prFacts, mergedHeads, landedEvidence, landedUnblocks, reports,
+        tasks: doc.tasks, branches, openPrs, prCi, prFacts, mergedHeads, landedEvidence, landedUnblocks, reports, register,
       });
       args.claim = who = choice.name;
       args.named = true;

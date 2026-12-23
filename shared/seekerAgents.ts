@@ -715,6 +715,23 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-privacy-requests: the grant owner's own privacy requests as the agent route
+ * lists them — the same rows the person's GET /api/privacy/requests answers (dates ISO strings),
+ * never another account's request, requester name, email or reviewer id.
+ */
+export const agentPrivacyRequestSchema = z.strictObject({
+  id: z.number().int().positive(),
+  kind: z.literal("erasure"),
+  status: z.enum(["requested", "in_review", "completed", "declined"]),
+  resolution: z.string().max(500).nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type AgentPrivacyRequest = z.infer<typeof agentPrivacyRequestSchema>;
+export const agentPrivacyRequestsResponseSchema = z.strictObject({ requests: z.array(agentPrivacyRequestSchema) });
+export type AgentPrivacyRequestsResponse = z.infer<typeof agentPrivacyRequestsResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-quote: the pre-send quote an agent reads for a job link, catalog job or
  * opportunity — the same strict `bandedAskQuoteSchema` the person's ask form shows when banded
  * sales is on, and the legacy `{ level, cost, totalAvailable, shortfall }` shape otherwise.
@@ -977,6 +994,8 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), AGENT-ACT-privacy-requests: the privacy-requests store is unavailable right now. */
+  privacyRequestsUnavailable: "Your privacy requests are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-quote: the quote needs a job link, a catalog job or an opportunity. */
   quoteTarget: "Give a job link, a catalog job or an opportunity to quote",
   /** D-443 (2), AGENT-ACT-quote: the same retryable sentence the person's quote route answers. */

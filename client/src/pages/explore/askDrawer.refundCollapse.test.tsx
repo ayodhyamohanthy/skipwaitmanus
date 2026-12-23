@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 // SPEC-first-ask C: the paragraph that used to collapse on phones (FIRSTVISIT-drafts-keep, packet §2.26)
-// is gone. Above Send there is now one sentence about price and one link to /help#charging, the same at
+// is gone. Above Send there is now one block about price and one link to /help#charging, the same at
 // both widths, and the four conditionals it carried live on that help section instead.
+// ASK-copy-merge (owner, 23 Dec 2026): that block is the cost line plus the refund clause, because the cost
+// line and the old charge sentence said the charge condition twice and took five lines at 390. The price
+// clause is pinned below so a later trim cannot push "Uses 1" behind the link.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -36,8 +39,9 @@ describe("charge sentence above Send (SPEC-first-ask C)", () => {
     const charge = screen.getByTestId("goal-ask-charge");
     // No count: the allowance is a monthly figure and would be false past the first ask of the month.
     expect(charge.textContent).not.toMatch(/of your \d+ free asks/);
-    expect(charge.textContent).toContain("You are charged only when a verified employee can see your request");
-    expect(charge.textContent).toContain("you get it back if you withdraw before someone picks it up");
+    // The price is in the block itself, not only behind the link.
+    expect(charge.textContent).toContain("Uses 1 from your balance of 3");
+    expect(charge.textContent).toContain("You get it back if you withdraw before someone picks it up.");
     // One paragraph for every width: the phone-only and desktop-only pair is what this test used to pin.
     expect(charge.className).not.toContain("hidden");
     expect(charge.className).not.toContain("gdesk:hidden");

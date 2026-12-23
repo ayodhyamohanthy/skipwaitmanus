@@ -1443,6 +1443,25 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
+  it.each([
+    ["bengaluru hybrid engineer", "engineer", "hybrid", [701]],
+    ["bengaluru onsite engineer", "engineer", "onsite", [704]],
+  ] as const)("%j reads the leading place and searches %j in the %s work mode", async (query, role, mode, ids) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === mode && location === "bengaluru" && q === role
+        ? catalog.filter(row => row.workMode === mode && row.locations.includes("Bengaluru"))
+        : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(role, SEARCH_JOB_LIMIT * 5, "bengaluru", [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(result.splitQuery).toBe(role);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: role });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
   it("keeps a non-place word and a bare phrase, and lets a typed place win over a saved location (D-1057)", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode) =>
       workMode === "hybrid" ? catalog.filter(row => row.workMode === "hybrid") : catalog);
@@ -3120,6 +3139,75 @@ describe("GET /api/search", () => {
     expect((await request(app).get(`/api/search?q=${"a".repeat(SEARCH_QUERY_MAX + 1)}`)).status).toBe(400);
   });
 
+  describe("D-1142 posting link boundaries", () => {
+    function posting(length: number) {
+      const prefix = "https://boards.greenhouse.io/acme/jobs/123?source=";
+      const suffix = "&ref=design%2Fux+team";
+      return prefix.padEnd(length - suffix.length, "x") + suffix;
+    }
+
+    it.each([200, 201, 300, 2048])("preserves a %i-character HTTPS posting through preview and the strict response", async length => {
+      const link = posting(length);
+      const resolve = vi.fn(async (url: string) => preview({ canonicalUrl: url }));
+      const app = appWith({ search: q => runUniversalSearch(q, deps({ preview: resolve })) });
+      const response = await request(app).get("/api/search").query({ q: `  ${link}  ` });
+      expect(response.status).toBe(200);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(link);
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme" }],
+        jobLink: { url: link, companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer" },
+      });
+    });
+
+    it("echoes a 2048-character tracked Greenhouse link but returns the board job's catalog apply URL without a posting read", async () => {
+      const link = posting(2048);
+      expect(link).toHaveLength(2048);
+      const row = job({ id: 7, title: "Design Engineer", applyUrl: "https://acme.com/careers/design-engineer?gh_jid=123" });
+      const findCatalogJobByBoard = vi.fn(async () => row);
+      const readJobPosting = vi.fn(async () => undefined);
+      const source = deps({ findCatalogJobByUrl: async () => undefined, findCatalogJobByBoard, readJobPosting });
+      const app = appWith({ search: q => runUniversalSearch(q, source) });
+      const response = await request(app).get("/api/search").query({ q: link });
+      expect(response.status).toBe(200);
+      expect(findCatalogJobByBoard).toHaveBeenCalledExactlyOnceWith({ provider: "greenhouse", boardToken: "acme", externalId: "123" });
+      expect(readJobPosting).not.toHaveBeenCalled();
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme", name: "Acme" }], jobLink: null,
+        jobs: [{ id: row.id, companySlug: "acme", companyName: "Acme", title: row.title, applyUrl: row.applyUrl }],
+      });
+    });
+
+    it("still accepts 200 characters of ordinary text", async () => {
+      const q = "a".repeat(200);
+      const response = await request(appWith()).get("/api/search").query({ q });
+      expect(response.status).toBe(200);
+      expect(searchResponseSchema.parse(response.body).query).toBe(q);
+    });
+
+    it.each([
+      ["2,049-character posting", posting(2049)],
+      ["201-character text", "a".repeat(201)],
+      ["HTTP", "http://acme.com/jobs/123?x="],
+      ["bare host", "acme.com/jobs/123?x="],
+      ["root path", "https://acme.com/?x="],
+      ["slash-only path", "https://acme.com///?x="],
+      ["missing host", "https:///acme.com/jobs/123?x="],
+      ["invalid port", "https://acme.com:bad/jobs/123?x="],
+      ["credentials", "https://user:pass@acme.com/jobs/123?x="],
+      ["space", "https://acme.com/jobs/one two?x="],
+      ["control character", "https://acme.com/jobs/1\u00002?x="],
+    ])("rejects long %s before dispatch and in the strict response", async (_reason, input) => {
+      const q = input.padEnd(201, "x");
+      const search = vi.fn((query: string) => runUniversalSearch(query, deps()));
+      const response = await request(appWith({ search })).get("/api/search").query({ q });
+      expect(response.status).toBe(400);
+      expect(search).not.toHaveBeenCalled();
+      expect(searchResponseSchema.safeParse({
+        kind: "job-link", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok",
+      }).success).toBe(false);
+    });
+  });
+
   it("rate limits one client and says when to retry", async () => {
     const app = appWith();
     let last = 0;
@@ -3451,6 +3539,117 @@ describe("SEARCH-job-link-location: a pasted job link carries the location verdi
     } finally {
       resolver.mockRestore();
     }
+  });
+});
+
+describe("SEARCH-description-words (D-597): a description can find the open jobs its words match", () => {
+  const catalog = [
+    job({ id: 1, title: "Payments Infrastructure" }),
+    job({ id: 2, title: "Payments Analyst" }),
+    job({ id: 3, title: "Infrastructure Engineer" }),
+    job({ id: 4, title: "Product Designer" }),
+    job({ id: 5, title: "Senior Product Designer" }),
+    job({ id: 6, title: "AI Engineer" }),
+    job({ id: 7, title: "Staff AI Engineer" }),
+    job({ id: 8, title: "Cloud Security Engineer" }),
+    job({ id: 9, title: "Accountant", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+    job({ id: 10, title: "Build Payments Infrastructure", closedAt: "2026-12-01T00:00:00.000Z" }),
+    job({ id: 11, title: "Senior Payments Infrastructure Engineer" }),
+  ];
+
+  function fromCatalog(rows = catalog) {
+    const ranked = (q: string, own?: readonly number[]) => searchCatalogJobs(rows, q, rows.length, new Set(own));
+    const searchJobs = vi.fn(async (q: string, limit: number, location?: string, own?: readonly number[]) =>
+      ranked(q, own).filter(row => !location || row.locations.includes(location)).slice(0, limit));
+    const searchJobsPage = vi.fn(async (q: string, limit: number, offset: number, location?: string, own?: readonly number[]) => {
+      const hits = ranked(q, own);
+      const local = (row: CatalogJobRow) => location !== undefined && row.locations.includes(location);
+      const nearby = hits.filter(local);
+      const ordered = [...nearby, ...hits.filter(row => !local(row))];
+      return { jobs: ordered.slice(offset, offset + limit), total: hits.length, ...(location ? { localTotal: nearby.length } : {}) };
+    });
+    const discover = vi.fn<UniversalSearchDeps["discover"]>(async () => ({ companies: [], degraded: false }));
+    return { ...deps(), searchJobs, searchJobsPage, discover };
+  }
+
+  function api(source: UniversalSearchDeps) {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, ...args) => runUniversalSearch(q, source, ...args) });
+    return request(app).get("/api/search");
+  }
+
+  it.each([
+    ["build payments infrastructure", "Payments Infrastructure", [1, 2, 3, 11]],
+    ["build payments", "Payments", [1, 2, 11]],
+    ["improve cloud security", "Cloud Security", [8]],
+  ] as const)("%j leads with the strongest match without discovering a different phrase", async (query, strongest, eligible) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result).toMatchObject({ query, kind: "job-title", catalogState: "ok", companies: [], discovered: [], jobLink: null });
+    expect(result.jobs).not.toEqual([]);
+    expect(result.jobs[0]?.title).toContain(strongest);
+    for (const hit of result.jobs) expect(eligible).toContain(hit.id);
+    expect(source.discover.mock.calls.length).toBeLessThanOrEqual(1);
+    for (const [text] of source.discover.mock.calls) expect(text).toBe(query);
+    expect(source.searchJobs.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobs.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT * 5);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["payments infrastructure", [1, 11]],
+    ["payments", [2, 1, 11]],
+    ["infrastructure", [3, 11, 1]],
+    ["product design", [4, 5]],
+    ["ai engineer", [6, 7]],
+    ["satellites", []],
+  ] as const)("%j keeps the original order and needs no extra read", async (query, ids) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["build satellites", "improve cloud security at Stripe"])("keeps %j empty rather than dropping a required employer or inventing a match", async query => {
+    expect(await runUniversalSearch(query, fromCatalog())).toMatchObject({ query, jobs: [], catalogState: "ok" });
+  });
+
+  it("keeps exact=1 literal on the public route", async () => {
+    const source = fromCatalog();
+    const query = "build payments";
+    const response = await api(source).query({ q: query, exact: "1" }).expect(200);
+    expect(searchResponseSchema.parse(response.body)).toMatchObject({ query, jobs: [], catalogState: "ok" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not treat a catalog outage as a zero-match search", async () => {
+    const source = fromCatalog();
+    source.searchJobs.mockRejectedValue(new Error("catalog unavailable"));
+    expect(await runUniversalSearch("build payments", source)).toMatchObject({ jobs: [], catalogState: "unavailable" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not broaden an empty page past the last strict match", async () => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch("payments infrastructure", source, undefined, undefined, false, false, false, 2);
+    expect(result).toMatchObject({ jobs: [], total: 2, nextOffset: null });
+    expect(source.searchJobsPage).toHaveBeenCalledTimes(1);
+    expect(source.searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("pages the recovered jobs in place-first order with the full counts and the original query", async () => {
+    const source = fromCatalog(Array.from({ length: 45 }, (_, index) => job({
+      id: index + 1, title: "Payments Engineer", locations: [index < 22 ? "Bengaluru" : "London"],
+    })));
+    const query = "build payments";
+    const response = await api(source).query({ q: query, loc: "Bengaluru", locationDetails: "1", offset: 20 }).expect(200);
+    const result = searchResponseSchema.parse(response.body);
+    expect(result).toMatchObject({ query, total: 45, locationTotal: 22, nextOffset: 40, locationResult: { location: "Bengaluru", state: "matched" } });
+    expect(result.jobs.map(hit => hit.id)).toEqual([2, 1, ...Array.from({ length: 18 }, (_, i) => 45 - i)]);
+    expect(source.searchJobsPage.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobsPage.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT);
+    expect(source.searchJobs).not.toHaveBeenCalled();
   });
 });
 
