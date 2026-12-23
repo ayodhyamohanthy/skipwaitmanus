@@ -929,4 +929,17 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("requesting account deletion stays in the person's own signed-in session (D-774)");
     expect(line).toContain("returns 404 when the agent switch is off");
   });
+
+  it("documents the public MCP locationMode choices, defaults and counts (D-1158)", () => {
+    const line = text.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp/public") && entry.includes("search_referrals"));
+    expect(line).toBeDefined();
+    expect(line).toContain("locationMode");
+    expect(line).toContain("`rank`");
+    expect(line).toContain("`filter`");
+    expect(line).toContain("locationTotal");
+    expect(line).toContain("locationMatch");
+    expect(line).toContain("sort alone");
+    expect(line).toContain("narrowing filter");
+    expect(line).toContain("universal search");
+  });
 });
