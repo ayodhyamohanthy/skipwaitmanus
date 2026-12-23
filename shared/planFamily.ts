@@ -99,7 +99,7 @@ export const BANDED_OPEN_REQUESTS: Readonly<Record<PlanFamilyId, number>> = {
  * if the two disagree.
  */
 export const FREE_REFERRALS_PER_MONTH = 3;
-export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false;
+export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true;
 export const FREE_ALLOWANCE_NO_CARRY_FORWARD = true;
 
 /**
