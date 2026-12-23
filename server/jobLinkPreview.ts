@@ -223,6 +223,28 @@ export function isJobPostingUrl(value: string): boolean {
 }
 // A careers or job-board page title is a slogan, not a role (ASK-careers-page-role-title).
 const CAREERS_PAGE_TITLE = /\b(?:careers?|open roles|open positions|job openings|all jobs|browse jobs|find jobs|search jobs|current openings|join our team|join us|work with us|life at|is hiring|talent community|home|stage)\b|hiring!/i;
+// ASK-role-title-slogan: a job posting's page title can still be a slogan or a generic word.
+const SLOGAN_PAGE_TITLE = /\b(?:we['’]re hiring|we are hiring|now hiring|hiring now|lead your journey|start your career|find your next role|job opportunities|apply now|openings|vacancies)\b/i;
+const GENERIC_PAGE_TITLE = new Set(["positions", "openings", "vacancies", "jobs", "careers", "home", "stage", "search", "results", "job search", "job board", "apply", "application"]);
+function isGenericOrSloganTitle(title: string): boolean {
+  return GENERIC_PAGE_TITLE.has(title.trim().toLowerCase()) || CAREERS_PAGE_TITLE.test(title) || SLOGAN_PAGE_TITLE.test(title);
+}
+/**
+ * ASK-role-title-slogan: a page title like "We're hiring | Harness" or "Positions" is not a role. When a title
+ * carries "|" segments, keep the first segment only when it is a real role title and the rest is a site name or
+ * slogan ("… | Lead Your Journey - with Flix."); a generic or slogan first segment rejects the whole title.
+ */
+function pageTitleRole(title: string, companyName?: string): string | undefined {
+  const segments = title.split("|").map(segment => segment.trim()).filter(Boolean);
+  if (segments.length > 1) {
+    const [first, ...rest] = segments;
+    if (isGenericOrSloganTitle(first)) return undefined;
+    const company = companyName?.trim().toLowerCase();
+    const restIsSiteOrSlogan = rest.some(segment => isGenericOrSloganTitle(segment) || (company !== undefined && company !== "" && segment.toLowerCase() === company));
+    if (restIsSiteOrSlogan) return first;
+  }
+  return isGenericOrSloganTitle(title) ? undefined : title;
+}
 /** The role title from a body already fetched, or undefined: JSON-LD JobPosting, then a job post's og:title, <title>. Never a second request (D-094 item 2). */
 export function extractRoleTitle(body: string, companyName?: string, { jobPostingUrl = true }: { jobPostingUrl?: boolean } = {}): string | undefined {
   const postingTitle = jobPostingTitle(body);
@@ -243,9 +265,12 @@ export function extractRoleTitle(body: string, companyName?: string, { jobPostin
   }
   const raw = postingTitle ?? fallbackTitle;
   if (typeof raw !== "string") return undefined;
-  const title = cleanTitle(raw).slice(0, ROLE_TITLE_LIMIT).trim();
+  const cleaned = cleanTitle(raw);
+  if (!cleaned) return undefined;
+  const candidate = postingTitle === undefined ? pageTitleRole(cleaned, companyName) : cleaned;
+  if (candidate === undefined) return undefined;
+  const title = candidate.slice(0, ROLE_TITLE_LIMIT).trim();
   if (!title) return undefined;
-  if (postingTitle === undefined && CAREERS_PAGE_TITLE.test(title)) return undefined;
   if (companyName && title.toLowerCase() === companyName.trim().toLowerCase()) return undefined;
   return title;
 }

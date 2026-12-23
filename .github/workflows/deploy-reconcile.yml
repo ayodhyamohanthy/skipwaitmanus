@@ -59,3 +59,12 @@ jobs:
           SKIPWAIT_WEB_URL: https://skipwait.me/
           DEPLOY_WORKFLOW: deploy-pages.yml
         run: node scripts/deployReconcile.mjs
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  behind-check:
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

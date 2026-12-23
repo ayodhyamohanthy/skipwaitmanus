@@ -12,6 +12,11 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_PROMPT = true;";
 const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
@@ -130,7 +135,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  await searchBox(page).fill(companyName);
   const find = page.getByRole("button", { name: "Find your company", exact: true });
   await expect(find).not.toHaveAttribute("aria-disabled", "true");
   await find.click();
@@ -171,7 +176,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       try {
         await devSignIn(context, "Install Seeker");
         await page.goto("/explore");
-        await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+        await expect(searchBox(page)).toBeVisible();
         expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
         await settled(page);
         // Never on a first visit: eligibility alone shows nothing.

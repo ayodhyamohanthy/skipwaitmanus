@@ -23,6 +23,16 @@ const base = {
 };
 
 describe("the owed-deploy decision", () => {
+  // DEPLOY-red-tip-still-deploys (D-1106): a red head with a green commit under it must still deploy the green
+  // commit. The skip on the head's own CI was what left the live web behind main for half an hour on 22 Dec 2026.
+  it("deploys the earlier green commit when the head's own CI concluded red", () => {
+    const GREEN = "c".repeat(40);
+    expect(decideCatchUp({ ...base, ciConclusion: "failure", ciHead: HEAD, target: GREEN })).toMatchObject({ deploy: true, reason: expect.stringMatching(new RegExp(GREEN)) });
+  });
+  it("still skips a red head when no green commit under it was resolved", () => {
+    expect(decideCatchUp({ ...base, ciConclusion: "failure" })).toMatchObject({ deploy: false, reason: expect.stringMatching(/concluded failure/) });
+  });
+
   it("deploys when the live web is behind and a web path changed", () => {
     expect(decideCatchUp(base)).toMatchObject({ deploy: true });
   });

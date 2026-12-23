@@ -4,7 +4,7 @@
 // buttons carry .g-hit (the 44px hit area, index.css:473-474) and the two dialog close buttons
 // carry max-gdesk:size-11 (44px on phones, 32px desktop unchanged).
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPLOYER_RULES_POINTS } from "@shared/employerRulesCopy";
@@ -75,11 +75,14 @@ describe("REFER-signin-touch-targets: disclosure summaries and text buttons carr
     for (const summary of summaries) expect(classesOf(summary)).toContain("g-hit");
   });
 
-  it("gives every /refer band summary a 44px hit area", () => {
+  it("keeps the /refer band's five points open, with no disclosure target left to size", () => {
     const { container } = render(<ReferDoorBand />);
-    const summaries = Array.from(container.querySelectorAll('[data-testid="refer-facts"] summary'));
-    expect(summaries).toHaveLength(EMPLOYER_RULES_POINTS.length);
-    for (const summary of summaries) expect(classesOf(summary)).toContain("g-hit");
+    const facts = container.querySelector('[data-testid="refer-facts"]');
+    expect(facts?.querySelectorAll("li")).toHaveLength(EMPLOYER_RULES_POINTS.length);
+    // Owner, 22 Dec 2026: the band is open, not collapsed, so the five summaries this test used to
+    // measure no longer exist. If the band is ever collapsed again, this fails and the 44px hit area
+    // has to come back with it.
+    expect(facts?.querySelectorAll("summary, button, a")).toHaveLength(0);
   });
 
   it("gives the /referrer dialog's How it works summary and text buttons a 44px hit area", () => {
@@ -99,15 +102,24 @@ describe("REFER-signin-touch-targets: disclosure summaries and text buttons carr
   });
 });
 
-describe("REFER-signin-touch-targets: both /referrer dialog close buttons are 44px on phones", () => {
-  it("keeps the 32px desktop box and adds the 44px phone size on the sign-in dialog", async () => {
+describe("REFER-workspace-nav-touch-targets: the workspace nav and Your private impact link carry the 44px hit area", () => {
+  it("gives the three workspace nav links a 44px hit area", async () => {
     renderWithQuery(<GoalReferrer />);
-    const close = await screen.findByRole("button", { name: "Close setup" });
-    expect(classesOf(close)).toContain("h-8");
-    expect(classesOf(close)).toContain("w-8");
-    expect(classesOf(close)).toContain("max-gdesk:size-11");
+    // D-973: signed-out /referrer opens no sign-in dialog; the workspace links are directly reachable.
+    const nav = await screen.findByRole("navigation", { name: "Referrer workspace" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map(link => link.textContent)).toEqual(["Overview", "Request queue", "Setup & capacity"]);
+    for (const link of links) expect(classesOf(link)).toContain("g-hit");
   });
 
+  it("gives the Your private impact link a 44px hit area", async () => {
+    renderWithQuery(<GoalReferrer />);
+    const impact = await screen.findByRole("link", { name: /Your private impact/ });
+    expect(classesOf(impact)).toContain("g-hit");
+  });
+});
+
+describe("REFER-signin-touch-targets: the /referrer setup dialog close button is 44px on phones", () => {
   it("keeps the 32px desktop box and adds the 44px phone size on the setup dialog", async () => {
     authState.isSignedIn = true;
     renderWithQuery(<GoalReferrer />);

@@ -39,7 +39,7 @@ import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 // PERF-phone-budget-2500-next: the review-pane panels (pre-accept question, rules review, vouch evidence) are
 // only for a selected request; loading them on demand keeps their chunks out of the queue's first-paint graph.
 const PostRulesReview = lazy(() => import("@/components/opportunities/PostRulesReview").then(module => ({ default: module.PostRulesReview })));
@@ -332,7 +332,7 @@ export default function MyCompanyInbox() {
       {/* D-838: a referrer passkey device leads with the passkey; the work-email action is its outline fallback. */}
       <div className="flex flex-wrap items-center gap-3 px-5 pb-6 max-gdesk:px-4">
         <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
-          <a href={referrerSignInHref("/queue")}>Use company email</a>
+          <a href={referDoorHref("/queue")}>Use company email</a>
         </GoalButton>
         <ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} />
       </div>
@@ -549,7 +549,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <span className="text-g-meta text-g-ink-3"><GoalNum>{index + 1} / {count}</GoalNum></span>
             </span>
             <span className="ml-auto max-gdesk:hidden" />
-            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
+            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" aria-haspopup="dialog" aria-expanded={passOpen} onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
             <GoalButton
               ref={openerRef}
               variant="primary"

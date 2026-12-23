@@ -154,14 +154,14 @@ describe("Goal /verify", () => {
     expect(screen.getByLabelText(/Work email/).getAttribute("placeholder")).toBe("you@tcs.com");
   });
 
-  it("signed out, hands off to the work-email OTP with a same-origin return target", async () => {
+  it("signed out, hands off to the referrer's door with a same-origin return target", async () => {
     authState.isSignedIn = false;
     window.history.replaceState({}, "", "/verify");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderVerify();
     const link = await screen.findByRole("link", { name: /Sign in with work email/ });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fverify");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fverify");
     assertGoalPage(container, GOAL_PAGE);
     // The directory and the public passkey availability probe may load, but no verification call is made before sign-in.
     const urls = fetchMock.mock.calls.map(call => String(call[0]));

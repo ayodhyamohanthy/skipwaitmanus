@@ -213,6 +213,21 @@ describe("pinned work on the ask (task 13)", () => {
     expect(bodyOf(posts(fetchMock)[0])).not.toHaveProperty("workItemIds");
   });
 
+  it("gives the Add a piece of work link a 44px phone hit area (ASK-touch-targets)", async () => {
+    stub({ work: () => ({ status: 200, body: { items: [] } }) });
+    renderPage(<Ask />);
+    const link = await screen.findByRole("link", { name: "Add a piece of work" });
+    expect(link.className).toContain("g-hit");
+  });
+
+  it("gives the showcase Try again button a 44px phone hit area (ASK-touch-targets)", async () => {
+    stub({ work: () => ({ status: 500, body: { error: "showcase read failed" } }) });
+    renderPage(<Ask />);
+    const group = await screen.findByRole("group", { name: "Pinned work" });
+    const retry = await within(group).findByRole("button", { name: "Try again" });
+    expect(retry.className).toContain("g-hit");
+  });
+
   it("keeps the ceiling at the transport maximum, not the plan's, until the server says otherwise", async () => {
     const many = { items: Array.from({ length: 8 }, (_, index) => ({ id: 100 + index, title: `Piece ${index + 1}`, kind: "project", source: null, url: null, pinned: true, visibleOnProfile: true })) };
     stub({ work: () => ({ status: 200, body: many }) });

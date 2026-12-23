@@ -49,5 +49,7 @@ export async function fetchCareersPageJobBoard(
   const site = await detectCareersSite(company, opts.io ? { io: opts.io } : {});
   if (site.schemaJobs) return { ok: true, notModified: false, jobs: site.schemaJobs, bytes: 0, etag: null };
   if (site.state === "none") return { ok: true, notModified: false, jobs: [], bytes: 0, etag: null };
-  return { ok: false, reason: "http_error" };
+  // The reader's own line travels with the refusal: "http_error" alone told an administrator nothing about why a
+  // real careers page (career.spendesk.com, 10 open roles) produced no jobs.
+  return { ok: false, reason: "http_error", ...(site.detail ? { detail: site.detail } : {}) };
 }

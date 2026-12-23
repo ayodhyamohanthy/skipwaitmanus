@@ -458,7 +458,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     expect(passkey.getAttribute("data-g-primary")).toBe("true");
     const link = screen.getByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("data-g-primary")).toBeNull();
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Femail-review%2Ftok-1");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Femail-review%2Ftok-1");
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 
@@ -487,7 +487,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBe("true");
     const action = screen.getByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBeNull();
   });
 
@@ -498,7 +498,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBeNull();
     const action = screen.getByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBe("true");
   });
 
@@ -509,7 +509,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     const action = screen.getByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBe("true");
   });
 
@@ -520,7 +520,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
-    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Finbox");
   });
 
   it("the /inbox gate shows the passkey outline without the hint and hides it when availability is off", async () => {
@@ -546,7 +546,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
       const passkey = await screen.findByRole("button", { name: "Use a passkey" });
       expect(passkey.getAttribute("data-g-primary")).toBeNull();
       expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
-      expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601");
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -562,7 +562,7 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
       expect(passkey.getAttribute("data-g-primary")).toBe("true");
       const link = screen.getByRole("link", { name: "Sign in with your work email" });
       expect(link.getAttribute("data-g-primary")).toBeNull();
-      expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
     } finally {
       window.history.replaceState({}, "", "/");
     }
