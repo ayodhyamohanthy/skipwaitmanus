@@ -9,6 +9,10 @@ import base from "./playwright.config";
 
 const webServer = base.webServer as { env?: Record<string, string> } | undefined;
 
+// The spec decides whether to run by reading this from the runner's own environment, and webServer.env
+// only reaches the server process - so the config sets it here, in the process that loads the spec.
+process.env.NO_SHOW_WARNING_PROOF = "1";
+
 export default defineConfig({
   ...base,
   testMatch: "no-show-warning.e2e.ts",
