@@ -135,6 +135,10 @@ import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
+import { registerNoShowRoutes } from "../noShowRoutes";
+import { noShowBanEnabled } from "../noShowGate";
+import { decideNoShowReport as runNoShowDecision } from "../noShowService";
+import { createNoShowStore, listReferralCalls } from "../noShowStore";
 import { issueModerationDecisionAndNotify, listModerationAppealQueue, mergeApprovalQueue, registerAppealRoutes, resolveModerationAppeal } from "../appeals";
 import { registerBlocksRoutes } from "../blocksRoutes";
 import { createCardValidationPageForUser, reconcileCardValidationFromProvider } from "../cardValidation";
@@ -614,7 +618,21 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAskDraftRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerProfileRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, getMyProfile: db.getMyProfile, updateMyProfile: db.updateMyProfile, listMyWorkItems: db.listMyWorkItems, createWorkItem: db.createWorkItem, updateWorkItem: db.updateWorkItem, deleteWorkItem: db.deleteWorkItem, getPublicProfileByHandle: db.getPublicProfileByHandle });
   // Safety reports and company suggestions intake.
-  registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  // NO-SHOW-ban (D-1141): the switch is read once, here, from server/noShowGate.ts, and both the
+  // admin decision and the routes below take their answer from it - neither reads the variable itself.
+  // With it off the admin Resolve/Dismiss buttons keep their existing behaviour (no ladder to run) and
+  // registerNoShowRoutes registers nothing at all.
+  const noShowBanOn = noShowBanEnabled();
+  registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport,
+    getSafetyReportForDecision: noShowBanOn ? db.getSafetyReportForDecision : undefined,
+    decideNoShowReport: noShowBanOn ? async input => {
+      const result = await runNoShowDecision({ store: await createNoShowStore() }, input.reviewerUserId, {
+        reportId: input.reportId, reportedUserId: input.reportedUserId, reporterUserId: input.reporterUserId, outcome: input.outcome, note: input.note,
+      });
+      if (!result.ok) throw new Error(result.error);
+      return result.value;
+    } : undefined, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  registerNoShowRoutes(app, { resolveIdentity, store: createNoShowStore, recordActivity: db.recordOperationalActivity, listCalls: listReferralCalls });
   // Self-serve user blocks: block by member or by referral conversation.
   registerBlocksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
 
