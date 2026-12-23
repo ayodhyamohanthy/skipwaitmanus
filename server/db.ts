@@ -17,7 +17,8 @@ import { continuityEmailSchema } from "../shared/referrerContinuity";
 import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmailOwnership";
 import { ContinuityRefusalError, lockContinuityUserTx, readContinuityEmploymentTx } from "./referrerContinuityState";
 import { isDuplicateKeyError } from "./dbErrors";
-import { identityEmailOwners } from "../drizzle/schema";
+import { bannedIdentities, identityEmailOwners } from "../drizzle/schema";
+import { banIdentityKeys } from "./banIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { passReasonSeekerLabel } from "../shared/passReasons";
 import { CREDIT_ENDED_CAVEAT } from "../shared/moneyCopy";
@@ -556,7 +557,25 @@ async function withAdministratorRole<T extends { id: number; role: "user" | "adm
   return { ...account, role: "admin" };
 }
 
-export async function upsertUser(user: InsertUser): Promise<void> {if(!user.openId)throw new Error("User openId is required for upsert");const db=await getDb();if(!db)return;const current=await db.select({role:users.role}).from(users).where(eq(users.openId,user.openId)).limit(1);const role=resolveSyncedUserRole({openId:user.openId,email:user.email,requestedRole:user.role,existingRole:current[0]?.role,loginMethod:user.loginMethod});await db.insert(users).values({...user,role,lastSignedIn:user.lastSignedIn??new Date()}).onDuplicateKeyUpdate({set:{name:user.name??null,email:user.email??null,loginMethod:user.loginMethod??null,lastSignedIn:user.lastSignedIn??new Date(),role}});}
+
+// NO-SHOW-ban (D-1131): a permanent ban blocks its email and mobile, so a new account cannot be
+// created on either. This is the one gate every account-creation path goes through, because every
+// one of them upserts the account here. A name alone never blocks: people share names.
+export const BAN_SIGNUP_REFUSAL = "This email or mobile number is banned from SkipWait. If you think that is wrong, appeal at skipwait.me/appeal with the reference from your notice.";
+const noShowBanPepper = () => process.env.NO_SHOW_BAN_PEPPER?.trim() || "skipwait-no-show-ban-v1";
+async function signUpRefusedByBan(db: Awaited<ReturnType<typeof getDb>>, input: { email?: string | null; phone?: string | null }): Promise<boolean> {
+  if (!db) return false;
+  const keys = banIdentityKeys(input, noShowBanPepper());
+  if (!keys.emailHash && !keys.phoneHash) return false;
+  const matches = [
+    ...(keys.emailHash ? [eq(bannedIdentities.emailHash, keys.emailHash)] : []),
+    ...(keys.phoneHash ? [eq(bannedIdentities.phoneHash, keys.phoneHash)] : []),
+  ];
+  const row = (await db.select({ id: bannedIdentities.id }).from(bannedIdentities).where(or(...matches)).limit(1))[0];
+  return Boolean(row);
+}
+
+export async function upsertUser(user: InsertUser): Promise<void> {if(!user.openId)throw new Error("User openId is required for upsert");const db=await getDb();if(!db)return;const current=await db.select({role:users.role}).from(users).where(eq(users.openId,user.openId)).limit(1);if(!current[0]&&await signUpRefusedByBan(db,{email:user.email}))throw new Error(BAN_SIGNUP_REFUSAL);const role=resolveSyncedUserRole({openId:user.openId,email:user.email,requestedRole:user.role,existingRole:current[0]?.role,loginMethod:user.loginMethod});await db.insert(users).values({...user,role,lastSignedIn:user.lastSignedIn??new Date()}).onDuplicateKeyUpdate({set:{name:user.name??null,email:user.email??null,loginMethod:user.loginMethod??null,lastSignedIn:user.lastSignedIn??new Date(),role}});}
 
 export async function provisionWorkEmailIdentity(emailInput: string) {
   const email = emailInput.trim().toLowerCase();
@@ -1392,6 +1411,14 @@ export async function listSafetyReportsAdmin(limit = 100) {
   let evidence = new Map() as ReturnType<typeof groupEvidence>;
   try { evidence = groupEvidence(await db.select({ reportId: moderationEvidence.reportId, seq: moderationEvidence.seq, sender: moderationEvidence.sender, body: moderationEvidence.body, sentAt: moderationEvidence.sentAt }).from(moderationEvidence).where(inArray(moderationEvidence.reportId, reports.map(report => report.id)))); } catch (error) { console.warn("[moderation] could not load evidence", { name: error instanceof Error ? error.name : "unknown" }); }
   return reports.map(report => ({ ...report, sandbox: isSandboxReport(report), events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
+}
+
+/** NO-SHOW-ban (D-1131): the facts a decision needs before it moves an account. */
+export async function getSafetyReportForDecision(reportId: number) {
+  const db = await getDb(); if (!db) return null;
+  const row = (await db.select({ id: safetyReports.id, reporterUserId: safetyReports.reporterUserId, reportedUserId: safetyReports.reportedUserId, callId: safetyReports.callId, status: safetyReports.status })
+    .from(safetyReports).where(eq(safetyReports.id, reportId)).limit(1))[0];
+  return row ?? null;
 }
 
 export async function reviewSafetyReport(adminId: number, reportId: number, input: { status?: unknown; note?: unknown }, notify?: (userId: number, title: string, body: string) => Promise<unknown>) {
