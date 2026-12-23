@@ -665,7 +665,7 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       {open ? (
         <div className="absolute inset-x-0 top-full z-30 mt-1 rounded-g-control border border-g-control-edge bg-g-surface shadow-g-popover">
           <AliasCaption aliasFor={search.aliasFor} className="px-3 pt-2 pb-1" />
-          <ul id={listId} role="listbox" aria-label="Company suggestions" className="grid py-1">
+          <ul id={listId} role="listbox" aria-label="Company suggestions" className="grid grid-cols-1 py-1">
             {options.map((option, index) => (
               <li
                 key={option.kind === "directory" ? option.item.slug : option.item.domain}
@@ -673,15 +673,17 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
                 role="option"
                 aria-selected={index === active}
                 onMouseDown={event => { event.preventDefault(); choose(option); }}
-                className={`cursor-pointer px-3 py-2.5 text-g-body text-g-ink max-gdesk:py-3 ${index === active ? "bg-g-surface-hover" : "hover:bg-g-surface-hover"}`}
+                className={`min-w-0 cursor-pointer px-3 py-2.5 text-g-body text-g-ink [overflow-wrap:anywhere] max-gdesk:py-3 ${index === active ? "bg-g-surface-hover" : "hover:bg-g-surface-hover"}`}
               >
                 {option.kind === "directory" ? (
                   option.item.name
                 ) : (
                   <span className="flex items-center gap-2" data-testid="company-discovery-option">
                     <DiscoveredLogo name={option.item.name} logoUrl={option.item.logoUrl} />
-                    <span>{option.item.name}</span>
-                    <span className="text-g-meta text-g-ink-3">{option.item.domain}</span>
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <span>{option.item.name}</span>
+                      <span className="text-g-meta text-g-ink-3">{option.item.domain}</span>
+                    </span>
                   </span>
                 )}
               </li>

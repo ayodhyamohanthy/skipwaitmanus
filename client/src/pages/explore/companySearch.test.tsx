@@ -286,6 +286,29 @@ describe("switch on: typeahead on /explore", () => {
     expect(option).toBeTruthy();
   });
 
+  it("lets a long discovered domain wrap below the company name in a narrow suggestion list", async () => {
+    const candidate = { name: "Neutrinos Productions", domain: "neutrinosproductions.com", source: "wikidata" };
+    stub(() => ({ status: 200, body: { companies: [], discovered: [candidate] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "Neutrinos" } });
+    const list = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const option = within(list).getByRole("option", { name: /^Neutrinos Productions\s*neutrinosproductions\.com$/ });
+    // At 320px the panel is only 250px wide. Neither a grid track nor the domain may force it wider.
+    expect(list.classList).toContain("grid-cols-1");
+    expect(option.classList).toContain("min-w-0");
+    expect(option.classList).toContain("[overflow-wrap:anywhere]");
+    const name = within(option).getByText(candidate.name);
+    const domain = within(option).getByText(candidate.domain);
+    expect(domain.parentElement).toBe(name.parentElement);
+    expect(domain.parentElement?.classList).toContain("flex-wrap");
+    expect(option.querySelector(".truncate, .overflow-hidden, .whitespace-nowrap")).toBeNull();
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box.getAttribute("aria-activedescendant")).toBe(option.id);
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect((await screen.findByTestId("company-discovery-confirm")).textContent).toContain(`${candidate.name} · ${candidate.domain}`);
+  });
+
   it("a discovered candidate shows name and domain, and picking it confirms instead of opening a door", async () => {
     const google = { name: "Google", domain: "google.com", logoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64", source: "wikidata" };
     stub(() => ({ status: 200, body: { companies: [], discovered: [google] } }));
