@@ -278,21 +278,25 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       const sheetAction = page.getByRole("button", { name: /request a referral/i }).first();
       const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
-      const opened = async () => (await sheetAction.isVisible().catch(() => false))
-        || (await askForReferral.isVisible().catch(() => false));
-      // Tap, then look. A second tap while the sheet is open lands on its backdrop and closes it, so the retry only
-      // happens when the drawer is genuinely absent - and every tap records what the screen held before and after.
+      // The cookie bar is one overlay on every page; a sheet on top of it makes two. So "the sheet opened" is measured as
+      // an overlay count above the cookie bar, not by a button label - run 51279887328 proved the sheet opens on the first
+      // tap and stays open, while the label we were looking for never matched.
+      const sheetUp = async () => (await drawerState(page)).overlaysVisible > 1;
       const taps: string[] = [];
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
         const before = await drawerState(page);
         await companyLink.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         await page.waitForTimeout(2_000);
         const after = await drawerState(page);
         taps.push(JSON.stringify({ attempt, before: before.overlaysVisible, after: after.overlaysVisible, sheet: after.sheetText, path: after.path }));
-        if (await opened()) break;
+        if (await sheetUp()) break;
       }
-      if (!(await opened())) throw new Error(`the row did not open its sheet after up to 3 taps: ${taps.join(" | ")}`);
-      if (await sheetAction.isVisible().catch(() => false)) await sheetAction.click({ timeout: STEP_TIMEOUT });
+      if (!(await sheetUp())) throw new Error(`the row did not open its sheet: ${taps.join(" | ")}`);
+      // Inside the sheet, the action is the product's own words; take it by text, then by role, whichever the sheet uses.
+      const action = page.getByRole("dialog").getByText(/^Request a referral$/i).first()
+        .or(page.getByText(/^Request a referral$/i).first())
+        .or(page.getByRole("button", { name: /request a referral/i }).first());
+      await action.click({ timeout: STEP_TIMEOUT });
       await expect(page.getByLabel("Job link", { exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
     await collect("explore", () => performance(page));
