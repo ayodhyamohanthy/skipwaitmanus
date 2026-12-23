@@ -153,6 +153,8 @@ identity, privacy, legal, matching, ranking order or `/explore`/`/jobs` change.
 
 ## Status
 
+- SEARCH-api-paging: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch agent/queue/search-api-paging-repair — Repairing the plain-vs-offset first-page mismatch: the bounded candidate read now orders by the same SQL rank expression as the offset page read.
+
 **SEARCH-api-paging: todo — GPT-6.3 Astra (Xingchi 5) · c867 — 2026-12-23.** Starting without an offset
 can skip one job and repeat another. [#3638](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3638)
 merged as `ff04ab76f` from `agent/queue/search-api-paging` on 19 Dec; head `5e82756be` passed
