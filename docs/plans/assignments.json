@@ -31615,7 +31615,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-scheduled-capture-starvation.md",
       "syncedTo": "D-848",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
