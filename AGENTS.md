@@ -103,6 +103,16 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 
 **The owner's words:** "We need to follow mobile app design principles pwa principles and everything", because "mobile is one thing which most of the things break". The standard itself is [`docs/MOBILE-PWA-STANDARD.md`](./docs/MOBILE-PWA-STANDARD.md), which is the single source for what a mobile screen must do; this file is the single source for how a device pass is run. Where a mobile rule and a frozen goal-focused rule disagree, the goal-focused rule wins and the lane reports the disagreement.
 
+## Store guidelines gate every build (owner, 23 Dec 2026)
+
+**The owner's words:** "Make sure whatever we are building , meets apps store play store apple and google guidelines", and "Maintain play store App Store sandards guidelines". The rule is not a plan document: it is a checklist a lane reads while building, the same way it reads the device rule above and the mobile standard beside it.
+
+- **The checklist is [`docs/STORE-COMPLIANCE.md`](./docs/STORE-COMPLIANCE.md).** Every line carries a pass condition, and a line that cannot be checked before submission says so instead of padding. Check it when a surface is built that ships inside an app, and again before any submission; never for the first time at the store form.
+- **What actually refuses an app of this shape.** Selling digital goods without the store's billing (checkout stays on the web, opened from the app: no in-app purchase flow and no in-app price list leading to one); account deletion that only exists as a request (today it is a review request, tracked as [`docs/plans/PRIVACY-self-serve-account-deletion.md`](./docs/plans/PRIVACY-self-serve-account-deletion.md)); copy that promises a feature that does not exist; a data declaration that misses an SDK; permissions the app does not need; a demo account a reviewer cannot use; and Apple's 4.2, which refuses a repackaged website, so there is no iOS wrapper.
+- **Store facts that set dates, not preferences.** Play requires new apps to target Android 16 (API 36). A new personal Play developer account cannot publish to production without a closed test of 12+ testers opted in for 14 consecutive days. Apple uploads need Xcode 26 / iOS 26 SDK and a 99 USD/year membership.
+- **Fees and identity stay his (D-434 (3)).** The 25 USD Play fee, the personal-versus-organisation account choice (personal shows his legal name publicly; organisation needs the D-U-N-S number) and the Apple membership are owner decisions. No agent pays a store fee or picks the account type.
+- **A rule change is corrected where it is found.** If a store's own text disagrees with the checklist, the store's text wins and the file is fixed in the same change that found it.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
