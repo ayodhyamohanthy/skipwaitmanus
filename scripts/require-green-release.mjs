@@ -123,8 +123,12 @@ const NO_VERDICT = new Set(["cancelled", "skipped"]);
 // How many green CI runs on main the same-tree search looks at, newest first, before refusing. Bounded
 // because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
 const SAME_TREE_CANDIDATES = 10;
-// How many green main runs the ancestor-suite search looks at before refusing.
-const ANCESTOR_CANDIDATES = 10;
+// How many green main runs the ancestor-suite search looks at before refusing. Raised from ten to twenty-five on
+// 24 Dec 2026 (owner decision): a night of consecutive docs-classified merges pushed the nearest commit that had
+// actually run the suites outside ten, so every deploy in that stretch was refused even though a qualifying
+// ancestor existed a little further back. The window is how far back the search looks, never what it accepts - the
+// ancestor must still have run both lanes with only documentation changed since.
+const ANCESTOR_CANDIDATES = 25;
 
 /**
  * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is

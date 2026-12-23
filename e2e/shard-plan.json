@@ -7,6 +7,7 @@
       "e2e/catalog-sync-scale.e2e.ts",
       "e2e/company-seo-migration.e2e.ts",
       "e2e/company-seo-store.e2e.ts",
+      "e2e/explore-drawer-back.e2e.ts",
       "e2e/jobs-results.e2e.ts",
       "e2e/open-referrals-migration.e2e.ts",
       "e2e/open-referrals-referrer.e2e.ts",
