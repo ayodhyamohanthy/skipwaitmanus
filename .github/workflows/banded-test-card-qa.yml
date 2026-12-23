@@ -29,7 +29,8 @@ concurrency:
 
 jobs:
   qa:
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

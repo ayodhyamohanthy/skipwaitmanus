@@ -1,0 +1,105 @@
+{
+  "route": "/referrer?request=9",
+  "fixture": "design/goal-ui/captures/refer-review-phone/fixtures/claimed-review__pending.json",
+  "viewports": {
+    "320": {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentHeightPx": 2351,
+      "horizontalOverflowPx": 0,
+      "nextStepBeforeEvidence": false,
+      "vouchGroupInNextStep": false,
+      "approve": {
+        "top": 2090,
+        "bottom": 2134
+      },
+      "decline": {
+        "top": 2146,
+        "bottom": 2190
+      },
+      "lastVouchRadio": {
+        "top": 2040,
+        "bottom": 2056
+      },
+      "approveInsideFirstScreen": false,
+      "declineInsideFirstScreen": false,
+      "vouchInsideFirstScreen": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "documentHeightPx": 2063,
+      "horizontalOverflowPx": 0,
+      "nextStepBeforeEvidence": false,
+      "vouchGroupInNextStep": false,
+      "approve": {
+        "top": 1801.6,
+        "bottom": 1845.6
+      },
+      "decline": {
+        "top": 1857.6,
+        "bottom": 1901.6
+      },
+      "lastVouchRadio": {
+        "top": 1751.6,
+        "bottom": 1767.6
+      },
+      "approveInsideFirstScreen": false,
+      "declineInsideFirstScreen": false,
+      "vouchInsideFirstScreen": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "documentHeightPx": 1122,
+      "horizontalOverflowPx": 0,
+      "nextStepBeforeEvidence": false,
+      "vouchGroupInNextStep": false,
+      "approve": {
+        "top": 788,
+        "bottom": 828
+      },
+      "decline": {
+        "top": 840,
+        "bottom": 880
+      },
+      "lastVouchRadio": {
+        "top": 738,
+        "bottom": 754
+      },
+      "approveInsideFirstScreen": true,
+      "declineInsideFirstScreen": true,
+      "vouchInsideFirstScreen": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    }
+  }
+}

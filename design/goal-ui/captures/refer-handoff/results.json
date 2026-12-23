@@ -1,0 +1,90 @@
+[
+  {
+    "screen": "review",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "Hand off to a colleague entry point mounted"
+  },
+  {
+    "screen": "handoff-form",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "one-line form with colleague email and 140-char counter"
+  },
+  {
+    "screen": "handoff-success",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "Handed off. + decision buttons disabled"
+  },
+  {
+    "screen": "handoff-error",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "plain colleague_not_found refusal, no success"
+  },
+  {
+    "screen": "review",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "Hand off to a colleague entry point mounted"
+  },
+  {
+    "screen": "handoff-form",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "one-line form with colleague email and 140-char counter"
+  },
+  {
+    "screen": "handoff-success",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "Handed off. + decision buttons disabled"
+  },
+  {
+    "screen": "handoff-error",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [],
+    "expected": "plain colleague_not_found refusal, no success"
+  }
+]

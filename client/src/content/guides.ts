@@ -37,6 +37,13 @@ export type Guide = {
   readonly summary: string;
   /** One or two sentences under the H1. The page's opening claim. */
   readonly intro: string;
+  /**
+   * One policy-first link, printed in plain HTML under the intro (REFER-door,
+   * D-511). Only the two employee guides carry it: "does this fit my employer's
+   * rules" belongs where an employee is deciding, and raising it on a seeker
+   * page costs trust (docs/POSITIONING.md 4).
+   */
+  readonly callout?: { readonly href: string; readonly label: string; readonly body: string };
   readonly sections: readonly GuideSection[];
   /** Printed as visible questions *and* marked up as FAQPage. */
   readonly faq: readonly { readonly question: string; readonly answer: string }[];
@@ -117,8 +124,8 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
       ],
       points: [
         "Free allowance for seekers, with a cap. Usually a handful of referral requests a month, and no charge at all for the employee reviewing one.",
-        "Per-referral credit. A referral request is used only when a verified employee can see it. It comes back if you withdraw before anyone picks it up or the request expires unclaimed, and stays used once someone has picked it up, even if they pass. If a service keeps the charge when nobody ever picks up your request, that is the single most important thing to notice.",
-        "Subscription for recurring volume. A monthly fee that includes a set number of credits, for people applying to many roles a month.",
+        "A per-request charge. A referral request is used only when a verified employee can see it. It comes back if you withdraw before anyone picks it up or the request expires unclaimed, and stays used once someone has picked it up, even if they pass. If a service keeps the charge when nobody ever picks up your request, that is the single most important thing to notice.",
+        "Subscription for recurring volume. A monthly fee that includes a set number of referral requests, for people applying to many roles a month.",
         "Employer sponsorship. Companies pay to promote roles into seeker feeds. This costs a job seeker nothing, which is why it is the healthiest of the four from the seeker's side.",
       ],
     },
@@ -180,7 +187,7 @@ const CHOOSING_A_JOB_REFERRAL_PLATFORM: Guide = {
       heading: "Check 3: when does money actually move?",
       paragraphs: [
         "Most of these services do not charge the same way, and the difference is entirely about timing.",
-        "A credit reserved on submission and spent only once an employee picks your request up behaves very differently from one spent on submission. If nobody ever picks up your requests, the second model has taken your money and given you nothing in return. Find out which one you are in, then check the refund window in writing, and check whether unused credits expire.",
+        "A charge reserved on submission and charged only once an employee picks your request up behaves very differently from one charged on submission. If nobody ever picks up your requests, the second model has taken your money and given you nothing in return. Find out which one you are in, then check the refund window in writing, and check whether unused referral requests expire.",
       ],
     },
     {
@@ -212,15 +219,15 @@ const CHOOSING_A_JOB_REFERRAL_PLATFORM: Guide = {
         "How is a reviewer tied to the employer?",
         "Does my employer see my application before someone accepts it?",
         "What exactly does a reviewer see?",
-        "When is a credit consumed, and what is the refund window?",
+        "When is a referral request charged, and what is the refund window?",
         "Can I withdraw an unclaimed request and delete my resume?",
       ],
     },
   ],
   faq: [
-    { question: "What should I check before signing up for a job referral platform?", answer: "Four things: how a reviewer is tied to the employer, whether the employer sees your application before someone accepts it, when a credit is actually consumed and what the refund window is, and whether you can withdraw an unclaimed request and delete your resume." },
+    { question: "What should I check before signing up for a job referral platform?", answer: "Four things: how a reviewer is tied to the employer, whether the employer sees your application before someone accepts it, when a referral request is actually charged and what the refund window is, and whether you can withdraw an unclaimed request and delete your resume." },
     { question: "How do I tell if a referral service actually has employees at the company?", answer: "Look for verification tied to the employer's email domain, such as a one-time code sent to a work address. A LinkedIn connection or a self-declared job title does not prove the person currently works there." },
-    { question: "Is it normal for a referral service to charge per request?", answer: "Yes. The detail that matters is timing: a credit that costs nothing until a verified employee can see your request, comes back if you withdraw before pickup, and stays spent only once an employee picks it up is a different product from one spent at submission. Check the refund window before you start sending requests." },
+    { question: "Is it normal for a referral service to charge per request?", answer: "Yes. The detail that matters is timing: a referral request that costs nothing until a verified employee can see your request, comes back if you withdraw before pickup, and is charged only once an employee picks it up is a different product from one charged at submission. Check the refund window before you start sending requests." },
   ],
 };
 
@@ -229,6 +236,11 @@ const HOW_EMPLOYEES_REFER_CANDIDATES: Guide = {
   summary: "What the reviewer reads, how they decide, and what the employer and candidate end up with.",
   intro:
     "The employee side is the part most of these platforms never explain. Here is what happens between a person deciding to help and the candidate hearing anything back.",
+  callout: {
+    href: "/refer",
+    label: "Check your employer's policy first",
+    body: "Some employers ask you to refer only people you know or have worked with. Before you sign in, see what reaches you and the rules the product runs by.",
+  },
   sections: [
     {
       heading: "Why an employee does this at all",
@@ -289,7 +301,7 @@ const HOW_EMPLOYEES_REFER_CANDIDATES: Guide = {
   faq: [
     { question: "What does an employee see when someone sends them a referral request?", answer: "Usually three things: the role, the applicant's resume, and a short note about why they are applying. Not a cover letter, and not their contact details unless the employee chooses to share them." },
     { question: "Does my employer find out that I sent a referral request?", answer: "It depends on the service. In an employee-mediated model the employer sees nothing until an employee forwards the application. In a direct-submission model the employer sees it immediately. Check which one you are using before you upload a resume." },
-    { question: "What happens if the employee passes on my request?", answer: "On skipwait.me the credit stays spent, because an employee still gave your request their time, and the request stays open for other employees at the company. Services that spend a credit only on acceptance charge nothing for a pass. A pass is usually about timing, band, location, or whether the team is hiring that role at all, rather than about the quality of your application." },
+    { question: "What happens if the employee passes on my request?", answer: "On skipwait.me the referral request stays used, because an employee still gave your request their time, and the request stays open for other employees at the company. Services that charge only on acceptance cost nothing for a pass. A pass is usually about timing, band, location, or whether the team is hiring that role at all, rather than about the quality of your application." },
     { question: "How long does a referral take?", answer: "It depends on a person acting. Employee-mediated review is slower than applying directly because a human has to choose to pass it on, and most of the wait is the employer's own hiring schedule rather than the platform." },
   ],
 };
@@ -401,6 +413,11 @@ const FOR_EMPLOYEES: Guide = {
   summary: "How employees review private referral requests for their own company, for free.",
   intro:
     "If you work at a company, you can review private referral requests from job seekers who want to join it. You verify your work email once, you choose which requests to take, and you are never paid.",
+  callout: {
+    href: "/refer",
+    label: "See the door before the work email",
+    body: "Your employer's referral policy decides, not us. See what reaches you, and the five rules the product runs by, before any work email is asked for.",
+  },
   sections: [
     {
       heading: "How it works for employees",
@@ -603,7 +620,7 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
     {
       heading: "If you would rather not message a stranger",
       paragraphs: [
-        "On skipwait.me you send a private referral request instead of a cold message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts, and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at /how-it-works.",
+        "On skipwait.me you send a private referral request instead of a cold message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts, and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at [How SkipWait works](/how-it-works).",
         "A referral request is used only when a verified employee can see it.",
       ],
     },
@@ -626,7 +643,7 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       heading: "How do you ask someone to refer you to their company?",
       paragraphs: [
         "Send a short message that names one role, links the job, gives one reason you fit, attaches your resume and makes it fine to say no.",
-        "That is the whole ask. The steps below show how to do each part, and /referral-request-message-template has wording you can copy.",
+        "That is the whole ask. The steps below show how to do each part, and [Referral request message template](/referral-request-message-template) has wording you can copy.",
       ],
     },
     {
@@ -647,7 +664,7 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
     {
       heading: "What should the message say?",
       paragraphs: [
-        "Name the role, link the job, give one reason you fit, attach your resume and say plainly that it is fine to decline. A ready-to-edit version is at /referral-request-message-template.",
+        "Name the role, link the job, give one reason you fit, attach your resume and say plainly that it is fine to decline. A ready-to-edit version is at [Referral request message template](/referral-request-message-template).",
         "Send it on the channel the person already uses with you. For someone you know well that may be a text or email. For a weaker connection, a short LinkedIn message works.",
       ],
     },
@@ -678,7 +695,7 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
     {
       heading: "A way to ask that does not need a contact",
       paragraphs: [
-        "On skipwait.me you can send a private referral request for a specific role. Only verified employees at that company see it, your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass. You get 3 free referrals every month, and the cost is shown before you send. Read what skipwait.me is at /what-is-skipwait.",
+        "On skipwait.me you can send a private referral request for a specific role. Only verified employees at that company see it, your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass. You get 3 free referrals every month, and the cost is shown before you send. Read what skipwait.me is at [What is skipwait.me](/what-is-skipwait).",
       ],
     },
   ],
@@ -727,7 +744,7 @@ const HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE: Guide = {
     {
       heading: "Send a small, specific message",
       paragraphs: [
-        "When you do reach out to someone you do not know, keep it to a few lines: the role, the link, one reason you fit and an easy way to say no. A ready-to-edit version is at /referral-request-message-template. Expect some people not to reply, and ask a few rather than one.",
+        "When you do reach out to someone you do not know, keep it to a few lines: the role, the link, one reason you fit and an easy way to say no. A ready-to-edit version is at [Referral request message template](/referral-request-message-template). Expect some people not to reply, and ask a few rather than one.",
       ],
     },
     {
@@ -790,7 +807,7 @@ const LINKEDIN_REFERRAL_MESSAGE_EXAMPLES: Guide = {
     {
       heading: "If you would rather not send cold messages",
       paragraphs: [
-        "On skipwait.me you can send a private referral request for a specific role instead of a direct message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at /how-it-works.",
+        "On skipwait.me you can send a private referral request for a specific role instead of a direct message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at [How SkipWait works](/how-it-works).",
       ],
     },
   ],
@@ -840,7 +857,7 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
       heading: "Why do both",
       paragraphs: [
         "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each ask uses someone's goodwill.",
-        "If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month. Read the wider comparison at /skipwait-vs-job-boards and the message guides at /how-to-ask-for-a-referral.",
+        "If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month. Read the wider comparison at [Referral vs job boards](/skipwait-vs-job-boards) and the message guides at [How to ask for a referral](/how-to-ask-for-a-referral).",
       ],
     },
   ],
@@ -862,13 +879,13 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
       heading: "What is a job referral platform in India?",
       paragraphs: [
         "A job referral platform is a service where you ask a person who works at a company to refer you for a role. A referral puts a real name next to your application, which a cold application on a careers page does not.",
-        "skipwait.me is a job referral platform. It is not a job board: it connects you with an employee who can refer you. For the general checks to run on any referral service, see /choosing-a-job-referral-platform.",
+        "skipwait.me is a job referral platform. It is not a job board: it connects you with an employee who can refer you. For the general checks to run on any referral service, see [Choosing a job referral platform](/choosing-a-job-referral-platform).",
       ],
     },
     {
       heading: "Which employers hiring in India can you ask at?",
       paragraphs: [
-        "The companies listed on /explore include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini, alongside other employers. Search a company there, or paste a job link, to see the open roles from its own careers site.",
+        "The companies listed on [Explore companies](/explore) include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini, alongside other employers. Search a company there, or paste a job link, to see the open roles from its own careers site.",
         "If no verified employee can see your request yet, it waits for one, and a referral is not guaranteed. Referrers decide each request, and some requests are not picked up.",
       ],
     },
@@ -876,7 +893,7 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
       heading: "What do prices look like in India?",
       paragraphs: [
         "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the price is shown before you pay.",
-        "The plans and the current prices are on /pricing. Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
+        "The plans and the current prices are on [Pricing](/pricing). Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
       ],
     },
     {
@@ -890,13 +907,13 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
       heading: "How do you make a request that gets picked up?",
       paragraphs: [
         "Name one role, link the job, give one reason you fit and make it easy to say no. A request that takes a referrer thirty seconds to read is easier to act on than a long story.",
-        "If you do not yet know anyone at the company, /how-to-get-a-referral-without-knowing-anyone covers the other routes, and /referral-request-message-template has wording you can copy.",
+        "If you do not yet know anyone at the company, [How to get a referral without knowing anyone](/how-to-get-a-referral-without-knowing-anyone) covers the other routes, and [Referral request message template](/referral-request-message-template) has wording you can copy.",
       ],
     },
   ],
   faq: [
     { question: "Does skipwait.me show prices in rupees?", answer: "Yes, for India. Extra referral requests are priced in Indian rupees for India and in US dollars elsewhere, and the price is shown before you pay. You also get 3 free referrals a month." },
-    { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on /explore to see its open roles." },
+    { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on [Explore companies](/explore) to see its open roles." },
     { question: "Who can see my referral request?", answer: "Only employees with a verified work email can see a request, and your name and resume stay hidden until an employee accepts." },
     { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. If no verified employee can see your request yet, it waits for one." },
   ],
@@ -917,4 +934,39 @@ export function guideFor(path: string): Guide | undefined {
  */
 export function relatedGuides(guide: Guide): readonly Guide[] {
   return GUIDES.filter(candidate => candidate.route !== guide.route);
+}
+
+/**
+ * GUIDES-inline-page-links (D-528): guide prose names another page as a Markdown-style
+ * link, `[readable title](/path)`, so the SPA and the prerendered HTML render a real
+ * anchor with the page's title as its text instead of a bare path a reader cannot follow.
+ */
+const GUIDE_INLINE_LINK = /\[([^\]\n]+)\]\((\/[a-z0-9-]+(?:\/[a-z0-9-]+)*)\)/g;
+export type GuideInlineSegment =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "link"; readonly text: string; readonly href: string };
+
+export function guideInlineSegments(text: string): readonly GuideInlineSegment[] {
+  const segments: GuideInlineSegment[] = [];
+  let last = 0;
+  GUIDE_INLINE_LINK.lastIndex = 0;
+  let match = GUIDE_INLINE_LINK.exec(text);
+  while (match !== null) {
+    const index = match.index;
+    if (index > last) segments.push({ kind: "text", text: text.slice(last, index) });
+    segments.push({ kind: "link", text: match[1] ?? "", href: match[2] ?? "" });
+    last = index + match[0].length;
+    match = GUIDE_INLINE_LINK.exec(text);
+  }
+  if (last < text.length) segments.push({ kind: "text", text: text.slice(last) });
+  return segments;
+}
+
+/** The same sentence with each link reduced to its readable text, for JSON-LD and meta text. */
+export function guideInlinePlainText(text: string): string {
+  return guideInlineSegments(text).map(segment => segment.text).join("");
+}
+
+export function guideInlineLinks(text: string): readonly { readonly text: string; readonly href: string }[] {
+  return guideInlineSegments(text).flatMap(segment => segment.kind === "link" ? [{ text: segment.text, href: segment.href }] : []);
 }

@@ -4,6 +4,8 @@ import { useLocation } from "wouter";
 import { z } from "zod";
 import { readCookieConsent } from "@/components/CookieConsent";
 import { readApiJson } from "@/lib/apiResponse";
+import { takePrefetchedCredits } from "@/lib/creditsPrefetch";
+import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { cn } from "@/lib/utils";
 import {
   CLAIM_OFFER_HREF,
@@ -88,9 +90,13 @@ export function useClaimOfferPaidPlanBlocked({
       try {
         const token = getToken ? await getToken() : null;
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        // PERF-phone-budget-2500-next: a cookie-only session may take the early credit summary sw-prefetch.js started.
+        const earlySummary = token ? null : takePrefetchedCredits();
         const [summaryRes, offerRes] = await Promise.all([
-          fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers }),
-          fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers }),
+          earlyOrRequest(earlySummary, () => fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers })),
+          // Both calls go through earlyOrRequest so a synchronous fetch throw rejects inside Promise.all, never
+          // leaving the other promise unhandled.
+          earlyOrRequest(null, () => fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers })),
         ]);
         if (!summaryRes.ok) {
           if (!cancelled) setSignedInBlocked(true);
@@ -108,14 +114,10 @@ export function useClaimOfferPaidPlanBlocked({
           if (!cancelled) setSignedInBlocked(true);
           return;
         }
-        if (offerRes.ok) {
-          const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json().catch(() => null));
-          if (offerParsed.success && offerParsed.data.onSale && offerParsed.data.memberPlan !== null) {
-            if (!cancelled) setSignedInBlocked(true);
-            return;
-          }
-        }
-        if (!cancelled) setSignedInBlocked(false);
+        if (!offerRes.ok) return;
+        const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json());
+        if (!offerParsed.success || !offerParsed.data.onSale) return;
+        if (!cancelled) setSignedInBlocked(offerParsed.data.memberPlan !== null);
       } catch {
         if (!cancelled) setSignedInBlocked(true);
       }
@@ -183,6 +185,21 @@ export function GoalClaimOfferButton({
           <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
         </button>
       </div>
+    );
+  }
+
+  if (variant === "compact") {
+    // Phone top bar: the gift-icon outline pill keeps the bar inside 390 px; the
+    // accessible name still says what it is (BUG-3090).
+    return (
+      <a
+        href={CLAIM_OFFER_HREF}
+        data-testid="goal-claim-offer-button"
+        aria-label="Claim offer"
+        className={cn(VARIANT_CLASSES.compact, "min-w-11 justify-center px-2.5", className)}
+      >
+        <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      </a>
     );
   }
 

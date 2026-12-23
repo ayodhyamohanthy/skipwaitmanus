@@ -1,32 +1,51 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft } from "lucide-react";
-import { GoalButton, GoalDetailPane, GoalNextStep } from "@/components/goal";
+import { GoalButton, GoalDetailPane, GoalJobTitleLink, GoalNextStep } from "@/components/goal";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
+import { CompanyPresence } from "@/pages/explore/CompanyPresence";
+import { demandHelpLine } from "@shared/companyDemand";
+import { jobPath } from "@shared/jobPath";
 import type { JobsResultsJob } from "@shared/jobsResults";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
-import { JobsResultsDate, JobsResultsPresence } from "./JobsResultsFacts";
-import { WORK_MODE_LABELS } from "./JobsResultsFilters";
+import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { JobDescription } from "./JobDescription";
+import { JobsResultsDate, JobsResultsPresence, JobsResultsSalary } from "./JobsResultsFacts";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
 import { focusJobResult } from "./useJobsResultsNavigation";
 
 type Props = { job: JobsResultsJob; desktop: boolean; notice: string; onRequest(): void; onClose(): void };
+const EMPLOYEE_INVITATION_NOTE = `${REFERRER_MONEY_SENTENCE} You decide whether to refer, following your employer’s process.`;
 
 function Detail({ job }: Pick<Props, "job">) {
   const levelLabel = Object.entries(JOB_LEVEL_LABELS).find(([level]) => Number(level) === job.level)?.[1];
   return (
-    <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={job.title} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
+    <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={<GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} />} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
         <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
         // Same 44 px centred box as the company link, so the facts line up beside it.
-        ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], levelLabel, job.jobFunction]
+        ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : undefined, levelLabel, job.jobFunction]
           .filter((fact): fact is string => Boolean(fact))
           .map(fact => <span className="inline-flex min-h-11 items-center">{fact}</span>),
       ]}>
-      <div className="flex flex-col items-start gap-2 text-g-meta text-g-ink-2"><JobsResultsDate date={job.publishedAt} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></div>
+      <div className="flex flex-col items-start gap-2 text-g-meta text-g-ink-2"><JobsResultsDate date={job.publishedAt} /><JobsResultsSalary salary={job.postedSalary} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></div>
       <section className="mt-6">
         <h3 className="text-g-label text-g-ink">Summary</h3>
         <p className="mt-2 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">{job.snippet || "The careers site has the full job description."}</p>
         <p className="mt-2 text-g-meta text-g-ink-3">This is a stored summary, not the full job description.</p>
-        <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-12 items-center text-g-label text-g-ink underline underline-offset-[3px]">Apply on the careers site</a>
       </section>
+      {/* SEARCH-full-description (D-465 (6), switch off): the posting's own text under the summary; the summary and the title's posting link stay whatever it answers (owner, Dec 17 2026: the title opens the original posting). */}
+      <JobDescription jobId={job.id} companyName={job.companyName} />
+      {/* D-439/D-064: every company gets the employee work-email invitation; only a company with no
+          referrer gets the share prompt, and it never claims a referrer exists or will answer. */}
+      <aside aria-label="For employees" className="mt-6 border-t border-g-hairline pt-4">
+        <ReferrerVerifyLink className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
+          {demandHelpLine(job.companyName)}
+        </ReferrerVerifyLink>
+        <p className="mt-1 text-g-meta text-g-ink-3">{EMPLOYEE_INVITATION_NOTE}</p>
+      </aside>
+      {job.referrerPresence === "none" ? (
+        <CompanyPresence part="share" presence={job.referrerPresence} name={job.companyName} path={jobPath(job)} copyLabel="Copy job link" shareLabel="Share job page" copiedText="Job link copied." />
+      ) : null}
     </GoalDetailPane>
   );
 }
@@ -40,8 +59,10 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
   </GoalNextStep>;
   // The desktop decision precedes the unbounded reading content and stays in view
   // while it scrolls; neither a long title nor summary can push it below the fold.
+  // It sticks flush to the top (top-0, its own p-4 as the gap) so scrolled text
+  // never shows through a strip above it (SEARCH-full-description-release).
   if (desktop) return <div className="min-w-0 border-l border-g-hairline">
-    <div data-testid="jobs-referral-dock" className="sticky top-4 z-10 bg-g-surface p-4">{decision}</div>
+    <div data-testid="jobs-referral-dock" className="sticky top-0 z-10 bg-g-surface p-4">{decision}</div>
     {detail}
   </div>;
   return (

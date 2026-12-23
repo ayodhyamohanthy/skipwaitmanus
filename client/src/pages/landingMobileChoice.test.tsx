@@ -10,6 +10,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GLOBAL_LANDING, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_H1, HOW_IT_WORKS, MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { PUBLIC_ROUTES } from "@shared/publicRoutes";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { landingSnapshot } from "../../../scripts/prerender-public-pages";
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
@@ -44,7 +45,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(false);
     render(<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
   it("released default: the cold snapshot carries the phone entry", () => {
@@ -56,7 +57,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(true);
     render(<HomeView mobileLandingEnabled={false} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
   it("on: a phone visitor gets the one-screen landing; desktop keeps the current one", () => {
@@ -67,14 +68,15 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(false);
     render(<HomeView mobileLandingEnabled />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
-  it("on: signed-in people never see a landing (rule 2)", () => {
+  it("on: signed-in people never see a landing (rule 2)", async () => {
     setPhone(true);
     auth.isSignedIn = true;
     render(<HomeView mobileLandingEnabled />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
   });
 });
@@ -88,16 +90,16 @@ describe("the phone landing", () => {
     const primaries = container.querySelectorAll('[data-g-primary="true"]');
     expect(primaries).toHaveLength(1);
     expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
-    expect(container.textContent).toContain(GLOBAL_LANDING.eyebrow);
-    expect(container.textContent).toContain(GLOBAL_LANDING.support);
-    expect(container.textContent).toContain(GLOBAL_LANDING.fairH3);
-    expect(screen.getByPlaceholderText("Search companies")).toBeTruthy();
+    expect(container.querySelector('[data-sw-bar-tab]')).toBeNull();
+    expect(container.textContent).toContain(GLOBAL_LANDING.storySteps[2]);
+    expect(container.textContent).toContain(GLOBAL_LANDING.rules[0].label);
+    expect(screen.getByPlaceholderText(GLOBAL_LANDING.barPlaceholder)).toBeTruthy();
   });
 
-  it("sends a search to /explore with the typed company, title or job link", () => {
+  it("sends a search to /explore with the typed company or job title", () => {
     const memory = memoryLocation({ path: "/", record: true });
     render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-    fireEvent.change(screen.getByPlaceholderText("Search companies"), { target: { value: "  Wipro data analyst " } });
+    fireEvent.change(screen.getByPlaceholderText(GLOBAL_LANDING.barPlaceholder), { target: { value: "  Wipro data analyst " } });
     fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
     expect(memory.history?.at(-1)).toBe("/explore?q=Wipro%20data%20analyst");
   });
@@ -109,7 +111,7 @@ describe("the phone landing", () => {
     try {
       const memory = memoryLocation({ path: "/", record: true });
       render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-      const input = screen.getByRole("searchbox", { name: "Search companies" });
+      const input = screen.getByRole("textbox", { name: GLOBAL_LANDING.barPlaceholder });
       expect((input as HTMLInputElement).value).toBe("Stripe analyst");
       expect(document.activeElement).toBe(input);
       fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
@@ -123,19 +125,24 @@ describe("the phone landing", () => {
   it("cold renders the same phone entry with a native search form and the referrer path", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
-    expect(mobile?.querySelector("h1")).toBeNull();
+    // A11Y-nojs-h1: the phone view keeps its own h1, because the desktop view's h1 is inside a
+    // display:none wrapper at phone width and a visitor without JavaScript would have none.
+    expect(mobile?.querySelector("h1")).not.toBeNull();
     expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
-    expect(doc.querySelectorAll("h1")).toHaveLength(1);
+    expect(doc.querySelectorAll("h1")).toHaveLength(2);
     const form = mobile?.querySelector('form[action="/explore"][method="get"]');
-    expect(form?.querySelector('input[name="q"][type="search"]')).toBeTruthy();
+    expect(form?.querySelector('input[name="q"][type="text"]')).toBeTruthy();
     expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
-    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toContain("intent=referrer");
+    // REFER-door (D-511): the phone entry goes to the door, which asks the policy question before the work email.
+    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe("/refer");
   });
 
-  it("opens only the referrer work-email sign-in for the referrer link, role carried (login rule D-030)", () => {
+  it("sends the referrer link to the door, whose one commit is the work-email sign-in with the role carried (login rule D-030)", () => {
     render(<GoalMobileLanding />);
     const href = screen.getByTestId("landing-referrer-link").getAttribute("href") ?? "";
-    const url = new URL(href, "https://skipwait.me");
+    expect(href).toBe("/refer");
+    // The door itself opens only the referrer sign-in, and the founder-locked intent still travels.
+    const url = new URL(referrerSignInHref(), "https://skipwait.me");
     expect(url.pathname).toBe("/sign-in");
     expect(url.searchParams.get("intent")).toBe("referrer");
   });

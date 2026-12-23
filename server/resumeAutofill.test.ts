@@ -47,8 +47,17 @@ describe("resume autofill HTTP boundary", () => {
     expect(captureServerError).not.toHaveBeenCalled();
   });
 
-  it("keeps the actual default switch off before JSON parsing, identity, quota or file work", async () => {
-    const { app, deps, store } = fixture({ enabled: undefined });
+  it("uses the shipped-on default switch: the real route answers an owned PDF with suggestions only", async () => {
+    const { app, deps } = fixture({ enabled: undefined });
+    const response = await post(app).send({ attachmentId: 1 }).expect(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toMatchObject({ jobFunction: "Engineering", levelBand: "senior", yearsExperience: 8 });
+    expect(deps.getOwnedResume).toHaveBeenCalledWith(1, 1);
+    expect(deps.storageGetBytes).toHaveBeenCalledWith(attachment.fileKey);
+  });
+
+  it("rollback: stays dark when switched off, before JSON parsing, identity, quota or file work", async () => {
+    const { app, deps, store } = fixture({ enabled: () => false });
     const response = await post(app).set("Content-Type", "application/json").send("{malformed").expect(404);
     expect(response.body.code).toBe("not_found");
     expect(response.headers["cache-control"]).toBe("private, no-store");

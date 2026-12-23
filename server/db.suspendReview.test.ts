@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type SQL } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { canonicalPeople, users, verifiedLoginAliases } from "../drizzle/schema";
+import { canonicalPeople, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients, webPushSubscriptions } from "../drizzle/schema";
 import { setUserSuspended } from "./db";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
@@ -18,11 +18,19 @@ type Alias = typeof verifiedLoginAliases.$inferSelect;
 let userRows: User[];
 let personRows: Person[];
 let aliasRows: Alias[];
+let pushRecipientRows: Array<Record<string, unknown>>;
+let pushSubscriptionRows: Array<Record<string, unknown>>;
+let pushDeliveryRows: Array<Record<string, unknown>>;
+let pushEventRows: Array<Record<string, unknown>>;
 
 function tableRows(table: unknown): Array<Record<string, unknown>> {
   if (table === users) return userRows as Array<Record<string, unknown>>;
   if (table === canonicalPeople) return personRows as Array<Record<string, unknown>>;
   if (table === verifiedLoginAliases) return aliasRows as Array<Record<string, unknown>>;
+  if (table === webPushRecipients) return pushRecipientRows;
+  if (table === webPushSubscriptions) return pushSubscriptionRows;
+  if (table === webPushDeliveries) return pushDeliveryRows;
+  if (table === webPushEvents) return pushEventRows;
   throw new Error("Unexpected table");
 }
 
@@ -44,24 +52,40 @@ function matches(condition: SQL, row: Record<string, unknown>): boolean {
 }
 
 function fixtureDatabase() {
-  return {
+  const fixture = {
     select: (projection?: Record<string, unknown>) => ({ from: (table: unknown) => ({ where: (condition: SQL) => {
       const run = (limit: number) => {
         const selected = tableRows(table).filter(row => matches(condition, row)).slice(0, limit);
         if (projection) return selected.map(row => Object.fromEntries(Object.entries(projection).map(([key, column]) => [key, row[(column as { name: string }).name]])));
         return structuredClone(selected);
       };
-      return {
-        limit: (limit: number) => Promise.resolve(run(limit)),
+      // Supports `.limit(n).for("update")` and `.limit(n)` chains for the push gate.
+      const query = {
+        for: async () => run(Number.MAX_SAFE_INTEGER),
+        limit: (limit: number) => ({
+          for: async () => run(limit),
+          then: (resolve: (value: unknown) => unknown) => Promise.resolve(run(limit)).then(resolve),
+        }),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(run(Number.MAX_SAFE_INTEGER)).then(resolve),
       };
+      return query;
     } }) }),
     update: (table: unknown) => ({ set: (patch: Record<string, unknown>) => ({ where: async (condition: SQL) => {
       const selected = tableRows(table).filter(row => matches(condition, row));
       selected.forEach(row => Object.assign(row, structuredClone(patch)));
       return [{ affectedRows: selected.length }];
     } }) }),
+    insert: (table: unknown) => ({ values: (value: Record<string, unknown>) => {
+      const write = async () => {
+        const rows = tableRows(table);
+        const duplicate = table === webPushRecipients && rows.some(row => row.canonicalPersonId === value.canonicalPersonId);
+        if (!duplicate) rows.push(structuredClone(value));
+        return [{ insertId: 1, affectedRows: duplicate ? 0 : 1 }];
+      };
+      return { onDuplicateKeyUpdate: write, then: (resolve: (value: unknown) => unknown) => write().then(resolve) };
+    } }),
   };
+  return { ...fixture, transaction: async <T>(work: (tx: typeof fixture) => Promise<T>) => work(fixture) };
 }
 
 const baseUser: User = { id: 7, openId: "workemail_frozen@company.com", canonicalPersonId: 1, name: "Frozen", email: "frozen@company.com", loginMethod: "otp_work_email", role: "user", suspended: true, sessionsValidAfter: new Date("2026-09-01T00:00:00.000Z"), createdAt: now, updatedAt: now, lastSignedIn: now };
@@ -72,6 +96,10 @@ beforeEach(() => {
   userRows = [structuredClone(baseUser)];
   personRows = [structuredClone(basePerson)];
   aliasRows = [{ id: 1, provider: "work_email_otp", subject: "frozen@company.com", openId: baseUser.openId, canonicalPersonId: 1, canonicalUserId: 7, normalizedVerifiedEmail: "frozen@company.com", verifiedAt: now }];
+  pushRecipientRows = [];
+  pushSubscriptionRows = [];
+  pushDeliveryRows = [];
+  pushEventRows = [];
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(fixtureDatabase());
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { companySlugSchema, discoveredCompanySchema, reachWitnessSchema } from "./companies";
+import { reachInviteWeeklyReportSchema, type ReachInviteWeeklyReport } from "./reachInvites";
 
 /** Collection, discovered proof emission and the admin panel release together. */
 export const REACH_TELEMETRY_ENABLED = false;
@@ -134,6 +135,8 @@ export const reachReportSchema = z.strictObject({
   dailySignedInSearchers: z.array(z.strictObject({ dayUtc: reachUtcDaySchema, count: countSchema.nullable() })).max(7),
   outreachState: z.enum(["ok", "unavailable"]),
   topCompaniesWithoutReferrers: z.array(reachOutreachCompanySchema).max(REACH_OUTREACH_LIMIT),
+  /** D-450 (5) additive weekly invitation arrivals; absent from older stored fixtures, always placed by the route. */
+  invitationArrivals: reachInviteWeeklyReportSchema.optional(),
 }).superRefine((value, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
   if (!countsMatch(value)) fail("resolvedSearches", "Evidence categories must sum exactly to resolved searches");
@@ -178,5 +181,10 @@ export const reachReportSchema = z.strictObject({
     previous = company;
   }
   if (!Number.isSafeInteger(outreachTotal) || outreachTotal > value.resolvedSearches) fail("topCompaniesWithoutReferrers", "Outreach groups cannot exceed all recorded resolutions");
+  if (value.invitationArrivals !== undefined && (value.invitationArrivals.weekStart !== value.weekStart ||
+      value.invitationArrivals.weekEndExclusive !== value.weekEndExclusive)) {
+    fail("invitationArrivals", "Invitation arrivals must describe the same reported week");
+  }
 });
 export type ReachReport = z.infer<typeof reachReportSchema>;
+export type ReachReportInvitationArrivals = ReachInviteWeeklyReport;

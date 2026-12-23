@@ -9,7 +9,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 import { STATUS_HELP } from "@/components/requests/statusHelp";
 
 const { go, getToken, auth, flags } = vi.hoisted(() => ({
@@ -38,7 +38,7 @@ vi.mock("@/components/requests/statusHelp", async () => ({
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 const base = { targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", companyName: "Acme", companyInitials: "A", referrerName: null, referrerTitle: null, referrerMessage: null, unreadMessageCount: 0, createdAt: "2026-09-01T09:41:00.000Z", updatedAt: "2026-09-02T14:05:00.000Z", attachmentCount: 1 };
@@ -82,11 +82,24 @@ describe("My asks status help (D-094 item 3)", () => {
     expect(screen.queryByText(STATUS_HELP["waiting:waiting_for_coverage"].body)).toBeNull();
   });
 
+  // BUG-2436: live axe at 390px flagged each disclosure as a serious target-size failure (a ~16px text line).
+  // DESIGN.md §15 asks 44px targets on phones; the desktop box keeps the 24px WCAG 2.5.8 minimum.
+  it("gives every disclosure a 44px phone target and a 24px desktop target", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Design Lead")).toBeTruthy());
+    for (const button of screen.getAllByRole("button", { name: "What this means" })) {
+      const classes = button.className.split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(["inline-flex", "items-center", "min-h-11", "gdesk:min-h-6"]));
+    }
+  });
+
   it("gives a held_for_credit row no disclosure", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Platform Engineer")).toBeTruthy());
     const row = screen.getByText("Platform Engineer").closest("li") as HTMLElement;
-    expect(row.querySelector('button[aria-expanded]')).toBeNull();
+    // The disclosure is the button that controls its panel; the row's dialog triggers (Share this request) carry
+    // aria-haspopup/aria-expanded and are not disclosures (SEEKER-dialog-trigger-state, D-153).
+    expect(row.querySelector('button[aria-controls]')).toBeNull();
     expect(row.textContent).not.toContain("What this means");
   });
 

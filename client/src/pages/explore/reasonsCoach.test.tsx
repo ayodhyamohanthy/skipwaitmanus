@@ -16,6 +16,7 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ getToken: async () => "synthe
 vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
 const reasons: WhyMeReasons = ["I improved the workflow.", "I know the product.", "I work with designers."];
 const response = (questions: ReasonsCoachResponse["questions"], status = 200) => new Response(JSON.stringify({ questions }), { status });
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const fetchMock = vi.fn<typeof fetch>();
 function view(value: WhyMeReasons = reasons, signedIn = true) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
@@ -46,13 +47,48 @@ describe("ReasonsCoach (D-094)", () => {
     expect(reasons).toEqual(before);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
+    const headers = init?.headers as Record<string, string>;
+    const key = headers["Idempotency-Key"];
     expect(url).toBe("/api/ask/reasons-coach");
     expect(init?.method).toBe("POST");
     expect(init?.credentials).toBe("include");
-    expect(init?.headers).toEqual({ "Content-Type": "application/json", Authorization: "Bearer synthetic-token" });
+    expect(headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": key, Authorization: "Bearer synthetic-token" });
+    expect(key).toMatch(UUID_V4);
     expect(JSON.parse(String(init?.body))).toEqual({ reasons: [...reasons], roleTitle: "Designer", companyName: "Acme" });
     fireEvent.click(screen.getByRole("button", { name: "Dismiss coaching" }));
     await waitFor(() => expect(screen.queryByText(REASONS_COACH_LABEL)).toBeNull());
+    // A new deliberate press is a new attempt with a new key.
+    fetchMock.mockResolvedValueOnce(response(["What changed as a result?"]));
+    fireEvent.click(screen.getByRole("button", { name: "Sharpen this" }));
+    expect(await screen.findByText("What changed as a result?")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const nextHeaders = fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    expect(nextHeaders["Idempotency-Key"]).toMatch(UUID_V4);
+    expect(nextHeaders["Idempotency-Key"]).not.toBe(key);
+  });
+  it("keeps one key and one request while a deliberate attempt is pending", async () => {
+    feature.enabled = true;
+    let finish: ((value: Response) => void) | undefined;
+    fetchMock.mockImplementation(() => new Promise<Response>(resolve => { finish = resolve; }));
+    render(view());
+    fireEvent.click(screen.getByRole("button", { name: "Sharpen this" }));
+    const pending = await screen.findByRole("button", { name: "Finding questions…" });
+    expect(pending.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(pending);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toMatch(UUID_V4);
+    finish?.(response(["Which result did you get there?"]));
+    expect(await screen.findByText("Which result did you get there?")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("shows the daily limit message for 429 without retrying", async () => {
+    feature.enabled = true;
+    fetchMock.mockResolvedValue(response([], 429));
+    render(view());
+    fireEvent.click(screen.getByRole("button", { name: "Sharpen this" }));
+    expect(await screen.findByText("You've used today's coaching. Your reasons are fine to send as they are.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it.each(["empty", "network", "http", "malformed"] as const)("keeps today's help when the result is %s", async kind => {
     feature.enabled = true;
@@ -64,6 +100,8 @@ describe("ReasonsCoach (D-094)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sharpen this" }));
     expect(await screen.findByText(REASONS_COACH_HELP)).toBeTruthy();
     expect(screen.queryByText(REASONS_COACH_LABEL)).toBeNull();
+    // No automatic retry: a failed attempt makes one request.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it("does not publish a response for reasons that have changed", async () => {
     feature.enabled = true;

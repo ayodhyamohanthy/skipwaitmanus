@@ -53,14 +53,14 @@ describe("Goal /invite signed-out", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("routes invite-mode sign-in through the work-email OTP href only", async () => {
+  it("routes invite-mode sign-in through the employer-policy door only", async () => {
     authState.isSignedIn = false;
     search.value = "mode=invite";
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Invite />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe(`/sign-in?intent=referrer&returnTo=${encodeURIComponent("/invite?mode=invite")}`);
+    expect(link.getAttribute("href")).toBe(`/refer?returnTo=${encodeURIComponent("/invite?mode=invite")}`);
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -178,15 +178,26 @@ describe("Goal /invite invite panel", () => {
     expect(await screen.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
   });
 
-  it("gives a working plain invitation link when the personal code is locked (D-155), never an outage error", async () => {
+  it("gives every signed-in account an attributed verify link, never the generic /verify", async () => {
     search.value = "mode=invite";
-    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: null, locked: true })));
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" }, locked: false })));
     renderWithQuery(<Invite />);
     const panel = within(await screen.findByRole("region", { name: "Personal invite link" }));
-    const shown = await panel.findByText(/\/verify$/);
-    expect(shown.textContent).not.toMatch(/invite=/);
-    expect(panel.queryByRole("alert")).toBeNull();
-    expect(screen.queryByText(/temporarily unavailable/)).toBeNull();
-    expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toContain(encodeURIComponent(`${window.location.origin}/verify`));
+    const shown = await panel.findByText(/\/verify\?invite=r11-abcdef01/);
+    expect(shown.textContent).toMatch(/\/verify\?invite=r11-abcdef01$/);
+    expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toContain(encodeURIComponent(`${window.location.origin}/verify?invite=r11-abcdef01`));
+  });
+
+  it("shows a retryable error instead of the generic /verify when a legacy locked payload arrives", async () => {
+    search.value = "mode=invite";
+    let available = false;
+    vi.stubGlobal("fetch", vi.fn(async () => available ? ok({ invite: { inviteCode: "r11-abcdef01" } }) : ok({ invite: null, locked: true })));
+    renderWithQuery(<Invite />);
+    const panel = within(await screen.findByRole("region", { name: "Personal invite link" }));
+    expect(await panel.findByRole("alert")).toBeTruthy();
+    expect(panel.queryByText(/skipwait\.me\/verify$/)).toBeNull();
+    available = true;
+    fireEvent.click(panel.getByRole("button", { name: "Try again" }));
+    expect(await panel.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
   });
 });

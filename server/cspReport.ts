@@ -46,7 +46,7 @@ export const CSP_PAGE_ROUTE_TEMPLATES: readonly string[] = [
   "/admin/partners", "/post-opportunity", "/admin/activity", "/admin/approvals",
   "/admin/approvals/:kind/:id", "/admin/payments", "/admin/catalog-sync", "/admin/privacy-requests",
   "/admin/flow-health", "/admin/token-recovery", "/admin/users", "/admin/schema", "/admin/smoke",
-  "/admin/money-check", "/admin/skippie",
+  "/admin/money-check", "/admin/skippie", "/admin/open-referrals",
 ];
 
 const TEMPLATE_SEGMENTS = CSP_PAGE_ROUTE_TEMPLATES.map(template => ({

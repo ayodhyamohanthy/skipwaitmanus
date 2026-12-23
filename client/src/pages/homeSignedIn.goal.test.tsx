@@ -8,7 +8,7 @@
 // cases here now pin the goal landing, and the Kit-only suites are removed with
 // their assertions accounted for in the retirement pull request.
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 import { GOAL_LANDING_H1 } from "@shared/landingContent";
@@ -21,14 +21,12 @@ type AccessState =
   | { status: "code_required"; access: unknown }
   | { status: "verified"; access: unknown };
 
-const { flag, auth, access, navigate } = vi.hoisted(() => ({
-  flag: { ids: new Set<string>(), asked: [] as string[] },
+const { auth, access, navigate } = vi.hoisted(() => ({
   auth: { isLoaded: true as boolean | undefined, isSignedIn: false },
   access: { value: { status: "signed-out" } as unknown },
   navigate: vi.fn(),
 }));
 
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => { flag.asked.push(id); return flag.ids.has(id); } }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => auth,
   useUser: () => ({ user: null }),
@@ -44,8 +42,6 @@ const verdict = (value: AccessState) => { access.value = value; };
 const retry = vi.fn();
 
 beforeEach(() => {
-  flag.ids = new Set<string>();
-  flag.asked = [];
   auth.isLoaded = true;
   auth.isSignedIn = false;
   access.value = { status: "signed-out" };
@@ -65,64 +61,58 @@ describe("signed-in home (D-048-p3-home-signed-in)", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("shows the fetch-free frame while auth loads, never the landing", () => {
-    flag.ids.add("home-signed-in");
+  it("shows the fetch-free frame while auth loads, never the landing", async () => {
     auth.isLoaded = false;
     render(<Home />);
-    expect(screen.getByRole("status").textContent).toContain("Opening skipwait.me");
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect((await screen.findByRole("status")).textContent).toContain("Opening skipwait.me");
     expect(screen.queryByRole("navigation", { name: "Website navigation" })).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it("keeps the frame while the server verdict is being checked", () => {
-    flag.ids.add("home-signed-in");
+  it("keeps the frame while the server verdict is being checked", async () => {
     auth.isSignedIn = true;
     verdict({ status: "checking" });
     render(<Home />);
-    expect(screen.getByRole("status").textContent).toContain("Checking your referral access");
+    expect((await screen.findByRole("status")).textContent).toContain("Checking your referral access");
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("sends a verified referrer to /referrer-home by the server verdict (D-055)", () => {
-    flag.ids.add("home-signed-in");
+  it("sends a verified referrer to /referrer-home by the server verdict (D-055)", async () => {
     auth.isSignedIn = true;
     verdict({ status: "verified", access: { verified: true } });
     render(<Home />);
-    expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true }));
   });
 
-  it("still routes a verified referrer whose session needs the work-email step-up to /referrer-home", () => {
-    flag.ids.add("home-signed-in");
+  it("still routes a verified referrer whose session needs the work-email step-up to /referrer-home", async () => {
     auth.isSignedIn = true;
     verdict({ status: "code_required", access: { verified: true, codeRequired: true } });
     render(<Home />);
-    expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true }));
   });
 
-  it("sends a seeker with no verified work email to /explore", () => {
-    flag.ids.add("home-signed-in");
+  it("sends a seeker with no verified work email to /explore", async () => {
     auth.isSignedIn = true;
     verdict({ status: "unverified", access: { verified: false } });
     render(<Home />);
-    expect(navigate).toHaveBeenCalledWith("/explore", { replace: true });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/explore", { replace: true }));
   });
 
-  it("never guesses a destination when the verdict check fails: it says so and retries", () => {
-    flag.ids.add("home-signed-in");
+  it("never guesses a destination when the verdict check fails: it says so and retries", async () => {
     auth.isSignedIn = true;
     verdict({ status: "error", error: new Error("We could not check access"), retrying: false, retry });
     render(<Home />);
     expect(navigate).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toContain("We couldn't check your referral access");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("We couldn't check your referral access");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
   // Ported from "leaves the signed-out visitor page alone even with the signed-in flag on":
   // the switch is gone, so a stale flag cannot change what a signed-out visitor sees.
   it("keeps a signed-out visitor on the goal landing even with the old signed-in flag set", () => {
-    flag.ids.add("home-signed-in");
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(GOAL_LANDING_H1);
     expect(navigate).not.toHaveBeenCalled();

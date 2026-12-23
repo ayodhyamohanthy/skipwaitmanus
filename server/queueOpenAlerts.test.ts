@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 const projectFile = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), "utf8");
 
 describe("Queue Open Alerts allocation contract", () => {
-  it("uses one transaction to allocate only the oldest held exact-company request and records a unique active allocation", () => {
+  it("uses one transaction to allocate only the oldest held request at the referrer's listed company domain family and records a unique active allocation", () => {
     const source = projectFile("server/db.ts");
     expect(source).toContain("export async function openCompanyReferralAvailability");
     expect(source).toContain("return db.transaction(async tx =>");
-    expect(source).toContain("eq(jobs.company, input.companyDomain)");
+    // AUDIT-domain-family-routing: held requests at every listed domain of the referrer's company, never a mere subdomain.
+    expect(source).toContain("const { domains } = await resolveListedCompanyDomainFamily(tx, input.companyDomain);");
+    expect(source).toContain("inArray(jobs.company, input.domains), eq(referralRequests.status, \"pending\"), eq(referralRequests.waitingForCoverage, true), isNull(referralRequests.referrerId)");
     expect(source).toContain("eq(referralRequests.waitingForCoverage, true)");
     expect(source).toContain("orderBy(asc(referralRequests.coverageQueuedAt), asc(referralRequests.id))");
     expect(source).toContain("isNull(referralRequests.referrerId)");

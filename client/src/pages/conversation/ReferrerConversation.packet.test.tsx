@@ -15,6 +15,11 @@ vi.mock("@/components/goal", async () => ({
 }));
 const careers = vi.fn();
 vi.mock("@/pages/explore/CareersPageLink", () => ({ CareersPageLink: () => { careers(); return null; } }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: false, userId: null, getToken: async () => null, openSignIn: vi.fn() }),
+  useUser: () => ({ user: null }),
+  SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 
@@ -41,6 +46,16 @@ describe("referral packet in the accepted conversation", () => {
     expect(within(nextStep).getByRole("button", { name: "Mark as referred" })).toBeTruthy();
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(careers).toHaveBeenCalled();
+  });
+
+  it("carries the portal kit inside the packet, pointing the missing email to this thread's messages (D-556)", () => {
+    const { rerender } = render(<ReferrerConversation {...props} />);
+    const nextStep = screen.getByRole("region", { name: "Your next step" });
+    expect(within(nextStep).getByRole("button", { name: "Copy all details" })).toBeTruthy();
+    expect(within(nextStep).getByText(/ask them for it in the messages below/)).toBeTruthy();
+    rerender(<ReferrerConversation {...props} canMessage={false} />);
+    expect(screen.queryByText(/messages below/)).toBeNull();
+    expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 
   it("is absent with the production switch off", () => {

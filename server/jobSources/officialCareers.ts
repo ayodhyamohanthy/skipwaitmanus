@@ -4,6 +4,19 @@ import { careerBoardFound, careerTargetOf, probeCareerBoard, type CareerTarget }
 import { pageLinks, parseCareerPage } from "./careerPage";
 import { permittedCareerRead } from "./careerRead";
 
+/** The company's own site answered that it will not serve this page to us: 401, 403 and 451 refuse, 404 and 410 have nothing. */
+const REFUSED_OR_MISSING = new Set([401, 403, 404, 410, 451]);
+/**
+ * D-500: a guessed official page that answered, for good, that there is nothing here for us to read: robots.txt
+ * disallows it, the host does not resolve or redirects, or the site refuses our crawler (a 403 on robots.txt, as
+ * www.swiggy.com answers). A retry cannot change any of these, so the page is skipped and the lookup settles on
+ * the boards that did answer. Only a read a retry could fix (a timeout, a 5xx, a broken page) leaves it "degraded".
+ */
+export function nothingToReadHere(page: { reason: string; status?: number }): boolean {
+  if (page.reason === "refused_host" || page.reason === "unsafe_destination" || page.reason === "redirect_refused") return true;
+  return page.reason === "http_error" && page.status !== undefined && REFUSED_OR_MISSING.has(page.status);
+}
+
 export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompanyRef, onProbe: (probe: BoardProbe) => void = () => undefined): Promise<BoardProbe[]> {
   const results: BoardProbe[] = [];
   const emit = (probe: BoardProbe) => { results.push(probe); onProbe(probe); };
@@ -20,23 +33,30 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
     try {
       const page = await permittedCareerRead(io, url, "text");
       if (!page.ok) {
-        if (page.reason !== "refused_host" && !(page.reason === "http_error" && page.status === 404) && page.reason !== "unsafe_destination" && page.reason !== "redirect_refused") {
+        // The official address sends visitors to another site. That page is never read, but when the address is a
+        // careers board, the company itself has named its board.
+        const elsewhere = page.reason === "redirect_refused" && "location" in page ? page.location : undefined;
+        const target = elsewhere ? careerTargetOf(elsewhere) : null;
+        if (target) targets.set(target.boardUrl, { ...target, officialLink: true });
+        if (!nothingToReadHere(page)) {
           incomplete = true;
           emit({ status: "failed", reason: page.reason });
         }
         return;
       }
       if (!("text" in page)) return;
-      const board = parseCareerPage(page.text, url, Date.now(), company);
-      const origin = new URL(url).origin;
+      // After a same-site redirect (/careers -> /careers/), links are relative to the page that answered.
+      const base = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;
+      const board = parseCareerPage(page.text, base, Date.now(), company);
+      const origin = new URL(base).origin;
       const token = company.domain.split(".")[0] ?? "";
       if (/https:\/\/[^/"'\s]+\.recruiteecdn\.com\//i.test(page.text)) targets.set(origin, { provider: "recruitee", token, boardUrl: origin, officialLink: true });
       if (/https:\/\/[^/"'\s]+\.teamtailor-cdn\.com\//i.test(page.text)) targets.set(origin, { provider: "teamtailor", token, boardUrl: origin, officialLink: true });
       if (board.jobs.length) {
-        structuredUrl ??= url;
+        structuredUrl ??= base;
         for (const job of board.jobs) structured.set(job.applyUrl, job);
       }
-      for (const link of pageLinks(page.text, url)) {
+      for (const link of pageLinks(page.text, base)) {
         const target = careerTargetOf(link);
         if (target) { targets.set(target.boardUrl, { ...target, officialLink: true }); continue; }
         const parsed = new URL(link);

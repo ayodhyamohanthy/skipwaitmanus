@@ -7,7 +7,7 @@
 // as the kit page reads it.
 import { z } from "zod";
 import { flowBaselineSchema } from "@shared/flowBaseline";
-import { ADMIN_ACCESS_MESSAGE, AdminAccessError } from "@/components/admin/adminApi";
+import { ADMIN_ACCESS_MESSAGE, AdminAccessError, bandedRevenueSchema, type BandedRevenue } from "@/components/admin/adminApi";
 import { readApiJson } from "@/lib/apiResponse";
 
 export type TokenSource = () => Promise<string | null | undefined>;
@@ -112,24 +112,69 @@ export async function loadPersonRequests(getToken: TokenSource, person: string):
 
 // ---------- /admin/flow-health ----------
 
+/** D-490 A3: how far people get through the sign-in code step, counted from existing auth events. */
+export const signInCodeFunnelSchema = z.object({
+  windowDays: z.number().int().positive(),
+  sent: z.number().int().nonnegative(),
+  resent: z.number().int().nonnegative(),
+  verified: z.number().int().nonnegative(),
+  peopleSent: z.number().int().nonnegative(),
+  peopleFinished: z.number().int().nonnegative(),
+  completionPct: z.number().int().min(0).max(100).nullable(),
+});
+export type SignInCodeFunnel = z.infer<typeof signInCodeFunnelSchema>;
+
+/** D-054: aggregate server-side activation funnel; ask drafted is honestly not measured. */
+export const activationFunnelStepSchema = z.object({
+  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
+  label: z.string(),
+  measured: z.boolean(),
+  count: z.number().int().nonnegative().nullable(),
+  conversionPct: z.number().int().nonnegative().nullable(),
+});
+export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
+/** D-937: valid job-link preview counts by closed source and device labels; optional for older API answers. */
+export const activationFunnelVisitCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: z.enum(["direct", "internal", "search", "social", "referral", "unknown"]), count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: z.enum(["desktop", "mobile", "tablet", "unknown"]), count: z.number().int().nonnegative() })),
+});
+export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
+export const activationFunnelSchema = z.object({
+  windowDays: z.number().int().positive(),
+  generatedAt: z.string(),
+  steps: z.array(activationFunnelStepSchema),
+  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
+});
+export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
+
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
-  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number() }),
+  /** D-820: counts over the full uncovered-gap list before the top-12 slice; optional so older API answers still parse. */
+  coverageGapsSummary: z.object({ totalCompanies: z.number().int().nonnegative(), shownCompanies: z.number().int().nonnegative() }).optional(),
+  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional() }),
+  /** Optional so an older API answer still parses; absent means the funnel was not measured. */
+  signInCodes: signInCodeFunnelSchema.nullable().optional(),
+  /** Optional so an older API answer still parses; absent or null means the funnel was not measured. */
+  activationFunnel: activationFunnelSchema.nullable().optional(),
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
+export const EMPTY_BANDED_REVENUE: BandedRevenue = { totalsByCurrency: [], byKind: [], byPlan: [] };
 export const revenueSummarySchema = z.object({
   byProvider: z.array(z.object({ provider: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   totalsByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   refundedTotalByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  /** ADMIN-revenue-banded (D-604): optional in an older API answer; absent reads as no banded revenue. */
+  banded: bandedRevenueSchema.default(EMPTY_BANDED_REVENUE),
   recordedAt: z.string().default(""),
 });
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;
 
 /** What the kit page renders when a payload arrives without the field. */
-export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 } };
-export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: "" };
+export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null, activationFunnel: null };
+export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED_REVENUE, recordedAt: "" };
 
 export type FlowHealthReport = { health: FlowHealth; baseline: z.infer<typeof flowBaselineSchema> | null; revenue: RevenueSummary };
 

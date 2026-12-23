@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-privacy-requests",
+  "title": "An agent acting for a signed-in person cannot read the person's privacy requests: GET /api/privacy/requests is session-only and the agent API has no privacy-requests route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-privacy-requests.md",
+  "tier": 2,
+  "lane": "agent-act-privacy-requests",
+  "branch": "agent/queue/agent-act-privacy-requests",
+  "status": "todo",
+  "syncedTo": "D-1077",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentPrivacyRequests.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-privacy-requests.md",
+    "docs/plans/tasks/1368-AGENT-ACT-privacy-requests.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (agent readiness, D-443; D-774, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main ed1751935): the released Settings Delete account panel (client/src/pages/goal/settings/accountPanels.tsx:44-96) reads the person's own privacy requests through GET /api/privacy/requests (client/src/components/settings/settingsApi.ts:120-122, schema :46-52) and renders up to three rows Deletion request - <status> - <resolution> (:93-95). The person route (server/privateReferralRoutes.ts:898-900) is session-only: resolveIdentity answers 401 Sign in to view privacy requests, then calls deps.listMyPrivacyRequests?.(identity.account.id) ?? [] and answers 200 no-store { requests }; a read failure answers 500 We could not load your privacy requests. The store (server/db.ts:1743-1746, listMyPrivacyRequests(userId)) selects id, kind, status, resolution, createdAt, updatedAt from privacyRequests (drizzle/schema.ts:2407-2420: kind enum erasure, status enum requested/in_review/completed/declined, resolution varchar(500)) for that user, newest first. D-774 keeps account deletion person-only (Account deletion is destructive and stays person-only, like safety reports); this row is the read-only list beside it. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/privacy/requests 401 Sign in to view privacy requests; GET /api/agent/v1/privacy-requests 404 Not found; GET /api/agent/v1/privacy/requests 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no privacy-requests route; shared/seekerAgents.ts has no privacy-request schema or error (AGENT_ERROR at :704); server/seekerAgentDeps.ts has no privacy-requests dep; client/public/llms.txt never mentions privacy requests (0 matches); no open row or PR covers it and no decision keeps the privacy-requests list person-only. Fix per packet docs/plans/AGENT-ACT-privacy-requests.md: add GET /api/agent/v1/privacy-requests behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, any live grant, calling deps.privacyRequests.list(grant.userId) wired to db.listMyPrivacyRequests, answering 200 no-store agentPrivacyRequestsResponseSchema.parse({ requests }) with id, kind, status, resolution, createdAt, updatedAt, 503 AGENT_ERROR.privacyRequestsUnavailable on missing dep or store failure, audit event without a request id, status or resolution; add agentPrivacyRequestSchema, agentPrivacyRequestsResponseSchema and AGENT_ERROR.privacyRequestsUnavailable in shared/seekerAgents.ts; wire privacyRequests in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPrivacyRequests.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; account deletion stays person-only (D-774), MCP tools, the store and the Settings panel unchanged. Packet docs/plans/AGENT-ACT-privacy-requests.md."
+}

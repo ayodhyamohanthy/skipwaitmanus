@@ -17,7 +17,7 @@ const scratch = mkdtempSync("/private/tmp/refer-packet-proof-");
 const packetPath = resolve(root, "shared/referralPacket.ts");
 const careersPath = resolve(root, "shared/careersSite.ts");
 const packetSource = readFileSync(packetPath, "utf8");
-assert.match(packetSource, /export const REFERRAL_PACKET_ENABLED = false;/);
+assert.match(packetSource, /export const REFERRAL_PACKET_ENABLED = true;/);
 const name = "Alexandria Ananya Fernández-Washington";
 const jobUrl = "https://careers.native-fixture.example/jobs/platform-engineer-infrastructure-reliability-and-developer-experience";
 const note = "Built reliable infrastructure for distributed services.\nLed an on-call rotation and incident recovery.\nThird original reason remains in the request.";
@@ -29,7 +29,7 @@ const request = {
 };
 const report = {
   sourceCommit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
-  fixtureOnly: true, productionEnabled: false, physicalClipboardProof: false,
+  fixtureOnly: true, productionEnabled: true, physicalClipboardProof: false,
   sourceHash: createHash("sha256").update(packetSource).digest("hex"), browser: "", captures: [], cases: [],
 };
 mkdirSync(output, { recursive: true });
@@ -39,7 +39,7 @@ const vite = await createServer({
   define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": '""', "import.meta.env.VITE_SENTRY_DSN": '""', "import.meta.env.VITE_CLARITY_PROJECT_ID": '""' },
   plugins: [{ name: "referral-packet-proof-only", enforce: "pre", transform(source, id) {
     const path = id.split("?")[0];
-    if (path === packetPath) return { code: source.replace("export const REFERRAL_PACKET_ENABLED = false;", 'export const REFERRAL_PACKET_ENABLED = new URLSearchParams(location.search).get("packet-proof") === "on";'), map: null };
+    if (path === packetPath) return { code: source.replace("export const REFERRAL_PACKET_ENABLED = true;", 'export const REFERRAL_PACKET_ENABLED = new URLSearchParams(location.search).get("packet-proof") !== "off";'), map: null };
     if (path === careersPath) return { code: source.replace("export const CAREERS_SITE_ENABLED = false;", "export const CAREERS_SITE_ENABLED = true;"), map: null };
   } }],
   server: { host: "127.0.0.1", port: 0, strictPort: true, open: false, hmr: false,
@@ -95,6 +95,8 @@ try {
         } });
       }
       if (url.pathname === "/api/company-referrals/601/conversation") return json({ messages: [], referenceId: null });
+      // OUTCOME-tracking (D-426) is on since 2026-12-17: the accepted conversation reads the private outcome state.
+      if (url.pathname === "/api/company-referrals/601/outcomes") return json({ own: null, partner: null, revision: 0, canReport: true });
       if (url.pathname === "/api/careers-site") return json({ company: { name: "Native Fixture", domain: "native-fixture.example" },
         careersUrl: "https://careers.native-fixture.example/", checkedAt: "2026-12-05T12:00:00.000Z" });
       if (url.pathname === "/api/notifications/unread-count") return json({ count: 0 });
@@ -157,8 +159,10 @@ try {
         await visit(true);
         if (kind === "missing") {
           await packet.waitFor();
-          assert.equal(await packet.getByRole("button").count(), 0);
+          // No shared field means no field copy button; the résumé link and its endorsement draft remain.
+          assert.equal(await packet.getByRole("button", { name: /^Copy (full name|job link|seeker)/ }).count(), 0);
           assert.equal(await packet.getByRole("link", { name: /Download résumé/ }).count(), 1);
+          assert.equal(await packet.getByRole("button", { name: "Copy endorsement note", exact: true }).count(), 1);
         } else assert.equal(await packet.count(), 0, kind);
         await capture(page, `${kind}-390`);
         report.cases.push({ name: kind, packetVisible: kind === "missing" });

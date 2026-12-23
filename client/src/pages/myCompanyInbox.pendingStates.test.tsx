@@ -35,6 +35,11 @@ const inboxItem = { id: 7, targetRoleUrl: "https://careers.acme.com/jobs/design"
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "unavailable" }) };
+    // VOUCH-evidence (D-572) shared evidence read: this fixture has no evidence.
+    const evidenceId = url.match(/\/api\/company-referrals\/(\d+)\/evidence$/)?.[1];
+    if (evidenceId) return { ok: true, json: async () => ({ requestId: Number(evidenceId), pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } }) };
     const body = handler(url, init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
     return { ok: true, json: async () => body ?? {} };
@@ -45,9 +50,10 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-/** FIRSTVISIT-accept-confirm: accepting is two steps. Tick the open step's official-process line, press its Accept. */
+/** FIRSTVISIT-accept-confirm: accepting is two steps. Answer how they know the person (REFER-honest-vouch), tick the open step's official-process line, press its Accept. */
 function confirmOpenAcceptStep() {
   const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("radio", { name: "I know their work" }));
   fireEvent.click(within(step).getByRole("checkbox"));
   fireEvent.click(within(step).getByRole("button", { name: "Accept" }));
 }
@@ -80,11 +86,56 @@ describe("My Company Inbox pending states", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/7/one-click-review", expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit", passReason: "not_my_team" }) })));
   });
 
+  // REFER-queue-pass-button-dialog-state: the Pass privately button says it opens a dialog and whether it is open,
+  // matching the conversation page's button (ReferrerConversation) and the queue's own Accept & connect button.
+  it("announces the pass sheet as a dialog on the Pass privately button, open and closed", async () => {
+    stubFetch((url) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    const passButton = await screen.findByRole("button", { name: /Pass privately/ });
+    await waitFor(() => expect(passButton.getAttribute("aria-disabled")).not.toBe("true"));
+    expect(passButton.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(passButton.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(passButton);
+    await screen.findByTestId("goal-sheet");
+    expect(passButton.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("goal-sheet")).toBeNull();
+    expect(passButton.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("announces the pass sheet's one-tap reasons as a labelled group of buttons, not a radiogroup (D-1023)", async () => {
+    stubFetch((url) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
+    const sheet = await screen.findByTestId("goal-sheet");
+    // WAI-ARIA 1.2: a radiogroup must own role="radio" children; these are one-tap buttons with no checked state.
+    expect(within(sheet).queryByRole("radiogroup")).toBeNull();
+    const group = within(sheet).getByRole("group", { name: "Pass reason" });
+    const buttons = within(group).getAllByRole("button");
+    expect(buttons).toHaveLength(7);
+    expect(buttons.every(button => button.getAttribute("role") === null)).toBe(true);
+  });
+
   it("keeps the queue intact and offers Try again when the inbox fails to load", async () => {
     let attempts = 0;
     const fetchMock = stubFetch((url) => {
       if (url.includes("/inbox?scope=new")) { attempts += 1; return attempts === 1 ? { __status: 503, error: "Private company inbox is temporarily unavailable" } : { requests: [] }; }
       if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/api/referrer/home")) return { home: { routing: { state: "at_capacity" } } };
       return {};
     });
     render(<Queue />);
@@ -114,8 +165,29 @@ describe("My Company Inbox pending states", () => {
     confirmOpenAcceptStep();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Accept failed");
-    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to your credits.");
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to you.");
+    expect(alert.textContent).not.toMatch(/\bcredit/i);
     // The list stays in view; the referrer picks the next ask.
+    expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
+  });
+
+  it("surfaces the pass-race copy with no money term when a decline is refused", async () => {
+    stubFetch((url, init) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/one-click-review") && init?.method === "POST") return { __status: 409, error: "This referral request is no longer available" };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Not my team or function/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Pass failed");
+    expect(alert.textContent).not.toContain("Accept failed");
+    expect(alert.textContent).not.toMatch(/charged/i);
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing changed for you.");
     expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
   });
 
@@ -147,8 +219,9 @@ describe("My Company Inbox pending states", () => {
 });
 
 describe("queue empty state follows routing state", () => {
-  const stubRouting = (state: string) => stubFetch((url) => {
+  const stubRouting = (state: string, notifyNewAsk?: boolean) => stubFetch((url) => {
     if (url.includes("/api/referrer/home")) return { home: { routing: { state } } };
+    if (url.includes("/api/referrer-preferences")) return { preferences: typeof notifyNewAsk === "boolean" ? { notifyNewAsk } : {} };
     if (url.includes("/inbox")) return { requests: [] };
     return {};
   });
@@ -161,14 +234,30 @@ describe("queue empty state follows routing state", () => {
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
 
-  it("active referrers with capacity left see the quiet state and no open-capacity button", async () => {
+  it("active referrers with the review email on see the email promise and no open-capacity button", async () => {
+    stubRouting("active", true);
+    render(<Queue />);
+    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. We'll email you when a private request for your company arrives.")).toBeTruthy();
+    expect(screen.queryByText(/New requests show up here/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+  });
+
+  it("active referrers who turned the review email off see the plain quiet line and no email promise", async () => {
+    stubRouting("active", false);
+    render(<Queue />);
+    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
+    expect(screen.queryByText(/email you/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+  });
+
+  it("keeps the plain quiet line when the email preference is unknown", async () => {
     stubRouting("active");
     render(<Queue />);
     expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText(/New requests show up here/)).toBeTruthy();
-    // No email promise until the Resend key is live in prod (designer copy-truth rule).
+    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
     expect(screen.queryByText(/email you/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
 
   it("at-capacity referrers keep the open-capacity nudge", async () => {
@@ -176,6 +265,59 @@ describe("queue empty state follows routing state", () => {
     render(<Queue />);
     expect(await screen.findByText("Ready to help?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open referral capacity" })).toBeTruthy();
+  });
+
+  const expectUnknownRouting = async (homeResponse: unknown) => {
+    stubFetch((url) => {
+      if (url.includes("/api/referrer/home")) return homeResponse;
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    expect(await screen.findByText("We couldn't check your referral capacity")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("Ready to help?")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+  };
+
+  it("shows an honest retry and never the open-capacity nudge when the routing read fails", async () => {
+    await expectUnknownRouting({ __status: 503, error: "Referrer home is temporarily unavailable" });
+  });
+
+  it("treats an empty routing answer as unknown and never offers capacity", async () => {
+    await expectUnknownRouting({});
+  });
+
+  it("treats a malformed routing answer as unknown and never offers capacity", async () => {
+    await expectUnknownRouting({ home: { routing: { state: "unexpected" } } });
+  });
+
+  const retryCases: Array<[state: "paused" | "active" | "at_capacity", expectedText: string, expectedAction: string | null]> = [
+    ["paused", "New requests are paused", "Open settings"],
+    ["active", "No requests right now.", null],
+    ["at_capacity", "Ready to help?", "Open referral capacity"],
+  ];
+  it.each(retryCases)("retry re-reads only the routing read and then shows the %s state", async (state, expectedText, expectedAction) => {
+    let homeCalls = 0;
+    const fetchMock = stubFetch((url) => {
+      if (url.includes("/api/referrer/home")) {
+        homeCalls += 1;
+        return homeCalls === 1 ? { __status: 503, error: "Referrer home is temporarily unavailable" } : { home: { routing: { state } } };
+      }
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    expect(await screen.findByText("We couldn't check your referral capacity")).toBeTruthy();
+    const inboxCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes("/inbox")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(expectedText)).toBeTruthy();
+    if (expectedAction) expect(screen.getByRole("button", { name: expectedAction })).toBeTruthy();
+    else expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+    expect(homeCalls).toBe(2);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/inbox")).length).toBe(inboxCalls);
   });
 
   // D-038-A: the referrer's own claim carries a 48-hour decision deadline; an ask nobody claimed does not.
@@ -217,7 +359,7 @@ describe("queue empty state follows routing state", () => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
         if (url.includes("/inbox")) return { requests: [] };
-        if (url.includes("/one-click-review")) return { status: "approved" };
+        if (url.includes("/one-click-review")) return { status: "approved", vouchBasis: "known_work", replayed: false };
         return {};
       });
       render(<Queue />);
@@ -233,7 +375,7 @@ describe("queue empty state follows routing state", () => {
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }),
+          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }),
         })
       ));
     });
@@ -243,7 +385,7 @@ describe("queue empty state follows routing state", () => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
         if (url.includes("/inbox")) return { requests: [] };
-        if (url.includes("/one-click-review")) return { status: "approved" };
+        if (url.includes("/one-click-review")) return { status: "approved", vouchBasis: "known_work", replayed: false };
         return {};
       });
       render(<Queue />);
@@ -261,7 +403,7 @@ describe("queue empty state follows routing state", () => {
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }),
+          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }),
         })
       ));
     });
@@ -271,7 +413,7 @@ describe("queue empty state follows routing state", () => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
         if (url.includes("/inbox")) return { requests: [] };
-        if (url.includes("/one-click-review")) return { status: "approved" };
+        if (url.includes("/one-click-review")) return { status: "approved", vouchBasis: "known_work", replayed: false };
         return {};
       });
       render(<Queue />);
@@ -293,7 +435,7 @@ describe("queue empty state follows routing state", () => {
       confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
-        expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }) })
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }) })
       ));
     });
 
@@ -318,5 +460,33 @@ describe("queue empty state follows routing state", () => {
       const body = JSON.parse(String(postCall?.[1]?.body));
       expect(body.ethicsConfirmed).toBeUndefined();
     });
+  });
+});
+
+describe("REFER-queue-phone-decision: the decision block comes before the evidence in the detail pane", () => {
+  it("renders Your next step, the locked panel, Pass privately and Accept & connect before the evidence", async () => {
+    stubFetch((url) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    const detail = await screen.findByTestId("goal-detail-pane");
+    const decisionHeading = await within(detail).findByRole("heading", { name: "Your next step" });
+    const decision = decisionHeading.closest("section");
+    expect(decision).toBeTruthy();
+    // The unchanged decision block: locked panel, accept note, both actions.
+    expect(within(decision!).getByText("Identity and resume are shared after you accept")).toBeTruthy();
+    expect(within(decision!).getByRole("button", { name: /Pass privately/ })).toBeTruthy();
+    expect(within(decision!).getByRole("button", { name: /Accept & connect/ })).toBeTruthy();
+    // One decision block, and it comes after the title/meta but before the evidence.
+    expect(within(detail).getAllByRole("heading", { name: "Your next step" })).toHaveLength(1);
+    const title = within(detail).getByRole("heading", { level: 2, name: "Private referral request" });
+    expect(title.compareDocumentPosition(decision!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const evidence = await within(detail).findByRole("heading", { name: "Why me" });
+    expect(decision!.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(detail).getByText(/Job posting/)).toBeTruthy();
   });
 });

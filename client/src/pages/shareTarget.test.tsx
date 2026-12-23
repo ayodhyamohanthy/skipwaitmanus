@@ -22,6 +22,7 @@ afterEach(() => { cleanup(); setDeviceNativeForTests(null); window.sessionStorag
 
 describe("/share-target", () => {
   it("switch off: the not-found page, and nothing is saved", async () => {
+    setDeviceNativeForTests(false);
     renderAt("?url=https%3A%2F%2Fjobs.lever.co%2Fnotion%2F123");
     expect(await screen.findByRole("heading", { name: "This page isn't here." })).toBeTruthy();
     expect(window.sessionStorage.getItem(ASK_PREFILL_KEY)).toBeNull();

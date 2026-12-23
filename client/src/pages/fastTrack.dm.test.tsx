@@ -27,8 +27,8 @@ describe("Fast-track link landing", () => {
 
   it("announces a dead link and recovers through Try again", async () => {
     let attempts = 0;
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      attempts += 1;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (!String(url).startsWith("/api/giving-card/")) attempts += 1;
       return attempts === 1 ? { ok: false, status: 410, json: async () => ({ error: "This private referral link is unavailable" }) } : { ok: true, json: async () => ({ link: { companyDomain: "acme.com", isActive: true, referrerUserId: 22 } }) };
     }));
     render(<FastTrackLink />);

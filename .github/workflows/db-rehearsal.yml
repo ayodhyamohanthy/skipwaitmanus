@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'inventory (read-only on both) | rehearse (writes only skipwait_rehearsal on the NEW server) | verify (read-only on both)'
+        description: 'inventory / verify / session-revocations-check (read-only) | rehearse (writes only skipwait_rehearsal on NEW)'
         required: true
         default: 'inventory'
         type: choice
-        options: [inventory, rehearse, verify, inflight, cutover-copy, inspect-late, delta-sync, oldstats, sandbox-ledger-check]
+        options: [inventory, rehearse, verify, inflight, cutover-copy, inspect-late, delta-sync, oldstats, sandbox-ledger-check, session-revocations-check]
       delta_tables:
         description: 'delta-sync only: space separated table names'
         required: false

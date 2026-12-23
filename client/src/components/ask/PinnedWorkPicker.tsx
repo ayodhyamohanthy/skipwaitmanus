@@ -33,11 +33,11 @@ export function PinnedWorkPicker({ work }: { work: PinnedWorkState }) {
       <legend className="text-g-label text-g-ink">{ASK_WORK_SECTION_TITLE}</legend>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-pretty text-g-meta text-g-ink-3">
-          Work from your own showcase. A referrer sees it with this ask before deciding — never your name.
+          Work from your own showcase. A referrer sees it with this referral request before deciding — never your name.
         </p>
         {state === "ready" && pieces.length > 0 ? (
           <span className="text-g-meta text-g-ink-3">
-            {selected.length > 0 ? <><GoalNum>{selected.length}</GoalNum> of <GoalNum>{pieces.length}</GoalNum> travel with this ask</> : "Nothing picked — the referrer sees only your note"}
+            {selected.length > 0 ? <><GoalNum>{selected.length}</GoalNum> of <GoalNum>{pieces.length}</GoalNum> travel with this referral request</> : "Nothing picked — the referrer sees only your note"}
           </span>
         ) : null}
       </div>
@@ -49,11 +49,11 @@ export function PinnedWorkPicker({ work }: { work: PinnedWorkState }) {
       ) : state === "failed" ? (
         <p className="flex flex-wrap items-center gap-2 text-g-meta text-g-ink-2">
           We couldn’t load your work.
-          <button type="button" className="min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={work.reload}>Try again</button>
+          <button type="button" className="g-hit min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={work.reload}>Try again</button>
         </p>
       ) : pieces.length === 0 ? (
         <p className="text-pretty text-g-meta text-g-ink-2">
-          Nothing in your showcase yet. <Link href="/work" className="font-semibold text-g-ink underline underline-offset-2">Add a piece of work</Link> and referrers see it with your next ask.
+          Nothing in your showcase yet. <Link href="/work" className="g-hit font-semibold text-g-ink underline underline-offset-2">Add a piece of work</Link> and referrers see it with your next referral request.
         </p>
       ) : (
         <>

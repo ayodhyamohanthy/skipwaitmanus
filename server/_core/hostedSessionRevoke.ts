@@ -1,12 +1,23 @@
-/**
- * App sign-out only clears our own cookies. The hosted AuthKit session on WorkOS stays alive and would
- * silently sign the next typed email in as the previous account, so sign-out also revokes the signed-out
- * person's active hosted sessions. Fail-soft by design: sign-out must never fail because WorkOS did.
- */
+/** Hosted-session revocation. Ordinary logout uses the verified device id; explicit account-wide actions retain the bulk helper. */
 type SessionsApi = {
   listSessions: (userId: string) => Promise<{ data?: Array<{ id: string; status?: string }> } & AsyncIterable<{ id: string; status?: string }>>;
   revokeSession: (payload: { sessionId: string }) => Promise<void>;
 };
+
+type HostedSessionApi = Pick<SessionsApi, "revokeSession">;
+
+/** D-437: no account enumeration, no fail-soft completion; callers keep the cookie on failure for a retry. */
+export async function revokeHostedSession(api: HostedSessionApi | undefined, sid: string | null | undefined, options: { timeoutMs?: number } = {}): Promise<void> {
+  if (sid === undefined || sid === null) return;
+  if (!/^session_[A-Za-z0-9]+$/.test(sid) || sid.trim() !== sid) throw new Error("HOSTED_SESSION_REVOKE_INVALID_ID");
+  if (!api || typeof api.revokeSession !== "function") throw new Error("HOSTED_SESSION_REVOKE_UNAVAILABLE");
+  const work = Promise.resolve().then(() => api.revokeSession({ sessionId: sid })).catch(() => { throw new Error("HOSTED_SESSION_REVOKE_FAILED"); });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("HOSTED_SESSION_REVOKE_TIMED_OUT")), options.timeoutMs ?? 4000);
+  });
+  try { await Promise.race([work, timeout]); } finally { if (timer) clearTimeout(timer); }
+}
 
 export async function revokeHostedSessions(api: SessionsApi | undefined, workosUserIds: readonly string[], options: { timeoutMs?: number; log?: (message: string) => void } = {}): Promise<{ revoked: number; failed: number }> {
   const log = options.log ?? (() => {});

@@ -74,6 +74,10 @@ describe("REACH boot readiness", () => {
       { table: "reachDailySearchers", name: "PRIMARY", columns: "`dayUtc`,`companyKey`,`searcherHash`" },
       { table: "reachDailySearchers", name: "reach_daily_searchers_day_hash_idx", columns: "`dayUtc`,`searcherHash`", nonUnique: true },
       { table: "reachCollectionDays", name: "PRIMARY", columns: "`dayUtc`" },
+      { table: "reachInviteArrivals", name: "PRIMARY", columns: "`canonicalPersonId`" },
+      { table: "reachInviteArrivals", name: "reach_invite_arrivals_channel_arrived_idx", columns: "`channel`,`arrivedAt`", nonUnique: true },
+      { table: "reachInviteArrivals", name: "reach_invite_arrivals_arrived_person_idx", columns: "`arrivedAt`,`canonicalPersonId`", nonUnique: true },
+      { table: "reachInviteChannelCoverage", name: "PRIMARY", columns: "`channel`" },
     ]);
   });
 });
