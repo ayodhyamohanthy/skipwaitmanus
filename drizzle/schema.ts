@@ -556,11 +556,6 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   lastCount: int("lastCount"),
   etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
   status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
-  // JOBS-empty-boards (owner, 23 Dec 2026): a verified source that returns no postings is a false claim on a company
-  // page. The count of consecutive empty reads is kept so the row can retire itself at three, and the reason is kept
-  // in words so an admin reads why a company dropped out instead of guessing at a boolean.
-  zeroPostingReads: int("zeroPostingReads").default(0).notNull(),
-  statusReason: varchar("statusReason", { length: 200 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);

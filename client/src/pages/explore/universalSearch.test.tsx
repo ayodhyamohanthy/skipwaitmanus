@@ -912,6 +912,9 @@ describe("Explore resolved-company reach actions", () => {
   beforeEach(() => { reach.enabled = true; });
 
   it.each(["company", "website", "link", "title"] as const)("Find resolves a %s search once across nested callbacks and preserves its composer handoff", async kind => {
+    // Hoisted so the title branch stays a plain boolean: comparing the narrowed union again after the
+    // click label narrows it is a typecheck error, not a logic one.
+    const isTitle = kind === "title";
     const query = kind === "link" ? posting.applyUrl : kind === "website" ? "https://wipro.com" : kind === "title" ? "product designer" : "wipro";
     const resolved = answer({
       query,
@@ -927,11 +930,18 @@ describe("Explore resolved-company reach actions", () => {
     if (kind === "company" || kind === "website") await screen.findByRole("option", { name: "Wipro" });
     else await screen.findByTestId("universal-search-results");
     expect(recorded(fetchMock)).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
+    fireEvent.click(screen.getByRole("button", { name: isTitle ? "Find a job" : "Find your company" }));
+    if (isTitle) {
+      // SPEC-first-ask A: a title search answers with the roles themselves, so Find carries the same
+      // words to /jobs instead of opening a drawer for whichever company the first hit named.
+      await waitFor(() => expect(reach.go).toHaveBeenCalledWith(expect.stringMatching(/^\/jobs\?q=product\+designer/)));
+      expect(recorded(fetchMock)).toEqual([]);
+      return;
+    }
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
     const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
-    expect(field.value).toBe(kind === "link" || kind === "title" ? posting.applyUrl : "");
+    expect(field.value).toBe(kind === "link" || isTitle ? posting.applyUrl : "");
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
   });
