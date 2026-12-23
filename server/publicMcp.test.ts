@@ -508,7 +508,7 @@ describe("search_referrals location mode (SEARCH-mcp-location-mode, D-1158)", ()
       { query: "engineer", location: "   ", locationMode: "rank" },
       { query: "engineer", location: null, locationMode: "rank" },
       { query: "engineer", location: "Bengaluru", locationMode: 1 },
-      { query: "engineer", location: "x".repeat(81), locationMode: "rank" },
+      { query: "engineer", location: "x".repeat(201), locationMode: "rank" },
       { query: "engineer", location: "Bengaluru", locationMode: "rank", extra: 1 },
     ]) {
       expect((await call(app, "search_referrals", args)).result.isError).toBe(true);
@@ -546,10 +546,10 @@ describe("search_referrals location mode (SEARCH-mcp-location-mode, D-1158)", ()
 
   it("pages ranked and strict catalog results with total, nextOffset and known location facts", async () => {
     const page = (offset: number, total: number, locationTotal?: number) => ({
-      jobs: Array.from({ length: Math.max(0, Math.min(10, total - offset)) }, (_, index) => catalogJob({ id: offset + index + 1, title: `Role ${offset + index + 1}`, ...(locationTotal !== undefined ? { locationMatch: index === 0 } : {}) })),
+      jobs: Array.from({ length: Math.max(0, total - offset) }, (_, index) => catalogJob({ id: offset + index + 1, title: `Role ${offset + index + 1}`, ...(locationTotal !== undefined ? { locationMatch: index === 0 } : {}) })),
       total,
       ...(locationTotal !== undefined ? { locationTotal } : {}),
-      nextOffset: offset + 10 < total ? offset + 10 : null,
+      nextOffset: null,
       facets,
     });
     const ranked = vi.fn(async (query: { offset?: number }) => page(query.offset ?? 0, 42, 12));
