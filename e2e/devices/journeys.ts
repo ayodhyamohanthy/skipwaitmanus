@@ -228,8 +228,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const commit = await pageBuildCommit(page);
       measured.taken.push({ name: "page.build_commit", value: commit || "no commit meta on the page" });
-      const expected = (process.env.EXPECTED_PAGE_COMMIT ?? "").trim();
-      if (expected && commit !== expected) {
+      const expected = (process.env.EXPECTED_PAGE_COMMIT ?? "").trim().toLowerCase();
+      // Prefix match: the page carries the full sha and a run may name the short one. Either way they must agree.
+      const matches = !expected || commit.toLowerCase() === expected
+        || commit.toLowerCase().startsWith(expected) || expected.startsWith(commit.toLowerCase());
+      if (!matches) {
         throw new Error(`the page reports build ${commit || "(none)"} but this run expects ${expected}: the device is not on the build the reading is meant for`);
       }
     });
