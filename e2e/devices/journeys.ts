@@ -301,10 +301,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
     // The referral path is the distribution, and it had never been measured on hardware. This mints the same link the
     // product mints for the ask this run just sent, lands on it cold, and records whether the token survived the landing.
-    let inviteUrl: string | null = null;
     await step(page, info, "invite-link", async () => {
       const invite = await mintInviteLink(page, requestId as number);
-      inviteUrl = invite.url;
       try {
         await page.goto(invite.url, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
         await collect("invite", () => performance(page));

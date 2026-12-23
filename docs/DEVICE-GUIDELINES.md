@@ -81,3 +81,22 @@ session is not a reading at all.
 
 The referral rows extend the same rule to the links the product is built on: a correct-looking page that has dropped the
 token or the slug looks like success in a screenshot, and it is the failure this table exists to catch.
+
+### What minting an invite link costs, and how it is cleaned up
+
+The invite-link rows are measured by minting the link the product itself mints, through `POST
+/api/company-referrals/<id>/invite-link` as the signed-in QA seeker whose ask the same run just sent. Nothing is minted
+against a live referrer and no one else's credit is touched: the link belongs to that run's own ask.
+
+What a run writes, and where:
+
+- one row in `askInviteLinks`, carrying the hashed token, the request id and the seeker's id;
+- the ask itself, in `referralRequests`, which the journey already sends and withdraws (one free referral, refunded on
+  withdrawal);
+- two `operationalActivityLogs` entries, `ask_invite.created` and `ask_invite.revoked`, which are the audit trail and
+  are not deleted by the run.
+
+Cleanup is automatic: the link is revoked with `POST /api/company-referrals/<id>/invite-link/revoke` in the same step
+that measures it, and the ask is withdrawn at the end of the journey, which is the existing sandbox restore. A run that
+dies between the mint and the revoke leaves one active link that expires with `ASK_INVITE_TTL_MS`; the journey records
+that as a leftover rather than pretending it did not happen.
