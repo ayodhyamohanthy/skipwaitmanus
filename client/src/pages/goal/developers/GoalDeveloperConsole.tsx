@@ -17,6 +17,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { ALL_SCOPES, DEFAULT_SCOPES, KINDS, KIND_SHORT, STATUS_META, appSubtitle } from "@/components/developers/consoleMeta";
 import { consoleHref, readConsoleView, type ConsoleView } from "@/components/developers/consoleRoute";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Register your app." } as const;
 /** Registration payload accepted by the developer-app endpoint. */
@@ -197,12 +198,13 @@ function AppView({ app, showDetails, working, error, onOpenDetails, onSubmitForR
         <p className="mt-2 text-g-meta text-g-ink-2">Events are not sent yet. When they are, each one is signed: verify the signature header before trusting it.</p>
         <GoalButton variant="outline" size="sm" className="mt-3" busy={working} busyLabel="Saving…" disabledReason={!online ? "You're offline" : undefined} onClick={() => onSaveWebhook(webhook.trim())}>Save webhook</GoalButton>
       </section>
-      <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Limits:</span> per user, the same open-request limits as the skipwait.me app, and 120 requests/min per token. Members on Land and Concierge can connect; each ask still needs their own approval.</p>
+      <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Limits:</span> per user, the same open-request limits as the skipwait.me app, and 120 requests/min per token. Assistant access needs no plan: every account can connect, and each referral request still needs your own approval.</p>
     </>
   );
 }
 
 export default function GoalDeveloperConsole() {
+  useGoalPageTitle("developerConsole");
   const { isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress ?? null;

@@ -108,3 +108,22 @@ describe("reading every job page within the caps", () => {
     expect(await readJsonLdJobs(io, pages, company, opts)).toMatchObject({ status: "incomplete", reason: "invalid_page" });
   });
 });
+
+describe("structured employment type and posted salary (JOBS-search-scale, section 4.4)", () => {
+  const url = "https://example.com/careers/jobs/123-backend-engineer";
+  it("fills employment type and base salary from the posting's own structured fields", () => {
+    const [job] = parseJobPage(ld(posting({
+      employmentType: ["FULL_TIME"],
+      baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: 50000, maxValue: 70000, unitText: "YEAR" } },
+    })), url, opts.nowMs, company);
+    expect(job).toMatchObject({ employmentType: "full_time", salaryMin: 50000, salaryMax: 70000, salaryCurrency: "EUR", salaryPeriod: "year" });
+  });
+  it("leaves absent or unrecognised structured fields null", () => {
+    const [plain] = parseJobPage(ld(posting()), url, opts.nowMs, company);
+    expect(plain).not.toHaveProperty("employmentType");
+    expect(plain).not.toHaveProperty("salaryMin");
+    const [unrecognised] = parseJobPage(ld(posting({ employmentType: "Seasonal", baseSalary: { currency: "EUR" } })), url, opts.nowMs, company);
+    expect(unrecognised).not.toHaveProperty("employmentType");
+    expect(unrecognised).not.toHaveProperty("salaryMin");
+  });
+});

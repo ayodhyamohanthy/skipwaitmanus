@@ -1,0 +1,89 @@
+{
+  "baseURL": "http://127.0.0.1:56398",
+  "head": "319bd87f8",
+  "samples": [
+    {
+      "variant": "summary",
+      "route": "/admin/flow-health",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "facts": {
+        "supplyBar": "Companies at or above 3 available referrers: 3. The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.",
+        "sliceNote": "Showing the top 12 of 15 verified companies by waiting demand. The supply-bar count above covers all 15.",
+        "coverageRows": 12,
+        "documentWidth": 1280,
+        "bodyWidth": 1280,
+        "innerWidth": 1280,
+        "offenders": []
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "admin-flow-health-summary-1280.png"
+    },
+    {
+      "variant": "summary",
+      "route": "/admin/flow-health",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "facts": {
+        "supplyBar": "Companies at or above 3 available referrers: 3. The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.",
+        "sliceNote": "Showing the top 12 of 15 verified companies by waiting demand. The supply-bar count above covers all 15.",
+        "coverageRows": 12,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "innerWidth": 390,
+        "offenders": []
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "admin-flow-health-summary-390.png"
+    },
+    {
+      "variant": "legacy",
+      "route": "/admin/flow-health",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "facts": {
+        "supplyBar": "Companies at or above 3 available referrers: 1. The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.",
+        "sliceNote": null,
+        "coverageRows": 12,
+        "documentWidth": 1280,
+        "bodyWidth": 1280,
+        "innerWidth": 1280,
+        "offenders": []
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "admin-flow-health-legacy-1280.png"
+    },
+    {
+      "variant": "legacy",
+      "route": "/admin/flow-health",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "facts": {
+        "supplyBar": "Companies at or above 3 available referrers: 1. The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.",
+        "sliceNote": null,
+        "coverageRows": 12,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "innerWidth": 390,
+        "offenders": []
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "admin-flow-health-legacy-390.png"
+    }
+  ],
+  "bytes": {
+    "summaryBaseline": 3394
+  }
+}

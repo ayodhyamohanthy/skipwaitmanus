@@ -13,8 +13,11 @@ const consentVersionSchema = z.string().trim().min(1).max(128);
 const delegationScopeSchema = z.literal("draft_and_propose");
 const candidateMessageSchema = z.string().max(ASK_NOTE_MAX_LENGTH)
   .refine(text => text.trim().length > 0, "Confirm a nonempty final note");
-const documentIdsSchema = z.array(groupPlanUserIdSchema).min(1).max(20)
+const documentIdListSchema = z.array(groupPlanUserIdSchema).max(20)
   .refine(ids => new Set(ids).size === ids.length, "Select each document once");
+/** The candidate's own selection at approval; a send always carries at least one document. */
+const documentIdsSchema = documentIdListSchema
+  .refine(ids => ids.length > 0, "Select at least one of your own documents");
 const jobUrlSchema = z.string().min(1).max(2048)
   .refine(isValidTargetRoleUrl, "Choose a valid job link")
   .transform(normalizeTargetRoleUrl).pipe(z.string().max(2048));
@@ -60,8 +63,7 @@ export const groupPlanSendApprovalStateSchema = z.enum([
 ]);
 export type GroupPlanSendApprovalState = z.infer<typeof groupPlanSendApprovalStateSchema>;
 
-/** Private candidate-owned snapshot; parsing does not authorize sending or document access. */
-export const sendApprovalSchema = z.strictObject({
+const sendApprovalShape = {
   version: z.literal(1),
   id: groupPlanIdSchema,
   groupId: groupPlanIdSchema,
@@ -72,7 +74,11 @@ export const sendApprovalSchema = z.strictObject({
   jobUrl: jobUrlSchema,
   companySlug: companySlugSchema,
   candidateMessage: candidateMessageSchema,
-  documentIds: documentIdsSchema,
+  /**
+   * GROUP-send (§4.5): the buyer never sees or chooses candidate files, so a proposal is stored with none and
+   * the candidate's own selection is written at approval. Approval evidence requires at least one document.
+   */
+  documentIds: documentIdListSchema,
   acceptedCost: acceptedAskCostSchema,
   quoteFingerprint: groupPlanFingerprintSchema,
   idempotencyKey: groupPlanFingerprintSchema,
@@ -81,7 +87,12 @@ export const sendApprovalSchema = z.strictObject({
   state: groupPlanSendApprovalStateSchema,
   approvedAt: groupPlanInstantSchema.nullable(),
   requestId: groupPlanUserIdSchema.nullable(),
-}).superRefine((value, context) => {
+};
+type SendApprovalShape = {
+  expiresAt: string; createdAt: string; state: GroupPlanSendApprovalState; approvedAt: string | null;
+  documentIds: readonly number[]; requestId: number | null;
+};
+function refineSendApproval(value: SendApprovalShape, context: z.RefinementCtx) {
   if (Date.parse(value.expiresAt) <= Date.parse(value.createdAt)) {
     context.addIssue({ code: "custom", path: ["expiresAt"], message: "Proposal must expire after creation" });
   }
@@ -95,10 +106,16 @@ export const sendApprovalSchema = z.strictObject({
     || Date.parse(value.approvedAt) >= Date.parse(value.expiresAt))) {
     context.addIssue({ code: "custom", path: ["approvedAt"], message: "Approval must occur during the proposal's lifetime" });
   }
+  if (value.approvedAt !== null && value.documentIds.length === 0) {
+    context.addIssue({ code: "custom", path: ["documentIds"], message: "An approved send carries the candidate's own documents" });
+  }
   if ((value.state === "sent") !== (value.requestId !== null)) {
     context.addIssue({ code: "custom", path: ["requestId"], message: "Only a sent proposal must carry a request receipt" });
   }
-});
+}
+
+/** Private candidate-owned snapshot; parsing does not authorize sending or document access. */
+export const sendApprovalSchema = z.strictObject(sendApprovalShape).superRefine(refineSendApproval);
 export type SendApproval = z.infer<typeof sendApprovalSchema>;
 
 /** Candidate and buyer identities come from the session and owned allocation. */
@@ -128,6 +145,18 @@ export const groupPlanSendDecisionInputSchema = z.discriminatedUnion("decision",
 ]);
 export type GroupPlanSendDecisionInput = z.infer<typeof groupPlanSendDecisionInputSchema>;
 
+/**
+ * GROUP-send (§4.5): what a buyer may propose. The delegation id comes from the path and every identity,
+ * document, cost and expiry from the server; the note is a draft the candidate confirms or rewrites.
+ */
+export const groupPlanSendProposalInputSchema = z.strictObject({
+  delegationRevision: groupPlanUserIdSchema,
+  jobUrl: jobUrlSchema,
+  companySlug: companySlugSchema,
+  candidateMessage: candidateMessageSchema,
+});
+export type GroupPlanSendProposalInput = z.infer<typeof groupPlanSendProposalInputSchema>;
+
 /** Buyer progress exposes no candidate, document, referrer or request-access identifiers. */
 export const groupPlanBuyerProposalSchema = z.strictObject({
   id: groupPlanIdSchema,
@@ -140,7 +169,13 @@ export const groupPlanBuyerProposalSchema = z.strictObject({
 });
 export type GroupPlanBuyerProposal = z.infer<typeof groupPlanBuyerProposalSchema>;
 
-export const groupPlanCandidateProposalSchema = sendApprovalSchema;
+/**
+ * Candidate-facing proposal: the candidate's own snapshot without the buyer's internal canonical
+ * person id or the server-derived idempotency key (GROUP-qa gap 6). The candidate needs neither to
+ * decide; both stay server-side.
+ */
+const { buyerId: _buyerId, idempotencyKey: _idempotencyKey, ...candidateProposalShape } = sendApprovalShape;
+export const groupPlanCandidateProposalSchema = z.strictObject(candidateProposalShape).superRefine(refineSendApproval);
 export type GroupPlanCandidateProposal = z.infer<typeof groupPlanCandidateProposalSchema>;
 
 export const groupPlanCapabilitiesSchema = z.strictObject({

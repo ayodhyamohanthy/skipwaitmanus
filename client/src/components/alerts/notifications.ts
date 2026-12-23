@@ -18,6 +18,8 @@ export const notificationItemSchema = z.object({
   createdAt: z.string(),
   kind: z.string().nullish(),
   refId: z.number().nullish(),
+  // FIRSTVISIT-inbox-alerts: the reader's alert is about a request withdrawn by its seeker.
+  requestWithdrawn: z.boolean().optional(),
 });
 
 export const notificationListSchema = z.object({ notifications: z.array(notificationItemSchema) });

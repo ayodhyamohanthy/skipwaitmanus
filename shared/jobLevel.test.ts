@@ -1,5 +1,10 @@
+import { drizzle } from "drizzle-orm/mysql2";
 import { describe, expect, it } from "vitest";
-import { assignJobLevel, creditsForLevel, parseYearsOfExperience, type JobLevel } from "./jobLevel";
+import {
+  parseRelevelArgs, planCatalogLevels, runCatalogRelevel, selectRelevelBatch, updateRelevelGroup,
+  type RelevelChange, type RelevelRow,
+} from "../scripts/relevel-catalog";
+import { assignJobLevel, catalogJobLevel, creditsForLevel, parseYearsOfExperience, type JobLevel } from "./jobLevel";
 
 const lvl = (title: string, extra: { description?: string; url?: string } = {}) => assignJobLevel({ title, ...extra });
 
@@ -48,6 +53,133 @@ describe("job level classifier (always a level, never unread)", () => {
   it("credit cost is the level number (owner rule)", () => {
     expect(creditsForLevel(1)).toBe(1);
     expect(creditsForLevel(10)).toBe(10);
+  });
+});
+
+describe("non-engineering ladders, title first (FIRSTVISIT-job-levels)", () => {
+  it("account executive is mid-level, not entry/junior or fallback", () => {
+    expect(lvl("Account Executive")).toMatchObject({ level: 4, confidence: "high", basis: "title:account executive" });
+    expect(lvl("Enterprise Account Executive")).toMatchObject({ level: 4, confidence: "high" });
+    expect(lvl("Account Executive, Mid Market")).toMatchObject({ level: 4, confidence: "high" });
+    expect(lvl("Inside Sales Account Executive")).toMatchObject({ level: 4, confidence: "high" });
+    expect(lvl("Senior Account Executive")).toMatchObject({ level: 5, confidence: "high" });
+    expect(lvl("Sr. Account Executive")).toMatchObject({ level: 5, confidence: "high" });
+    expect(lvl("Account Executive Intern")).toMatchObject({ level: 1 });
+    expect(lvl("Junior Account Executive")).toMatchObject({ level: 2, confidence: "high" });
+    expect(lvl("Account Executive", { description: "0-2 years experience" })).toMatchObject({ level: 4, basis: "title:account executive" });
+  });
+  it("URL words still match the same ladder when no title is supplied, capped at L6", () => {
+    expect(assignJobLevel({ url: "https://jobs.example.com/acme/account-executive" })).toMatchObject({ level: 4, confidence: "medium", basis: "url:account executive" });
+  });
+  it("specific manager roles beat the generic manager rule", () => {
+    expect(lvl("Account Manager")).toMatchObject({ level: 3, confidence: "high", basis: "title:account manager" });
+    expect(lvl("Product Manager")).toMatchObject({ level: 3, confidence: "high", basis: "title:product manager" });
+    expect(lvl("Program Manager")).toMatchObject({ level: 3, confidence: "high", basis: "title:program manager" });
+    expect(lvl("Project Manager")).toMatchObject({ level: 3, confidence: "high", basis: "title:project manager" });
+    expect(lvl("Senior Account Manager")).toMatchObject({ level: 5, confidence: "high" });
+    expect(lvl("Senior Product Manager")).toMatchObject({ level: 5, confidence: "high" });
+    expect(lvl("Marketing Manager")).toMatchObject({ level: 5, confidence: "medium", basis: "title:manager" });
+    expect(lvl("Manager")).toMatchObject({ level: 5, confidence: "medium" });
+  });
+  it("lead and director ladders stay title first", () => {
+    expect(lvl("Sales Lead")).toMatchObject({ level: 6, confidence: "medium", basis: "title:lead" });
+    expect(lvl("Marketing Lead")).toMatchObject({ level: 6, confidence: "medium", basis: "title:lead" });
+    expect(lvl("Account Director")).toMatchObject({ level: 9, confidence: "high", basis: "title:director" });
+    expect(lvl("Customer Success Director")).toMatchObject({ level: 9, confidence: "high", basis: "title:director" });
+    expect(lvl("Head of Sales")).toMatchObject({ level: 9, confidence: "medium", basis: "title:head of" });
+  });
+  it("does not turn every executive title into a ladder match", () => {
+    expect(lvl("Sales Executive", { description: "Company has 20 years in business" })).toMatchObject({ level: 2, confidence: "low", basis: "fallback" });
+    expect(lvl("Customer Support Executive")).toMatchObject({ level: 2, confidence: "low", basis: "fallback" });
+    expect(lvl("Executive Assistant")).toMatchObject({ level: 2, confidence: "low", basis: "fallback" });
+  });
+});
+
+describe("catalog re-level (FIRSTVISIT-job-levels)", () => {
+  type StoredRow = RelevelRow & { updatedAt?: Date };
+  const catalogFixture = (): StoredRow[] => [
+    { id: 1, title: "Account Executive", snippet: "", applyUrl: "https://boards.example.test/acme/1", level: 2 },
+    { id: 2, title: "Account Manager", snippet: "", applyUrl: "https://boards.example.test/acme/2", level: 5 },
+    { id: 3, title: "Software Engineer", snippet: "", applyUrl: "https://boards.example.test/acme/3", level: 2 },
+    { id: 4, title: "Product Manager", snippet: "", applyUrl: "https://boards.example.test/acme/4", level: 5 },
+    { id: 5, title: "Senior Account Executive", snippet: "", applyUrl: "https://boards.example.test/acme/5", level: 5 },
+  ];
+  const memoryStore = (rows: StoredRow[]) => {
+    const store = {
+      writes: 0,
+      selectBatch: async (afterId: number, limit: number) => rows.filter(row => row.id > afterId).sort((a, b) => a.id - b.id).slice(0, limit)
+        .map(({ id, title, snippet, applyUrl, level }) => ({ id, title, snippet, applyUrl, level })),
+      updateLevels: async (changes: readonly RelevelChange[], now: Date) => {
+        store.writes += 1;
+        let updated = 0;
+        for (const change of changes) {
+          const row = rows.find(candidate => candidate.id === change.id);
+          if (row && row.level === change.level) { row.level = change.nextLevel; row.updatedAt = now; updated += 1; }
+        }
+        return updated;
+      },
+    };
+    return store;
+  };
+
+  it("uses the catalog sync's classifier on title, snippet and applyUrl", () => {
+    const job = { title: "Account Executive", snippet: "0-2 years experience", applyUrl: "https://boards.example.test/acme/account-executive" };
+    expect(catalogJobLevel(job)).toBe(4);
+    expect(catalogJobLevel(job)).toBe(assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl }).level);
+  });
+
+  it("plans the before/after distribution and only the changed rows", () => {
+    const plan = planCatalogLevels(catalogFixture());
+    expect(plan.changes.map(change => [change.id, change.level, change.nextLevel])).toEqual([[1, 2, 4], [2, 5, 3], [4, 5, 3]]);
+    expect(plan.before).toEqual({ "1": 0, "2": 2, "3": 0, "4": 0, "5": 3, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0 });
+    expect(plan.after).toEqual({ "1": 0, "2": 1, "3": 2, "4": 1, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0 });
+    expect(plan.transitions).toEqual({ "2->4": 1, "5->3": 2 });
+  });
+
+  it("dry-runs without writes, applies once, and re-runs as a no-op", async () => {
+    const rows = catalogFixture();
+    const dry = await runCatalogRelevel(memoryStore(rows), { apply: false, batchSize: 2 });
+    expect(dry).toMatchObject({ mode: "dry-run", examined: 5, changed: 3, updated: 0, transitions: { "2->4": 1, "5->3": 2 } });
+    expect(rows.map(row => row.level)).toEqual([2, 5, 2, 5, 5]);
+
+    const store = memoryStore(rows);
+    const applied = await runCatalogRelevel(store, { apply: true, batchSize: 2, now: new Date("2026-12-15T00:00:00Z") });
+    expect(applied).toMatchObject({ mode: "apply", examined: 5, changed: 3, updated: 3 });
+    expect(rows.map(row => row.level)).toEqual([4, 3, 2, 3, 5]);
+    expect(rows[0].updatedAt?.toISOString()).toBe("2026-12-15T00:00:00.000Z");
+    const writesAfterApply = store.writes;
+    expect(writesAfterApply).toBeGreaterThan(0);
+
+    const again = await runCatalogRelevel(store, { apply: true, batchSize: 2 });
+    expect(again).toMatchObject({ mode: "apply", examined: 5, changed: 0, updated: 0 });
+    expect(again.transitions).toEqual({});
+    expect(store.writes).toBe(writesAfterApply);
+  });
+
+  it("stops at the row cap", async () => {
+    const report = await runCatalogRelevel(memoryStore(catalogFixture()), { apply: false, batchSize: 2, maxRows: 3 });
+    expect(report.examined).toBe(3);
+    expect(report.changed).toBe(2);
+  });
+
+  it("guards reads and writes on open rows and the old level in SQL", () => {
+    const db = drizzle.mock();
+    const select = selectRelevelBatch(db, 10, 500).toSQL();
+    expect(select.sql).toMatch(/`catalogJobs`\.`closedAt` is null/);
+    expect(select.sql).toMatch(/`catalogJobs`\.`id` > \?/);
+    expect(select.sql).toMatch(/order by `catalogJobs`\.`id` asc limit \?/);
+    const update = updateRelevelGroup(db, [1, 3], 2, 4, new Date("2026-12-15T00:00:00Z")).toSQL();
+    expect(update.sql).toMatch(/^update `catalogJobs` set `level` = \?, `updatedAt` = \?/);
+    expect(update.sql).toMatch(/`catalogJobs`\.`id` in \(\?, \?\) and `catalogJobs`\.`level` = \? and `catalogJobs`\.`closedAt` is null/);
+    expect(update.params.slice(0, 4)).toEqual([4, "2026-12-15 00:00:00.000", 1, 3]);
+  });
+
+  it("is a dry run unless --apply is passed", () => {
+    expect(parseRelevelArgs([])).toEqual({ apply: false, batchSize: 500, maxRows: 1_000_000 });
+    expect(parseRelevelArgs(["--apply", "--batch", "50", "--max", "10"])).toEqual({ apply: true, batchSize: 50, maxRows: 10 });
+    expect(parseRelevelArgs(["--batch", "9000"]).batchSize).toBe(2000);
+    expect(() => parseRelevelArgs(["--yes"])).toThrow(/Unknown option/);
+    expect(() => parseRelevelArgs(["--batch", "0"])).toThrow(/positive/);
   });
 });
 

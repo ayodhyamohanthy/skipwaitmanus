@@ -1,0 +1,87 @@
+name: Live QA (real devices)
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Device cloud (select LambdaTest only as a fallback)"
+        required: true
+        type: choice
+        options: [browserstack, lambdatest]
+        default: browserstack
+      journey:
+        description: "Journey to check on Android Chrome and iOS Safari"
+        required: true
+        type: choice
+        options: [requests, native, passkeys, all]
+        default: requests
+      free_confirmed:
+        description: "I confirmed this provider's entitlement is free or hard-capped with no possible charge"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-qa
+  cancel-in-progress: false
+
+jobs:
+  devices:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check dispatch and entitlement before checkout
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          JOURNEY: ${{ inputs.journey }}
+          FREE_CONFIRMED: ${{ inputs.free_confirmed }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main || "$FREE_CONFIRMED" != true ]]; then
+            printf '%s\n' '::error::Run on main only after confirming a free or hard-capped entitlement with no possible charge.'
+            exit 1
+          fi
+          if [[ ! "$PROVIDER" =~ ^(browserstack|lambdatest)$ || ! "$JOURNEY" =~ ^(requests|native|passkeys|all)$ ]]; then
+            printf '%s\n' '::error::Choose a supported provider and journey.'
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # GitHub masks repository secrets. Only the selected step receives them.
+      # One Node invocation runs the two platforms sequentially.
+      - name: Run both devices on BrowserStack
+        if: inputs.provider == 'browserstack'
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          JOURNEY: ${{ inputs.journey }}
+          FREE_CONFIRMED: ${{ inputs.free_confirmed }}
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-devices.mjs "$PROVIDER" "$JOURNEY" "$FREE_CONFIRMED"
+      - name: Run both devices on LambdaTest
+        if: inputs.provider == 'lambdatest'
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          JOURNEY: ${{ inputs.journey }}
+          FREE_CONFIRMED: ${{ inputs.free_confirmed }}
+          LT_USERNAME: ${{ secrets.LT_USERNAME }}
+          LT_ACCESS_KEY: ${{ secrets.LT_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-devices.mjs "$PROVIDER" "$JOURNEY" "$FREE_CONFIRMED"

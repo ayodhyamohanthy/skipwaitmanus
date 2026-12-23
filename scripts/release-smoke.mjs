@@ -35,9 +35,13 @@ import {
   formatLine,
   isSha,
   parseJsonBody,
+  readGitCommitMeta,
   incidentShaFor,
+  expectedWebSha,
   planVerification,
+  smokeVerdict,
   summarize,
+  webTargetOf,
 } from "./releaseSmokeCore.mjs";
 
 const argv = process.argv.slice(2);
@@ -82,6 +86,15 @@ async function waitForApi(base, apiSha, minutes) {
     console.log(`attempt ${attempt}: API serves ${String(live || response.status || response.error).slice(0, 8)}, waiting for ${apiSha.slice(0, 8)}`);
     await new Promise(resolve => setTimeout(resolve, 30_000));
   }
+}
+
+/** D-951: the live web and API SHAs, read again after the smoke to prove they stayed equal. */
+async function readLiveRelease(base) {
+  const [home, health] = await Promise.all([get(`${base}/`), get(`${base}/api/health`)]);
+  return {
+    webSha: home.status === 200 ? readGitCommitMeta(home.body) : null,
+    apiSha: health.status === 200 ? parseJsonBody(health.body)?.commitSha ?? null : null,
+  };
 }
 
 async function httpChecks(base, webSha, apiSha) {
@@ -176,10 +189,20 @@ async function smoke() {
   const checks = await httpChecks(base, webSha, apiSha);
   if (!flag("no-browser")) checks.push(...(await browserChecks(base)));
   const summary = summarize(checks);
+  const after = await readLiveRelease(base);
+  const verdict = smokeVerdict({ ok: summary.ok, expectedWebSha: webSha, expectedApiSha: apiSha, liveWebSha: after.webSha, liveApiSha: after.apiSha });
   for (const line of summary.lines) console.log(line);
-  console.log(summary.ok ? `RELEASE VERIFIED: web ${webSha.slice(0, 8)}, API ${apiSha.slice(0, 8)}` : `RELEASE NOT VERIFIED: ${summary.failing.length} of ${checks.length} checks failed`);
+  if (verdict === "inconclusive") {
+    // D-951: a deploy switched the live release mid-run. No status, no incident; the next
+    // deploy or CI completion decides again.
+    const line = `RELEASE VERIFY SUPERSEDED: live release changed during the smoke (expected web ${webSha.slice(0, 8)}, API ${apiSha.slice(0, 8)}; now web ${String(after.webSha || "unreadable").slice(0, 8)}, API ${String(after.apiSha || "unreadable").slice(0, 8)})`;
+    console.log(line);
+    if (out) writeFileSync(out, `${summary.lines.join("\n")}\n${line}\n`);
+    process.exit(3);
+  }
+  console.log(verdict === "verified" ? `RELEASE VERIFIED: web ${webSha.slice(0, 8)}, API ${apiSha.slice(0, 8)}` : `RELEASE NOT VERIFIED: ${summary.failing.length} of ${checks.length} checks failed`);
   if (out) writeFileSync(out, `${summary.lines.join("\n")}\n`);
-  process.exit(summary.ok ? 0 : 1);
+  process.exit(verdict === "verified" ? 0 : 1);
 }
 
 async function github(path) {
@@ -204,7 +227,17 @@ async function plan() {
     runs.push(...(page.workflow_runs || []));
   }
   const apiTagOutput = execFileSync("git", ["ls-remote", "origin", "refs/tags/api-runtime"], { encoding: "utf8" });
-  const decision = planVerification({ event, trigger, dispatchSha, runs, apiTagOutput });
+  // REL-web-target-verify: the newest successful Deploy Web run records the target it deployed as
+  // release/web-target on its head commit; fall back to the run head when the status is absent or unreadable.
+  const webHead = expectedWebSha(runs);
+  let webTarget = null;
+  if (webHead) {
+    try { webTarget = webTargetOf((await github(`/repos/${repo}/commits/${webHead}/status?per_page=100`))?.statuses); }
+    catch { /* fall back to the run head */ }
+  }
+  const base = (option("base", process.env.RELEASE_BASE_URL || "https://skipwait.me") || "").replace(/\/+$/, "");
+  const live = await readLiveRelease(base);
+  const decision = planVerification({ event, trigger, dispatchSha, runs, apiTagOutput, liveWebSha: live.webSha, liveApiSha: live.apiSha, webTarget });
   const lines = {
     action: decision.action,
     reason: decision.reason || "",

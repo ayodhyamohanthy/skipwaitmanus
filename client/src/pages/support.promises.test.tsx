@@ -26,7 +26,6 @@ const P8 = 'import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/com
 // P9: the support email value, asserted only (PolicyPageShell.tsx is not owned).
 const P9 = 'export const SUPPORT_EMAIL = "support@skipwait.me";';
 
-vi.mock("@/lib/goalSurfaces", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/goalSurfaces")>()), goalSurfaceOn: () => false }));
 
 function renderSupport() {
   // jsdom has a window, so wouter reads the browser location, not ssrPath.

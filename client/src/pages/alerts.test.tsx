@@ -132,7 +132,9 @@ describe("Alerts center", () => {
     expect(screen.getByRole("link", { name: "Explore companies" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/read"))).toEqual([]);
-    expect(screen.getByText("When a referrer replies or a new one opens at your alert companies, it lands here.")).toBeTruthy();
+    // The shipped empty-state body: this centre is only for things that need the person, and it never
+    // invents activity to bring them back. The old pin described the pre-DAILY-RETURN copy.
+    expect(screen.getByText("This is only for things that need you: a referrer replying to one of your requests, a request changing state, or a message. Nothing is sent to bring you back on a quiet day.")).toBeTruthy();
   });
 
   it("shows a loading status while the first fetch is in flight", async () => {
@@ -175,6 +177,18 @@ describe("Alerts center", () => {
     renderAlerts();
     expect((await screen.findByText(/We could not load your alerts/)).textContent).toContain("We could not load your alerts");
     expect(screen.queryByText("No notifications yet.")).toBeNull();
+  });
+
+  it("opens a stale alert for a withdrawn request as a plain withdrawn state, never an empty page", async () => {
+    const stale = { id: 6, category: "referral", kind: "ask_new", refId: 77, requestWithdrawn: true, title: "A private referral request is available", body: "Review it", readAt: null, createdAt: new Date(now - 60000).toISOString() };
+    const fetchMock = vi.fn(async (url: string) => String(url).endsWith("/read") ? ok({ success: true }) : list([stale]));
+    vi.stubGlobal("fetch", fetchMock);
+    renderAlerts();
+    fireEvent.click(await screen.findByRole("button", { name: /A private referral request is available, unread/ }));
+    expect(await screen.findByRole("heading", { name: "This request was withdrawn" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Explore companies" })).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/api/notifications/6/read"))).toBe(true));
   });
 
   it("shows an honest empty Saved alerts tab from the live watch list, never sample companies", async () => {

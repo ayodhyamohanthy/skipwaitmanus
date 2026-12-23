@@ -1,0 +1,220 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "employer",
+  "release": {
+    "api": "bb4cc39f607d36b49cff64e49ce69a1831a14309",
+    "web": "bb4cc39f607d36b49cff64e49ce69a1831a14309"
+  },
+  "stableRelease": true,
+  "signIn": {
+    "employer": {
+      "ok": true,
+      "identityVerified": true,
+      "status": 200
+    },
+    "referrer": {
+      "ok": true,
+      "identityVerified": true,
+      "status": 200
+    }
+  },
+  "employer": {
+    "status": "verified",
+    "numbers": {
+      "matched": true,
+      "dashboard": {
+        "balance": "0",
+        "budget": "$0",
+        "liveRoles": "0",
+        "sponsored": "0"
+      },
+      "talentBalance": "0",
+      "talentRows": 0,
+      "spendRows": 0,
+      "opportunities": 0
+    },
+    "intro": {
+      "status": "empty",
+      "boundary": "no_opted_in_talent",
+      "sent": false
+    },
+    "unlockGate": {
+      "status": "verified",
+      "reason": "no_rows"
+    },
+    "paymentRequests": [],
+    "forbiddenRequests": 22
+  },
+  "opening": {
+    "status": "failed",
+    "id": 6,
+    "companyDomain": "reviewer.skipwait.me",
+    "roleTitle": "QA-employer 50175185636 walk-in check",
+    "myOpenings": true,
+    "wall": true,
+    "companyPage": {
+      "status": "not_started",
+      "slug": null,
+      "blocker": null
+    },
+    "closed": false,
+    "cleanupClosed": true,
+    "staleClosed": 0
+  },
+  "steps": [
+    {
+      "viewport": "desktop",
+      "phase": "employer",
+      "step": "employer-dashboard",
+      "status": 200,
+      "captures": [
+        "employer-employer-dashboard-1280.png"
+      ],
+      "snapshots": [
+        "employer-employer-dashboard-1280.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "desktop",
+      "phase": "employer",
+      "step": "employer-talent",
+      "status": 200,
+      "captures": [
+        "employer-employer-talent-1280.png"
+      ],
+      "snapshots": [
+        "employer-employer-talent-1280.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "desktop",
+      "phase": "employer",
+      "step": "employer-billing",
+      "status": 200,
+      "captures": [
+        "employer-employer-billing-1280.png"
+      ],
+      "snapshots": [
+        "employer-employer-billing-1280.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "desktop",
+      "phase": "employer",
+      "step": "employer-sponsorship",
+      "status": 200,
+      "captures": [
+        "employer-employer-sponsorship-1280.png"
+      ],
+      "snapshots": [
+        "employer-employer-sponsorship-1280.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "phone",
+      "phase": "employer",
+      "step": "employer-dashboard",
+      "status": 200,
+      "captures": [
+        "employer-employer-dashboard-390.png"
+      ],
+      "snapshots": [
+        "employer-employer-dashboard-390.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "phone",
+      "phase": "employer",
+      "step": "employer-talent",
+      "status": 200,
+      "captures": [
+        "employer-employer-talent-390.png"
+      ],
+      "snapshots": [
+        "employer-employer-talent-390.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "phone",
+      "phase": "employer",
+      "step": "employer-billing",
+      "status": 200,
+      "captures": [
+        "employer-employer-billing-390.png"
+      ],
+      "snapshots": [
+        "employer-employer-billing-390.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "phone",
+      "phase": "employer",
+      "step": "employer-sponsorship",
+      "status": 200,
+      "captures": [
+        "employer-employer-sponsorship-390.png"
+      ],
+      "snapshots": [
+        "employer-employer-sponsorship-390.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "desktop",
+      "phase": "opening",
+      "step": "opening-published",
+      "status": 200,
+      "captures": [
+        "opening-opening-published-1280.png"
+      ],
+      "snapshots": [
+        "opening-opening-published-1280.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "desktop",
+      "phase": "opening",
+      "step": "opening-my-openings-live",
+      "status": 200,
+      "captures": [
+        "opening-opening-my-openings-live-1280.png"
+      ],
+      "snapshots": [
+        "opening-opening-my-openings-live-1280.yml"
+      ],
+      "fails": []
+    },
+    {
+      "viewport": "desktop",
+      "phase": "opening",
+      "step": "opening-wall",
+      "status": 200,
+      "captures": [
+        "opening-opening-wall-1280.png"
+      ],
+      "snapshots": [
+        "opening-opening-wall-1280.yml"
+      ],
+      "fails": []
+    }
+  ],
+  "failureCode": "page_load_failed",
+  "failures": [
+    "The QA opening journey was not verified",
+    "Missing complete opening-closed evidence at desktop",
+    "Missing complete opening-my-openings-live evidence at phone",
+    "Missing complete opening-wall evidence at phone",
+    "Missing complete opening-closed evidence at phone",
+    "The opening company page check was not accounted for",
+    "Employer QA failed closed: page_load_failed"
+  ],
+  "certification": "UI and API proof of the fixed D-393 demo employer's four employer screens at 1280 and 390, the consent-gated intro boundary, and the demo referrer's publish/My-openings/wall/company-page/close journey. View only on billing: no checkout, payment or sponsorship purchase is ever run. Every shown number is compared with the API."
+}

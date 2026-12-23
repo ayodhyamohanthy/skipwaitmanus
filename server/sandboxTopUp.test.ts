@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jobs, notifications, planCreditGrants, profiles, referralAttachments, referralRequests, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
-import { createCompanyReferralRequest, getCreditLedgerAudit } from "./db";
+import { createCompanyReferralRequest, getCreditLedgerAudit, getFullCreditLedgerAudit } from "./db";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 
 vi.mock("./referralTitle", async original => ({
@@ -53,10 +53,42 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
+describe("the daily money check leaves the reviewer demo accounts out (D-707)", () => {
+  it("skips the sandbox seeker's cycle drift, still reports a real wallet that drifts, and keeps the admin page showing both", async () => {
+    const REAL = 9;
+    store.reset([
+      [users, [
+        full(users, { id: SEEKER, email: SANDBOX_SEEKER_EMAIL, suspended: false }),
+        full(users, { id: REFERRER, email: SANDBOX_REFERRER_EMAIL, suspended: false }),
+        full(users, { id: REAL, email: "real@fictional.example", suspended: false }),
+      ]],
+      [tokenBalances, [
+        // The sandbox seeker: 3 left in the bucket while the cycle's rows net -3 (the top-up drift).
+        full(tokenBalances, { id: 1, userId: SEEKER, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: CYCLE }),
+        // A real seeker with the same shape of drift: the check must still catch it.
+        full(tokenBalances, { id: 2, userId: REAL, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: CYCLE }),
+      ]],
+      [tokenTransactions, [
+        ledgerRow({ id: 1, tokenCount: 3, kind: "plan_grant", referenceType: "plan_cycle", referenceId: CYCLE, idempotencyKey: "fixture-cycle" }),
+        ledgerRow({ id: 2, tokenCount: -6, kind: "credit_spend", referenceType: "tool_run", referenceId: "fixture-sandbox-spends", idempotencyKey: "fixture-sandbox-spends" }),
+        ledgerRow({ id: 3, userId: REAL, tokenCount: 3, kind: "plan_grant", referenceType: "plan_cycle", referenceId: CYCLE, idempotencyKey: "fixture-cycle-real" }),
+        ledgerRow({ id: 4, userId: REAL, tokenCount: -6, kind: "credit_spend", referenceType: "tool_run", referenceId: "fixture-real-spends", idempotencyKey: "fixture-real-spends" }),
+      ]],
+    ]);
+    const audit = await getFullCreditLedgerAudit();
+    expect(audit.mismatches.map(row => row.userId)).toEqual([REAL]);
+    expect(audit.mismatches[0]).toMatchObject({ bucket: "cycle", expected: -3, actual: 3 });
+    expect(audit.checkedWallets).toBe(1);
+    expect(audit.skippedSandboxWallets).toBe(1);
+    // The admin ledger page keeps showing every wallet, demo accounts included.
+    expect((await getCreditLedgerAudit()).checkedWallets).toBe(2);
+  });
+});
+
 describe("sandbox request top-ups reconcile with the unchanged money audit", () => {
   it("records only the added cycle units, keeps one opening grant and does not spend purchased allowance", async () => {
     const created = await send();
-    expect(created).toMatchObject({ coverageStatus: "covered", notifiedEmployees: 1, remainingTokens: 7 });
+    expect(created).toMatchObject({ coverageStatus: "covered", notifiedEmployees: 1, remainingTokens: 7, sandbox: true });
     expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 2, monthlyAllowance: 3, balance: 5 });
     expect(topUps()).toEqual([expect.objectContaining({ tokenCount: 2, kind: "admin_adjustment", source: "monthly_allowance", sourceCycleKey: CYCLE, referenceId: String(created.requestId), idempotencyKey: `sandbox-topup:${created.requestId}`, monthlyCreditsAfter: 3, balanceAfter: 5 })]);
     expect(store.rows(tokenTransactions).filter(row => row.kind === "plan_grant")).toHaveLength(1);
@@ -66,7 +98,7 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
   it("replays without another top-up or debit, then gives the next request only its missing unit", async () => {
     const first = await send();
     const beforeReplay = store.rows(tokenTransactions);
-    expect(await send()).toMatchObject({ requestId: first.requestId, replayed: true });
+    expect(await send()).toMatchObject({ requestId: first.requestId, replayed: true, sandbox: true });
     expect(store.rows(tokenTransactions)).toEqual(beforeReplay);
     const second = await send("sandbox-request-0002", 78);
     expect(topUps().map(row => [row.referenceId, row.tokenCount])).toEqual([[String(first.requestId), 2], [String(second.requestId), 1]]);
@@ -85,6 +117,8 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
 
   it("never tops up an ordinary seeker and still enforces insufficient allowance", async () => {
     await store.db.update(users).set({ email: "fictional-seeker@example.invalid" }).where(eq(users.id, SEEKER));
+    // D-393 isolation: a real request never reaches the demo referrer, so this ordinary-seeker test needs a real employee.
+    await store.db.update(users).set({ email: "fictional-referrer@fictional.example" }).where(eq(users.id, REFERRER));
     await send();
     expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 0, balance: 5 });
     expect(topUps()).toEqual([]);
@@ -94,6 +128,14 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
     await expect(send("ordinary-request-0002", 78)).rejects.toThrow(/no referral credits left/i);
     expect(store.rows(tokenTransactions)).toEqual(before);
     expect(store.rows(referralRequests)).toHaveLength(1);
+  });
+
+  it("never offers an ordinary seeker's request to the demo referrer, even at a matching domain (D-393)", async () => {
+    await store.db.update(users).set({ email: "fictional-seeker@example.invalid" }).where(eq(users.id, SEEKER));
+    const created = await send();
+    expect(created).toMatchObject({ sandbox: false, coverageStatus: "waiting_for_company_coverage", notifiedEmployees: 0 });
+    expect(wallet().monthlyCreditsRemaining).toBe(1);
+    expect(topUps()).toEqual([]);
   });
 
   it("keeps ordinary carryover spend and its ledger separate from the cycle top-up", async () => {

@@ -122,7 +122,7 @@ describe("erasure step rules", () => {
 });
 
 // ---- Database port on a recording fake -------------------------------------------------------------------
-type Op = { kind: "select" | "update" | "delete"; table: string; set?: Record<string, unknown>; sql: string; params: unknown[] };
+type Op = { kind: "select" | "insert" | "update" | "delete"; table: string; set?: Record<string, unknown>; sql: string; params: unknown[] };
 const dialect = new MySqlDialect();
 let ops: Op[] = [];
 let selects: Record<string, unknown[][]> = {};
@@ -135,6 +135,7 @@ class Query implements PromiseLike<unknown> {
   set(patch: Record<string, unknown>) { this.op.set = patch; return this; }
   limit() { return this; }
   orderBy() { return this; }
+  for() { return this; }
   then<A = unknown, B = never>(onFulfilled?: ((value: unknown) => A | PromiseLike<A>) | null, onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null): PromiseLike<A | B> {
     ops.push(this.op);
     const result = this.op.kind === "select" ? selects[this.op.table]?.shift() ?? [] : [{ affectedRows: 1 }];
@@ -145,6 +146,13 @@ const fakeDb = {
   select: () => new Query({ kind: "select", table: "", sql: "", params: [] }),
   update: (table: Table) => new Query({ kind: "update", table: getTableName(table), sql: "", params: [] }),
   delete: (table: Table) => new Query({ kind: "delete", table: getTableName(table), sql: "", params: [] }),
+  insert: (table: Table) => ({ values: (value: Record<string, unknown>) => {
+    const write = async () => {
+      ops.push({ kind: "insert", table: getTableName(table), set: value, sql: "", params: [] });
+      return [{ affectedRows: 1, insertId: 1 }];
+    };
+    return { onDuplicateKeyUpdate: write, then: (resolve: (result: unknown) => unknown) => write().then(resolve) };
+  } }),
   transaction: async <T>(work: (tx: typeof fakeDb) => Promise<T>) => work(fakeDb),
 };
 const writes = () => ops.filter(op => op.kind !== "select");
@@ -154,7 +162,8 @@ describe("database erasure port", () => {
   const sent: string[] = [];
   const port = () => createDbErasurePort({ sendCompletionEmail: async to => { sent.push(to); return true; } });
   beforeEach(() => {
-    ops = []; selects = {}; sent.length = 0;
+    ops = []; sent.length = 0;
+    selects = { webPushRecipients: [[{ canonicalPersonId: 3, generation: 1 }]] };
     mocks.getDb.mockResolvedValue(fakeDb);
     for (const key of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "BUILT_IN_FORGE_API_URL", "BUILT_IN_FORGE_API_KEY", "WORKOS_API_KEY"]) vi.stubEnv(key, "");
   });
@@ -169,6 +178,7 @@ describe("database erasure port", () => {
     expect(writes().find(op => op.table === "passkeyCredentials")?.params).toEqual(["workos_user_01A", "workemail_ana@acme.com"]);
     expect(writes().find(op => op.table === "profiles")?.set).toEqual({ paused: true, workEmailVerifiedAt: null });
     expect(writes().map(op => op.table)).toEqual(expect.arrayContaining(["assistantTokens", "seekerAgentGrants", "assistantConnections", "passkeyChallenges"]));
+    expect(writes().find(op => op.kind === "update" && op.table === "webPushRecipients")?.set).toMatchObject({ generation: 2 });
   });
 
   it("releases a held claim through the D-038 lapse transitions at once and makes the seeker's notice true", async () => {
@@ -229,20 +239,181 @@ describe("database erasure port", () => {
 
   it("replaces written messages and the person's notes, and deletes profile data", async () => {
     const db = await port();
-    expect(await db.replaceWrittenText(subject)).toBe(3);
+    expect(await db.replaceWrittenText(subject)).toBe(6);
     expect(writes().find(op => op.table === "messages")?.set).toEqual({ body: "Deleted message" });
+    expect(writes().filter(op => op.table === "referralRequests").map(op => op.set)).toEqual(expect.arrayContaining([
+      { personalPitch: "" }, { referrerMessage: null }, { contactEmail: null }, { contactPhone: null }, { contactLinkedIn: null },
+    ]));
     expect(await db.removeProfileData(subject)).toBeGreaterThan(0);
-    expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts"]));
+    expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "supplyRewardGrants", "webPushEvents", "webPushSubscriptions", "webPushRecipients", "alertChannelDestinations"]));
+    const supplyDeletes = writes().filter(op => op.kind === "delete" && op.table === "supplyRewardGrants");
+    expect(supplyDeletes).toHaveLength(1);
+    expect(supplyDeletes[0]?.params).toEqual([7, 8, 7, 8, 3, 3]);
   });
 
-  it("deletes only both-role dismissal audits for every account of the canonical person", async () => {
+  it("deletes only both-role dismissal, alert-create idempotency and alert-channel audits for every account of the canonical person", async () => {
     const db = await port();
     await db.removeProfileData(subject);
-    const dismissalDeletes = writes().filter(op => op.kind === "delete" && op.table === "operationalActivityLogs");
-    expect(dismissalDeletes).toHaveLength(1);
-    expect(dismissalDeletes[0]?.params).toEqual([BOTH_ROLES_PROMPT_DISMISS_ACTION, 7, 8]);
-    expect(dismissalDeletes[0]?.sql).toContain("action");
-    expect(dismissalDeletes[0]?.sql).toContain("actorUserId");
+    const auditDeletes = writes().filter(op => op.kind === "delete" && op.table === "operationalActivityLogs");
+    expect(auditDeletes).toHaveLength(3);
+    const dismissal = auditDeletes.find(op => op.params.includes(BOTH_ROLES_PROMPT_DISMISS_ACTION));
+    expect(dismissal?.params).toEqual([BOTH_ROLES_PROMPT_DISMISS_ACTION, 7, 8]);
+    expect(dismissal?.sql).toContain("action");
+    expect(dismissal?.sql).toContain("actorUserId");
+    const alertRequest = auditDeletes.find(op => op.params.includes("seeker_job_alert.request"));
+    expect(alertRequest?.params).toEqual(["seeker_job_alert.request", 7, 8]);
+    expect(alertRequest?.sql).toContain("actorUserId");
+    const channelAudit = auditDeletes.find(op => op.params.includes("alert_channel.whatsapp_stopped"));
+    expect(channelAudit?.params).toEqual(expect.arrayContaining(["alert_channel.whatsapp_stopped", "alert_channel.delivery_sent", 7, 8]));
+    expect(channelAudit?.sql).toContain("actorUserId");
+  });
+
+  it("removes the person's saved job searches, digest receipts and their idempotency records across every account", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const jobAlertsDelete = writes().find(op => op.kind === "delete" && op.table === "seekerJobAlerts");
+    expect(jobAlertsDelete?.params).toEqual(expect.arrayContaining([7, 8, 3]));
+    expect(jobAlertsDelete?.sql).toMatch(/userId.*canonicalPersonId/);
+    const receiptsDelete = writes().find(op => op.kind === "delete" && op.table === "seekerAlertDigestReceipts");
+    expect(receiptsDelete?.params).toEqual([3]);
+    const alertRequestDelete = writes().find(op => op.kind === "delete" && op.table === "operationalActivityLogs" && op.params.includes("seeker_job_alert.request"));
+    expect(alertRequestDelete?.params).toEqual(["seeker_job_alert.request", 7, 8]);
+  });
+
+  it("removes the person's alert destinations, daily channel deliveries and channel activity across every account", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const deliveryDelete = writes().find(op => op.kind === "delete" && op.table === "alertChannelDeliveries");
+    expect(deliveryDelete?.params).toEqual([3]);
+    const destinationDelete = writes().find(op => op.kind === "delete" && op.table === "alertChannelDestinations");
+    expect(destinationDelete?.params).toEqual(expect.arrayContaining([7, 8, 3]));
+    expect(destinationDelete?.sql).toMatch(/canonicalPersonId.*userId/);
+    const channelAudit = writes().find(op => op.kind === "delete" && op.table === "operationalActivityLogs" && op.params.includes("alert_channel.whatsapp_stopped"));
+    expect(channelAudit?.params).toEqual(expect.arrayContaining(["alert_channel.whatsapp_stopped", 7, 8]));
+  });
+
+  it("leaves alert destinations alone when the erased person has no canonical person but clears owned account rows", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.kind === "delete" && op.table === "alertChannelDeliveries")).toBe(false);
+    const destinationDelete = writes().find(op => op.kind === "delete" && op.table === "alertChannelDestinations");
+    expect(destinationDelete?.params).toEqual([7, 8]);
+  });
+
+  it("closes the person's drives and removes their co-host memberships with their profile data", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const driveClose = writes().find(op => op.kind === "update" && op.table === "referralDrives");
+    expect(driveClose?.set).toEqual({ state: "closed", closedAt: expect.any(Date) });
+    expect(driveClose?.params).toEqual(expect.arrayContaining([3]));
+    const cohostDelete = writes().find(op => op.kind === "delete" && op.table === "referralDriveCoHosts");
+    expect(cohostDelete?.params).toEqual([3]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("leaves drives alone when the erased person has no canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.table === "referralDrives" || op.table === "referralDriveCoHosts")).toBe(false);
+  });
+
+  it("removes the person's circle memberships and the circles they own with their profile data", async () => {
+    selects.referralCircles = [[{ id: 11 }, { id: 12 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const membershipDeletes = writes().filter(op => op.kind === "delete" && op.table === "referralCircleMembers");
+    expect(membershipDeletes).toHaveLength(2);
+    expect(membershipDeletes[0]?.params).toEqual([3]);
+    expect(membershipDeletes[1]?.params).toEqual([11, 12]);
+    const circleDelete = writes().find(op => op.kind === "delete" && op.table === "referralCircles");
+    expect(circleDelete?.params).toEqual([11, 12]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("leaves circles alone when the erased person has no canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.table === "referralCircles" || op.table === "referralCircleMembers")).toBe(false);
+  });
+
+  it("removes the person's verified-work-history share link with their profile data", async () => {
+    const db = await port();
+    await db.removeProfileData(subject);
+    const shareDelete = writes().find(op => op.kind === "delete" && op.table === "verifiedHistoryLinks");
+    expect(shareDelete?.params).toEqual([7, 8]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("removes the person's referral proof links on every side with their profile data", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const proofDelete = writes().find(op => op.kind === "delete" && op.table === "referralProofLinks");
+    expect(proofDelete?.params).toEqual([3, 3, 3]);
+    expect(proofDelete?.sql).toMatch(/seekerCanonicalPersonId.*referrerCanonicalPersonId.*createdByCanonicalPersonId/);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("leaves referral proof links alone when the erased person has no canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.table === "referralProofLinks")).toBe(false);
+  });
+
+  it("removes VOUCH evidence rows for every owned account and request with profile data", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    for (const table of ["seekerVerifiedEmployers", "seekerEmployerVerificationCodes"]) {
+      const deleted = writes().find(op => op.kind === "delete" && op.table === table);
+      expect(deleted?.params, table).toEqual([7, 8]);
+      expect(deleted?.sql, table).toMatch(/userId/);
+    }
+    for (const table of ["askPastEmployers", "askEvidenceBriefs"]) {
+      const deleted = writes().find(op => op.kind === "delete" && op.table === table);
+      expect(deleted?.params, table).toEqual([41, 42]);
+      expect(deleted?.sql, table).toMatch(/referralRequestId/);
+    }
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const proofDeletes = writes().filter(op => op.kind === "delete" && op.table === "atsReferralProofs");
+    expect(proofDeletes).toHaveLength(1);
+    expect(proofDeletes[0]?.params).toEqual([41, 42]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("removes ATS employer submissions, their consent records and connections created by the person", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    selects.atsEmployerConnections = [[{ id: 71 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const connectionDelete = writes().find(op => op.kind === "delete" && op.table === "atsEmployerConnections");
+    expect(connectionDelete?.params).toEqual([7, 8]);
+    expect(connectionDelete?.sql).toMatch(/connectedByUserId/);
+    const submissionDeletes = writes().filter(op => op.kind === "delete" && op.table === "atsEmployerSubmissions");
+    expect(submissionDeletes.map(op => op.params)).toEqual(expect.arrayContaining([[41, 42], [71]]));
+    expect(submissionDeletes.some(op => /connectionId/.test(op.sql))).toBe(true);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("removes pre-accept question exchanges and their outbox rows when either canonical owner is erased", async () => {
+    selects.preAcceptQuestions = [[{ questionId: "11111111-1111-4111-8111-111111111111" }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const outboxDelete = writes().find(op => op.kind === "delete" && op.table === "preAcceptQuestionOutbox");
+    const exchangeDelete = writes().find(op => op.kind === "delete" && op.table === "preAcceptQuestions");
+    expect(outboxDelete?.params).toEqual(["11111111-1111-4111-8111-111111111111"]);
+    expect(exchangeDelete?.params).toEqual(["11111111-1111-4111-8111-111111111111"]);
+    expect(outboxDelete?.sql).toContain("questionId");
+    expect(exchangeDelete?.sql).toContain("questionId");
   });
 
   it("deletes database-stored files and confirms they are gone", async () => {
@@ -280,6 +451,24 @@ describe("database erasure port", () => {
     await expect(db.deleteProviderAccount("user_01A")).rejects.toThrow("Server");
     selects.verifiedLoginAliases = [[{ subject: "user_01B" }]];
     expect(await db.listProviderAccounts(subject)).toEqual(["user_01B", "user_01A"]);
+  });
+
+  it("lists owned feedback screenshot operation keys for deletion (D-472/§7)", async () => {
+    const db = await port();
+    selects.feedbackScreenshotUploads = [[{ uploadId: "u1" }], []];
+    selects.feedbackScreenshotOperations = [[{ uploadId: "u1", objectKey: "feedback-screenshots/2026-12/u1_abcdef12.png", providerUploadId: null, terminalEvidence: "completed" }]];
+    const keys = await db.listStoredObjects(subject);
+    expect(keys).toContain("feedback-screenshots/2026-12/u1_abcdef12.png");
+  });
+
+  it("deletes owned feedback rows after cleanup but never deletes screenshot/operation receipts (D-472/§7)", async () => {
+    const db = await port();
+    await db.forgetStoredDocuments(subject);
+    const tables = writes().filter(op => op.kind === "delete").map(op => op.table);
+    expect(tables).toContain("userFeedback");
+    expect(tables).not.toContain("feedbackScreenshotUploads");
+    expect(tables).not.toContain("feedbackScreenshotOperations");
+    expect(tables).not.toContain("feedbackStatusWrites");
   });
 
   it("sends the completion email to the newest verified alias, falling back to the person's verified address", async () => {

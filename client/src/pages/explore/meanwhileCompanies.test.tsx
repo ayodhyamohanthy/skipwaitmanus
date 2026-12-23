@@ -15,6 +15,8 @@ vi.mock("@shared/similarCompanies", async importOriginal => {
   return { ...actual, get MEANWHILE_ENABLED() { return state.enabled; } };
 });
 vi.mock("@/components/goal", () => ({ useOnlineStatus: () => state.online }));
+// PERF-phone-budget-2500-next: components import useOnlineStatus directly, so the stub is registered on its module too.
+vi.mock("@/components/goal/useOnlineStatus", () => ({ useOnlineStatus: () => state.online }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: state.event }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -137,6 +139,24 @@ describe("Meanwhile companies", () => {
     fireEvent.click(companyLink);
     expect(state.event.mock.calls.filter(([name]) => name === "journey_meanwhile_company_opened")).toHaveLength(2);
     expect(state.event.mock.calls.every(call => call.length === 1)).toBe(true);
+  });
+
+  it("shows exactly the companies and jobs the server returned, with no invented count or availability number", async () => {
+    const secondCompany: SimilarCompaniesModule.SimilarCompany = {
+      slug: "harbor-analytics",
+      name: "Harbor Analytics",
+      jobs: [{ id: 702, title: "Data Engineer", locations: [], applyUrl: "https://careers.harbor.example/jobs/data-engineer" }],
+      syncedAt: "2026-11-20T12:00:00.000Z",
+    };
+    installFetch(async () => response({ companies: [firstCompany, secondCompany] }));
+    const view = mount();
+    expect(await screen.findByRole("heading", { name: "Meanwhile" })).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Companies with matching open jobs" });
+    const names = Array.from(list.querySelectorAll("h4")).map(node => node.textContent);
+    expect(names).toEqual(["Northstar Labs", "Harbor Analytics"]);
+    const jobLinks = Array.from(list.querySelectorAll("h5")).map(node => node.textContent);
+    expect(jobLinks).toEqual(["Platform Engineer", "Data Engineer"]);
+    expect(view.container.textContent ?? "").not.toMatch(/\d/);
   });
 
   it.each([

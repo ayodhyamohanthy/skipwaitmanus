@@ -12,7 +12,7 @@
 // red), M1 (only a pull request against the default branch may fast-path) and
 // L1 (only a merge-base comparison may answer empty).
 import { afterEach, describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,9 +20,11 @@ import {
   classify,
   decide,
   fastPathFromCount,
+  isDocsOnlyPath,
   parseSha,
   readGitDiff,
   runCli,
+  selectDocsLightTests,
 } from "./classifyCiChange.mjs";
 
 const SHA_A = "a".repeat(40);
@@ -451,6 +453,32 @@ describe("readGitDiff: the real reader against real repositories", () => {
   const fromEvent = (base: string, head: string, diff: unknown) =>
     decide({ eventName: "pull_request", base, head, diff: diff as never, eventClaimedEmpty: true, baseIsDefaultBranch: true });
 
+  it("PROCESS-git-stdout-bounds: the classifier CLI preserves a differing tree's exit status", () => {
+    const { dir, git, base } = repo();
+    fs.writeFileSync(path.join(dir, "README.md"), "changed\n");
+    git("commit", "-am", "substantive change");
+    const script = path.join(__dirname, "classifyCiChange.mjs");
+    const head = git("rev-parse", "HEAD");
+    const env = {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      BASE_SHA: base,
+      HEAD_SHA: head,
+      BASE_IS_DEFAULT_BRANCH: "true",
+    };
+    for (const claimedEmpty of ["false", "true"]) {
+      const run = spawnSync(process.execPath, [script], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...env, EVENT_CLAIMED_EMPTY: claimedEmpty },
+      });
+      expect(run.status).toBe(claimedEmpty === "true" ? 1 : 0);
+      expect(run.stdout).toContain("marker_only=false");
+      expect(run.stdout).toContain("changed_files=1");
+      expect(run.stdout).toContain(`contradiction=${claimedEmpty}`);
+    }
+  });
+
   it("A1/B2: an empty marker commit reads as zero changed files from a merge base", () => {
     const { dir, git, base } = repo();
     git("commit", "--allow-empty", "-m", "Heartbeat D-048-dark-mode");
@@ -679,5 +707,359 @@ describe("H1: the workflow's fetch step resolves a merge base far behind main", 
     expect(diff.ok && diff.mode).toBe("pinned-pair");
     const verdict = decide({ eventName: "pull_request", base, head, diff, eventClaimedEmpty: true, baseIsDefaultBranch: true });
     expect(verdict.markerOnly).toBe(false);
+  });
+});
+
+// CI-docs-light (D-542 (8), docs/plans/CI-speed-dec17.md): a pull request whose
+// every changed path is documentation runs typecheck and the script tests, and
+// skips the build and the component shards. The light path keeps every guarantee
+// above (pinned merge-base diff, two agreeing reads, default-branch base only)
+// and adds a fail-closed ALLOW-list: one path outside it sends the pull request
+// down the full path.
+describe("CI-docs-light: only an all-documentation diff goes light", () => {
+  /** A pull request against main whose counts were honest. */
+  const pr = (diff: unknown, extra: Record<string, unknown> = {}) =>
+    decide({ eventName: "pull_request", base: SHA_A, head: SHA_B, diff: diff as never, eventClaimedEmpty: false, baseIsDefaultBranch: true, ...extra });
+
+  const DOCS = [
+    "docs/DECISIONS.md",
+    "docs/plans/assignments.json",
+    "docs/plans/CI-speed-dec17.md",
+    "docs/evidence/D-048-K-admin/receipt.json",
+    "docs/design/captures/landing@1280.png",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "PRICING.md",
+    "design/goal-ui/captures/claim-company/release-20261216/PROOF.md",
+    "research/referral-product-doctrine.md",
+  ];
+
+  /** One path from every area the light path must never cover. */
+  const FULL = [
+    "client/src/App.tsx",
+    "client/README.md",
+    "client/public/brand/featured/README.md",
+    "server/db.ts",
+    "server/README.md",
+    "shared/moneyCopy.ts",
+    "shared/i18n/README.md",
+    "scripts/classifyCiChange.mjs",
+    "scripts/README.md",
+    ".github/workflows/ci.yml",
+    ".github/pull_request_template.md",
+    ".github/skills/x/SKILL.md",
+    ".agents/skills/x/SKILL.md",
+    "drizzle/schema.ts",
+    "drizzle/deploy/0001.sql",
+    "src/worker.ts",
+    "e2e/plans.e2e.ts",
+    "functions/sitemap.xml.ts",
+    "app/docs/README.md",
+    "design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts",
+    "design/goal-ui/pick/home.png",
+    "package.json",
+    "pnpm-lock.yaml",
+    "tsconfig.json",
+    "vitest.config.ts",
+    "vite.config.ts",
+    "wrangler.jsonc",
+    ".env.example",
+    ".nvmrc",
+    "README",
+    "notes.txt",
+    "docs/guide.mdx",
+    "docs/GUIDE.MD",
+    "docs/qa/launch-live-qa-harness/packs.js",
+    "docs/qa/launch-live-qa-harness/package.json",
+    "docs/qa/launch-live-qa-harness/package-lock.json",
+    "docs/qa/release-guidance.test.mjs",
+    "docs/evidence/D-048-K-admin-ops/verify-evidence.mjs",
+    "docs/evidence/D-048-K-admin-ops/canonical-verifier.cjs",
+    "docs/plans/tests/referrerPrivacyCopy.test.tsx.source",
+    "docs/design/brand-style-guide.html",
+    "docs/qa/launch-live-qa-harness/MANIFEST.sha256",
+    "docs/tool.ts",
+    "docs/run.sh",
+    "docs/Makefile",
+    "docs/.gitattributes",
+    "docs/.hidden/a.md",
+  ];
+
+  /** Paths that are not plain repository paths at all. */
+  const ODD = [
+    "",
+    " ",
+    "docs",
+    "docs/",
+    ".md",
+    "/docs/a.md",
+    "../docs/a.md",
+    "docs/../server/db.ts",
+    "docs/./a.md",
+    "docs//a.md",
+    "docs/a.md/",
+    " docs/a.md",
+    "docs/a.md ",
+    "docs/a b.md",
+    "docs\\a.md",
+    '"docs/\\303\\251.md"',
+    "docs/a.md\nserver/db.ts",
+    "docs/a\u0000.md",
+    "docs/caf\u00e9.md",
+    `docs/${"a/".repeat(40)}x.md`,
+    `docs/${"a".repeat(1100)}.md`,
+  ];
+
+  it("DL1: a diff of only docs, Markdown and the queue file goes light", () => {
+    const verdict = pr(read(DOCS));
+    expect(verdict.docsOnly).toBe(true);
+    expect(verdict.markerOnly).toBe(false);
+    expect(verdict.contradiction).toBe(false);
+    expect(verdict.changedFiles).toBe(DOCS.length);
+    expect(verdict.mode).toBe("merge-base");
+    expect(verdict.reason).toContain("documentation");
+    for (const file of DOCS) {
+      expect(isDocsOnlyPath(file), file).toBe(true);
+      expect(pr(read([file])).docsOnly, file).toBe(true);
+    }
+  });
+
+  it("DL2: docs plus one file from any code, config, workflow or script area runs the full suite", () => {
+    for (const file of FULL) {
+      expect(isDocsOnlyPath(file), file).toBe(false);
+      const verdict = pr(read([...DOCS, file]));
+      expect(verdict.docsOnly, file).toBe(false);
+      expect(verdict.markerOnly, file).toBe(false);
+      expect(pr(read([file])).docsOnly, file).toBe(false);
+    }
+  });
+
+  it("DL3: an odd, escaped, quoted, traversing or oversized path runs the full suite", () => {
+    for (const file of ODD) {
+      expect(isDocsOnlyPath(file), JSON.stringify(file)).toBe(false);
+      expect(pr(read(["docs/DECISIONS.md", file])).docsOnly, JSON.stringify(file)).toBe(false);
+    }
+    for (const value of [undefined, null, 7, {}, ["docs/a.md"]]) {
+      expect(isDocsOnlyPath(value as never), String(value)).toBe(false);
+      expect(pr({ ok: true, files: ["docs/a.md", value], identical: false, mode: "merge-base" }).docsOnly, String(value)).toBe(false);
+    }
+  });
+
+  it("DL4: an unreadable, failed or contradictory diff runs the full suite", () => {
+    expect(pr(unreadable("shallow checkout")).docsOnly).toBe(false);
+    expect(pr(unreadable("git exited 128")).docsOnly).toBe(false);
+    expect(pr(undefined).docsOnly).toBe(false);
+    expect(pr({ ok: true, files: "docs/a.md", identical: false, mode: "merge-base" }).docsOnly).toBe(false);
+    expect(pr({ ok: true, files: ["docs/a.md"], identical: "no", mode: "merge-base" }).docsOnly).toBe(false);
+    // The two reads disagree: a docs list next to an identical tree.
+    const disagree = pr({ ok: true, files: ["docs/a.md"], identical: true, mode: "merge-base" });
+    expect(disagree.docsOnly).toBe(false);
+    expect(disagree.reason).toContain("disagree");
+    // H1: the event claimed nothing changed next to a docs-only diff: a red job, never light.
+    const claimed = pr(read(["docs/a.md"]), { eventClaimedEmpty: true });
+    expect(claimed.contradiction).toBe(true);
+    expect(claimed.docsOnly).toBe(false);
+  });
+
+  it("DL5: only a merge-base read against the default branch, on a pull request, may go light", () => {
+    // L1: a pinned pair with no merge base.
+    expect(pr(pinnedPair(["docs/a.md"])).docsOnly).toBe(false);
+    expect(pr({ ok: true, files: ["docs/a.md"], identical: false }).docsOnly).toBe(false);
+    // M1: a base that is not the default branch, or a value that is not a yes.
+    for (const baseIsDefaultBranch of [false, "false", undefined, null, 1, "TRUE"]) {
+      expect(pr(read(["docs/a.md"]), { baseIsDefaultBranch }).docsOnly, String(baseIsDefaultBranch)).toBe(false);
+    }
+    // Every push, dispatch, merge group or unknown event runs the full suite.
+    for (const eventName of ["push", "workflow_dispatch", "merge_group", "schedule", "", undefined]) {
+      expect(pr(read(["docs/a.md"]), { eventName }).docsOnly, String(eventName)).toBe(false);
+    }
+    for (const [base, head] of [["main", SHA_B], [SHA_A, SHA_A], [SHA_A, ""]] as Array<[unknown, unknown]>) {
+      expect(pr(read(["docs/a.md"]), { base, head }).docsOnly).toBe(false);
+    }
+  });
+
+  it("DL6: an empty diff keeps the marker fast path exactly, and is never docs-light", () => {
+    const verdict = emptyClaim(read([]));
+    expect(verdict.markerOnly).toBe(true);
+    expect(verdict.docsOnly).toBe(false);
+    expect(verdict.changedFiles).toBe(0);
+    expect(verdict.reason).toContain("no file changed");
+  });
+
+  it("DL7: nothing the pull request wrote can make it light", () => {
+    const verdict = pr(read(["docs/a.md", "server/db.ts"]), { title: "docs only", labels: ["docs-only"], branch: "agent/reports/log" });
+    expect(verdict.docsOnly).toBe(false);
+  });
+
+  it("DL8: the workflow output carries docs_only, and it is true only on the light path", () => {
+    const env = { GITHUB_EVENT_NAME: "pull_request", BASE_SHA: SHA_A, HEAD_SHA: SHA_B, EVENT_CLAIMED_EMPTY: "false", BASE_IS_DEFAULT_BRANCH: "true" };
+    const outputOf = (files: string[], overrides: Record<string, string> = {}) => {
+      let out = "";
+      const code = runCli([], { ...env, ...overrides }, () => read(files), (chunk: string) => { out += chunk; });
+      return { code, out };
+    };
+    const light = outputOf(["docs/DECISIONS.md", "docs/plans/assignments.json"]);
+    expect(light.code).toBe(0);
+    expect(light.out).toContain("docs_only=true");
+    expect(light.out).toContain("marker_only=false");
+    expect(light.out.trim().split("\n").every((line) => /^[a-z_]+=/.test(line))).toBe(true);
+    expect(outputOf(["docs/DECISIONS.md", "server/db.ts"]).out).toContain("docs_only=false");
+    expect(outputOf(["docs/DECISIONS.md"], { BASE_IS_DEFAULT_BRANCH: "false" }).out).toContain("docs_only=false");
+    expect(outputOf([], { EVENT_CLAIMED_EMPTY: "true" }).out).toContain("docs_only=false");
+    expect(outputOf(["docs/DECISIONS.md"], { GITHUB_EVENT_NAME: "push" }).out).toContain("docs_only=false");
+    let unreadableOut = "";
+    runCli([], env, () => unreadable("no merge base"), (chunk: string) => { unreadableOut += chunk; });
+    expect(unreadableOut).toContain("docs_only=false");
+  });
+
+  it("DL9: the real reader on a real repository: docs-only goes light, a code file moved into docs/ does not", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "classify-ci-docs-"));
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+      git("init", "-b", "main");
+      git("config", "user.email", "ci@example.invalid");
+      git("config", "user.name", "CI");
+      git("config", "commit.gpgsign", "false");
+      fs.mkdirSync(path.join(dir, "docs"));
+      fs.mkdirSync(path.join(dir, "server"));
+      fs.writeFileSync(path.join(dir, "docs", "DECISIONS.md"), "base\n");
+      fs.writeFileSync(path.join(dir, "server", "db.ts"), "export const x = 1;\n");
+      git("add", "-A");
+      git("commit", "-m", "base");
+      const base = git("rev-parse", "HEAD");
+      fs.writeFileSync(path.join(dir, "docs", "DECISIONS.md"), "changed\n");
+      fs.writeFileSync(path.join(dir, "AGENTS.md"), "rules\n");
+      git("add", "-A");
+      git("commit", "-m", "docs");
+      const docsHead = git("rev-parse", "HEAD");
+      const run = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const light = pr(readGitDiff(base, docsHead, run), { base, head: docsHead });
+      expect(light.docsOnly).toBe(true);
+      git("mv", "server/db.ts", "docs/db.md");
+      git("commit", "-m", "move code into docs");
+      const movedHead = git("rev-parse", "HEAD");
+      const moved = pr(readGitDiff(base, movedHead, run), { base, head: movedHead });
+      expect(moved.docsOnly).toBe(false);
+      expect(moved.changedFiles).toBe(4);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("CI-docs-light: the light test set is the script tests plus every test that reads docs", () => {
+  const SOURCES: Record<string, string> = {
+    "scripts/queueJsonCanonical.test.ts": 'readFileSync("docs/plans/assignments.json")',
+    "server/queueOpenAlerts.test.ts": 'readFileSync(resolve(process.cwd(), "docs/queue-open-alerts-spec.md"))',
+    "shared/groupPlan.test.ts": 'readFileSync(new URL("../docs/plans/GROUP-schema-contract.md", import.meta.url))',
+    "client/src/components/employer/employerPlans.test.ts": 'readFileSync(path.resolve(__dirname, "../../../../PRICING.md"))',
+    "client/src/pages/docsIndex.test.tsx": 'readdirSync(join(root, "docs"))',
+    "server/spec.spec.ts": 'readFileSync("docs/a.md")',
+    "server/db.test.ts": 'expect(add(1, 2)).toBe(3)',
+    "client/src/pages/comment.test.tsx": "// packet docs/plans/D-048-auth.md\nrender(<Page />)",
+    "server/docs.ts": 'readFileSync("docs/a.md")',
+    "e2e/plans.e2e.ts": 'readFileSync("docs/a.md")',
+    "design/goal-ui/captures/x/sandbox-audit.test.ts": 'readFileSync("docs/a.md")',
+  };
+
+  it("DT1: names the scripts directory first, then each test outside it that reads a doc, sorted", () => {
+    const files = selectDocsLightTests(Object.keys(SOURCES), (file: string) => SOURCES[file]);
+    expect(files).toEqual([
+      "scripts/",
+      "client/src/components/employer/employerPlans.test.ts",
+      "client/src/pages/docsIndex.test.tsx",
+      "server/queueOpenAlerts.test.ts",
+      "server/spec.spec.ts",
+      "shared/groupPlan.test.ts",
+    ]);
+  });
+
+  it("DT2: a test file it cannot read is kept, never dropped", () => {
+    const files = selectDocsLightTests(["server/unreadable.test.ts"], () => { throw new Error("EACCES"); });
+    expect(files).toEqual(["scripts/", "server/unreadable.test.ts"]);
+  });
+
+  it("DT3: the real repository's doc-reading tests are in the light set", () => {
+    let out = "";
+    const code = runCli(["--docs-light-tests"], {}, readGitDiff, (chunk: string) => { out += chunk; });
+    expect(code).toBe(0);
+    const files = out.trim().split("\n");
+    expect(files[0]).toBe("scripts/");
+    for (const file of ["server/queueOpenAlerts.test.ts", "shared/groupPlan.test.ts", "client/src/components/employer/employerPlans.test.ts"]) {
+      expect(files, file).toContain(file);
+    }
+    expect(files.every((file) => file === "scripts/" || /^(server|shared|client\/src)\//.test(file))).toBe(true);
+  });
+});
+
+// CI-docs-light-on-main (23 Dec 2026): the event that actually costs a cycle is a push to main. A docs-only
+// commit pushed to main used to run the whole matrix, and every full run also moves the deploy target forward.
+// The same allow-list now answers for a push to main, from the event's own before/after pair, and nothing else
+// may take it: a push to any other branch, a dispatch, a re-run, an unreadable pair or one path outside the
+// allow-list all run the full required steps.
+describe("CI-docs-light-on-main: a docs-only push to main goes light, and nothing else does", () => {
+  const push = (diff: unknown, extra: Record<string, unknown> = {}) =>
+    decide({ eventName: "push", base: SHA_A, head: SHA_B, diff: diff as never, pushIsMain: true, ...extra });
+
+  it("lightens a push to main whose every changed path is documentation", () => {
+    const verdict = push(read(["docs/plans/CI-deploy-head-move.md", "docs/DECISIONS.md"]));
+    expect(verdict.docsOnly).toBe(true);
+    expect(verdict.markerOnly).toBe(false);
+    expect(verdict.reason).toContain("push to main");
+  });
+
+  it("runs everything for a push to main that touches one runtime path", () => {
+    expect(push(read(["docs/plans/CI-deploy-head-move.md", "server/db.ts"])).docsOnly).toBe(false);
+    expect(push(read(["scripts/deployTargetDecision.mjs"])).docsOnly).toBe(false);
+  });
+
+  it("runs everything for a push that is not to main", () => {
+    expect(push(read(["docs/DECISIONS.md"]), { pushIsMain: false }).docsOnly).toBe(false);
+    expect(push(read(["docs/DECISIONS.md"]), { pushIsMain: "false" }).docsOnly).toBe(false);
+  });
+
+  it("runs everything for a dispatch or a re-run on main", () => {
+    for (const eventName of ["workflow_dispatch", "workflow_run", "merge_group", ""]) {
+      expect(decide({ eventName, base: SHA_A, head: SHA_B, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly, eventName).toBe(false);
+    }
+  });
+
+  it("never trusts an unreadable, unpinned, same-commit or disagreeing push read", () => {
+    expect(push({ ok: false, reason: "no git" }).docsOnly).toBe(false);
+    expect(push(pinnedPair(["docs/DECISIONS.md"])).docsOnly).toBe(false);
+    expect(push(read(["docs/DECISIONS.md"], true)).docsOnly).toBe(false);
+    expect(push(read([])).docsOnly).toBe(false);
+    expect(decide({ eventName: "push", base: "abc", head: SHA_B, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly).toBe(false);
+    expect(decide({ eventName: "push", base: SHA_A, head: SHA_A, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly).toBe(false);
+    expect(decide({ eventName: "push", base: "0".repeat(40), head: SHA_B, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly).toBe(false);
+  });
+
+  it("maps the workflow environment onto the same rule", () => {
+    const env = { GITHUB_EVENT_NAME: "push", PUSH_BASE_SHA: SHA_A, PUSH_HEAD_SHA: SHA_B, PUSH_IS_MAIN: "true" };
+    expect(classify(env, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(true);
+    expect(classify({ ...env, PUSH_IS_MAIN: "false" }, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
+    expect(classify({ ...env, GITHUB_EVENT_NAME: "workflow_dispatch" }, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
+  });
+});
+
+describe("CI-docs-light-on-main: the workflow wires the push pair and the light typecheck", () => {
+  const workflow = fs.readFileSync(path.join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+
+  it("classifies the push's own before/after pair under their own names", () => {
+    expect(workflow).toContain("PUSH_BASE_SHA: ${{ github.event.before }}");
+    expect(workflow).toContain("PUSH_HEAD_SHA: ${{ github.event.after }}");
+    expect(workflow).toContain("PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}");
+    // The pull request pair keeps its pinned literals: this change adds a second pair, it does not rewrite the first.
+    expect(workflow).toContain("BASE_SHA: ${{ github.event.pull_request.base.sha }}");
+  });
+
+  it("does not use a workflow-level path filter, which would silence the CI completion the deploys listen to", () => {
+    expect(workflow).not.toMatch(/^ {2}paths-ignore:/m);
+    expect(workflow).not.toMatch(/^ {2}paths:/m);
+  });
+
+  it("leaves typecheck running in full, as the repo's own shape tests pin", () => {
+    const typecheck = workflow.slice(workflow.indexOf("- name: Typecheck"), workflow.indexOf("- name: Design tokens"));
+    expect(typecheck).not.toContain("if:");
   });
 });

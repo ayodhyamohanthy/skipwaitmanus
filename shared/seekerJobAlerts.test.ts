@@ -27,8 +27,8 @@ function signedJson(value: object, domain = UNSUBSCRIBE_TOKEN_DOMAIN): string {
 }
 
 describe("saved job alert contracts", () => {
-  it("starts dark and preserves the free search and daily digest caps", () => {
-    expect(ALERTS_DIGEST_ENABLED).toBe(false);
+  it("ships the digest switch on (ALERTS-referrer-joins; false is the rollback) and preserves the free search and daily digest caps", () => {
+    expect(ALERTS_DIGEST_ENABLED).toBe(true);
     expect(FREE_SAVED_JOB_ALERT_LIMIT).toBe(3);
     expect(MAX_DIGEST_JOB_ITEMS).toBe(10);
     expect(MAX_DIGESTS_PER_PERSON_UTC_DAY).toBe(1);

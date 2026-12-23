@@ -1,9 +1,10 @@
-import { getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canonicalPeople, jobs, messages, notifications, profiles, referralAttachments, referralAvailabilitySlots, referralRequestPasses, referralRequestSaves, referralRequests, referralTransitionEvents, userBlocks, users } from "../drizzle/schema";
+import { canonicalPeople, companies, companyDomains, jobs, messages, notifications, profiles, referralAttachments, referralAvailabilitySlots, referralRequestPasses, referralRequestSaves, referralRequests, referralTransitionEvents, userBlocks, users } from "../drizzle/schema";
+import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import * as db from "./db";
 import { notifyColleaguesOfReleasedRequest } from "./poolNudges";
@@ -97,6 +98,50 @@ describe("D-193 pool nudges: waiting count", () => {
     const off = await request(app).get("/api/company-referrals/inbox").set("x-test-user", String(RELEASER));
     expect(off.status).toBe(200);
     expect(off.body).not.toHaveProperty("waitingCount");
+  });
+});
+
+describe("D-490 pool nudges: exact listed colleagues", () => {
+  const sibling = "example.org";
+  const notify = (companyDomain: string) => store.db.transaction(tx => notifyColleaguesOfReleasedRequest(tx, {
+    requestId: ID, companyDomain, seekerUserId: SEEKER, releasingReferrerId: RELEASER, revision: 1,
+  }));
+
+  beforeEach(async () => {
+    await store.db.insert(companies).values({ id: 1, status: "listed" });
+    await store.db.insert(companyDomains).values([
+      { companyId: 1, domain: "example.com", isPrimary: true },
+      { companyId: 1, domain: sibling, isPrimary: false },
+    ]);
+    await store.db.insert(canonicalPeople).values({ id: 8, suspended: true });
+    const employee = (userId: number, extra: Row = {}) => full(profiles, {
+      userId, accountType: "referrer", workEmailDomain: sibling, workEmailVerifiedAt: NOW, paused: false, referralCapacity: 3, ...extra,
+    });
+    await store.db.insert(users).values([11, 12, 13, 14, 15, 16].map(id => full(users, { id, openId: `employee-${id}`, suspended: id === 14, canonicalPersonId: id === 15 ? 8 : null })));
+    await store.db.insert(profiles).values([
+      employee(11), employee(12, { workEmailDomain: "staff.example.org" }), employee(13, { workEmailVerifiedAt: null }),
+      employee(14), employee(15), employee(16),
+    ]);
+    await store.db.insert(userBlocks).values({ blockerUserId: 16, blockedUserId: SEEKER });
+  });
+
+  it.each(["example.com", " EXAMPLE.ORG "])("notifies only eligible colleagues across both domains once for a release at %s", async domain => {
+    expect(await notify(domain)).toBe(2);
+    await notify(domain);
+    expect(releaseNotices().map(row => row.userId)).toEqual([COLLEAGUE, 11]);
+    expect(JSON.stringify(releaseNotices())).not.toContain(SEEKER_NAME);
+  });
+
+  it("does not expand hidden companies", async () => {
+    await store.db.update(companies).set({ status: "hidden" }).where(eq(companies.id, 1));
+    await notify("example.com");
+    expect(releaseNotices().map(row => row.userId)).toEqual([COLLEAGUE]);
+  });
+
+  it("skips all colleagues for a sandbox release", async () => {
+    await store.db.update(users).set({ email: SANDBOX_SEEKER_EMAIL }).where(eq(users.id, SEEKER));
+    expect(await notify("example.com")).toBe(0);
+    expect(releaseNotices()).toEqual([]);
   });
 });
 

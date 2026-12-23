@@ -3,14 +3,28 @@
 // used by the server's search ranking and by the client's labels, so both agree on "there".
 import { z } from "zod";
 
-export const PREFERRED_LOCATION_MAX = 80;
+export const PREFERRED_LOCATION_MAX = 200;
 
-/** The location a seeker typed: trimmed, 1..80 characters. */
+/** The location a seeker typed or selected: trimmed, 1..200 characters. */
 export const preferredLocationSchema = z.string().trim().min(1).max(PREFERRED_LOCATION_MAX);
 
-/** Case, accent and punctuation folded to single spaces. */
+// Keep native-script letters, numbers and marks; punctuation and Unicode spacing separate words.
+const LOCATION_SEPARATORS = new RegExp("[^\\p{L}\\p{N}\\p{M}]+", "gu");
+
+/** Case and accents folded, with punctuation and spacing collapsed without erasing Unicode names. */
 export function foldLocation(value: string): string {
-  return value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(LOCATION_SEPARATORS, " ").trim();
+}
+
+// What boards send when they have no place at all ("N/A", "LOCATION", "TBD"). Dropped at sync and never shown as a
+// job's location; shared by the server's sync filter and the company page and ask drawer's rawLocation fallback (D-842).
+const PLACEHOLDERS = new Set(["location", "locations", "tbd", "tba", "n a", "na", "none", "null", "undefined",
+  "unknown", "not specified", "unspecified", "to be determined", "to be announced"]);
+
+/** True when a source location is a placeholder rather than a place, or is blank. */
+export function isPlaceholderLocation(value: string): boolean {
+  const folded = foldLocation(value);
+  return !folded || PLACEHOLDERS.has(folded);
 }
 
 // Common other names for the same place, both ways. Small on purpose: exact place names do the rest.
@@ -23,8 +37,8 @@ const ALIAS_GROUPS: readonly (readonly string[])[] = [
   ["new york", "nyc", "new york city"],
   ["san francisco", "sf", "bay area"],
   ["washington dc", "washington d c"],
-  ["united states", "usa", "us"],
-  ["united kingdom", "uk"],
+  ["united states", "usa", "us", "america"],
+  ["united kingdom", "uk", "britain"],
   ["uae", "united arab emirates"],
 ];
 

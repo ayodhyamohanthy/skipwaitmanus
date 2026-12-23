@@ -2,13 +2,13 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
@@ -17,7 +17,11 @@ import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
 const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+// decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
+const realRegister = mergeDecisionRegister([
+  ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;
@@ -32,12 +36,13 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
 const claimBy = (who: string, id: string, hoursAgo = 1, merged = false): Branch =>
   ({ tipMs: NOW - hoursAgo * HOUR, tipSha: "a".repeat(40), merged, markers: [{ verb: "Claim", id, who }] });
 type Report = { id: string; status: string; who: string; at: number; note: string };
-type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister> };
+type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister>; prFacts?: [string, Record<string, unknown>][] };
 const pick = (tasks: ReturnType<typeof task>[], opts: PickOpts = {}) =>
   pickNextTask({
     tasks, mainCi: opts.ci ?? green, branches: new Map(opts.branches ?? []), openPrs: opts.prs === null ? null : new Map(opts.prs ?? []),
     prCi: new Map((opts.prCi ?? []).map(([b, state]) => [b, { state, ...(state === "green" ? { sha: "a".repeat(40) } : {}), at: new Map(opts.prCiAt ?? []).get(b) }])), reports: opts.reports ?? [],
     mergedHeads: opts.merged === null ? null : new Map((opts.merged ?? []).map(([b, shas]) => [b, new Set(shas)])),
+    prFacts: new Map(opts.prFacts ?? []),
     now: NOW, claimant: opts.claimant ?? null, register: opts.register ?? [],
   });
 type Outcome = { kind: string; id: string | null };
@@ -65,6 +70,51 @@ const newestAffectingDecision = (t: { id: string; syncedTo?: string }, register:
 };
 
 /**
+ * D-509's levels, restated from the prose of docs/plans/PICKER-priority.md and importing nothing from the picker, for
+ * the same reason as the oracle below: one production mistake must not satisfy both sides of a comparison. Returns
+ * each open row's level as a number (0 for P0). The clock is the fixtures' `NOW`; the roadmap's later rows are left
+ * out on both sides (these picks pass none), and scripts/nextTaskPriority.test.ts pins that rule on its own.
+ */
+const restatedLevels = (tasks: ReturnType<typeof task>[], register: RegisterEntry[] = []): Map<string, number> => {
+  const DAY = 24 * HOUR;
+  const today = Math.floor(NOW / DAY) * DAY;
+  const dayOf = (date: string) => Date.parse(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`);
+  // A decision dated within the last 14 days (tomorrow's date still counts: the register runs ahead of UTC).
+  const named = new Set(register.filter(e => dayOf(e.date) >= today - 14 * DAY && dayOf(e.date) <= today + DAY).flatMap(e => e.affects ?? []));
+  const open = tasks.filter(t => t.status !== "done");
+  const isDone = (id: string) => tasks.some(t => t.id === id && t.status === "done");
+  const level = new Map<string, number>(), placed = new Set<string>();
+  for (const t of open) {
+    const row = t as ReturnType<typeof task> & { note?: string; priority?: string; priorityBy?: string };
+    const note = String(row.note ?? "");
+    const release = /[-.]release$/.test(t.id) || /^(?:Release|Turn on)\s/.test(t.title);
+    let own = 2;
+    if (/^Fixes release: [a-f0-9]{40}\s*$/m.test(note) || /^Fixes incident: #[1-9][0-9]*\s*$/m.test(note) || /^P0(?![A-Za-z0-9])/.test(t.title)) own = 0;
+    else if (named.has(t.id) || (release && t.dependsOn.every(isDone))) own = 1;
+    else if (/^D-048-K-/.test(t.id) || t.status === "architect" || t.status === "owner") own = 3;
+    // An override needs its decision and never lowers a computed P0.
+    const set = ["P0", "P1", "P2", "P3"].indexOf(row.priority ?? "");
+    if (own !== 0 && set >= 0 && /^D-\d{3,}$/.test(row.priorityBy ?? "")) { level.set(t.id, set); placed.add(t.id); }
+    else level.set(t.id, own);
+  }
+  // A dependency of a P0 row is P0, and of a P1 row P1, through every open link; a row is only ever raised.
+  for (const from of [0, 1]) {
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const t of open) {
+        if (level.get(t.id) !== from) continue;
+        for (const d of t.dependsOn) {
+          if ((level.get(d) ?? -1) <= from || (from === 1 && placed.has(d))) continue;
+          level.set(d, from);
+          moved = true;
+        }
+      }
+    }
+  }
+  return level;
+};
+
+/**
  * D-272's empty-board eligibility property, restated independently (owner finite acceptance findings, PR #952,
  * 2026-11-02). This is written from the picker's contract in prose, not from its code, so it is a real cross-check:
  * on a green main with no branches, no pull requests and no reports, the picker hands the first row in order whose
@@ -72,6 +122,8 @@ const newestAffectingDecision = (t: { id: string; syncedTo?: string }, register:
  * packet as an `architect` — except that a row a newer decision names (D-202) is handed as a `resync` first.
  * `done`, `in-review` and `owner` rows are not ordinary build candidates. Shared files (D-314) and busy lanes
  * (D-399) never hold another row's build; isolated worktrees and integration preserve both changes.
+ * D-509 (owner, Dec 10 2026) puts a level above that order: the highest level with such a row is handed first, and
+ * "first row in order" holds inside one level (`restatedLevels` above).
  *
  * The first version of this property returned early on `stop`/`wait` (zero assertions), asserted `build`
  * unconditionally (so a legitimate architect-first registry failed) and let a `resync`/`architect` re-hand of a
@@ -83,17 +135,23 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
   const doneIds = new Set(tasks.filter(t => t.status === "done").map(t => t.id));
   const unmet = (t: ReturnType<typeof task>) => (t.dependsOn ?? []).filter(d => !doneIds.has(d));
   const stale = (t: ReturnType<typeof task>) => newestAffectingDecision(t, register) !== null;
-  for (const t of tasks) {
-    if (t.status === "done" || unmet(t).length) continue;
-    if (stale(t) && t.status !== "owner") return { kind: "resync", id: t.id };
-    if (t.status === "architect") return { kind: "architect", id: t.id };
-    if (t.status !== "todo") continue;
-    return { kind: "build", id: t.id };
+  // D-509: the highest level with a row to hand comes first; inside a level, the first row in list order.
+  const level = restatedLevels(tasks, register);
+  for (let at = 0; at < 4; at += 1) {
+    for (const t of tasks) {
+      if (t.status === "done" || level.get(t.id) !== at || unmet(t).length) continue;
+      if (stale(t) && t.status !== "owner") return { kind: "resync", id: t.id };
+      if (t.status === "architect") return { kind: "architect", id: t.id };
+      if (t.status !== "todo") continue;
+      return { kind: "build", id: t.id };
+    }
   }
   // D-399: with nothing else eligible, the first in-sync row parked at `owner` that has a packet is built ahead
   // (never landed: an `owner` row gets no review, fix or landing). A stale one stays with the owner (D-202).
-  const parked = tasks.find(t => t.status === "owner" && typeof t.packet === "string" && !stale(t));
-  if (parked) return { kind: "build", id: parked.id };
+  for (let at = 0; at < 4; at += 1) {
+    const parked = tasks.find(t => level.get(t.id) === at && t.status === "owner" && typeof t.packet === "string" && !stale(t));
+    if (parked) return { kind: "build", id: parked.id };
+  }
   return { kind: "none", id: null };
 };
 
@@ -176,7 +234,8 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
       { name: "dependency not done, hand the dependency", tasks: [task("A", { dependsOn: ["B"] }), task("B")], expect: { kind: "build", id: "B" } },
       { name: "dependency done, hand the row", tasks: [task("A", { dependsOn: ["B"] }), task("B", { status: "done" })], expect: { kind: "build", id: "A" } },
       { name: "architect row alone", tasks: [task("A", { status: "architect" })], expect: { kind: "architect", id: "A" } },
-      { name: "architect row before a todo row", tasks: [task("A", { status: "architect" }), task("B")], expect: { kind: "architect", id: "A" } },
+      // D-509: a row waiting for its packet is P3, so the ready todo row below it (P2) is handed first.
+      { name: "architect row above a todo row", tasks: [task("A", { status: "architect" }), task("B")], expect: { kind: "build", id: "B" } },
       { name: "stale row is handed as resync", tasks: [task("A", { syncedTo: "D-1" })], register: staleOne, expect: { kind: "resync", id: "A" } },
       // MS4, which survived every mutant before this board existed: a stale row the owner holds is never handed —
       // not even as a `resync`, because the badge is a hand-out and an `owner` row is not handed at all.
@@ -255,6 +314,20 @@ describe("main's CI decides first (D-082)", () => {
     expect(ciStateFromRuns([]).state).toBe("unknown");
   });
 
+  it("pages past a queued backlog until a completed run is found (PICKER-main-ci-backlog)", () => {
+    // 20 Dec 2026: 11 queued main CI runs pushed the last completed run past the newest page, so the
+    // picker read main's CI as unknown and stopped every session.
+    expect(ciRunsHaveCompleted([run("queued", null), run("in_progress", null)])).toBe(false);
+    expect(ciRunsHaveCompleted([run("queued", null), run("completed", "success")])).toBe(true);
+    expect(ciRunsHaveCompleted([run("completed", "cancelled"), run("completed", "skipped")])).toBe(false);
+    expect(ciRunsHaveCompleted([])).toBe(false);
+    // The newest run is still the queued one; the completed run found on a later page decides green/red.
+    const queued = Array.from({ length: 100 }, () => run("queued", null));
+    const done = run("completed", "success", "d".repeat(40));
+    expect(ciStateFromRuns([...queued, done]).state).toBe("running");
+    expect(ciStateFromRuns([...queued, run("completed", "failure", "d".repeat(40))]).state).toBe("running-after-red");
+  });
+
   it("while main is red, fixing it comes first and only one agent gets it; the rest get non-landing work (D-324)", () => {
     const red = { state: "red", sha: "c".repeat(40), url: "https://ci/red" };
     expect(pick([task("A")], { ci: red })).toMatchObject({ kind: "fix-main", lock: "agent/queue/fix-main-cccccccc", parent: null });
@@ -291,8 +364,11 @@ describe("new work: order, dependencies, lanes and claims", () => {
     expect(result).toMatchObject({ kind: "build", task: { id: "D" } });
     const withoutD = tasks.filter(t => t.id !== "D");
     expect(pick(withoutD, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")], writing] })).toMatchObject({ kind: "build", task: { id: "F" } });
-    // D-109: nobody is writing A's packet, so the next agent writes it first.
-    expect(pick(tasks, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")]] })).toMatchObject({ kind: "architect", task: { id: "A" } });
+    // D-509: a row waiting for its packet is P3, so with nobody writing A's packet the ready builds D and F (P2) still
+    // come first. D-109: once they are gone the next agent writes the packet, before B is built ahead of it.
+    expect(pick(tasks, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")]] })).toMatchObject({ kind: "build", task: { id: "D" } });
+    const noReadyBuild = tasks.filter(t => !["D", "F"].includes(t.id));
+    expect(pick(noReadyBuild, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")]] })).toMatchObject({ kind: "architect", task: { id: "A" } });
   });
 
   it("counts a branch merged into main as done, so its dependents unblock", () => {
@@ -311,7 +387,8 @@ describe("new work: order, dependencies, lanes and claims", () => {
 
   it("says why nothing is pickable", () => {
     const result = pick([task("A", { status: "done" }), task("B", { status: "owner", packet: null })]);
-    expect(result).toEqual({ kind: "none", skipped: [{ id: "A", reason: "done" }, { id: "B", reason: "waits for the owner" }] });
+    // D-509: the reasons are listed in hand-out order, so the open rows come first and the finished ones last.
+    expect(result).toEqual({ kind: "none", skipped: [{ id: "B", reason: "waits for the owner" }, { id: "A", reason: "done" }] });
   });
 });
 
@@ -497,7 +574,9 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     const tasks = [task("F", { status: "architect", packet: null }), task("P", { status: "architect", packet: null, dependsOn: ["F"] }), task("C")];
     const writingF: [string, Branch] = ["agent/architect/f", claimBy("Qwen · s1", "F", 1)];
     expect(pick(tasks, { branches: [writingF], claimant: "Kimi · s2" })).toMatchObject({ kind: "build", task: { id: "C" } });
-    expect(pick(tasks, { claimant: "Kimi · s2" })).toMatchObject({ kind: "architect", task: { id: "F" } });
+    // D-509: both packets are P3, so the ready build C (P2) comes first; between the packets, the one depended on does.
+    expect(pick(tasks, { claimant: "Kimi · s2" })).toMatchObject({ kind: "build", task: { id: "C" } });
+    expect(pick(tasks.filter(t => t.id !== "C"), { claimant: "Kimi · s2" })).toMatchObject({ kind: "architect", task: { id: "F" } });
   });
   it("a task whose dependency is not done gets no work handed out: no continue, takeover or make-green (D-134)", () => {
     const tasks = [task("A", { lane: "X" }), task("B", { dependsOn: ["A"] })];
@@ -679,19 +758,31 @@ describe("a red priority holds its lane and its dependents (D-085, narrowed by D
 describe("tasks waiting for a packet (D-085; any agent writes it since D-109)", () => {
   const arch = task("P", { status: "architect", packet: null });
 
+  const builtB = task("B", { status: "done" });
+
   it("are offered to any agent in priority order", () => {
-    expect(pick([arch, task("B")], { claimant: "Claude Code · s9" })).toMatchObject({ kind: "architect", task: { id: "P" }, lock: "agent/architect/p", lockExists: false });
-    expect(pick([arch, task("B")], { claimant: "Qwen · s1" })).toMatchObject({ kind: "architect", task: { id: "P" }, lock: "agent/architect/p" });
+    // D-509: a row waiting for its packet is P3, so the ready build B (P2) is handed first, whoever asks.
+    expect(pick([arch, task("B")], { claimant: "Claude Code · s9" })).toMatchObject({ kind: "build", task: { id: "B" } });
+    expect(pick([arch, task("B")], { claimant: "Qwen · s1" })).toMatchObject({ kind: "build", task: { id: "B" } });
+    // With no ready build left, any agent writes the packet.
+    expect(pick([arch, builtB], { claimant: "Claude Code · s9" })).toMatchObject({ kind: "architect", task: { id: "P" }, lock: "agent/architect/p", lockExists: false });
+    expect(pick([arch, builtB], { claimant: "Qwen · s1" })).toMatchObject({ kind: "architect", task: { id: "P" }, lock: "agent/architect/p" });
+    // A decision of the last 14 days that names the row makes it P1: its packet then comes before the P2 build.
+    const named = [{ ...decisionEntry("D-2", ["P"]), date: "2026-10-19" }];
+    expect(pick([arch, task("B")], { claimant: "Qwen · s1", register: named })).toMatchObject({ kind: "architect", task: { id: "P" }, priority: { level: "P1" } });
     const writing: [string, Branch] = ["agent/architect/p", claimBy("Kimi · s3", "P", 1)];
     expect(pick([arch, task("B")], { branches: [writing], claimant: "Qwen · s1" })).toMatchObject({ kind: "build", task: { id: "B" } });
   });
 
   it("an architect claim continues for its holder, waits for others, and is free again after 2 quiet hours", () => {
     const held: [string, Branch] = ["agent/architect/p", claimBy("Claude Code · s9", "P", 1)];
-    expect(pick([arch, task("B")], { branches: [held], claimant: "Claude Code · s9" })).toMatchObject({ kind: "continue", of: "architect", task: { id: "P" } });
+    // D-509: the packet is P3 work, so its holder is handed the ready build B (P2) first and told it still holds
+    // the packet; the packet comes back once no ready build is left.
+    expect(pick([arch, task("B")], { branches: [held], claimant: "Claude Code · s9" })).toMatchObject({ kind: "build", task: { id: "B" }, holds: { id: "P", branch: "agent/architect/p" } });
+    expect(pick([arch, builtB], { branches: [held], claimant: "Claude Code · s9" })).toMatchObject({ kind: "continue", of: "architect", task: { id: "P" } });
     expect(pick([arch, task("B")], { branches: [held], claimant: "Claude Code · s7" })).toMatchObject({ kind: "build", task: { id: "B" } });
     const quiet: [string, Branch] = ["agent/architect/p", claimBy("Claude Code · s9", "P", 3)];
-    expect(pick([arch, task("B")], { branches: [quiet], claimant: "Claude Code · s7" })).toMatchObject({ kind: "architect", lockExists: true, from: "Claude Code · s9" });
+    expect(pick([arch, builtB], { branches: [quiet], claimant: "Claude Code · s7" })).toMatchObject({ kind: "architect", lockExists: true, from: "Claude Code · s9" });
   });
 });
 
@@ -717,9 +808,11 @@ describe("Claude Code sessions build too (D-200)", () => {
     expect(pick([task("A")], { ci: red, claimant: ceo }).kind).toBe("fix-main");
     expect(pick([task("A")], { branches: [["agent/queue/a", claimBy(ceo, "A", 1)]], claimant: ceo })).toMatchObject({ kind: "continue", of: "build" });
     expect(pick([task("A"), t1], { branches: [built], prs: [pr], claimant: ceo })).toMatchObject({ kind: "review", task: { id: "M" } });
-    // Pending before new: a review waiting on the CEO comes before writing a new packet, then the packet.
+    // Pending before new: a review waiting on the CEO comes before writing a new packet. D-509: a row waiting for its
+    // packet is P3, so a ready build (P2) comes before the packet too, and the packet once no build is left.
     expect(pick([task("P", { status: "architect", packet: null }), t1], { branches: [built], prs: [pr], claimant: ceo })).toMatchObject({ kind: "review", task: { id: "M" } });
-    expect(pick([task("P", { status: "architect", packet: null }), task("A")], { claimant: ceo })).toMatchObject({ kind: "architect", task: { id: "P" } });
+    expect(pick([task("P", { status: "architect", packet: null }), task("A")], { claimant: ceo })).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(pick([task("P", { status: "architect", packet: null }), task("A", { status: "done" })], { claimant: ceo })).toMatchObject({ kind: "architect", task: { id: "P" } });
   });
 
   it("prints the CEO review when nothing at its level waits", () => {
@@ -1605,6 +1698,68 @@ globalThis.fetch = async input => {
       rmSync(fixture, { recursive: true, force: true });
     }
   });
+
+  it("pages past a queued main CI backlog to find the last completed run (PICKER-main-ci-backlog)", () => {
+    const fixture = mkdtempSync(path.join(os.tmpdir(), "next-task-main-ci-backlog-"));
+    const work = path.join(fixture, "work");
+    const origin = path.join(fixture, "origin.git");
+    const mock = path.join(fixture, "mock.mjs");
+    const run = (args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" });
+    const mainSha = "a".repeat(40);
+    try {
+      mkdirSync(work, { recursive: true });
+      execFileSync("git", ["init", "--bare", origin], { encoding: "utf8" });
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      run(["remote", "add", "origin", origin]);
+      mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+      writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
+      writeFileSync(path.join(work, "docs/DECISIONS.md"), [
+        "# Decisions",
+        "",
+        "| ID | Date | Decision | Evidence | Notes | Status |",
+        "|---|---|---|---|---|---|",
+        "| D-001 | 2026-10-19 | **One** | e | — | adopted |",
+        "",
+      ].join("\n"));
+      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+        version: 1,
+        repo: "o/r",
+        tasks: [{
+          id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
+          lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
+        }],
+      }, null, 2) + "\n");
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["push", "-u", "origin", "main"]);
+
+      writeFileSync(mock, `
+const response = body => ({ ok: true, status: 200, json: async () => body });
+const queued = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, status: 'queued', conclusion: null, head_sha: '${mainSha}', head_branch: 'main', updated_at: '2026-12-20T01:00:00Z', html_url: 'https://example.test/ci/q' }));
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) {
+    if (url.includes('&page=1')) return response({ workflow_runs: queued });
+    return response({ workflow_runs: [{ id: 999, status: 'completed', conclusion: 'success', head_sha: '${mainSha}', head_branch: 'main', updated_at: '2026-12-20T00:00:00Z', html_url: 'https://example.test/ci/main' }] });
+  }
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response([]);
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
+`);
+      const result = execFileSync(process.execPath, ["--import", mock, path.join(root, "scripts/next-task.mjs"), "--status"], {
+        cwd: work,
+        encoding: "utf8",
+        env: { ...process.env, GH_TOKEN: "fixture-not-real", NODE_USE_ENV_PROXY: "1" },
+      });
+      expect(result).toContain("main CI: running");
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
 });
 
 // PROCESS-review-gate (D-166): a verdict names the head it reviewed, so CI can tell a pass on this head from a pass on an older one.
@@ -1785,10 +1940,19 @@ describe("PICKER-owns-scope: the scope check", () => {
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 12]]) })).toEqual([]);
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 13]]) }).join("\n")).toContain("changed 13 lines");
   });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-  it("fails open when it cannot run at all, and says so", () => {
-    // Outside a pull request the queue gate stands aside, so this tests scope-check's own fail-open on any branch.
-    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], { encoding: "utf8", cwd: root, env: { ...process.env, GITHUB_EVENT_NAME: "push" } });
+  it.skip("fails open when it cannot run at all, and says so", () => {
+    // Outside a pull request every gate in scope-check stands aside, so this tests scope-check's own fail-open on any
+    // branch. GITHUB_EVENT_PATH must be cleared with GITHUB_EVENT_NAME: the spawn inherits the real CI event file, and
+    // test-integrity reads the pull-request body from it and judges the pull request under test before scope-check
+    // reaches its fail-open path (PROCESS-nextTask-failopen, 19 Dec 2026 - it failed on #3589, #3663, #3664 and passed
+    // on #3658, #3659, #3665, #3668). Clearing it keeps this case deterministic locally and in CI.
+    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], {
+      encoding: "utf8",
+      cwd: root,
+      env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: "", GITHUB_HEAD_REF: "", GITHUB_BASE_REF: "" },
+    });
     expect(run.status).toBe(0);
     expect(`${run.stdout}${run.stderr}`).toContain("could not run");
   });
@@ -2007,6 +2171,27 @@ describe("D-202: reading the decision register", () => {
     expect(() => parseDecisionRegister("| D-12 | 2026-10-01 | **One** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
     expect(() => parseDecisionRegister("| D-001 | 2026-10-01 | **One** | e | — | adopted |\n| D-001 | 2026-10-02 | **Two** | e | — | adopted |")).toThrow(/duplicate D-001/);
   });
+
+  it("reads a four-digit decision id after D-999 (D-1000)", () => {
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Nine nine nine** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **One thousand** | e | Affects tasks: A | adopted |",
+    ].join("\n"));
+    expect(register.map(e => e.id)).toEqual(["D-999", "D-1000"]);
+    expect(register[1].number).toBe(1000);
+    expect(register[1].affects).toEqual(["A"]);
+    expect(() => parseDecisionRegister("| D-10 | 2026-10-01 | **Ten** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+    expect(() => parseDecisionRegister("| D-abc | 2026-10-01 | **Bad** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+  });
+});
+
+describe("block evidence accepts four-digit decision ids", () => {
+  it("round-trips a D-1000 decision reference and refuses a two-digit one", () => {
+    const evidence = { version: 1, work: [], decisions: ["D-1000"], doneDependencies: [] };
+    const body = core.blockedReportBody("Needs evidence", evidence);
+    expect(core.parseReportBody(body)).toEqual({ note: "Needs evidence", evidence });
+    expect(() => core.parseReportBody('Needs evidence\nblock-evidence {"version":1,"work":[],"decisions":["D-10"],"doneDependencies":[]}')).toThrow(/block evidence/i);
+  });
 });
 
 describe("D-202: syncedTo is validated against the register", () => {
@@ -2019,6 +2204,17 @@ describe("D-202: syncedTo is validated against the register", () => {
     expect(errorsOf({ syncedTo: "D-9" })).toContain("syncedTo");
     expect(errorsOf({ syncedTo: "D-009" })).toContain("D-009");
     expect(errorsOf({ syncedTo: "D-001" })).toBe("");
+  });
+
+  it("accepts a four-digit syncedTo and still refuses a two-digit one", () => {
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Nine nine nine** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **One thousand** | e | — | adopted |",
+    ].join("\n"));
+    const errors = (extra: Record<string, unknown>) =>
+      validateAssignments({ version: 1, repo: "o/r", tasks: [task("A", extra)] }, exists, register).join("\n");
+    expect(errors({ syncedTo: "D-1000" })).toBe("");
+    expect(errors({ syncedTo: "D-10" })).toContain("syncedTo");
   });
 
   it("lets a done task omit it, but never lets one name a missing entry", () => {
@@ -2140,6 +2336,115 @@ describe("D-202: every pick opens with the newest decisions", () => {
   });
 });
 
+describe("D-942: the latest report and the assignment row agree", () => {
+  const report = (id: string, status: string): Report => ({ id, status, who: "Qwen · s1", at: NOW - HOUR, note: "status" });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+
+  it("withholds a latest-landed row still marked todo from build, hands its landed-report re-sync and shows it stale", () => {
+    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(pick([row("A")], { reports: [report("A", "landed")] }).kind).not.toBe("build");
+    // Once the row is marked done, the row is withheld from build and the next build (B) is handed.
+    expect(pick([row("A", { status: "done" }), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
+    const rows = board([row("A")], [report("A", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("tells the landed-report re-sync to set the row done, keep its fields and report landed", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed")] });
+    const text = renderPick(picked as never, { who: "Kimi · r1", date: "2026-10-20", claimed: true, register: registerOf([]) });
+    expect(text).toContain('set A\'s "status" to "done"');
+    expect(text).toContain('preserving its "syncedTo", "owns", "note"');
+    expect(text).toContain("--report landed --task A");
+  });
+
+  it("shows a landed bug-issue task done with no report gap and keeps it out of the latest-landed mismatch list", () => {
+    const bug = row("BUG-3632", { row: "PICKER-bug-issues", bugIssue: true, issueNumber: 3632 });
+    const rows = board([bug], [report("BUG-3632", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "BUG-3632", state: "done", reportGap: null });
+    expect(rows.filter(r => r.reportGap)).toEqual([]);
+    expect(pick([bug], { reports: [report("BUG-3632", "landed")] })).toMatchObject({ kind: "none" });
+    // The audit flag for an assignment row stays: a done row whose latest report is not landed is still flagged.
+    expect(board([row("A", { status: "done" })], [report("A", "review")])[0]).toMatchObject({ state: "done", reportGap: "done-row-without-landed-report" });
+  });
+
+  it("keeps a latest-landed row whose assignment row is done clean", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+
+  it("leaves a latest-review row marked todo open to the picker", () => {
+    expect(pick([row("A")], { reports: [report("A", "review")] })).toMatchObject({ kind: "build", task: { id: "A" } });
+    const rows = board([row("A")], [report("A", "review")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("flags a done row whose latest report is not landed, without touching the row status", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "review")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+    expect(row("A", { status: "done" }).status).toBe("done");
+  });
+
+  it("does not invent a report gap for an old done row that never had a report", () => {
+    const rows = board([row("A", { status: "done" })], []);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+});
+
+describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request merged is verified, never rebuilt", () => {
+  const merge = "b".repeat(40);
+  const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
+  const apiPaging = () => {
+    const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
+      ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
+      ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
+    if (!found) throw new Error("SEARCH-api-paging row missing from assignments.json");
+    return { ...(found as Record<string, unknown>), status: "todo" };
+  };
+
+  it("hands SEARCH-api-paging as a verification re-sync, not a build, when its own branch PR merged", () => {
+    const row = apiPaging();
+    const picked = pick([row as ReturnType<typeof task>], { prFacts: [[String(row.branch), { ownBranchPull: mergedPull(3638) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "SEARCH-api-paging" }, mergedBranchPr: { number: 3638, mergeSha: merge } });
+    expect(picked.kind).not.toBe("build");
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("verification re-sync");
+    expect(text).toContain("#3638");
+    expect(text).toContain("live acceptance");
+  });
+
+  it("keeps a merged PR whose live acceptance is still open as a verification re-sync and never marks the row done from the PR alone", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001, mergeSha: merge } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("A merged pull request alone never marks the row done");
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    expect(text).toContain("otherwise leave the row open with the remaining leg recorded");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: mergedPull(4001) }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "verify (merged PR)", health: "progress" });
+  });
+
+  it("keeps today's state on an unreadable lookup and never invents a verification re-sync", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: { unreadable: true } }]] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: { unreadable: true } }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo" });
+  });
+
+  it("keeps bug-issue rows on their bug path and ignores a task-style own-branch fact there", () => {
+    const bug = task("BUG-9", { bugIssue: true, issueNumber: 9, row: "PICKER-bug-issues" });
+    const picked = pick([bug], { prFacts: [[bug.branch, { ownBranchPull: mergedPull(77) }]] });
+    expect(picked).not.toHaveProperty("mergedBranchPr");
+  });
+
+  it("hands the verification re-sync ahead of its dependencies without build hand-off when nothing else is free", () => {
+    const picked = pick([task("A", { dependsOn: ["LATER"] }), task("LATER", { status: "owner" })], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4002) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4002 }, ahead: ["LATER"] });
+  });
+});
+
 describe("runLocalCleanup (BRANCH-HYGIENE-2)", () => {
   it("deletes merged local branches whose upstream is gone and reports one line", () => {
     const deleted: string[] = [];
@@ -2238,7 +2543,7 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
-  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+  it("reads N linear refs in two git processes, plus one ordered read for every merge-holding range together", () => {
     const f = fixture();
     try {
       const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
@@ -2246,9 +2551,29 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
       expect(f.calls()).toBe(2);
       f.reset();
-      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
-      expect(f.calls()).toBe(4);
+      // PICKER-branch-order-batch: two merge-holding ranges with no commit in common share one `rev-list --reverse`
+      // instead of one `git log` each, so the scan costs two batched reads plus one ordered read.
+      const disjoint = branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(3);
       for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      for (const tip of [f.tips.sideMerge, f.tips.mainMergedIn]) expect(disjoint.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps its own ordered read for a range that shares a commit with another merge-holding range", () => {
+    const f = fixture();
+    try {
+      // A takeover built on the merge-holding branch reaches every commit of that branch: the combined walk could
+      // interleave them differently, so both keep their own read (2 batched + 2 ordered) and both stay exact.
+      const takeover = f.commit(f.mainTree, [f.tips.sideMerge], "Claim TASK-5: Fixture · gggg");
+      f.reset();
+      const shared = branchFactsBatched([f.tips.sideMerge, takeover], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of [f.tips.sideMerge, takeover]) expect(shared.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      // The takeover's order is the branch's own order plus its claim last, never the combined walk's interleaving.
+      const side = branchFactsPerRef(f.tips.sideMerge, f.read);
+      expect(shared.get(takeover)?.commits.map(c => c.subject))
+        .toEqual([...side.commits.map(c => c.subject), "Claim TASK-5: Fixture · gggg"]);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
@@ -2260,5 +2585,21 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched(tips, failing);
       for (const tip of tips) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+});
+
+// D-548, PICKER-superseded-bug-pr: the board prints the pull request's real state, never the session's report text.
+describe("PICKER-superseded-bug-pr: board real pull request state", () => {
+  it("prints closed/reopened from the PR facts even when the report says closed", () => {
+    const NOW = Date.parse("2026-12-17T16:00:00Z");
+    const branch = "agent/bug/2661-live-qa-lcp";
+    const task = { id: "BUG-2661", title: "Live QA: LCP", row: "PICKER-bug-issues", packet: "docs/plans/QA-automated-testers.md", tier: 2, lane: "picker-bug-issues-2661", branch, status: "todo", dependsOn: [], bugIssue: true, issueNumber: 2661 };
+    const rows = statusBoard({
+      tasks: [task], branches: new Map([[branch, { tipMs: NOW - 3_600_000, tipSha: "b".repeat(40), merged: false, markers: [{ verb: "Claim", id: "BUG-2661", who: "Qwen · s1" }] }]]),
+      openPrs: new Map(), prFacts: new Map([[branch, { prState: "closed/reopened", reopened: true }]]),
+      reports: [{ id: "BUG-2661", status: "green", who: "Qwen · s1", at: NOW - 3_600_000, note: "PR #2887 closed as superseded" }], now: NOW,
+    });
+    expect(rows[0].prState).toBe("closed/reopened");
+    expect(renderBoard(rows)).toContain("pr closed/reopened");
   });
 });

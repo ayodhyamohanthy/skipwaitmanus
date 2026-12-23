@@ -78,14 +78,20 @@ export function createContinuityFixture() {
     };
     return query;
   };
-  const insert = (table: MySqlTable) => ({ values: async (value: ContinuityFixtureRow) => {
-    if (unwritable.has(getTableName(table))) throw new Error("Continuity fixture write unavailable");
-    if (rows(table).some(row => (value.intentId !== undefined && row.intentId === value.intentId)
-      || (value.operationId !== undefined && row.sourceUserId === value.sourceUserId && row.operationId === value.operationId))) {
-      throw Object.assign(new Error("Duplicate continuity fixture operation"), { code: "ER_DUP_ENTRY", errno: 1062 });
-    }
-    rows(table).push(structuredClone(value));
-    return [{ affectedRows: 1, insertId: 0 }];
+  const insert = (table: MySqlTable) => ({ values: (value: ContinuityFixtureRow) => {
+    const write = async () => {
+      if (unwritable.has(getTableName(table))) throw new Error("Continuity fixture write unavailable");
+      if (getTableName(table) === "webPushRecipients" && rows(table).some(row => row.canonicalPersonId === value.canonicalPersonId)) {
+        return [{ affectedRows: 1, insertId: 0 }];
+      }
+      if (rows(table).some(row => (value.intentId !== undefined && row.intentId === value.intentId)
+        || (value.operationId !== undefined && row.sourceUserId === value.sourceUserId && row.operationId === value.operationId))) {
+        throw Object.assign(new Error("Duplicate continuity fixture operation"), { code: "ER_DUP_ENTRY", errno: 1062 });
+      }
+      rows(table).push(structuredClone(value));
+      return [{ affectedRows: 1, insertId: 0 }];
+    };
+    return { onDuplicateKeyUpdate: write, then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => write().then(resolve, reject) };
   } });
   const update = (table: MySqlTable) => ({ set: (patch: ContinuityFixtureRow) => ({ where: async (condition?: SQL) => {
     if (unwritable.has(getTableName(table))) throw new Error("Continuity fixture write unavailable");

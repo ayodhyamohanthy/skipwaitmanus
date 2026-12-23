@@ -91,6 +91,34 @@ export type BonusReportInput = z.infer<typeof bonusReportInputSchema>;
 export const bonusReportDecisionSchema = z.object({ decision: z.enum(["fixed", "dismissed"]) }).strict();
 export type BonusReportDecision = z.infer<typeof bonusReportDecisionSchema>;
 
+/** REFERRER-why-bonus: the referrer's own private progress counts (never public, never ranked). */
+export const referrerBonusTrackerSchema = z.strictObject({
+  referred: z.number().int().nonnegative(),
+  interview: z.number().int().nonnegative(),
+  hired: z.number().int().nonnegative(),
+});
+export type ReferrerBonusTracker = z.infer<typeof referrerBonusTrackerSchema>;
+
+/** The signed-in referrer's own tracker plus their employer's published figure, when one exists (never a SkipWait payout). */
+export const referrerBonusTrackerResponseSchema = z.strictObject({
+  tracker: referrerBonusTrackerSchema,
+  bonus: publicBonusSchema.nullable(),
+});
+export type ReferrerBonusTrackerResponse = z.infer<typeof referrerBonusTrackerResponseSchema>;
+
+/** One of the referrer's own finished requests: its latest status and whether this referrer accepted it. */
+export type ReferrerTrackerRow = { status: string; acceptedByYou?: boolean };
+
+/**
+ * Cumulative counts matching the private impact summary (server getPrivateReferrerImpactSummary):
+ * referred includes interview/offer/hired, interview includes offer/hired, and hired is a closed request this referrer accepted.
+ */
+export function summarizeReferrerTracker(rows: readonly ReferrerTrackerRow[]): ReferrerBonusTracker {
+  const count = (...statuses: string[]) => rows.filter(row => statuses.includes(row.status)).length;
+  const hired = rows.filter(row => row.status === "closed" && row.acceptedByYou === true).length;
+  return { referred: count("intro_made", "interview", "offer") + hired, interview: count("interview", "offer") + hired, hired };
+}
+
 /** The currency's own fraction digits: the minor-unit divisor (ruling 5). */
 export function currencyFractionDigits(currency: string): number {
   try {

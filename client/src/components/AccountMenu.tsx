@@ -9,17 +9,23 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, Link2, LogOut, Megaphone, MessageSquare, MessageSquarePlus, Settings, Share2, ShieldCheck, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { usePersistFn } from "@/hooks/usePersistFn";
+import { readApiJson } from "@/lib/apiResponse";
+import { accountEmailOf, displayNameOf, roleSwitchFor, signedInRoleOf } from "@/components/goal/SignedInAs";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
+import { useSkippyAvailable } from "@/lib/skippyAccess";
 import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
+import { selectableLanguages } from "@/lib/i18nStore";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
-import { visibleLanguages } from "@shared/languages";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
 function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "" }: { icon: LucideIcon; label: string; disabled?: boolean; onSelect: (event: Event) => void; className?: string }) {
@@ -36,6 +42,39 @@ function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "
 }
 
 /**
+ * D-493: who is signed in and in which role, inside the open menu only (desktop and phone).
+ * Role comes from the server verdict only; the email is the account's available address, never
+ * labelled as the exact credential used to sign in (canonical aliases cannot prove that).
+ */
+function MenuIdentityHeader() {
+  const { user } = useUser();
+  const [path] = useLocation();
+  const access = useReferrerAccess();
+  const name = displayNameOf(user);
+  const email = accountEmailOf(user);
+  const role = signedInRoleOf(access);
+  const switchLink = roleSwitchFor(Boolean(role?.twoRoles), path);
+  if (!name && !email && !role) return null;
+  return (
+    <div data-testid="account-menu-identity" className="border-b border-g-hairline px-3 pt-1 pb-2.5">
+      {name ? <p className="truncate text-g-label text-g-ink" title={name}>{name}</p> : null}
+      {email ? <p className="truncate text-g-meta text-g-ink-2" title={email}>{email}</p> : null}
+      {role ? <p className="truncate text-g-meta text-g-ink-3">{role.line}</p> : null}
+      {switchLink ? (
+        <a
+          href={switchLink.href}
+          data-testid="account-menu-role-switch"
+          className="mt-1.5 inline-flex items-center gap-1.5 text-g-label font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink"
+        >
+          <ArrowLeftRight aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+          {switchLink.label}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Referrer links follow the server's verified-referrer verdict (shared predicate), never the session's own
  * emails: a Google sign-in that verified a work email by code is a referrer. Rendered inside the open menu
  * only, so the check runs when the menu opens (cached per account), not on every page that shows the menu.
@@ -48,9 +87,75 @@ function ReferrerMenuItems() {
   // A signed-in person is never sent to the standalone code sign-in from here.
   if (access.status !== "verified" && access.status !== "code_required") return null;
   return <>
+    <MenuItem icon={Users} label="Referrer home" onSelect={() => setLocation("/referrer-home")} />
     <MenuItem icon={BriefcaseBusiness} label="My Company Inbox" onSelect={() => setLocation("/inbox")} />
     <MenuItem icon={BarChart3} label="My impact" onSelect={() => setLocation("/referrer/impact")} />
+    <MenuItem icon={Megaphone} label="Share a referral drive" onSelect={() => setLocation("/drives/new")} />
+    <MenuItem icon={Link2} label="Public referrals link" onSelect={() => setLocation("/referrer/wall-link")} />
   </>;
+}
+
+/**
+ * SKIPPY-surface (D-540): the seeker assistant entry, shown only when the server says this account
+ * can use Skippy (D-153 zero dead links). Rendered inside the open menu only, so the check runs
+ * when the menu opens (cached per account), not on every page that shows the menu.
+ */
+function SkippyMenuItem() {
+  const [, setLocation] = useLocation();
+  const available = useSkippyAvailable();
+  if (!available) return null;
+  return <MenuItem icon={Sparkles} label="Skippy" onSelect={() => setLocation("/skippy")} />;
+}
+
+/** FIRSTVISIT-inbox-alerts: internal openings are shared by verified employees, so only they see the entry. */
+function InternalOpeningsMenuItem() {
+  const [, setLocation] = useLocation();
+  const access = useReferrerAccess();
+  if (access.status !== "verified" && access.status !== "code_required") return null;
+  return <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />;
+}
+
+/** GROUP-buyer-ui (§6.10): the buyer entry exists only while the build-time Group Plan flag is on. */
+function GroupsMenuItem() {
+  const [, setLocation] = useLocation();
+  if (import.meta.env.VITE_GROUP_PLAN !== "true") return null;
+  return <MenuItem icon={Users} label="Groups" onSelect={() => setLocation("/groups")} />;
+}
+
+/** CIRCLE-release (D-565): the Circles entry follows the shared switch, so a rollback leaves no dead link (D-153). */
+function CirclesMenuItem() {
+  const [, setLocation] = useLocation();
+  if (!REFERRAL_CIRCLES_ENABLED) return null;
+  return <MenuItem icon={Users} label="Circles" onSelect={() => setLocation("/circles")} />;
+}
+
+/** FIRSTVISIT-inbox-alerts: the employer dashboard entry is shown only to accounts that already have an employer account. */
+function EmployerMenuItem() {
+  const [, setLocation] = useLocation();
+  const { isSignedIn, userId, getToken } = useAuth();
+  const fetchToken = usePersistFn(getToken);
+  const query = useQuery({
+    queryKey: ["account-menu-employer", userId ?? null],
+    enabled: Boolean(isSignedIn),
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<boolean> => {
+      const token = await fetchToken();
+      let response: Response;
+      try {
+        response = await fetch("/api/employer/account", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : undefined });
+      } catch { return false; }
+      if (!response.ok) return false;
+      try {
+        const payload = await readApiJson<{ account?: unknown }>(response, "Could not check your employer account", { report: false });
+        const account = payload.account;
+        return Boolean(account && typeof account === "object" && typeof (account as { id?: unknown }).id === "number");
+      } catch { return false; }
+    },
+  });
+  if (!isSignedIn || query.data !== true) return null;
+  return <MenuItem icon={Building2} label="Employer dashboard" onSelect={() => setLocation("/employer")} />;
 }
 
 export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedbackEnabled?: boolean } = {}) {
@@ -64,7 +169,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Closing the dropdown must not steal focus from the language popover.
   const openingLanguage = useRef(false);
-  const showLanguage = visibleLanguages().length > 1;
+  const showLanguage = selectableLanguages().length > 1;
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
@@ -107,11 +212,17 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 }}
                 className="g-scope z-50 min-w-52 rounded-g-popover border border-g-hairline bg-g-surface p-1.5 text-g-ink shadow-g-popover data-[state=closed]:animate-g-fade-out data-[state=open]:animate-g-fade-in"
               >
+                <MenuIdentityHeader />
                 <MenuItem icon={Bell} label="Notifications" onSelect={() => setLocation("/notifications")} />
                 <MenuItem icon={MessageSquare} label="Direct messages" onSelect={() => setLocation("/messages")} />
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
-                <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />
-                <MenuItem icon={Building2} label="Employer dashboard" onSelect={() => setLocation("/employer")} />
+                <MenuItem icon={ShieldCheck} label="Referral proofs" onSelect={() => setLocation("/referral-proof")} />
+                <MenuItem icon={BadgeCheck} label="Verified work history" onSelect={() => setLocation("/verified-history")} />
+                <CirclesMenuItem />
+                <GroupsMenuItem />
+                <SkippyMenuItem />
+                <InternalOpeningsMenuItem />
+                <EmployerMenuItem />
                 <MenuItem icon={Share2} label="Share skipwait.me" onSelect={() => setLocation("/share")} />
                 <MenuItem icon={Settings} label="Settings" onSelect={() => setLocation("/settings")} />
                 {showLanguage && <MenuItem icon={Languages} label="Language" className="min-h-11" onSelect={() => { openingLanguage.current = true; setLanguageOpen(true); }} />}

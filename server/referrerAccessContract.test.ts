@@ -15,6 +15,27 @@ describe("referrer access contract", () => {
     expect(referrerAccessResponseSchema.parse({ verifiedCompanyAccess: false })).toEqual({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null });
   });
 
+  // BUG-3154: the optional Open to referrals verdict rides the same answer only when the server sent it.
+  it("round-trips the Open to referrals verdict, keeps it absent when unsent, and never reads it true unverified", () => {
+    const allowed: ReferrerAccessResponse = { ...verified, openReferralsAvailable: true };
+    expect(referrerAccessResponseSchema.parse(JSON.parse(JSON.stringify(allowed)))).toEqual(allowed);
+    const denied: ReferrerAccessResponse = { ...verified, openReferralsAvailable: false };
+    expect(referrerAccessResponseSchema.parse(denied)).toEqual(denied);
+    expect(referrerAccessResponseSchema.parse(verified)).toEqual(verified);
+    expect(referrerAccessResponseSchema.safeParse({ ...verified, openReferralsAvailable: "yes" }).success).toBe(false);
+    expect(referrerAccessResponseSchema.parse({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, openReferralsAvailable: true })).toEqual({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, openReferralsAvailable: false });
+  });
+
+  // BUG-3347: the optional candidate-search verdict uses the same strict optional shape.
+  it("round-trips the candidate-search verdict, keeps it absent when unsent, and never reads it true unverified", () => {
+    const allowed: ReferrerAccessResponse = { ...verified, referrerSearchAvailable: true };
+    expect(referrerAccessResponseSchema.parse(JSON.parse(JSON.stringify(allowed)))).toEqual(allowed);
+    const denied: ReferrerAccessResponse = { ...verified, referrerSearchAvailable: false };
+    expect(referrerAccessResponseSchema.parse(denied)).toEqual(denied);
+    expect(referrerAccessResponseSchema.safeParse({ ...verified, referrerSearchAvailable: "yes" }).success).toBe(false);
+    expect(referrerAccessResponseSchema.parse({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, referrerSearchAvailable: true })).toEqual({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, referrerSearchAvailable: false });
+  });
+
   it("rejects a payload that does not say whether access is verified, instead of reading it as not verified", () => {
     expect(referrerAccessResponseSchema.safeParse({}).success).toBe(false);
     expect(referrerAccessResponseSchema.safeParse({ requests: [] }).success).toBe(false);

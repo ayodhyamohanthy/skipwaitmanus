@@ -6,8 +6,8 @@ import {
 } from "./pitchBuilder";
 
 describe("pitchBuilder contracts (D-476)", () => {
-  it("keeps PITCH_BUILDER_ENABLED false until release", () => {
-    expect(PITCH_BUILDER_ENABLED).toBe(false);
+  it("ships PITCH_BUILDER_ENABLED on after release (rollback: false)", () => {
+    expect(PITCH_BUILDER_ENABLED).toBe(true);
   });
 
   it("scores 3/3 when note has factual depth, measurable digits, and zero pleading phrases", () => {

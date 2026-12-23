@@ -1,4 +1,5 @@
 import { captureClientError } from "./sentry";
+import { isApiErrorReported } from "./apiResponse";
 
 // REL-client-capture (D-212): a thin wrapper over fetch that records the calls
 // that fail the way an outage looks (a 5xx, an HTML page where JSON was
@@ -104,6 +105,7 @@ function httpStatusOf(error: unknown): number | undefined {
  */
 export function reportQueryCacheError(error: unknown, kind: "query" | "mutation"): void {
   try {
+    if (isAbort(error) || isApiErrorReported(error)) return;
     const source = kind === "query" ? "react-query" : "react-mutation";
     if (error instanceof Error && error.message.includes("Unexpected token '<'")) {
       if (reportedQueryErrors.has("api_html_response")) return;

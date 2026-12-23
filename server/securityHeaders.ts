@@ -20,7 +20,8 @@ const HSTS_HEADER_VALUE = strictTransportSecurityValue(HSTS_PRELOAD);
 // switch. False remains the reporting-only rollback (D-350).
 export const CSP_ENFORCED = true;
 
-export const CSP_POLICY = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; report-uri ${CSP_REPORT_PATH}`;
+// D-510: Google Identity Services loads its One Tap script, styles and FedCM frames from this path.
+export const CSP_POLICY = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; report-uri ${CSP_REPORT_PATH}`;
 
 export function contentSecurityPolicyHeader(enforced: boolean): { name: string; value: string } {
   return { name: enforced ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", value: CSP_POLICY };

@@ -11,6 +11,7 @@ export type ReferrerReviewEmailInput = {
 
 export type ReferrerReviewEmailDependencies = { fetchImpl?: typeof fetch };
 
+
 export function createReferrerReviewEmailSender(dependencies: ReferrerReviewEmailDependencies = {}) {
   const sendTransactionalEmail = createTransactionalEmailSender(dependencies);
   return async ({ to, companyDomain, reviewUrl, roleTitle }: ReferrerReviewEmailInput) => {

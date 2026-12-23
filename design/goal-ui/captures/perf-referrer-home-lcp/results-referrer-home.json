@@ -1,0 +1,165 @@
+{
+  "source": {
+    "head": "c932fbff904ec02fd8904804755b9ecc7a943a38",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "10fe9868abe9c4800cf3e650ebf7dec1c61c8105351a400180c970fa1b82a80e",
+  "mode": "signed-in",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "route": "/referrer-home",
+  "summary": {
+    "landing": {
+      "samples": 4,
+      "green": 4,
+      "lcpMs": [
+        3628,
+        3588,
+        3572,
+        3572
+      ],
+      "meanLcpMs": 3590,
+      "commitMs": [
+        4093,
+        4019,
+        3996,
+        4015
+      ],
+      "meanCommitMs": 4031,
+      "reviewMs": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "meanReviewMs": null,
+      "lcpElements": [
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        },
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        },
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        },
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        }
+      ]
+    },
+    "shell": {
+      "samples": 4,
+      "green": 4,
+      "lcpMs": [
+        3052,
+        3024,
+        3048,
+        3056
+      ],
+      "meanLcpMs": 3045,
+      "commitMs": [
+        3408,
+        3380,
+        3420,
+        3417
+      ],
+      "meanCommitMs": 3406,
+      "reviewMs": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "meanReviewMs": null,
+      "lcpElements": [
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        },
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        },
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        },
+        {
+          "tag": "h1",
+          "id": null,
+          "className": "text-balance text-g-display text-g-ink",
+          "text": "Help people get referred at your company.",
+          "rect": {
+            "x": 16,
+            "y": 80,
+            "width": 358,
+            "height": 72
+          }
+        }
+      ]
+    }
+  }
+}

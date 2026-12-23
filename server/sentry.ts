@@ -13,6 +13,7 @@ let initialized = false;
 // string and case-insensitively, because the SDK carries absolute URLs
 // (`request.url`) and referers, not only the `req.path` the middleware saw.
 const SINGLE_USE_SEGMENTS: readonly (readonly [RegExp, string])[] = [
+  [/\/api\/invite-unfurl\?[^\s"'<>]+/gi, "/api/invite-unfurl?[redacted]"],
   [/\/api\/ask-invites\/[^/?#\s]+/gi, "/api/ask-invites/[redacted]"],
   [/\/email-review\/[^/?#\s]+/gi, "/email-review/[redacted]"],
   [/\/share-card\/[^/?#\s]+/gi, "/share-card/[redacted]"],

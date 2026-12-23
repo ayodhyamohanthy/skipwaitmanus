@@ -35,7 +35,7 @@ describe("retired assistants routes", () => {
     { route: "/assistants", Page: Assistants, goal: "Let your assistant prepare your next referral", signedOut: "Sign in to manage assistants", action: "Sign in" },
     { route: "/approve", Page: Approve, goal: "Decide what your assistant can do", signedOut: "Sign in to review approvals", action: "Sign in" },
     { route: "/connect-assistant", Page: ConnectAssistant, goal: "Choose what your assistant may do", signedOut: "Sign in to connect ChatGPT", action: "Sign in to skipwait.me" },
-    { route: "/agents", Page: SeekerAgents, goal: "Let your agent prepare a better referral", signedOut: "Sign in to let your agent prepare referrals. It cannot send or buy referrals.", action: "Sign in" },
+    { route: "/agents", Page: SeekerAgents, goal: "Let your agent prepare a better referral", signedOut: "Sign in to let your agent prepare referrals. With the send permission it can ask you to approve a send, or send within the grant's limits when you turn on auto-send. It never buys referrals or plans.", action: "Sign in" },
   ])("$route keeps its released goal and sign-in gate without a surface override", async ({ Page, goal, signedOut, action }) => {
     render(<Page />);
     expect(await screen.findByRole("heading", { level: 1, name: goal })).toBeTruthy();

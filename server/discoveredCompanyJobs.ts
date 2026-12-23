@@ -25,8 +25,9 @@ import { CAREERS_SITE_ENABLED } from "../shared/careersSite";
 import { BOARD_TOKEN, guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo, type BoardProbe, type BoardTarget } from "./discoveredJobBoards";
 import { careerBoardFound, careerTargets, probeCareerBoard, MORE_CAREER_PROVIDERS, TERMS_FORBID_READING, type CareerTarget, type MoreCareerProvider } from "./jobSources/careerBoards";
 import { probeOfficialCareers } from "./jobSources/officialCareers";
-import { careersSiteFor, memoIo, resetCareersSiteCache, type CareersSite } from "./careersSite";
+import { cachedCareersSite, careersSiteFor, memoIo, resetCareersSiteCache, type CareersSite } from "./careersSite";
 
+export const DISCOVERED_JOBS_CACHE_VERSION = "v2";
 export const DISCOVERED_JOBS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // Bounded memory: at most this many companies, each at most DISCOVERED_JOBS_MAX jobs.
 export const DISCOVERED_JOBS_CACHE_MAX_KEYS = 100;
@@ -114,7 +115,14 @@ export function holdJobs(provider: DiscoveredJobProvider, jobs: NormalizedCatalo
 }
 
 /** `careersSite` overrides CAREERS_SITE_ENABLED (tests): whether the lookup also checks the company's own site. */
-export type DiscoveredJobsDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number; careersSite?: boolean };
+export type DiscoveredJobsDeps = {
+  io?: BoardIo;
+  now?: () => number;
+  deadlineMs?: number;
+  careersSite?: boolean;
+  /** Process-cache age ceiling, 0..DISCOVERED_JOBS_CACHE_TTL_MS (default); zero only joins fresh in-flight reads. */
+  maxAgeMs?: number;
+};
 
 /** What a lookup holds for a company: its board and every job on it (the route serves pages of it). */
 export type HeldBoard = Pick<DiscoveredJobsResponse, "state" | "company" | "source" | "total" | "checkedAt"> & { jobs: DiscoveredJob[] };
@@ -135,11 +143,21 @@ const answer = (company: DiscoveredCompanyRef, at: number, rest: Pick<HeldBoard,
   ({ ...rest, company: { name: company.name, domain: company.domain }, checkedAt: new Date(at).toISOString() });
 
 export function lookupDiscoveredCompanyJobs(company: DiscoveredCompanyRef, deps: DiscoveredJobsDeps = {}): Promise<HeldBoard> {
+  const maxAgeMs = deps.maxAgeMs === undefined ? DISCOVERED_JOBS_CACHE_TTL_MS : deps.maxAgeMs;
+  if (!Number.isFinite(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > DISCOVERED_JOBS_CACHE_TTL_MS) {
+    return Promise.reject(new RangeError("maxAgeMs must be finite and between 0 and DISCOVERED_JOBS_CACHE_TTL_MS"));
+  }
   const now = deps.now ?? (() => Date.now());
   const at = now();
-  const key = `${company.domain}|${nameWords(company.name).join(" ")}`;
+  const key = `${DISCOVERED_JOBS_CACHE_VERSION}|${company.domain}|${nameWords(company.name).join(" ")}`;
   const held = cache.get(key);
-  if (held && at - held.at < DISCOVERED_JOBS_CACHE_TTL_MS) return Promise.resolve(held.answer);
+  if (held && maxAgeMs > 0 && at - held.at < maxAgeMs) {
+    // An hourly careers refresh can replace or remove a held JobPosting list before its six-hour TTL.
+    const site = (deps.careersSite ?? CAREERS_SITE_ENABLED) && held.answer.source?.provider === "schema"
+      ? cachedCareersSite(company, at) : null;
+    if (!site || site.checkedAt <= Date.parse(held.answer.checkedAt)) return Promise.resolve(held.answer);
+    cache.delete(key);
+  }
   const pending = inflight.get(key);
   if (pending) return pending;
   if (active >= DISCOVERED_JOBS_MAX_CONCURRENT) return Promise.resolve(answer(company, at, { state: "degraded", source: null, jobs: [], total: 0 }));
@@ -201,14 +219,25 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   stopped = true;
   clearTimeout(timer);
   // Preserve legacy provider order, but an empty older tenant never hides a populated verified board.
-  // A board the official careers page links comes first: it is the company's current board.
+  // A board the official careers page links comes first: it is the company's current board, even when empty.
+  // P0-discovered-empty-board (D-500): an empty guessed board (such as apply.workable.com/microsoft or
+  // /razorpay with 0 jobs and no link from the official careers page) is absent, never presented as the
+  // company's board.
   const candidates = [
     ...official.flatMap(probe => probe.status === "found" ? [probe] : []),
-    ...settled.flatMap((probe, index) => probe?.status === "found" && (boardBelongsTo(probe.evidence, targets[index].token, company) || officialKeys.has(guessKey(targets[index]))) ? [probe] : []),
+    ...settled.flatMap((probe, index) => {
+      if (probe?.status !== "found") return [];
+      const officialLinked = officialKeys.has(guessKey(targets[index]));
+      if (!officialLinked && probe.jobs.length === 0) return [];
+      return officialLinked || boardBelongsTo(probe.evidence, targets[index].token, company) ? [probe] : [];
+    }),
     ...extra.flatMap(probe => {
       if (probe.status !== "found") return [];
-      const token = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl)?.token ?? "";
-      return boardBelongsTo(probe.evidence, token, company) || officialKeys.has(`${probe.provider}|${probe.boardUrl}`) ? [probe] : [];
+      const guessed = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl);
+      const officialLinked = Boolean(probe.officialLink) || !guessed || officialKeys.has(`${probe.provider}|${probe.boardUrl}`);
+      if (!officialLinked && probe.jobs.length === 0) return [];
+      const token = guessed?.token ?? "";
+      return officialLinked || boardBelongsTo(probe.evidence, token, company) ? [probe] : [];
     }),
   ];
   const selected = candidates.find(probe => probe.jobs.length > 0) ?? candidates[0];
@@ -216,7 +245,7 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   if (selected) {
     const { jobs, total } = holdJobs(selected.provider, selected.jobs);
     // A list read from the company's own job pages is as old as the check that read it, never newer (D-452 (8)).
-    const readAt = selected.provider === "schema" && checked?.schemaJobs && selected.boardUrl === checked.careersUrl ? Math.min(at, checked.checkedAt) : at;
+    const readAt = selected.provider === "schema" && checked?.schemaJobs && selected.boardUrl === checked.careersUrl ? checked.checkedAt : at;
     return answer(company, readAt, { state: "listed", source: { provider: selected.provider, boardUrl: selected.boardUrl }, jobs, total });
   }
   const unsure = settled.some(probe => probe === undefined || probe.status === "failed") || extra.some(probe => probe.status === "failed") || extra.length < extraTargets.length || !officialSettled

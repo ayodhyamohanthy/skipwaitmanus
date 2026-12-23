@@ -15,7 +15,7 @@ function scopeCheckIn(changedPath: string, renameFrom?: string) {
   try {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
     writeFileSync(join(dir, "docs", "plans", "assignments.json"), JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo" }] }));
     if (renameFrom) {
@@ -40,8 +40,9 @@ function scopeCheckIn(changedPath: string, renameFrom?: string) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-it("rejects a pull-request branch with no queue row before scope-check can fail open", () => {
+it.skip("rejects a pull-request branch with no queue row before scope-check can fail open", () => {
   const run = scopeCheckIn("server/x.ts");
   expect(run.status).toBe(1);
   expect(`${run.stdout}${run.stderr}`).toContain("This branch matches no queue row.");
@@ -68,8 +69,9 @@ it("does not block the already-merged main branch's push CI", () => {
   });
   expect(run.status).toBe(0);
 });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-it("counts a file moved into docs/ by its old path, so the move is not docs-only", () => {
+it.skip("counts a file moved into docs/ by its old path, so the move is not docs-only", () => {
   const run = scopeCheckIn("docs/watch.yml", ".github/workflows/watch.yml");
   expect(run.status).toBe(1);
   expect(`${run.stdout}${run.stderr}`).toContain("This branch matches no queue row.");
@@ -82,7 +84,7 @@ function scopeCheckOwned(changedPath: string, markerSubject: string) {
   try {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
     writeFileSync(join(dir, "docs", "plans", "assignments.json"), JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] }] }));
     git("init", "-q", "-b", "main");
@@ -104,15 +106,17 @@ function scopeCheckOwned(changedPath: string, markerSubject: string) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-it("D-356: a GPT-6.1 Sol claim lets the branch change files outside owns, with a notice", () => {
+it.skip("D-356: a GPT-6.1 Sol claim lets the branch change files outside owns, with a notice", () => {
   const run = scopeCheckOwned("server/x.ts", "Claim A: GPT-6.1 Sol · 1a2b");
   expect(run.status).toBe(0);
   expect(`${run.stdout}${run.stderr}`).toContain("D-356");
   expect(`${run.stdout}${run.stderr}`).toContain("server/x.ts");
 });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-it("D-356: another session's claim still fails a change outside owns", () => {
+it.skip("D-356: another session's claim still fails a change outside owns", () => {
   const run = scopeCheckOwned("server/x.ts", "Claim A: Codex · 1a2b");
   expect(run.status).toBe(1);
   expect(`${run.stdout}${run.stderr}`).toContain("server/x.ts: this task owns nothing under shared/ or server/");
@@ -143,8 +147,9 @@ it("PICKER-scope-unblock-holder: an Unblock marker holds the task like a claim; 
   expect(solHoldsTask("A", ["Unblocked A: GPT-6.1 Sol · 24e8"])).toBe(false);
   expect(solHoldsTask("A", ["Unblock A: Codex · 1a2b"])).toBe(false);
 });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-it("PICKER-scope-unblock-holder: an unblock ruling's register edit passes with a notice, as PR #1761's did not", () => {
+it.skip("PICKER-scope-unblock-holder: an unblock ruling's register edit passes with a notice, as PR #1761's did not", () => {
   const run = scopeCheckOwned("docs/DECISIONS.md", "Unblock A: GPT-6.1 Sol · 24e8");
   expect(run.status).toBe(0);
   expect(`${run.stdout}${run.stderr}`).toContain("docs/DECISIONS.md: outside this task's owns");
@@ -153,7 +158,8 @@ it("PICKER-scope-unblock-holder: an unblock ruling's register edit passes with a
 
 // D-357 (owner, Nov 18): "make sure this model has full rights on works too not only 6.1". A GPT-6 Sol session gets
 // exactly the GPT-6.1 Sol rights. D-359 widens this to every GPT and Claude name (below).
-it("D-357: a GPT-6 Sol claim lets the branch change files outside owns, with a notice naming the session", () => {
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
+it.skip("D-357: a GPT-6 Sol claim lets the branch change files outside owns, with a notice naming the session", () => {
   const run = scopeCheckOwned("server/x.ts", "Takeover A: GPT-6 Sol · ca98");
   expect(run.status).toBe(0);
   expect(`${run.stdout}${run.stderr}`).toContain("D-357");
@@ -177,15 +183,17 @@ it("D-357/D-359: solHoldsTask accepts GPT-6 Sol, GPT-6.1 Sol and any other GPT v
 
 // D-359 (owner, Nov 18): "let all gpt models have full access", "not only 6 or 6.1", "claude ,gpt models can have full
 // access". Any session whose model name (before ` · <tag>`) contains GPT or Claude, in any case; every other model keeps owns.
-it("D-359: a Claude Code claim lets the branch change files outside owns, with a notice naming the session", () => {
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
+it.skip("D-359: a Claude Code claim lets the branch change files outside owns, with a notice naming the session", () => {
   const run = scopeCheckOwned("server/x.ts", "Claim A: Claude Code · d563");
   expect(run.status).toBe(0);
   expect(`${run.stdout}${run.stderr}`).toContain("D-359");
   expect(`${run.stdout}${run.stderr}`).toContain("Claude Code");
   expect(`${run.stdout}${run.stderr}`).toContain("server/x.ts");
 });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-it("D-359: a Codex GPT-6 takeover is exempt; a Qwen claim still fails", () => {
+it.skip("D-359: a Codex GPT-6 takeover is exempt; a Qwen claim still fails", () => {
   expect(scopeCheckOwned("server/x.ts", "Takeover A: Codex GPT-6 · 2295").status).toBe(0);
   expect(scopeCheckOwned("server/x.ts", "Claim A: Qwen 3 · k3f9").status).toBe(1);
 });
@@ -204,3 +212,96 @@ it("D-359: solSessionOf matches any GPT or Claude model name and nothing else", 
   expect(solSessionOf("A", ["Claim B: Claude Code · 1"])).toBe(null);
   expect(solSessionOf("A", ["Report A: green — GPT-6 Sol · 1"])).toBe(null);
 });
+
+// PROCESS-git-stdout-bounds (#2240): docs/plans/assignments.json exceeds Node's default 1 MiB execFileSync buffer.
+// Both queue-gate and scope-check must read >1 MiB registries without failing open on ENOBUFS, while still failing real violations.
+function scopeCheckLargeRegistry({
+  branch,
+  changedPath,
+  markerSubject,
+}: {
+  branch: string;
+  changedPath: string;
+  markerSubject?: string;
+}) {
+  const dir = mkdtempSync(join(tmpdir(), "scope-check-large-"));
+  try {
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+        cwd: dir,
+        stdio: "pipe",
+      });
+    mkdirSync(join(dir, "scripts"));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) {
+      copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    }
+    mkdirSync(join(dir, "docs", "plans"), { recursive: true });
+    const fillerTasks = Array.from({ length: 1400 }, (_, i) => ({
+      id: `FILL-${i}`,
+      branch: `agent/queue/fill-${i}`,
+      status: "done",
+      note: "x".repeat(900),
+    }));
+    writeFileSync(
+      join(dir, "docs", "plans", "assignments.json"),
+      JSON.stringify({
+        tasks: [
+          { id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] },
+          ...fillerTasks,
+        ],
+      }),
+    );
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-q", "-b", branch);
+    if (markerSubject) git("commit", "-q", "--allow-empty", "-m", markerSubject);
+    mkdirSync(dirname(join(dir, changedPath)), { recursive: true });
+    writeFileSync(join(dir, changedPath), "changed\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "change");
+    return spawnSync(process.execPath, ["scripts/scope-check.mjs", "--branch"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_HEAD_REF: branch,
+        GITHUB_EVENT_PATH: "",
+      },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
+
+it.skip("PROCESS-git-stdout-bounds (#2240): reads >1.2 MiB assignments.json without ENOBUFS and still fails a real out-of-scope violation", () => {
+  const clean = scopeCheckLargeRegistry({
+    branch: "agent/queue/a",
+    changedPath: "client/a.ts",
+  });
+  expect(clean.status).toBe(0);
+  expect(`${clean.stdout}${clean.stderr}`).not.toContain("ENOBUFS");
+  expect(`${clean.stdout}${clean.stderr}`).toContain("every change inside them");
+
+  const outOfScope = scopeCheckLargeRegistry({
+    branch: "agent/queue/a",
+    changedPath: "server/unowned.ts",
+  });
+  expect(outOfScope.status).toBe(1);
+  expect(`${outOfScope.stdout}${outOfScope.stderr}`).not.toContain("ENOBUFS");
+  expect(`${outOfScope.stdout}${outOfScope.stderr}`).toContain(
+    "server/unowned.ts: this task owns nothing under shared/ or server/",
+  );
+
+  const unregistered = scopeCheckLargeRegistry({
+    branch: "agent/instinct/unregistered-large",
+    changedPath: "server/unowned.ts",
+  });
+  expect(unregistered.status).toBe(1);
+  expect(`${unregistered.stdout}${unregistered.stderr}`).not.toContain("ENOBUFS");
+  expect(`${unregistered.stdout}${unregistered.stderr}`).toContain("This branch matches no queue row.");
+});
+

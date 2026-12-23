@@ -1,0 +1,99 @@
+{
+  "route": "/referrer?request=9",
+  "fixture": "design/goal-ui/captures/refer-review-phone/fixtures/claimed-review__pending.json",
+  "viewports": {
+    "320": {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentHeightPx": 2367,
+      "horizontalOverflowPx": 0,
+      "nextStepBeforeEvidence": true,
+      "vouchGroupInNextStep": true,
+      "approve": {
+        "top": 832,
+        "bottom": 876
+      },
+      "decline": {
+        "top": 888,
+        "bottom": 932
+      },
+      "lastVouchRadio": {
+        "top": 782,
+        "bottom": 798
+      },
+      "approveInsideFirstScreen": false,
+      "declineInsideFirstScreen": false,
+      "vouchInsideFirstScreen": false,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "documentHeightPx": 2099,
+      "horizontalOverflowPx": 0,
+      "nextStepBeforeEvidence": true,
+      "vouchGroupInNextStep": true,
+      "approve": {
+        "top": 724,
+        "bottom": 768
+      },
+      "decline": {
+        "top": 780,
+        "bottom": 824
+      },
+      "lastVouchRadio": {
+        "top": 674,
+        "bottom": 690
+      },
+      "approveInsideFirstScreen": true,
+      "declineInsideFirstScreen": true,
+      "vouchInsideFirstScreen": true,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "documentHeightPx": 1102,
+      "horizontalOverflowPx": 0,
+      "nextStepBeforeEvidence": true,
+      "vouchGroupInNextStep": true,
+      "approve": {
+        "top": 680,
+        "bottom": 720
+      },
+      "decline": {
+        "top": 732,
+        "bottom": 772
+      },
+      "lastVouchRadio": {
+        "top": 630,
+        "bottom": 646
+      },
+      "approveInsideFirstScreen": true,
+      "declineInsideFirstScreen": true,
+      "vouchInsideFirstScreen": true,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  }
+}

@@ -9,15 +9,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LockKeyhole } from "lucide-react";
 import { useAuth, useUser } from "@/_core/auth";
-import {
-  GoalButton,
-  GoalFilterChip,
-  GoalListSection,
-  GoalNextStep,
-  GoalSearchInput,
-  GoalSkeletonRows,
-  useOnlineStatus,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
+import { GoalListSection } from "@/components/goal/GoalListRow";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalSearchInput } from "@/components/goal/GoalSearchInput";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import {
   buildInboxThreads,
   fetchAskingRows,
@@ -29,10 +27,16 @@ import {
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
+import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 
 export const GOAL_PAGE = { goalLine: "Keep your referrals moving." };
 const SUBTITLE = "Every referrer is work-email verified. Names stay private until they accept.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 function errorMessage(error: unknown) {
   return error instanceof Error && error.message ? error.message : "Check your connection and try again.";
@@ -42,20 +46,32 @@ type NextStep =
   | { kind: "link"; reason: string; detail: string; label: string; href: string }
   | { kind: "reset"; reason: string; detail: string; label: string };
 
+const TERMINAL_PILLS: ReadonlySet<InboxThread["pill"]> = new Set<InboxThread["pill"]>(["Withdrawn", "Closed", "Expired", "Declined"]);
+
+/** FIRSTVISIT-inbox-alerts: withdrawn, closed, declined and expired requests leave the active inbox groups. */
+export function isActiveInboxThread(thread: InboxThread): boolean {
+  return !TERMINAL_PILLS.has(thread.pill);
+}
+
 /** The single next step for what the reader can actually do right now. */
-function planNextStep(threads: readonly InboxThread[], visible: readonly InboxThread[], loading: boolean): NextStep {
+function planNextStep(threads: readonly InboxThread[], visible: readonly InboxThread[], loading: boolean, isReferrer: boolean, hasClosedThreads: boolean): NextStep {
   const reply = visible.find(thread => thread.unread > 0);
   if (reply) return { kind: "link", reason: reply.who, detail: `${reply.unread} unread message${reply.unread === 1 ? "" : "s"}.`, label: "Reply", href: reply.href };
   const review = visible.find(thread => thread.side === "referring" && thread.pill === "Requested");
   if (review) return { kind: "link", reason: review.who, detail: `A new referral request at ${review.companyName} is waiting for your decision.`, label: "Review the request", href: review.href };
   // No "nothing needs you" or "no match" claim until every source has settled (review finding 2).
-  if (loading) return { kind: "link", reason: "Still checking for replies and new referral requests.", detail: "Conversations that already loaded stay below; this line updates once everything has loaded.", label: "Find a referrer", href: "/explore" };
+  if (loading) return { kind: "link", reason: "Still checking for replies and new referral requests.", detail: "Conversations that already loaded stay below; this line updates once everything has loaded.", label: isReferrer ? "Review new requests" : "Find a referrer", href: isReferrer ? "/queue" : "/explore" };
   if (visible.length === 0 && threads.length > 0) {
     return { kind: "reset", reason: "No matching conversations.", detail: "Try another search, or switch between My requests and Referring.", label: "Show all conversations" };
   }
+  const pastNote = hasClosedThreads ? "Withdrawn and closed requests are in My referrals. " : "";
   if (threads.length === 0) {
-    return { kind: "link", reason: "No conversations yet.", detail: "They open when a referrer accepts your referral request. Send one strong request to one company.", label: "Find a referrer", href: "/explore" };
+    const reason = hasClosedThreads ? "No active conversations." : "No conversations yet.";
+    // Role-aware empty state: a verified referrer is never told to "Find a referrer".
+    if (isReferrer) return { kind: "link", reason, detail: `${pastNote}When a candidate’s referral request reaches your company, it opens here for you to review. New requests wait in your company queue.`, label: "Review new requests", href: "/queue" };
+    return { kind: "link", reason, detail: `${pastNote}They open when a referrer accepts your referral request. Send one strong request to one company.`, label: "Find a referrer", href: "/explore" };
   }
+  if (isReferrer) return { kind: "link", reason: "Nothing needs you right now.", detail: "Replies from candidates and new referral requests appear here when they do.", label: "Review new requests", href: "/queue" };
   return { kind: "link", reason: "Nothing needs you right now.", detail: "A reply or a new referral request appears here when it does. Until then, one more strong request moves you faster.", label: "Find a referrer", href: "/explore" };
 }
 
@@ -83,6 +99,7 @@ function NextStepBlock({ plan, onReset }: { plan: NextStep; onReset(): void }) {
 }
 
 export default function GoalInbox() {
+  useGoalPageTitle("inbox");
   const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const { user } = useUser();
   const fetchToken = usePersistFn(getToken);
@@ -92,6 +109,8 @@ export default function GoalInbox() {
 
   // The referring side follows the server's verified-referrer verdict (shared predicate), never the
   // sign-in account's emails: an SSO account verified by one-time code is a referrer too.
+  // BUG-2178: the bundle index.html started at page load answers that verdict first, so the referring side does not wait.
+  useStartedInboxVerdict();
   const access = useReferrerAccess();
   const isReferrer = access.status === "verified";
 
@@ -100,7 +119,8 @@ export default function GoalInbox() {
   const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
 
   const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
-  const visible = useMemo(() => filterInboxThreads(threads, side, query), [threads, side, query]);
+  const activeThreads = useMemo(() => threads.filter(isActiveInboxThread), [threads]);
+  const visible = useMemo(() => filterInboxThreads(activeThreads, side, query), [activeThreads, side, query]);
 
   // Every hook runs before the early returns, so the hook order never changes between renders.
   const loading = asking.isPending || access.status === "checking" || (isReferrer && referring.isPending);
@@ -123,6 +143,14 @@ export default function GoalInbox() {
           <GoalNextStep reason="Sign in to read and reply. Conversations stay private until a referrer accepts.">
             <GoalButton variant="primary" leadingIcon={LockKeyhole} className="mt-4" onClick={() => openSignIn()}>Sign in</GoalButton>
           </GoalNextStep>
+          {/* D-716: a referrer reading the Inbox gets the work-email-only sign-in, never only the seeker default. */}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="text-g-meta leading-relaxed text-g-ink-3">
+              Give referrals? You can <a href={referDoorHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
+            </p>
+            {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+            <ReferrerPasskeySignInLink returnTo="/inbox" primary={false} />
+          </div>
         </div>
       </main>
     );
@@ -136,11 +164,15 @@ export default function GoalInbox() {
   const partial = failed.length > 0 && threads.length > 0;
   // Sections come from the filtered list, so a search narrows what is rendered (review finding 1).
   const { waitingOnYou, waitingOnThem } = splitByOwner(visible);
-  const plan = planNextStep(threads, visible, loading);
+  const plan = planNextStep(activeThreads, visible, loading, isReferrer, threads.length > activeThreads.length);
 
   return (
     <main data-skipwait-screen="inbox" className="g-scope pb-10">
       <PageHeading />
+
+      {/* D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; the seeker
+          side stays available and no referring read runs before the code. */}
+      {access.status === "code_required" ? <GoalWorkEmailStepUp access={access.access} /> : null}
 
       {showSkeleton ? (
         <div role="status" aria-busy="true" aria-live="polite" data-skipwait-loading="true" className="mt-4">
@@ -176,12 +208,12 @@ export default function GoalInbox() {
 
       {!showSkeleton && !(failed.length > 0 && !partial) ? (
         <>
-          <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />
-          {threads.length > 0 ? (
+          {access.status === "code_required" ? null : <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />}
+          {activeThreads.length > 0 ? (
             <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 gdesk:mx-5">
-              <GoalFilterChip label="All" pressed={side === "all"} onPressedChange={pressed => { if (pressed) setSide("all"); }} count={threads.length} />
-              <GoalFilterChip label="My requests" pressed={side === "asking"} onPressedChange={pressed => { if (pressed) setSide("asking"); }} count={threads.filter(thread => thread.side === "asking").length} />
-              {isReferrer ? <GoalFilterChip label="Referring" pressed={side === "referring"} onPressedChange={pressed => { if (pressed) setSide("referring"); }} count={threads.filter(thread => thread.side === "referring").length} /> : null}
+              <GoalFilterChip label="All" pressed={side === "all"} onPressedChange={pressed => { if (pressed) setSide("all"); }} count={activeThreads.length} />
+              <GoalFilterChip label="My requests" pressed={side === "asking"} onPressedChange={pressed => { if (pressed) setSide("asking"); }} count={activeThreads.filter(thread => thread.side === "asking").length} />
+              {isReferrer ? <GoalFilterChip label="Referring" pressed={side === "referring"} onPressedChange={pressed => { if (pressed) setSide("referring"); }} count={activeThreads.filter(thread => thread.side === "referring").length} /> : null}
               <span className="min-w-40 flex-1"><GoalSearchInput label="Search conversations" value={query} onChange={setQuery} placeholder="Search" /></span>
             </div>
           ) : null}

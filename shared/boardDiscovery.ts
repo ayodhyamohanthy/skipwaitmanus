@@ -1,16 +1,23 @@
 // SEARCH-board-discovery (D-452/D-465): unproven discovery candidates only.
 // Extraction never reads a board, guesses a company's domain or grants ownership proof.
 import { z } from "zod";
-import { JOBS_INDEX_BOARD_TOKEN, jobsIndexCandidateSchema } from "./jobsIndex";
+import { JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING, jobsIndexCandidateSchema } from "./jobsIndex";
 
-/** Monthly discovery stays off until its separate runtime and release acceptance pass. */
-export const BOARD_DISCOVERY_ENABLED = false;
+/**
+ * Monthly discovery runs while true (SEARCH-board-discovery-release, D-497): false is the one-line rollback
+ * and stops every discovery source, queue and proof read (D-465 §7). Wikidata enumeration stays refused.
+ */
+export const BOARD_DISCOVERY_ENABLED = true;
 export const BOARD_DISCOVERY_MAX_TOKEN_LENGTH = 63;
 export const BOARD_DISCOVERY_MAX_URL_LENGTH = 2_000;
 export const BOARD_DISCOVERY_MAX_ENTITY_ID_LENGTH = 21;
 
 /** Never inherit the broader detector list: prohibited/unimplemented readers stay out. */
-export const BOARD_DISCOVERY_PROVIDERS = ["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee"] as const;
+// D-1108: smartrecruiters joins the discovery lane now that the lane can read it - its board root is a path on its
+// API host (api.smartrecruiters.com/v1/companies/<token>/postings) and its token is the identifier SmartRecruiters
+// itself uses, capitalised, so the shared token schema is the permissive superset and the provider's own grammar in
+// shared/jobsIndex.ts decides.
+export const BOARD_DISCOVERY_PROVIDERS = ["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee", "smartrecruiters"] as const;
 export const boardDiscoveryProviderSchema = z.enum(BOARD_DISCOVERY_PROVIDERS);
 export type BoardDiscoveryProvider = z.infer<typeof boardDiscoveryProviderSchema>;
 export const BOARD_DISCOVERY_SOURCES = ["common_crawl", "wikidata"] as const;
@@ -23,13 +30,26 @@ const RESERVED_TOKENS = new Set([
 ]);
 /** Same shape as the existing readers, excluding provider infrastructure routes/tenants. */
 export const boardDiscoveryTokenSchema = z.string().max(BOARD_DISCOVERY_MAX_TOKEN_LENGTH)
-  .regex(JOBS_INDEX_BOARD_TOKEN).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
+  .regex(JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
 export type BoardDiscoveryToken = z.infer<typeof boardDiscoveryTokenSchema>;
+
+/**
+ * D-1025 (owner, 21 Dec 2026): a Teamtailor board can be served on the employer's own domain, and its token records
+ * where the feed actually lives - a hostname, lowercased, no scheme. A dotted token is accepted for teamtailor only:
+ * every other provider's token is still the bare identifier, so this cannot loosen validation anywhere else.
+ */
+export const TEAMTAILOR_HOST_TOKEN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+export const teamtailorHostTokenSchema = z.string().max(253).regex(TEAMTAILOR_HOST_TOKEN);
 
 const boardAddressSchema = z.strictObject({
   provider: boardDiscoveryProviderSchema,
-  token: boardDiscoveryTokenSchema,
+  token: z.union([boardDiscoveryTokenSchema, teamtailorHostTokenSchema]),
   boardUrl: z.string().min(1).max(BOARD_DISCOVERY_MAX_URL_LENGTH),
+}).superRefine((value, ctx) => {
+  // A dotted token is a host, and only Teamtailor serves its feed on the employer's own domain.
+  if (value.token.includes(".") && value.provider !== "teamtailor") {
+    ctx.addIssue({ code: "custom", path: ["token"], message: "A hostname token is only for a teamtailor board" });
+  }
 });
 type BoardAddress = z.infer<typeof boardAddressSchema>;
 

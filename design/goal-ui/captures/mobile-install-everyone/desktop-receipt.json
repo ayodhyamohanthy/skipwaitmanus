@@ -1,0 +1,13 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "released": "export const MOBILE_INSTALL_BAR = true;",
+  "checked": [
+    "signed-out search that shows results",
+    "no install bar",
+    "beforeinstallprompt not prevented",
+    "no remembered dismissal"
+  ]
+}

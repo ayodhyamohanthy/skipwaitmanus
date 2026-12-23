@@ -21,10 +21,12 @@ describe("SYNC-LOG-off-main deploy audit trail", () => {
     expect(record).toBeDefined();
     expect(record).toMatch(/^        if: always\(\)$/m);
     expect(record).toContain('>> "$GITHUB_STEP_SUMMARY"');
-    for (const value of ["github.workflow", "github.sha", "job.status"]) {
+    // REL-web-follows-api: the summary records the commit this run actually deployed, which is the resolved
+    // target rather than the run head, because on this surface the two differ by design.
+    for (const value of ["github.workflow", "steps.target.outputs.sha", "job.status"]) {
       expect(record).toContain("${{ " + value + " }}");
     }
-    const verify = pages.indexOf("- name: Verify live site carries the pushed commit");
+    const verify = pages.indexOf("- name: Verify live site carries the deployed commit");
     const summary = pages.indexOf("- name: Record sync status in workflow summary");
     const notify = pages.indexOf("- name: Notify sync status");
     expect(verify).toBeGreaterThan(-1);
@@ -64,8 +66,9 @@ describe("SYNC-LOG-off-main deploy audit trail", () => {
   it("preserves the release gate, deploy, live verification and incident notification", () => {
     for (const step of [
       "Require green CI on this exact commit",
-      "Deploy to Cloudflare Pages",
-      "Verify live site carries the pushed commit",
+      "Smoke the preview before it can become production",
+      "Publish the tested output to production",
+      "Verify live site carries the deployed commit",
       "Notify sync status",
     ]) {
       expect(pages).toContain("- name: " + step);

@@ -1,4 +1,9 @@
 const STOPPED_CONTAINER_PROXY_ERROR = "Error proxying request to container: The container is not running, consider calling start()";
+/**
+ * @cloudflare/containers answers this 500 when the connection to the container drops, typically because it just
+ * restarted (BUG-3184: a referrer's `auth.me` read got it and the page lost its account menu).
+ */
+const DISCONNECTED_CONTAINER_PROXY_ERROR = "Container suddenly disconnected, try again";
 
 export type ContainerRecoveryStub = {
   fetch(request: Request): Promise<Response>;
@@ -8,16 +13,71 @@ export type ContainerRecoveryStub = {
   ): Promise<void>;
 };
 
+function isSafeMethod(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  return method === "GET" || method === "HEAD" || method === "OPTIONS";
+}
+
+async function isProxyDiagnostic(response: Response, diagnostic: string): Promise<boolean> {
+  return response.status === 500 && (await response.clone().text()).trim() === diagnostic;
+}
+
+/**
+ * DEPLOY-restart-503: while a deploy replaces the container, the app answers 503 for a moment before it is ready
+ * (19 Dec 2026: two 503s on GET /api/jobs/results at 1,785 ms and 1,926 ms, each inside or beside a deploy run).
+ * A safe request is retried once after a short wait so the visitor gets the page instead of an error.
+ *
+ * One retry, safe methods only, and every retry is logged: the 503 must still be visible in the log and alert
+ * stream, or a clean deploy would be concluded from a stream that no longer shows the restarts.
+ */
+const STARTING_RETRY_DELAY_MS = 400;
+
+/**
+ * DEPLOY-restart-503, made observable (owner, 20 Dec): a plain in-process count of the retries this process has
+ * served, exposed on /api/health so a deploy or a probe can see whether the retry has ever fired. It resets when
+ * the process restarts, which is honest: it describes the process that is answering.
+ */
+let startingRetries = 0;
+export function containerStartingRetries(): number {
+  return startingRetries;
+}
+
+async function retryOnceWhenStarting(
+  container: ContainerRecoveryStub,
+  request: Request,
+  response: Response
+): Promise<Response> {
+  if (response.status !== 503 || !isSafeMethod(request)) return response;
+  await new Promise(resolve => setTimeout(resolve, STARTING_RETRY_DELAY_MS));
+  const retry = await container.fetch(request.clone());
+  startingRetries += 1;
+  console.warn("[container] 503 answered while the container was starting; retried once", {
+    path: new URL(request.url).pathname,
+    retryStatus: retry.status,
+  });
+  return retry.status === 503 ? response : retry;
+}
+
 export async function fetchContainerWithStoppedRecovery(
   container: ContainerRecoveryStub,
   request: Request
 ): Promise<Response> {
   const first = await container.fetch(request);
-  if (first.status !== 500) return first;
-  const diagnostic = await first.clone().text();
-  if (diagnostic.trim() !== STOPPED_CONTAINER_PROXY_ERROR) return first;
-  const method = request.method.toUpperCase();
-  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+  // A dropped connection may follow a restart: a safe request is sent once more, and that one attempt still gets
+  // the stopped-instance recovery below. A mutation is passed on unchanged: the origin may already have applied it.
+  if (isSafeMethod(request) && await isProxyDiagnostic(first, DISCONNECTED_CONTAINER_PROXY_ERROR)) {
+    return retryOnceWhenStarting(container, request, await recoverStoppedContainer(container, request, await container.fetch(request)));
+  }
+  return retryOnceWhenStarting(container, request, await recoverStoppedContainer(container, request, first));
+}
+
+async function recoverStoppedContainer(
+  container: ContainerRecoveryStub,
+  request: Request,
+  first: Response
+): Promise<Response> {
+  if (!await isProxyDiagnostic(first, STOPPED_CONTAINER_PROXY_ERROR)) return first;
+  if (!isSafeMethod(request)) {
     return new Response("Service temporarily unavailable. Retry the request safely.", {
       status: 503,
       headers: { "cache-control": "no-store", "retry-after": "1" },

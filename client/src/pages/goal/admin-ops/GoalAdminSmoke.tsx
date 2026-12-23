@@ -13,6 +13,7 @@ import { GoalStatus } from "@/components/goal/GoalStatus";
 import { cn } from "@/lib/utils";
 import { postSmokeAction, readSmokeSnapshot, readSmokeStatus } from "./adminOpsApi";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Open the synthetic smoke fixture." } as const;
 const BODY = "Isolated synthetic state. No live users, messages, payments or files.";
@@ -28,6 +29,7 @@ function NotFound() {
 }
 
 export default function GoalAdminSmoke() {
+  useGoalPageTitle("adminSmoke");
   const status = useQuery({ queryKey: ["admin-smoke-status"], retry: false, queryFn: readSmokeStatus });
   const active = Boolean(status.data?.active);
   const snapshot = useQuery({ queryKey: ["admin-smoke-snapshot"], retry: false, enabled: active, queryFn: readSmokeSnapshot });

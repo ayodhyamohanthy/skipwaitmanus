@@ -144,6 +144,14 @@ describe("goal /employer/opportunities states", () => {
     expect(() => assertGoalPage(container, OPP_GOAL)).not.toThrow();
   });
 
+  it("403 from the employer gate names the review, not the connection", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ error: "Employer access is required" }) })) as never);
+    renderPage(<GoalEmployerOpportunities />);
+    expect(await screen.findByText("Employer access is required.")).toBeTruthy();
+    expect(screen.getByText(/once your employer application is approved/)).toBeTruthy();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+  });
+
   it("load failure: the honest error state retries", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ error: "down" }) })) as never);
     renderPage(<GoalEmployerOpportunities />);

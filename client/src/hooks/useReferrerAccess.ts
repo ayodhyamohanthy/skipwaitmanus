@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { fetchCompanyAccess, type CompanyAccess } from "@/components/referrer-home/referrerData";
+import { takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 export type ReferrerAccessState =
@@ -28,7 +29,7 @@ export function useReferrerAccess(): ReferrerAccessState {
   const fetchToken = usePersistFn(getToken);
   const query = useQuery({
     queryKey: referrerAccessKey(userId ?? null),
-    queryFn: () => fetchCompanyAccess(fetchToken),
+    queryFn: () => fetchCompanyAccess(fetchToken, { early: takePrefetchedQueue("access") }),
     enabled: Boolean(isSignedIn),
     retry: 1,
     refetchOnWindowFocus: false,

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getUserByOpenId: vi.fn(), revokeUserSessions: vi.fn() }));
 vi.mock("../db", () => mocks);
+vi.mock("./sessionRevocations", () => ({ isSessionChainRevoked: vi.fn(async () => false), revokeSessionChain: vi.fn(async () => undefined) }));
 vi.mock("./env", () => ({ ENV: { cookieSecret: "test-secret-at-least-32-characters-long", appId: "skipwait-app" } }));
 
 import { SignJWT } from "jose";

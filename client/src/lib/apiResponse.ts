@@ -1,8 +1,20 @@
 import { scrubTelemetryUrl } from "@shared/telemetryScrub";
 import { captureClientError } from "./sentry";
 
-export async function readApiJson<T extends Record<string, unknown>>(response: Response, fallbackMessage: string): Promise<T> {
-  if (!response.ok && response.status >= 500) {
+const reportedErrors = new WeakSet<Error>();
+
+/** An owning request can report once without the query cache reporting the same error again. */
+export function markApiErrorReported<T extends Error>(error: T): T {
+  reportedErrors.add(error);
+  return error;
+}
+
+export function isApiErrorReported(error: unknown): error is Error {
+  return error instanceof Error && reportedErrors.has(error);
+}
+
+export async function readApiJson<T extends Record<string, unknown>>(response: Response, fallbackMessage: string, options: { report?: boolean } = {}): Promise<T> {
+  if (options.report !== false && !response.ok && response.status >= 500) {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     captureClientError(new Error(`API ${response.status}: ${fallbackMessage}`), {
       source: "api-response",

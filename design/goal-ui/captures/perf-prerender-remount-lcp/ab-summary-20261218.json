@@ -1,0 +1,3211 @@
+{
+ "note": "local production builds, scripts/liveQaNetwork.mjs slow-4G (150 ms, 200,000 B/s down, 4x CPU), Brotli-5 assets, fresh browser per sample",
+ "source": {
+  "head": "3581dfa1b0270de5e866c6997b079035de956e14",
+  "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "aManifestHash": "5995495f90251bab1404c851a327d2e408dd753cc3ad84332a2fb94c201d2e06",
+ "bManifestHash": "5995495f90251bab1404c851a327d2e408dd753cc3ad84332a2fb94c201d2e06",
+ "budgets": {
+  "lcpMs": 4000,
+  "commitMs": 5000
+ },
+ "summary": {
+  "/how-to-ask-for-a-referral": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3028,
+      2988
+     ],
+     "meanLcpMs": 3008,
+     "fcpMs": [
+      1236,
+      1172
+     ],
+     "meanFcpMs": 1204
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1788,
+      1812
+     ],
+     "meanLcpMs": 1800,
+     "fcpMs": [
+      1788,
+      1812
+     ],
+     "meanFcpMs": 1800
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3060,
+      3060
+     ],
+     "meanLcpMs": 3060,
+     "fcpMs": [
+      1204,
+      1212
+     ],
+     "meanFcpMs": 1208
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1840,
+      1844
+     ],
+     "meanLcpMs": 1842,
+     "fcpMs": [
+      1840,
+      1844
+     ],
+     "meanFcpMs": 1842
+    }
+   }
+  },
+  "/cancellations": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      2948,
+      3064
+     ],
+     "meanLcpMs": 3006,
+     "fcpMs": [
+      1140,
+      1188
+     ],
+     "meanFcpMs": 1164
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1740,
+      1760
+     ],
+     "meanLcpMs": 1750,
+     "fcpMs": [
+      1740,
+      1760
+     ],
+     "meanFcpMs": 1750
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3060,
+      3068
+     ],
+     "meanLcpMs": 3064,
+     "fcpMs": [
+      1168,
+      1172
+     ],
+     "meanFcpMs": 1170
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1744,
+      1748
+     ],
+     "meanLcpMs": 1746,
+     "fcpMs": [
+      1744,
+      1748
+     ],
+     "meanFcpMs": 1746
+    }
+   }
+  },
+  "/contact": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3116,
+      3104
+     ],
+     "meanLcpMs": 3110,
+     "fcpMs": [
+      1180,
+      1168
+     ],
+     "meanFcpMs": 1174
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1756,
+      1760
+     ],
+     "meanLcpMs": 1758,
+     "fcpMs": [
+      1756,
+      1760
+     ],
+     "meanFcpMs": 1758
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3104,
+      3100
+     ],
+     "meanLcpMs": 3102,
+     "fcpMs": [
+      1184,
+      1180
+     ],
+     "meanFcpMs": 1182
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1740,
+      1744
+     ],
+     "meanLcpMs": 1742,
+     "fcpMs": [
+      1740,
+      1744
+     ],
+     "meanFcpMs": 1742
+    }
+   }
+  },
+  "/skipwait-vs-job-boards": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3052,
+      3064
+     ],
+     "meanLcpMs": 3058,
+     "fcpMs": [
+      1184,
+      1180
+     ],
+     "meanFcpMs": 1182
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1756,
+      1744
+     ],
+     "meanLcpMs": 1750,
+     "fcpMs": [
+      1756,
+      1744
+     ],
+     "meanFcpMs": 1750
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3056,
+      3064
+     ],
+     "meanLcpMs": 3060,
+     "fcpMs": [
+      1176,
+      1192
+     ],
+     "meanFcpMs": 1184
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1784,
+      1752
+     ],
+     "meanLcpMs": 1768,
+     "fcpMs": [
+      1784,
+      1752
+     ],
+     "meanFcpMs": 1768
+    }
+   }
+  },
+  "/for-employees": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3052,
+      3048
+     ],
+     "meanLcpMs": 3050,
+     "fcpMs": [
+      1172,
+      1172
+     ],
+     "meanFcpMs": 1172
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1748,
+      1744
+     ],
+     "meanLcpMs": 1746,
+     "fcpMs": [
+      1748,
+      1744
+     ],
+     "meanFcpMs": 1746
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3068,
+      3136
+     ],
+     "meanLcpMs": 3102,
+     "fcpMs": [
+      1180,
+      1212
+     ],
+     "meanFcpMs": 1196
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1760,
+      1792
+     ],
+     "meanLcpMs": 1776,
+     "fcpMs": [
+      1760,
+      1792
+     ],
+     "meanFcpMs": 1776
+    }
+   }
+  },
+  "/how-to-get-a-referral-without-knowing-anyone": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3052,
+      3044
+     ],
+     "meanLcpMs": 3048,
+     "fcpMs": [
+      1180,
+      1180
+     ],
+     "meanFcpMs": 1180
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1756,
+      1752
+     ],
+     "meanLcpMs": 1754,
+     "fcpMs": [
+      1756,
+      1752
+     ],
+     "meanFcpMs": 1754
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3180,
+      3028
+     ],
+     "meanLcpMs": 3104,
+     "fcpMs": [
+      1236,
+      1148
+     ],
+     "meanFcpMs": 1192
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1768,
+      1736
+     ],
+     "meanLcpMs": 1752,
+     "fcpMs": [
+      1768,
+      1736
+     ],
+     "meanFcpMs": 1752
+    }
+   }
+  },
+  "/hi/job-referral-kaise-maange": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3056,
+      3084
+     ],
+     "meanLcpMs": 3070,
+     "fcpMs": [
+      1368,
+      1340
+     ],
+     "meanFcpMs": 1354
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1824,
+      1816
+     ],
+     "meanLcpMs": 1820,
+     "fcpMs": [
+      1824,
+      1816
+     ],
+     "meanFcpMs": 1820
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3012,
+      2980
+     ],
+     "meanLcpMs": 2996,
+     "fcpMs": [
+      1268,
+      1264
+     ],
+     "meanFcpMs": 1266
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1780,
+      1784
+     ],
+     "meanLcpMs": 1782,
+     "fcpMs": [
+      1780,
+      1784
+     ],
+     "meanFcpMs": 1782
+    }
+   }
+  },
+  "/pt-br/como-escolher-plataforma-de-indicacoes": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1196,
+      1192
+     ],
+     "meanLcpMs": 1194,
+     "fcpMs": [
+      1196,
+      1192
+     ],
+     "meanFcpMs": 1194
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1836,
+      1824
+     ],
+     "meanLcpMs": 1830,
+     "fcpMs": [
+      1836,
+      1824
+     ],
+     "meanFcpMs": 1830
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3012,
+      2980
+     ],
+     "meanLcpMs": 2996,
+     "fcpMs": [
+      1172,
+      1180
+     ],
+     "meanFcpMs": 1176
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1820,
+      1804
+     ],
+     "meanLcpMs": 1812,
+     "fcpMs": [
+      1820,
+      1804
+     ],
+     "meanFcpMs": 1812
+    }
+   }
+  },
+  "/referral-request-message-template": {
+   "390": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      3072,
+      3056
+     ],
+     "meanLcpMs": 3064,
+     "fcpMs": [
+      1180,
+      1172
+     ],
+     "meanFcpMs": 1176
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1740,
+      1756
+     ],
+     "meanLcpMs": 1748,
+     "fcpMs": [
+      1740,
+      1756
+     ],
+     "meanFcpMs": 1748
+    }
+   },
+   "1280": {
+    "A": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      2988,
+      3088
+     ],
+     "meanLcpMs": 3038,
+     "fcpMs": [
+      1164,
+      1188
+     ],
+     "meanFcpMs": 1176
+    },
+    "B": {
+     "samples": 2,
+     "green": 2,
+     "lcpMs": [
+      1744,
+      1748
+     ],
+     "meanLcpMs": 1746,
+     "fcpMs": [
+      1744,
+      1748
+     ],
+     "meanFcpMs": 1746
+    }
+   }
+  }
+ },
+ "results": [
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1236,
+   "lcpMs": 3028,
+   "lcpEntries": [
+    {
+     "startTime": 1236,
+     "renderTime": 1236,
+     "size": 42084,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 20,
+      "y": 715,
+      "width": 350,
+      "height": 144
+     }
+    },
+    {
+     "startTime": 3028,
+     "renderTime": 3028,
+     "size": 42545,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 20,
+      "y": 715,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1788,
+   "lcpMs": 1788,
+   "lcpEntries": [
+    {
+     "startTime": 1788,
+     "renderTime": 1788,
+     "size": 42545,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 20,
+      "y": 715,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1172,
+   "lcpMs": 2988,
+   "lcpEntries": [
+    {
+     "startTime": 1172,
+     "renderTime": 1172,
+     "size": 42084,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 20,
+      "y": 715,
+      "width": 350,
+      "height": 144
+     }
+    },
+    {
+     "startTime": 2988,
+     "renderTime": 2988,
+     "size": 42545,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 20,
+      "y": 715,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1812,
+   "lcpMs": 1812,
+   "lcpEntries": [
+    {
+     "startTime": 1812,
+     "renderTime": 1812,
+     "size": 42545,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 20,
+      "y": 715,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1140,
+   "lcpMs": 2948,
+   "lcpEntries": [
+    {
+     "startTime": 1140,
+     "renderTime": 1140,
+     "size": 59856,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 20,
+      "y": 487,
+      "width": 350,
+      "height": 182
+     }
+    },
+    {
+     "startTime": 2948,
+     "renderTime": 2948,
+     "size": 60896,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 20,
+      "y": 487,
+      "width": 350,
+      "height": 182
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1740,
+   "lcpMs": 1740,
+   "lcpEntries": [
+    {
+     "startTime": 1740,
+     "renderTime": 1740,
+     "size": 60896,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 20,
+      "y": 487,
+      "width": 350,
+      "height": 182
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1188,
+   "lcpMs": 3064,
+   "lcpEntries": [
+    {
+     "startTime": 1188,
+     "renderTime": 1188,
+     "size": 59856,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 20,
+      "y": 487,
+      "width": 350,
+      "height": 182
+     }
+    },
+    {
+     "startTime": 3064,
+     "renderTime": 3064,
+     "size": 60896,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 20,
+      "y": 487,
+      "width": 350,
+      "height": 182
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1760,
+   "lcpMs": 1760,
+   "lcpEntries": [
+    {
+     "startTime": 1760,
+     "renderTime": 1760,
+     "size": 60896,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 20,
+      "y": 487,
+      "width": 350,
+      "height": 182
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3116,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 22242,
+     "tag": "p",
+     "className": "",
+     "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3116,
+     "renderTime": 3116,
+     "size": 22984,
+     "tag": "p",
+     "className": "",
+     "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1756,
+   "lcpMs": 1756,
+   "lcpEntries": [
+    {
+     "startTime": 1756,
+     "renderTime": 1756,
+     "size": 22984,
+     "tag": "p",
+     "className": "",
+     "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1168,
+   "lcpMs": 3104,
+   "lcpEntries": [
+    {
+     "startTime": 1168,
+     "renderTime": 1168,
+     "size": 22242,
+     "tag": "p",
+     "className": "",
+     "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3104,
+     "renderTime": 3104,
+     "size": 22984,
+     "tag": "p",
+     "className": "",
+     "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1760,
+   "lcpMs": 1760,
+   "lcpEntries": [
+    {
+     "startTime": 1760,
+     "renderTime": 1760,
+     "size": 22984,
+     "tag": "p",
+     "className": "",
+     "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1184,
+   "lcpMs": 3052,
+   "lcpEntries": [
+    {
+     "startTime": 1184,
+     "renderTime": 1184,
+     "size": 48300,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 144
+     }
+    },
+    {
+     "startTime": 3052,
+     "renderTime": 3052,
+     "size": 48580,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1756,
+   "lcpMs": 1756,
+   "lcpEntries": [
+    {
+     "startTime": 1756,
+     "renderTime": 1756,
+     "size": 48580,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3064,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 48300,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 144
+     }
+    },
+    {
+     "startTime": 3064,
+     "renderTime": 3064,
+     "size": 48580,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1744,
+   "lcpMs": 1744,
+   "lcpEntries": [
+    {
+     "startTime": 1744,
+     "renderTime": 1744,
+     "size": 48580,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 20,
+      "y": 253,
+      "width": 350,
+      "height": 144
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1172,
+   "lcpMs": 3052,
+   "lcpEntries": [
+    {
+     "startTime": 1172,
+     "renderTime": 1172,
+     "size": 40014,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 120
+     }
+    },
+    {
+     "startTime": 3052,
+     "renderTime": 3052,
+     "size": 40484,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1748,
+   "lcpMs": 1748,
+   "lcpEntries": [
+    {
+     "startTime": 1748,
+     "renderTime": 1748,
+     "size": 40484,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1172,
+   "lcpMs": 3048,
+   "lcpEntries": [
+    {
+     "startTime": 1172,
+     "renderTime": 1172,
+     "size": 40014,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 120
+     }
+    },
+    {
+     "startTime": 3048,
+     "renderTime": 3048,
+     "size": 40484,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1744,
+   "lcpMs": 1744,
+   "lcpEntries": [
+    {
+     "startTime": 1744,
+     "renderTime": 1744,
+     "size": 40484,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3052,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 72240,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 20,
+      "y": 438,
+      "width": 350,
+      "height": 216
+     }
+    },
+    {
+     "startTime": 3052,
+     "renderTime": 3052,
+     "size": 72928,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 20,
+      "y": 438,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1756,
+   "lcpMs": 1756,
+   "lcpEntries": [
+    {
+     "startTime": 1756,
+     "renderTime": 1756,
+     "size": 72928,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 20,
+      "y": 438,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3044,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 72240,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 20,
+      "y": 438,
+      "width": 350,
+      "height": 216
+     }
+    },
+    {
+     "startTime": 3044,
+     "renderTime": 3044,
+     "size": 72928,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 20,
+      "y": 438,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1752,
+   "lcpMs": 1752,
+   "lcpEntries": [
+    {
+     "startTime": 1752,
+     "renderTime": 1752,
+     "size": 72928,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 20,
+      "y": 438,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1368,
+   "lcpMs": 3056,
+   "lcpEntries": [
+    {
+     "startTime": 1368,
+     "renderTime": 1368,
+     "size": 40002,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 20,
+      "y": 683,
+      "width": 350,
+      "height": 120
+     }
+    },
+    {
+     "startTime": 3056,
+     "renderTime": 3056,
+     "size": 40252,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 20,
+      "y": 683,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1824,
+   "lcpMs": 1824,
+   "lcpEntries": [
+    {
+     "startTime": 1824,
+     "renderTime": 1824,
+     "size": 40252,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 20,
+      "y": 683,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1340,
+   "lcpMs": 3084,
+   "lcpEntries": [
+    {
+     "startTime": 1340,
+     "renderTime": 1340,
+     "size": 40002,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 20,
+      "y": 683,
+      "width": 350,
+      "height": 120
+     }
+    },
+    {
+     "startTime": 3084,
+     "renderTime": 3084,
+     "size": 40252,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 20,
+      "y": 683,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1816,
+   "lcpMs": 1816,
+   "lcpEntries": [
+    {
+     "startTime": 1816,
+     "renderTime": 1816,
+     "size": 40252,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 20,
+      "y": 683,
+      "width": 350,
+      "height": 120
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1196,
+   "lcpMs": 1196,
+   "lcpEntries": [
+    {
+     "startTime": 1196,
+     "renderTime": 1196,
+     "size": 73290,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 20,
+      "y": 614,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1836,
+   "lcpMs": 1836,
+   "lcpEntries": [
+    {
+     "startTime": 1836,
+     "renderTime": 1836,
+     "size": 72292,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 20,
+      "y": 614,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1192,
+   "lcpMs": 1192,
+   "lcpEntries": [
+    {
+     "startTime": 1192,
+     "renderTime": 1192,
+     "size": 73290,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 20,
+      "y": 614,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1824,
+   "lcpMs": 1824,
+   "lcpEntries": [
+    {
+     "startTime": 1824,
+     "renderTime": 1824,
+     "size": 72292,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 20,
+      "y": 614,
+      "width": 350,
+      "height": 216
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "A",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3072,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 31500,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A good referral request is short, specific and easy to say yes or no to. Below is a template you can",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 96
+     }
+    },
+    {
+     "startTime": 3072,
+     "renderTime": 3072,
+     "size": 32200,
+     "tag": "p",
+     "className": "",
+     "text": "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my re",
+     "rect": {
+      "x": 20,
+      "y": 642,
+      "width": 350,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "B",
+   "width": 390,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1740,
+   "lcpMs": 1740,
+   "lcpEntries": [
+    {
+     "startTime": 1740,
+     "renderTime": 1740,
+     "size": 32200,
+     "tag": "p",
+     "className": "",
+     "text": "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my re",
+     "rect": {
+      "x": 20,
+      "y": 642,
+      "width": 350,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "A",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1172,
+   "lcpMs": 3056,
+   "lcpEntries": [
+    {
+     "startTime": 1172,
+     "renderTime": 1172,
+     "size": 31500,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A good referral request is short, specific and easy to say yes or no to. Below is a template you can",
+     "rect": {
+      "x": 20,
+      "y": 217,
+      "width": 350,
+      "height": 96
+     }
+    },
+    {
+     "startTime": 3056,
+     "renderTime": 3056,
+     "size": 32200,
+     "tag": "p",
+     "className": "",
+     "text": "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my re",
+     "rect": {
+      "x": 20,
+      "y": 642,
+      "width": 350,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "B",
+   "width": 390,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1756,
+   "lcpMs": 1756,
+   "lcpEntries": [
+    {
+     "startTime": 1756,
+     "renderTime": 1756,
+     "size": 32200,
+     "tag": "p",
+     "className": "",
+     "text": "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my re",
+     "rect": {
+      "x": 20,
+      "y": 642,
+      "width": 350,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1204,
+   "lcpMs": 3060,
+   "lcpEntries": [
+    {
+     "startTime": 1204,
+     "renderTime": 1204,
+     "size": 46728,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 276,
+      "y": 563,
+      "width": 728,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3060,
+     "renderTime": 3060,
+     "size": 48076,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 276,
+      "y": 563,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1840,
+   "lcpMs": 1840,
+   "lcpEntries": [
+    {
+     "startTime": 1840,
+     "renderTime": 1840,
+     "size": 48076,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 276,
+      "y": 563,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1212,
+   "lcpMs": 3060,
+   "lcpEntries": [
+    {
+     "startTime": 1212,
+     "renderTime": 1212,
+     "size": 46728,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 276,
+      "y": 563,
+      "width": 728,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3060,
+     "renderTime": 3060,
+     "size": 48076,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 276,
+      "y": 563,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1844,
+   "lcpMs": 1844,
+   "lcpEntries": [
+    {
+     "startTime": 1844,
+     "renderTime": 1844,
+     "size": 48076,
+     "tag": "p",
+     "className": "",
+     "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+     "rect": {
+      "x": 276,
+      "y": 563,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "How to ask for a referral",
+   "h1": "How to ask for a referral",
+   "title": "How to ask for a referral: steps and examples | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1168,
+   "lcpMs": 3060,
+   "lcpEntries": [
+    {
+     "startTime": 1168,
+     "renderTime": 1168,
+     "size": 69408,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 276,
+      "y": 437,
+      "width": 728,
+      "height": 104
+     }
+    },
+    {
+     "startTime": 3060,
+     "renderTime": 3060,
+     "size": 70462,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 276,
+      "y": 437,
+      "width": 728,
+      "height": 104
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1744,
+   "lcpMs": 1744,
+   "lcpEntries": [
+    {
+     "startTime": 1744,
+     "renderTime": 1744,
+     "size": 70462,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 276,
+      "y": 437,
+      "width": 728,
+      "height": 104
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1172,
+   "lcpMs": 3068,
+   "lcpEntries": [
+    {
+     "startTime": 1172,
+     "renderTime": 1172,
+     "size": 69408,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 276,
+      "y": 437,
+      "width": 728,
+      "height": 104
+     }
+    },
+    {
+     "startTime": 3068,
+     "renderTime": 3068,
+     "size": 70462,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 276,
+      "y": 437,
+      "width": 728,
+      "height": 104
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/cancellations",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1748,
+   "lcpMs": 1748,
+   "lcpEntries": [
+    {
+     "startTime": 1748,
+     "renderTime": 1748,
+     "size": 70462,
+     "tag": "li",
+     "className": "",
+     "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+     "rect": {
+      "x": 276,
+      "y": 437,
+      "width": 728,
+      "height": 104
+     }
+    }
+   ],
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Cancellation Policy \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1184,
+   "lcpMs": 3104,
+   "lcpEntries": [
+    {
+     "startTime": 1184,
+     "renderTime": 1184,
+     "size": 32040,
+     "tag": "p",
+     "className": "",
+     "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+     "rect": {
+      "x": 276,
+      "y": 787,
+      "width": 728,
+      "height": 52
+     }
+    },
+    {
+     "startTime": 3104,
+     "renderTime": 3104,
+     "size": 33350,
+     "tag": "p",
+     "className": "",
+     "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+     "rect": {
+      "x": 276,
+      "y": 787,
+      "width": 728,
+      "height": 52
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1740,
+   "lcpMs": 1740,
+   "lcpEntries": [
+    {
+     "startTime": 1740,
+     "renderTime": 1740,
+     "size": 33350,
+     "tag": "p",
+     "className": "",
+     "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+     "rect": {
+      "x": 276,
+      "y": 787,
+      "width": 728,
+      "height": 52
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3100,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 32040,
+     "tag": "p",
+     "className": "",
+     "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+     "rect": {
+      "x": 276,
+      "y": 787,
+      "width": 728,
+      "height": 52
+     }
+    },
+    {
+     "startTime": 3100,
+     "renderTime": 3100,
+     "size": 33350,
+     "tag": "p",
+     "className": "",
+     "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+     "rect": {
+      "x": 276,
+      "y": 787,
+      "width": 728,
+      "height": 52
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/contact",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1744,
+   "lcpMs": 1744,
+   "lcpEntries": [
+    {
+     "startTime": 1744,
+     "renderTime": 1744,
+     "size": 33350,
+     "tag": "p",
+     "className": "",
+     "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+     "rect": {
+      "x": 276,
+      "y": 787,
+      "width": 728,
+      "height": 52
+     }
+    }
+   ],
+   "h1AtFcp": "Talk to a human.",
+   "h1": "Talk to a human.",
+   "title": "Contact us \u00b7 skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1176,
+   "lcpMs": 3056,
+   "lcpEntries": [
+    {
+     "startTime": 1176,
+     "renderTime": 1176,
+     "size": 47850,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 276,
+      "y": 217,
+      "width": 728,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3056,
+     "renderTime": 3056,
+     "size": 49232,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 276,
+      "y": 217,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1784,
+   "lcpMs": 1784,
+   "lcpEntries": [
+    {
+     "startTime": 1784,
+     "renderTime": 1784,
+     "size": 49232,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 276,
+      "y": 217,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1192,
+   "lcpMs": 3064,
+   "lcpEntries": [
+    {
+     "startTime": 1192,
+     "renderTime": 1192,
+     "size": 47850,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 276,
+      "y": 217,
+      "width": 728,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3064,
+     "renderTime": 3064,
+     "size": 49232,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 276,
+      "y": 217,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1752,
+   "lcpMs": 1752,
+   "lcpEntries": [
+    {
+     "startTime": 1752,
+     "renderTime": 1752,
+     "size": 49232,
+     "tag": "p",
+     "className": "mt-3 text-g-body text-g-ink-2",
+     "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+     "rect": {
+      "x": 276,
+      "y": 217,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "Job referral vs job boards: how they differ and when to use each",
+   "h1": "Job referral vs job boards: how they differ and when to use each",
+   "title": "Job referral vs job boards: how they differ | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 3068,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 32625,
+     "tag": "p",
+     "className": "mt-4 text-g-body text-g-ink-2",
+     "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+     "rect": {
+      "x": 276,
+      "y": 245,
+      "width": 728,
+      "height": 48
+     }
+    },
+    {
+     "startTime": 3068,
+     "renderTime": 3068,
+     "size": 33028,
+     "tag": "p",
+     "className": "mt-4 text-g-body text-g-ink-2",
+     "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+     "rect": {
+      "x": 276,
+      "y": 245,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1760,
+   "lcpMs": 1760,
+   "lcpEntries": [
+    {
+     "startTime": 1760,
+     "renderTime": 1760,
+     "size": 33028,
+     "tag": "p",
+     "className": "mt-4 text-g-body text-g-ink-2",
+     "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+     "rect": {
+      "x": 276,
+      "y": 245,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1212,
+   "lcpMs": 3136,
+   "lcpEntries": [
+    {
+     "startTime": 1212,
+     "renderTime": 1212,
+     "size": 32625,
+     "tag": "p",
+     "className": "mt-4 text-g-body text-g-ink-2",
+     "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+     "rect": {
+      "x": 276,
+      "y": 245,
+      "width": 728,
+      "height": 48
+     }
+    },
+    {
+     "startTime": 3136,
+     "renderTime": 3136,
+     "size": 33028,
+     "tag": "p",
+     "className": "mt-4 text-g-body text-g-ink-2",
+     "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+     "rect": {
+      "x": 276,
+      "y": 245,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/for-employees",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1792,
+   "lcpMs": 1792,
+   "lcpEntries": [
+    {
+     "startTime": 1792,
+     "renderTime": 1792,
+     "size": 33028,
+     "tag": "p",
+     "className": "mt-4 text-g-body text-g-ink-2",
+     "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+     "rect": {
+      "x": 276,
+      "y": 245,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Refer people at your company",
+   "h1": "Refer people at your company",
+   "title": "Refer people at your company (free, verified) | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1236,
+   "lcpMs": 3180,
+   "lcpEntries": [
+    {
+     "startTime": 1236,
+     "renderTime": 1236,
+     "size": 65430,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 276,
+      "y": 326,
+      "width": 728,
+      "height": 96
+     }
+    },
+    {
+     "startTime": 3180,
+     "renderTime": 3180,
+     "size": 66332,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 276,
+      "y": 326,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1768,
+   "lcpMs": 1768,
+   "lcpEntries": [
+    {
+     "startTime": 1768,
+     "renderTime": 1768,
+     "size": 66332,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 276,
+      "y": 326,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1148,
+   "lcpMs": 3028,
+   "lcpEntries": [
+    {
+     "startTime": 1148,
+     "renderTime": 1148,
+     "size": 65430,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 276,
+      "y": 326,
+      "width": 728,
+      "height": 96
+     }
+    },
+    {
+     "startTime": 3028,
+     "renderTime": 3028,
+     "size": 66332,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 276,
+      "y": 326,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1736,
+   "lcpMs": 1736,
+   "lcpEntries": [
+    {
+     "startTime": 1736,
+     "renderTime": 1736,
+     "size": 66332,
+     "tag": "p",
+     "className": "",
+     "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+     "rect": {
+      "x": 276,
+      "y": 326,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "How to get a job referral when you know nobody",
+   "h1": "How to get a job referral when you know nobody",
+   "title": "Get a job referral without knowing anyone | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1268,
+   "lcpMs": 3012,
+   "lcpEntries": [
+    {
+     "startTime": 1268,
+     "renderTime": 1268,
+     "size": 47436,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 276,
+      "y": 539,
+      "width": 728,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 3012,
+     "renderTime": 3012,
+     "size": 48756,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 276,
+      "y": 539,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1780,
+   "lcpMs": 1780,
+   "lcpEntries": [
+    {
+     "startTime": 1780,
+     "renderTime": 1780,
+     "size": 48756,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 276,
+      "y": 539,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1264,
+   "lcpMs": 2980,
+   "lcpEntries": [
+    {
+     "startTime": 1264,
+     "renderTime": 1264,
+     "size": 47436,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 276,
+      "y": 539,
+      "width": 728,
+      "height": 72
+     }
+    },
+    {
+     "startTime": 2980,
+     "renderTime": 2980,
+     "size": 48756,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 276,
+      "y": 539,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1784,
+   "lcpMs": 1784,
+   "lcpEntries": [
+    {
+     "startTime": 1784,
+     "renderTime": 1784,
+     "size": 48756,
+     "tag": "p",
+     "className": "",
+     "text": "\u0910\u0938\u093e \u0916\u0941\u0932\u093e \u092a\u0926 \u091a\u0941\u0928\u0947\u0902 \u091c\u093f\u0938\u092e\u0947\u0902 \u0906\u092a \u0938\u091a \u092e\u0947\u0902 \u0915\u093e\u092e \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902 \u0914\u0930 \u091c\u093f\u0938\u0915\u0947 \u0932\u093f\u090f \u0906\u092a \u0935\u0948\u0938\u0947 \u092d\u0940 \u0905\u092a\u094d\u0932\u093e\u0908 \u0915\u0930\u0924\u0947\u0964 \u0928\u094c\u0915\u0930\u0940 \u0915\u093e ",
+     "rect": {
+      "x": 276,
+      "y": 539,
+      "width": 728,
+      "height": 72
+     }
+    }
+   ],
+   "h1AtFcp": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "h1": "\u0928\u094c\u0915\u0930\u0940 \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902",
+   "title": "\u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0930\u0947\u092b\u0930\u0932 \u0915\u0948\u0938\u0947 \u092e\u093e\u0902\u0917\u0947\u0902: \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0914\u0930 \u092e\u0948\u0938\u0947\u091c \u091f\u0947\u092e\u094d\u092a\u0932\u0947\u091f",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1172,
+   "lcpMs": 3012,
+   "lcpEntries": [
+    {
+     "startTime": 1172,
+     "renderTime": 1172,
+     "size": 65430,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 276,
+      "y": 442,
+      "width": 728,
+      "height": 96
+     }
+    },
+    {
+     "startTime": 3012,
+     "renderTime": 3012,
+     "size": 66884,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 276,
+      "y": 442,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1820,
+   "lcpMs": 1820,
+   "lcpEntries": [
+    {
+     "startTime": 1820,
+     "renderTime": 1820,
+     "size": 66884,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 276,
+      "y": 442,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1180,
+   "lcpMs": 2980,
+   "lcpEntries": [
+    {
+     "startTime": 1180,
+     "renderTime": 1180,
+     "size": 65430,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 276,
+      "y": 442,
+      "width": 728,
+      "height": 96
+     }
+    },
+    {
+     "startTime": 2980,
+     "renderTime": 2980,
+     "size": 66884,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 276,
+      "y": 442,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1804,
+   "lcpMs": 1804,
+   "lcpEntries": [
+    {
+     "startTime": 1804,
+     "renderTime": 1804,
+     "size": 66884,
+     "tag": "p",
+     "className": "",
+     "text": "Tr\u00eas abordagens comuns, em ordem decrescente do que provam: um c\u00f3digo de uso \u00fanico enviado a um e-ma",
+     "rect": {
+      "x": 276,
+      "y": 442,
+      "width": 728,
+      "height": 96
+     }
+    }
+   ],
+   "h1AtFcp": "Plataforma de indica\u00e7\u00f5es",
+   "h1": "Plataforma de indica\u00e7\u00f5es",
+   "title": "O que \u00e9 uma plataforma de indica\u00e7\u00f5es e como escolher",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "A",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1164,
+   "lcpMs": 2988,
+   "lcpEntries": [
+    {
+     "startTime": 1164,
+     "renderTime": 1164,
+     "size": 30282,
+     "tag": "p",
+     "className": "",
+     "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+     "rect": {
+      "x": 276,
+      "y": 518,
+      "width": 728,
+      "height": 48
+     }
+    },
+    {
+     "startTime": 2988,
+     "renderTime": 2988,
+     "size": 31548,
+     "tag": "p",
+     "className": "",
+     "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+     "rect": {
+      "x": 276,
+      "y": 518,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "B",
+   "width": 1280,
+   "sample": 1,
+   "status": 200,
+   "fcpMs": 1744,
+   "lcpMs": 1744,
+   "lcpEntries": [
+    {
+     "startTime": 1744,
+     "renderTime": 1744,
+     "size": 31548,
+     "tag": "p",
+     "className": "",
+     "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+     "rect": {
+      "x": 276,
+      "y": 518,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "A",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1188,
+   "lcpMs": 3088,
+   "lcpEntries": [
+    {
+     "startTime": 1188,
+     "renderTime": 1188,
+     "size": 30282,
+     "tag": "p",
+     "className": "",
+     "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+     "rect": {
+      "x": 276,
+      "y": 518,
+      "width": 728,
+      "height": 48
+     }
+    },
+    {
+     "startTime": 3088,
+     "renderTime": 3088,
+     "size": 31548,
+     "tag": "p",
+     "className": "",
+     "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+     "rect": {
+      "x": 276,
+      "y": 518,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  },
+  {
+   "route": "/referral-request-message-template",
+   "arm": "B",
+   "width": 1280,
+   "sample": 2,
+   "status": 200,
+   "fcpMs": 1748,
+   "lcpMs": 1748,
+   "lcpEntries": [
+    {
+     "startTime": 1748,
+     "renderTime": 1748,
+     "size": 31548,
+     "tag": "p",
+     "className": "",
+     "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+     "rect": {
+      "x": 276,
+      "y": 518,
+      "width": 728,
+      "height": 48
+     }
+    }
+   ],
+   "h1AtFcp": "Referral request message template",
+   "h1": "Referral request message template",
+   "title": "Referral request message template | skipwait.me",
+   "verdict": "GREEN",
+   "fails": []
+  }
+ ]
+}

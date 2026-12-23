@@ -1,0 +1,49 @@
+{
+  "mode": "off",
+  "origin": "http://127.0.0.1:3145",
+  "startedAt": "2026-12-19T18:27:30.814Z",
+  "premium": [],
+  "otherReturns": [
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "label": "ask",
+      "requested": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "landed": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "shot": null
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "label": "settings",
+      "requested": "/settings?section=privacy",
+      "landed": "/settings?section=privacy",
+      "shot": null
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "label": "ask",
+      "requested": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "landed": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "shot": null
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "label": "settings",
+      "requested": "/settings?section=privacy",
+      "landed": "/settings?section=privacy",
+      "shot": null
+    }
+  ],
+  "offFallback": {
+    "landed": "/explore",
+    "shot": "off-premium-falls-back-to-explore-390.png"
+  },
+  "finishedAt": "2026-12-19T18:27:38.393Z"
+}

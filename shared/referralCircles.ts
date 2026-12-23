@@ -2,7 +2,8 @@ import { z } from "zod";
 import { companySlugSchema } from "./companies";
 import { isOwnEmployer, isSameEmployerDomain, type PersonWorkEmail } from "./ownEmployer";
 
-export const REFERRAL_CIRCLES_ENABLED = false;
+/** CIRCLE-release (D-476, D-497): on. Rollback: set false; every route answers 404 and /circles shows the app's 404. */
+export { REFERRAL_CIRCLES_ENABLED } from "./clientRouteFlags";
 export const REFERRAL_CIRCLE_KINDS = ["friends", "alumni", "cohort", "community", "layoff_pod"] as const;
 export const REFERRAL_CIRCLE_ROLES = ["owner", "member"] as const;
 export const REFERRAL_CIRCLE_MAX_MEMBERS = 500;
@@ -220,6 +221,14 @@ export type CircleAggregateOpenRequest = Readonly<{
 }>;
 
 export type AggregateReferralCircleCompaniesInput = Readonly<{
+  /**
+   * The signed-in person looking at the circle. Required: the viewer is never counted in
+   * their own view (so a shown count is always about other people, at or above k=3), and a
+   * company where any of their linked accounts holds a verified work email is never shown to
+   * them (D-414, the page's "Your own employer is never shown to you").
+   */
+  viewerUserId: number;
+  viewerCanonicalPersonId: number | null;
   viewerSuspended?: boolean | null;
   blockedPersonIds?: ReadonlySet<number>;
   blockedUserIds?: ReadonlySet<number>;
@@ -243,7 +252,9 @@ const countSortRank = (count: ReferralCircleAggregateCount): number =>
 
 /**
  * Compute viewer-scoped aggregate circle coverage and demand with canonical-person
- * deduplication, block/suspension filtering, D-414 own-employer exclusion, k=3 suppression,
+ * deduplication, block/suspension filtering, D-414 own-employer exclusion (requests and the
+ * viewer's own employer), the viewer left out of every count, no company at all until 3 other
+ * active people are in the circle, k=3 suppression,
  * and order-preserving anonymity (never distinguishing 1 from 2 by list position).
  */
 export function aggregateReferralCircleCompanies(
@@ -270,12 +281,30 @@ export function aggregateReferralCircleCompanies(
 
   excludedPeople.forEach(key => memberEmailsByPerson.delete(key));
 
+  // The viewer's own verified work emails across every linked account, then the viewer leaves every count.
+  const isViewer = (userId: number, personId: number | null | undefined): boolean =>
+    isSameCanonicalPerson(userId, personId, input.viewerUserId, input.viewerCanonicalPersonId);
+  const viewerEmails: PersonWorkEmail[] = [];
+  const viewerKeys = new Set<string>();
+  for (const member of input.members) {
+    if (!isViewer(member.userId, member.canonicalPersonId)) continue;
+    viewerEmails.push(...member.verifiedWorkEmails);
+    viewerKeys.add(circlePersonKey(member.canonicalPersonId, member.userId));
+  }
+  viewerKeys.add(circlePersonKey(input.viewerCanonicalPersonId, input.viewerUserId));
+  viewerKeys.forEach(key => memberEmailsByPerson.delete(key));
+
+  // Circle-level floor: with fewer than 3 other active people, any company line ("Contoso · 1–2")
+  // would point at a specific friend, so nothing is shown until the circle is big enough.
+  if (memberEmailsByPerson.size < REFERRAL_CIRCLE_AGGREGATE_MIN_PEOPLE) return [];
+
   const seenSlugs = new Set<string>();
   const aggregates: ReferralCircleCompanyAggregate[] = [];
 
   for (const company of input.companies) {
     if (seenSlugs.has(company.slug)) continue;
     seenSlugs.add(company.slug);
+    if (isOwnEmployer(viewerEmails, company.domains)) continue;
 
     const insiders = new Set<string>();
     memberEmailsByPerson.forEach((emails, personKey) => {
@@ -285,6 +314,7 @@ export function aggregateReferralCircleCompanies(
     const requesters = new Set<string>();
     for (const req of input.openRequests) {
       if (!company.domains.some(domain => isSameEmployerDomain(req.companyDomain, domain))) continue;
+      if (isViewer(req.seekerUserId, req.seekerCanonicalPersonId)) continue;
       if (req.seekerUserSuspended === true || req.seekerPersonSuspended === true || isBlocked(req.seekerUserId, req.seekerCanonicalPersonId)) {
         continue;
       }

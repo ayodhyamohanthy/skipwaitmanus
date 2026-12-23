@@ -19,6 +19,8 @@ describe("the global unauthorized redirect (D-030, D-049)", () => {
     ["/queue", "/sign-in?intent=referrer&returnTo=%2Fqueue"],
     ["/post-opportunity", "/sign-in?intent=referrer&returnTo=%2Fpost-opportunity"],
     ["/email-review/abc123", "/sign-in?intent=referrer&returnTo=%2Femail-review%2Fabc123"],
+    ["/drives/new", "/sign-in?intent=referrer&returnTo=%2Fdrives%2Fnew"],
+    ["/verified-history", "/sign-in?intent=referrer&returnTo=%2Fverified-history"],
   ])("keeps a referrer on %s on the work-email sign-in", (path, expected) => {
     expect(signInRedirectTarget(at(path))).toBe(expected);
   });
@@ -27,6 +29,7 @@ describe("the global unauthorized redirect (D-030, D-049)", () => {
     ["/requests", "/sign-in?returnTo=%2Frequests"],
     ["/plans?role=job_seeker#credits", "/sign-in?returnTo=%2Fplans%3Frole%3Djob_seeker%23credits"],
     ["/inbox", "/sign-in?returnTo=%2Finbox"],
+    ["/drives", "/sign-in?returnTo=%2Fdrives"],
     ["/referrers-guide", "/sign-in?returnTo=%2Freferrers-guide"],
     ["/admin/users", "/sign-in?returnTo=%2Fadmin%2Fusers"],
   ])("sends everyone else on %s to the skipwait.me sign-in", (path, expected) => {

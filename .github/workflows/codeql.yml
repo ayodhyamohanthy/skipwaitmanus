@@ -1,0 +1,53 @@
+# CodeQL on pull requests and on a weekly schedule, never on a push to main.
+#
+# Pushed to main on 21 Dec 2026: the default-setup dynamic workflow ran three analyses on every push to
+# main. Each push therefore cost three runner slots that no release gate reads, and on 21 Dec 2026 they
+# held about 15 of the 20 available concurrent slots while CI, the deploys and e2e queued behind them -
+# production sat on a7e404c3c for six and a half hours with 29 runs waiting. A pull request is scanned
+# before it can merge, which is the point of the scan; a commit already on main has been scanned as a
+# pull request and is not rescanned here.
+#
+# This file only takes effect once CodeQL default setup is switched off for this repository (Settings >
+# Code security > CodeQL analysis > Switch to advanced). While both exist, every pull request is
+# analysed twice.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # CI-codeql-one-language (23 Dec 2026): one analysis, not three. Seven open pull requests each
+        # starting three analyses held 21 of the account's 20 concurrent slots tonight and starved every
+        # CI run on main; javascript-typescript is the language this repo is written in, so the other two
+        # bought runner load rather than findings.
+        language: [javascript-typescript]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"

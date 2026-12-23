@@ -51,7 +51,8 @@ describe("catalog publication rollback through the production store", () => {
     const transaction = <T>(run: (tx: Omit<typeof fixture.db, "transaction">) => Promise<T>) =>
       fixture.db.transaction(tx => run({ ...tx, insert, update }));
     database.getDb.mockResolvedValue({ ...fixture.db, insert, update, transaction });
-    const store = await createDrizzleCatalogSyncStore();
+    // One job a statement here, so the injected failure lands between two real writes of one publication.
+    const store = await createDrizzleCatalogSyncStore({ writeChunk: 1 });
 
     await expect(syncOneSource(source, store, NOW, fetchBoard)).rejects.toThrow(`injected ${failure} failure`);
     expect(injected, "the failure occurs after at least one real job upsert").toBe(true);

@@ -100,6 +100,22 @@ describe("goal onboarding", () => {
     expect(openSignIn).toHaveBeenCalled();
   });
 
+  it("names checklist rows with their visible text and gives Skip for now a 24 px target", async () => {
+    vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: [] }));
+    await renderProfileSetup();
+    const row = await screen.findByRole("button", { name: "Add Work links" });
+    expect(row.getAttribute("aria-label")).toBeNull();
+    expect(row.textContent).toContain("Work links");
+    expect(row.textContent).toContain("Add");
+    const done = await screen.findByRole("button", { name: "Edit Search goal" });
+    expect(done.getAttribute("aria-label")).toBeNull();
+    expect(done.textContent).toContain("Search goal");
+    expect(done.textContent).toContain("Edit");
+    const skip = screen.getByRole("button", { name: "Skip for now" });
+    expect(skip.className).toContain("min-h-6");
+    expect(skip.className).toContain("inline-flex");
+  });
+
   it("renders the goal page by default without a surface override", async () => {
     vi.stubGlobal("fetch", stubFetch(emptyOnboarding()));
     await renderProfileSetup();

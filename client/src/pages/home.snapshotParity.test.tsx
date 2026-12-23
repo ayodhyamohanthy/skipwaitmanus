@@ -3,8 +3,9 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import GoalLandingV9 from "./GoalLandingV9";
+import { resetLandingWordmarksCacheForTests } from "./goal/home/HeroLogoSlot";
 import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
-import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "@shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_H1, LANDING_WORDMARKS_PATH } from "@shared/landingContent";
 
 const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 
@@ -13,7 +14,7 @@ const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 // watch the old page swap out - the reported flash bug. These assertions pin
 // the snapshot to the copy the released goal landing (GoalLandingV9) renders.
 describe("landing first paint matches the goal page (D-048-fix-landing-load-flash)", () => {
-  afterEach(() => cleanup());
+  afterEach(() => { cleanup(); resetLandingWordmarksCacheForTests(); });
 
   it("the snapshot's header, hero, story band, FAQ and footer copy are the goal landing's", () => {
     const { container } = render(<GoalLandingV9 />);
@@ -24,16 +25,16 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(flat(doc.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     expect(flat(container.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     for (const copy of [
-      GLOBAL_LANDING.eyebrow,
-      GLOBAL_LANDING.support,
-      ...GLOBAL_LANDING.choice,
-      GLOBAL_LANDING.beforeSignin,
+      GLOBAL_LANDING.barPlaceholder,
+      GLOBAL_LANDING.seekerSubmit,
+      GLOBAL_LANDING.referrerLink,
       ...GLOBAL_LANDING.qualifier,
-      GLOBAL_LANDING.storyEyebrow,
       ...GLOBAL_LANDING.storyH2,
-      ...GLOBAL_LANDING.steps.flatMap(step => [step.title, step.body]),
-      GLOBAL_LANDING.fairH3,
-      ...GLOBAL_LANDING.fairParagraphs,
+      ...GLOBAL_LANDING.storySteps,
+      GLOBAL_LANDING.storyAccept,
+      GLOBAL_LANDING.storyPass,
+      // Each mark's one line is in the HTML before anyone presses it, for people and agents alike (D-443).
+      ...GLOBAL_LANDING.rules.flatMap(rule => [rule.label, rule.line]),
     ]) {
       expect(snap, `snapshot missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
       expect(page, `page missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
@@ -45,43 +46,55 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
-  it("mounting keeps a query typed into the snapshot's no-JS form, with focus", () => {
+  it.each([
+    ["Product designer", "q", "/explore", GLOBAL_LANDING.seekerSubmit],
+    ["https://boards.greenhouse.io/stripe/jobs/5512345", "jobUrl", "/ask", GLOBAL_LANDING.barCommitLink],
+  ])("mounting keeps the value, focus and destination for %s", (value, name, action, button) => {
     const w = window as { __swLandingQuery?: string; __swLandingFocus?: boolean };
-    w.__swLandingQuery = "acme";
+    w.__swLandingQuery = value;
     w.__swLandingFocus = true;
-    const { container } = render(<GoalLandingV9 />);
-    const input = container.querySelector('input[placeholder="Search companies"]') as HTMLInputElement;
-    expect(input.value).toBe("acme");
-    expect(document.activeElement).toBe(input);
-    delete w.__swLandingQuery;
-    delete w.__swLandingFocus;
+    try {
+      const { container } = render(<GoalLandingV9 />);
+      const input = container.querySelector("[data-sw-bar-input]") as HTMLInputElement;
+      expect(input.value).toBe(value);
+      expect(document.activeElement).toBe(input);
+      expect(input.name).toBe(name);
+      expect(input.form?.getAttribute("action")).toBe(action);
+      expect(input.form?.querySelector('button[type="submit"]')?.textContent).toBe(button);
+    } finally {
+      delete w.__swLandingQuery;
+      delete w.__swLandingFocus;
+    }
   });
 
-  it("the snapshot's no-JS form is a working GET to /explore and keeps typed input across mount", () => {
+  it("the snapshot's field has a native search fallback and keeps typed input across mount", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     const form = doc.querySelector('form[action="/explore"][method="get"]');
     expect(form).not.toBeNull();
     expect(form?.querySelector('input[name="q"]')).not.toBeNull();
     expect(form?.querySelector('button[type="submit"]')).not.toBeNull();
-    // The snapshot mirrors typed input + focus into globals the mounted page reads.
+    // The snapshot mirrors typed input and focus into globals the mounted page reads.
     expect(landingSnapshot([])).toContain("__swLandingQuery");
     expect(landingSnapshot([])).toContain("__swLandingFocus");
+    expect(doc.querySelector("[data-sw-bar-tab]")).toBeNull();
   });
 
   // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. Both paints carry
   // the same marked commit and the same working GET form.
-  it("marks the hero's one black commit and search field the same way before and after mount", () => {
+  it("marks the hero's one black commit and its field the same way before and after mount", () => {
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector('[data-skipwait-snapshot="landing"]')]] as const) {
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
-      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Search");
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain(flat(GLOBAL_LANDING.seekerSubmit));
       const form = primaries[0]?.closest("form");
       expect(form?.getAttribute("action"), source).toBe("/explore");
       expect(form?.getAttribute("method"), source).toBe("get");
-      expect(form?.querySelector('input[type="search"][name="q"]'), source).not.toBeNull();
+      expect(form?.querySelector("input")?.placeholder, source).toBe(GLOBAL_LANDING.barPlaceholder);
+      expect(scope?.querySelector('[role="radiogroup"]'), source).toBeNull();
+      expect(form?.querySelector('input[type="text"][name="q"]'), source).not.toBeNull();
     }
   });
 
@@ -90,7 +103,8 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     w.__swLandingScrollY = 600;
     const spy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     render(<GoalLandingV9 />);
-    expect(spy).toHaveBeenCalledWith(0, 600);
+    // At once, not as a glide (BUG-2386): the visitor was already there.
+    expect(spy).toHaveBeenCalledWith({ top: 600, left: 0, behavior: "instant" });
     expect(w.__swLandingScrollY).toBe(0);
     spy.mockRestore();
     delete w.__swLandingScrollY;
@@ -111,16 +125,32 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
-  it("prints no definition-list FAQ or pre-goal copy, with one H1 for the whole document", () => {
+  it("prints no definition-list FAQ or pre-goal copy, with one H1 in each view", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
+    // A11Y-nojs-h1: each view carries its own h1, and the views are exclusive by width, so a visitor gets
+    // exactly one level-one heading at either width, with or without the bundle.
     expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
-    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(0);
-    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelectorAll("h1").length).toBe(2);
     expect(flat(doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 
-  it("keeps the mounted landing and crawler snapshot honest without fetching public activity", () => {
+  it("shows the neutral slot text in the snapshot, never a company without a verified referrer (LANDING-hero-referrer-presence, D-592)", () => {
+    for (const html of [landingSnapshot([], true), landingSnapshot([], false)]) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      for (const slot of Array.from(doc.querySelectorAll('[data-testid="hero-logo-slot"]'))) {
+        expect(slot.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+        expect(slot.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany);
+      }
+      expect(flat(doc.querySelector('[data-testid="hero-logo-slot"]')?.textContent ?? null)).toContain(flat(GLOBAL_LANDING.slotNeutralCompany));
+    }
+    const es = new DOMParser().parseFromString(landingSnapshot([], false, "es"), "text/html");
+    expect(es.querySelector('[data-testid="hero-logo-slot"] .sw-company-wordmark.sw-active')).toBeNull();
+    expect(es.querySelector('[data-testid="hero-logo-slot"] [data-testid="hero-company-name"]')?.textContent).toBe("la empresa donde quieres entrar");
+  });
+
+  it("keeps the mounted landing and crawler snapshot honest and fetches only the wordmark presence read", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     try {
@@ -137,7 +167,9 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
         expect(copy, source).not.toMatch(/Referrals are free|free\.\s*Always|(?<!Referring is )always free(?! for referrers)|Free job referrals/i);
         expect(copy, source).not.toMatch(/candidates placed|hires|success stories|testimonials/i);
       }
-      expect(fetchMock).not.toHaveBeenCalled();
+      // The only read the landing makes on mount is the four wordmarks' verified-referrer presence.
+      for (const [input] of fetchMock.mock.calls) expect(String(input)).toBe(LANDING_WORDMARKS_PATH);
+      expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(1);
     } finally {
       vi.unstubAllGlobals();
     }

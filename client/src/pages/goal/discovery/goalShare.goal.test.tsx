@@ -5,7 +5,8 @@
 // share targets, hrefs, copy and the same "More" path (navigator.share, else
 // copy). The kit component is rendered here only as the behaviour oracle.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OneTapShareActions } from "@/components/OneTapShareActions";
 import { GoalShareActions, GoalZeroActivityShare, shareTargets } from "./GoalShareActions";
@@ -31,6 +32,7 @@ function stubWall(opportunities: Json[]) {
     const url = String(input);
     if (url === "/api/partners") return ok({ modules: [] });
     if (url === "/api/companies") return ok({ companies: [] });
+    if (url === "/api/drives") return ok({ drives: [] });
     return ok({ opportunities });
   }));
 }
@@ -50,8 +52,10 @@ function kitClassesIn(root: Element) {
   return [root, ...Array.from(root.querySelectorAll("*"))].map(el => String(el.getAttribute("class") ?? "")).filter(cls => KIT_CLASS.test(cls));
 }
 
-beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); go.mockClear(); toast.mockClear(); openSignIn.mockClear(); });
+let queryClient: QueryClient;
+const render = (ui: React.ReactElement) => renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals(); go.mockClear(); toast.mockClear(); openSignIn.mockClear(); });
 
 describe("GoalShareActions keeps the kit share behaviour", () => {
   it("offers the same five share links, hrefs, targets and rel as the kit component", () => {
@@ -137,7 +141,7 @@ describe("goal /wall renders the goal share, never the kit one", () => {
   it("an empty wall keeps the kit page's zero-activity share, goal-native", async () => {
     stubWall([]);
     const { container } = render(<GoalWall />);
-    await screen.findByText("No openings shared yet.");
+    await screen.findByText("No referrals offered yet.");
     expect(container.querySelector('[data-skipwait-zero-action="job_seeker"] [data-goal-share]')).toBeTruthy();
     expect(kitClassesIn(container)).toEqual([]);
   });
