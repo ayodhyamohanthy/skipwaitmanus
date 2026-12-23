@@ -4150,9 +4150,9 @@
       "packet": "docs/plans/PRIVACY-erasure-recovery.md",
       "tier": 1,
       "lane": "privacy-erasure-recovery-contracts",
-      "branch": "agent/queue/privacy-erasure-recovery-contracts",
+      "branch": "agent/queue/privacy-erasure-recovery-contracts-repair",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-1148",
       "dependsOn": [
         "PRIVACY-erasure-workflow"
       ],
@@ -4162,7 +4162,7 @@
         "docs/plans/PRIVACY-erasure-recovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off.",
+      "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off. | D-1148: fresh build carrier agent/queue/privacy-erasure-recovery-contracts-repair for the cross-field validation and regression tests; same id, lane, tier and todo.",
       "epic": "ROADMAP"
     },
     {
@@ -6153,7 +6153,7 @@
       "tier": 1,
       "lane": "push-migration",
       "branch": "agent/queue/push-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "PUSH-contracts"
@@ -6179,7 +6179,7 @@
       "tier": 1,
       "lane": "push-backend",
       "branch": "agent/queue/push-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-migration"
@@ -10302,7 +10302,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PICKER-bug-post-fix-evidence.md",
       "syncedTo": "D-993",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -13424,7 +13424,7 @@
       "tier": 2,
       "lane": "d048-release-home-signed-in",
       "branch": "agent/queue/d048-r-home-signed-in",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "D-048-p3-home-signed-in"
@@ -19414,7 +19414,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PICKER-bug-fix-lookup.md",
       "syncedTo": "D-926",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -19716,9 +19716,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider-refund-complete",
+      "branch": "agent/queue/group-provider-grants-recovery",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-1148",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -19729,7 +19729,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)). Dec 17 (ZCode · fc25): added read-only credit-note/refund evidence reader `retrieveGroupCreditNote` (`GET /credit_notes/{id}`; documented fields only, id binding, partial/refund_due kept explicit, no PII, no grant/revoke) with 22 red-first tests; focused provider/events 290 tests pass. Plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent/mandate, refund/replay/crash recovery, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-refund-complete (D-373 (6)).",
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)). Dec 17 (ZCode · fc25): added read-only credit-note/refund evidence reader `retrieveGroupCreditNote` (`GET /credit_notes/{id}`; documented fields only, id binding, partial/refund_due kept explicit, no PII, no grant/revoke) with 22 red-first tests; focused provider/events 290 tests pass. Plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent/mandate, refund/replay/crash recovery, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-refund-complete (D-373 (6)). | D-1148: fresh build carrier agent/queue/group-provider-grants-recovery for the grants/recovery fixes and independent-seat TEST proof; same id, lane, tier, priority and todo.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -21771,7 +21771,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-527",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "PRIVACY-azure-processor",
       "title": "Name Microsoft Azure as the database processor in the Privacy Policy, word for word as the owner approved (D-527)",
@@ -22000,7 +22000,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-deploy-reconcile.md",
       "syncedTo": "D-890",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 1,
       "dependsOn": [],
@@ -35467,7 +35467,7 @@
       "lane": "refer-otp-landing-repeat",
       "branch": "agent/queue/refer-otp-landing-repeat",
       "status": "todo",
-      "syncedTo": "D-1041",
+      "syncedTo": "D-1144",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35630,7 +35630,7 @@
       "lane": "agent-act-privacy-requests",
       "branch": "agent/queue/agent-act-privacy-requests",
       "status": "todo",
-      "syncedTo": "D-1077",
+      "syncedTo": "D-1142",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35644,7 +35644,12 @@
         "docs/plans/tasks/1368-AGENT-ACT-privacy-requests.json",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (agent readiness, D-443; D-774, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main ed1751935): the released Settings Delete account panel (client/src/pages/goal/settings/accountPanels.tsx:44-96) reads the person's own privacy requests through GET /api/privacy/requests (client/src/components/settings/settingsApi.ts:120-122, schema :46-52) and renders up to three rows Deletion request - <status> - <resolution> (:93-95). The person route (server/privateReferralRoutes.ts:898-900) is session-only: resolveIdentity answers 401 Sign in to view privacy requests, then calls deps.listMyPrivacyRequests?.(identity.account.id) ?? [] and answers 200 no-store { requests }; a read failure answers 500 We could not load your privacy requests. The store (server/db.ts:1743-1746, listMyPrivacyRequests(userId)) selects id, kind, status, resolution, createdAt, updatedAt from privacyRequests (drizzle/schema.ts:2407-2420: kind enum erasure, status enum requested/in_review/completed/declined, resolution varchar(500)) for that user, newest first. D-774 keeps account deletion person-only (Account deletion is destructive and stays person-only, like safety reports); this row is the read-only list beside it. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/privacy/requests 401 Sign in to view privacy requests; GET /api/agent/v1/privacy-requests 404 Not found; GET /api/agent/v1/privacy/requests 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no privacy-requests route; shared/seekerAgents.ts has no privacy-request schema or error (AGENT_ERROR at :704); server/seekerAgentDeps.ts has no privacy-requests dep; client/public/llms.txt never mentions privacy requests (0 matches); no open row or PR covers it and no decision keeps the privacy-requests list person-only. Fix per packet docs/plans/AGENT-ACT-privacy-requests.md: add GET /api/agent/v1/privacy-requests behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, any live grant, calling deps.privacyRequests.list(grant.userId) wired to db.listMyPrivacyRequests, answering 200 no-store agentPrivacyRequestsResponseSchema.parse({ requests }) with id, kind, status, resolution, createdAt, updatedAt, 503 AGENT_ERROR.privacyRequestsUnavailable on missing dep or store failure, audit event without a request id, status or resolution; add agentPrivacyRequestSchema, agentPrivacyRequestsResponseSchema and AGENT_ERROR.privacyRequestsUnavailable in shared/seekerAgents.ts; wire privacyRequests in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPrivacyRequests.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; account deletion stays person-only (D-774), MCP tools, the store and the Settings panel unchanged. Packet docs/plans/AGENT-ACT-privacy-requests.md."
+      "note": "CEO review (agent readiness, D-443; D-774, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main ed1751935): the released Settings Delete account panel (client/src/pages/goal/settings/accountPanels.tsx:44-96) reads the person's own privacy requests through GET /api/privacy/requests (client/src/components/settings/settingsApi.ts:120-122, schema :46-52) and renders up to three rows Deletion request - <status> - <resolution> (:93-95). The person route (server/privateReferralRoutes.ts:898-900) is session-only: resolveIdentity answers 401 Sign in to view privacy requests, then calls deps.listMyPrivacyRequests?.(identity.account.id) ?? [] and answers 200 no-store { requests }; a read failure answers 500 We could not load your privacy requests. The store (server/db.ts:1743-1746, listMyPrivacyRequests(userId)) selects id, kind, status, resolution, createdAt, updatedAt from privacyRequests (drizzle/schema.ts:2407-2420: kind enum erasure, status enum requested/in_review/completed/declined, resolution varchar(500)) for that user, newest first. D-774 keeps account deletion person-only (Account deletion is destructive and stays person-only, like safety reports); this row is the read-only list beside it. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/privacy/requests 401 Sign in to view privacy requests; GET /api/agent/v1/privacy-requests 404 Not found; GET /api/agent/v1/privacy/requests 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no privacy-requests route; shared/seekerAgents.ts has no privacy-request schema or error (AGENT_ERROR at :704); server/seekerAgentDeps.ts has no privacy-requests dep; client/public/llms.txt never mentions privacy requests (0 matches); no open row or PR covers it and no decision keeps the privacy-requests list person-only. Fix per packet docs/plans/AGENT-ACT-privacy-requests.md: add GET /api/agent/v1/privacy-requests behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, any live grant, calling deps.privacyRequests.list(grant.userId) wired to db.listMyPrivacyRequests, answering 200 no-store agentPrivacyRequestsResponseSchema.parse({ requests }) with id, kind, status, resolution, createdAt, updatedAt, 503 AGENT_ERROR.privacyRequestsUnavailable on missing dep or store failure, audit event without a request id, status or resolution; add agentPrivacyRequestSchema, agentPrivacyRequestsResponseSchema and AGENT_ERROR.privacyRequestsUnavailable in shared/seekerAgents.ts; wire privacyRequests in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPrivacyRequests.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; account deletion stays person-only (D-774), MCP tools, the store and the Settings panel unchanged. Packet docs/plans/AGENT-ACT-privacy-requests.md.",
+      "verification": {
+        "proof": "Prior local integration 11dd2cd22 with main e35fd5720: server/seekerAgentPrivacyRequests.test.ts (8/8: distinct grant and browser owners, empty list, no-store, refusals, 503, no POST) and scripts/llmsTxt.test.ts (59/59: path, rules and acting sentence).",
+        "kind": "test",
+        "at": "2026-12-23"
+      }
     },
     {
       "id": "REFER-signin-dialog-phone-action",
@@ -36511,7 +36516,7 @@
       "tier": 2,
       "lane": "p0-deploy-web-build-info-missing",
       "branch": "agent/queue/p0-deploy-web-build-info-missing",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1143",
       "dependsOn": [],
       "priority": "P0",

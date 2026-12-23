@@ -43,6 +43,9 @@ export const jobCatalogProviderSchema = z.enum([
   // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): a public, keyless postings API; the token is the
   // company identifier SmartRecruiters uses in its own URLs.
   "smartrecruiters",
+  // JOBS-phenom (D-1126, owner, 23 Dec 2026): the career site's own widget endpoint, POST <host>/widgets. The token
+  // is the employer's career-site host, admitted per host and never as a blanket provider - see sourceAdmission.
+  "phenom",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
