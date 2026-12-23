@@ -1198,9 +1198,9 @@ describe("SEARCH-job-title-word-company (D-802): a job-title answer commits to i
 
   it("Find carries a job-title answer to the roles, never /explore/salesloft", async () => {
     await renderSales();
-    // This fixture keeps a company suggestion alongside the job, so the button still reads "Find your
-    // company" - the label is about what is on screen, the destination is about what was asked for.
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    // The label follows the destination: a title answer goes to /jobs even with a company suggestion
+    // beside it, so the button says "Find a job" here too.
+    fireEvent.click(screen.getByRole("button", { name: "Find a job" }));
     expect(go).toHaveBeenCalledWith("/jobs?q=sales");
     expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");

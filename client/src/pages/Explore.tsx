@@ -480,7 +480,9 @@ export default function Explore() {
                   }
                   onClick={findCompany}
                 >
-                  {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+                  {/* The label follows the destination, not what happens to be on screen: a title answer goes
+                      to /jobs even when a company suggestion sits beside it, so it says "Find a job" there too. */}
+                  {jobTitleAnswer || (typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink) ? "Find a job" : "Find your company"}
                 </GoalButton>
               </div>
             ) : null}

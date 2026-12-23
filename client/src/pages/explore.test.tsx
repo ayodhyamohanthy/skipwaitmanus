@@ -1298,7 +1298,8 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
 
   it("Find carries a job-title answer to the roles, not to the first hit's company", async () => {
     await typeSales();
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    // The label follows the destination: a title answer goes to /jobs, so the button says "Find a job".
+    fireEvent.click(screen.getByRole("button", { name: "Find a job" }));
     expect(go).toHaveBeenCalledWith("/jobs?q=sales");
     expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
