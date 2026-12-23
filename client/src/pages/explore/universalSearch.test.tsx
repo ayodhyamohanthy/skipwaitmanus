@@ -928,6 +928,13 @@ describe("Explore resolved-company reach actions", () => {
     else await screen.findByTestId("universal-search-results");
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
+    if (kind === "title") {
+      // SPEC-first-ask A: a title search answers with the roles themselves, so Find carries the same
+      // words to /jobs instead of opening a drawer for whichever company the first hit named.
+      await waitFor(() => expect(reach.go).toHaveBeenCalledWith(expect.stringMatching(/^\/jobs\?q=product\+designer/)));
+      expect(recorded(fetchMock)).toEqual([]);
+      return;
+    }
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
     const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
