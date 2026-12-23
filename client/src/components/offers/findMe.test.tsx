@@ -40,8 +40,8 @@ function renderToggle(props: { online?: boolean; enabled?: boolean; navigate?: (
   );
 }
 
-type VisibilityMock = { consent: boolean; policyVersion: string | null; profile: ReferrerSearchProfile | null; excludedCompanySlugs: string[]; effectiveAt: string | null };
-const EMPTY: VisibilityMock = { consent: false, policyVersion: null, profile: null, excludedCompanySlugs: [], effectiveAt: null };
+type VisibilityMock = { consent: boolean; policyVersion: string | null; profile: ReferrerSearchProfile | null; chosenCompanySlugs: string[]; excludedCompanySlugs: string[]; effectiveAt: string | null };
+const EMPTY: VisibilityMock = { consent: false, policyVersion: null, profile: null, chosenCompanySlugs: [], excludedCompanySlugs: [], effectiveAt: null };
 const profileFor = (body: Record<string, unknown>) => (body.profile ?? null) as ReferrerSearchProfile | null;
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -57,10 +57,10 @@ describe("RSEARCH seeker opt-in", () => {
   it("previews the approved snapshot, adds exclusions and saves consent through the shared contract", async () => {
     let saved: VisibilityMock = EMPTY;
     const { calls } = stubFetch((url, method, body) => {
-      if (url === "/api/referrer-search/visibility" && method === "GET") return { status: 200, body: { visibility: saved, policyVersion: "referrer-search-v1" } };
+      if (url === "/api/referrer-search/visibility" && method === "GET") return { status: 200, body: { visibility: saved, policyVersion: "referrer-search-v2" } };
       if (url === "/api/referrer-search/visibility" && method === "PUT") {
-        const next = body as { consent: boolean; profile?: ReferrerSearchProfile | null; excludedCompanySlugs?: string[] };
-        saved = { consent: next.consent, policyVersion: next.consent ? "referrer-search-v1" : null, profile: next.consent ? next.profile ?? null : null, excludedCompanySlugs: next.excludedCompanySlugs ?? [], effectiveAt: "2026-12-18T01:00:00.000Z" };
+        const next = body as { consent: boolean; profile?: ReferrerSearchProfile | null; chosenCompanySlugs?: string[]; excludedCompanySlugs?: string[] };
+        saved = { consent: next.consent, policyVersion: next.consent ? "referrer-search-v2" : null, profile: next.consent ? next.profile ?? null : null, chosenCompanySlugs: next.chosenCompanySlugs ?? [], excludedCompanySlugs: next.excludedCompanySlugs ?? [], effectiveAt: "2026-12-18T01:00:00.000Z" };
         return { status: 200, body: { consent: next.consent, effectiveAt: saved.effectiveAt } };
       }
       if (url.startsWith("/api/companies/search?q=acme")) return { status: 200, body: { companies: [{ slug: "acme", name: "Acme", initials: "AC", industry: "", location: "", functions: [], blurb: "", domains: ["acme.com"] }] } };
@@ -73,22 +73,28 @@ describe("RSEARCH seeker opt-in", () => {
     fireEvent.change(await screen.findByLabelText("Role you want"), { target: { value: "Product Designer" } });
     fireEvent.change(screen.getByLabelText("Skills"), { target: { value: "Figma, Research" } });
     fireEvent.change(screen.getByLabelText("Roles you are open to"), { target: { value: "Product Designer, Design Lead" } });
-    fireEvent.change(screen.getByLabelText("Search companies to exclude"), { target: { value: "acme" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Exclude Acme" }));
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "acme" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Exclude" }));
     expect(screen.getByRole("button", { name: "Remove Acme" })).toBeTruthy();
+    // PULL-standing-ask: the position is the chosen list, so the switch needs a company before it can
+    // be turned on. Choosing Acme also clears it from the exclusions, because an exclusion always wins.
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "acme" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Choose Acme" }));
+    // Acme now sits in the chosen list (its own Remove button), and the exclusions list no longer holds it.
+    expect(screen.getByTestId("find-me-chosen-list").textContent).toContain("Acme");
     expect(screen.getByText(/What verified employees can see/)).toBeTruthy();
     expect(screen.getByText(/Information you write in free text may still identify you/)).toBeTruthy();
     fireEvent.click(toggle);
     await waitFor(() => expect(calls.filter(call => call.method === "PUT")).toHaveLength(1));
     const put = calls.find(call => call.method === "PUT")!;
-    expect(put.body).toMatchObject({ consent: true, policyVersion: "referrer-search-v1", excludedCompanySlugs: ["acme"], profile: { role: "Product Designer", skills: ["Figma", "Research"], openTo: ["Product Designer", "Design Lead"], jobFunction: null, levelBand: null, yearsExperience: null, location: null, pitch: null, noticePeriodDays: null } });
+    expect(put.body).toMatchObject({ consent: true, policyVersion: "referrer-search-v2", chosenCompanySlugs: ["acme"], excludedCompanySlugs: [], profile: { role: "Product Designer", skills: ["Figma", "Research"], openTo: ["Product Designer", "Design Lead"], jobFunction: null, levelBand: null, yearsExperience: null, location: null, pitch: null, noticePeriodDays: null } });
     expect(String(put.body?.idempotencyKey)).toMatch(UUID);
     await waitFor(() => expect(screen.getByRole("switch", { name: "Let verified employees find me" }).getAttribute("aria-checked")).toBe("true"));
     expect(profileFor(put.body!)?.role).toBe("Product Designer");
     fireEvent.click(screen.getByRole("switch", { name: "Let verified employees find me" }));
     await waitFor(() => expect(calls.filter(call => call.method === "PUT")).toHaveLength(2));
     const off = calls.filter(call => call.method === "PUT")[1]!;
-    expect(off.body).toMatchObject({ consent: false, policyVersion: "referrer-search-v1" });
+    expect(off.body).toMatchObject({ consent: false, policyVersion: "referrer-search-v2" });
   });
 
   it("refuses offline changes and surfaces a load failure with retry", async () => {
@@ -99,7 +105,7 @@ describe("RSEARCH seeker opt-in", () => {
     expect(calls.some(call => call.method === "PUT")).toBe(false);
     cleanup();
     vi.unstubAllGlobals();
-    stubFetch(url => url === "/api/referrer-search/interests/mine" ? { status: 200, body: { interests: [] } } : { status: 200, body: { visibility: EMPTY, policyVersion: "referrer-search-v1" } });
+    stubFetch(url => url === "/api/referrer-search/interests/mine" ? { status: 200, body: { interests: [] } } : { status: 200, body: { visibility: EMPTY, policyVersion: "referrer-search-v2" } });
     renderToggle({ online: false });
     const toggle = await screen.findByRole("switch", { name: "Let verified employees find me" });
     fireEvent.click(toggle);
@@ -110,7 +116,7 @@ describe("RSEARCH seeker opt-in", () => {
 describe("RSEARCH seeker interests", () => {
   function interestsFetch(decisionReply: Reply = { status: 201, body: { requestId: 55 } }) {
     return stubFetch((url, method, body) => {
-      if (url === "/api/referrer-search/visibility") return { status: 200, body: { visibility: EMPTY, policyVersion: "referrer-search-v1" } };
+      if (url === "/api/referrer-search/visibility") return { status: 200, body: { visibility: EMPTY, policyVersion: "referrer-search-v2" } };
       if (url === "/api/referrer-search/interests/mine" && method === "GET") return { status: 200, body: { interests: [INTEREST] } };
       if (url === `/api/referrer-search/interests/${INTEREST.interestRef}/quote`) return { status: 200, body: { quote: QUOTE } };
       if (url === "/api/seeker/agents/resumes") return { status: 200, body: { resumes: [{ id: 7, fileName: "CV.pdf", createdAt: "2026-12-01T00:00:00.000Z" }] } };
@@ -149,7 +155,7 @@ describe("RSEARCH seeker interests", () => {
 
   it("keeps Accept blocked when the quote has a shortfall", async () => {
     const { calls } = stubFetch((url, method) => {
-      if (url === "/api/referrer-search/visibility") return { status: 200, body: { visibility: EMPTY, policyVersion: "referrer-search-v1" } };
+      if (url === "/api/referrer-search/visibility") return { status: 200, body: { visibility: EMPTY, policyVersion: "referrer-search-v2" } };
       if (url === "/api/referrer-search/interests/mine") return { status: 200, body: { interests: [INTEREST] } };
       if (url.endsWith("/quote")) return { status: 200, body: { quote: { ...QUOTE, cost: 1, totalAvailable: 0, shortfall: 1 } } };
       if (url === "/api/seeker/agents/resumes") return { status: 200, body: { resumes: [{ id: 7, fileName: "CV.pdf" }] } };

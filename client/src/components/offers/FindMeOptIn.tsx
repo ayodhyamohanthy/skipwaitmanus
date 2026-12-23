@@ -55,7 +55,9 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     loadedKey.current = key;
     setConsent(view.consent);
     setDraft(draftFromProfile(view.profile));
-    setChosen(view.chosenCompanySlugs.map(slug => ({ slug, name: displayName(slug) })));
+    // A payload cached before the allowlist shipped carries no chosen list; it reads as no choices
+    // rather than crashing the settings page mid-deploy.
+    setChosen((view.chosenCompanySlugs ?? []).map(slug => ({ slug, name: displayName(slug) })));
     setExcluded(view.excludedCompanySlugs.map(slug => ({ slug, name: displayName(slug) })));
     setDirty(false);
     setSaveError("");
@@ -74,16 +76,6 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     staleTime: 30_000,
   });
 
-  // One honest fact per chosen row: does a verified employee exist there today. Public booleans only.
-  const presenceQuery = useQuery({
-    queryKey: ["referrer-search", "presence", chosenSlugs.join(",")],
-    queryFn: ({ signal }) => fetchReferrerSearchPresence(chosenSlugs, signal),
-    enabled: online && chosenSlugs.length > 0,
-    retry: false,
-    staleTime: 60_000,
-  });
-  const presenceOf = (slug: string) => presenceQuery.data?.find(row => row.slug === slug)?.present;
-
   const save = useMutation({
     mutationFn: (input: Parameters<typeof saveReferrerSearchVisibility>[0]) => saveReferrerSearchVisibility(input, getToken),
     onSuccess: result => {
@@ -99,6 +91,17 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
 
   const slugList = useMemo(() => excluded.map(item => item.slug), [excluded]);
   const chosenSlugs = useMemo(() => chosen.map(item => item.slug), [chosen]);
+
+  // One honest fact per chosen row: does a verified employee exist there today. Public booleans only.
+  const presenceQuery = useQuery({
+    queryKey: ["referrer-search", "presence", chosenSlugs.join(",")],
+    queryFn: ({ signal }) => fetchReferrerSearchPresence(chosenSlugs, signal),
+    enabled: online && chosenSlugs.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const presenceOf = (slug: string) => presenceQuery.data?.find(row => row.slug === slug)?.present;
+
   function edit(change: (current: ProfileDraft) => ProfileDraft) {
     setDraft(change);
     setDirty(true);

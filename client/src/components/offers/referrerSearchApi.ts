@@ -35,6 +35,8 @@ export const referrerSearchVisibilityViewSchema = z.strictObject({
   consent: z.boolean(),
   policyVersion: z.string().nullable(),
   profile: referrerSearchProfileSchema.nullable(),
+  /** PULL-standing-ask: the companies the person chose. Absent on a payload cached before the allowlist. */
+  chosenCompanySlugs: z.array(companySlugSchema).default([]),
   excludedCompanySlugs: z.array(companySlugSchema),
   effectiveAt: z.string().nullable(),
 });
