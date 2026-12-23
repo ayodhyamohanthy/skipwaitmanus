@@ -3663,3 +3663,44 @@ The lower newly landed entries are D-951 (8/10), the release-verification decisi
 **Cursor batch (D-722–D-741, 20 active entries; re-rated, no score changes):** 9/10: D-739. 8/10: D-722, D-724, D-725, D-728, D-732, D-734, D-737, D-738. 7/10: D-723, D-726, D-730, D-731, D-735, D-740, D-741. 6/10: D-727, D-729, D-733, D-736.
 
 - Cursor: next extant entry **D-742**; no wider audit claimed.
+
+## 2026-12-23 — CEO supply review (D-085, D-515, D-206) — GPT-6.3 Astra (Xingchi 4) · 6bb7
+
+Checked 1,489 rows at `ab7f81e24` and 96 open PRs. Board: P0 8, P1 17, P2 3, P3 3. Decisions active unless marked otherwise.
+
+**Register.** D-1149 (8/10): require per-host Phenom approval and complete boards. D-1150 (8/10, queued): match `/jobs` first-paint seed keys exactly, including country defaults. D-1125 (omitted rating, 8/10): keep builds open after docs-only merges. Block `0280a2234` stays with #4950/#4605.
+
+D-1141 (8/10, #4865): no-show reports require a mutually confirmed call and allow appeal. The switch defaults off. Reviewers still need both attendance statements side by side.
+
+**First five P0 rows.** #4823 records source configuration. Effective activation remains unverified. Preserve all holds. No new owner questions.
+
+1. Saved preferences (D-492 9/10, D-986 and D-1129 8/10): #4843 remains blocked (`40f84716e`). #4965 records eight HTTP 200 responses, zero required states. Keep its proposed reversible fixture separate and repeat the saved-state check.
+2. Employer discovery (D-606 8/10, D-637 7/10, D-739 9/10): Firecrawl access stays owner-held. Continue permitted public sources.
+3. Agent Pay (D-544 9/10, D-614 8/10): require Chargebee TEST proof and owner authorization for real payments.
+4. Coach (D-264 and D-475 9/10, D-614 8/10): verify the account-wide zero-cash hard cap and dated provider, funding and data terms.
+5. Group (D-760 and D-1148 8/10, D-826 9/10): require independent-seat TEST proof and owner approval of exact sales and consent wording.
+
+**Supply.** D-064 (8/10), D-067, D-429, D-461 and D-462 (9/10): count verified people once and prove core journeys before invitations. At 13:56 UTC, web/API `61738f170`, `/api/company-demand` and `/api/public-proof` returned HTTP 200. Demand counts distinct seekers. Even above the privacy floor, neither endpoint measures available supply or ranks companies by waiting requests. D-018 (9/10) keeps aggregates private. D-054 (7/10) tool choice superseded by D-204. Private funnel, revenue, reach and supply unmeasured. No outreach. D-065 (9/10): `/api/health/jobs` returned HTTP 200 at 14:05 UTC; `daily-money-check` was not overdue. Reconciliation remains unverified.
+
+**Two independent registrations:**
+
+- D-1152 [ADMIN-supply-people](ADMIN-supply-people.md), 7/10: three synthetic accounts for one person counted as three in 3/3 runs. Normal logins resist duplicates; prevalence unknown. Test canonical counts.
+- D-1153 [DEMAND-save-confirmation](DEMAND-save-confirmation.md), 8/10: #4838 deferred the email send. The first and repeat local saves both promised email for one interest record. No UI caller found. Assert the literal confirmation on both replies.
+
+**Cursor review:**
+
+| Decisions | Rating | Status and action |
+| --- | --- | --- |
+| D-742, D-744 | 8/10 | Historical scope rulings. Preserve the streamed jobs list without JavaScript. |
+| D-743, D-747 | 7/10 | Active. Retest country, region and multi-city facets. |
+| D-745 | 7/10 | Owner-held. Verify one reset email and working link. |
+| D-746 | 6/10 | Partly superseded by #4823. Verify effective continuity activation. |
+| D-748, D-749, D-750 | 8/10 | Active. Check API/MCP paging, Indian boards after throttling and later-page location wording. |
+| D-751 | 8/10 | Updated by D-753. Recheck cold loads. |
+| D-752, D-753 | 9/10 | Active. Monitor both sweeps; verify one company jobs request with preferred location. |
+| D-754, D-755, D-756 | 8/10 | Active. Check catalog previews, freshness and qualified city matches. |
+| D-757 | 9/10 | Active. Include declines in reply metrics. |
+| D-758, D-759, D-760 | 8/10 | Active. Verify remote presets, split queries through alerts and Group holds above. |
+| D-761 | 9/10 | Active. Retest remote results with oversized location lists. |
+
+- Cursor: next extant entry **D-762**.

@@ -36600,6 +36600,47 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, open bug issues; D-010, D-153, D-437, D-434, D-200, D-085): issue #4974, measured live 23 Dec 2026 on the deployed build carrying 19c7ade75: the worker seeds /api/jobs/results?offset=0 while the client asks /api/jobs/results?loc=United+States&locDefault=1&offset=0 as soon as the country default applies, so JobsResultsPage.tsx:136 compares two different keys and the seed is never used; 1440x900 first row 2466 ms with one /api/jobs/results call at 2195 ms, 390x844 first row 5827 ms (6979 ms on a repeat). Fix option 1 of #4974: emit a second seed entry for loc=<country>&locDefault=1&offset=0 alongside the plain one and let the client match either, keeping the never-paint-a-different-request rule."
+    },
+    {
+      "id": "ADMIN-supply-people",
+      "title": "Count distinct verified, available and active referrers in the admin baseline",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-people.md",
+      "tier": 2,
+      "syncedTo": "D-1152",
+      "lane": "admin-supply-people",
+      "branch": "agent/queue/admin-supply-people",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.test.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-supply-people.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1152 CEO review (D-085, D-515, D-434). In 3/3 synthetic runs on ab7f81e24, one person with three accounts met the three-referrer threshold. Count eligible people once per company for coverage and waiting demand, and once per activity window across companies. Keep account eligibility, slot checks, routing, permissions and the aggregate API unchanged. Live impact unknown. Start with the failing cases in docs/plans/ADMIN-supply-people.md."
+    },
+    {
+      "id": "DEMAND-save-confirmation",
+      "title": "Confirm saved referral interest without promising an email or a visible request",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEMAND-save-confirmation.md",
+      "tier": 2,
+      "syncedTo": "D-1153",
+      "lane": "demand-save-confirmation",
+      "branch": "agent/queue/demand-save-confirmation",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyReferralDemand.ts",
+        "server/companyReferralDemandRoutes.test.ts",
+        "docs/plans/DEMAND-save-confirmation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515, D-085, D-1153): both local POST /api/company-referral-demand replies promised an email and a visible request for one saved interest. Correct the confirmation and comments. Test the exact first and repeat replies, including the fallback company name. Keep all other behavior unchanged."
     }
   ]
 }

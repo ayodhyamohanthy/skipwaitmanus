@@ -1,0 +1,19 @@
+{
+  "id": "DEMAND-save-confirmation",
+  "title": "Confirm saved referral interest without promising an email or a visible request",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEMAND-save-confirmation.md",
+  "tier": 2,
+  "syncedTo": "D-1153",
+  "lane": "demand-save-confirmation",
+  "branch": "agent/queue/demand-save-confirmation",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "shared/companyReferralDemand.ts",
+    "server/companyReferralDemandRoutes.test.ts",
+    "docs/plans/DEMAND-save-confirmation.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515, D-085, D-1153): both local POST /api/company-referral-demand replies promised an email and a visible request for one saved interest. Correct the confirmation and comments. Test the exact first and repeat replies, including the fallback company name. Keep all other behavior unchanged."
+}

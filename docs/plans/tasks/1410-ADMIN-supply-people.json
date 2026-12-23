@@ -1,0 +1,22 @@
+{
+  "id": "ADMIN-supply-people",
+  "title": "Count distinct verified, available and active referrers in the admin baseline",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-supply-people.md",
+  "tier": 2,
+  "syncedTo": "D-1152",
+  "lane": "admin-supply-people",
+  "branch": "agent/queue/admin-supply-people",
+  "status": "todo",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/flowBaselineSource.ts",
+    "server/flowBaseline.ts",
+    "server/flowBaselineSource.test.ts",
+    "server/flowBaseline.test.ts",
+    "docs/plans/ADMIN-supply-people.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1152 CEO review (D-085, D-515, D-434). In 3/3 synthetic runs on ab7f81e24, one person with three accounts met the three-referrer threshold. Count eligible people once per company for coverage and waiting demand, and once per activity window across companies. Keep account eligibility, slot checks, routing, permissions and the aggregate API unchanged. Live impact unknown. Start with the failing cases in docs/plans/ADMIN-supply-people.md."
+}
