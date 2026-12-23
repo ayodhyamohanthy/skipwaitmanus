@@ -201,6 +201,10 @@ export default function Ask() {
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
                 {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
+                {/* D-1131: the consequence, before they commit, in the words the server enforces. It sits
+                    above the Send control, not below it: the phone screenshot showed it under the button,
+                    where a person taps before they ever read it. */}
+                <NoShowConsequence role="seeker" className="mt-4 text-pretty text-g-meta text-g-ink-3" />
                 <div className="mt-4 flex items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-1">
                 {composer.onSaveDraft ? (
                   <GoalButton variant="ghost" touch="large" className="max-gdesk:w-full" busy={composer.draftState === "saving"} busyLabel="Saving…" onClick={composer.onSaveDraft}>
@@ -223,8 +227,6 @@ export default function Ask() {
                   <p className="font-semibold text-g-ink">Before you send:</p>
                   <p className="mt-0.5">{MONEY_SENTENCE}</p>
                   <p className="mt-0.5 text-g-ink-3">{composer.contact ? "Your identity, resume and shared contact details stay hidden until accepted." : "Your identity and resume stay hidden until accepted."}</p>
-                  {/* D-1131: the consequence, before they commit, in the words the server enforces. */}
-                  <NoShowConsequence role="seeker" className="mt-0.5 text-g-ink-3" />
                 </div>
               </GoalNextStep>
             </div>
