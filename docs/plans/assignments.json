@@ -680,8 +680,10 @@
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
       "status": "todo",
-      "syncedTo": "D-513",
-      "dependsOn": [],
+      "syncedTo": "D-1147",
+      "dependsOn": [
+        "QA-referrer-prefs-fixture"
+      ],
       "owns": [
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
@@ -696,7 +698,7 @@
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing. Verified 23 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main fc65794c5: PR #2536 (head 7633d108a) merged as 7acc7e0f9, ancestors of main; exact-head CI 49079109346 success; focused suites referrerHomeGoal, referrerSetup, verifyGoal, loginRule, signIn 124/124 on the branch merged with main; code on main has hasReferrerPreferences, home saved-state confirmation with Edit referral settings, setup Ready summary with Edit and Go to referrer home, /verify saved->home/empty->setup/pending-or-error->neither; live web a4f3ebfaa, API c5538972f; live QA run 51158238554 (release a4f3ebfaa) captured /referrer-home and /referrer-setup at 1280 and 390 as the demo referrer with status 200 and no failures. Row stays todo: the 1280/390 captures of the home saved state and the setup Ready summary with saved preferences still need the demo referrer to have saved areas and no waiting request; the prior verification found the demo referrer has no saved areas and one waiting request and this run shows no state change.",
+      "note": "D-1147 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo.",
       "epic": "P0-referrer-prefs"
     },
     {
@@ -36600,6 +36602,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, open bug issues; D-010, D-153, D-437, D-434, D-200, D-085): issue #4974, measured live 23 Dec 2026 on the deployed build carrying 19c7ade75: the worker seeds /api/jobs/results?offset=0 while the client asks /api/jobs/results?loc=United+States&locDefault=1&offset=0 as soon as the country default applies, so JobsResultsPage.tsx:136 compares two different keys and the seed is never used; 1440x900 first row 2466 ms with one /api/jobs/results call at 2195 ms, 390x844 first row 5827 ms (6979 ms on a repeat). Fix option 1 of #4974: emit a second seed entry for loc=<country>&locDefault=1&offset=0 alongside the plain one and let the client match either, keeping the never-paint-a-different-request rule."
+    },
+    {
+      "id": "QA-referrer-prefs-fixture",
+      "title": "Prepare and restore the demo referrer’s saved settings and idle home for live QA captures",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-referrer-prefs-fixture.md",
+      "tier": 1,
+      "lane": "qa-referrer-prefs-fixture",
+      "branch": "agent/queue/qa-referrer-prefs-fixture",
+      "status": "todo",
+      "syncedTo": "D-1147",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-referrer-prefs.mjs",
+        "scripts/liveQaReferrerPrefs.mjs",
+        "scripts/liveQaReferrerPrefs.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/QA-referrer-prefs-fixture.md",
+        "docs/plans/tasks/1408-QA-referrer-prefs-fixture.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1147: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only.",
+      "epic": "P0-referrer-prefs"
     }
   ]
 }
