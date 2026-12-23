@@ -13,8 +13,23 @@ import { companyTypoFields } from "./companyTypos";
 import { jobLevelSchema } from "./jobCatalog";
 import { preferredLocationSchema } from "./jobLocation";
 
-/** The route's length cap: longer input is refused, never truncated. */
+/** Only a pasted HTTPS posting gets the longer limit (D-506); never truncate either input. */
 export const SEARCH_QUERY_MAX = 200;
+export const SEARCH_JOB_LINK_MAX = 2048;
+const invalidLinkCharacter = new RegExp(String.raw`[\s\p{Cc}\\]`, "u");
+const searchTermSchema = z.string().min(1).refine(value => {
+  if (value.length <= SEARCH_QUERY_MAX) return true;
+  if (value.length > SEARCH_JOB_LINK_MAX || invalidLinkCharacter.test(value)) return false;
+  // Require an explicit authority without userinfo, before URL can repair a malformed paste.
+  if (!/^https:\/\/[^/?#@]+\//i.test(value)) return false;
+  try {
+    // Like classifySearchInput, exclude root paths. Parse only to check; echo the original string.
+    return /[^/]/.test(new URL(value).pathname);
+  } catch {
+    return false;
+  }
+});
+
 /** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
 export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
 export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
@@ -36,7 +51,7 @@ export type SearchOffset = z.infer<typeof searchOffsetSchema>;
 
 /** Public query, optional preferred location, and explicit hierarchy-verdict representation. */
 export const searchQuerySchema = z.strictObject({
-  q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional(),
+  q: z.string().trim().pipe(searchTermSchema), loc: preferredLocationSchema.optional(),
   /** Opt-in representation: older strict clients must not receive new job fields. */
   locationDetails: z.literal("1").optional(),
   /**
@@ -106,7 +121,7 @@ export type SearchLocationResult = z.infer<typeof searchLocationResultSchema>;
 export const searchResponseSchema = z
   .object({
     kind: searchInputKindSchema,
-    query: z.string().min(1).max(SEARCH_QUERY_MAX),
+    query: searchTermSchema,
     companies: z.array(searchCompanyHitSchema).max(SEARCH_COMPANY_LIMIT),
     /** Worldwide candidates the directory does not hold (deduped by domain). */
     discovered: z.array(discoveredCompanySchema).max(SEARCH_COMPANY_LIMIT),

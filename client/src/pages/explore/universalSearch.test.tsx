@@ -139,6 +139,16 @@ describe("useUniversalSearch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("D-463: requests the server's inline place verdict without a selected location", async () => {
+    const query = "product manager in bengaluru";
+    const fetchMock = stub(200, answer({ query, locationResult: { location: "bengaluru", state: "none", query: "product manager" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/search?q=product+manager+in+bengaluru&locationDetails=1");
+    expect(result.current.locationState).toBe("none");
+    expect(result.current.rankedQuery).toBe("product manager");
+  });
+
   it("does not turn an unavailable catalog into a no-match", async () => {
     stub(200, answer({ catalogState: "unavailable" }));
     const { result } = renderHook(() => useUniversalSearch("designer", true), { wrapper });
@@ -374,7 +384,7 @@ describe("UniversalSearchResults", () => {
     expect(screen.getAllByRole("link")).toEqual([posting]);
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
-    expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
+    expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1", job());
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
@@ -927,7 +937,7 @@ describe("Explore resolved-company reach actions", () => {
     if (kind === "company" || kind === "website") await screen.findByRole("option", { name: "Wipro" });
     else await screen.findByTestId("universal-search-results");
     expect(recorded(fetchMock)).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
     const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
@@ -1277,7 +1287,40 @@ describe("D-1029: ranked-place See all links use loc and name the ranked total",
 // zero-length list, so a degraded or unavailable catalog can never be reported as "no jobs in this city".
 describe("cityEmptyNotice", () => {
   const job = { id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Manager", locations: ["Pune"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" as const };
-  const base = { query: "product manager", rankedQuery: "product manager", rankedLocation: "Bengaluru", jobs: [job] };
+  const base = { kind: "job-title" as const, query: "product manager", rankedQuery: "product manager", rankedLocation: "Bengaluru", jobs: [job] };
+  const state: UniversalSearchState = {
+    ...base, status: "ready", locationState: "none", catalogState: "ok", suggestions: [], discovered: [], jobLink: null, noMatch: false, retry: () => {},
+  };
+  it("replaces the generic notice with one status above the list and never promises absent alternatives", () => {
+    const { rerender } = renderResults(<UniversalSearchResults state={state} onOpenJobLink={vi.fn()} />);
+    const line = screen.getByTestId("search-city-empty");
+    expect(line.getAttribute("role")).toBe("status");
+    expect(line.textContent).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+    expect(line.compareDocumentPosition(screen.getByRole("list")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
+    rerender(<UniversalSearchResults state={{ ...state, jobs: [] }} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByTestId("search-city-empty").textContent).toBe("No product manager jobs in Bengaluru yet.");
+  });
+  it.each([0, 1, 51])("respects the active page's local count (%i) over the initial search", async locationTotal => {
+    const jobs = Array.from({ length: SEARCH_JOB_LIMIT }, (_, id) => ({ ...job, id: id + 1 }));
+    const page = resultPage({ jobs: [resultJob(51, { locationMatch: locationTotal === 51 })], total: 51, locationTotal, nextOffset: null });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.startsWith("/api/jobs/results?") ? jsonResponse(page) : json(404, {})));
+    window.history.replaceState({}, "", "/explore?page=2");
+    render(<UniversalSearchResults state={{ ...state, jobs }} onOpenJobLink={vi.fn()} />, { wrapper });
+    await screen.findByText(/across all locations/);
+    expect(screen.queryByTestId("search-city-empty")?.textContent).toBe(locationTotal === 0 ? "No product manager jobs in Bengaluru yet. Showing other cities." : undefined);
+    expect(screen.queryByTestId("universal-search-no-location-jobs")?.textContent).toBe(locationTotal === 1 ? "No more jobs in Bengaluru on this page. Here are jobs in other locations." : undefined);
+    if (locationTotal === 51) expect(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).toBeTruthy();
+  });
+  it("never treats a posting, company or bare place as a role", () => {
+    for (const kind of ["company-name", "company-website", "job-link"] as const) {
+      expect(cityEmptyNotice({ ...state, kind, query: kind === "company-name" ? "Wipro" : job.applyUrl, rankedQuery: undefined })).toBeNull();
+    }
+    expect(cityEmptyNotice({ ...state, rankedQuery: "", query: "jobs in Bengaluru", splitPlaceOnly: true })).toBeNull();
+    expect(cityEmptyNotice({ ...state, rankedQuery: undefined, query: "jobs" })).toBeNull();
+    expect(cityEmptyNotice({ ...state, rankedQuery: undefined, query: job.applyUrl })).toBeNull();
+    expect(cityEmptyNotice({ ...state, rankedLocation: "élancourt-šibenik" })).toBe("No product manager jobs in Élancourt-Šibenik yet. Showing other cities.");
+  });
   it("says the place had no jobs and that other cities are shown, from the server's verdict", () => {
     expect(cityEmptyNotice({ ...base, locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
   });
@@ -1290,12 +1333,12 @@ describe("cityEmptyNotice", () => {
     expect(cityEmptyNotice({ ...base, jobs: [], locationState: "none" })).toBe("No product manager jobs in Bengaluru yet.");
   });
   it("capitalises the place the server answers in lower case", () => {
-    expect(cityEmptyNotice({ query: "product manager", rankedQuery: "product manager", rankedLocation: "bengaluru", jobs: [job], locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
-    expect(cityEmptyNotice({ query: "designer", rankedLocation: "new york", jobs: [job], locationState: "none" })).toBe("No designer jobs in New York yet. Showing other cities.");
+    expect(cityEmptyNotice({ kind: "job-title", query: "product manager", rankedQuery: "product manager", rankedLocation: "bengaluru", jobs: [job], locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+    expect(cityEmptyNotice({ kind: "job-title", query: "designer", rankedLocation: "new york", jobs: [job], locationState: "none" })).toBe("No designer jobs in New York yet. Showing other cities.");
   });
   it("falls back to the typed query, then to a neutral word, and never speaks without a place", () => {
-    expect(cityEmptyNotice({ query: "designer", rankedLocation: "Pune", jobs: [job], locationState: "none" })).toBe("No designer jobs in Pune yet. Showing other cities.");
-    expect(cityEmptyNotice({ query: "", rankedLocation: "Pune", jobs: [job], locationState: "none" })).toBe("No matching jobs in Pune yet. Showing other cities.");
+    expect(cityEmptyNotice({ kind: "job-title", query: "designer", rankedLocation: "Pune", jobs: [job], locationState: "none" })).toBe("No designer jobs in Pune yet. Showing other cities.");
+    expect(cityEmptyNotice({ kind: "job-title", query: "", rankedLocation: "Pune", jobs: [job], locationState: "none" })).toBe("No matching jobs in Pune yet. Showing other cities.");
     expect(cityEmptyNotice({ ...base, rankedLocation: "", locationState: "none" })).toBeNull();
   });
 });

@@ -4,13 +4,17 @@
 // same AskDrawer with the same props and keeps the composer's behavior and DOM unchanged.
 import { useEffect, useRef } from "react";
 import type { PublicCompany } from "@shared/companies";
+import { completeTargetRoleUrl } from "@shared/referralUrl";
+import type { SearchJobLink } from "@shared/search";
 import { AskDrawer } from "./AskDrawer";
 import { useAskComposer, type AskComposer } from "./useAskComposer";
 
-export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange">;
+import type { AskJobSelection } from "./askJobSelection";
+
+export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange" | "selectJob">;
 export type ExploreAskControlsRef = { current: ExploreAskControls | null };
 
-export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, onInitialUrlApplied }: {
+export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, initialJob, preview, onInitialUrlApplied }: {
   company: PublicCompany | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -18,11 +22,15 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
   controls: ExploreAskControlsRef;
   /** A job link picked before the drawer's code finished loading; applied once on mount. */
   initialUrl: string | null;
+  /** KEYWORD-ask: the catalog job a result row carried while this chunk was still loading. */
+  initialJob: AskJobSelection | null;
+  /** Only display the resolved title. The composer still validates the pasted URL. */
+  preview?: SearchJobLink | null;
   onInitialUrlApplied: () => void;
 }) {
   const composer = useAskComposer(company);
   useEffect(() => {
-    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange: composer.onUrlChange };
+    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange: composer.onUrlChange, selectJob: composer.selectJob };
   });
   useEffect(() => () => { controls.current = null; }, []);
   // The page's own call is the same composer method; it waits here only while the chunk loads.
@@ -31,11 +39,17 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
   useEffect(() => {
     if (!initialUrl || !company || appliedUrl.current === initialUrl) return;
     appliedUrl.current = initialUrl;
-    applyInitialUrl(initialUrl);
+    // A row that carried its job selects the job (which also sets the same link);
+    // a bare link keeps the URL-only path.
+    if (initialJob) composer.selectJob(initialJob);
+    else applyInitialUrl(initialUrl);
     onInitialUrlApplied();
-  }, [initialUrl, company, applyInitialUrl, onInitialUrlApplied]);
+  }, [initialUrl, initialJob, company, applyInitialUrl, onInitialUrlApplied, composer]);
 
   if (!company) return null;
+  const previewTitle = !composer.jobSelection && preview?.companySlug === company.slug && preview.url === composer.url
+    ? preview.roleTitle : null;
+  const context = previewTitle ? `${company.name} · ${previewTitle}` : composer.context;
   return (
     <AskDrawer
       open={open}
@@ -44,10 +58,17 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
       postRules={composer.postRules}
       postRuleAnswers={composer.postRuleAnswers}
       onPostRuleChange={composer.onPostRuleChange}
-      context={composer.sent ? null : composer.context}
+      context={composer.sent ? null : context}
       signedIn={composer.signedIn}
       url={composer.url}
-      onUrlChange={composer.onUrlChange}
+      onUrlChange={(value, pasted) => {
+        // A catalog id takes precedence over the field, so drop it when the seeker changes postings.
+        if (composer.jobSelection) {
+          const nextUrl = pasted ? completeTargetRoleUrl(value) : value.trim();
+          if (nextUrl !== composer.jobSelection.applyUrl) composer.selectJob(null);
+        }
+        composer.onUrlChange(value, pasted);
+      }}
       onUrlBlur={composer.onUrlBlur}
       hint={composer.hint}
       resume={composer.resumeView}

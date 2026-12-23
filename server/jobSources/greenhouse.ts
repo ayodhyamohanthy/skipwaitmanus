@@ -184,8 +184,11 @@ export async function fetchJobBoard(
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
   // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
-  // so its token - the tenant host - is what the admission is asked about.
-  if (!isSourceAdmitted(source.provider, source.provider === "successfactors" ? source.boardToken : undefined)) {
+  // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,
+  // whose token is host plus site. Without the token here an admitted Workday tenant was still refused as
+  // `invalid_input` before the reader ran, which is what kept Expedia dark after its admission.
+  const tenantKey = source.provider === "successfactors" || source.provider === "workday" ? source.boardToken : undefined;
+  if (!isSourceAdmitted(source.provider, tenantKey)) {
     return { ok: false, reason: "invalid_input" };
   }
   if (source.provider === "successfactors") {

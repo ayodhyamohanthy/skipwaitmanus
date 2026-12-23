@@ -118,8 +118,8 @@ function stub(search: (q: string, params?: URLSearchParams) => SearchAnswer | Pr
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
-/** Both the legacy route (its own unit tests) and the universal one (Explore) read as the same call list. */
-const searchCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(call => String(call[0])).filter(path => path.startsWith("/api/companies/search") || path.startsWith("/api/search")).map(path => path.replace(/^\/api\/search\?/, "/api/companies/search?"));
+/** Keep the actual URLs so Explore and the legacy company hook each pin their own request contract. */
+const searchCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(call => String(call[0])).filter(path => path.startsWith("/api/companies/search") || path.startsWith("/api/search"));
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const renderExplore = () => render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
 /** D-176: before sending, no company reads as open or not open, in any typeahead state. */
@@ -404,11 +404,11 @@ describe("switch on: typeahead on /explore", () => {
     expect(caption.querySelector("button, a")).toBeNull();
     const listbox = screen.getByRole("listbox", { name: "Company suggestions" });
     expect(caption.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/search?q=tata&locationDetails=1&typos=1"]);
     fireEvent.change(box, { target: { value: "wipro" } });
     await screen.findByRole("option", { name: "Wipro" });
     await waitFor(() => expect(screen.queryByTestId("alias-caption")).toBeNull());
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1", "/api/companies/search?q=wipro&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/search?q=tata&locationDetails=1&typos=1", "/api/search?q=wipro&locationDetails=1&typos=1"]);
   });
 
   it("directory suggestions come first, discovered candidates after; arrows cross both kinds", async () => {
@@ -510,8 +510,8 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tata" } });
     const loading = await screen.findByTestId("company-search-loading");
     expect(loading.getAttribute("aria-busy")).toBe("true");
-    expect(loading.textContent).toContain("Searching companies");
-    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]));
+    expect(loading.textContent).toBe("Searching jobs and companies…");
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/search?q=tata&locationDetails=1&typos=1"]));
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expectNoAvailabilityText();
@@ -544,11 +544,11 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual([]);
     expectNoAvailabilityText();
-    expect(searchCalls(fetchMock)).toEqual(Array(2).fill("/api/companies/search?q=tcs&typos=1"));
+    expect(searchCalls(fetchMock)).toEqual(Array(2).fill("/api/search?q=tcs&locationDetails=1&typos=1"));
     fail = false;
     fireEvent.click(retry);
     await screen.findByRole("option", { name: "TCS" });
-    expect(searchCalls(fetchMock)).toEqual(Array(3).fill("/api/companies/search?q=tcs&typos=1"));
+    expect(searchCalls(fetchMock)).toEqual(Array(3).fill("/api/search?q=tcs&locationDetails=1&typos=1"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
     expect(recordReach).not.toHaveBeenCalled();
@@ -642,7 +642,7 @@ describe("switch on: a company-name typo is forgiven in the open (SEARCH-company
     expect(await screen.findByRole("option", { name: "Wipro" })).toBeTruthy();
     expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected"]);
     fireEvent.click(within(line).getByRole("button", { name: "Search instead for “wiprp”" }));
-    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wiprp&typos=1", "/api/companies/search?q=wiprp&typos=1&exact=1"]));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/search?q=wiprp&locationDetails=1&typos=1", "/api/search?q=wiprp&locationDetails=1&typos=1&exact=1"]));
     await waitFor(() => expect(screen.queryByTestId("company-search-corrected")).toBeNull());
     expect(screen.queryByRole("option", { name: "Wipro" })).toBeNull();
     expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected", "journey_company_typo_declined"]);
@@ -940,7 +940,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/search?q=tcs&locationDetails=1&typos=1"]);
     expect(events).toEqual([]);
     expectNoQueryInEvents("tcs");
   });
@@ -984,7 +984,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
 // retry, no paste-a-link and no no-match event.
 describe("switch on: invalid input says why, and nothing claims the company is missing", () => {
   const TOO_LONG = "Use 200 characters or fewer to search.";
-  const REFUSED = "We couldn’t use that search. Try a different company name.";
+  const REFUSED = "We couldn’t use that search. Try another job title, company or job link.";
   const wait = () => act(async () => { await new Promise(resolve => setTimeout(resolve, COMPANY_SEARCH_DEBOUNCE_MS + 150)); });
   const expectNoMissingClaim = () => {
     expect(screen.queryByText("No matching companies yet")).toBeNull();
@@ -1041,7 +1041,7 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     await wait();
     expect(screen.getByTestId("company-search-invalid").textContent).toBe(REFUSED);
     expect(screen.queryByText(TOO_LONG)).toBeNull();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/search?q=zzqq&locationDetails=1&typos=1"]);
     expectNoMissingClaim();
     expectNoRetryNoPasteNoEvent("zzqq");
     expectNoAvailabilityText();
@@ -1095,7 +1095,7 @@ describe("explicit Explore reach selections", () => {
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: "wipro" } });
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    fireEvent.click(within(screen.getByTestId("search-dual-bar")).getByRole("button", { name: "Search" }));
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
   });
@@ -1137,7 +1137,7 @@ describe("explicit Explore reach selections", () => {
     fireEvent.change(box, { target: { value: "wip" } });
     const option = await screen.findByRole("option", { name: "Wipro" });
     expect(recordReach).toHaveBeenCalledTimes(1);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/search?q=wip&locationDetails=1&typos=1"]);
     fireEvent.mouseDown(option);
     expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }], [{ kind: "directory", slug: "wipro" }]]);
     expect(go).toHaveBeenLastCalledWith("/explore/wipro");
@@ -1162,7 +1162,7 @@ describe("Enter and Find take the top company suggestion (AUDIT-first-minute-pol
     renderExplore();
     fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "alpha" } });
     await screen.findByRole("listbox", { name: "Company suggestions" });
-    const commit = screen.getByRole("button", { name: "Find your company" });
+    const commit = within(screen.getByTestId("search-dual-bar")).getByRole("button", { name: "Search" });
     expect(commit.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(commit);
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
@@ -1197,7 +1197,7 @@ describe("SEARCH-job-title-word-company (D-802): a job-title answer commits to i
 
   it("Find opens the first job's company with that job's link, never /explore/salesloft", async () => {
     await renderSales();
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    fireEvent.click(within(screen.getByTestId("search-dual-bar")).getByRole("button", { name: "Search" }));
     expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
   });

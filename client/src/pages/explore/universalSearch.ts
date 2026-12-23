@@ -6,13 +6,13 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DiscoveredCompany } from "@shared/companies";
 import type { CompanyTypoSuggestion } from "@shared/companyTypos";
-import { isRemoteJobsQuery } from "@shared/jobsResults";
+import { isBareJobSearchQuery, isRemoteJobsQuery } from "@shared/jobsResults";
 import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchResponse } from "@shared/search";
 import { searchRequest } from "@/lib/searchRequest";
 
 export const UNIVERSAL_SEARCH_DEBOUNCE_MS = 250;
 
-/** The route answers 400 when `q` breaks its own contract (over 200 characters after trim): asking again cannot succeed. */
+/** The route answers 400 for invalid input; retrying the same request cannot succeed. */
 class UniversalSearchInvalidError extends Error {
   constructor() { super("Invalid search"); this.name = "UniversalSearchInvalidError"; }
 }
@@ -29,14 +29,15 @@ export type UniversalSearchTypos = "off" | "correct" | "exact";
 /**
  * One `q`, trimmed, and the seeker's location when set (D-441); the response is parsed with the route's own strict schema.
  * `locationDefault` (D-514/D-441, BUG-2671) marks `location` as only the connection's country default, so a place
- * typed in `q` still splits from the phrase and wins.
+ * typed in `q` still splits from the phrase and wins. Explore also requests the inline-place verdict without
+ * a saved place; direct lookups for the composer and catalog keep the original representation.
  */
-export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off", signal?: AbortSignal, locationDefault = false): Promise<SearchResponse> {
+export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off", signal?: AbortSignal, locationDefault = false, inlineLocationDetails = false): Promise<SearchResponse> {
   const q = query.trim();
   const loc = location.trim();
   const params: Record<string, string> = loc
     ? { q, loc, locationDetails: "1", ...(locationDefault ? { locDefault: "1" } : {}) }
-    : { q };
+    : { q, ...(inlineLocationDetails ? { locationDetails: "1" } : {}) };
   if (typos !== "off") params.typos = "1";
   if (typos === "exact") params.exact = "1";
   return searchRequest("/api/search", new URLSearchParams(params), searchResponseSchema, { invalidError: () => new UniversalSearchInvalidError(), signal });
@@ -154,7 +155,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
       ...(mode === "off" ? [] : [mode]),
       ...(defaulted ? ["default"] : []),
     ] as readonly string[],
-    queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal, defaulted),
+    queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal, defaulted, true),
     enabled: enabled && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
@@ -187,7 +188,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
 function displayPlace(value: string | undefined): string {
   const place = (value ?? "").trim();
   if (!place) return "";
-  return place.replace(/(^|[\s-])(\p{L})/gu, (_all: string, lead: string, letter: string) => lead + letter.toUpperCase());
+  return place.replace(new RegExp("(^|[\\s-])(\\p{L})", "gu"), (_all: string, lead: string, letter: string) => lead + letter.toUpperCase());
 }
 
 /**
@@ -195,11 +196,12 @@ function displayPlace(value: string | undefined): string {
  * verdict (`locationResult.state === "none"`). A zero-length list never produces it on its own, so a
  * degraded or unavailable catalog can never be reported as "no jobs in this city".
  */
-export function cityEmptyNotice(state: Pick<UniversalSearchState, "locationState" | "rankedLocation" | "rankedQuery" | "query" | "jobs">): string | null {
-  if (state.locationState !== "none") return null;
+export function cityEmptyNotice(state: Pick<UniversalSearchState, "kind" | "locationState" | "rankedLocation" | "rankedQuery" | "query" | "jobs" | "splitPlaceOnly" | "remoteJobs" | "splitWorkMode">): string | null {
+  if (state.kind !== "job-title" || state.locationState !== "none") return null;
+  if (state.splitPlaceOnly || state.remoteJobs || state.rankedQuery === "" || (state.splitWorkMode && !state.rankedQuery)) return null;
   const place = displayPlace(state.rankedLocation);
-  if (!place) return null;
-  const words = (state.rankedQuery ?? "").trim() || (state.query ?? "").trim() || "matching";
+  const words = (state.rankedQuery ?? state.query).trim() || "matching";
+  if (!place || isBareJobSearchQuery(words) || /https?:\/\/|^www\./i.test(words)) return null;
   // "Showing other cities" is only said when another city's jobs are actually on the page: with nothing to
   // show, the no-match line already speaks and a promise of alternatives would be untrue.
   return state.jobs.length > 0

@@ -146,3 +146,45 @@ describe("jobs-results loading and recovery", () => {
     expect(resultReads(fetchMock).every(url => url.endsWith("offset=50"))).toBe(true);
   });
 });
+
+describe("JOBS-country-default-ranked (D-1122): the guessed country is named as a ranked default", () => {
+  function stubDefault() {
+    return routed(url => url === "/api/locations/default"
+      ? jsonResponse({ place: { label: "India", countryCode: "IN" } })
+      : jsonResponse(resultPage({
+        total: 716, locationTotal: 44,
+        jobs: [
+          resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),
+          resultJob(2, { locations: ["London"], locationMatch: false }),
+        ],
+      })));
+  }
+
+  it("says first and names the connection country only for the network default", async () => {
+    localStorage.clear();
+    const fetchMock = stubDefault();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in India first, from your internet connection's country.");
+    expect(window.location.search).toBe("?loc=India");
+    await waitFor(() => expect(resultReads(fetchMock)).toContain("/api/jobs/results?loc=India&locDefault=1&offset=0"));
+    expect(await screen.findByText((_content, element) => element?.tagName === "P" && element.textContent === "44 in India · 716 across all locations")).toBeTruthy();
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
+  });
+
+  it("does not say first or name the connection country for a saved typed place", async () => {
+    localStorage.setItem("skipwait:preferred-location", "Bengaluru");
+    localStorage.setItem("skipwait:preferred-location-source", "typed");
+    const fetchMock = stubDefault();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in Bengaluru.");
+    expect(note.textContent).not.toContain("first");
+    expect(note.textContent).not.toContain("internet connection");
+    expect(window.location.search).toBe("?location=Bengaluru");
+    await waitFor(() => expect(resultReads(fetchMock)).toContain("/api/jobs/results?location=Bengaluru&offset=0"));
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
+  });
+});

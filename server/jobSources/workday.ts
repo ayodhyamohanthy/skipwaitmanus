@@ -45,6 +45,8 @@ export const WORKDAY_BASE_BACKOFF_MS = 5_000;
  */
 export const WORKDAY_MIN_HOST_INTERVAL_MS = 3_000;
 export const WORKDAY_SWEEP_PAGE_BUDGET = 6;
+/** The count Workday reports is capped here, so a board reporting exactly this is not reporting its own size. */
+export const WORKDAY_TOTAL_CAP = 2000;
 const hostLastRequestAt = new Map<string, number>();
 export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
 const hostThrottle = new Map<string, { until: number; strikes: number }>();
@@ -132,13 +134,20 @@ export function workdaySearchBody(searchText: string, offset: number): string {
   return JSON.stringify({ appliedFacets: {}, limit: WORKDAY_PAGE_SIZE, offset: start, searchText: searchText ?? "" });
 }
 
-type WorkdayPosting = { title?: unknown; externalPath?: unknown; postedOn?: unknown; bulletFields?: unknown };
+type WorkdayPosting = { title?: unknown; externalPath?: unknown; postedOn?: unknown; locationsText?: unknown; bulletFields?: unknown };
 
 /** The postings on one page, or null when the payload is not a Workday search response at all. */
 export function workdayPagePostings(payload: unknown): WorkdayPosting[] | null {
   if (!payload || typeof payload !== "object") return null;
   const postings = (payload as { jobPostings?: unknown }).jobPostings;
   return Array.isArray(postings) ? (postings as WorkdayPosting[]) : null;
+}
+
+/** The board's own count of postings, which is what a read has to match before it may call itself complete. */
+export function workdayPageTotal(payload: unknown): number | null {
+  if (!payload || typeof payload !== "object") return null;
+  const total = (payload as { total?: unknown }).total;
+  return typeof total === "number" && Number.isFinite(total) && total >= 0 ? total : null;
 }
 
 /** One posting as a catalog job. The list carries no description, no real date and no work mode, so none is invented. */
@@ -150,13 +159,19 @@ export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): No
   if (!applyUrl) return null;
   const fields = Array.isArray(posting.bulletFields) ? posting.bulletFields.filter((value): value is string => typeof value === "string") : [];
   const reqId = fields[0]?.trim();
-  const location = fields[1]?.trim();
+  // The location is `locationsText` on the boards measured on 22-23 Dec 2026 ("India - Gurgaon", "Washington -
+  // Seattle Campus"); `bulletFields` carries only the requisition id there, so the second bullet is the fallback for
+  // older shapes rather than the primary. Reading the bullet first published every job with no location at all.
+  const locationsText = typeof posting.locationsText === "string" ? posting.locationsText.trim() : "";
+  const location = locationsText || fields[1]?.trim() || "";
+  // "2 Locations" is a count, not a place: kept as the raw text, but not a location a filter can match on.
+  const singlePlace = location !== "" && !/^\d+\s+locations?$/i.test(location);
   const externalId = reqId || externalPath.split("/").filter(Boolean).pop() || externalPath;
   return {
     externalId,
     title,
-    rawLocation: location ?? null,
-    locations: location ? [location] : [],
+    rawLocation: location || null,
+    locations: singlePlace ? [location] : [],
     workMode: "unknown",
     department: null,
     applyUrl,
@@ -259,6 +274,10 @@ export async function fetchWorkdayJobBoard(
   const seen = new Set<string>();
   const known = opts.knownExternalIds ? new Set(opts.knownExternalIds) : null;
   let bytes = 0;
+  // The board's own total, read from the first page. A read that comes back short of it is not the whole board and
+  // must never be stored as one - the failure that put 50 of Expedia's 115 postings on the site labelled "complete".
+  let boardTotal: number | null = null;
+  let stoppedOnKnownIds = false;
   for (let page = 0; page < pages; page += 1) {
     // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
     // finishes on a later sweep rather than fighting for it in this one.
@@ -289,6 +308,7 @@ export async function fetchWorkdayJobBoard(
     bytes += read.bytes;
     const postings = workdayPagePostings(read.payload);
     if (!postings) return page === 0 ? { ok: false, reason: "invalid_payload" } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    if (page === 0) boardTotal = workdayPageTotal(read.payload);
     for (const posting of postings) {
       const job = workdayJobOf(target, posting);
       if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
@@ -298,7 +318,7 @@ export async function fetchWorkdayJobBoard(
     if (page === 0 && known && postings.length > 0 && postings.every(posting => {
       const job = workdayJobOf(target, posting);
       return job ? known.has(job.externalId) : true;
-    })) break;
+    })) { stoppedOnKnownIds = true; break; }
     // The only stop that means anything: a page shorter than the page size. `total` is ignored on purpose.
     if (postings.length < WORKDAY_PAGE_SIZE) break;
     // A full page and no budget left is NOT the end of the board: say so, so a truncated read is never stored as a
@@ -306,5 +326,14 @@ export async function fetchWorkdayJobBoard(
     if (page + 1 >= budget) return { ok: false, reason: "budget_exhausted" };
   }
   clearWorkdayThrottle(target.host);
+  // A short page usually means the end of the board, but the board's own total is what settles it: if fewer postings
+  // came back than it reports, this read is partial and says so rather than publishing a truncated board as complete.
+  // The exception is the incremental read that stopped because its first page held only ids the caller already has:
+  // there the caller keeps what it had, and a count below the total is what was asked for.
+  // Workday caps the count it reports at 2000, so a board reporting exactly that is not telling us its size and the
+  // number cannot settle anything. Below the cap it is a real count, and a read that came back short of it is partial.
+  if (!stoppedOnKnownIds && boardTotal !== null && boardTotal < WORKDAY_TOTAL_CAP && jobs.length < boardTotal) {
+    return { ok: false, reason: "budget_exhausted" };
+  }
   return { ok: true, notModified: false, jobs, bytes, etag: null };
 }

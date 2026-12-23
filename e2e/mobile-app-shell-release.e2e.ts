@@ -150,30 +150,36 @@ async function pullToRefresh(page: Page) {
   });
 }
 
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
+
 /** A signed-in seeker sends one request to the seeded company from Find's company drawer; returns its id. */
 async function sendRequestFromFind(context: BrowserContext, page: Page, marker: string): Promise<number> {
   const jobLink = `https://careers.acme.example/jobs/${marker}-product-designer`;
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  const companyInput = page.getByLabel("Search companies", { exact: true });
+  // D-506 renamed the company box to "Job title, company or job link"; the typeahead renders it as a combobox.
+  const companyInput = searchBox(page);
   await companyInput.fill(companyName);
-  // The panel re-renders while the company directory finishes loading and can clear this field, which reads as
-  // "Type a company name to search." and leaves the commit button disabled with nothing to wait for. Fill again if
-  // the value was lost, and prove the field holds it before waiting on the button.
+  // The panel can clear the field while the company directory loads, leaving Search disabled.
+  // Refill a lost value and prove the field holds it before waiting on the button.
   if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
   await expect(companyInput).toHaveValue(companyName);
-  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
   try {
     await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => {
-      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
+      const bar = document.querySelector('[data-testid="search-dual-bar"]');
+      const button = Array.from(bar?.querySelectorAll("button") ?? []).find(element => (element.textContent ?? "").trim() === "Search");
       const describedBy = button?.getAttribute("aria-describedby") ?? "";
       const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
-      const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+      const input = bar?.querySelector<HTMLInputElement>('input[aria-label="Job title, company or job link"]');
       return {
         reason, inputValue: input?.value ?? null,
         statuses: Array.from(document.querySelectorAll('[role="status"], [role="alert"]')).map(element => (element.textContent ?? "").trim()).filter(Boolean),
@@ -216,7 +222,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await page.goto("/");
       await searchFromLanding(page, companyName);
       await expect(page).toHaveURL(/\/explore/);
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
       await expect(tab(page, "Find")).toHaveAttribute("aria-current", "page");
       // Signed out there is no back arrow on a tab, and the referrer door stays in the bar.
@@ -236,7 +242,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await tap(page, topBack(page));
       await expect(page).toHaveURL(`${ORIGIN}/explore`);
       await expectSameDocument(page, "signed-out-jobs");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
 
       // My referrals signed out is not a dead end: it asks the person to sign in.
       await tap(page, tab(page, "My referrals"));

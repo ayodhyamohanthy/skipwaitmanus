@@ -3120,6 +3120,64 @@ describe("GET /api/search", () => {
     expect((await request(app).get(`/api/search?q=${"a".repeat(SEARCH_QUERY_MAX + 1)}`)).status).toBe(400);
   });
 
+  describe("D-506: pasted posting links", () => {
+    const posting = (length: number) => {
+      const start = "https://boards.greenhouse.io/acme/jobs/123?gh_src=Careers%2BEmail&campaign=";
+      const end = "&source=job+alert#application";
+      return start.padEnd(length - end.length, "a") + end;
+    };
+
+    it.each([200, 201, 300, 2048])("carries all %i characters through the route, preview and strict answer", async length => {
+      const query = posting(length);
+      const resolve = vi.fn(async () => preview());
+      const sources = deps({ preview: resolve });
+      const app = appWith({ search: (q, ...options) => runUniversalSearch(q, sources, ...options) });
+      const response = await request(app).get("/api/search").query({
+        q: `  ${query}  `, loc: "Bengaluru", locationDetails: "1", typos: "1", offset: "0",
+      });
+      expect(response.status).toBe(200);
+      expect(classifySearchInput(query)).toBe("job-link");
+      expect(resolve).toHaveBeenCalledWith(query);
+      const body = searchResponseSchema.parse(response.body);
+      expect(body).toMatchObject({
+        kind: "job-link", query, jobLink: { companySlug: "acme", roleTitle: "Product Designer" }, total: 0, nextOffset: null,
+      });
+      expect(body).not.toHaveProperty("correctedQuery");
+      expect(body).not.toHaveProperty("locationResult");
+      expect(searchResponseSchema.safeParse({ ...body, extra: true }).success).toBe(false);
+      expect(searchResponseSchema.safeParse({ ...body, splitQuery: posting(201) }).success).toBe(false);
+    });
+
+    it("keeps the 200-character text limit and the existing short-link forms", () => {
+      for (const q of ["x".repeat(200), "http://acme.com/jobs/123", "acme.com/jobs/123"]) {
+        expect(searchQuerySchema.parse({ q }).q).toBe(q);
+      }
+    });
+
+    it.each([
+      ["a 2049-character posting", posting(2049)],
+      ["201 characters of text", "x".repeat(201)],
+      ["a company website with a query", `https://acme.com/?source=${"a".repeat(200)}`],
+      ["a slash-only path", `https://acme.com/${"/".repeat(200)}`],
+      ["a bare host and path", posting(300).slice(8)],
+      ["an HTTP posting", posting(300).replace("https:", "http:")],
+      ["a missing host", `https:///jobs/${"a".repeat(200)}`],
+      ["an invalid port", posting(300).replace(".io/", ".io:invalid/")],
+      ["credentials", posting(300).replace("//", "//user:pass@")],
+      ["embedded whitespace", posting(300).replace("jobs", "open jobs")],
+      ["an embedded control", posting(300).replace("jobs", "jobs\u0001")],
+      ["a backslash", posting(300).replace("jobs", "jobs\\open")],
+    ])("rejects %s at both boundaries without a search", async (_label, q) => {
+      const search = vi.fn((query: string) => runUniversalSearch(query, deps()));
+      const response = await request(appWith({ search })).get("/api/search").query({ q });
+      expect(response.status).toBe(400);
+      expect(search).not.toHaveBeenCalled();
+      expect(searchResponseSchema.safeParse({
+        kind: "job-link", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok",
+      }).success).toBe(false);
+    });
+  });
+
   it("rate limits one client and says when to retry", async () => {
     const app = appWith();
     let last = 0;

@@ -1,8 +1,8 @@
 // Find a referral, redesigned to the doctrine (D-048-p3-live-review-find;
 // contract "Get referred." in docs/plans/GOAL_UI_MIGRATION.md): the seeker
 // home of the contract. It opens with the goal line, holds the search inside
-// the single "Your next step" block with one black commit ("Find your
-// company": opens the door when the search names exactly one company, routes
+// the single "Your next step" block with one black commit ("Search": opens
+// the selected posting or the door for one matching company, routes
 // an unlisted company to the paste-a-link path on /ask, and otherwise hands
 // the seeker to the filtered list), states the free-credit line from the
 // shared money copy, and closes with the three-step how-it-goes. The ask
@@ -30,6 +30,7 @@ import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
+import { SEARCH_JOB_LINK_MAX, type SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -37,10 +38,11 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
+import { askJobFromSearchHit, type AskJobSelection } from "./explore/askJobSelection";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
-import { cityEmptyNotice, searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
+import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { AliasCaption, UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
@@ -80,6 +82,16 @@ export function exploreHrefWithParams(currentSearch: string, changes: Readonly<R
   return search ? `/explore?${search}` : "/explore";
 }
 
+// A pasted catalog posting also suggests its employer. The opening, not the
+// company alone, is the answer for both Search and the matching suggestion.
+function pastedOpening(search: UniversalSearchState) {
+  if (search.status !== "ready" || search.kind !== "job-link") return null;
+  const job = search.jobs[0];
+  if (job) return { slug: job.companySlug, url: job.applyUrl, job };
+  const preview = search.jobLink;
+  return preview?.companySlug ? { slug: preview.companySlug, url: preview.url, job: undefined } : null;
+}
+
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
 // GOAL_PAGE yet: §1.7's assertGoalPage needs exactly one h1, and the goal
@@ -111,6 +123,7 @@ export default function Explore() {
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
+  const [askPendingJob, setAskPendingJob] = useState<AskJobSelection | null>(null);
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
@@ -205,7 +218,7 @@ export default function Explore() {
   };
   useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
   const selectCompany = (slug: string) => {
-    // Shared by Find, directory rows and job-result actions: count only here,
+    // Shared by Search, directory rows and job-result actions: count only here,
     // not again in the nested openJobLink/findCompany callbacks.
     if (query.trim()) recordReach({ kind: "directory", slug });
     clearCloseTimer();
@@ -260,12 +273,13 @@ export default function Explore() {
   // jobs, never on another company's job that merely mentions the name (searching "google" never opens OpenAI).
   const named = typeahead && companySearch.status === "ready" ? namedCompany(companySearch) : null;
   // SEARCH-job-title-word-company (D-802): a job-title word with a prefix/contains company suggestion
-  // ("sales" -> "Salesloft") is still a job-title answer; Enter and Find open the first job's company
+  // ("sales" -> "Salesloft") is still a job-title answer; Enter and Search open the first job's company
   // and link instead of the suggestion, unless the answer names the company exactly.
   const jobTitleAnswer = typeahead && companySearch.status === "ready" && companySearch.kind === "job-title";
   const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
+  const opening = pastedOpening(companySearch);
   const universalCommit = typeahead && companySearch.status === "ready"
-    ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
+    ? opening
       ?? (!jobTitleAnswer && companySearch.suggestions.length > 0 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
       ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
     : null;
@@ -273,34 +287,50 @@ export default function Explore() {
   // an empty filtered list where the query names several (or no) companies.
   const commitDoesNothing = !jobTitleAnswer && shown.length === 0 && !unlistedAnswered && queryMatches.length !== 1 && universalCommit === null;
   const commitBlockedReason = commitDoesNothing
-    ? searchSpeaks
+    ? companySearch.discovered.length > 0
       ? "Pick a company from the suggestions."
       : queryMatched
         ? "Clear the filters to see matching companies."
-        : "Widen the name to see matches."
+        : "Try another job title, company or job link."
     : undefined;
-  const openJobLink = (slug: string, url: string) => {
+  // KEYWORD-ask: a result row carries the catalog job it answered with, so the request
+  // names that opening (its id is the handle the ask route resolves) instead of relying
+  // on the posting page being readable. A plain link with no hit keeps the URL path.
+  const openJobLink = (slug: string, url: string, job?: SearchJobHit) => {
     selectCompany(slug);
-    if (askControls.current) askControls.current.onUrlChange(url);
-    else setAskPendingUrl(url);
+    const selection = job ? askJobFromSearchHit(job) : null;
+    if (askControls.current) {
+      if (selection) askControls.current.selectJob(selection);
+      else {
+        // A new URL-only preview must not inherit a previous same-company catalog id.
+        askControls.current.selectJob(null);
+        askControls.current.onUrlChange(url);
+      }
+    } else {
+      // The drawer's chunk has not loaded yet: hold the job itself, not only its URL,
+      // so the first send still names the opening the row answered with.
+      setAskPendingUrl(url);
+      setAskPendingJob(selection);
+    }
   };
   const findCompany = () => {
     if (!query.trim()) return;
     if (universalCommit) {
-      if (universalCommit.url) openJobLink(universalCommit.slug, universalCommit.url);
+      if (universalCommit.url) openJobLink(universalCommit.slug, universalCommit.url, opening?.job);
       else selectCompany(universalCommit.slug);
       return;
     }
+    if (unlistedAnswered) {
+      navigate(searchNoMatchLine(query, companySearch.kind).href);
+      return;
+    }
     if (jobTitleAnswer) {
-      // The job-title rule runs the search: no prefix/contains directory suggestion is opened
-      // as the company; an answered no-match still routes to /ask's paste-a-link path.
-      if (unlistedAnswered) { navigate("/ask"); return; }
+      // A prefix/contains directory suggestion is not a job-title answer.
       listRef.current?.focus();
       return;
     }
     if (shown.length === 1) { selectCompany(shown[0].slug); return; }
     if (shown.length === 0) {
-      if (unlistedAnswered) { navigate("/ask"); return; }
       // The query alone decides: one named company opens even while a chip
       // hides its row, so an enabled commit always does something (N6).
       if (queryMatches.length === 1) { selectCompany(queryMatches[0].slug); return; }
@@ -387,7 +417,9 @@ export default function Explore() {
             onAnother={another}
             controls={askControls}
             initialUrl={askPendingUrl}
-            onInitialUrlApplied={() => setAskPendingUrl(null)}
+            initialJob={askPendingJob}
+            preview={companySearch.jobLink}
+            onInitialUrlApplied={() => { setAskPendingUrl(null); setAskPendingJob(null); }}
           />
         </Suspense>
       ) : undefined}
@@ -436,13 +468,13 @@ export default function Explore() {
                   className="w-full @3xl:w-auto @3xl:min-w-[200px]"
                   disabledReason={
                     !query.trim()
-                      ? "Type a company name to search."
+                      ? "Enter a job title, company or job link."
                       : directory.isError
                         ? "Companies could not load. Try again, then search."
                         : !companies
                           ? "Still loading companies."
                           : typeahead && companySearch.status === "loading"
-                            ? "Still checking that name."
+                            ? "Search in progress."
                             // A picked worldwide company's own jobs replace the results; the
                             // commit never jumps to another company's keyword match.
                             : discoveredJobs && pickedDiscovered
@@ -451,7 +483,7 @@ export default function Explore() {
                   }
                   onClick={findCompany}
                 >
-                  {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+                  Search
                 </GoalButton>
               </div>
             ) : null}
@@ -517,11 +549,15 @@ export default function Explore() {
   );
 }
 
-// Invalid input, by cause: the shared schema's length cap (D-394: 200, because a
-// job link is longer than a company name), or a 400 the route gave for a query
-// the schema accepts (cause unknown, so this line does not claim length). Neither offers a retry.
-const INVALID_TOO_LONG = "Use 200 characters or fewer to search.";
-const INVALID_REFUSED = "We couldn’t use that search. Try a different company name.";
+// A malformed HTTPS paste can fail local validation even below the link limit.
+// Only attribute a refusal to length when the applicable limit was exceeded.
+function invalidSearchMessage({ query, invalidReason }: UniversalSearchState) {
+  if (invalidReason === "too-long") {
+    if (!/^https:\/\//i.test(query)) return "Use 200 characters or fewer to search.";
+    if (query.length > SEARCH_JOB_LINK_MAX) return `Use a job link with ${SEARCH_JOB_LINK_MAX} characters or fewer.`;
+  }
+  return "We couldn’t use that search. Try another job title, company or job link.";
+}
 
 /**
  * Ruling 8 typeahead (switch on only): the combobox pattern over the server's
@@ -573,7 +609,13 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
     else if (noMatch) { tracked.current = query; trackClarityEvent("journey_company_no_match"); }
   }, [query, options.length, noMatch]);
 
+  const opening = pastedOpening(search);
   const choose = (option: (typeof options)[number]) => {
+    if (option.kind === "directory" && option.item.slug === opening?.slug) {
+      // The drawer records this reach once, just as it does for Search.
+      onSubmit?.();
+      return;
+    }
     if (value.trim()) {
       if (option.kind === "directory") recordReach({ kind: "directory", slug: option.item.slug });
       else if (option.item.reachWitness) recordReach({ kind: "discovered", domain: option.item.domain, witness: option.item.reachWitness });
@@ -591,7 +633,7 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       // explicitly highlighted suggestion (keyboard navigation) stays the seeker's choice.
       event.preventDefault();
       if (open && active >= 0) choose(options[active]);
-      else if (open && options.length > 0 && !jobTitleAnswer) choose(options[0]);
+      else if (open && options.length > 0 && !jobTitleAnswer && !opening) choose(options[0]);
       else onSubmit?.();
       return;
     }
@@ -683,14 +725,8 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
   // SEARCH-board-job-link (D-763): a pasted job link carries itself to /ask?jobUrl=; it never asks the
   // seeker to paste the link they just pasted.
   const noMatchLine = searchNoMatchLine(query, search.kind);
-  // SEARCH-universal (D-463, D-441): the city-empty line comes from the server's own verdict, so a degraded
-  // or unavailable catalog is never reported as "no jobs in this city".
-  const cityEmpty = cityEmptyNotice(search);
   return (
     <>
-      {cityEmpty && status === "ready" ? (
-        <p data-testid="search-city-empty" role="status" className="mt-3 text-g-meta text-g-ink-2">{cityEmpty}</p>
-      ) : null}
       {status === "ready" ? <SearchCorrection query={query} correctedQuery={search.correctedQuery ?? null} didYouMean={search.didYouMean ?? []} onSearchInstead={() => onSearchInstead(query)} /> : null}
       {search.discoveryState === "degraded" && status === "ready" ? (
         <p data-testid="company-discovery-degraded" role="status" className="mt-3 text-g-meta text-g-ink-3">Worldwide company search is briefly limited, so an unlisted company may not appear right now. Directory companies still show, and the ask page accepts a pasted job link.</p>
@@ -702,13 +738,13 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
         </div>
       ) : null}
       {status === "loading" ? (
-        <p data-testid="company-search-loading" role="status" aria-busy="true" className="mt-3 text-g-meta text-g-ink-3">Searching companies…</p>
+        <p data-testid="company-search-loading" role="status" aria-busy="true" className="mt-3 text-g-meta text-g-ink-3">Searching jobs and companies…</p>
       ) : null}
       {status === "error" ? (
         <GoalErrorState className="px-0 py-3 max-gdesk:px-0" title="We couldn’t search companies." body={search.errorMessage ?? SEARCH_SERVER_ERROR} retry={{ label: "Try again", onClick: search.retry }} />
       ) : null}
       {status === "invalid" ? (
-        <p data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{search.invalidReason === "too-long" ? INVALID_TOO_LONG : INVALID_REFUSED}</p>
+        <p data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{invalidSearchMessage(search)}</p>
       ) : null}
       {noMatch ? (
         <div data-testid="company-search-no-match" role="status" className="mt-3 grid gap-1">

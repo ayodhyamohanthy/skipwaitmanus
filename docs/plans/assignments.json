@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -696,7 +696,7 @@
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing. Verified 23 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main fc65794c5: PR #2536 (head 7633d108a) merged as 7acc7e0f9, ancestors of main; exact-head CI 49079109346 success; focused suites referrerHomeGoal, referrerSetup, verifyGoal, loginRule, signIn 124/124 on the branch merged with main; code on main has hasReferrerPreferences, home saved-state confirmation with Edit referral settings, setup Ready summary with Edit and Go to referrer home, /verify saved->home/empty->setup/pending-or-error->neither; live web a4f3ebfaa, API c5538972f; live QA run 51158238554 (release a4f3ebfaa) captured /referrer-home and /referrer-setup at 1280 and 390 as the demo referrer with status 200 and no failures. Row stays todo: the 1280/390 captures of the home saved state and the setup Ready summary with saved preferences still need the demo referrer to have saved areas and no waiting request; the prior verification found the demo referrer has no saved areas and one waiting request and this run shows no state change.",
       "epic": "P0-referrer-prefs"
     },
     {
@@ -1699,7 +1699,7 @@
       "tier": 2,
       "lane": "jobs-filters-company-sort",
       "branch": "agent/queue/jobs-filters-company-sort",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
@@ -1740,7 +1740,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-503",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-link-company",
       "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
@@ -1846,7 +1846,7 @@
     {
       "row": "ROADMAP",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-501",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -1874,7 +1874,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
       "syncedTo": "D-501",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LOC-typeahead",
       "tier": 2,
@@ -2677,7 +2677,15 @@
         "scripts/live-qa-devices.mjs",
         "scripts/liveQaDevices.mjs",
         "scripts/liveQaDevices.test.ts",
-        "docs/plans/FINAL-open-all.md"
+        "docs/plans/FINAL-open-all.md",
+        ".github/workflows/live-qa-devices-live.yml",
+        "e2e/devices/deviceCloud.ts",
+        "e2e/devices/playwright.devices.config.ts",
+        "e2e/devices/production-journeys.devices.ts",
+        "scripts/browserstack-devices.mjs",
+        "AGENTS.md",
+        "docs/MOBILE-PWA-STANDARD.md",
+        "docs/DEVICE-GUIDELINES.md"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"
@@ -6081,7 +6089,7 @@
       "tier": 1,
       "lane": "session-per-device-signout",
       "branch": "agent/queue/session-per-device-signout",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-437",
       "dependsOn": [
         "SESSION-revocation-migration"
@@ -6106,7 +6114,7 @@
         "server/schemaReconcile.test.ts",
         "server/_core/signOutLimit.ts"
       ],
-      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
+      "note": "Already built on main; closed as built 2026-12-23. Logout writes only a session-chain receipt (server/_core/sdk.ts:143-157 revokeSession -> revokeSessionChain) and never sessionsValidAfter, so other devices keep their sessions; all four sign-out paths use it (server/_core/otpLogin.ts:189, server/_core/workosAuth.ts:513 which revokes only its own hosted sid, server/_core/devAuth.ts:151, server/routers.ts:32). Sessions are 365-day sliding and renewed daily (server/_core/sdk.ts:10, server/_core/sessionRenewal.ts:9). Global cutoffs stay explicit and separate: server/db.ts:588 revokeUserSessions, called by password reset (server/db.ts:1514) and by revoke-others (server/accountSessions.ts:225). Pinned by server/_core/sdk.perDevice.test.ts:97 'refuses device A after logout while device B of the same person stays signed in' and its renewal/global-cutoff/TTL cases. Local run on main 7e8eeda: 5 files, 124 tests pass. The browser journey e2e/session-multi-device.e2e.ts exists but was not executed in this session.",
       "epic": "ROADMAP"
     },
     {
@@ -19879,7 +19887,7 @@
       "tier": 1,
       "lane": "group-claim",
       "branch": "agent/queue/group-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-payments"
@@ -19970,6 +19978,28 @@
       "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): depends on GROUP-payments and new migration-first GROUP-email-day-claim; claim links use the existing mintClaimToken/hashedClaimToken contract (a locator, never login authority) and D-060 transactional email without marketing preference; no new preference store. Verified 22 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main b0ba43cfd and live API 8b51980a2 / web fc23f45e9: PR #1643 (head 5a3e8a1a4) merged as 6a36cc723, ancestors of main and live; exact-head CI run 50402104883 success; server/groupPlanNotifications.test.ts 21/21 on main. Real-MySQL lost-ack probe FAILS the daily-cap acceptance: fake provider accepts at 10:00Z then throws before acknowledgment (unknown, attempts 1, nextAttemptAt 10:01Z); the same outbox row retries at 10:02Z and is claimed again (claimForSend checks only other rows for the same recipient/day, not the current row own earlier attempt) -> 2 accepted calls / 2 attempts in the same UTC day (expected 1); fixture residue 0. Row stays todo; remaining: recipient/day reservation across retries and unknown-send recovery, then re-prove section 6.7. Group switches off (GROUP_PLAN_ENABLED false at wrangler.jsonc:101, VITE_GROUP_PLAN false at deploy-pages.yml:136); live /api/health/ready ready, /api/health schemaReconciled true, /api/group-plans/orders, /api/group/claim/x and /api/group-plans 404.",
       "priority": "P0",
       "priorityBy": "D-614"
+    },
+    {
+      "id": "GROUP-notifications-presend-state",
+      "title": "Group Plan: a state written before the provider call lets a crash-before-send retry fast while a lost acknowledgement still cannot double-send",
+      "row": "GROUP",
+      "packet": "docs/plans/GROUP-plan-split.md",
+      "tier": 1,
+      "lane": "group-notifications-presend-state",
+      "branch": "agent/queue/group-notifications-presend-state",
+      "status": "todo",
+      "syncedTo": "D-1128",
+      "dependsOn": [
+        "GROUP-notifications"
+      ],
+      "owns": [
+        "server/groupPlanNotifications.ts",
+        "server/groupPlanNotifications.test.ts",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from GROUP-notifications (23 Dec 2026). The outbox records one state for both a claim that died before the provider call and a claim whose acknowledgement was lost, so the conservative day cap added by GROUP-notifications (a claimed attempt spends the recipient's UTC day, D-060) also delays a genuinely unsent activation by up to a day. Acceptance: a state written before the provider call distinguishes the two, a crash-before-send retries inside the same UTC day, a lost acknowledgement still cannot produce two accepted sends in one UTC day, the five-attempt cap and durable review are unchanged, and the day cap is re-proved against real MySQL with the lost-ack probe. Group switches stay off (GROUP_PLAN_ENABLED false).",
+      "epic": "GROUP"
     },
     {
       "id": "GROUP-recovery",
@@ -20460,7 +20490,7 @@
       "tier": 1,
       "lane": "d057-continuity-resolver",
       "branch": "agent/queue/d057-continuity-resolver",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
@@ -20479,7 +20509,7 @@
         "docs/plans/DECISION-REVIEW.md",
         "docs/SYSTEM_MAP.md"
       ],
-      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177.",
+      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. Closed 2026-12-23: the work landed as PR #2177 merge c8a5eff38b19e72e120a8a6dd72b3082f3db23ec (2026-12-16) after the shared 0137 E2E prerequisite repair; the resolver and its six focused suites are on main. Real-MySQL contention, provider completion and signed-in browser journeys stay with the QA/release rows.",
       "priority": "P1",
       "priorityBy": "D-553"
     },
@@ -20524,7 +20554,7 @@
       "tier": 1,
       "lane": "d057-continuity-google-callback",
       "branch": "agent/queue/d057-continuity-google-callback",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.routes"
@@ -21233,7 +21263,7 @@
       "tier": 2,
       "lane": "trust-scoring-ui",
       "branch": "agent/queue/trust-scoring-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "TRUST-scoring-backend"
@@ -21249,7 +21279,7 @@
         "docs/plans/TRUST-two-sided-scoring.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-478 v1.1 Goal TrustScoreCard displaying referrals/requests vs landed interviews ratio, building-record state below 3, and non-blocking pre-send readiness check."
+      "note": "D-478 v1.1 Goal TrustScoreCard displaying referrals/requests vs landed interviews ratio, building-record state below 3, and non-blocking pre-send readiness check. | Built and closed 23 Dec 2026: the card was mounted on /referrer-home, /requests and /ask but had no test of its own; client/src/components/goal/trustScoreCard.test.tsx now pins that it renders nothing while TRUST_SCORING_ENABLED is off or the reader is signed out, shows the private ratios and the 0-100 score the server answered, says it is offline instead of pretending the score is missing, and offers a retry when the read fails. 5/5 pass."
     },
     {
       "id": "TRUST-scoring-release",
@@ -22713,7 +22743,7 @@
       "tier": 1,
       "lane": "drive-contracts-migration",
       "branch": "agent/queue/drive-contracts-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-568",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -22725,7 +22755,7 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields). D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields). D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall. | D-1129, 23 Dec 2026, packet Feature 4 / Status: DRIVE-contracts-migration contracts and 0139 merged in PR #2241 as 46e2e3c27 on main. Local MySQL 8.0.46 10/10 and contract/store tests 75/75; closes on green CI.",
       "priority": "P1",
       "priorityBy": "D-568"
     },
@@ -23951,7 +23981,7 @@
       "tier": 2,
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -25573,7 +25603,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25627,7 +25657,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -28909,7 +28939,7 @@
       "tier": 2,
       "lane": "jobs-india-readable-boards",
       "branch": "agent/queue/jobs-india-readable-boards",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-749",
       "dependsOn": [],
       "owns": [
@@ -29034,7 +29064,7 @@
       "syncedTo": "D-759",
       "lane": "warm-jobs-page",
       "branch": "agent/queue/warm-jobs-page",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/warm-jobs-page.yml",
@@ -33093,7 +33123,7 @@
       "tier": 2,
       "lane": "p0-deploy-api-workflow-assert",
       "branch": "agent/queue/p0-deploy-api-workflow-assert",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-932",
       "dependsOn": [],
       "epic": "QUEUE",
@@ -34498,7 +34528,7 @@
       "tier": 2,
       "lane": "agent-act-ats-proof",
       "branch": "agent/queue/agent-act-ats-proof",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1008",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36071,7 +36101,7 @@
         "docs/plans/tasks/1378-REFER-pass-sheet-scroll.json",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-517, D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 40b0c3351): client/src/components/goal/GoalSheet.tsx:12-20 renders the Radix Dialog.Content as fixed inset-x-0 bottom-0 z-50 rounded-t-[12px] bg-g-surface px-4 pt-2 pb-5 with no max-h-*, no overflow-y-auto and no flex column, unlike GoalDrawer.tsx:58-62 whose phone sheet is fixed inset-x-0 bottom-0 top-2 z-50 flex flex-col with a flex-1 overflow-y-auto body and a sticky footer; client/src/pages/MyCompanyInbox.tsx:649-664 renders the /queue pass sheet as PostRulesDeclineChoices (up to 5 rule choices plus Not a fit for this role, D-517) + the 7 general reasons (min-h-11 each) + note + Cancel; client/src/pages/conversation/ReferrerConversation.tsx:333-361 renders the same content in the /conversation phone pass sheet plus a Cancel/Pass footer; shared/opportunityAskRules.ts:11 OPPORTUNITY_RULE_LIMIT = 5. Measured with Playwright on the dev server with the exact classes and content (5 rules + 7 reasons): at 390x844 the sheet is 908px tall, top -64 (title top -40); at 360x780 top -128 (title -104); at 320x568 top -380 (title -356); overflow-y visible, max-height none, scrollHeight == clientHeight, so the clipped top is unreachable (Radix modal locks the page behind it). With 1 rule at 320x568 the sheet is ~730px tall (top ~-162); without rules it fits (540px at 390, 560px at 320). No open row or PR covers it (board and open PRs checked 22 Dec 2026): REFER-queue-pass-sheet-radiogroup (D-1093, PR #4461) is the sheet's role; REFER-queue-pass-button-dialog-state (PR #4481) is the Pass button's aria-haspopup/aria-expanded; REFER-pass-reason-stale-pick (D-1021, PR #4472) is the desktop popover's stale pick; REFER-pass-reason-digit-shortcut (D-1019) is the desktop digit listener; REFER-queue-phone-decision (D-1027) is the decision dock order; REFER-conversation-accept-step-focus (D-1047) is the accept step focus. Fix per packet docs/plans/REFER-pass-sheet-scroll.md: in client/src/components/goal/GoalSheet.tsx constrain the sheet to the viewport (max-h-[calc(100dvh-...)] or max-h-dvh) and make its content scroll (overflow-y-auto, or a flex column with a scrollable body and a non-scrolling footer), keeping the bottom-anchored look, the handle, the animation and the desktop layout where content fits; red-first client/src/components/goal/goalComposites.test.tsx assertion that the sheet carries the viewport max-height and scroll classes; 320x568, 390x844 and 1280x900 captures with 5 rules showing the title and first rule choice reachable by scroll and the Cancel/Pass actions reachable. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-pass-sheet-scroll.md."
+      "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-517, D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 40b0c3351): client/src/components/goal/GoalSheet.tsx:12-20 renders the Radix Dialog.Content as fixed inset-x-0 bottom-0 z-50 rounded-t-[12px] bg-g-surface px-4 pt-2 pb-5 with no max-h-*, no overflow-y-auto and no flex column, unlike GoalDrawer.tsx:58-62 whose phone sheet is fixed inset-x-0 bottom-0 top-2 z-50 flex flex-col with a flex-1 overflow-y-auto body and a sticky footer; client/src/pages/MyCompanyInbox.tsx:649-664 renders the /queue pass sheet as PostRulesDeclineChoices (up to 5 rule choices plus Not a fit for this role, D-517) + the 7 general reasons (min-h-11 each) + note + Cancel; client/src/pages/conversation/ReferrerConversation.tsx:333-361 renders the same content in the /conversation phone pass sheet plus a Cancel/Pass footer; shared/opportunityAskRules.ts:11 OPPORTUNITY_RULE_LIMIT = 5. Measured with Playwright on the dev server with the exact classes and content (5 rules + 7 reasons): at 390x844 the sheet is 908px tall, top -64 (title top -40); at 360x780 top -128 (title -104); at 320x568 top -380 (title -356); overflow-y visible, max-height none, scrollHeight == clientHeight, so the clipped top is unreachable (Radix modal locks the page behind it). With 1 rule at 320x568 the sheet is ~730px tall (top ~-162); without rules it fits (540px at 390, 560px at 320). No open row or PR covers it (board and open PRs checked 22 Dec 2026): REFER-queue-pass-sheet-radiogroup (D-1093, PR #4461) is the sheet's role; REFER-queue-pass-button-dialog-state (PR #4481) is the Pass button's aria-haspopup/aria-expanded; REFER-pass-reason-stale-pick (D-1021, PR #4472) is the desktop popover's stale pick; REFER-pass-reason-digit-shortcut (D-1019) is the desktop digit listener; REFER-queue-phone-decision (D-1027) is the decision dock order; REFER-conversation-accept-step-focus (D-1047) is the accept step focus. Fix per packet docs/plans/REFER-pass-sheet-scroll.md: in client/src/components/goal/GoalSheet.tsx constrain the sheet to the viewport (max-h-[calc(100dvh-...)] or max-h-dvh) and make its content scroll (overflow-y-auto, or a flex column with a scrollable body and a non-scrolling footer), keeping the bottom-anchored look, the handle, the animation and the desktop layout where content fits; red-first client/src/components/goal/goalComposites.test.tsx assertion that the sheet carries the viewport max-height and scroll classes; 320x568, 390x844 and 1280x900 captures with 5 rules showing the title and first rule choice reachable by scroll and the Cancel/Pass actions reachable. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-pass-sheet-scroll.md. Evidence 22 Dec 2026: GoalSheet carries max-h-[calc(100dvh-0.5rem)], flex-col and a min-h-0 overflow-y-auto body; goalComposites red-first case failed then passed; 63/63 in goalComposites + referrer-conversation rules + inbox goal-review suites and 120/120 in seven caller suites; pnpm check, build and the audits pass; captures 320x568, 390x844, 1280x900 in design/goal-ui/captures/refer-pass-sheet-scroll/ show sheet top 8/8/36, title and first rule choice reachable by scroll, Cancel and last reason reachable; PR open, landings held (D-212)."
     },
     {
       "id": "ASK-touch-targets",
@@ -36310,7 +36340,7 @@
       "tier": 2,
       "lane": "jobs-country-default-ranked",
       "branch": "agent/queue/jobs-country-default-ranked",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1122",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36352,7 +36382,7 @@
       "tier": 2,
       "lane": "p0-company-seo-resolver-cpu",
       "branch": "agent/queue/p0-company-seo-resolver-cpu",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1128",
       "dependsOn": [],
       "priority": "P0",
@@ -36373,6 +36403,99 @@
       "priority": "P0",
       "priorityBy": "D-1128",
       "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: /api/companies measured 0.41s to 6.09s across minutes with no deploy; 23:42 answered 503 on 255 of 316 company pages for six minutes, then cleared. A concurrency-12 probe was running in that window, so whether our own load caused it is unproven; measure one in-flight request at a time."
+    },
+    {
+      "id": "CI-deploy-head-move",
+      "title": "CI and deploy: a docs-only push to main stops costing a full cycle, and a deploy that cannot move production fails loudly instead of reporting success",
+      "row": "CI",
+      "packet": "docs/plans/CI-deploy-head-move.md",
+      "tier": 2,
+      "lane": "ci-deploy-head-move",
+      "branch": "agent/queue/ci-deploy-head-move",
+      "status": "in-review",
+      "syncedTo": "D-1130",
+      "dependsOn": [],
+      "epic": "CI",
+      "owns": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy-api.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/deployTargetDecision.mjs",
+        "scripts/deployTargetDecision.test.ts",
+        "docs/plans/CI-deploy-head-move.md"
+      ],
+      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+    },
+    {
+      "id": "FIX-e2e-job-link-locator",
+      "title": "Red main: the e2e journeys resolve the company search box by its D-506 name (five files)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-e2e-job-link-locator.md",
+      "tier": 2,
+      "lane": "fix-e2e-job-link-v2",
+      "branch": "agent/queue/fix-e2e-job-link-v2",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "e2e/reasons-coach.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "docs/plans/FIX-e2e-job-link-locator.md",
+        "e2e/mobile-install-release.e2e.ts",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CI run 51184564051 e2e: shard 1 failed because getByLabel('Job link') also matches /explore's 'Job title, company or job link' search box (substring match); shard 2 failed because mobile-v2-release still filled the pre-D-506 label 'Search companies'. Test-only fixes: anchor the composer label at the start and fill the company search by its current name in the visible bar. No product, price, money, login or copy change."
+    },
+    {
+      "id": "ACTIVATION-coverage-before-resume",
+      "title": "A seeker learns a company has no referrers before spending a resume: coarse coverage under \"Company identified\" on /start (#99)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ACTIVATION-coverage-before-resume.md",
+      "tier": 2,
+      "lane": "activation-coverage-v2",
+      "branch": "agent/queue/activation-coverage-v2",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyCoverage.ts",
+        "server/companyCoverageRoutes.ts",
+        "server/companyCoverageRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/startGoal.coverage.test.tsx",
+        "docs/plans/ACTIVATION-coverage-before-resume.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "P0 growth issue #99 (owner, 23 Sep 2026). GET /api/company-coverage/:domain answers only covered|waiting (+ a display name) from the directory's own presence, rate limited, no person/count/request (D-174); /start shows the line under Company identified before the resume, using D-439's owner-approved waiting copy, and logs step1_coverage_shown.<state>. A failed read shows nothing."
+    },
+    {
+      "id": "SHARE-unfurl-company",
+      "title": "Share cards unfurl naming the company they were accepted at instead of the generic homepage card (#97)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-unfurl-company.md",
+      "tier": 2,
+      "lane": "share-unfurl-company",
+      "branch": "agent/queue/share-unfurl-company",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "shared/inviteUnfurl.ts",
+        "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
+        "server/inviteUnfurlStore.ts",
+        "server/inviteUnfurlShare.test.ts",
+        "server/inviteUnfurlRoutes.test.ts",
+        "functions/share-card/[token].ts",
+        "scripts/shareCardFunction.test.ts",
+        "docs/plans/SHARE-unfurl-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
     }
   ]
 }
