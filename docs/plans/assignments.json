@@ -24780,7 +24780,7 @@
       "tier": 2,
       "lane": "perf-explore-lcp",
       "branch": "agent/queue/perf-explore-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-521",
       "dependsOn": [],
       "owns": [
@@ -28188,7 +28188,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-pager-url.md",
       "syncedTo": "D-720",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
