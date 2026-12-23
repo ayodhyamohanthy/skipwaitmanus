@@ -16,7 +16,7 @@ import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, re
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
 import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
-import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, type CompanyCoverageResponse } from "@shared/companyCoverage";
+import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, normalizeCoverageDomain, type CompanyCoverageResponse } from "@shared/companyCoverage";
 import { trackClarityEvent } from "@/lib/clarity";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
@@ -109,7 +109,7 @@ export default function GoalStart() {
   // names, read before the resume step so nobody spends a resume and a sign-in on a company where
   // no verified employee can review the request yet. One public read; a failure leaves the page
   // exactly as it is today (the preview has already named the employer).
-  const coverageDomain = previewIsCurrent && previewHasSafeEmployer ? (preview?.companyDomain ?? "").trim().toLowerCase() : "";
+  const coverageDomain = previewIsCurrent && previewHasSafeEmployer ? normalizeCoverageDomain(preview?.companyDomain ?? "") : "";
   const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
   const previewReason = preview ? sentence(preview.reason) : "";
   const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
