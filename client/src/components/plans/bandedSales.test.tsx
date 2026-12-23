@@ -15,6 +15,7 @@ import { BANDED_OFFER_PATH, BANDED_OFFER_TIMEOUT, BANDED_OFFER_TIMEOUT_MS, BANDE
 
 const redirect = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/chargebeeCheckout", () => ({ openChargebeeCheckout: redirect }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, userId: null, getToken: async () => null, openSignIn: vi.fn() }) }));
 
 const auth = { isSignedIn: true, getToken: vi.fn(async () => "test-token"), openSignIn: vi.fn() };
 

@@ -16,6 +16,8 @@ import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, re
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
 import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, normalizeCoverageDomain, type CompanyCoverageResponse } from "@shared/companyCoverage";
+import { trackClarityEvent } from "@/lib/clarity";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
 function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React.ReactNode }) {
@@ -52,6 +54,7 @@ export default function GoalStart() {
   const [previewing, setPreviewing] = useState(false);
   const [confirmedDomain, setConfirmedDomain] = useState("");
   const [previewError, setPreviewError] = useState("");
+  const [coverage, setCoverage] = useState<CompanyCoverageResponse>();
   const [retryNonce, setRetryNonce] = useState(0);
   const [targetUrl, setTargetUrl] = useState(() => initialDraft?.targetUrl || extensionUrl || "");
   const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || 0);
@@ -102,6 +105,11 @@ export default function GoalStart() {
   // wrong employer.
   const domainLooksValid = COMPANY_DOMAIN_SHAPE.test(confirmedDomain.trim());
   const previewIsCurrent = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl));
+  // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer for the company the link
+  // names, read before the resume step so nobody spends a resume and a sign-in on a company where
+  // no verified employee can review the request yet. One public read; a failure leaves the page
+  // exactly as it is today (the preview has already named the employer).
+  const coverageDomain = previewIsCurrent && previewHasSafeEmployer ? normalizeCoverageDomain(preview?.companyDomain ?? "") : "";
   const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
   const previewReason = preview ? sentence(preview.reason) : "";
   const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
@@ -110,6 +118,21 @@ export default function GoalStart() {
   // the link itself is fine. Fall back to the reviewed static employer match
   // instead of stranding the seeker on a disabled Continue.
   const canBegin = previewOk;
+  useEffect(() => {
+    if (!coverageDomain) { setCoverage(undefined); return; }
+    const controller = new AbortController();
+    setCoverage(undefined);
+    void (async () => {
+      try {
+        const response = await fetch(`${COMPANY_COVERAGE_PATH}/${encodeURIComponent(coverageDomain)}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const parsed = companyCoverageResponseSchema.safeParse(await response.json());
+        if (parsed.success && !controller.signal.aborted && parsed.data.domain === coverageDomain) setCoverage(parsed.data);
+      } catch { /* the coverage line is an addition to a preview that already named the company */ }
+    })();
+    return () => controller.abort();
+  }, [coverageDomain]);
+  useEffect(() => { if (coverage) trackClarityEvent(`step1_coverage_shown.${coverage.state}`); }, [coverage]);
   const begin = () => { if (!canBegin) return; const normalizedTargetUrl = normalizeTargetRoleUrl(targetUrl); if (normalizedTargetUrl !== normalizeTargetRoleUrl(readReferralDraft()?.targetUrl || "")) localStorage.removeItem("bridge-target-compensation"); localStorage.setItem("bridge-name", name || localStorage.getItem("bridge-name") || "Candidate"); localStorage.setItem("bridge-target-url", normalizedTargetUrl); localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: normalizedTargetUrl, confirmedDomain: confirmedDomain.trim().toLowerCase() })); saveReferralDraft({ name, targetUrl: normalizedTargetUrl }); const next = fastTrackCode ? `/request?fast=${encodeURIComponent(fastTrackCode)}` : fastTrackCompanySlug && fastTrackAlias ? `/request?referCompany=${encodeURIComponent(fastTrackCompanySlug)}&referAlias=${encodeURIComponent(fastTrackAlias)}` : "/request"; go(next); };
 
   return (
@@ -185,6 +208,15 @@ export default function GoalStart() {
           ) : null}
           {reviewedEmployer && !preview ? (
             <StatusLine tone="pass">Company identified: {reviewedEmployer.name}</StatusLine>
+          ) : null}
+
+          {coverage && coverage.domain === coverageDomain ? (
+            <>
+              <StatusLine tone={coverage.state === "covered" ? "pass" : "warn"}>{companyCoverageLine(coverage.state, coverage.companyName)}</StatusLine>
+              {companyCoverageExplainer(coverage.state, coverage.companyName) ? (
+                <p data-testid="start-coverage-explainer" className="mt-2 max-w-sm text-g-meta text-g-ink-2">{companyCoverageExplainer(coverage.state, coverage.companyName)}</p>
+              ) : null}
+            </>
           ) : null}
 
           {previewError && !preview ? (

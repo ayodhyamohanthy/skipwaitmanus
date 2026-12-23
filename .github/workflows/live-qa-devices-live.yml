@@ -35,6 +35,16 @@ on:
         type: choice
         options: [quick, full]
         default: quick
+      ref:
+        description: "Branch to test (default main). Used to prove a change on a device before it merges."
+        required: false
+        type: string
+        default: main
+      expectCommit:
+        description: "Optional page build commit the run must see (the page's own meta). A mismatch fails the run before any reading."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -53,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.ref || github.ref_name }}
           persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -69,7 +79,31 @@ jobs:
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
-        run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json
+        run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json --android-yml browserstack.yml
+
+      # A deploy landing mid-run swaps the document under the device: run 51269370127 read one build at the gate and a
+      # different one at the break, and the results list never mounted. Read the served sha twice, and only measure a
+      # document that is holding still.
+      - name: Refuse the run while production is being redeployed
+        shell: bash
+        run: |
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          first=$(read_sha || true)
+          echo "served sha: ${first:-unreadable}"
+          sleep 20
+          second=$(read_sha || true)
+          echo "served sha 20s later: ${second:-unreadable}"
+          if [ -z "$first" ] || [ -z "$second" ]; then
+            echo "::error::could not read the served sha; refusing to measure a page nobody can identify"
+            exit 1
+          fi
+          if [ "$first" != "$second" ]; then
+            echo "::error::production is being redeployed ($first -> $second); refusing to measure a moving document"
+            exit 1
+          fi
 
       - name: Mask the demo passwords
         env:
@@ -81,14 +115,47 @@ jobs:
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
 
-      - name: Run both journeys on every device in this tier
+      - name: Run both journeys on the iPhone and iPad devices
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+          EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+
+      # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
+      # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
+      #
+      # `always()`: a broken iOS step must not skip Android. Until this step has started a device, the run covers one
+      # platform only, and device testing that silently stops at the iPhone is the failure mode to avoid.
+      - name: Run both journeys on the Android device
+        if: ${{ always() && hashFiles('browserstack.yml') != '' }}
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+          EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+        # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
+        # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
+        # step fail with its log instead of holding the job's whole hour.
+        timeout-minutes: 20
+        # `timeout` inside the step, not only the step limit: a cancelled job took its log with it (run 51230082899's
+        # log answers 404), while a process killed by this line still leaves everything it printed in the step.
+        # From this directory, with no `-c`: the SDK resolves its own config file, and passing one it cannot parse is
+        # what made run 51241873623 throw and then hang. e2e/devices/playwright.config.ts re-exports the Android config.
+        working-directory: e2e/devices
+        run: |
+          set +e
+          # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
+          timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+            playwright test < /dev/null
+          code=$?
+          echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
+          exit $code
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
       - name: Upload the device evidence
@@ -99,7 +166,11 @@ jobs:
           path: |
             e2e/devices/.results
             e2e/devices/devices.json
+            browserstack.yml
           if-no-files-found: ignore
+          # Playwright's output directory and the captures are dot-directories; upload-artifact skips hidden files
+          # unless this is set, which is why an earlier run's artifact held only the device list.
+          include-hidden-files: true
           retention-days: 14
 
       - name: Record this build's sessions
@@ -115,5 +186,10 @@ jobs:
             echo ""
             echo "Build \`$DEVICE_BUILD_NAME\`"
             echo ""
-            node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' || true
-          } >> "$GITHUB_STEP_SUMMARY"
+            # tee, so each session id and dashboard link lands in the log as well as the summary: a UI report has to
+            # carry the session it was checked in, and the log is where a lane reads it.
+            node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY" || true
+          # The group goes through tee rather than into a redirect: a redirect into the summary file is what kept each
+          # session id and dashboard link out of the log, and the log is where a lane reads the session a UI report
+          # must carry.
+          } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -81,15 +81,111 @@ The owner's end goal: "all global jobs to be able to be fetched freely be it by 
 
 The owner: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No row waits for a calendar date, a number of days, a watch period, a pilot window, the go-live gate or a second release word. A release row flips its switch as soon as its own proof passes on the exact commit, and is done when the flip is verified live. The 24-hour Sentry watch follows the flip as monitoring and keeps nothing open; the rollback is the switch. Required CI, each row's proof, the money, privacy and identity rules and the owner's reserved list (D-434 (3)) are unchanged.
 
-## Real devices for every session (owner, 23 Dec 2026)
+## BrowserStack by default, and phones held to app standards (owner, 23 Dec 2026)
 
-Device testing goes through the BrowserStack leg, not container Chrome alone. The owner: "every session to use BrowserStack for testing, not just this leg", and "multiple devices, not one of each".
+Two standing rules, one instruction file, so nobody reads one without the other.
 
-- **What runs there.** The two journeys that matter, on real devices against `https://skipwait.me`: a seeker searching a company and sending a referral ask, then a referrer opening the queue and accepting it. They are the repo's own Playwright tests (`e2e/devices/production-journeys.devices.ts`, config `playwright.devices.config.ts`); BrowserStack Automate is only the browser (`e2e/devices/deviceCloud.ts`), so there is no second driver to keep in step.
-- **How to trigger it.** `.github/workflows/live-qa-devices-live.yml` runs itself after every successful Deploy Web on `main` (the `quick` tier: one large iPhone and one large Android phone), nightly at 01:17 IST (the `full` tier: small and large iPhone, small and large Android, and a tablet), and by hand from Actions with `tier=quick` or `tier=full`. Devices are resolved from the provider's own list on every run (`scripts/browserstack-devices.mjs resolve`), so a plan that renames a device never leaves the config guessing.
-- **Never per pull request.** There is no `push` or `pull_request` trigger: the plan's minutes are for production and a device pass would slow merges. A pull request's evidence stays the CI suite; a journey is called verified on devices only once this leg has run on it.
-- **No money.** `scripts/browserstack-devices.mjs` reads the plan before any session exists and refuses the run without a free parallel slot and enough minutes for that tier's sessions; sessions run one at a time, so a run needs one slot and one wave per device. Missing or rejected credentials fail closed with a plain message (D-428). No top-up, no paid plan, no extra parallel slot (D-065).
-- **What stays manual.** The share sheet, paste and the native passkey prompt need a native context and stay in the manual dispatch (`live-qa-devices.yml`).
+### 1. Use BrowserStack by default
+
+**The owner's words:** "Tell all agents to use browser stack for testing", then "Use browser stack by default", then "Push to repo". This is a rule about what counts as verified, not advice about tooling.
+
+- **Real-device proof on BrowserStack is the default for every user-facing check.** Not only the last check before something counts as done. A journey is not called verified on container Chrome and a resized window when a real device could have run it. Mobile is where most of what breaks on this site has broken.
+- **If a check cannot run on a device, say why.** A lane that falls back to a browser resize names the reason in its report. Quietly downgrading the proof is the failure this rule exists to stop.
+- **What a lane runs.** `.github/workflows/live-qa-devices-live.yml`, which drives the repo's own Playwright journeys in `e2e/devices/` on real devices against production: the seeker asks for a referral, the referrer accepts it. Dispatch it with `tier=quick` (one large iPhone, one large Android phone) for the check in front of you; the `full` matrix (small and large iPhone, small and large Android, and a tablet) is the nightly. Never add a `push` or `pull_request` trigger: it runs on `main` against production, which is the only place a device pass means anything.
+- **What it costs.** The account is the free student plan: one parallel slot, no minute balance the provider reports, and no billing path, so there is nothing to buy and no overage to fear. Sessions run one at a time and cost roughly ten minutes of allowance each: a `quick` run is two sessions, about twenty minutes; a `full` run is five, about fifty. By default this now runs far more often than a finish-line-only pass would, so the allowance will move.
+- **When the allowance runs low, say the number.** The lane that notices reports the remaining minutes plainly, so the choice between topping up and narrowing the matrix belongs to the owner. Nothing degrades silently into browser-resize checks. The guard (`scripts/browserstack-devices.mjs`) refuses the run rather than buying capacity.
+- **Reading a run, and proving it.** The job summary carries the BrowserStack build name and one line per session: status, device, session id and the dashboard link. The artifact carries the screenshot of the first break.
+- **Every UI report names the session id it was checked in.** A claim that a screen was proven on a device carries the BrowserStack session id (or the build name when the whole run is the proof), so the owner can open the session himself. A report that says "tested on mobile" without a session id is not proof and is treated as unverified. Where to find it: the run's job summary line for the device, or Automate dashboard > the build named `skipwait-devices-<github run id>` > the session.
+- A device failure is a finding to report, not something to re-run until it goes green.
+- **Android is not there yet.** BrowserStack's Playwright endpoint answers Android real devices with HTTP 404 Invalid Command: Android Chrome needs the provider's Node SDK (`browserstack-node-sdk`) rather than the CDP route the iOS WebKit path uses. Until that lands, "default" is true for iOS only, and a lane that needs Android proof says so instead of implying coverage it does not have.
+
+### 2. Mobile screens are held to app standards
+
+**The owner's words:** "We need to follow mobile app design principles pwa principles and everything", because "mobile is one thing which most of the things break". The standard itself is [`docs/MOBILE-PWA-STANDARD.md`](./docs/MOBILE-PWA-STANDARD.md), which is the single source for what a mobile screen must do; this file is the single source for how a device pass is run. Where a mobile rule and a frozen goal-focused rule disagree, the goal-focused rule wins and the lane reports the disagreement.
+
+## Store guidelines gate every build (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026 05:48 IST, `phonemsg-01MAG47AD5Y9CFFN85GT0AETKZ`; repeated in substance twice that morning): "Make sure whatever we are building , meets apps store play store apple and google guidelines". The rule is not a plan document: it is a checklist a lane reads while building, the same way it reads the device rule above and the mobile standard beside it.
+
+- **The checklist is [`docs/STORE-COMPLIANCE.md`](./docs/STORE-COMPLIANCE.md).** Every line carries a pass condition, and a line that cannot be checked before submission says so instead of padding. Check it when a surface is built that ships inside an app, and again before any submission; never for the first time at the store form.
+- **What actually refuses an app of this shape.** Selling digital goods without the store's billing (checkout stays on the web, opened from the app: no in-app purchase flow and no in-app price list leading to one); account deletion that only exists as a request (today it is a review request, tracked as [`docs/plans/PRIVACY-self-serve-account-deletion.md`](./docs/plans/PRIVACY-self-serve-account-deletion.md)); copy that promises a feature that does not exist; a data declaration that misses an SDK; permissions the app does not need; a demo account a reviewer cannot use; and Apple's 4.2, which refuses a repackaged website, so there is no iOS wrapper.
+- **Store facts that set dates, not preferences.** Play requires new apps to target Android 16 (API 36). A new personal Play developer account cannot publish to production without a closed test of 12+ testers opted in for 14 consecutive days. Apple uploads need Xcode 26 / iOS 26 SDK and a 99 USD/year membership.
+- **Fees and identity stay his (D-434 (3)).** The 25 USD Play fee, the personal-versus-organisation account choice (personal shows his legal name publicly; organisation needs the D-U-N-S number) and the Apple membership are owner decisions. No agent pays a store fee or picks the account type.
+- **A rule change is corrected where it is found.** If a store's own text disagrees with the checklist, the store's text wins and the file is fixed in the same change that found it.
+
+## Built to the top-tier published bars, with numbers (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026 06:29 IST, `phonemsg-01MAG6HYYWTQBBNN40N1XYC4NB`; restated as "we should meet all top tier benchmarks which considered to be best"): "Refer the guidelines, benchamarks, rules, principles of top loved rated websites and mobile apps apple and google and follow those". His purpose, stated with it: the ranking algorithms should recommend us, and the product should be worth selecting as a best designed app.
+
+- **The bars are [`docs/DESIGN-BENCHMARKS.md`](./docs/DESIGN-BENCHMARKS.md).** Google's published quality lines (Play stability 1.09% crash / 0.47% ANR, Play core value, Core Web Vitals at p75, Lighthouse's 90-100 band, TTFB 0.8 s, HSTS preload, Google's structured-data requirements), WCAG 2.2 AA, the Awwwards scoring weights and Mobile Excellence 75/100 badge, and the editor-picked criteria of the Apple Design Awards and Play Best of. The audit of where skipwait.me stands against them is [`docs/DESIGN-BENCHMARK-AUDIT.md`](./docs/DESIGN-BENCHMARK-AUDIT.md).
+- **Every user-facing surface is held to numbers, not adjectives.** "Fast", "stable", "accessible" and "ready" are not claims until a measurement, a tool, a date, a surface and the build sha sit next to them, and a lab number never stands in for field data.
+- **A number needs a source, or it is labelled ours.** Where a standards body publishes a bar, this repo quotes it with the link. Where none exists (Apple's crash-free line, uptime, per-route byte budgets, cache lifetime), the file says so and marks the number as our own. Inventing a threshold is a defect in the file, not a shortcut.
+- **Awards are a route, not a slogan.** Apple's Design Awards and Play's Best of have no entry form and are editorially chosen; Awwwards publishes its weights (design 40, usability 30, creativity 20, content 10) and its Mobile Excellence badge at 75/100, and its submission costs money, so entering is the owner's decision and never an agent's.
+- **A claim about a screen that has not been measured is reported as unverified**, exactly as the device rule requires for a device pass.
+
+Every surface is also measured against the median and the best performer in its class, not only against a pass threshold. A threshold says whether we are acceptable; the peer number says whether we are competitive. Record both, with the peer named and the date measured.
+
+## Measure every function, not just the product (owner, 23 Dec 2026)
+
+The measurement rule covers the whole company, not only the site. Work, code, marketing, sales, the pitch and pricing are each measured the way the top performers in that field measure them, against named comparables, and the goal is to be above them rather than merely acceptable. This is what reaching store rankings and being selected for design awards actually requires.
+
+What each domain is measured on, at minimum:
+
+- **Code:** CI green rate, test count and pass rate, time from merge to live, unhandled error rate, p95 response time, and how many changes ship without a measurement attached.
+- **Marketing:** reach and impressions per channel, click-through, signups per channel, and cost per signup, which is zero where the channel is free.
+- **Sales:** pipeline, reply rate, conversion, and revenue.
+- **Pitch:** whatever the audience asks for, in the form they ask for it, measured rather than asserted.
+- **Price:** position against named comparables, never a feeling about value.
+- **Store presence:** installs, rating, crash-free rate, retention, and the ranking inputs each store publishes.
+
+Every figure carries its source, its date and its sample, exactly as `docs/DESIGN-BENCHMARKS.md` requires for product numbers. A domain with no measurement is recorded as unmeasured, never described as fine.
+
+The comparable is named in every case. "Above the median" is a claim about a specific set of peers, and if the peer set is not named the claim does not count.
+
+Additional domains for the measurement rule (owner, 23 Dec 2026): distribution, channels and markets.
+
+- **Distribution:** where we actually appear, not where we have submitted. Counted per surface: launch and directory listings that are live, brand profiles that exist and post, pages indexed by each search engine, and the share of AI answers that name us. A submission that was never published is a zero, not an attempt.
+- **Channels:** per channel, and always with the free ones counted as zero cost rather than unmeasured. Reach, engagement, signups and referrer verifications, attributed to the channel that produced them. A channel with no attribution is recorded as unattributed rather than credited to whoever wants it.
+- **Markets:** per geography, never as "global". Indexed pages, signups, verified referrers, and jobs covered, split by market. "Global" is a claim about specific markets and has to name them.
+
+### Be as quantitative and measurable as possible, against named competitors (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGCXQT7RVCAZH8PJTE8XV0E`: "Be as quantitative, be as measurable as possible. Make this as a rule. And compare with top competitors in web and mobile app stores"; `phonemsg-01MAGD5ATY9G7NA6ZDA81BEHNG`: have the scores and benchmarks of us versus the top, then match and exceed them, then push that rule). This sharpens the measurement rule into a writing rule, a comparison rule, a target rule and a closing rule.
+
+1. **Every claim carries a number.** The metric, our value, the comparable's value, the source, the date and the sample, with a stated zero where the number is zero. A statement that cannot be expressed that way does not go into a report, a page or a deck. This extends the measurement rule from performance to everything: work, code, marketing, sales, distribution, price and store presence alike. "Faster", "cleaner", "more loved" and "better designed" are not claims until the six fields sit beside them.
+2. **The comparison set is named, not ad hoc.** On the web: the top three in the category by traffic and the top three by product quality. In the app stores: the category leaders by rating count, by rating average and by rank. The peer set is written down with the figure it came from, so a later reader can tell whether the set moved.
+3. **Store listings are read the way a user reads them.** Screenshots and their sequence, subtitle and keyword use, preview video, update frequency, download size, and the rating breakdown by star. A store comparison that quotes only the star average is not a comparison, it is a headline.
+
+4. **Every row has a target, and the target is the best measured value in that zone** - not a round number we chose. Where we are behind, the row names the gap and the work that closes it. Where we are ahead, the row names the instrument and the date, so the lead is checkable rather than claimed. A row with no target is an unfinished row.
+
+**A gap is closed only when the same instrument produces a new number and both the before and the after are recorded.** Work that cannot move a row does not get prioritised over work that can.
+
+**This is internal benchmarking and reporting.** It authorises no public comparison page: the separate standing decision that we publish no competitor comparison pages still holds, and nothing in this rule opens a public versus page, an ad claim about a competitor, or a sourced comparison on a marketing surface.
+
+The same rule applies to all three as to everything else: a named comparable, a date, a sample, and a stated zero where the number is zero.
+
+### The target is above the top performer, not at the median (owner, 23 Dec 2026)
+
+A published pass line is a floor we must clear to be acceptable. The median is where the field sits. Neither is the target. **The target is the best measured figure in the class, and we aim above it.** Where a published threshold and the top performer's real figure disagree, the higher wins.
+
+This applies to every domain above: performance, accessibility, code quality, marketing, sales, distribution, channels, markets, price, pitch and store presence.
+
+Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
+
+## The pull is being found, not asking (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGB6C5050MG3TRNPES8TH59`: "There should be a strong pull, like a LinkedIn profile, for us too"; `phonemsg-01MAGBGQTRDHM8HKVND7BPWA4C`: "Need a stronger pull"; `phonemsg-01MAGBWTVNWW2MFBTYR2H0CEJB`: "Push to repo"). His purpose, stated with it: the product must have a pull of its own, the way a LinkedIn profile pulls recruiters, instead of every flow depending on the seeker acting first.
+
+**THE PULL IS BEING FOUND, NOT ASKING.** Every flow that requires the seeker to act - search, ask, wait - is push. The product's pull is that a verified employee searches the people who asked to be referred into their company, and picks the ones worth their name. A seeker profile is an asset that attracts, not a form that is submitted. When a surface makes a seeker do work that the referrer side could have done by looking, that surface is push and it is the wrong shape.
+
+Four constraints are binding on every surface that builds this, and each one is enforced by code rather than by policy text:
+
+- **The referrer's record is private, permanently.** No public count, no leaderboard, no shareable page, nothing that can be screenshotted to a manager. **Why:** referring someone you do not personally know breaks policy or needs disclosure at most companies, so a public tally is evidence against the employee, and the employees who would share it are the ones we least want. **Enforced by:** `server/wallReferrerLinkRoutes.ts`, whose public read carries no counts, no referrer id, no email, no seeker and no outcome and lists only the referrer's own live posts; and the proof contract in `shared/referralProof.ts`, which publishes the company and the role and never the employee.
+- **A candidate is visible only to the company they opted into.** **Why:** a candidate who appears to a company they never chose has been exposed by us, not by their own decision. **Enforced by:** `canViewReferrerSearchCandidate` in `shared/referrerSearch.ts` - consent, the latest policy version, the viewer's verified work email for that company, every verified alias of the seeker checked against every directory domain, resolved exclusions and an explicit unblocked verdict - and an unknown proof hides the card. Not by a paragraph in the Privacy Policy.
+- **Ranking is by relevance only, never by anyone's tally.** **Why:** a reputation-ranked pool rewards volume, turns the queue into a game and makes the loudest referrer the gatekeeper of other people's applications. **Enforced by:** `server/referrerSearch.ts`, which ranks by relevance under D-006 and D-040 and reads no count, credit or history for ordering.
+- **A request button on a person's profile appears only when that person currently accepts asks.** **Why:** a button that opens the ordinary company flow while sitting on a named person's profile is the same false promise the landing hero exists to prevent. **Enforced by:** the profile read carrying whether that person currently accepts asks, derived only from their own live offer (an active ask invite or a live post), and a test that the button is absent when there is no offer. Until that surface lands the rule binds whoever builds it: no unconditional button, and no button whose target is a different person.
+
+**The seeker's public proof may carry the outcome, and only the seeker may publish it.** A proof may say referred, interviewed or offer, by the seeker's own opt-in, default off, separate from the consent to publish the referral at all; the stage is snapshotted at opt-in rather than read live from the request, the company is named and the employee never is, and revoking the referral consent clears the outcome with it. **Why:** the disclosure risk is the seeker's own and they are the one choosing it, so the guard is opt-in rather than prohibition, while "referred at Stripe" is weak on its own and "referred, interviewed" is the thing a person puts in a bio. **Enforced by:** the strict public schema in `shared/referralProof.ts` and the seeker-only consent column behind it, kept out of every referrer-facing schema so a referrer cannot learn that it is on. This narrows D-556, D-558 and D-569 rather than replacing them.
 
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
@@ -872,7 +968,7 @@ the 24 h Sentry watch follows as monitoring.
 
 ## Group Plan API (D-413; dark, GROUP_PLAN_ENABLED=false)
 
-`server/groupPlanRoutes.ts` is the one composition that mounts the Group Plan API and jobs with real storage, provider and identity adapters; both switches stay off (`GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false`). New-creation routes answer 404 before identity, body or store work while off: buyer orders/quotes (`POST /api/group-plans/orders`, `PUT|GET /api/group-plans/orders/:orderId`, `POST .../quote`, `POST .../confirm`, `GET .../allocations/:allocationId`), checkout (`POST /api/group-plans/orders/:orderId/checkout|recover`), claim (`GET|POST /api/group/claim/:token`), delegation (`/api/group-plans/delegations...`) and send (`/api/group-plans/delegations/:id/proposals`, `/api/group-plans/proposals...`). Recovery routes deliberately ignore the creation switch (D-042): admin review (`GET|POST /api/admin/group-plans/review...`) and buyer recovery (`GET|POST /api/group-plans/orders/:orderId/recovery`). The Chargebee webhook passes `settleGroupPayment` (`createGroupPlanWebhookSettler`) so a durably bound group event is owned and never falls into legacy buyer crediting; unbound events keep the existing consumer obligations. Bounded jobs `group-plan-reconcile`, `group-plan-activation` and `group-plan-email` run in the existing jobs framework. The production quote witness uses the approved D-413 policy and frozen catalog with `volumeDiscountBasis: "unconfirmed"` and `institutionApproved: false`, so quotes refuse `group_terms_unconfirmed` until the owner confirms the pooling basis and an admin institution-approval store exists. Proof: `server/groupPlanRoutes.test.ts`; packet `docs/plans/GROUP-plan-split.md` §6.9.
+`server/groupPlanRoutes.ts` is the one composition that mounts the Group Plan API and jobs with real storage, provider and identity adapters; both switches stay off (`GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false`). New-creation routes answer 404 before identity, body or store work while off: buyer orders/quotes (`POST /api/group-plans/orders`, `PUT|GET /api/group-plans/orders/:orderId`, `POST .../quote`, `POST .../confirm`, `GET .../allocations/:allocationId`), checkout (`POST /api/group-plans/orders/:orderId/checkout|recover`), claim (`GET|POST /api/group/claim/:token`), delegation (`/api/group-plans/delegations...`) and send (`/api/group-plans/delegations/:id/proposals`, `/api/group-plans/proposals...`). Recovery routes deliberately ignore the creation switch (D-042): admin review (`GET|POST /api/admin/group-plans/review...`) and buyer recovery (`GET|POST /api/group-plans/orders/:orderId/recovery`). The Chargebee webhook passes `settleGroupPayment` (`createGroupPlanWebhookSettler`) so a durably bound group event is owned and never falls into legacy buyer crediting; unbound events keep the existing consumer obligations. Bounded jobs `group-plan-reconcile`, `group-plan-activation` and `group-plan-email` run in the existing jobs framework. The production quote witness uses the approved D-413 policy and frozen catalog with `volumeDiscountBasis: "order"` and `institutionApproved: false`. The volume ladder counts the order's total extra referrals, not each candidate's own (the owner's decision, 21 Dec 2026, commit f340d289e), so a quote prices instead of refusing `group_terms_unconfirmed`; `institutionApproved: false` only means the institution 10% is not applied. `GROUP_PLAN_ENABLED` stays off until the positive claim path is proven: allocations are created `pending_payment`, only a provider payment moves a row to `paid`, and `groupPlanClaim` only claims a `paid` row, so a real purchase is the only current route to a claimable row and that path has never been exercised. Proof: `server/groupPlanRoutes.test.ts`; packet `docs/plans/GROUP-plan-split.md` §6.9.
 
 ## Program registrations (moved)
 
@@ -907,3 +1003,19 @@ needed one comparison of the due threshold against the create time.
 Before naming a defect, read the artefact's own output - the resolved target, the HTTP requests row,
 the merged sha - and, for anything that "did not run", check that it was due before explaining why it
 did not.
+
+## Mobile app and PWA standards (owner, Dec 23 2026)
+
+The owner: "We need to follow mobile app design principles pwa principles and everything", and on why:
+"Because mobile is one thing which most of the things break". Every mobile screen is held to
+[`docs/MOBILE-PWA-STANDARD.md`](./docs/MOBILE-PWA-STANDARD.md): thumb-sized tap targets, the primary
+action in the thumb zone, safe-area insets on notches and the home bar, nothing that depends on hover,
+the keyboard never covering the field being typed into, back gesture behaving like an app, an
+installable PWA that opens offline on a real shell, no layout shift on load, and no double-tap zoom on
+controls. The real-device pass is the proof of record for anything user-facing and is the default, not
+a final step; a lane that cannot run it says so and names the reason. Where a mobile rule and a frozen
+goal-focused rule disagree, the goal-focused rule wins and the disagreement is reported.
+
+## Checks read structure, never prose (owner, 23 Dec 2026)
+
+A check that inspects a config file must parse the structure it asserts on, never the raw text, because a comment will eventually contain the word it forbids. Three red mains in one night came from prose read as behaviour: the deploy gate matched "wrangler" inside a comment, the deploy-pages trigger pin matched workflow_run inside a comment, and the CI marker test matched a sentence. Read the block, the key, the parsed value, never the file.
