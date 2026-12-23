@@ -1,4 +1,4 @@
--- 0185: PULL-standing-ask (owner, 23 Dec 2026). A seeker's position is the companies they chose, not the
+-- 0186: PULL-standing-ask (owner, 23 Dec 2026). A seeker's position is the companies they chose, not the
 -- companies they forgot to exclude. referrerSearchExclusions can only express "all listed companies except
 -- these", so a company listed tomorrow would see an opted-in person without them ever choosing it, and the
 -- published promise - verified employees at these companies can find you, nobody else can - would be false.
