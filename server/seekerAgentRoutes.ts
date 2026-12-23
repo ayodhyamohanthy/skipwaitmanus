@@ -65,6 +65,7 @@ import {
   type AgentConversationView,
   type AgentConversationSendResultView,
   agentConfirmReferredResultSchema,
+  agentRequestsResponseSchema,
   type AgentConfirmReferredResultView,
   agentBlockCreateResultSchema,
   agentBlockListSchema,
@@ -1023,6 +1024,8 @@ const requestView = (row: Record<string, unknown>): AgentRequestView => ({
   attachmentCount: countOf(row.attachmentCount),
   createdAt: isoOf(row.createdAt) ?? "",
   updatedAt: isoOf(row.updatedAt) ?? "",
+  // D-1157: waiting, under_review or null; omitted on old payloads that never carried it.
+  ...(row.reviewState === "waiting" || row.reviewState === "under_review" || row.reviewState === null ? { reviewState: row.reviewState } : {}),
 });
 
 /** D-443 (2), D-634: field whitelist for one conversation message; never a sender or recipient id. */
@@ -1149,7 +1152,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const rows = await deps.listRequests(grant.userId);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.requests", outcome: "success" });
-      noStore(res).json({ requests: rows.map(requestView) });
+      noStore(res).json(agentRequestsResponseSchema.parse({ requests: rows.map(requestView) }));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.requests", outcome: "failure" });
       noStore(res).status(503).json({ error: "Your referral requests are unavailable right now. Try again in a moment." });
