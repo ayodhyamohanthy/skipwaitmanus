@@ -70,7 +70,9 @@ describe("workday admission", () => {
     let seen = "";
     const fetchImpl = (async (url: string) => {
       seen = String(url);
-      return new Response(JSON.stringify({ total: 112, jobPostings: [{ title: "Pricing Analyst II", externalPath: "/job/Bellevue/Pricing-Analyst-II_R-1", postedOn: "Posted Today", bulletFields: ["R-1", "Bellevue"] }] }), { status: 200, headers: { "content-type": "application/json" } });
+      // The board's total matches what this stub serves: a read short of a real total is now refused as partial, and
+      // this test is about the reader being reached at all, not about paging.
+      return new Response(JSON.stringify({ total: 1, jobPostings: [{ title: "Pricing Analyst II", externalPath: "/job/Bellevue/Pricing-Analyst-II_R-1", postedOn: "Posted Today", locationsText: "Bellevue, Washington", bulletFields: ["R-1"] }] }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as Parameters<typeof fetchJobBoard>[1]["fetchImpl"];
     const result = await fetchJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl });
     expect(seen).toBe("https://expedia.wd108.myworkdayjobs.com/wday/cxs/expedia/search/jobs");
@@ -372,4 +374,55 @@ describe("Workday spacing and budget, because the limit is a short window per cl
     expect(result.ok).toBe(true);
   });
 });
+});
+
+// Measured on the live boards on 23 Dec 2026, after the first sweep published 50 of Expedia's 115 postings with no
+// location on any of them: the location lives in `locationsText`, and `bulletFields` carries only the requisition id.
+describe("Workday location and completeness (measured 23 Dec 2026)", () => {
+  const target = workdayTargetOf(EXPEDIA)!;
+  const page = (total: number, rows: unknown[]) => new Response(JSON.stringify({ total, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
+  const read = (bodies: unknown[], opts: { fetchImpl?: unknown } = {}) => {
+    let call = 0;
+    const fetchImpl = (async () => page(bodies[0] && typeof bodies[0] === "object" && "total" in (bodies[0] as object) ? (bodies[0] as { total: number }).total : 0, ((bodies[Math.min(call++, bodies.length - 1)] as { jobPostings?: unknown[] }).jobPostings ?? []))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    return fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl: (opts.fetchImpl as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"]) ?? fetchImpl, sleep: async () => {} });
+  };
+
+  it("takes the location from locationsText, which is where these boards put it", () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const job = workdayJobOf(target, {
+      title: "Operations Specialist",
+      externalPath: "/job/India---Gurgaon/Operations-Specialist_R-111937",
+      postedOn: "Posted Today",
+      locationsText: "India - Gurgaon",
+      bulletFields: ["R-111937"],
+    });
+    expect(job).toMatchObject({ externalId: "R-111937", rawLocation: "India - Gurgaon", locations: ["India - Gurgaon"] });
+  });
+
+  it("keeps the second bullet field as the fallback for a board with no locationsText", () => {
+    const job = workdayJobOf(target, { title: "Product Designer", externalPath: "/job/Bengaluru/Product-Designer_R-2", bulletFields: ["R-2", "Bengaluru, India"] });
+    expect(job).toMatchObject({ rawLocation: "Bengaluru, India", locations: ["Bengaluru, India"] });
+  });
+
+  it("does not turn a multi-location count into a place", () => {
+    const job = workdayJobOf(target, { title: "Business Resilience Manager", externalPath: "/job/x/y_R-3", locationsText: "2 Locations", bulletFields: ["R-3"] });
+    expect(job).toMatchObject({ rawLocation: "2 Locations", locations: [] });
+  });
+
+  it("does not report a read complete when it came back short of the board's total", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const rows = Array.from({ length: 20 }, (_, n) => posting(n));
+    const short = Array.from({ length: 10 }, (_, n) => posting(100 + n));
+    const result = await read([{ total: 115, jobPostings: rows }, { total: 115, jobPostings: short }]);
+    expect(result).toEqual({ ok: false, reason: "budget_exhausted" });
+  });
+
+  it("reports complete when the read matches the board's total", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const rows = Array.from({ length: 20 }, (_, n) => posting(n));
+    const last = Array.from({ length: 10 }, (_, n) => posting(100 + n));
+    const result = await read([{ total: 30, jobPostings: rows }, { total: 30, jobPostings: last }]);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.jobs.length).toBe(30);
+  });
 });

@@ -103,6 +103,61 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 
 **The owner's words:** "We need to follow mobile app design principles pwa principles and everything", because "mobile is one thing which most of the things break". The standard itself is [`docs/MOBILE-PWA-STANDARD.md`](./docs/MOBILE-PWA-STANDARD.md), which is the single source for what a mobile screen must do; this file is the single source for how a device pass is run. Where a mobile rule and a frozen goal-focused rule disagree, the goal-focused rule wins and the lane reports the disagreement.
 
+## Store guidelines gate every build (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026 05:48 IST, `phonemsg-01MAG47AD5Y9CFFN85GT0AETKZ`; repeated in substance twice that morning): "Make sure whatever we are building , meets apps store play store apple and google guidelines". The rule is not a plan document: it is a checklist a lane reads while building, the same way it reads the device rule above and the mobile standard beside it.
+
+- **The checklist is [`docs/STORE-COMPLIANCE.md`](./docs/STORE-COMPLIANCE.md).** Every line carries a pass condition, and a line that cannot be checked before submission says so instead of padding. Check it when a surface is built that ships inside an app, and again before any submission; never for the first time at the store form.
+- **What actually refuses an app of this shape.** Selling digital goods without the store's billing (checkout stays on the web, opened from the app: no in-app purchase flow and no in-app price list leading to one); account deletion that only exists as a request (today it is a review request, tracked as [`docs/plans/PRIVACY-self-serve-account-deletion.md`](./docs/plans/PRIVACY-self-serve-account-deletion.md)); copy that promises a feature that does not exist; a data declaration that misses an SDK; permissions the app does not need; a demo account a reviewer cannot use; and Apple's 4.2, which refuses a repackaged website, so there is no iOS wrapper.
+- **Store facts that set dates, not preferences.** Play requires new apps to target Android 16 (API 36). A new personal Play developer account cannot publish to production without a closed test of 12+ testers opted in for 14 consecutive days. Apple uploads need Xcode 26 / iOS 26 SDK and a 99 USD/year membership.
+- **Fees and identity stay his (D-434 (3)).** The 25 USD Play fee, the personal-versus-organisation account choice (personal shows his legal name publicly; organisation needs the D-U-N-S number) and the Apple membership are owner decisions. No agent pays a store fee or picks the account type.
+- **A rule change is corrected where it is found.** If a store's own text disagrees with the checklist, the store's text wins and the file is fixed in the same change that found it.
+
+## Built to the top-tier published bars, with numbers (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026 06:29 IST, `phonemsg-01MAG6HYYWTQBBNN40N1XYC4NB`; restated as "we should meet all top tier benchmarks which considered to be best"): "Refer the guidelines, benchamarks, rules, principles of top loved rated websites and mobile apps apple and google and follow those". His purpose, stated with it: the ranking algorithms should recommend us, and the product should be worth selecting as a best designed app.
+
+- **The bars are [`docs/DESIGN-BENCHMARKS.md`](./docs/DESIGN-BENCHMARKS.md).** Google's published quality lines (Play stability 1.09% crash / 0.47% ANR, Play core value, Core Web Vitals at p75, Lighthouse's 90-100 band, TTFB 0.8 s, HSTS preload, Google's structured-data requirements), WCAG 2.2 AA, the Awwwards scoring weights and Mobile Excellence 75/100 badge, and the editor-picked criteria of the Apple Design Awards and Play Best of. The audit of where skipwait.me stands against them is [`docs/DESIGN-BENCHMARK-AUDIT.md`](./docs/DESIGN-BENCHMARK-AUDIT.md).
+- **Every user-facing surface is held to numbers, not adjectives.** "Fast", "stable", "accessible" and "ready" are not claims until a measurement, a tool, a date, a surface and the build sha sit next to them, and a lab number never stands in for field data.
+- **A number needs a source, or it is labelled ours.** Where a standards body publishes a bar, this repo quotes it with the link. Where none exists (Apple's crash-free line, uptime, per-route byte budgets, cache lifetime), the file says so and marks the number as our own. Inventing a threshold is a defect in the file, not a shortcut.
+- **Awards are a route, not a slogan.** Apple's Design Awards and Play's Best of have no entry form and are editorially chosen; Awwwards publishes its weights (design 40, usability 30, creativity 20, content 10) and its Mobile Excellence badge at 75/100, and its submission costs money, so entering is the owner's decision and never an agent's.
+- **A claim about a screen that has not been measured is reported as unverified**, exactly as the device rule requires for a device pass.
+
+Every surface is also measured against the median and the best performer in its class, not only against a pass threshold. A threshold says whether we are acceptable; the peer number says whether we are competitive. Record both, with the peer named and the date measured.
+
+## Measure every function, not just the product (owner, 23 Dec 2026)
+
+The measurement rule covers the whole company, not only the site. Work, code, marketing, sales, the pitch and pricing are each measured the way the top performers in that field measure them, against named comparables, and the goal is to be above them rather than merely acceptable. This is what reaching store rankings and being selected for design awards actually requires.
+
+What each domain is measured on, at minimum:
+
+- **Code:** CI green rate, test count and pass rate, time from merge to live, unhandled error rate, p95 response time, and how many changes ship without a measurement attached.
+- **Marketing:** reach and impressions per channel, click-through, signups per channel, and cost per signup, which is zero where the channel is free.
+- **Sales:** pipeline, reply rate, conversion, and revenue.
+- **Pitch:** whatever the audience asks for, in the form they ask for it, measured rather than asserted.
+- **Price:** position against named comparables, never a feeling about value.
+- **Store presence:** installs, rating, crash-free rate, retention, and the ranking inputs each store publishes.
+
+Every figure carries its source, its date and its sample, exactly as `docs/DESIGN-BENCHMARKS.md` requires for product numbers. A domain with no measurement is recorded as unmeasured, never described as fine.
+
+The comparable is named in every case. "Above the median" is a claim about a specific set of peers, and if the peer set is not named the claim does not count.
+
+Additional domains for the measurement rule (owner, 23 Dec 2026): distribution, channels and markets.
+
+- **Distribution:** where we actually appear, not where we have submitted. Counted per surface: launch and directory listings that are live, brand profiles that exist and post, pages indexed by each search engine, and the share of AI answers that name us. A submission that was never published is a zero, not an attempt.
+- **Channels:** per channel, and always with the free ones counted as zero cost rather than unmeasured. Reach, engagement, signups and referrer verifications, attributed to the channel that produced them. A channel with no attribution is recorded as unattributed rather than credited to whoever wants it.
+- **Markets:** per geography, never as "global". Indexed pages, signups, verified referrers, and jobs covered, split by market. "Global" is a claim about specific markets and has to name them.
+
+The same rule applies to all three as to everything else: a named comparable, a date, a sample, and a stated zero where the number is zero.
+
+### The target is above the top performer, not at the median (owner, 23 Dec 2026)
+
+A published pass line is a floor we must clear to be acceptable. The median is where the field sits. Neither is the target. **The target is the best measured figure in the class, and we aim above it.** Where a published threshold and the top performer's real figure disagree, the higher wins.
+
+This applies to every domain above: performance, accessibility, code quality, marketing, sales, distribution, channels, markets, price, pitch and store presence.
+
+Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
