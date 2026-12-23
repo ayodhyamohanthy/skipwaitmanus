@@ -100,3 +100,7 @@ money, login, identity, privacy, legal-text or ranking-order change.
   (`releaseLights`), `scripts/nextTaskReleaseRead.mjs`, `scripts/autoLand.mjs`,
   `scripts/nextTaskCore.mjs` (`releaseLandingHold`).
 - D-1119, D-1113, D-1106, D-212, D-520 (5), D-437, D-082.
+
+## Status
+
+- REL-api-sample-truth: takeover — GPT-6.3 Astra · d71f — 2026-12-23 — Inherited `5bcad7a7f`, rescue `4ae82cb8c`. Both Pages jobs sample against `api-runtime`; light 5 grants 60 minutes only to proven ancestors. Baseline failures: 31/108 on `6a0fe88e1`, 14/108 on `5bcad7a7f`. Exact-head CI and next-rollout live acceptance pending.

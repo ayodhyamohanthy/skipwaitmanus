@@ -53,8 +53,12 @@ describe("GoalLandingV9", () => {
     expect(slot?.querySelectorAll(".sw-company-wordmark.sw-active")).toHaveLength(1);
   });
 
-  it("keeps the owner-approved h1 wording unchanged", () => {
-    expect(GLOBAL_LANDING.h1Lines).toEqual(["Search the job.", "Then ask someone who works at"]);
+  // 23 Dec 2026: the owner moved the approved wording to the conversion claim, so this pins the
+  // current approved copy (and the attribution that must travel with it) rather than the old hero.
+  it("keeps the owner-approved h1 wording and its attribution", () => {
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Referred applications reach an interview 40% of the time.", "Cold ones, 3%."]);
+    expect(GLOBAL_LANDING.h1Sr).toContain("Ashby, 38 million applications across 93,000 jobs");
+    expect(GLOBAL_LANDING.h1Sr).toContain("not a promise for any one person");
   });
 
   it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {

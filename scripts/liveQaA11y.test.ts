@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, SEARCH, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
 const root = path.resolve(__dirname, "..");
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
@@ -717,5 +717,14 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const demoProblem = referrer.routes.find((entry: { route: string }) => entry.route === "/demo-request");
     expect(demoProblem?.fails.some((text: string) => /could not be withdrawn/.test(text))).toBe(true);
     expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+  });
+});
+
+describe("seeker journey search selector (BUG-4915)", () => {
+  it("matches the /explore combobox accessible name", () => {
+    const explore = readFileSync(path.join(root, "client/src/pages/Explore.tsx"), "utf8");
+    const label = /role="combobox"[\s\S]{0,200}?aria-label="([^"]+)"/.exec(explore)?.[1];
+    expect(label).toBeTruthy();
+    expect(SEARCH).toContain(`aria-label="${label}"`);
   });
 });

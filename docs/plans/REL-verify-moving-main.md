@@ -65,4 +65,5 @@ run when the live web and API already equal their expected deploy heads, and the
 
 ## Status
 
+- REL-verify-moving-main stays open — GPT-6.3 Astra · 9238 — 2026-12-23 — [#4285](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4285) (`774abd91d`), focused 99/99; [51135772086](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51135772086) set `release/verified` success on `8856a116` and closed [#4771](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4771) while [Deploy API 51132793219](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51132793219) was queued. [51303669570](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51303669570) saw web `42effa06` → `bf893851`, skipped the incident and both verdicts, but [commit statuses](https://api.github.com/repos/ayodhyamohanthy/skipwaitmanus/commits/bf8938515d6e3e9fba3e2aa9cbfe19fc37d8668a/statuses) show this run wrote `pending` on `bf893851` at 09:59:16 UTC before smoke; an inconclusive run must write no status (D-951).
 - REL-verify-moving-main: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2d69 — 2026-12-21 — branch agent/queue/rel-verify-moving-main

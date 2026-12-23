@@ -9,7 +9,7 @@ import GoalLandingV9 from "../../GoalLandingV9";
 import GoalMobileLanding from "./GoalMobileLanding";
 import { HOME_FAQ } from "./LandingFaq";
 import { LandingGlobe, applyGlobePresence, linkGlobeCards } from "./LandingGlobe";
-import { LandingMotionToggle } from "./GlobalLandingHero";
+import { LandingHero, LandingMotionToggle } from "./GlobalLandingHero";
 import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { GLOBAL_LANDING, LANDING_GLOBE_COMPANIES } from "@shared/landingContent";
@@ -18,6 +18,8 @@ afterEach(() => {
   cleanup();
   delete document.documentElement.dataset.landingMotion;
   delete document.documentElement.dataset.landingAway;
+  delete document.documentElement.dataset.landingIntro;
+  delete (document as unknown as { getAnimations?: unknown }).getAnimations;
 });
 
 describe("global landing hero", () => {
@@ -320,4 +322,45 @@ describe("global landing header section links (BUG-2381)", () => {
       expect(doc.getElementById(id)).not.toBeNull();
     }
   });
+});
+
+describe("the hero says when its intro has finished", () => {
+  // LANDING-intro-state (owner, 23 Dec 2026): `data-landing-motion` is the ambient motion state and stays
+  // "running" for as long as the globe's infinite drift loops run - QA measured it still running at 27.7s with
+  // the page fully usable. Anything that needs "the intro is over" reads `data-landing-intro`, which clears when
+  // the finite intro animations finish.
+  it("is running while a finite intro animation plays, and clears when it finishes", async () => {
+    let finish: () => void = () => {};
+    const finished = new Promise<void>(resolve => { finish = resolve; });
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [{
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+      finished,
+    }];
+    render(<Router><LandingHero /></Router>);
+    const root = document.documentElement;
+    expect(root.dataset.landingIntro).toBe("running");
+    await act(async () => { finish(); await finished; await Promise.resolve(); });
+    expect(root.dataset.landingIntro).toBeUndefined();
+  });
+
+  it("ignores the infinite ambient loops, so it does not wait on them", () => {
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [{
+      effect: { getComputedTiming: () => ({ iterations: Infinity }) },
+      finished: new Promise<void>(() => {}),
+    }];
+    render(<Router><LandingHero /></Router>);
+    expect(document.documentElement.dataset.landingIntro).toBeUndefined();
+  });
+
+  it("clears on its cap even when an animation never reports finished", async () => {
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [{
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+      finished: new Promise<void>(() => {}),
+    }];
+    render(<Router><LandingHero /></Router>);
+    const root = document.documentElement;
+    expect(root.dataset.landingIntro).toBe("running");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 4_100)); });
+    expect(root.dataset.landingIntro).toBeUndefined();
+  }, 10_000);
 });

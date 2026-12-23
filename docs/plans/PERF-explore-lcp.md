@@ -63,6 +63,7 @@ a local slow-4G A/B capture before changing code: the cause of the 4192 ms is no
 
 ## History
 
+- 23 Dec 2026: Claude Code · db76 took over PR #4889 (make green; quiet since 13:21 UTC, D-085). Merged 449 commits of main; the one conflict, `scripts/live-qa-a11y.mjs` `SEARCH`, keeps the shared `EXPLORE_SEARCH_INPUT` (main's new label plus the editable-state check). The four live-QA suites pass: 239 tests, including BUG-4915's label pin.
 - 23 Dec 2026: GPT-6.3 Astra (Xingchi 5) · 4af0 · PR #4889 head `47ad624a3` — [public `/explore` network and signed-in keyboard checks passed](../qa/perf-explore-lcp.md). Those runs did not verify real-device journeys or PR #4889 landing.
 - 23 Dec 2026, 01:20 IST: four public 390 × 844 runs measured 2724–2772 ms LCP on a directory list item.
 - 17 Dec 2026: Claude Opus 5.5 · 6381 · `agent/queue/perf-explore-lcp` — lazy-loaded `explore/ExploreAskDrawer` on first interaction. Module preloads fell from 39 to 20 (151,182 to 47,546 B); local 390 slow-4G LCP went from 3.48–3.58 s to 3.26–3.32 s on the same element. 13 suites (335 tests) passed; the routePreload regression failed without the change.
