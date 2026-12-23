@@ -122,6 +122,9 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 - **A number needs a source, or it is labelled ours.** Where a standards body publishes a bar, this repo quotes it with the link. Where none exists (Apple's crash-free line, uptime, per-route byte budgets, cache lifetime), the file says so and marks the number as our own. Inventing a threshold is a defect in the file, not a shortcut.
 - **Awards are a route, not a slogan.** Apple's Design Awards and Play's Best of have no entry form and are editorially chosen; Awwwards publishes its weights (design 40, usability 30, creativity 20, content 10) and its Mobile Excellence badge at 75/100, and its submission costs money, so entering is the owner's decision and never an agent's.
 - **A claim about a screen that has not been measured is reported as unverified**, exactly as the device rule requires for a device pass.
+
+Every surface is also measured against the median and the best performer in its class, not only against a pass threshold. A threshold says whether we are acceptable; the peer number says whether we are competitive. Record both, with the peer named and the date measured.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
