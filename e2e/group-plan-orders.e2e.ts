@@ -125,6 +125,21 @@ test("owned drafts replay once, reject changed bodies and protect optimistic edi
   expect(counts).toEqual([{ groupsCount: 1, ordersCount: 1 }]);
 }));
 
+test("cancelling an owned draft persists only once without allocating seats or starting payment", async () => withDatabase(async ({ orders, store, sql }) => {
+  const draft = await orders.createDraft(buyer, randomUUID(), request());
+  let now = "2026-12-06T10:01:00.123Z";
+  const service = createGroupPlanOrders(store, { enabled: () => true, now: () => now });
+  const cancelled = await service.cancelDraft(buyer, draft.groupId, draft.id);
+  expect(cancelled).toEqual({ ...draft, state: "cancelled", updatedAt: now });
+  expect(await orders.readOrder(buyer, draft.groupId, draft.id)).toEqual(cancelled);
+  now = "2026-12-06T10:02:00.000Z";
+  expect(await service.cancelDraft(buyer, draft.groupId, draft.id)).toEqual(cancelled);
+  expect(await orders.readOrder(buyer, draft.groupId, draft.id)).toEqual(cancelled);
+  const [counts] = await sql.query<RowDataPacket[]>(`SELECT (SELECT COUNT(*) FROM groupPlanAllocations) AS allocations,
+    (SELECT COUNT(*) FROM groupPlanPaymentComponents) AS payments`);
+  expect(counts).toEqual([{ allocations: 0, payments: 0 }]);
+}));
+
 test("buyer, candidate, site and environment isolation hold for every nested identifier", async () => withDatabase(async ({ orders }) => {
   const first = await confirm(orders, await orders.createDraft(buyer, randomUUID(), request()));
   const second = await orders.createDraft(otherBuyer, randomUUID(), request(["other@example.test"]));
@@ -134,8 +149,13 @@ test("buyer, candidate, site and environment isolation hold for every nested ide
     await expect(orders.readOrder(scope, first.groupId, first.id)).rejects.toMatchObject({ code: "not_found", status: 404 });
     await expect(orders.readAllocation(scope, first.groupId, first.id, allocation.id)).rejects.toMatchObject({ code: "not_found", status: 404 });
     await expect(orders.updateDraft(scope, first.groupId, first.id, first.draftFingerprint, request())).rejects.toMatchObject({ code: "not_found", status: 404 });
+    await expect(orders.cancelDraft(scope, first.groupId, first.id)).rejects.toMatchObject({ code: "not_found", status: 404 });
     await expect(confirm(orders, first, quoteFor(first), scope)).rejects.toMatchObject({ code: "not_found", status: 404 });
   }
+  await expect(orders.cancelDraft(buyer, second.groupId, second.id)).rejects.toMatchObject({ code: "not_found", status: 404 });
+  await expect(orders.cancelDraft(buyer, first.groupId, second.id)).rejects.toMatchObject({ code: "not_found", status: 404 });
+  await expect(orders.cancelDraft(otherBuyer, second.groupId, first.id)).rejects.toMatchObject({ code: "not_found", status: 404 });
+  expect(await orders.readOrder(otherBuyer, second.groupId, second.id)).toEqual(second);
   await expect(orders.readOrder(buyer, first.groupId, second.id)).rejects.toMatchObject({ code: "not_found" });
   await expect(orders.readAllocation(buyer, first.groupId, second.id, allocation.id)).rejects.toMatchObject({ code: "not_found" });
   expect((await orders.readOrder({ ...buyer, userId: 5 }, first.groupId, first.id)).id).toBe(first.id);
@@ -155,9 +175,12 @@ test("confirmation is atomic and immutable; replay, expiry, tampering and paymen
   expect(await confirm(expired, draft, quote)).toEqual(first);
   await expect(confirm(fixture.orders, draft)).rejects.toMatchObject({ code: "idempotency_conflict" });
   await expect(fixture.orders.updateDraft(buyer, draft.groupId, draft.id, draft.draftFingerprint, request())).rejects.toMatchObject({ code: "invalid_transition" });
+  await expect(fixture.orders.cancelDraft(buyer, first.groupId, first.id)).rejects.toMatchObject({ code: "invalid_transition", status: 409 });
+  expect(await fixture.orders.readOrder(buyer, first.groupId, first.id)).toEqual(first);
   await markPaid(fixture.sql, first);
   const paid = await fixture.orders.readOrder(buyer, first.groupId, first.id);
   expect(paid.paidSeatCount).toBe(2);
+  await expect(fixture.orders.cancelDraft(buyer, paid.groupId, paid.id)).rejects.toMatchObject({ code: "invalid_transition", status: 409 });
   expect((await confirm(expired, draft, quote)).allocations).toEqual(paid.allocations);
   const recovery = createGroupPlanOrders(fixture.store, { enabled: () => false });
   expect(await recovery.readOrder(buyer, paid.groupId, paid.id)).toEqual(paid);
