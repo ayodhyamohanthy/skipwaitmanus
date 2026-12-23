@@ -19718,7 +19718,7 @@
       "lane": "group-provider",
       "branch": "agent/queue/group-provider-independent-seat-proof",
       "status": "todo",
-      "syncedTo": "D-1148",
+      "syncedTo": "D-1166",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -19729,7 +19729,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)). Dec 17 (ZCode · fc25): added read-only credit-note/refund evidence reader `retrieveGroupCreditNote` (`GET /credit_notes/{id}`; documented fields only, id binding, partial/refund_due kept explicit, no PII, no grant/revoke) with 22 red-first tests; focused provider/events 290 tests pass. Plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent/mandate, refund/replay/crash recovery, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-refund-complete (D-373 (6)). | D-1148: fresh build carrier agent/queue/group-provider-grants-recovery for the grants/recovery fixes and independent-seat TEST proof; same id, lane, tier, priority and todo. | D-1148 guarded configured checkouts and repaired local month ends and cancellations. §§4.4/6.2 still require TEST proof for all three order shapes: independent per-seat hosted funding and reservation, paid first invoice and full month at claim, buyer recurring consent, refund/replay/crash recovery. Standalone mock transport is not proof. No activation.",
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)). Dec 17 (ZCode · fc25): added read-only credit-note/refund evidence reader `retrieveGroupCreditNote` (`GET /credit_notes/{id}`; documented fields only, id binding, partial/refund_due kept explicit, no PII, no grant/revoke) with 22 red-first tests; focused provider/events 290 tests pass. Plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent/mandate, refund/replay/crash recovery, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-refund-complete (D-373 (6)). | D-1148: fresh build carrier agent/queue/group-provider-grants-recovery for the grants/recovery fixes and independent-seat TEST proof; same id, lane, tier, priority and todo. | D-1148 guarded configured checkouts and repaired local month ends and cancellations. §§4.4/6.2 still require TEST proof for all three order shapes: independent per-seat hosted funding and reservation, paid first invoice and full month at claim, buyer recurring consent, refund/replay/crash recovery. Standalone mock transport is not proof. No activation. | D-1166: block 7f4c18685 cleared; keep todo on agent/queue/group-provider-independent-seat-proof for the §6.2 independent-seat TEST proof claimed by GPT-6.3 Astra · 8300. No row closure, provider acceptance or activation.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -25341,7 +25341,7 @@
       "tier": 2,
       "lane": "perf-explore-company-lcp",
       "branch": "agent/queue/perf-explore-company-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-925",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -26974,7 +26974,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-description-words.md",
       "syncedTo": "D-597",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28890,7 +28890,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-api-paging.md",
       "syncedTo": "D-748",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31615,7 +31615,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-scheduled-capture-starvation.md",
       "syncedTo": "D-848",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -32700,6 +32700,8 @@
         "docs/plans/REFER-inbox-home-stepup.md",
         "docs/plans/assignments.json"
       ],
+      "needsAccess": "demo-personal-login",
+      "needsAccessReason": "The last acceptance leg is a live signed-in personal-login session of a verified referrer at 1280 and 390 that confirms the step-up code and sees both surfaces open with the referring side visible. It needs an account and credentials no agent holds: the reviewer accounts are repository secrets and sign in with a work email (session verified, not code_required), no personal-login demo account exists, and no live QA mode covers the step-up. The owner holds the accounts and secrets.",
       "note": "D-901 CEO review (D-515 stand-in, referrer journey focus; D-057, D-245, D-494, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main c507cf05b). useReferrerAccess.ts:19-21,47 returns code_required for a verified referrer whose personal-login session lacks a work-email proof (D-057/D-245; privateReferralRoutes.ts:1354 codeRequired; referrerSessionGate.ts:102-103 gates GET /api/company-referrals/inbox and GET /api/referrer/home-bundle with 403 work_email_code_required). Eight surfaces render GoalWorkEmailStepUp for that state (MyCompanyInbox.tsx:316, GoalReferrer.tsx:431, GoalReferrerImpact.tsx:104, GoalPostOpportunity.tsx:95, GoalAlerts.tsx:142, GoalEmailReviewAction.tsx:121,304-313, RequestShare.tsx:61, AskInviteLink.tsx:124); /inbox does not: GoalInbox.tsx:115-116 sets isReferrer = access.status === verified, disables the referring query (:120), hides the Referring chip (:213), ignores the state in failed (:161), imports no step-up, and with no seeker asks planNextStep (:69-73) shows No conversations yet / Find a referrer -> /explore. /referrer-home imports neither useReferrerAccess nor GoalWorkEmailStepUp (GoalReferrerHome.tsx:1-29): fetchReferrerHome (referrerData.ts:265-267) tries the gated home-bundle, catches its 403 (:235-263, access mapping :239-245 drops codeRequired), then fetchReferrerHomeSeparately (:269-290) reads the verdict (codeRequired true, :160) and rejects on the gated inbox reads (:274-275), so the home.isError branch (:247-253) shows We could not load your referral home with a Try again that can never succeed. docs/plans/D-057-session-gate.md:116,245 explicitly left the /inbox step-up as an unregistered follow-up. No open row or PR covers it (REFER-phone-referrer-home-link D-894 PR #4029 is the phone nav link; REFER-home-share-profile-link D-877 PR #3988 is the empty-state share link; REFER-impact-verify-link D-882 done is the impact page which renders the step-up). inboxGoal.test.tsx, referrerHomeGoal.test.tsx and fetchReferrerHome.test.ts have no code_required case."
     },
     {
@@ -33656,7 +33658,7 @@
       "tier": 2,
       "lane": "refer-coverage-invite-domain-family",
       "branch": "agent/queue/refer-coverage-invite-domain-family",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-956",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36585,7 +36587,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-page-seed-first-load.md",
       "tier": 2,
-      "syncedTo": "D-1150",
+      "syncedTo": "D-1158",
       "lane": "jobs-page-seed-first-load",
       "branch": "agent/queue/jobs-page-seed-first-load",
       "status": "todo",
@@ -36610,7 +36612,7 @@
       "syncedTo": "D-1154",
       "lane": "admin-activation-conversion-cohort",
       "branch": "agent/queue/admin-activation-conversion-cohort",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/activationFunnel.ts",
