@@ -37,20 +37,24 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
   );
 }
 
-/**
- * D-441: with a location picked, jobs there come first under their own heading; with none there, one plain line
- * says so and the jobs elsewhere follow, so an answer is never silently empty or silently somewhere else.
- */
+/** D-463: the search supplies the verdict. The visible list can contradict it, never infer it. */
+export function cityEmptyNotice(message: string | undefined, jobs: SearchJobHit[], locationTotal = 0) {
+  if (!message || locationTotal > 0 || jobs.some(job => job.locationMatch)) return null;
+  return <p data-testid="universal-search-no-location-jobs" role="status" className="mt-4 break-words text-g-meta text-g-ink-2">{message}{jobs.length > 0 ? " Showing other cities." : ""}</p>;
+}
+
+/** D-441: keep local jobs first. A positive total can explain a later page without local rows. */
 export function LocatedJobs({ jobs, label, location, locationTotal, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; locationTotal?: number; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void }) {
   if (!location) return <JobList jobs={jobs} label={label} heading markers={markers} onOpenJobLink={onOpenJobLink} />;
   const here = jobs.filter(job => job.locationMatch === true);
   const elsewhere = jobs.filter(job => !here.includes(job));
-  const noHere = locatedJobsNoMatchSentence(location, locationTotal, elsewhere.length > 0);
+  const noHere = locationTotal !== undefined && locationTotal > 0
+    ? locatedJobsNoMatchSentence(location, locationTotal, elsewhere.length > 0) : null;
   return (
     <>
       {here.length > 0
         ? <JobList jobs={here} label={`${label} in ${location}`} heading markers={markers} onOpenJobLink={onOpenJobLink} />
-        : <p data-testid="universal-search-no-location-jobs" className="mt-4 text-g-meta text-g-ink-2">{noHere}</p>}
+        : noHere && <p data-testid="universal-search-no-location-jobs" role="status" className="mt-4 text-g-meta text-g-ink-2">{noHere}</p>}
       {elsewhere.length > 0 ? <JobList jobs={elsewhere} label={`${label} in other locations`} heading markers={markers} onOpenJobLink={onOpenJobLink} /> : null}
     </>
   );
