@@ -36846,6 +36846,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 CEO review, D-1168: issue #4994 reports /explore LCP 17,635-18,496 ms on BrowserStack ios-large (iPhone 16 Pro Max, Safari) in three runs; 199-201 requests (162 /assets, 21 API), slowest /api/company-referrals/access 3,244-4,795 ms; /plans on the same phone made 64-73 requests with none over 1 s. Measure the access read and the asset graph before changing code; no queue row or open PR covers #4994."
+    },
+    {
+      "id": "TECH-e2e-main-flakes",
+      "title": "P0: four browser journeys turn main CI red with no code change (13 red runs on 23 Dec), holding every landing: name each race and fix the test-timing ones",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TECH-e2e-main-flakes.md",
+      "tier": 2,
+      "syncedTo": "D-1169",
+      "lane": "tech-e2e-main-flakes",
+      "branch": "agent/queue/tech-e2e-main-flakes",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "e2e/fixtures.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "docs/plans/TECH-e2e-main-flakes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1169 supervision review: on 23 Dec 2026 main CI went red at least 13 times on four e2e races: (A) e2e/fixtures.ts:142 sendAsk never sees the request POST after the phone Send tap; (B) mobile-install-release:111 install sheet not found after accept; (C) mobile-app-shell-release:224/231 back never reaches /explore; (D) mobile-v2-release:108-112 guard throws on the local-only POST /api/auth/passkey/referrer/login/options. Proven flakes on f2f236867, 348d27cab, 5dc9ab076 (vs green f7a964452) and c29b56766 (vs green d5bc4e5d0). A product cause is reported as a bug, never waited out; retries stay 0."
     }
   ]
 }
