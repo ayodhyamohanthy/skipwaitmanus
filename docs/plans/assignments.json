@@ -10302,7 +10302,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PICKER-bug-post-fix-evidence.md",
       "syncedTo": "D-993",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
