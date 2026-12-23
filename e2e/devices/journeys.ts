@@ -122,7 +122,10 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
-  await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+  // FORCED, THROWAWAY BRANCH ONLY (agent/queue/qa-device-forced): on the Android Galaxy S23 Ultra the sign-in button is
+  // covered by <main id="main-content">, so a real tap never lands. Forcing it once is the only way to see whether the
+  // interception is the only thing wrong on that device. Never merge this; a forced click is not a pass.
+  await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ force: true });
   const home = role === "seeker" ? "/plans" : "/referrer-home";
   await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
