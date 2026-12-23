@@ -2683,7 +2683,8 @@
         "e2e/devices/playwright.devices.config.ts",
         "e2e/devices/production-journeys.devices.ts",
         "scripts/browserstack-devices.mjs",
-        "AGENTS.md"
+        "AGENTS.md",
+        "docs/MOBILE-PWA-STANDARD.md"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"
@@ -36477,7 +36478,7 @@
       "packet": "docs/plans/SHARE-unfurl-company.md",
       "tier": 2,
       "lane": "share-unfurl-company",
-      "branch": "agent/queue/SHARE-unfurl-company",
+      "branch": "agent/queue/share-unfurl-company",
       "status": "todo",
       "syncedTo": "D-1125",
       "dependsOn": [],
