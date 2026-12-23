@@ -46,13 +46,15 @@ export async function suspensionSignInNotice(userId: number): Promise<Suspension
   if (decision.kind === "ban") {
     return {
       kind: "ban",
-      message: `Your account is banned permanently. Rule: you agreed a call${callLine} and did not turn up, and the report held. This email and mobile number cannot be used to sign up again. You can appeal until ${appealBy} at skipwait.me/appeal.`,
+      // Short sentences on purpose (MOBILE-PWA-STANDARD: this is read on a phone, one-handed, by
+      // someone who is upset). Rule, call, consequence, appeal - nothing else.
+      message: `Your account is banned permanently. Rule: did not turn up to an agreed call${callLine}. This email and mobile number cannot sign up again. You can appeal until ${appealBy} at skipwait.me/appeal.`,
     };
   }
   const decideBy = new Date(Math.min(decision.issuedAt.getTime() + 2 * DAY_MS, decision.appealDeadlineAt.getTime()));
   return {
     kind: "suspension",
-    message: `Your account is suspended while we check a missed call${callLine}. Rule: ${NO_SHOW_REASON.toLowerCase()}. We decide by ${format(decideBy)}. If the report holds, the account is banned permanently and this email and mobile cannot sign up again; if it does not, the account is restored and the report counts against the person who filed it. You can appeal until ${appealBy} at skipwait.me/appeal.`,
+    message: `Your account is suspended while we check a missed call${callLine}. Rule: ${NO_SHOW_REASON.toLowerCase()}. We decide by ${format(decideBy)}. If the report holds, the account is banned permanently. If it does not, the account is restored. You can appeal until ${appealBy} at skipwait.me/appeal.`,
   };
 }
 
