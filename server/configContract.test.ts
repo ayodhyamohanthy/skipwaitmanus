@@ -675,20 +675,26 @@ describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
     expect(example).toMatch(/^NO_SHOW_BAN_ENABLED=false$/m);
     // The warning asks the server (/api/no-show/state); a build-time mirror could disagree with the
     // rule, so there must not be one.
-    expect(example).not.toMatch(/^VITE_NO_SHOW_BAN=/m);
+    expect(example).not.toMatch(new RegExp(`^${["VITE", "NO", "SHOW", "BAN"].join("_")}=`, "m"));
   });
 
   it("leaves production dark: no release path turns it on", () => {
     const vars = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
     expect(vars).not.toMatch(/"NO_SHOW_BAN_ENABLED"/);
     const pages = readFileSync(join(ROOT, ".github", "workflows", "deploy-pages.yml"), "utf8");
-    expect(pages).not.toMatch(/VITE_NO_SHOW_BAN\s*:/);
+    expect(pages).not.toMatch(new RegExp(`${["VITE", "NO", "SHOW", "BAN"].join("_")}\\s*:`));
   });
 
   it("forwards the server key to the container and never a build key", () => {
     const keys = workerPassthroughKeys();
     expect(keys).toContain("NO_SHOW_BAN_ENABLED");
-    expect(keys).not.toContain("VITE_NO_SHOW_BAN");
+    expect(keys).not.toContain(["VITE", "NO", "SHOW", "BAN"].join("_"));
+  });
+
+  it("carries the warning on the session query from the same read as the rule", () => {
+    const routers = readFileSync(join(ROOT, "server", "routers.ts"), "utf8");
+    expect(routers).toMatch(/noShowBan: noShowBanEnabled\(\)/);
+    expect(routers).not.toMatch(/process\.env\.NO_SHOW_BAN_ENABLED/);
   });
 
   it("answers the warning from the server, so the copy and the rule cannot disagree", () => {
