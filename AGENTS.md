@@ -125,6 +125,23 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 
 Every surface is also measured against the median and the best performer in its class, not only against a pass threshold. A threshold says whether we are acceptable; the peer number says whether we are competitive. Record both, with the peer named and the date measured.
 
+## Measure every function, not just the product (owner, 23 Dec 2026)
+
+The measurement rule covers the whole company, not only the site. Work, code, marketing, sales, the pitch and pricing are each measured the way the top performers in that field measure them, against named comparables, and the goal is to be above them rather than merely acceptable. This is what reaching store rankings and being selected for design awards actually requires.
+
+What each domain is measured on, at minimum:
+
+- **Code:** CI green rate, test count and pass rate, time from merge to live, unhandled error rate, p95 response time, and how many changes ship without a measurement attached.
+- **Marketing:** reach and impressions per channel, click-through, signups per channel, and cost per signup, which is zero where the channel is free.
+- **Sales:** pipeline, reply rate, conversion, and revenue.
+- **Pitch:** whatever the audience asks for, in the form they ask for it, measured rather than asserted.
+- **Price:** position against named comparables, never a feeling about value.
+- **Store presence:** installs, rating, crash-free rate, retention, and the ranking inputs each store publishes.
+
+Every figure carries its source, its date and its sample, exactly as `docs/DESIGN-BENCHMARKS.md` requires for product numbers. A domain with no measurement is recorded as unmeasured, never described as fine.
+
+The comparable is named in every case. "Above the median" is a claim about a specific set of peers, and if the peer set is not named the claim does not count.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
