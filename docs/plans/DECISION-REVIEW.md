@@ -3687,19 +3687,42 @@ D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-06
 
 - Cursor: unchanged; no wider audit claimed.
 
+## 23 Dec 2026 · D-515 CEO review 4a1c · agent readiness
+
+**Prior decision · active, 9/10.** D-1155: #5045 merged the re-sync lease fix at `31d4d7fd8`; #5046 marked the row done. Check for repeat takeovers while the lease is fresh.
+
+**Two active decisions · 8/10 each.** Registration only; no release or new owner question.
+
+- D-1157 · [AGENT-ACT-request-review-state](AGENT-ACT-request-review-state.md). At `c81901947`, the Express grant list returned identical JSON in 9/9 reads (3 fictional pending states × 3 repeats). A second, independent local probe called private `list_my_requests` through `callMcpTool` with a synthetic grant: 1 distinct result across the same 9/9 cases, 0 referrer identity hits, no live private data. The UI helper distinguished 2 states. Check that the agent can report the same distinction without identifying a referrer.
+- D-1158 · [SEARCH-mcp-location-mode](SEARCH-mcp-location-mode.md). In 3/3 live MCP comparisons for `software engineer` in Bengaluru, adding only `sort: newest` cut the total from 3,822 to 128 (API `51a7c7cfa`, 23 Dec, 15:13:32–15:14:02 UTC). With location mode fixed, the total should stay constant through a sort.
+
+**Top five open items · active decisions:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Public jobs LCP was 4,204 ms against 4,000 ms at 390 px ([run 51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206)). Repeat that check on the fix.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Saved and idle: 0/4 pages. The demo referrer had 7 waiting (#4965), above the proposed cap of 2. Verify the prompt with saved preferences and an idle queue after #5036.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Verify board ownership; Firecrawl credits remain on owner hold.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. D-1148 must reject both contradictory recovery states. Verify deletion and notice delivery independently of the D-436 release switches.
+
+**Measurement limits.** D-018/D-065/D-064 private figures remain unmeasured. On 23 Dec, `GET /api/public-proof` returned `insufficient` for 4/4 measures over 90 days; no values inferred. After a direct fetch, `scripts/scorecard.mjs` at local `origin/main` `c81901947` counted 92 merges (31 product, 2 tests, 12 scripts, 47 docs) among the 100 most recently updated closed PRs. The sample spans less than one day.
+
+**Cursor · 20 active decisions:**
+
+- **8/10:** D-763, D-765, D-767, D-770, D-771, D-772, D-773, D-775, D-777, D-779.
+- **7/10:** D-762, D-764, D-766, D-768, D-776, D-780, D-781.
+- **6/10:** D-769, D-774, D-778.
+
+Keep the search and agent checks for pasted links, remote roles, the 28 raw location labels across 77 jobs recorded in D-769 and owner-only exports. D-778 limits D-762: prefer the region for shared canonical names and keep bare New York. D-770 merged in #3712 (`9c1b37631`, ancestor of the cutoff); its [packet](JOBS-inline-place-query.md) still says in progress. D-782 removed the duplicate D-779 restoration. For D-776, `e2928d20b` removed the wait for offer availability; check that the selected plan survives sign-in.
+
+- Cursor: next extant entry **D-782**.
+
 ## 23 Dec 2026 · D-515 CEO review a50d · first referrer decision
 
 **D-018, D-064 and [D-1159](../decisions/D-1159.md) · active · 7/10.** A second employee’s approval can make a quick first pass look like a long wait. On `c81901947` the baseline disagreed with the full-history comparison in 4 of 7 synthetic cases in each of 3 runs. With two requests the reported median was 420 hours instead of 24. Discarding older requests would also lose a genuine 816-hour first response. [One repair](ADMIN-first-decision-window.md) covers the distinction. No estimate of production impact or change to routing.
 
 At 15:16 UTC the API readiness check named `51a7c7cfa`. All four public proof measures returned `insufficient`. Public demand cannot establish how many employees can respond. Private supply, funnel and money figures remain unmeasured; no owner action requested.
 
-**First five open rows on the picker board · active:**
+The five open items and ratings in the preceding review still apply. For the P0, #5036 records 16 successful responses but 0 qualifying screens. The two new registrations D-1157 and D-1158 (8/10 each) address different gaps: the agent cannot distinguish two review states, and sorting alone changed the location total in 3/3 pairs. Neither changes the latency measure.
 
-- **8/10** · `BUG-4987` (D-409/412/414/548): repeat the same public jobs LCP check against the recorded 4,204 ms and the 4,000 ms limit.
-- **8/10** · `P0-referrer-prefs-prompt` (D-492/153/030/986/1129): #5036 records 16 successful HTTP responses and 0 qualifying screens. Keep #4843 on hold until saved, idle settings are shown on both pages at both widths.
-- **7/10** · `JOBS-index-seed-boards-5` (D-424/570/606/637/739): require proof of board ownership; no new credit use.
-- **8/10** · `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` (D-436/1148/475/481/538/434): reject both contradictory states from D-1148. Prove deletion before the completion notice separately from activation.
+**D-206 · 20 decisions:** 8/10: D-783, D-786, D-789, D-790, D-792, D-795–798. 7/10: D-782, D-784, D-785, D-793, D-794, D-799–801. 6/10: D-787, D-788, D-791. D-782 and D-784 are historical queue repairs; the others remain active. The Dec 20 register records 0 versus 908 results for Bengaluru jobs (D-795) and 30 versus 205 for remote work in India (D-798). Repeat paired searches on the same catalog. For D-794, D-799 and D-800, retain the stale-email, top-12 and external-request controls when testing D-1159.
 
-**D-206 · 20 active decisions:** 8/10: D-763, D-765, D-767, D-770–773, D-775, D-777, D-783. 7/10: D-762, D-764, D-766, D-768, D-776, D-780, D-781. 6/10: D-769, D-774, D-778. The Dec 19–20 register records 14 locations returning 503 (D-767), 1 versus 333 results for an inline versus explicit city (D-770), and 0 versus 4,708 for remote jobs (D-777). Replay the paired queries on the same catalog; check ambiguous places, grant scope and sign-in returns separately. Historical D-779/D-782: `094a3a66c` has exactly one `PLANS-claim-signin-return` row.
-
-- Cursor: next extant entry **D-784**.
+- Cursor: next extant entry **D-802**.
