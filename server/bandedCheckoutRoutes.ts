@@ -16,7 +16,8 @@ import { PLAN_FAMILY, type PlanFamilyId } from "../shared/planFamily";
 import { REFERRER_PURCHASE_REFUSED_CODE, REFERRER_PURCHASE_REFUSED_ERROR, isReferrerPurchaseRefused } from "../shared/referrerPurchases";
 import { BANDED_REFUSALS, bandedOfferResponseSchema, bandedPlanCheckoutRequestSchema, bandedReferralCheckoutRequestSchema, type BandedReferralCheckoutRequest } from "../shared/subscriptionManagement";
 import { BANDED_NOT_ON_SALE, bandedRuntime, bandedSalesEnabled, startBandedPlanCheckout, startBandedReferralCheckout, type BandedCheckoutDeps, type BandedRefusal, type BandedRuntime } from "./bandedCheckout";
-import { demoTestBillingEnabled, isDemoTestBillingAccount, resolveBillingRuntimeForAccount } from "./demoTestBilling";
+import { DemoTestBillingNotConfiguredError, demoTestBillingEnabled, isDemoTestBillingAccount, resolveBillingRuntimeForAccount } from "./demoTestBilling";
+import { captureServerError } from "./sentry";
 import type { ChargebeeIdentity } from "./chargebeeRoutes";
 
 type Activity = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; metadata?: Record<string, string | number | boolean | null | undefined> };
@@ -91,6 +92,8 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
   const refused = (actorUserId: number, kind: "plan" | "referral", refusal: BandedRefusal) =>
     record({ actorUserId, action: "billing.banded_checkout_refused", outcome: "denied", resourceType: "banded_checkout", metadata: { kind, reason: refusal.code ?? `http_${refusal.status}` } });
 
+  // The shell reads this on every page. Alert once until TEST configuration recovers.
+  let demoConfigReported = false;
   app.get("/api/chargebee/banded/offer", async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     // QA-demo-test-billing (D-393): the demo seeker sees the offer as on sale
@@ -100,13 +103,22 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
     if (!onSale() && !demo) return res.json(bandedOfferResponseSchema.parse({ onSale: false }));
     const identity = probe ?? await deps.resolveIdentity(req).catch(() => undefined);
     const checkout = deps.checkout;
-    let runtime: BandedRuntime | null = null;
+    if (!checkout) return res.status(503).json(notConfigured);
+    let runtime: BandedRuntime | null;
     try {
-      runtime = demo ? resolveBillingRuntimeForAccount(identity?.account) : checkout ? bandedRuntime(checkout) : null;
-    } catch {
-      runtime = null;
+      runtime = demo ? resolveBillingRuntimeForAccount(identity?.account) : bandedRuntime(checkout);
+      if (demo) demoConfigReported = false;
+    } catch (error) {
+      if (!demo || !(error instanceof DemoTestBillingNotConfiguredError)) return res.status(503).json(notConfigured);
+      if (!demoConfigReported) {
+        demoConfigReported = true;
+        const diagnostic = "[Chargebee] Demo TEST offer unavailable: missing TEST site or API key";
+        console.warn(diagnostic);
+        captureServerError(new Error(diagnostic));
+      }
+      return res.json(bandedOfferResponseSchema.parse({ onSale: false }));
     }
-    if (!checkout || !runtime) return res.status(503).json(notConfigured);
+    if (!runtime) return res.status(503).json(notConfigured);
     try {
       const now = (checkout.now ?? (() => new Date()))();
       const [left, membership] = await Promise.all([checkout.foundingPlacesLeft(runtime.environment, now), identity ? checkout.membership(identity.account.id) : Promise.resolve(null)]);

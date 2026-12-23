@@ -29,6 +29,13 @@ export function isDemoTestBillingAccount(account: { email?: string | null } | nu
   return demoTestBillingEnabled(env) && canonicalEmailOf(account) === DEMO_TEST_BILLING_EMAIL;
 }
 
+export class DemoTestBillingNotConfiguredError extends Error {
+  constructor() {
+    super("Chargebee TEST API key/site is not configured");
+    this.name = "DemoTestBillingNotConfiguredError";
+  }
+}
+
 /**
  * The Chargebee runtime for this account: the TEST site only for the demo
  * seeker with the switch on, today's process runtime for everyone else.
@@ -37,7 +44,7 @@ export function resolveBillingRuntimeForAccount(account: { email?: string | null
   if (!isDemoTestBillingAccount(account, env)) return resolveChargebeeRuntime(undefined, env);
   const site = env.CHARGEBEE_SITE;
   const apiKey = env.CHARGEBEE_API_KEY;
-  if (!site || !apiKey) throw new Error("Chargebee TEST API key/site is not configured");
+  if (!site?.trim() || !apiKey?.trim()) throw new DemoTestBillingNotConfiguredError();
   return { environment: "test", site, apiKey };
 }
 
