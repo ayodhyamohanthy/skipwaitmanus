@@ -60,6 +60,27 @@ async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
   }, requestId).catch(() => {});
 }
 
+/** THROWAWAY probe: what the screen holds that would mean the row's handler ran - a drawer, a sheet, a selected slug. */
+async function drawerState(page: Page): Promise<Record<string, unknown>> {
+  return page.evaluate(() => {
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    };
+    const overlays = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"],aside')].filter(visible);
+    const sheetText = overlays.map(element => (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 80)).slice(0, 3);
+    const slugNodes = [...document.querySelectorAll("[data-company-slug],[data-slug]")].map(node => node.getAttribute("data-company-slug") ?? node.getAttribute("data-slug")).slice(0, 3);
+    return {
+      overlaysVisible: overlays.length,
+      sheetText,
+      slugInDom: slugNodes,
+      path: location.pathname,
+      bodyHasDrawerCopy: /check who you know|who you know at/i.test(document.body.innerText.slice(0, 4000)),
+    };
+  }).catch(() => ({ unreadable: true }));
+}
+
 /** The build the page itself reports. A reading taken on a build that is not production is not a production reading. */
 async function pageBuildCommit(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -308,10 +329,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           };
         }, aim).catch(error => ({ element: `unreadable: ${String((error as Error)?.message ?? error)}` })) : { element: "no box for the link" };
         const pending = [...inFlight.entries()].slice(0, 8).map(([url, type]) => `${type} ${new URL(url).pathname}`);
+        const drawerBefore = await drawerState(page);
         const before = page.url();
         await link.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         await page.waitForTimeout(1_500);
         const after = page.url();
+        const drawerAfter = await drawerState(page);
         throw new Error(`TAP FORENSICS ${JSON.stringify({
           link: {
             boxBefore: boxBefore ? { y: Math.round(boxBefore.y), h: Math.round(boxBefore.height) } : null,
@@ -321,6 +344,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           },
           atAim: at,
           navigated: before !== after,
+          drawerBefore,
+          drawerAfter,
           urlBefore: before.split("?")[0],
           urlAfter: after.split("?")[0],
           pendingAtTap: pending,
