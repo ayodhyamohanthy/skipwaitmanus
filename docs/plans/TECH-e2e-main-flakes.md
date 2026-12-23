@@ -1,0 +1,37 @@
+# TECH-e2e-main-flakes: stop four browser journeys turning main CI red
+
+**Registration only · 23 Dec 2026 · `todo` · Tier 2 · P0 (blocker on everyone).** [D-1169](../decisions/D-1169.md) · `agent/queue/tech-e2e-main-flakes` · no dependencies. Implementation needs a separate assignment.
+
+**Who it hurts:** every session. A red main CI holds every landing until the next green run (D-082, D-324), so each flake costs every queued pull request one CI cycle and keeps fixes and deploys waiting. On 23 Dec 2026 this happened at least 13 times.
+
+## Reproduce the finding
+
+Main CI on 23 Dec 2026, first failing e2e test per failed run (`gh api repos/ayodhyamohanthy/skipwaitmanus/actions/workflows/ci.yml/runs?branch=main&status=failure`, then each run's failed `e2e journeys (shard n/4)` job log):
+
+| Race | Test | Failing line | Red runs (UTC, commit) |
+|---|---|---|---|
+| A | phone referrer journeys that send a request | `e2e/fixtures.ts:142` `sendAsk`: `page.waitForRequest(isAskPost)` times out after the tap on "Send referral request" | 17:59 `aa98d6741`, 20:26 `348d27cab` (`mobile-app-shell-release.e2e.ts:347` via `:209`); 21:54 `6e51ddc46` (`mobile-install-release.e2e.ts:208` via `:151`) |
+| B | `mobile-install-release.e2e.ts:208` referrer accept offers the install once | `:111` `expect(getByRole('dialog', { name: 'Keep SkipWait one tap away' })).toBeVisible()`: element not found in 15 s | 09:34 `6adbc16d2`, 17:36 `a80e39412`, 17:58 `13be3cdbf`, 20:15 `f2f236867` |
+| C | `mobile-app-shell-release.e2e.ts:217` signed out: company, then `/jobs` and back | `:224` / `:231` `expect(page).toHaveURL(/\/explore/)` | 11:03 `a7e2ae0a4`, 11:26 `d75023ba4`, 12:08 `206bfb18f`, 14:46 `f0f974662` |
+| D | `mobile-v2-release.e2e.ts:355` desktop keeps the incumbent landing and sign-in | guard at `:108–112` throws `Unexpected provider mutation: /api/auth/passkey/referrer/login/options` | 14:46 `f0f974662`, 22:22 `c29b56766` |
+
+Proven flakes: `f2f236867`, `348d27cab` and `5dc9ab076` have no non-docs change from green `f7a964452`, and `c29b56766` has none from green `d5bc4e5d0`. The other runs above failed on the same lines.
+
+## Contract for the assigned build
+
+1. **Name each cause first.** For A, B and C, download the failed job's Playwright artifacts (screenshot, trace) from the runs above and state what the page showed when the wait gave up. Write one line per race in the Status section below.
+2. **A product cause stops that race.** If the page itself lost the tap (A), never opened the sheet (B) or never navigated back (C), do not change the test to wait it out. File a bug issue with the screenshot, the run and the line, report `blocked` for that race through the picker, and continue with the others.
+3. **A test-timing cause is fixed in the owned e2e files only.** Wait for the condition the user would wait for (the button enabled and the drawer settled, the acceptance response received, the history entry committed). Never lengthen a timeout alone, add `retries`, skip, `fixme` or quarantine a test, or loosen an assertion's meaning.
+4. **D is known.** In `isolate()` in `mobile-v2-release.e2e.ts`, let the exact `POST /api/auth/passkey/referrer/login/options` continue, as it already does for `POST /api/auth/passkey/login/options`. Give the same reason: it only generates and stores a local WebAuthn challenge (`server/_core/passkeyReferrer.ts:250`). Every other non-GET `/api/auth/`, `/api/chargebee/` and `/api/payments/` request still throws.
+
+## Acceptance
+
+- Each fixed race passes 20 consecutive local runs of its test (`pnpm e2e <file> --repeat-each 20` against `node scripts/e2e-server.mjs prepare`), and the same run before the fix shows the failure, or the Status line says why it could not be reproduced locally.
+- Exact-head CI green on the pull request, and then on the next 10 main CI runs, none fails on these four tests. Record the run IDs.
+- `retries: 0`, the shard plan and CI configuration stay unchanged.
+
+No product, UI, server, schema, CI-configuration or dependency change in this row. Rollback: revert the pull request.
+
+## Status
+
+**TECH-e2e-main-flakes: todo — registered by Claude Code · db76 — 2026-12-23.**
