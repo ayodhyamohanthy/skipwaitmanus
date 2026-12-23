@@ -194,7 +194,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The commit this run ships, not the tip: the target is an older commit when the API is behind main.
+          # RELEASE_TARGET_SHA is the name the gate reads first, so the commit judged cannot be mistaken for
+          # the run's own head when main has moved on (23 Dec 2026: this step judged f1fae994e, the tip, while
+          # it shipped 8bb870ac8, and refused a deploy of a commit that was green).
           GITHUB_SHA: ${{ steps.target.outputs.sha }}
+          RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
       # REL-web-gate-before-promotion (owner, 23 Dec 2026): on 23 Dec a Pages deployment went straight to
