@@ -79,4 +79,4 @@ captures cover `/referrer-home` pause/link steps and the conversation steps and 
 
 ## Status
 
-- QA-signed-in-320-viewport: todo — registered by CEO review (D-1167) — 2026-12-23.
+- QA-signed-in-320-viewport: in progress — DeepSeek V4.1 Flash 1214 · cc45 — 2026-12-24 — branch agent/queue/qa-signed-in-320-viewport.
