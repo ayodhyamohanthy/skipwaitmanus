@@ -13,7 +13,7 @@ const TIMEOUT = 30000;
 const ROOT = "live-qa/network";
 const PAGES = [
   ["/", '[data-g-primary="true"], input[role="combobox"], input[type="search"]'],
-  ["/explore", '[data-g-primary="true"], input[aria-label="Search companies"]'],
+  ["/explore", '[data-g-primary="true"], input[aria-label="Job title, company or job link"]'],
   ["/explore/wipro", '[data-g-primary="true"]'],
   ["/jobs", 'form[role="search"] button[type="submit"], [data-g-primary="true"]'],
   ["/sign-in", '[data-testid="seeker-sign-in"] button[type="submit"][data-g-primary="true"]'],
