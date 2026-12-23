@@ -91,7 +91,8 @@ globalThis.fetch = async (input, options = {}) => {
   if ((options.method || 'GET') !== 'GET') throw Error('fixture forbids network writes');
   const url = String(input);
   if (url === 'https://skipwait.me/api/health/jobs') return textResponse(JSON.stringify({ ok: true }));
-  if (url === 'https://skipwait.me/api/health') return textResponse(JSON.stringify({ commitSha: head }));
+  const health = 'https://skipwait.me/api/health?cb=';
+  if (url.startsWith(health) && /^[0-9]+$/.test(url.slice(health.length))) return textResponse(JSON.stringify({ commitSha: head }));
   if (url === 'https://skipwait.me/') return textResponse('<meta name="git-commit" content="' + head + '">');
   if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) {
     if (process.env.FIXTURE_MODE === 'stop') return response({ message: 'fixture' }, 500);

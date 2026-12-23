@@ -179,7 +179,10 @@ describe("H1: every required job starts, and only its own classifier may skip st
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
     expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
+    // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
+    // answer, never an event count, a branch, a title or a label.
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
     for (const job of CLASSIFYING_JOBS) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
@@ -367,15 +370,21 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(block.indexOf(audit)).toBeLessThan(block.indexOf(vitest));
     expect(ci.split("\n").filter((line) => line.includes(command))).toEqual([`        run: ${command}`]);
     expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
+    // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
+    // answer, never an event count, a branch, a title or a label.
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
   });
 
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
+    // GATE-unit-ran: `always()` stays, so a failed or skipped shard still reaches the aggregate and fails it.
+    // The added term is the shard's own published answer about whether the suite ran, which is what lets the
+    // check report skipped instead of a green that executed nothing.
     const block = jobBlock(AGGREGATE_JOB);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
-    expect(jobIfs).toEqual(["    if: ${{ always() }}"]);
+    expect(jobIfs).toEqual(["    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}"]);
     expect(block).not.toContain("id: classify");
     expect(block).not.toContain(FAST_PATH_GATE);
     expect(block).not.toContain("pnpm install");
@@ -395,7 +404,9 @@ describe("D-351: three unit-test shards under the one required check", () => {
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(runnable.match(/needs\./g)).toEqual(["needs."]);
+    // GATE-unit-ran adds one more read of the same shard: its suite_ran output, and nothing else about it.
+    expect(runnable.match(/needs\.[a-z-]+\.outputs\.[a-z_]+/g)).toEqual(["needs.test-shard.outputs.suite_ran"]);
+    expect(runnable.match(/needs\./g)).toEqual(["needs.", "needs."]);
     for (const banned of ["startsWith", "head_ref", "ref_name", "agent/reports/", "agent/review/", "agent/heartbeat/", "agent/architect/", "agent/queue/landing"]) {
       expect(runnable, `the aggregate must not read ${banned}`).not.toContain(banned);
     }
@@ -528,6 +539,16 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
 
+  it("never lets a docs-only tip skip the journeys the deploy gate requires", () => {
+    // GATE-e2e-shippable-tip (23 Dec 2026): Deploy API runs 51253145503 and 51253794288 refused 58bb86566
+    // because a docs-only push to main exited the e2e shard green without running a journey, and the deploy
+    // gate ships only a commit whose own CI ran the journeys. Main and the merge queue must always run them.
+    const step = stepNamed(E2E_SHARD_JOB, "Docs-only change exits green");
+    expect(step).toContain("FULL_SUITE");
+    expect(step).toContain('if [ "${FULL_SUITE}" = "true" ]');
+    expect(step).toContain('echo "docs_only=false" >> "$GITHUB_OUTPUT"');
+  });
+
   it("typecheck never reads docs_only: it runs in full on a docs-only change", () => {
     expect(runnableOf(jobBlock("typecheck"))).not.toContain("docs_only");
   });
@@ -547,6 +568,9 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
         `        if: ${HEAVY_GATE}`,
         `        if: ${HEAVY_GATE}`,
         `        if: ${HEAVY_GATE}`,
+        // GATE-unit-ran: the shard publishes whether the suite ran from the same classifier output. It is a
+        // read of the classifier's answer, not a second classifier and not an event count.
+        "      suite_ran: ${{ steps.classify.outputs.docs_only != 'true' && steps.classify.outputs.marker_only != 'true' && 'true' || 'false' }}",
       ].sort(),
     );
     // Only the light step asks for docs_only == 'true'; every other read skips on it.

@@ -32,7 +32,8 @@ import { clearDiscoveryHandoff, readDiscoveryHandoff } from "./discoveryHandoff"
 import { clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
 import { defaultPinnedWorkIds, useAskWorkPieces } from "@/lib/askWorkPieces";
 import { discardAskDraftRemote, saveAskDraftRemote, useAskDraft } from "@/lib/askDraftApi";
-import { fastTrackAskFields, type FastTrackAskFields } from "@/lib/fastTrackHandoff";
+import { fastLinkCompanyMismatch, fastTrackAskFields, withoutFastTrack, type FastTrackAskFields } from "@/lib/fastTrackHandoff";
+import { useFastLinkCompany } from "@/pages/explore/useFastLinkCompany";
 import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
 import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
@@ -41,7 +42,7 @@ import {
 } from "@/components/onboarding/ResumeAutofillBanner";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
-import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
+import { companySlugFromDomain, companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
 import type { AskJobSelection } from "./askJobSelection";
 import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
@@ -317,6 +318,8 @@ export type AskComposer = {
   jobSelection: AskJobSelection | null;
   /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
   jobLinkPreview: JobLinkPreview | null;
+  /** PINNED-fast-link: the link and the pasted job name different companies, or the link was dropped. */
+  fastLinkNotice: { kind: "mismatch"; linkCompanyDomain: string; jobCompanySlug: string; drop(): void; keepLink(): void } | { kind: "dropped"; restore(): void } | null;
   /** D-174: pick a posted role in place. Replaces the whole selection - a
    * linkless pick clears any stale link and identity from an earlier pick. */
   selectPost(selection: OpportunityAskSearch | null): void;
@@ -350,6 +353,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const setup = useSeekerSetup(Boolean(isLoaded && isSignedIn), fetchToken);
   const remoteDraft = useAskDraft(Boolean(isLoaded && isSignedIn), fetchToken);
 
+  // PINNED-fast-link (owner, 23 Dec 2026): a link is pinned to its referrer's company. Dropping it
+  // keeps the fields here, so the drop is reversible and nothing is discarded silently.
+  const [droppedFastLink, setDroppedFastLink] = useState<FastTrackAskFields | null>(null);
   const prefillFastTrack = (): FastTrackAskFields => {
     if (!prefill) return {};
     if (prefill.fastTrackCode) return { fastTrackCode: prefill.fastTrackCode };
@@ -357,6 +363,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     return {};
   };
   const currentFastTrack = (): FastTrackAskFields => {
+    if (droppedFastLink) return {};
     const fromUrl = fastTrackAskFields(typeof window === "undefined" ? "" : window.location.search);
     return Object.keys(fromUrl).length > 0 ? fromUrl : prefillFastTrack();
   };
@@ -610,6 +617,25 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // What is sent and saved: the link with "https://" added when the seeker left it off.
   const jobUrl = completeTargetRoleUrl(url).trim();
   const linkCompany = discoveredCompany ? { name: discoveredCompany.name, domains: [discoveredCompany.domain] } : company;
+  // The link's own company, from the link; the job's company, from what was pasted. Both must be
+  // known before this says anything, and the comparison uses the resolver's own slug derivation.
+  const fastLinkCompanyDomain = useFastLinkCompany(currentFastTrack());
+  const jobCompanySlug = discoveredCompany ? companySlugFromDomain(discoveredCompany.domain) : company?.slug ?? null;
+  const fastLinkMismatch = fastLinkCompanyMismatch(fastLinkCompanyDomain, jobCompanySlug);
+  const dropFastLink = () => {
+    const fields = currentFastTrack();
+    if (Object.keys(fields).length === 0) return;
+    setDroppedFastLink(fields);
+    if (typeof window !== "undefined") window.history.replaceState({}, "", `${window.location.pathname}${withoutFastTrack(window.location.search)}`);
+  };
+  const restoreFastLink = () => {
+    if (!droppedFastLink) return;
+    const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+    if ("fastTrackCode" in droppedFastLink) params.set("fast", droppedFastLink.fastTrackCode);
+    else if ("fastTrackCompanySlug" in droppedFastLink) { params.set("referCompany", droppedFastLink.fastTrackCompanySlug); params.set("referAlias", droppedFastLink.fastTrackAlias); }
+    setDroppedFastLink(null);
+    if (typeof window !== "undefined") window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
+  };
   // D-781: a forbidden-host link with no resolved company can never match one,
   // so the existing link-block reason carries the honest message before sign-in.
   const unreadableLink = isUnreadableJobLink(url, linkCompany);
@@ -1241,6 +1267,12 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     jobSelection,
     selectJob,
     jobLinkPreview,
+    // PINNED-fast-link: said plainly, and the person chooses; the ask is never silently re-routed.
+    fastLinkNotice: droppedFastLink
+      ? { kind: "dropped" as const, restore: restoreFastLink }
+      : fastLinkMismatch && fastLinkCompanyDomain && jobCompanySlug
+        ? { kind: "mismatch" as const, linkCompanyDomain: fastLinkCompanyDomain, jobCompanySlug, drop: dropFastLink, keepLink: () => setUrl("") }
+        : null,
     resetForm,
     clearAfterClose,
   };

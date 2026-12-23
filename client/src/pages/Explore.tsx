@@ -1,8 +1,8 @@
 // Find a referral, redesigned to the doctrine (D-048-p3-live-review-find;
 // contract "Get referred." in docs/plans/GOAL_UI_MIGRATION.md): the seeker
 // home of the contract. It opens with the goal line, holds the search inside
-// the single "Your next step" block with one black commit ("Find your
-// company": opens the door when the search names exactly one company, routes
+// the single "Your next step" block with one black commit ("Search": opens
+// matching roles on /jobs, a named company or a resolved posting, routes
 // an unlisted company to the paste-a-link path on /ask, and otherwise hands
 // the seeker to the filtered list), states the free-credit line from the
 // shared money copy, and closes with the three-step how-it-goes. The ask
@@ -30,8 +30,9 @@ import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
-import type { SearchJobHit } from "@shared/search";
+import { SEARCH_JOB_LINK_MAX, SEARCH_QUERY_MAX, type SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
+import { buildJobsResultsSearch, jobsResultsQuerySchema } from "@shared/jobsResults";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
@@ -43,7 +44,8 @@ import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { AliasCaption, UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { AliasCaption, UniversalSearchResults } from "./explore/UniversalSearchResults";
+import { searchCommit } from "./explore/searchCommit";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
@@ -256,22 +258,10 @@ export default function Explore() {
   // directory is loading or failed, and the query alone decides — the active
   // function chip only narrows the list, so it never makes a company unlisted.
   const unlistedAnswered = noMatch || (!typeahead && Boolean(companies) && !directory.isError && !queryMatched);
-  // D-394: the box's own answer commits first - a resolved posting opens its
-  // company with the link ready to ask, a single named company opens its door,
-  // and a job-title answer opens the first job's company with that job's link.
-  // SEARCH-company-first-jobs (D-426): when the query names a company, the commit acts only on that company's own
-  // jobs, never on another company's job that merely mentions the name (searching "google" never opens OpenAI).
-  const named = typeahead && companySearch.status === "ready" ? namedCompany(companySearch) : null;
-  // SEARCH-job-title-word-company (D-802): a job-title word with a prefix/contains company suggestion
-  // ("sales" -> "Salesloft") is still a job-title answer; Enter and Find open the first job's company
-  // and link instead of the suggestion, unless the answer names the company exactly.
   const jobTitleAnswer = typeahead && companySearch.status === "ready" && companySearch.kind === "job-title";
-  const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
-  const universalCommit = typeahead && companySearch.status === "ready"
-    ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
-      ?? (!jobTitleAnswer && companySearch.suggestions.length > 0 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
-      ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
-    : null;
+  const universalCommit = typeahead ? searchCommit(companySearch) : null;
+  const invalidId = useId();
+  const invalidMessage = typeahead && companySearch.status === "invalid" ? invalidSearchMessage(companySearch) : undefined;
   // An enabled commit must always do something (N6): the one remaining no-op is
   // an empty filtered list where the query names several (or no) companies.
   const commitDoesNothing = !jobTitleAnswer && shown.length === 0 && !unlistedAnswered && queryMatches.length !== 1 && universalCommit === null;
@@ -299,22 +289,30 @@ export default function Explore() {
     }
   };
   const findCompany = () => {
-    if (!query.trim()) return;
+    if (!query.trim() || invalidMessage) return;
     if (universalCommit) {
-      if (universalCommit.url) openJobLink(universalCommit.slug, universalCommit.url);
+      if (universalCommit.kind === "title-results") {
+        // SPEC-first-ask A: keep the typed words and current place, not the first job's company.
+        const filters = jobsResultsQuerySchema.parse({ q: query, loc: location });
+        navigate(`/jobs${buildJobsResultsSearch(filters)}`);
+      } else if (universalCommit.kind === "job") {
+        const { job } = universalCommit;
+        openJobLink(job.companySlug, job.applyUrl, job);
+      } else if (universalCommit.kind === "link") openJobLink(universalCommit.slug, universalCommit.url);
       else selectCompany(universalCommit.slug);
       return;
     }
+    if (unlistedAnswered) {
+      navigate(searchNoMatchLine(query, companySearch.kind).href);
+      return;
+    }
     if (jobTitleAnswer) {
-      // The job-title rule runs the search: no prefix/contains directory suggestion is opened
-      // as the company; an answered no-match still routes to /ask's paste-a-link path.
-      if (unlistedAnswered) { navigate("/ask"); return; }
+      // D-802: never open a partial company suggestion for a job title.
       listRef.current?.focus();
       return;
     }
     if (shown.length === 1) { selectCompany(shown[0].slug); return; }
     if (shown.length === 0) {
-      if (unlistedAnswered) { navigate("/ask"); return; }
       // The query alone decides: one named company opens even while a chip
       // hides its row, so an enabled commit always does something (N6).
       if (queryMatches.length === 1) { selectCompany(queryMatches[0].slug); return; }
@@ -402,6 +400,7 @@ export default function Explore() {
             controls={askControls}
             initialUrl={askPendingUrl}
             initialJob={askPendingJob}
+            preview={companySearch.jobLink}
             onInitialUrlApplied={() => { setAskPendingUrl(null); setAskPendingJob(null); }}
           />
         </Suspense>
@@ -411,6 +410,9 @@ export default function Explore() {
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
+        {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
+            city, or the search arrives with its own answer buried under another question. */}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
@@ -422,7 +424,7 @@ export default function Explore() {
           <div data-testid="search-dual-bar" className="flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus @3xl:flex-row @3xl:items-stretch">
             <div className="relative min-w-0 flex-1">
               {typeahead ? (
-                <CompanyTypeahead value={query} onChange={updateQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
+                <CompanyTypeahead value={query} onChange={updateQuery} search={companySearch} invalidId={invalidMessage ? invalidId : undefined} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
               ) : (
                 <div data-testid="goal-search-input" className="relative">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
@@ -450,28 +452,29 @@ export default function Explore() {
                   touch="large"
                   className="w-full @3xl:w-auto @3xl:min-w-[200px]"
                   disabledReason={
-                    !query.trim()
-                      ? "Type a company name to search."
+                    invalidMessage ?? (!query.trim()
+                      ? "Enter a job title, company or job link."
                       : directory.isError
                         ? "Companies could not load. Try again, then search."
                         : !companies
                           ? "Still loading companies."
                           : typeahead && companySearch.status === "loading"
-                            ? "Still checking that name."
+                            ? "Still searching."
                             // A picked worldwide company's own jobs replace the results; the
                             // commit never jumps to another company's keyword match.
                             : discoveredJobs && pickedDiscovered
                               ? `Pick a ${pickedDiscovered.name} job below, or paste a job link on the ask page.`
-                              : commitBlockedReason
+                              : commitBlockedReason)
                   }
                   onClick={findCompany}
                 >
-                  {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+                  Search
                 </GoalButton>
               </div>
             ) : null}
           </div>
           </div>
+          {invalidMessage ? <p id={invalidId} data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{invalidMessage}</p> : null}
           {typeahead ? <CompanySearchStatus search={companySearch} unlisted={noMatch} onSearchInstead={setExactFor} /> : null}
           {typeahead ? (
             <>
@@ -494,7 +497,6 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
             and any results it returned, so they can never sit over the search, the commit or a result. */}
         {phone ? <CookieConsent variant="inline" /> : null}
@@ -532,11 +534,14 @@ export default function Explore() {
   );
 }
 
-// Invalid input, by cause: the shared schema's length cap (D-394: 200, because a
-// job link is longer than a company name), or a 400 the route gave for a query
-// the schema accepts (cause unknown, so this line does not claim length). Neither offers a retry.
-const INVALID_TOO_LONG = "Use 200 characters or fewer to search.";
-const INVALID_REFUSED = "We couldn’t use that search. Try a different company name.";
+// Only the shared schema decides admission. A route refusal does not imply a length problem.
+function invalidSearchMessage({ query, invalidReason }: UniversalSearchState): string {
+  if (invalidReason !== "too-long") return "We couldn’t use that search. Try a different company name.";
+  if (query.length > SEARCH_JOB_LINK_MAX && /^https:\/\//i.test(query)) {
+    return `Use a job link with ${SEARCH_JOB_LINK_MAX.toLocaleString("en-US")} characters or fewer.`;
+  }
+  return `Use ${SEARCH_QUERY_MAX} characters or fewer to search.`;
+}
 
 /**
  * Ruling 8 typeahead (switch on only): the combobox pattern over the server's
@@ -563,7 +568,7 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   );
 }
 
-function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered, onSubmit }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void; onSubmit?(): void }) {
+function CompanyTypeahead({ value, onChange, search, invalidId, unlisted, onOpen, onPickDiscovered, onSubmit }: { value: string; onChange(value: string): void; search: UniversalSearchState; invalidId?: string; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void; onSubmit?(): void }) {
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
@@ -597,16 +602,14 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
     else setConfirm(option.item);
   };
   const optionId = (index: number) => `${listId}-option-${index}`;
-  const jobTitleAnswer = search.status === "ready" && search.kind === "job-title";
+  const jobAnswer = search.kind === "job-title" || search.kind === "job-link";
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") { setDismissed(true); setConfirm(null); setActive(-1); return; }
     if (event.key === "Enter") {
-      // B8 (D-490): Enter takes the highlighted suggestion, else the top match, else runs the search.
-      // D-802: a job-title answer never takes a prefix/contains company suggestion as the commit; an
-      // explicitly highlighted suggestion (keyboard navigation) stays the seeker's choice.
+      // D-802: an explicit pick wins. Otherwise titles and links use Search, not a suggested company.
       event.preventDefault();
       if (open && active >= 0) choose(options[active]);
-      else if (open && options.length > 0 && !jobTitleAnswer) choose(options[0]);
+      else if (open && !jobAnswer) choose(options[0]);
       else onSubmit?.();
       return;
     }
@@ -623,6 +626,8 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
         role="combobox"
         aria-label="Job title, company or job link"
         aria-autocomplete="list"
+        aria-invalid={invalidId ? true : undefined}
+        aria-describedby={invalidId}
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
@@ -715,9 +720,6 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
       ) : null}
       {status === "error" ? (
         <GoalErrorState className="px-0 py-3 max-gdesk:px-0" title="We couldn’t search companies." body={search.errorMessage ?? SEARCH_SERVER_ERROR} retry={{ label: "Try again", onClick: search.retry }} />
-      ) : null}
-      {status === "invalid" ? (
-        <p data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{search.invalidReason === "too-long" ? INVALID_TOO_LONG : INVALID_REFUSED}</p>
       ) : null}
       {noMatch ? (
         <div data-testid="company-search-no-match" role="status" className="mt-3 grid gap-1">

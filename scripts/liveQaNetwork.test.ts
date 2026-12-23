@@ -16,6 +16,14 @@ describe("offline /ask job-link locator", () => {
   });
 });
 
+describe("/explore primary-action locator", () => {
+  it("matches the search box by its current D-506 label, not the retired Search companies name", () => {
+    const source = readFileSync(new URL("./live-qa-network.mjs", import.meta.url), "utf8");
+    expect(source).toContain('["/explore", \'[data-g-primary="true"], input[aria-label="Job title, company or job link"]\']');
+    expect(source).not.toContain('input[aria-label="Search companies"]');
+  });
+});
+
 describe("slow-network budgets", () => {
   it("accepts the exact inclusive limits", () => {
     expect(evaluateBudget({ lcpMs: 4000, commitMs: 5000 })).toEqual([]);
