@@ -1874,7 +1874,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
       "syncedTo": "D-501",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LOC-typeahead",
       "tier": 2,
