@@ -21771,7 +21771,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-527",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "PRIVACY-azure-processor",
       "title": "Name Microsoft Azure as the database processor in the Privacy Policy, word for word as the owner approved (D-527)",
