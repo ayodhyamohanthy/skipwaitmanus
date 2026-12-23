@@ -52,6 +52,31 @@ describe("seo utilities", () => {
     expect(ld.itemListElement[0].item.url).toBe("https://skipwait.me/jobs?job=3");
   });
 
+  // AUDIT-structured-data (owner, 23 Dec 2026): Google's job rich result needs the posting's own
+  // employment type, pay and validity. They come from the posting, never from a guess.
+  it("emits employmentType, baseSalary and validThrough when the posting states them", () => {
+    const ld = jobsJsonLd([{
+      id: 9, title: "Product Designer", company: "Stripe", location: "Bengaluru",
+      employmentType: "full_time", postedSalary: { min: 2400000, max: 3200000, currency: "INR", period: "year" },
+      validThrough: "2027-01-31",
+    }]);
+    const item = ld.itemListElement[0].item;
+    expect(item.employmentType).toBe("FULL_TIME");
+    expect(item.baseSalary).toEqual({
+      "@type": "MonetaryAmount", currency: "INR",
+      value: { "@type": "QuantitativeValue", minValue: 2400000, maxValue: 3200000, unitText: "YEAR" },
+    });
+    expect(item.validThrough).toBe("2027-01-31");
+  });
+
+  it("omits pay and validity the posting does not state rather than inventing them", () => {
+    const ld = jobsJsonLd([{ id: 10, title: "Designer", company: "Acme", employmentType: null, postedSalary: null, validThrough: null }]);
+    const item = ld.itemListElement[0].item;
+    expect(item.employmentType).toBeUndefined();
+    expect(item.baseSalary).toBeUndefined();
+    expect(item.validThrough).toBeUndefined();
+  });
+
   it("resets company robots on an ordinary route and supports explicit absence of a canonical", () => {
     applySeo({ title: "Company not found", path: "/companies/missing.com", canonicalUrl: null, robots: "noindex,follow" });
     expect(document.querySelector('link[rel="canonical"]')).toBeNull();
