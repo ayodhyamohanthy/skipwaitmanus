@@ -4079,3 +4079,44 @@ is not rewritten. The build stays the row's builder's work on
 `docs/plans/PICKER-landed-registration-resync.md`. No source, schema, migration, switch, price,
 money, login, identity, privacy, legal or ranking-order change is made by this ruling, and no new
 D-ID is introduced. Affects task: PICKER-landed-registration-resync.
+
+## December 23 PICKER-landed-registration-resync block ruling (D-200/D-942/D-972/D-986/D-1042/D-1125)
+
+Official unblock `Claude Code · 7b00` checked current `main` `6e51ddc46`, the
+`PICKER-landed-registration-resync` row in `docs/plans/assignments.json`, its packet
+`docs/plans/PICKER-landed-registration-resync.md`, decisions D-200, D-942, D-972, D-986, D-1042
+and D-1125, the reports log, PR #4739 (merge `1740a3fa7`), PR #4705 (merge `07441e860`), PR #4605
+(head `05f9b61db`) and PR #4950 (head `94654bf7c`). `gpt-6.3-astra · ab2b` reported the row
+blocked (report `0280a2234`): a status-only resync would mark the row done from the landed report
+`67cea9776`, whose PR #4739 merge `1740a3fa7` changed only `docs/DECISIONS.md` and this packet,
+while the row's build is not on main.
+
+The block is valid on those facts. `git diff --name-only 1740a3fa7^1 1740a3fa7` lists only
+`docs/DECISIONS.md` and `docs/plans/PICKER-landed-registration-resync.md`. On main `6e51ddc46`
+`scripts/nextTaskCore.mjs:1381` still computes `reportedLanded = !freshBugRound && newestReport?.status === "landed"`
+with no registration-landing or docs-only exclusion, so report `67cea9776` (Claude Sonnet 4.5 · b607)
+would hand the row's landed-report resync and set `status: "done"` with no fix. The build is open in
+PR #4605 (head `05f9b61db`, all its checks green): it adds `isRegistrationLanding`
+(`scripts/nextTaskCore.mjs:1339-1343`, `:1389`) matching `/\bregistered D-\d+\b/i` and its tests, but
+it does not read the named merge's diff and it reports `CONFLICTING`/`DIRTY` against main.
+
+Ruling: the block is cleared under D-200/D-942/D-972/D-986/D-1042/D-1125. The `landed` report
+`67cea9776` is the docs-only D-1125 landing (PR #4739, merge `1740a3fa7`), not the row's build
+landing; the row keeps `status: "todo"`, lane, branch, `owns`, dependencies and FIFO position, and
+the picker hands it out as a build. The unblocker's `review` report (D-378) is the newest report on
+the row, superseding the standing landed report and clearing the block; history is not rewritten.
+The row's `syncedTo` advances to `D-1125`, whose widening the packet Status already records and
+which this ruling has read in full; that also keeps the row out of a D-202 out-of-sync hand-out
+once PR #4950 (`94654bf7c`, `docs/DECISIONS.md` only) makes D-1125's `Affects tasks:` trailer parse.
+
+The build stays on `agent/queue/picker-landed-registration-resync`: take over PR #4605, merge
+current `origin/main` (resolve its conflicts keeping both sides), keep the D-1042 registration-note
+case and extend the predicate to D-1125's rule — a `landed` report whose named merge changed only
+docs (for example GROUP-provider's PR #4705, merge `07441e860`, `docs/plans/GROUP-plan-split.md`
+alone) is not a landing, decided by one `git diff --name-only <merge>^ <merge>` with fail-open when
+the diff cannot be read. Red-first `scripts/nextTask.test.ts` cases cover the registration note, a
+docs-only merge note with no "registered D-" (the GROUP-provider replay), a code merge that still
+resyncs, an unreadable diff and the five D-942 cases; land under the normal gate with required CI
+green on the exact head. PR #4950 is independent metadata and may land on its own. No source,
+schema, migration, switch, price, money, login, identity, privacy, legal or ranking-order change is
+made by this ruling, and no new D-ID is introduced. Affects task: PICKER-landed-registration-resync.
