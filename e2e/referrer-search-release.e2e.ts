@@ -215,7 +215,7 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       await adaPage.locator("#find-me-pitch").fill("I design reliable products and test them with people.");
       await expect(adaPage.getByRole("switch", { name: "Let verified employees find me" })).toHaveAttribute("aria-checked", "false");
       await adaPage.getByRole("switch", { name: "Let verified employees find me" }).click();
-      await expect(adaPage.getByText("You’re visible to verified employees at companies you haven’t excluded. You can turn this off any time.")).toBeVisible({ timeout: 15_000 });
+      await expect(adaPage.getByText("You’re visible to verified employees at the companies you chose. Nobody else can find you. You can turn this off any time.")).toBeVisible({ timeout: 15_000 });
       await expect.poll(async () => Number((await pool.execute<RowDataPacket[]>(
         "SELECT COUNT(*) AS count FROM referrerSearchConsents WHERE canonicalPersonId = ? AND consent = 1", [ada.personId],
       ))[0][0]?.count ?? 0)).toBe(1);
