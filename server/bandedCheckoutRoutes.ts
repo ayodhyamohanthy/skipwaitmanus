@@ -33,6 +33,14 @@ export type BandedRouteDeps = {
 
 const notOnSaleBody = { error: BANDED_NOT_ON_SALE.error, code: BANDED_REFUSALS.notOnSale };
 const notConfigured = { error: "Plan checkout is not available right now. Nothing has been charged." };
+/**
+ * BANDED-offer-503-branch (23 Dec 2026): the offer route answers 503 from two places and both used to return the
+ * same body, so an alert could not say which one fired. Each branch now carries its own code and logs it, so the
+ * alert mail and Sentry name the branch without anyone opening a container log. The words and the status are
+ * unchanged: the client reads only the status.
+ */
+export const BANDED_OFFER_UNWIRED = "banded_offer_unwired";
+export const BANDED_OFFER_UNAVAILABLE = "banded_offer_unavailable";
 
 function customerOf(identity: ChargebeeIdentity) {
   const [firstName, ...rest] = (identity.account.name ?? "").trim().split(/\s+/);
@@ -108,7 +116,10 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       // the page: fall back to the normal runtime so the demo seeker still gets a truthful offer.
       runtime = demo && checkout ? bandedRuntime(checkout) : null;
     }
-    if (!checkout || !runtime) return res.status(503).json(notConfigured);
+    if (!checkout || !runtime) {
+      console.error("[Chargebee] banded offer 503", { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime) });
+      return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNWIRED });
+    }
     try {
       const now = (checkout.now ?? (() => new Date()))();
       const [left, membership] = await Promise.all([checkout.foundingPlacesLeft(runtime.environment, now), identity ? checkout.membership(identity.account.id) : Promise.resolve(null)]);
@@ -118,8 +129,8 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
         plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: Math.max(0, left[plan.id] ?? 0) })),
       }));
     } catch (error) {
-      console.error("[Chargebee] banded offer error", error);
-      return res.status(503).json(notConfigured);
+      console.error("[Chargebee] banded offer error", { code: BANDED_OFFER_UNAVAILABLE }, error);
+      return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNAVAILABLE });
     }
   });
 

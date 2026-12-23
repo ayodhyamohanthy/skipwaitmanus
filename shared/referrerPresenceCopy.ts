@@ -32,6 +32,16 @@ export function requestWaitsNote(): string {
 }
 
 /**
+ * PULL-standing-ask: what the wait means for the person's privacy, on an ask card whose company has nobody
+ * joined yet. It is the fact the card was missing: a request that goes to employees "as they join" is waiting
+ * in front of strangers, and the card now says who can see it. It says nothing about money, because the block
+ * below it carries the price, the refund and the link.
+ */
+export function askCardPrivacySentence(): string {
+  return "Your request stays private while it waits for a verified employee to join.";
+}
+
+/**
  * The one-request line on a company page (P0, coordinator, 22 Dec 2026): "One request to a verified employee of this
  * company." claimed an employee existed even where none had verified a work email, and the signed-in page said it
  * beside the line that says nobody has - the same page saying both things. This says what is true either way: one
