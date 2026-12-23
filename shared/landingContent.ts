@@ -75,7 +75,7 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/plans", label: "Plans and pricing", summary: PAID_PLANS_SENTENCE },
   { href: "/about", label: "About us", summary: "Who runs skipwait.me and what it sells." },
   { href: "/contact", label: "Contact us", summary: "Reach the team about your account, a payment, or privacy." },
-  { href: "/support", label: "Support", summary: "A person answers, usually within one business day." },
+  { href: "/support", label: "Support", summary: "Self-serve answers first, then email. Replies within 2 business days." },
 ];
 
 /**
