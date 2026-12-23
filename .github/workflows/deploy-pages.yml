@@ -233,11 +233,20 @@ jobs:
         run: |
           set -uo pipefail
           failures=0
+          # A preview deployment's routes are eventually consistent at the edge: on 23 Dec 2026 /explore
+          # answered 404 ten seconds after upload and 200 to every request a minute later. The guarantee is
+          # "a broken artifact never ships", so a path is retried for up to 60 s and only a path that stays
+          # non-200, or that answers 200 with an error page, fails the run.
           for path in / /plans /explore /jobs; do
             body=$(mktemp)
-            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
-            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code"; failures=$((failures+1));
-            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body"; failures=$((failures+1));
+            code=000
+            for attempt in $(seq 1 12); do
+              code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
+              if [ "$code" = "200" ] && ! grep -qi "error code" "$body"; then break; fi
+              sleep 5
+            done
+            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code after retries"; failures=$((failures+1));
+            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body after retries"; failures=$((failures+1));
             else echo "preview ${path} 200"; fi
             rm -f "$body"
           done
