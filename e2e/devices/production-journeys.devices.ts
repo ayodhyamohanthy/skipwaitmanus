@@ -107,20 +107,29 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
     await step(page, info, "company-search", async () => {
       // The app's own search route (D-508), then whatever search control the phone actually shows: a phone's
       // /explore may open its field from a button instead of rendering a desktop search box.
+      // A fresh signed-in session can land back on /plans from a cold entry, so the search is entered the way a
+      // person reaches it (home first) and the arrival is asserted rather than assumed.
+      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      const company = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
-      if (!(await company.isVisible().catch(() => false))) {
-        const field = page.locator('input[type="search"], input[role="searchbox"], input[role="combobox"]').first();
-        if (!(await field.isVisible().catch(() => false))) {
-          await page.getByRole("button", { name: /search/i }).first().click({ timeout: 15_000 }).catch(() => {});
-        }
-        if (await field.isVisible().catch(() => false)) {
-          await field.fill("Wipro");
-          await field.press("Enter");
+      if (!new URL(page.url()).pathname.startsWith("/explore")) {
+        await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      }
+      // The result is a card, not always an anchor: on a phone the search route renders "Wipro" as a control that
+      // navigates. Take whichever the page actually offers, preferring the exact company name.
+      const candidates = [
+        page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first(),
+        page.getByRole("link", { name: /^Wipro$/ }).first(),
+        page.getByRole("button", { name: /^Wipro$/ }).first(),
+      ];
+      let opened = false;
+      for (const candidate of candidates) {
+        if (await candidate.isVisible().catch(() => false)) {
+          await candidate.click({ timeout: STEP_TIMEOUT });
+          opened = true;
+          break;
         }
       }
-      await expect(company).toBeVisible({ timeout: STEP_TIMEOUT });
-      await company.click();
+      if (!opened) throw new Error("no Wipro result was offered on the search page");
       await expect(page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true }))
         .toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))
