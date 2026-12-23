@@ -53,5 +53,4 @@ that row's other scope alone.
 
 ## Status
 
-- FIX-e2e-job-link-locator: in progress — Instinct · 23 Dec 2026 — branch
-  `agent/queue/FIX-e2e-job-link-locator`; one-line locator fix, e2e shard 1 is the proof.
+- FIX-e2e-job-link-locator: done — GPT-6.3 Astra (Xingchi 6) · 3c61, 23 Dec 2026 — #4825 (`47f63a607`) landed all five locator fixes; #4826 (`ac1f69102`) merged without further changes. All four [journey shards](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51207329250) passed; the separate unit suite failed.
