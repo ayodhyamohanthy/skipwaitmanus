@@ -18,7 +18,7 @@ sales/consent wording stays with the owner.**
 | --- | --- |
 | Branch / code | `agent/queue/group-qa-gaps` (D-949); the composed journey `e2e/group-plan.e2e.ts` and `e2e/group-plan-fixtures.ts` updated for all nine gap fixes; exact-head CI run recorded in the pull request |
 | Schema | Prepared local e2e database (`scripts/e2e-server.mjs prepare`): migration `0128_group_plan.sql` (nine group tables), `0177_group_institution_approvals.sql` (admin institution-approval store) plus the applied deploy migrations |
-| Policy / catalog | `group-d413-v1`; catalog `banded-d219-v1`; fixture witness `volumeDiscountBasis: "order"`, `institutionApproved: false` (named fixture assumption, never a production default); production witness leaves the pooling basis open and reads the institution 10% from the admin approval store |
+| Policy / catalog | `group-d413-v1`; catalog `banded-d219-v1`; fixture witness `volumeDiscountBasis: "order"`, `institutionApproved: false` (named fixture assumption, never a production default); production witness counts the order's total extras (`volumeDiscountBasis: "order"`, the owner's decision 21 Dec 2026, commit f340d289e) and reads the institution 10% from the admin approval store |
 | Flags | Shipped default pinned: `GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false` (`readGroupPlanFlags({})`); the journey app injects `enabled: () => true` for the journey only |
 | Command | `LANG=en_US.UTF-8 pnpm exec playwright test -c <throwaway DB-only config>` (no web server) |
 | Result | **3 passed**: flags/recovery, purchase→send→privacy→decline→revocation, refunds→restart recovery |
@@ -65,7 +65,10 @@ removed in `finally` (verified: zero `group-qa-%` users/companies and zero group
    only where they differ (the owner's pooling-basis question), and resolves the institution-only
    10% from the admin institution-approval store (`groupInstitutionApprovals`, migration 0177,
    admin route `POST /api/admin/group-plans/institutions`; `server/groupPlanInstitutionApprovals.ts`,
-   `server/groupPlanRoutes.ts`, `server/groupPlanReviewRoutes.ts`).
+   `server/groupPlanRoutes.ts`, `server/groupPlanReviewRoutes.ts`). Superseded 21 Dec 2026:
+   the owner decided the basis is the order's total extras (commit f340d289e), so the production
+   witness declares `volumeDiscountBasis: "order"` and refuses `group_terms_unconfirmed` only for a
+   witness that declares the basis `unconfirmed`.
 4. **Activation email enqueue was only reachable through admin retry**. Fixed: a settled payment
    enqueues each newly paid allocation's activation email automatically in the webhook settler, and
    the reconcile batch enqueues any paid allocation with no obligation (`enqueueMissingPaid`).
