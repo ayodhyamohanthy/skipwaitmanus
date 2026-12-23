@@ -72,7 +72,6 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
-      showAlerts={isLoaded && Boolean(isSignedIn)}
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
       // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
       // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision
