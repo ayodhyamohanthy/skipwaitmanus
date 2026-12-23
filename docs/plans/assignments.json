@@ -22478,7 +22478,7 @@
       "tier": 2,
       "lane": "pitch-contracts",
       "branch": "agent/queue/pitch-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-556",
       "dependsOn": [],
       "epic": "ROADMAP",
