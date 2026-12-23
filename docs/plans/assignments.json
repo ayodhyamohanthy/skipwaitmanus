@@ -6131,7 +6131,7 @@
       "tier": 1,
       "lane": "push-contracts",
       "branch": "agent/queue/push-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "owns": [
