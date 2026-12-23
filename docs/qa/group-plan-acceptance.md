@@ -1,11 +1,19 @@
 # Group Plan acceptance and readiness
 
 **2026-12-23 — [D-1148](../decisions/D-1148.md): acceptance outstanding; both switches stay off.**
-The #4955 baseline (`4235a9ec7`, MySQL 8.0.46, mocked provider) failed both cancellations: a delayed
-claim left 4 units untouched; a same-time claim hit MySQL 1406 (`sourceCycleKey` 55 vs 16).
-Balances stayed 4→4→4 on replay; 13/731 month ends were wrong. Repairs and [independent-seat TEST
-proof](group-provider-contract.md) remain open. No provider or card run; sales/consent wording still
-requires owner approval.
+Both local runs used `e2e/group-plan.e2e.ts` (blob `c9e753624`), MySQL 8.0.46, mocked Chargebee
+and email, and direct cancellation service calls. Counts show included units before → cancel → replay.
+
+- **Before (`590bd66a7`):** immediate claim hit MySQL 1406 (`sourceCycleKey` 57 characters, limit 16;
+  earlier #4955 fixture `4235a9ec7`: 55). A six-hour delay left 4→4→4. The replacement cycle stayed intact.
+- **After (integrated base `1fee9edc5`):** 6/6 journeys passed in 35.6 s. Both claim times gave 4→0→0;
+  replacement 4→4→4. Grant and expiry cycle IDs matched; 2 purchased and 3 free units remained.
+  Cleanup left zero synthetic buyers, orders or allocations.
+- **Independent calendar check:** every day in 2027–2028 at `09:23:45.678Z`: 13/731 month ends wrong
+  before, 731/731 correct after.
+
+Checkout guard: `76b41d2c1`. [Independent-seat TEST proof](group-provider-contract.md) remains open.
+Live delivery remains unverified; Group sales stay off.
 
 > **20 Dec 2026 (D-826, P0 row `P0-group-plan-switch-revert`):** PR #3752 (`685aaef4f`, merged
 > `68af2fde3`) switched `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` on in production while the gaps

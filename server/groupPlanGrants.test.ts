@@ -3,7 +3,8 @@ import { bandedIncludedReferralsForPlan } from "../shared/bandedGrants";
 import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/bandedCatalog";
 import type { ReferralLevel } from "../shared/planFamily";
 import {
-  groupGrantLedgerKey, groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey, groupWithdrawalLedgerKey,
+  groupCycleIdentity, groupGrantLedgerKey, groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey,
+  groupSeatTermEnd, groupWithdrawalLedgerKey,
   planGroupGrant, planGroupGrantWithdrawal,
   type GroupGrantAllocationFacts, type GroupGrantBalanceFacts, type GroupGrantComponentFacts,
   type GroupGrantFacts, type GroupGrantReceiptFacts, type GroupGrantWalletFacts,
@@ -72,6 +73,22 @@ function grantedFacts(): GroupGrantFacts {
   });
 }
 
+describe("groupSeatTermEnd (D-413)", () => {
+  it.each([
+    ["2027-01-31", "2027-02-28"],
+    ["2028-01-31", "2028-02-29"],
+    ["2028-03-31", "2028-04-30"],
+    ["2027-04-30", "2027-05-30"],
+    ["2027-12-31", "2028-01-31"],
+  ])("ends a seat claimed on %s on %s at the same UTC time of day", (from, to) => {
+    const time = "T23:58:59.321Z";
+    const claimedAt = new Date(from + time);
+    const end = groupSeatTermEnd(claimedAt);
+    expect(claimedAt.toISOString()).toBe(from + time);
+    expect(end.toISOString()).toBe(to + time);
+  });
+});
+
 describe("planGroupGrant", () => {
   it("grants the confirmed term's included referrals and the paid extras into the banded buckets", () => {
     const plan = planGroupGrant(facts());
@@ -87,6 +104,18 @@ describe("planGroupGrant", () => {
 
   it("is a no-op replay once the term's receipts and cycles already exist", () => {
     expect(planGroupGrant(grantedFacts()).status).toBe("duplicate");
+  });
+
+  it("stops granting at the exact clamped February deadline, not in March", () => {
+    const claimedAt = new Date("2027-01-31T10:34:56.789Z");
+    const end = new Date("2027-02-28T10:34:56.789Z");
+    const seat = facts({
+      allocation: allocation({ claimedAt }),
+      components: [planComponent({ termStart: claimedAt, termEnd: end }), referralComponent("mid", 2)],
+      now: new Date(end.getTime() - 1),
+    });
+    expect(planGroupGrant(seat)).toMatchObject({ status: "grant", term: { start: claimedAt, end } });
+    expect(planGroupGrant({ ...seat, now: end })).toEqual({ status: "requires_review", reason: "term_elapsed" });
   });
 
   it("defers a paid term that has not started yet and parks an elapsed one without restarting it", () => {
@@ -193,6 +222,7 @@ describe("planGroupGrant", () => {
     expect(groupGrantLedgerKey("purchased", ALLOCATION, lotKey("executive"), "executive").length).toBeLessThanOrEqual(64);
     expect(groupWithdrawalLedgerKey(ALLOCATION, termKey(), "mid").length).toBeLessThanOrEqual(64);
     expect(cycle("mid").length).toBeLessThanOrEqual(128);
+    expect(groupCycleIdentity(cycle("mid"))).toMatch(/^[0-9a-f]{16}$/);
     expect(termKey().length).toBeLessThanOrEqual(255);
     expect(groupPurchaseLotKey(SITE, ENVIRONMENT, "x".repeat(300), REFERRAL_COMPONENT).length).toBeLessThanOrEqual(200);
   });
