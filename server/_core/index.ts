@@ -55,6 +55,7 @@ const storagePut = r2Configured() ? r2StoragePut : process.env.BUILT_IN_FORGE_AP
 // Forge presigned GET, or DB blobs — matching the storagePut selection above.
 const storageGetBytes = r2Configured() ? r2StorageGetBytes : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY ? forgeStorageGetBytes : dbStorageGetBytes;
 import * as db from "../db";
+import { applyAgentRequestReviewState } from "../agentRequestReviewState";
 import { publicCatalogJobs } from "../testCatalogJobs";
 import { getReferralFlowBaseline } from "../flowBaseline";
 import { sql } from "drizzle-orm";
@@ -579,7 +580,13 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveBearer: token => resolveAgentBearer(token, { store: { findGrantByKeyHash: agentGrantStore.findGrantByKeyHash, isPaused: agentGrantStore.isPaused, touchGrantLastUsed: agentGrantStore.touchLastUsed, verifyLegacyBearer: db.verifyAssistantBearer }, allowed: db.hasAssistantAccess }),
     recordActivity: db.recordOperationalActivity,
     searchJobs: publicCatalogJobs(db.listJobs),
-    listRequests: async userId => (await db.listReferralRequests(userId)).filter(row => row.jobSeekerId === userId),
+    // D-1157: only the grant-backed list_my_requests branch attaches reviewState and filters
+    // foreign/blocked rows before the MCP 25-row cap; legacy sw_ tokens keep the old output.
+    listRequests: async (userId, options) => {
+      const rows = (await db.listReferralRequests(userId)).filter(row => row.jobSeekerId === userId);
+      if (!options?.grant) return rows;
+      return applyAgentRequestReviewState({ ownerUserId: userId, rows, nowMs: Date.now() });
+    },
     listAlerts: userId => db.listSeekerAlerts(userId),
     listResumes: userId => db.listMyUnattachedResumes(userId),
     proposeAsk: (userId, input, grant) => db.proposeAssistantAsk(userId, input, grant),
