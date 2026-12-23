@@ -187,6 +187,24 @@ describe("ALERTS-jobs-return: a marked sign-in return saves the chosen search on
     expect(params(server.state.posts[0]!.address)).toEqual({ q: "engineer", location: "India", saveAlert: null });
   });
 
+  it("saves the marked search once even when the delayed results are a zero-match page", async () => {
+    const server = open("/jobs?q=engineer&location=India&saveAlert=1", { resultsDelay: true, alertsDelay: true });
+    mount(client);
+    expect(screen.getByRole("status", { name: "Loading job results" })).toBeTruthy();
+    resolveNextResults(server, resultPage({ jobs: [], total: 0 }));
+    expect(await screen.findByText("No jobs match this search.")).toBeTruthy();
+    await screen.findByTestId("save-search-alert");
+    expect(server.state.posts).toHaveLength(0);
+    await act(async () => { server.alertsGate!.resolve(); });
+    expect(await screen.findByText(/Alert saved\./)).toBeTruthy();
+    expect(server.state.posts).toHaveLength(1);
+    expect(server.state.posts[0]).toMatchObject({
+      body: { query: "engineer", location: "India", workMode: null, companySlug: null },
+      address: expect.any(String),
+    });
+    expect(params(server.state.posts[0]!.address)).toEqual({ q: "engineer", location: "India", saveAlert: null });
+  });
+
   it("an unmarked delayed visit never saves by itself", async () => {
     const server = open("/jobs?q=engineer&location=India", { resultsDelay: true });
     mount(client);
