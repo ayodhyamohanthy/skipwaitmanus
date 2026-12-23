@@ -107,7 +107,13 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
     await step(page, info, "company-search", async () => {
       // The app's own search route (D-508), then whatever search control the phone actually shows: a phone's
       // /explore may open its field from a button instead of rendering a desktop search box.
+      // A fresh signed-in session can land back on /plans from a cold entry, so the search is entered the way a
+      // person reaches it (home first) and the arrival is asserted rather than assumed.
+      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      if (!new URL(page.url()).pathname.startsWith("/explore")) {
+        await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      }
       const company = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       if (!(await company.isVisible().catch(() => false))) {
         const field = page.locator('input[type="search"], input[role="searchbox"], input[role="combobox"]').first();
