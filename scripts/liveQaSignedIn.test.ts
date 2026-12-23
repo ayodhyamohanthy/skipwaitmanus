@@ -195,7 +195,7 @@ describe("constants", () => {
     expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
     expect(NO_ACCOUNT_MENU).toEqual(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
     for (const route of NO_ACCOUNT_MENU) expect(ROUTES.seeker).toContain(route);
-    expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
+    expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]);
     expect(Object.values(ROUTES).flat().some(r => r.startsWith("/admin"))).toBe(false);
     const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
     for (const route of new Set(Object.values(ROUTES).flat())) expect(app, route).toContain(`path="${route}"`);
@@ -248,8 +248,14 @@ describe("rules", () => {
     expect(judgeRoute({ ...ok, navigationError: "timeout" }).fails).toEqual(["navigation failed: timeout"]);
     expect(judgeRoute({ ...ok, status: 404, consoleErrors: ["x"], failedRequests: ["502 /api/x"], clientErrors: ["400 POST /api/y"], sideways: true, finalPath: "/sign-in" })).toEqual({
       fails: [],
-      findings: ["document answered 404", "1 console error", "1 request answered 5xx", "1 request answered 4xx: 400 POST /api/y", "scrolls sideways at 390", "redirected to /sign-in"],
+      findings: ["document answered 404", "1 console error", "1 request answered 5xx", "1 request answered 4xx: 400 POST /api/y", "scrolls sideways at 1280", "redirected to /sign-in"],
     });
+  });
+  it("names the width in a sideways finding at 320 and at 390", () => {
+    const ok = { route: "/plans", status: 200, pageErrors: [], consoleErrors: [], failedRequests: [], clientErrors: [], sideways: true, finalPath: "/plans", navigationError: null };
+    expect(judgeRoute({ ...ok, width: 320 }).findings).toEqual(["scrolls sideways at 320"]);
+    expect(judgeRoute({ ...ok, width: 390 }).findings).toEqual(["scrolls sideways at 390"]);
+    expect(judgeRoute({ ...ok, width: 1280 }).findings).toEqual(["scrolls sideways at 1280"]);
   });
   it("names each distinct 4xx request once, so the summary says which call failed", () => {
     const ok = { route: "/plans", width: 1280, status: 200, pageErrors: [], consoleErrors: [], failedRequests: [], sideways: false, finalPath: "/plans", navigationError: null };
@@ -276,7 +282,7 @@ describe("runLiveQa", () => {
       `POST ${ORIGIN}/api/auth/reviewer/sign-in seeker@reviewer.skipwait.me`,
       `POST ${ORIGIN}/api/auth/reviewer/sign-in referrer@reviewer.skipwait.me`,
     ]);
-    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 2);
+    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 3);
     expect(h.calls.filter(c => /^(FETCH|POST|GOTO) /.test(c)).every(c => c.split(" ")[1].startsWith(ORIGIN))).toBe(true);
     expect(summary.release).toEqual({ api: API_SHA, web: WEB_SHA });
     expect(h.files.has(path.join("live-qa", "referrer", "referrer-impact-390.png"))).toBe(true);
@@ -314,7 +320,7 @@ describe("runLiveQa", () => {
     expect(code).toBe(0);
     expect(summary.release).toEqual({ api: API_SHA, web: webB });
     expect(summary.inconclusive).toBeUndefined();
-    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 2 * 2);
+    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 3 * 2);
     expect(h.lines.join("\n")).toMatch(/release changed during the run.*retrying/i);
     expect(h.outputs).toEqual([`web_sha=${webB}`]);
   });
@@ -521,8 +527,9 @@ describe("runLiveQa", () => {
     const { code, summary } = await run(h);
     const routes = summary.roles[0].routes.filter((r: { route: string }) => r.route === "/plans");
     expect(code).toBe(1);
-    expect(routes.map((r: { width: number }) => r.width)).toEqual([1280, 390]);
+    expect(routes.map((r: { width: number }) => r.width)).toEqual([1280, 390, 320]);
     expect(routes.map((r: { fails: string[] }) => r.fails)).toEqual([
+      ["account menu: button Account menu is not visible"],
       ["account menu: button Account menu is not visible"],
       ["account menu: button Account menu is not visible"],
     ]);
@@ -534,7 +541,8 @@ describe("runLiveQa", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0]?.body).toContain("**1280px**");
     expect(issues[0]?.body).toContain("**390px**");
-    expect(issues[0]?.body?.match(/account menu: button Account menu is not visible/g)).toHaveLength(2);
+    expect(issues[0]?.body).toContain("**320px**");
+    expect(issues[0]?.body?.match(/account menu: button Account menu is not visible/g)).toHaveLength(3);
   });
 
   it("BUG-4402: reloads a route once when the account menu is not visible because the page rendered signed-out, then passes", async () => {
@@ -575,7 +583,7 @@ describe("runLiveQa", () => {
     expect(h.calls.some(c => c.startsWith("GOTO") && ROUTES.seeker.includes(new URL(c.split(" ")[1]).pathname) && !ROUTES.referrer.includes(new URL(c.split(" ")[1]).pathname))).toBe(false);
     expect(summary.roles[0].signIn).toMatchObject({ ok: false, status: 401 });
     expect(h.lines.join("\n")).toMatch(/seeker: sign-in failed \(401\).*reset/);
-    expect(summary.roles[1].routes).toHaveLength(ROUTES.referrer.length * 2);
+    expect(summary.roles[1].routes).toHaveLength(ROUTES.referrer.length * 3);
   });
 
   it("BUG-4438: writes a summary with the role's sign-in failure when the sign-in request times out", async () => {
@@ -727,6 +735,7 @@ describe("runLiveQa", () => {
     expect(h.calls.filter(c => c.startsWith("GOTO"))).toEqual([
       `GOTO ${ORIGIN}/employer 1280`, `GOTO ${ORIGIN}/employer/talent 1280`, `GOTO ${ORIGIN}/employer/billing 1280`,
       `GOTO ${ORIGIN}/employer 390`, `GOTO ${ORIGIN}/employer/talent 390`, `GOTO ${ORIGIN}/employer/billing 390`,
+      `GOTO ${ORIGIN}/employer 320`, `GOTO ${ORIGIN}/employer/talent 320`, `GOTO ${ORIGIN}/employer/billing 320`,
     ]);
     expect(summary.roles.map((r: { role: string }) => r.role)).toEqual(["employer"]);
     expect(h.files.has(path.join("live-qa", "employer", "employer-billing-390.png"))).toBe(true);
