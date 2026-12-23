@@ -1,4 +1,5 @@
 import express from "express";
+import type { Request } from "playwright/test";
 import request from "supertest";
 import { registerBandedCheckoutRoutes } from "../server/bandedCheckoutRoutes";
 import { DEMO_TEST_BILLING_EMAIL } from "../server/demoTestBilling";
@@ -33,29 +34,45 @@ for (const width of [1280, 390]) {
       process.env.DEMO_TEST_BILLING_ENABLED = "true";
       delete process.env.CHARGEBEE_SITE;
       delete process.env.CHARGEBEE_API_KEY;
+      const pendingOffers: Request[] = [];
       await page.route("**/api/chargebee/banded/**", async route => {
-        if (route.request().method() !== "GET" || new URL(route.request().url()).pathname !== offer) {
+        const browserRequest = route.request();
+        if (browserRequest.method() !== "GET" || new URL(browserRequest.url()).pathname !== offer) {
           breakage.push("Unexpected banded checkout request");
           return route.abort();
         }
+        pendingOffers.push(browserRequest);
         const result = await request(app).get(offer);
-        await route.fulfill({ status: result.status, body: result.text, contentType: result.type,
-          headers: { "cache-control": result.get("cache-control") ?? "" } });
+        await route.fulfill({
+          status: result.status,
+          body: result.text,
+          contentType: result.type,
+          headers: { "cache-control": result.get("cache-control") ?? "" },
+        });
       });
 
-      const response = page.waitForResponse(offer);
-      await page.goto("/requests");
-      const received = await response;
-      expect(received.status()).toBe(200);
-      expect(received.headers()["cache-control"]).toBe("private, no-store");
-      expect(await received.json()).toEqual({ onSale: false });
+      const checkOffers = async () => {
+        for (const lookup of pendingOffers) {
+          const received = await lookup.response();
+          if (!received) throw new Error("Offer request failed without a response");
+          expect(received.status()).toBe(200);
+          expect(received.headers()["cache-control"]).toBe("private, no-store");
+          expect(await received.json()).toEqual({ onSale: false });
+        }
+        pendingOffers.length = 0;
+      };
 
+      await page.goto("/requests");
       const next = page.getByRole("region", { name: "Your next step" }).getByRole("link", { name: "Find a company" });
       await expect(next).toBeVisible();
+      // Below 500px the hidden offer slot can skip the read. Validate every read on either viewport.
+      if (width === 1280) await expect.poll(() => pendingOffers.length).toBeGreaterThan(0);
+      await checkOffers();
       await expect(page.getByTestId("goal-claim-offer-button")).toHaveCount(0);
       await testInfo.attach(`requests-${width}`, { body: await page.screenshot(), contentType: "image/png" });
       await next.click();
       await expect(page).toHaveURL("/explore");
+      await checkOffers();
     } finally {
       for (const [key, value] of saved) {
         if (value === undefined) delete process.env[key];
