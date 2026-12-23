@@ -3129,7 +3129,9 @@
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B4-5. Reproduce first, then fix.",
-      "epic": "GAPS-dec9"
+      "epic": "GAPS-dec9",
+      "needsAccess": "demo-accounts",
+      "needsAccessReason": "the D-393 sandbox conversation between the fixed demo seeker and referrer accounts with matching and clean messages at 1280 and 390, and the one-tap report reaching the admin queue, need the demo credentials (repository secrets; no session holds them) and a sandbox conversation; no live QA mode covers the chat money guard (the safety mode covers reports, blocks and suggestions, not chat)."
     },
     {
       "row": "ROADMAP",
@@ -5138,7 +5140,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels-contracts"
       ],
@@ -5246,7 +5248,7 @@
       "tier": 1,
       "lane": "d048-kit-company-signin",
       "branch": "agent/queue/d048-k-kit-company-claim-signin",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -6042,7 +6044,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-486",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
@@ -6129,7 +6131,7 @@
       "tier": 1,
       "lane": "push-contracts",
       "branch": "agent/queue/push-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "owns": [

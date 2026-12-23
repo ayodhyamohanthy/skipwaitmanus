@@ -175,7 +175,12 @@ jobs:
           VITE_ERASURE_COMPLETION_ENABLED: "true"
           VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
           VITE_WEB_PUSH_ENABLED: "true"
-          VITE_REASONS_COACH_ENABLED: "true"
+          # RELEASE-coach-surface-off (owner, 23 Dec 2026): the coach's provider is unfunded, so the
+          # service answers 503 to every press (server/_core/index.ts: "Coach stays dark and unfunded; no
+          # env value enables it"). With the client flag on, /ask rendered a "Sharpen this" button whose
+          # only outcome was that 503 - a control that errors is worse than no control. Flip to "true"
+          # only once REASONS_COACH_PROVIDER config exists and the service reports ready.
+          VITE_REASONS_COACH_ENABLED: "false"
           VITE_REFERRER_CONTINUITY_ENABLED: "true"
           VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
           # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
