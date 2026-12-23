@@ -101,17 +101,7 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 
 ### 2. Mobile screens are held to app standards
 
-**The owner's words:** "We need to follow mobile app design principles pwa principles and everything". Every mobile screen is judged as an app, not as a website that happens to fit a phone:
-
-- thumb-sized tap targets, and the primary action inside the thumb zone rather than at the top of the screen;
-- safe-area insets respected on a notch and a home bar;
-- nothing that depends on hover to be discovered or used;
-- the on-screen keyboard never covering the field being typed into;
-- the back gesture and hardware back behaving like an app, not a browser history jump;
-- an installable PWA that opens offline with a real shell instead of a browser error;
-- no layout shift on load, and no double-tap zoom firing on a control.
-
-Where these disagree with the frozen goal-focused design rules (D-477 and the `--g-*` tokens), the goal-focused rule wins and the lane reports where it happened. The device pass is what proves this list, which is why the two rules sit together.
+**The owner's words:** "We need to follow mobile app design principles pwa principles and everything", because "mobile is one thing which most of the things break". The standard itself is [`docs/MOBILE-PWA-STANDARD.md`](./docs/MOBILE-PWA-STANDARD.md), which is the single source for what a mobile screen must do; this file is the single source for how a device pass is run. Where a mobile rule and a frozen goal-focused rule disagree, the goal-focused rule wins and the lane reports the disagreement.
 
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
@@ -929,3 +919,15 @@ needed one comparison of the due threshold against the create time.
 Before naming a defect, read the artefact's own output - the resolved target, the HTTP requests row,
 the merged sha - and, for anything that "did not run", check that it was due before explaining why it
 did not.
+
+## Mobile app and PWA standards (owner, Dec 23 2026)
+
+The owner: "We need to follow mobile app design principles pwa principles and everything", and on why:
+"Because mobile is one thing which most of the things break". Every mobile screen is held to
+[`docs/MOBILE-PWA-STANDARD.md`](./docs/MOBILE-PWA-STANDARD.md): thumb-sized tap targets, the primary
+action in the thumb zone, safe-area insets on notches and the home bar, nothing that depends on hover,
+the keyboard never covering the field being typed into, back gesture behaving like an app, an
+installable PWA that opens offline on a real shell, no layout shift on load, and no double-tap zoom on
+controls. The real-device pass is the proof of record for anything user-facing and is the default, not
+a final step; a lane that cannot run it says so and names the reason. Where a mobile rule and a frozen
+goal-focused rule disagree, the goal-focused rule wins and the disagreement is reported.
