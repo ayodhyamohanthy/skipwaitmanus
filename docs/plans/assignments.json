@@ -31959,7 +31959,7 @@
       "tier": 2,
       "lane": "free-credits-card-build",
       "branch": "agent/queue/free-credits-card-build",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1126",
       "dependsOn": [],
       "epic": "ROADMAP",
