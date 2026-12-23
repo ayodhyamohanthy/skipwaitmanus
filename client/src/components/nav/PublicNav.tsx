@@ -48,7 +48,7 @@ export function PublicNavLinks({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-0 text-g-meta text-g-ink-2 sm:gap-x-4", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-0 text-g-meta text-g-ink-2 max-gdesk:gap-2 sm:gap-x-4", className)}>
       {links.map(item => {
         const active = item.href === current;
         return (
@@ -59,7 +59,7 @@ export function PublicNavLinks({
             className={cn(
               "inline-flex min-h-11 items-center whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink sm:min-h-0",
               active ? "font-semibold text-g-ink underline decoration-g-ink underline-offset-[6px]" : null,
-              item.phoneRow ? null : "max-sm:hidden",
+              item.phoneRow ? "max-gdesk:min-w-11 max-gdesk:justify-center" : "max-sm:hidden",
             )}
           >
             {item.label}
@@ -100,16 +100,17 @@ export function PublicHeader({
   const navLinks = links ?? PUBLIC_NAV_LINKS;
   return (
     <header lang={lang} className={cn("border-b border-g-hairline bg-g-surface", className)}>
-      <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-1.5", width === "reading" ? "max-w-3xl" : "max-w-[1120px] gdesk:px-8")}>
+      {/* Below 360px, trim the gutters and Sign in type, not the four 44px targets or their 8px gaps. */}
+      <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-1.5 max-gdesk:gap-2 max-[22.5rem]:px-1", width === "reading" ? "max-w-3xl" : "max-w-[1120px] gdesk:px-8")}>
         <a href="/" aria-label="skipwait.me home" className="inline-flex min-h-11 shrink-0 items-center gdesk:min-h-0">
           <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-4 w-auto gdesk:h-5" />
         </a>
-        <nav aria-label="Site" className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-0">
+        <nav aria-label="Site" className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-0 max-gdesk:gap-2">
           <PublicNavLinks current={current} links={links} />
           {/* A phone keeps Pricing and Plans in the row and the rest one tap away, so the header stays one
               row at 320px instead of wrapping to two (SCORECARD-nav-shell, 21 Dec 2026). */}
           <details className="group relative sm:hidden">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-g-meta text-g-ink-2">Menu</summary>
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-g-meta text-g-ink-2 max-gdesk:min-w-11 max-gdesk:justify-center">Menu</summary>
             {/* SCORECARD-phone-menu (owner, 21 Dec 2026): the disclosure used to float over the page with nothing
                 behind it, so the page's own text showed between the items and the list had no edge. It now has a
                 scrim over the page that closes it on a tap, and the panel has its own width, background and a
@@ -133,7 +134,7 @@ export function PublicHeader({
           {account ?? (
             <a
               href={signInHref}
-              className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink sm:min-h-0"
+              className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:min-w-11 max-gdesk:justify-center max-[22.5rem]:text-g-meta sm:min-h-0"
             >
               Sign in
             </a>

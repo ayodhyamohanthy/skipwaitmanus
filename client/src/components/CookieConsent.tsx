@@ -233,9 +233,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "bar") {
     return (
-      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
-        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-1 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
+        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-3.5 flex flex-wrap justify-end gap-x-2 gap-y-5" essentialOnly={essentialOnly} onChoose={save} />
       </div>
     );
   }

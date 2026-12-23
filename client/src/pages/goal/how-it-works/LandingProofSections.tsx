@@ -160,7 +160,7 @@ export function LandingFooter() {
             <h3 className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">{col.title}</h3>
             <ul className="mt-4 space-y-2.5">
               {col.links.map(([href, label]) => (
-                <li key={label}><Link href={href} className="inline-flex min-h-11 min-w-11 items-center gdesk:min-h-0 gdesk:min-w-0 text-g-small opacity-70 hover:opacity-100">{label}</Link></li>
+                <li key={label}><Link href={href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center text-g-small opacity-70 hover:opacity-100">{label}</Link></li>
               ))}
             </ul>
           </nav>

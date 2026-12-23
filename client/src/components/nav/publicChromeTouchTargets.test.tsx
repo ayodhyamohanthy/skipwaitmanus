@@ -24,9 +24,20 @@ const FRAME_LINKS = [
 ] as const;
 
 function expectMinimumBox(link: HTMLElement) {
-  expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining([
-    "inline-flex", "min-h-11", "min-w-11", "items-center", "gdesk:min-h-0", "gdesk:min-w-0",
+  const classes = link.className.split(/\s+/);
+  for (const token of ["inline-flex", "min-h-11", "min-w-11", "items-center"]) {
+    expect(classes).toContain(`max-gdesk:${token}`);
+    expect(classes).not.toContain(token);
+  }
+}
+
+function expectBarTarget(button: HTMLElement) {
+  expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "h-8"]));
+  // The 44px hit area extends 6px beyond each edge of a 32px choice, even when the row wraps.
+  expect(button.parentElement?.className.split(/\s+/)).toEqual(expect.arrayContaining([
+    "mt-3.5", "flex-wrap", "gap-x-2", "gap-y-5",
   ]));
+  expect(screen.getByTestId("cookie-consent-bar").className.split(/\s+/)).toContain("pb-[calc(0.5rem+env(safe-area-inset-bottom))]");
 }
 
 beforeEach(() => {
@@ -50,6 +61,25 @@ describe("public chrome phone touch targets (D-1121)", () => {
     expect(logo.className.split(/\s+/)).toEqual(expect.arrayContaining([
       "inline-flex", "min-h-11", "items-center", "gdesk:min-h-0",
     ]));
+  });
+
+  it("fits the phone header's 44px controls and 8px gaps at 320, with wrapping for larger text", () => {
+    render(<PublicHeader />);
+    const site = screen.getByRole("navigation", { name: "Site" });
+    const pricing = within(site).getByRole("link", { name: "Pricing" });
+    const plans = within(site).getByRole("link", { name: "Plans" });
+    const menu = within(site).getByText("Menu", { selector: "summary" });
+    const signIn = within(site).getByRole("link", { name: "Sign in" });
+    for (const control of [pricing, plans, menu, signIn]) {
+      expect(control.className.split(/\s+/)).toEqual(expect.arrayContaining([
+        "min-h-11", "max-gdesk:min-w-11", "max-gdesk:justify-center",
+      ]));
+    }
+    for (const row of [site.parentElement, site, pricing.parentElement]) {
+      expect(row?.className.split(/\s+/)).toEqual(expect.arrayContaining(["flex-wrap", "max-gdesk:gap-2"]));
+    }
+    expect(site.parentElement?.className.split(/\s+/)).toEqual(expect.arrayContaining(["px-5", "max-[22.5rem]:px-1"]));
+    expect(signIn.className.split(/\s+/)).toContain("max-[22.5rem]:text-g-meta");
   });
 
   it("gives all policy footer links both minimum dimensions, including narrow Terms and About", () => {
@@ -76,7 +106,7 @@ describe("public chrome phone touch targets (D-1121)", () => {
     const home = trail.getByRole("link", { name: "Home" });
     expect(home.getAttribute("href")).toBe("/");
     expect(trail.getByText("Privacy & trust").closest("li")?.getAttribute("aria-current")).toBe("page");
-    expect(home.className.split(/\s+/)).toContain("g-hit");
+    expect(home.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "gdesk:after:hidden"]));
   });
 
   it("expands every related-reading link while preserving its accessible title, href and sibling summary", () => {
@@ -93,7 +123,10 @@ describe("public chrome phone touch targets (D-1121)", () => {
       if (!siblingRoute) throw new Error(`Missing registered guide ${sibling.route}`);
       const link = nav.getByRole("link", { name: siblingRoute.title });
       expect(link.nextElementSibling?.textContent).toBe(sibling.summary);
-      expect(link.className.split(/\s+/)).toContain("g-hit");
+      // A wrapped inline anchor would give ::after a fragmented containing block at 320px.
+      expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining([
+        "g-hit", "max-gdesk:inline-block", "max-gdesk:max-w-full", "gdesk:after:hidden",
+      ]));
     }
   });
 
@@ -109,7 +142,7 @@ describe("public chrome phone touch targets (D-1121)", () => {
     expect(notice.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
     for (const button of buttons) {
       expect(button.getAttribute("type")).toBe("button");
-      expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "h-8"]));
+      expectBarTarget(button);
     }
     fireEvent.click(notice.getByRole("button", { name: label }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe(choice);
@@ -126,7 +159,7 @@ describe("public chrome phone touch targets (D-1121)", () => {
     expect(notice.getAllByRole("button")).toHaveLength(1);
     const button = notice.getByRole("button", { name: "Got it" });
     expect(notice.queryByRole("button", { name: "Accept all" })).toBeNull();
-    expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "h-8"]));
+    expectBarTarget(button);
     fireEvent.click(button);
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog")).toBeNull();
