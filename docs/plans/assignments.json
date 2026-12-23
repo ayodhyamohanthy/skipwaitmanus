@@ -1699,7 +1699,7 @@
       "tier": 2,
       "lane": "jobs-filters-company-sort",
       "branch": "agent/queue/jobs-filters-company-sort",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
@@ -1740,7 +1740,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-503",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-link-company",
       "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
@@ -1846,7 +1846,7 @@
     {
       "row": "ROADMAP",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-501",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -1874,7 +1874,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
       "syncedTo": "D-501",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LOC-typeahead",
       "tier": 2,
@@ -1924,7 +1924,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
       "syncedTo": "D-501",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LOC-job-places",
       "tier": 1,
@@ -2684,7 +2684,12 @@
         "e2e/devices/production-journeys.devices.ts",
         "scripts/browserstack-devices.mjs",
         "AGENTS.md",
-        "docs/MOBILE-PWA-STANDARD.md"
+        "docs/MOBILE-PWA-STANDARD.md",
+        "docs/DEVICE-GUIDELINES.md",
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts",
+        "e2e/devices/playwright.android.config.ts",
+        "e2e/devices/measure.ts"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"

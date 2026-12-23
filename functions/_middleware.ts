@@ -244,7 +244,11 @@ const CSP_POLICY = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
   `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_SCRIPT_HOSTS}`,
-  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
+  // CWV-beacon-connect (23 Dec 2026): Cloudflare Web Analytics ships a beacon from
+  // static.cloudflareinsights.com (already in script-src) and it POSTs its measurements to
+  // https://cloudflareinsights.com/cdn-cgi/rum. Without that host in connect-src the beacon loads and
+  // every report is blocked, which reads as "no field data" rather than as a CSP error.
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ https://cloudflareinsights.com ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");

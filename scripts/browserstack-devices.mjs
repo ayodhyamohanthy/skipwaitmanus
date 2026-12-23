@@ -126,6 +126,30 @@ export function resolveDevices(devices, classes = DEVICE_CLASSES) {
   return { resolved, missing };
 }
 
+
+/** browserstack.yml for the provider's Node SDK, which is the only Playwright route that runs Android Chrome. */
+export function androidYaml(devices, { buildName = "skipwait-devices" } = {}) {
+  const platforms = devices
+    .filter(device => device.engine === "chromium")
+    .map(device => [
+      "  - browserName: chrome",
+      device.osVersion ? `    osVersion: "${device.osVersion}"` : null,
+      `    deviceName: ${device.device}`,
+    ].filter(Boolean).join("\n"));
+  if (!platforms.length) return null;
+  return [
+    "projectName: skipwait-live-devices",
+    `buildName: ${buildName}`,
+    "debug: false",
+    "consoleLogs: disabled",
+    "networkLogs: false",
+    "video: false",
+    "platforms:",
+    ...platforms,
+    "",
+  ].join("\n");
+}
+
 function authorization(env) {
   const username = (env.BROWSERSTACK_USERNAME ?? "").trim();
   const accessKey = (env.BROWSERSTACK_ACCESS_KEY ?? "").trim();
@@ -187,11 +211,25 @@ async function main(argv, { env = process.env, fetchImpl = fetch } = {}) {
     console.log(`device plan: ${verdict.ok ? "ok" : "REFUSED"} - ${verdict.reason}`);
     if (!verdict.ok) return refuse(verdict.reason);
     for (const device of resolved) console.log(`  ${device.id}: ${device.device}${device.osVersion ? ` (OS ${device.osVersion})` : ""} - ${device.browser}`);
+    // BrowserStack's Playwright CDP endpoint serves WebKit devices; Android Chrome needs the Node SDK. The two lists
+    // are written separately so neither path has to guess.
+    const webkit = resolved.filter(device => device.engine === "webkit");
+    const chromium = resolved.filter(device => device.engine === "chromium");
     const out = flag("--out");
     if (out) {
       await mkdir(path.dirname(out), { recursive: true });
-      await writeFile(out, `${JSON.stringify({ tier, devices: resolved }, null, 2)}\n`);
-      console.log(`device list written to ${out}`);
+      await writeFile(out, `${JSON.stringify({ tier, devices: webkit }, null, 2)}\n`);
+      console.log(`webkit device list written to ${out} (${webkit.length})`);
+    }
+    const ymlPath = flag("--android-yml");
+    if (ymlPath) {
+      const yml = androidYaml(chromium, { buildName: (env.DEVICE_BUILD_NAME ?? "").trim() || "skipwait-devices" });
+      if (yml) {
+        await writeFile(ymlPath, yml);
+        console.log(`android sdk config written to ${ymlPath} (${chromium.length})`);
+      } else {
+        console.log("no android device in this tier; the SDK path is skipped");
+      }
     }
     return 0;
   }

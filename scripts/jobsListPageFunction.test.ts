@@ -243,6 +243,25 @@ describe("functions/jobs (numbered pages)", () => {
     expect(`${firstText}${rest}`).toContain(`<a href="${jobPath(job(1))}">Platform Engineer 1</a>`);
   });
 
+  // JOBS-page-seed (23 Dec 2026): the document carries the answer it rendered, keyed by the exact request
+  // the app would make, so the app paints those rows instead of fetching the same page again.
+  const seedOf = (html: string) => {
+    const raw = /<script type="application\/json" data-skipwait-jobs-seed="1">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    return raw === undefined ? null : JSON.parse(raw) as { key: string; response: { jobs: { title: string }[] } };
+  };
+
+  it("JOBS-page-seed: the streamed page carries the page-1 answer under the app's own request key", async () => {
+    const { ctx } = context("", { api: () => new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }) });
+    const seed = seedOf(await (await run(ctx)).text());
+    expect(seed?.key).toBe("/api/jobs/results?offset=0");
+    expect(seed?.response.jobs[0].title).toBe("Platform Engineer 1");
+  });
+
+  it("JOBS-page-seed: a query's page carries that query's key, so a different search never reuses it", async () => {
+    const { ctx } = context("?q=dev", { api: () => new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }) });
+    expect(seedOf(await (await run(ctx)).text())?.key).toBe("/api/jobs/results?q=dev&offset=0");
+  });
+
   it("D-925: closes the streamed shell after the bounded list wait when the API is still pending", async () => {
     vi.useFakeTimers();
     try {
