@@ -182,6 +182,16 @@ Measuring the top performer is therefore part of the work rather than a separate
 
 **The same rule applies to a positive claim about a mechanism.** Naming a cause - a bundler folding a constant, a cache serving a stale shell, a switch reading false - is a measurement too, and it needs the same proof: the expression that decides it, the built artefact where the consequence would appear, and the set that was searched for it. A plausible mechanism that fits the symptom is a hypothesis until one of those is shown.
 
+## A harness failure is not a fact about the product (owner, 23 Dec 2026)
+
+**Before reporting that the product is broken because a test, a script or a capture failed, show that the harness was measuring the right thing at the right moment.** A harness can be wrong in ways that look exactly like a defect: a search run against a stale checkout, a capture read before the app finished rendering, a click that a real finger makes after an animation the synthetic click does not wait for.
+
+- **The signal:** a failure reported as a product defect where the failure is a state read at one instant, or a search whose scope was chosen by hand.
+- **The failure mode:** a defect filed from a harness that was measuring the wrong thing, which costs more than a missed bug because it sends people to fix code that works - and, worse, it teaches everyone to distrust the next real one.
+- **The test:** an assertion on state the page changes asynchronously waits for the change rather than reading it; and any bug filed from a harness names the moment of measurement and how that moment was established. "The test read the URL one beat after the click" and "QA reproduced it by hand on the live build and it worked" are both measurements. "The test failed" is not.
+
+**The three rules of 23 Dec 2026 are one rule in three shapes** - prove the set, prove the cause, prove the instrument - and a fourth shape noticed tomorrow means the rule needs to be more general, not that the file needs another section.
+
 ## The pull is being found, not asking (owner, 23 Dec 2026)
 
 **The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGB6C5050MG3TRNPES8TH59`: "There should be a strong pull, like a LinkedIn profile, for us too"; `phonemsg-01MAGBGQTRDHM8HKVND7BPWA4C`: "Need a stronger pull"; `phonemsg-01MAGBWTVNWW2MFBTYR2H0CEJB`: "Push to repo"). His purpose, stated with it: the product must have a pull of its own, the way a LinkedIn profile pulls recruiters, instead of every flow depending on the seeker acting first.
