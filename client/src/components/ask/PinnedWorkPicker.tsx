@@ -57,7 +57,7 @@ export function PinnedWorkPicker({ work }: { work: PinnedWorkState }) {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3 g-focus-inside">
             {pieces.map(piece => (
               <GoalFilterChip
                 key={piece.id}

@@ -33,7 +33,7 @@ export function GoalGroupPlans({ emails, selections, onPlanChange, onExtraChange
       {mode === "addition" ? <p className="text-g-meta text-g-ink-2">Adding seats to your existing group. Existing seats and their terms do not change.</p> : null}
       <div className="grid gap-2">
         <h2 className="text-g-label text-g-ink">Currency</h2>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Quote currency">
+        <div className="flex flex-wrap gap-3 g-focus-inside" role="group" aria-label="Quote currency">
           <GoalFilterChip label="INR · India" pressed={currency === "INR"} onPressedChange={() => onCurrencyChange("INR")} />
           <GoalFilterChip label="USD · outside India" pressed={currency === "USD"} onPressedChange={() => onCurrencyChange("USD")} />
         </div>

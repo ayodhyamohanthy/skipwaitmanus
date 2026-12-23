@@ -38,7 +38,7 @@ export default function GoalHelp() {
       <div className="mt-6">
         <GoalSearchInput label="Search help" value={query} onChange={setQuery} placeholder="Search: referral requests, verify, plans…" />
       </div>
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Help categories">
+      <div className="mt-3 flex flex-wrap gap-3 g-focus-inside" role="group" aria-label="Help categories">
         <GoalFilterChip label="All" pressed={category === "All"} onPressedChange={() => setCategory("All")} />
         {HELP_CATEGORIES.map(name => (
           <GoalFilterChip key={name} label={name} pressed={category === name} onPressedChange={() => setCategory(name)} />

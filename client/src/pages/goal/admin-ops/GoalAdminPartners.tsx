@@ -139,7 +139,7 @@ export default function GoalAdminPartners() {
     <AdminGoalFrame screen="admin-partners">
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
-      <div role="group" aria-label="B2B inventory sections" className="mb-6 flex flex-wrap gap-2">
+      <div role="group" aria-label="B2B inventory sections" className="mb-6 flex flex-wrap gap-3 g-focus-inside">
         <GoalFilterChip label="Partner modules" pressed={tab === "modules"} onPressedChange={() => setTab("modules")} />
         <GoalFilterChip label="Sponsored roles" pressed={tab === "sponsored"} onPressedChange={() => setTab("sponsored")} count={sponsorships.length} />
       </div>

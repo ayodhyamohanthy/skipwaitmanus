@@ -37,7 +37,7 @@ export function PolicyCheck() {
       <p id="refer-policy-question" className="max-w-md text-g-body text-g-ink">
         {REFER_DOOR.policy.question}
       </p>
-      <div role="group" aria-labelledby="refer-policy-question" className="mt-4 flex flex-wrap gap-2">
+      <div role="group" aria-labelledby="refer-policy-question" className="mt-4 flex flex-wrap gap-3 g-focus-inside">
         {REFER_DOOR_ANSWER_ORDER.map(choice => (
           <GoalFilterChip
             key={choice}

@@ -343,12 +343,12 @@ export function GoalAdminFeedback({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: {
           </GoalNextStep>
           <div className="mt-6 grid gap-6 gdesk:grid-cols-[340px_minmax(0,1fr)]">
             <section aria-label="Feedback list" className={`min-w-0 ${CARD}`}>
-              <div role="group" aria-label="Feedback type" className="flex flex-wrap gap-2 border-b border-g-hairline p-3">
+              <div role="group" aria-label="Feedback type" className="flex flex-wrap gap-3 g-focus-inside border-b border-g-hairline p-3">
                 {TYPE_FILTERS.map(([id, label]) => (
                   <GoalFilterChip key={id} label={label} pressed={typeFilter === id} onPressedChange={() => setTypeFilter(id)} />
                 ))}
               </div>
-              <div role="group" aria-label="Feedback status" className="flex flex-wrap gap-2 border-b border-g-hairline p-3">
+              <div role="group" aria-label="Feedback status" className="flex flex-wrap gap-3 g-focus-inside border-b border-g-hairline p-3">
                 {STATUS_FILTERS.map(([id, label]) => (
                   <GoalFilterChip key={id} label={label} pressed={statusFilter === id} onPressedChange={() => setStatusFilter(id)} />
                 ))}

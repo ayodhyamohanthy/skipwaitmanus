@@ -129,7 +129,7 @@ export default function GoalProfile() {
 
   return shell(<>
     {!online ? <OfflineNotice /> : null}
-    <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Profile type">
+    <div className="mt-6 flex flex-wrap items-center gap-3 g-focus-inside" role="group" aria-label="Profile type">
       <GoalFilterChip label="Seeker profile" pressed={role === "seeker"} onPressedChange={() => setRole("seeker")} />
       <GoalFilterChip label="Referrer profile" pressed={role === "referrer"} onPressedChange={() => setRole("referrer")} />
     </div>

@@ -40,6 +40,14 @@ h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; }
+
+/* The focus ring paints 7px outside the control's box (3px ring + 4px offset). Two
+   controls laid out closer than 14px therefore have rings that touch each other, and
+   any ink closer than 7px is reached by the ring: at 320px that is what put a ring on
+   the setup step count. Dense groups opt in here and the same 3px ring is drawn inside
+   the control's own box, so the ring stays inside its own component and the 8px
+   target spacing in docs/MOBILE-PWA-STANDARD.md still holds. */
+.g-focus-inside :is(button, a, input, select, textarea):focus-visible { outline-offset: -3px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 /* Disabled language for legacy buttons: one solid grey state. */

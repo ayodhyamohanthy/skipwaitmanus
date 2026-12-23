@@ -50,7 +50,7 @@ export function RequestArt() {
         </div>
       </div>
 
-      <div role="group" aria-label={REFER_DOOR.art.decision} className="mt-5 flex flex-wrap gap-2">
+      <div role="group" aria-label={REFER_DOOR.art.decision} className="mt-5 flex flex-wrap gap-3 g-focus-inside">
         <GoalFilterChip
           label="Accept"
           pressed={accepted}

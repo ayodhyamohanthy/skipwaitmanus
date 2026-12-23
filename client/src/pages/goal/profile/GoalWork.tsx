@@ -145,7 +145,7 @@ export default function GoalWork() {
           <div className="mt-4"><GoalButton variant="primary" touch="large" disabledReason={!online ? "You're offline" : undefined} onClick={() => { setAdding(true); setError(""); }}>Add work</GoalButton></div>
         </GoalNextStep>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Work view">
+        <div className="mt-6 flex flex-wrap items-center gap-3 g-focus-inside" role="group" aria-label="Work view">
           <GoalFilterChip label="My view" pressed={view === "mine"} onPressedChange={() => setView("mine")} />
           <GoalFilterChip label="What a referrer sees" pressed={view === "referrer"} onPressedChange={() => setView("referrer")} />
         </div>

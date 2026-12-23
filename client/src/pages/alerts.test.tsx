@@ -78,7 +78,8 @@ describe("Alerts center", () => {
     for (const name of ["All", "Unread"]) {
       const control = screen.getByRole("button", { name: name === "Unread" ? /^Unread/ : name });
       const classes = control.className.split(" ");
-      expect(classes).toEqual(expect.arrayContaining(["g-hit", "h-8", "rounded-g-control"]));
+      // MOBILE-PWA-STANDARD item 1: the control box is 44px (min-h-11), not the 32px h-8 this pinned.
+      expect(classes).toEqual(expect.arrayContaining(["g-hit", "min-h-11", "rounded-g-control"]));
       expect(control.getAttribute("aria-pressed")).toBe(name === "All" ? "true" : "false");
     }
     const markAll = screen.getByRole("button", { name: "Mark all read" });

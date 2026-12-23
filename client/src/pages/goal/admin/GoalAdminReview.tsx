@@ -139,7 +139,7 @@ export default function GoalAdminReview() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
       <div className="grid gap-6 gdesk:grid-cols-[340px_minmax(0,1fr)]">
         <section aria-label="Cases" className="min-w-0 border border-g-hairline bg-g-surface">
-          <div role="group" aria-label="Review kinds" className="flex flex-wrap gap-2 border-b border-g-hairline p-3">
+          <div role="group" aria-label="Review kinds" className="flex flex-wrap gap-3 g-focus-inside border-b border-g-hairline p-3">
             {ADMIN_REVIEW_TABS.map(([id, label]) => (
               <GoalFilterChip key={id} label={label} count={count(id)} pressed={tab === id} onPressedChange={() => { setTab(id); reset(); }} />
             ))}
