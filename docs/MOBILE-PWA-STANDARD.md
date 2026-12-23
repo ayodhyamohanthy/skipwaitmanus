@@ -121,6 +121,70 @@ the device pass is still owed for every one of them.
 - **16 partly.** `overscroll-behavior-y: contain` is set (`index.css:35`); `user-select` and callout
   behaviour are set nowhere, so long-press selection on rows is unverified and probably present.
 
+## Measurable thresholds (owner, 23 Dec 2026: "Experience should match google's all quantitative tests")
+
+A number turns an argument into a defect, so these are numbers, measured on the production URL rather
+than a local build, with the mobile form factor. Each line has a pass condition:
+
+1. **Lighthouse, mobile, production URL:** performance, accessibility, best practices and SEO each
+   **90 or above**, measured with `--form-factor=mobile --screenEmulation.mobile`, one run per surface.
+2. **Core Web Vitals:** LCP **under 2.5 s**, CLS **under 0.1**, INP **under 200 ms**. INP is a field
+   metric: a lab run reports TBT as its proxy and a lane must say "TBT" rather than label TBT as INP.
+   Field INP comes from the CrUX report for the origin, not from the lab.
+3. **Accessibility:** an automated scan with **zero violations**, and the keyboard focus path reaching
+   every control in order with the ring visible at 320 px.
+4. **Tap targets:** the 44x44 px rule holds **by measurement** of the rendered boxes, not by eye.
+5. **Play pre-launch report:** clean before any submission, once the wrapper exists.
+
+Report the value you measured even when it fails. A failing number is the point of this section.
+
+### Baseline, 23 Dec 2026 06:00 IST (Lighthouse 12, mobile, simulated 4G, production)
+
+| Surface | Performance | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` | **63** | 100 | 96 | 100 | **7.3 s** | 0.001 | 120 ms |
+| `/explore` | **57** | 96 | 96 | 100 | **8.6 s** | 0 | 180 ms |
+
+Failing: performance on both surfaces, and LCP on both by a wide margin (2.5 s is the pass line).
+Passing: accessibility, best practices, SEO and CLS.
+
+What the same run says the LCP time is spent on, so the next change is aimed rather than guessed: the
+LCP element is text (`.sw-hero-grid h1#landing-heading span.sw-heading-line`), the root document
+answers in 20 ms so the server is not the cause, one render-blocking stylesheet (`/assets/index-*.css`,
+43 KB) costs about 530 ms, main-thread work is 2.3 s and script bootup 0.9 s. A single lab run from a
+datacenter is a floor and a shape, not a field measurement: confirm on the device pass before calling a
+fix done.
+
+## Quality bar the stores actually judge (owner, 23 Dec 2026)
+
+Owner: "measure with top tests google and apple do for their best awarding app... maintain those
+standards". These are the published numbers the stores use, each with our pass condition. They are
+measured, not estimated, and a lane reports the value it got even when it fails.
+
+| What | What the store does with it | Our bar | How it is measured |
+| --- | --- | --- | --- |
+| Crash-free sessions | Google penalises an app whose user-perceived crash rate exceeds **1.09 %**; Apple surfaces crashes in Xcode Organizer with no published line | **above 99.5 % crash-free**, and **zero** unresponsive (ANR) sessions | Play Console vitals and Xcode Organizer, per release |
+| Unresponsive sessions (ANR) | Google's bad-behaviour line is **0.47 %** | **zero** | Play Console vitals |
+| Cold launch | Feeds perceived quality and retention, not a published gate | **under 1 s** on a mid-range Android device | measured on a real device, per release |
+| App size and startup time | No gate; a regression is invisible until users complain | tracked **per release**, so a regression is a number in the release note rather than a feeling | artifact size and cold-launch timing recorded together |
+| Accessibility | Both stores weigh it; Apple rejects some categories outright | **100** on the automated scan **and** a real screen-reader pass (TalkBack on Android, VoiceOver on iOS) | automated scan plus a manual pass on a device |
+| Play pre-launch report | Runs automatically on real devices for every submission | **clean** before any submission | Play Console pre-launch report |
+| Rating | Drives install conversion and store placement | **above 4.5**, with the prompt shown only after a person has received value, never at launch | store listing |
+
+Only the accessibility row can be measured today, because the rest need a store listing: the automated
+scan is at 100 on `/` and 96 on `/explore` (one `target-size` finding, fixed and awaiting a re-measure
+after deploy). Every other row is a target with no measurement behind it yet, and no lane may report it
+as met until it has one.
+
+### What these numbers do and do not buy
+
+They make an app **eligible** and keep it from being **suppressed**: they are the lines below which a
+store demotes, hides or refuses, and holding tighter than them is how an app avoids being filtered out
+of recommendations. They are not a ranking mechanism. Category position is driven by installs,
+retention and engagement, which no quality score substitutes for and which we cannot fake. So a clean
+scorecard is reported as "eligible and not suppressed", never as "top of the free chart" or "pushed to
+the top organically".
+
 ## How it is proven
 
 The device pass is the proof of record for anything user-facing, and it is the default rather than a
@@ -138,4 +202,4 @@ resized browser window without saying so is the failure this standard exists to 
 Seeker: sign-in, home, explore and a company page, a role page, the ask composer, my requests and a
 request's status, settings.
 Referrer: sign-in, verification, inbox, a claimed request, the private preview and approve, messages.
-Every one of them, on both platforms, against all nine items and the seven Android native-feel items.
+Every one of them, on both platforms, against all nine items.
