@@ -28890,7 +28890,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-api-paging.md",
       "syncedTo": "D-748",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

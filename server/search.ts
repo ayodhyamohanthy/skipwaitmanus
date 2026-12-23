@@ -1909,25 +1909,31 @@ async function buildTitleQueryMatch(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   query: string,
   own: SQL | undefined,
+  ownCompanyIds: readonly number[],
   withPatterns: boolean,
 ): Promise<{ queryMatch: SQL; titleOrder: SQL[] }> {
   const pattern = likeSearchPattern(query);
   const fulltext = withPatterns ? buildTitleFulltext(query) : { mode: "like" as const };
+  // SEARCH-api-paging repair: the bounded candidate read must take the same ranked order as the offset page
+  // read (searchRankSql), so the plain answer and offset=0 are the same ordered first page and a caller
+  // continuing from plain to offset=20 never misses or repeats a job. Unranked rows stay last.
+  const rank = searchRankSql(query, {
+    title: sql`${catalogJobs.title}`,
+    locations: sql`${catalogJobs.locations}`,
+    companyName: sql`${companiesTable.name}`,
+    companyId: sql`${catalogJobs.companyId}`,
+  }, ownCompanyIds);
+  const titleOrder = [
+    sql`${rank} IS NULL ASC`,
+    rank,
+    sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
+    desc(catalogJobs.publishedAt),
+    desc(catalogJobs.id),
+  ];
   if (fulltext.mode === "fulltext") {
     // JOBS-search-scale (section 4.4): the FULLTEXT index answers the title read; the bounded ranking still
     // runs in searchCatalogJobs. Short/stopword-only queries keep the LIKE reading below.
     const match = sql`MATCH(${catalogJobs.title}) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
-    // Phrase-first candidate order: exact, prefix and contains (the phrase) first; rankJobTitleWithSynonyms
-    // orders the bounded candidates afterwards. Re-evaluating MATCH in ORDER BY cost ~60 ms on 1M rows.
-    const titleOrder = [
-      ...(own ? [sql`(${own}) DESC`] : []),
-      sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
-      sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
-      sql`(${like(catalogJobs.title, pattern)}) DESC`,
-      sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
-      desc(catalogJobs.publishedAt),
-      desc(catalogJobs.id),
-    ];
     const titleMatch: SQL = own ? (or(own, match) ?? match) : match;
     // A term the title does not say may be the company's own name: the directory table is small and the
     // matching company ids read through the existing companyId index. A place holding the whole phrase
@@ -1966,17 +1972,6 @@ async function buildTitleQueryMatch(
   const queryMatch: SQL = terms
     ? (or(own, terms, like(catalogJobs.locations, pattern)) ?? like(catalogJobs.locations, pattern))
     : (or(own, like(catalogJobs.title, pattern), titleWordsMatch, like(catalogJobs.locations, pattern)) ?? like(catalogJobs.locations, pattern));
-  const titleOrder = [
-    ...(own ? [sql`(${own}) DESC`] : []),
-    sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
-    sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
-    sql`(${like(catalogJobs.title, pattern)}) DESC`,
-    // A title that says the terms comes before a row that only names the phrase as a place.
-    ...(terms ? [sql`(${terms}) DESC`] : []),
-    sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
-    desc(catalogJobs.publishedAt),
-    desc(catalogJobs.id),
-  ];
   return { queryMatch, titleOrder };
 }
 
@@ -2033,7 +2028,7 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
       return { eligibilityBase, queryMatch: modeMatch, placeFilter, order: newestFirst, rowsFrom, remote: true };
     }
     if (workMode === "remote") {
-      const { queryMatch: titleMatch } = await buildTitleQueryMatch(db, query, own, withPatterns);
+      const { queryMatch: titleMatch } = await buildTitleQueryMatch(db, query, own, ownCompanyIds, withPatterns);
       return { eligibilityBase, queryMatch: and(modeMatch, titleMatch) ?? modeMatch, placeFilter, order: newestFirst, rowsFrom, remote: true };
     }
     return { eligibilityBase, queryMatch: modeMatch, placeFilter, order: newestFirst, rowsFrom, remote: true };
@@ -2051,7 +2046,7 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
     const placeFilter = await placeFilterFor(queryMatch);
     return { eligibilityBase, queryMatch, placeFilter, order: newestFirst, rowsFrom, remote: false, employment: true };
   }
-  const { queryMatch, titleOrder } = await buildTitleQueryMatch(db, query, own, withPatterns);
+  const { queryMatch, titleOrder } = await buildTitleQueryMatch(db, query, own, ownCompanyIds, withPatterns);
   const placeFilter = await placeFilterFor(queryMatch);
   return { eligibilityBase, queryMatch, placeFilter, order: titleOrder, rowsFrom, remote: false };
 }

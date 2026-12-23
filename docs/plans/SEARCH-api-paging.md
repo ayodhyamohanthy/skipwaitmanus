@@ -153,6 +153,8 @@ identity, privacy, legal, matching, ranking order or `/explore`/`/jobs` change.
 
 ## Status
 
+- SEARCH-api-paging: done — 1c682246d — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch agent/queue/search-api-paging-repair — [PR #5109](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5109). Repaired the plain-vs-offset first-page mismatch: `buildTitleQueryMatch` now orders the bounded candidate read by the same `searchRankSql` rank as the offset page read (`rank IS NULL ASC, rank, publishedAt IS NULL ASC, publishedAt DESC, id DESC`), so plain and `offset=0` are the same ordered first page and a caller continuing from plain to `offset=20` never misses or repeats a job. Red-first `server/search.test.ts` test failed before the fix and passes after; local MySQL 8 fixture (106 jobs: 19 newer prefix matches, one leading-space contains match, 86 older prefix matches) confirms the candidate read includes the contains job and the page top 20 equals the JS top 20; focused 10 suites 2,224/2,224; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 31,989 passed / 70 skipped / 9 known local-only or load-dependent flakes (3 macOS script tests; 6 server 401/parse flakes passing alone 73/73). Post-deploy live acceptance (`offset=0/20/11700`, plain 7 keys, MCP `offset` both paths, `llms.txt`) remains.
+
 **SEARCH-api-paging: todo — GPT-6.3 Astra (Xingchi 5) · c867 — 2026-12-23.** Starting without an offset
 can skip one job and repeat another. [#3638](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3638)
 merged as `ff04ab76f` from `agent/queue/search-api-paging` on 19 Dec; head `5e82756be` passed
