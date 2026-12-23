@@ -10,12 +10,21 @@ number" and measures what can be measured.
 
 **Build measured:** live production, API commit `e7970a98b` (`/api/health`, read 06:37 IST).
 **Date:** 23 Dec 2026, 06:32 to 06:37 IST.
-**Surfaces:** `/`, `/explore`, `/plans`, `/ask`, `/jobs/665716-onboarding-coordinator`, plus `/`
-at desktop.
+**Surfaces:** `/`, `/explore`, `/plans`, `/ask`, `/jobs`, `/jobs/665716-onboarding-coordinator`, `/wall`,
+plus `/` at desktop.
 **Not measured:** every signed-in surface (`/inbox`, `/requests`, `/settings`, conversations). No
 session was available to this lane; they are unverified, not passing.
 **Data type:** lab only. There is no field data (see "The field-data hole" below). No lab number in
 this file stands in for field data.
+
+## Headline
+
+We are not heavy, we are slow. First load on `/` is **740 KiB**, a third of what Linear, Vercel and
+Stripe ship (2.7 to 3.1 MB measured, §10), yet mobile performance is **53** against their published
+91 to 95 and against the 90 floor. The cause is main-thread execution and LCP render delay, not
+payload: 508 KiB of script across 65 requests, 79 KiB of Google's sign-in client on first paint,
+536 ms of render-blocking CSS, 2.0 s of script bootup, and 128 KiB of fonts over 7 files. Those five
+are the plan.
 
 ## 1. Lighthouse, mobile, production (Lighthouse 12, simulated 4G, Moto-G-class, one run each)
 
@@ -29,9 +38,11 @@ Bar: **90 to 100 is the green band** and "sites should strive to have a good sco
 | `/plans` | **71** | 100 | 96 | 100 | **4.7 s** | 0.006 | 290 ms | 664 KiB |
 | `/ask` | **47** | 100 | 100 | 100 | **6.0 s** | 0.005 | **1,730 ms** | 754 KiB |
 | `/jobs/665716-…` | **40** | 100 | 96 | 100 | **6.6 s** | **0.155** | 560 ms | 788 KiB |
+| `/jobs` (listing) | **38** | 100 | 96 | 100 | **10.2 s** | 0.044 | 720 ms | 744 KiB |
+| `/wall` | **52** | 100 | 96 | 100 | **5.8 s** | 0 | **1,120 ms** | 657 KiB |
 | `/` desktop | 97 | 100 | 96 | 100 | 1.0 s | 0 | 60 ms | 682 KiB |
 
-Gap: **performance fails the 90 floor on all five mobile surfaces; desktop passes.** Accessibility
+Gap: **performance fails the 90 floor on all seven mobile surfaces; desktop passes.** Accessibility
 and SEO pass everywhere except `/explore` at 96 (one target-size finding, below). Best practices
 misses 100 on four surfaces, every time for the same two audits (`errors-in-console`,
 `valid-source-maps`).
@@ -178,7 +189,73 @@ So the ceiling that is actually reachable, in order: **Awwwards Mobile Excellenc
 at all while the product is web-only. That is worth saying plainly to the owner rather than implying
 all four are in play.
 
-## 10. Gaps, in the order that moves the numbers
+
+## 10. Peer comparison, measured rather than quoted
+
+Published mobile Lighthouse figures put Linear at 95, Vercel at 94, Stripe at 91, Notion at 88 and
+Figma at 85, with the SaaS median at 72 and the competitive line at 90 plus. Those are the numbers to
+beat, so they were re-measured here on the same instrument, same settings, same hour.
+
+| Site | Performance | LCP | TBT | Transfer |
+|---|---|---|---|---|
+| linear.app | 27 | 42.4 s | 3,450 ms | 3,063 KiB |
+| vercel.com | 36 | 7.3 s | 2,270 ms | 2,692 KiB |
+| stripe.com | 31 | 6.4 s | 4,820 ms | 3,114 KiB |
+
+The same sites score 95, 94 and 91 in the published figures. That gap is the instrument, not the
+sites: one cold lab run from a datacenter, no warm CDN, and bot heuristics that can serve a different
+variant, are not comparable across origins. Two things follow, and both matter:
+
+- **Our 53 on `/` is not automatically worse than Linear's 95.** A peer column is only honest when it
+  is measured with repeated runs under identical conditions. The figure this audit can act on is the
+  supplied one: SaaS median 72, competitive line 90 plus.
+- **Our problem is not page weight.** Our first load is 740 KiB; the three peers above ship 2.7 to
+  3.1 MB. The gap is main-thread execution and LCP render delay, which is exactly what the cause list
+  in §2 names.
+
+## 11. System theme, offline, and focus (headless Chrome 159, 390x844)
+
+| Check | What we measured | Verdict |
+|---|---|---|
+| System dark mode | with `prefers-color-scheme: dark` emulated, the page stays `rgb(255,255,255)` with `color-scheme: normal`; the served CSS has **0** `prefers-color-scheme` queries | does not follow the system; this is the recorded decision in `MOBILE-PWA-STANDARD.md` item 14, so it is reported as consistent, not as a new defect |
+| Offline navigation | 1 service worker registered; navigating to `/inbox` with the network off renders the app's own "You're offline." screen | passes |
+| Focus indicator | programmatic focus produced no computed-style change on 9 of 36 controls on `/`, 58 of 59 on `/explore`, 21 of 22 on `/ask`; the CSS carries **78** `:focus-visible` rules | **unverified**: script focus does not reliably trigger `:focus-visible`, so this is a signal to run a real keyboard pass, not a verdict |
+| Motion and touch | served CSS has 10 `prefers-reduced-motion` rules, 36 `safe-area-inset` uses, 2 `touch-action` declarations | present; behaviour on a device unverified |
+
+## 12. Field data: what was set up
+
+There is still no field data, and the reason is now specific.
+
+- The Cloudflare account that owns the skipwait.me zone offers **no automatic zone-level Web
+  Analytics for this hostname**: in Web Analytics, "Add a site" lists only `skipats.tech` under
+  "Show options", and typing `skipwait.me` returns "does not belong to Cloudflare websites". The
+  other sites in the account (`skipwait.tech`, `pinchpad.tech`) do carry automatic setup.
+- A **snippet-based Web Analytics site for `skipwait.me` was therefore created** on 23 Dec 2026 at
+  06:43 IST (site id `aef3719fedf14954b14be58abb85b5c5`). It records nothing until the beacon is in
+  the HTML.
+- The beacon the dashboard issues is one line in `client/index.html`:
+  `<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}'></script>`.
+  The production CSP already allows `static.cloudflareinsights.com` in `script-src`, so no header
+  change is needed.
+- Per-path Core Web Vitals on the free plan: **yes.** Cloudflare's docs state that Web Analytics
+  measures LCP, INP and CLS with Good / Needs Improvement / Poor ratings, reports the 75th
+  percentile, and lets you filter by URL path, with LCP and INP broken into sub-parts
+  ([Core Web Vitals](https://developers.cloudflare.com/web-analytics/data-metrics/core-web-vitals/)).
+  So this route delivers exactly the column this audit is missing, with no CrUX key needed.
+  Data retention: unsampled for 7 days, then aggregated to about 10%
+  ([FAQ](https://developers.cloudflare.com/web-analytics/faq/)).
+
+Until that line ships, every speed number in this file is lab data.
+
+**CrUX, started in parallel.** A free CrUX API key is the second route, and it is the one to prefer
+for p75 numbers if both work: Cloudflare for traffic and paths, CrUX for the p75 metric values.
+Two things to know before relying on it. CrUX only reports origins with enough real traffic, so a
+young origin can answer "no data" rather than a number, and that answer is a finding, not a failure.
+And the key has to come from a Google Cloud project (the skipwait Google sign-in project already
+exists), so minting it is a console session, not a command this lane can run.
+
+
+## 13. Gaps, in the order that moves the numbers
 
 1. **Mobile LCP and performance.** Five surfaces, 40 to 71 against a 90 band. The cause is named
    above: 508 KiB of script across 65 requests, 536 ms of render-blocking CSS, 2.0 s of script
@@ -198,8 +275,8 @@ all four are in play.
 7. **HSTS 180 days and 4-hour asset caching.** Two header/one config change against published bars.
 8. **`JobPosting` missing `validThrough`, `employmentType`, `baseSalary`.** Google Jobs eligibility
    survives on the required fields; the recommended ones are how the listing competes.
-9. **Field CWV.** Nothing above can be called a field result until one of the three free routes in
-   §7 is on.
+9. **Field CWV.** Nothing above can be called a field result until the Cloudflare beacon line from
+   §12 is deployed.
 
 ## How to re-run this
 
