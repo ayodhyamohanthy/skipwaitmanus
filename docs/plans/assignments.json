@@ -36809,7 +36809,7 @@
       "syncedTo": "D-1167",
       "lane": "qa-signed-in-320-viewport",
       "branch": "agent/queue/qa-signed-in-320-viewport",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/live-qa-signed-in.mjs",
