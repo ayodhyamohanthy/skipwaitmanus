@@ -114,6 +114,8 @@ test("the pre-fix build shows the timeout sentence and no purchase control", asy
   await page.goto("/plans");
   await offerRequested;
 
-  await expect(page.getByText(TIMEOUT_SENTENCE), "the page says the plan check did not answer in time").toBeVisible({ timeout: 35_000 });
+  // The sentence shows in the top banner and under each plan card, so it is
+  // present several times on the broken page: assert the first, not a single match.
+  await expect(page.getByText(TIMEOUT_SENTENCE).first(), "the page says the plan check did not answer in time").toBeVisible({ timeout: 35_000 });
   await expect(purchaseActions(page), "the page has no route to a cart").toHaveCount(0);
 });
