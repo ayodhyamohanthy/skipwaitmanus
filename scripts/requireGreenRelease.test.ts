@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { REQUIRED_JOBS, SCHEMA_CONTRACT, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, recoveryProblem, runGate, sameTreeVerdict } from "./require-green-release.mjs";
+import { REQUIRED_JOBS, SCHEMA_CONTRACT, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, runGate, sameTreeVerdict } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -199,6 +199,24 @@ describe("superseded and out-of-line releases", () => {
     const pages = [{ id: 5, head_sha: NEWER }, { id: 4, head_sha: T }, { id: 3, head_sha: OLDER }];
     expect((await evaluate(fake({ pages, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
     expect((await evaluate(fake({ pages: [{ id: 4, head_sha: T }, { id: 3, head_sha: OLDER }] }), "web")).state).toBe("green");
+  });
+
+  it("retries a live-site read that fails, so one dropped connection is not an unreadable site", async () => {
+    // 23 Dec 2026, Deploy Web re-check run 51253154426: one failed read fell through to the run list and
+    // refused b0c1d9476 as superseded by 1101e7f27 - a run's head_sha, not what the site served.
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      if (calls < 3) throw new Error("ECONNRESET");
+      return new Response(`<meta name="git-commit" content="${T}" />`, { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await readLiveWebMarker(3, 0)).toBe(T);
+      expect(calls).toBe(3);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 
   it("judges the Web by what the live site serves, not by a Pages run's head_sha", async () => {
