@@ -1015,3 +1015,7 @@ installable PWA that opens offline on a real shell, no layout shift on load, and
 controls. The real-device pass is the proof of record for anything user-facing and is the default, not
 a final step; a lane that cannot run it says so and names the reason. Where a mobile rule and a frozen
 goal-focused rule disagree, the goal-focused rule wins and the disagreement is reported.
+
+## Checks read structure, never prose (owner, 23 Dec 2026)
+
+A check that inspects a config file must parse the structure it asserts on, never the raw text, because a comment will eventually contain the word it forbids. Three red mains in one night came from prose read as behaviour: the deploy gate matched "wrangler" inside a comment, the deploy-pages trigger pin matched workflow_run inside a comment, and the CI marker test matched a sentence. Read the block, the key, the parsed value, never the file.
