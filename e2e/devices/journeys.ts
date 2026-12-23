@@ -108,8 +108,26 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   try {
     await signInAt(page, role);
   } catch (error) {
+    // One good capture of the failure beats five passing runs: what the document held at the moment the form was missing.
+    // This shape is the acceptance test for the deep-link fix - the same fields, read the same way.
+    const held = await page.evaluate(() => {
+      const headings = [...document.querySelectorAll("h1,h2")].map(element => (element.textContent ?? "").trim()).filter(Boolean).slice(0, 4);
+      const inputs = document.querySelectorAll("input").length;
+      const email = document.querySelector('input[type="email"], input[name="email"]');
+      const visible = (element: Element | null) => {
+        if (!element) return "absent";
+        const box = (element as HTMLElement).getBoundingClientRect();
+        const style = getComputedStyle(element as HTMLElement);
+        if (box.width === 0 || box.height === 0) return "zero-box";
+        return style.visibility === "hidden" || style.display === "none" ? "hidden" : "visible";
+      };
+      const spinner = [...document.querySelectorAll('[role="status"],[aria-busy="true"],[class*="skeleton"],[class*="spinner"]')].length;
+      const scripts = [...document.querySelectorAll("script[src]")].map(script => (script.getAttribute("src") ?? "").split("/").pop()).slice(0, 4);
+      return { headings, inputs, emailField: visible(email), spinner, scripts, readyState: document.readyState };
+    }).catch(() => null);
     throw new Error(`${(error as Error)?.message ?? error} [redirects: ${redirects.join(" | ") || "none"}]`
-      + ` [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
+      + ` [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`
+      + ` [document: ${held ? JSON.stringify(held) : "unreadable"}]`);
   } finally {
     page.off("response", onResponse as never);
     page.off("requestfailed", onFailed as never);
