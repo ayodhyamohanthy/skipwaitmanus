@@ -22043,7 +22043,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-row-files.md",
       "syncedTo": "D-849",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
