@@ -25341,7 +25341,7 @@
       "tier": 2,
       "lane": "perf-explore-company-lcp",
       "branch": "agent/queue/perf-explore-company-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-925",
       "dependsOn": [],
       "epic": "ROADMAP",
