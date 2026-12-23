@@ -59,9 +59,18 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # DEPLOY-gate-the-target (23 Dec 2026): the gate judges the commit this workflow will actually
+      # publish, which is the commit the live API serves, not the tip this run was dispatched for. The
+      # tip moves faster than CI finishes, so gating the tip refused a deploy of a commit that was green
+      # while main churned above it, and the site stayed hours stale. The target is resolved here, in
+      # the same way the deploy job resolves it, and the gate reads that commit's own CI conclusion.
+      - name: Resolve the web deploy target
+        id: target
+        run: node scripts/rollbackTarget.mjs web-target
       - name: Require green CI on this exact commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web
 
   deploy:
@@ -133,7 +142,15 @@ jobs:
           # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
           VITE_COMPANY_RESPONSE_SIGNAL: "true"
           # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
-          VITE_GROUP_PLAN: "false"
+          VITE_GROUP_PLAN: "true"
+          # RELEASE-nine-switches (owner, 23 Dec 2026): the client half of each switch. Its server half
+          # lives in wrangler.jsonc, so one switch reverses there without rebuilding the others.
+          VITE_ERASURE_COMPLETION_ENABLED: "true"
+          VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
+          VITE_WEB_PUSH_ENABLED: "true"
+          VITE_REASONS_COACH_ENABLED: "true"
+          VITE_REFERRER_CONTINUITY_ENABLED: "true"
+          VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
           # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
           # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
           # the line or clear the variable.
@@ -185,7 +202,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The commit this run ships, not the tip: the target is an older commit when the API is behind main.
+          # RELEASE_TARGET_SHA is the name the gate reads first, so the commit judged cannot be mistaken for
+          # the run's own head when main has moved on (23 Dec 2026: this step judged f1fae994e, the tip, while
+          # it shipped 8bb870ac8, and refused a deploy of a commit that was green).
           GITHUB_SHA: ${{ steps.target.outputs.sha }}
+          RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
       # REL-web-gate-before-promotion (owner, 23 Dec 2026): on 23 Dec a Pages deployment went straight to
@@ -220,11 +241,20 @@ jobs:
         run: |
           set -uo pipefail
           failures=0
+          # A preview deployment's routes are eventually consistent at the edge: on 23 Dec 2026 /explore
+          # answered 404 ten seconds after upload and 200 to every request a minute later. The guarantee is
+          # "a broken artifact never ships", so a path is retried for up to 60 s and only a path that stays
+          # non-200, or that answers 200 with an error page, fails the run.
           for path in / /plans /explore /jobs; do
             body=$(mktemp)
-            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
-            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code"; failures=$((failures+1));
-            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body"; failures=$((failures+1));
+            code=000
+            for attempt in $(seq 1 12); do
+              code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
+              if [ "$code" = "200" ] && ! grep -qi "error code" "$body"; then break; fi
+              sleep 5
+            done
+            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code after retries"; failures=$((failures+1));
+            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body after retries"; failures=$((failures+1));
             else echo "preview ${path} 200"; fi
             rm -f "$body"
           done

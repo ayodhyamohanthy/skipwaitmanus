@@ -21,7 +21,8 @@
 //     skipped may still release on a green CI run of a different commit on main carrying the identical
 //     tree sha - the same bytes, actually tested - and the pass names that run and that commit.
 //   - Production does not already run a newer commit (a stale rerun would roll it back):
-//     refs/tags/api-runtime for the API, the newest successful Pages deploys for the Web.
+//     refs/tags/api-runtime for the API, the live site's git-commit tag for the Web (the newest
+//     successful Pages runs only when the site cannot be read).
 // There is no switch that skips it. A commit that skipped CI ([skip ci]) gets a CI run by
 // dispatching the CI workflow on main; the gate waits for it.
 //
@@ -51,6 +52,15 @@ import { pathToFileURL } from "node:url";
 export const RELEASE_BRANCH = "main";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const REQUIRED_JOBS = Object.freeze(["typecheck", "unit + component + route tests", "production build"]);
+// CI-journeys-executed (owner, 23 Dec 2026): a required job that can conclude success without running is not
+// evidence. Three times tonight a tip was called green while the journey lane had executed nothing: a docs-only
+// diff sends the e2e shards down the "Docs-only change exits green" path, every step from "Does this change
+// reach a journey?" to "Journeys" is skipped, and the job still reports success. On 586a30bb0 that hid two e2e
+// files that could not even load (they read a migration the same day's revert had deleted). The shard's own
+// "Journeys" step is the one place that says tests ran, so the gate reads it.
+const JOURNEY_SHARD = /^e2e journeys \(shard \d+\/\d+\)$/;
+const JOURNEY_JOB = "e2e journeys";
+const JOURNEY_STEP = "Journeys";
 const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
 // The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
 // decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
@@ -104,6 +114,29 @@ const NO_VERDICT = new Set(["cancelled", "skipped"]);
 // because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
 const SAME_TREE_CANDIDATES = 10;
 
+/**
+ * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is
+ * not enough: the e2e shards conclude success on a docs-only diff with every step skipped, and that is the
+ * shape that called three tips green tonight while the journeys had executed nothing.
+ */
+export function journeyProblem(jobs, sha, label) {
+  const shards = jobs.filter(j => JOURNEY_SHARD.test(j.name));
+  const candidates = shards.length ? shards : jobs.filter(j => j.name === JOURNEY_JOB);
+  if (!candidates.length) {
+    const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
+    return { state: "red", reason: `${label} has no "${JOURNEY_JOB}" job, so nothing proves the journeys ran on ${sha}; found: ${found}` };
+  }
+  for (const job of candidates) {
+    if (job.status !== "completed") return { state: "pending", reason: `"${job.name}" in ${label} is ${job.status}` };
+    if (job.conclusion !== "success" || job.head_sha !== sha) return { state: "red", reason: `"${job.name}" in ${label} ${job.head_sha !== sha ? `ran on ${job.head_sha}` : `concluded ${job.conclusion ?? "without a result"}`}` };
+    const step = job.steps.find(s => s.name === JOURNEY_STEP);
+    if (!step) return { state: "red", reason: `"${job.name}" in ${label} has no "${JOURNEY_STEP}" step, so nothing proves the journeys ran on ${sha}` };
+    if (step.status !== "completed") return { state: "pending", reason: `the "${JOURNEY_STEP}" step of "${job.name}" in ${label} is ${step.status}` };
+    if (step.conclusion !== "success") return { state: "red", reason: `"${job.name}" in ${label} concluded success but its "${JOURNEY_STEP}" step was ${step.conclusion ?? "without a result"}, so no journey test ran on ${sha}; a green run that executed nothing is not evidence` };
+  }
+  return null;
+}
+
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
 export function ciVerdict({ sha, runs, jobsByRun }) {
   const own = releaseRuns(sha, runs);
@@ -137,6 +170,8 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
       const bad = named.find(j => j.conclusion !== "success" || j.head_sha !== sha);
       if (bad) return { state: "red", reason: `"${name}" in ${runName(r)} ${bad.head_sha !== sha ? `ran on ${bad.head_sha}` : `concluded ${bad.conclusion ?? "without a result"}`}` };
     }
+    const journey = journeyProblem(jobs, sha, runName(r));
+    if (journey) return journey;
   }
   const skippedRuns = own.length - decided.length;
   return { state: "green", reason: `${runName(latest)}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}${skippedRuns ? ` (${skippedRuns} cancelled or skipped CI run${skippedRuns === 1 ? "" : "s"} of this commit reached no verdict and did not count)` : ""}` };
@@ -168,6 +203,9 @@ export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
       return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
     });
     if (!tested) continue;
+    // The substitute run has to have executed the journeys too: the same bytes are only evidence if the run
+    // that tested them actually ran the tests.
+    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
     return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
   }
   return null;
@@ -193,12 +231,33 @@ const compare = async (gh, base, head) => parseCompare(await gh.compare(base, he
 // "ahead" with nothing behind means head strictly descends from base.
 const descends = c => c.status === "ahead" && c.behind_by === 0;
 
+// The live site's own build marker: the commit the Web actually serves.
+const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
+async function readLiveWebMarker() {
+  const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) return null;
+  const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+  return m ? m[1] : null;
+}
+
 /** Production already runs a commit newer than sha: the reason, or null. */
 async function supersededBy({ gh, sha, target, runId }) {
   if (target === "api") {
     const marker = await gh.apiRuntimeMarker();
     if (!marker || marker === sha) return null;
     return descends(await compare(gh, sha, marker)) ? `the API already runs ${marker} (refs/tags/api-runtime), which is newer than ${sha}` : null;
+  }
+  // REL-web-live-marker (23 Dec 2026): a Pages run deploys the commit the live API served when it started
+  // (REL-web-follows-api), not its own head_sha, so the run list answers a different question than "what
+  // does production serve". Run 51221598425 has head_sha b3788409 and published 3bc8ea1c0 (its log:
+  // "Published the preview-tested output for 3bc8ea1c0... to production", then "SYNC OK: live site carries
+  // 3bc8ea1c0"). Comparing the target with that head_sha refused every web deploy from 07:16 to 07:50 on
+  // 23 Dec 2026 while production stayed on 3bc8ea1c0, and the Web fell 49 commits behind main. Read what
+  // the site serves; the run list stays the fallback for a site that cannot be read.
+  const live = await (gh.liveWebMarker ? gh.liveWebMarker() : readLiveWebMarker()).catch(() => null);
+  if (live) {
+    if (live === sha) return null;
+    return descends(await compare(gh, sha, live)) ? `the Web already serves ${live} (the live site's git-commit tag), which is newer than ${sha}` : null;
   }
   const deployed = (await gh.pagesRuns())
     .filter(r => r.conclusion === "success" && r.head_branch === RELEASE_BRANCH && String(r.id) !== String(runId) && r.head_sha !== sha)
@@ -284,7 +343,12 @@ const parseRun = r => ({
   path: text(r.path, "run path"), event: text(r.event, "run event"), status: text(r.status, "run status"), conclusion: textOrNull(r.conclusion, "run conclusion"),
   run_attempt: typeof r.run_attempt === "number" ? r.run_attempt : bad("run_attempt"),
 });
-const parseJob = j => ({ name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha") });
+const parseJob = j => ({
+  name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha"),
+  // A job's own conclusion says nothing about whether its steps ran: a docs-only diff leaves the e2e shards
+  // completed/success with every step skipped. The steps are the only place that difference is visible.
+  steps: Array.isArray(j?.steps) ? j.steps.map(s => ({ name: text(s?.name, "step name"), status: text(s.status, "step status"), conclusion: textOrNull(s.conclusion, "step conclusion") })) : [],
+});
 
 /** The GitHub REST reads the gate makes (no writes). */
 // A read that can hang is a gate that can hang, and a gate that hangs for sixteen minutes makes a green

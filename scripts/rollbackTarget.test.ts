@@ -19,7 +19,11 @@ const MAIN = { ref: "refs/heads/main", event: "workflow_dispatch" };
 
 type Run = { id: number; path: string; event: string; head_branch: string; head_sha: string; status: string; conclusion: string | null; run_attempt: number };
 const run = (extra: Partial<Run> = {}): Run => ({ id: 1, path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: T, status: "completed", conclusion: "success", run_attempt: 1, ...extra });
-const jobs = (sha = T, conclusion = "success") => REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion, head_sha: sha }));
+// The journey lane as CI reports it: four shards, each with a "Journeys" step that ran. ciVerdict refuses a
+// commit whose journeys did not execute, so a fixture that wants a green verdict has to carry them.
+const journeys = (sha = T, conclusion = "success") =>
+  [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion, head_sha: sha, steps: [{ name: "Journeys", status: "completed", conclusion }] }));
+const jobs = (sha = T, conclusion = "success") => [...REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion, head_sha: sha })), ...journeys(sha, conclusion)];
 function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, ReturnType<typeof jobs>>, onMain = "behind", fail = 0 } = {}) {
   const calls: string[] = [];
   let failures = fail;

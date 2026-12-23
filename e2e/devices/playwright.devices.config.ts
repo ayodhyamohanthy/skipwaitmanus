@@ -12,7 +12,8 @@ import { loadDevices } from "./deviceCloud";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "*.devices.ts",
+  // Only the CDP entry point: the Android SDK entry point needs a browser this config does not start.
+  testMatch: "production-journeys.devices.ts",
   outputDir: "./.results",
   // One real device at a time: the student plan's parallel limit is small, and a queued second session only burns time.
   workers: 1,
