@@ -19991,7 +19991,7 @@
       "tier": 1,
       "lane": "group-notifications-presend-state",
       "branch": "agent/queue/group-notifications-presend-state",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1128",
       "dependsOn": [
         "GROUP-notifications"
