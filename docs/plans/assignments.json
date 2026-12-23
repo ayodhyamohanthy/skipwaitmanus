@@ -36740,7 +36740,7 @@
       "syncedTo": "D-1163",
       "lane": "explore-drawer-back",
       "branch": "agent/queue/explore-drawer-back",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Explore.tsx",
