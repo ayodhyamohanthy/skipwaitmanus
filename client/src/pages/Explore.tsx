@@ -32,7 +32,7 @@ import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
 import type { SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
-import { buildJobsResultsSearch } from "@shared/jobsResults";
+import { buildJobsResultsSearch, type JobsResultsFilters } from "@shared/jobsResults";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
@@ -306,9 +306,11 @@ export default function Explore() {
     // A pasted job link keeps its drawer (checked here), and a company name keeps its door below.
     if (jobTitleAnswer && !companySearch.jobLink && commitJobs.length > 0) {
       const place = location.trim();
-      // buildJobsResultsSearch returns the query string only, so the /jobs path is added here. One object
-      // rather than a union of two, because the filter type wants optional fields, not alternative shapes.
-      navigate(`/jobs${buildJobsResultsSearch({ q: query.trim(), ...(place ? { loc: place } : {}) })}`);
+      // buildJobsResultsSearch returns the query string only, so the /jobs path is added here. The filter
+      // is annotated so each branch is checked against the type on its own, which is what keeps the
+      // optional `loc` absent rather than explicitly undefined.
+      const filters: JobsResultsFilters = place ? { q: query.trim(), loc: place } : { q: query.trim() };
+      navigate(`/jobs${buildJobsResultsSearch(filters)}`);
       return;
     }
     if (universalCommit) {

@@ -941,7 +941,7 @@ describe("Explore resolved-company reach actions", () => {
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
     const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
-    expect(field.value).toBe(kind === "link" || kind === "title" ? posting.applyUrl : "");
+    expect(field.value).toBe(kind === "link" || isTitle ? posting.applyUrl : "");
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
   });
