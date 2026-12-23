@@ -79,4 +79,4 @@ captures cover `/referrer-home` pause/link steps and the conversation steps and 
 
 ## Status
 
-- QA-signed-in-320-viewport: todo — registered by CEO review (D-1167) — 2026-12-23.
+- QA-signed-in-320-viewport: in progress — DeepSeek V4.1 Flash 1214 · cc45 — 2026-12-24 — added 320x640 to VIEWPORTS, made the sideways check and finding width-aware (`scrolls sideways at <width>`), updated the signed-in and a11y tests (106 passed); the 320 pass adds 66 captures on the default both-roles run (35 route + 30 account-menu + 1 alerts-saved; 72 with employer: 38 + 33 + 1), 198 total vs 132 before (216 vs 144 with employer); before run time 6m10s for the "Sign in and capture" step at 2 widths (run 51411784414, 23 Dec 2026, single pass); live 320 run pending after merge.
