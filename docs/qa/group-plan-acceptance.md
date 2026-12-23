@@ -1,10 +1,11 @@
 # Group Plan acceptance and readiness
 
-**Overall: the composed QA journey passes on local MySQL 8 through the real Express routes, real
-MySQL stores and the real referral creator, with Chargebee and the email sender mocked. The nine
-GROUP-qa gaps that blocked a real-provider or live release are fixed (D-949, branch
-`agent/queue/group-qa-gaps`); both switches stay off and the owner's one-line yes to the
-sales/consent wording stays with the owner.**
+**2026-12-23 — [D-1148](../decisions/D-1148.md): acceptance outstanding; both switches stay off.**
+The #4955 baseline (`4235a9ec7`, MySQL 8.0.46, mocked provider) failed both cancellations: a delayed
+claim left 4 units untouched; a same-time claim hit MySQL 1406 (`sourceCycleKey` 55 vs 16).
+Balances stayed 4→4→4 on replay; 13/731 month ends were wrong. Repairs and [independent-seat TEST
+proof](group-provider-contract.md) remain open. No provider or card run; sales/consent wording still
+requires owner approval.
 
 > **20 Dec 2026 (D-826, P0 row `P0-group-plan-switch-revert`):** PR #3752 (`685aaef4f`, merged
 > `68af2fde3`) switched `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` on in production while the gaps
@@ -12,7 +13,7 @@ sales/consent wording stays with the owner.**
 > The P0 row switches both flags back to `"false"`; the gaps below still block a live release and
 > the "both switches stay off" state above is what the revert restores.
 
-## Tested state — 2026-12-21 (GROUP-qa-gaps)
+## Historical test run — 2026-12-21 (GROUP-qa-gaps)
 
 | Item | Evidence |
 | --- | --- |
@@ -31,7 +32,7 @@ pages and invoice/subscription/credit-note reads, and the transactional email se
 buyer, candidates, referrers and four listed companies are created per run under a unique suffix and
 removed in `finally` (verified: zero `group-qa-%` users/companies and zero group rows remain).
 
-## Required full-stack assertions
+## Historical assertions — 2026-12-21 (mocked Chargebee)
 
 | Journey / boundary | Result | Evidence in `e2e/group-plan.e2e.ts` |
 | --- | --- | --- |
@@ -41,24 +42,22 @@ removed in `finally` (verified: zero `group-qa-%` users/companies and zero group
 | Allocation grants and real spends | PASS (both seats) | The admin retry route grants both claimed allocations that share one plan component and one provider subscription id: included early 3, included mid 1, purchased mid 2 for candidateA; included early 3, included mid 1 for candidateB; replay → `duplicate`; receipts match. Nine sends through the real creator across three candidates: `banded:included:early` ×3, `banded:included:mid` + `banded:free:mid` ×2, `banded:included:mid` + `banded:purchased:mid` ×2; balances and wallet free allowance decrement exactly; every debit is −1. |
 | Privacy and authorization | PASS | Buyer order DTO carries no `buyerCanonicalPersonId`, `idempotencyKey`, `candidateId`, `verifiedAliasId`, `paymentComponentId`, `documentIds` or `requestId`; buyer proposal view is coarse (no note, no request id); outsider gets 404 on order/proposal/delegation; candidate view carries no buyer email/name, document bytes, numeric `buyerId` or proposal `idempotencyKey`. |
 | Consent, approval, denial and revocation race | PASS | Buyer consent → 403 `candidate_proof_required`; candidate consent → 200; decline → `denied`, no debit, no request; revoke → a proposal made before revocation answers `sendable: false` and approval → 409 `delegation_inactive`; a new proposal → 409 `delegation_inactive`. The concurrent approve/revoke and refund/send races are covered by the existing real-MySQL `e2e/group-plan-send.e2e.ts`. |
-| Per-allocation refund/cancellation | PASS (mounted route) | Refund before claim → `prevent_activation`, allocation `refunded`, claim refused; unspent purchased lot → `revoked` 2 units once, replay → `duplicate`, balance 0; spent shortfall → `requires_review` `spent_units`, balance unchanged and non-negative. The journey calls the mounted admin route `POST /api/admin/group-plans/refunds` (not the recovery service directly). |
+| Per-allocation refund | PASS (refund only, not cancellation) | Refund before claim → `prevent_activation`, allocation `refunded`, claim refused; unspent purchased lot → `revoked` 2 units once, replay → `duplicate`, balance 0; spent shortfall → `requires_review` `spent_units`, balance unchanged and non-negative. The journey calls the mounted admin route `POST /api/admin/group-plans/refunds` (not the recovery service directly). |
 | Provider/email crash and uncertain acknowledgment | PARTIAL | Restart recovery: a fresh app instance and `jobs.reconcile()` finish a claimed, ungranted allocation once (two receipts, second run no duplicates); `jobs.email()` and `jobs.activation()` report zero failures. A settled payment enqueues the activation email automatically (webhook settler) and the reconcile batch enqueues any paid allocation with no obligation (`enqueueMissingPaid`). Provider crash/uncertain-ack paths are covered by the existing unit/MySQL proofs (`server/groupPlanNotifications.test.ts`, `e2e/group-plan-send.e2e.ts`), not re-run here. |
 | Disabled defaults and accepted-obligation recovery | PASS | While off, every new-creation route answers 404 before identity/body/store work; buyer recovery GET answers 200 while off; outsider 404; admin review 200 for admin, 403 for buyer. |
-| Buyer/candidate screen states | NOT RE-CAPTURED | The 1280/390 captures in `design/goal-ui/captures/groups/buyer/` (28 files) and `candidate/` (16 files) cover the same screens with 0 overflow and 0 page errors per their manifests. QA did not re-capture the live browser journey; the real provider adapter now supports the plan/recurring composition and the quote witness resolves the admin institution approval. |
+| Buyer/candidate screen states | NOT RE-CAPTURED | The 1280/390 captures in `design/goal-ui/captures/groups/buyer/` (28 files) and `candidate/` (16 files) cover the same screens with 0 overflow and 0 page errors per their manifests. QA did not re-capture the live browser journey. |
 
-## Resolved gaps (GROUP-qa-gaps, D-949)
+## Historical gap report — 2026-12-21 (GROUP-qa-gaps, D-949)
 
 1. **Multi-seat shared plan component could not grant the second candidate** (`ER_DUP_ENTRY` on
    `tokenBalances.subscriptionId`). Fixed: a group seat binds its wallet by plan and term dates,
    never by the shared provider subscription id (`server/groupPlanGrants.ts`,
    `server/groupPlanGrantStore.ts`, `server/bandedSpend.ts`); the journey grants both seats and
    asserts both wallets, balances and receipts.
-2. **Real Chargebee adapter refused plan/recurring components** (`unsupported_composition`). Fixed:
-   the adapter supports the real composition with one hosted page per component — a recurring plan
-   component opens `hosted_pages/checkout_new_for_items` (subscription, first-invoice-only discount)
-   and a one-time referrals component opens `hosted_pages/checkout_one_time_for_items`; the
-   checkout service validates each page kind against its component and reads `checkout_new` pages
-   (`server/groupPlanProvider.ts`, `server/groupPlanCheckout.ts`).
+2. **Recurring checkout.** #4134 allowed `hosted_pages/checkout_new_for_items` per plan component.
+   That did not prove independent seats. The 2026-12-23 repair restores pre-HTTP refusal for new
+   plan orders in the concrete provider on TEST and live; valid one-time referral charges and
+   historical page/invoice reads remain available.
 3. **Production quote witness refused `group_terms_unconfirmed`** (`volumeDiscountBasis:
    "unconfirmed"`, `institutionApproved: false`, no admin institution-approval store). Fixed: the
    production witness prices identically-priced orders under both open pooling readings and refuses
@@ -80,9 +79,8 @@ removed in `finally` (verified: zero `group-qa-%` users/companies and zero group
 7. **Banded plan wallets resolved to Free entitlements** (`openRequests` 3). Fixed by D-968: a
    banded plan wallet resolves to its banded label and paid open-request cap (Early to Mid 8, Mid to
    Senior 15, Senior to Executive 30), with catalog-only features at Free level.
-8. **Term started at payment, not at candidate claim** (D-413 (4)). Fixed: the seat term starts at
-   the candidate's claim and runs one full calendar month (`groupSeatTermEnd`), used for the
-   included cycle, receipts, wallet binding and withdrawal.
+8. **Term start (D-413 (4)).** The local calculation moved to candidate claim. It did not prove
+   a full provider-confirmed month; see the 2026-12-23 month-end and cancellation findings above.
 9. **Claim route returned the numeric activation-outbox id**. Fixed: the claim GET and POST return
    the allocation UUID (`groupPlanAllocations.id`).
 

@@ -130,6 +130,47 @@ describe("documented support boundary", () => {
   });
 });
 
+describe("live Group checkout before independent claim-start terms are proven", () => {
+  const live = { site: "fixture-live", environment: "live" as const };
+  const liveCredentials = { ...credentials, ...live };
+  const liveOrder = { ...order, ...live, discountAmount: 0 };
+  const seat: ProviderComponent = { ...component, ...live, purpose: "plan", kind: "recurring",
+    itemPriceId: "skipwait_mid_to_senior_monthly-INR", quantity: 1, amount: 89_900 };
+  const otherBand: ProviderComponent = { ...second, ...live, purpose: "plan", kind: "recurring",
+    itemPriceId: "skipwait_early_to_mid_monthly-INR", quantity: 1, amount: 22_900 };
+  const extras: ProviderComponent = { ...second, ...live, itemPriceId: "skipwait_referral_mid-INR", quantity: 2, amount: 39_800 };
+  const reply = () => Response.json({ hosted_page: { id: hosted.id, url: `https://${live.site}.chargebee.com/pages/v4/${hosted.id}/checkout` } });
+
+  it.each([
+    { label: "one added seat", components: [seat] },
+    { label: "multiple seats in one band", components: [{ ...seat, quantity: 2, amount: 179_800 }] },
+    { label: "mixed plan bands", components: [seat, otherBand] },
+    { label: "one-time referrals before a plan", components: [extras, seat] },
+  ])("refuses the entire order before HTTP: $label", async ({ components }) => {
+    const seen = stubProvider(reply);
+    const input = { ...liveOrder, components };
+    const refusal = { name: "GroupProviderRefusal", code: "unsupported_composition" };
+    for (const operation of [planGroupCheckout, groupPageForm, groupIdempotencyKey]) {
+      expect.soft(() => operation(input, live.site), operation.name).toThrowError(expect.objectContaining(refusal));
+    }
+    await expect.soft(createGroupCheckoutPages(liveCredentials, input)).rejects.toMatchObject(refusal);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("still opens a one-time referrals page without a plan", async () => {
+    const seen = stubProvider(reply);
+    const input = { ...liveOrder, components: [extras] };
+    const idempotencyKey = groupIdempotencyKey(input, live.site);
+    expect(planGroupCheckout(input, live.site).pages).toMatchObject([{ kind: "one_time", idempotencyKey }]);
+    await expect(createGroupCheckoutPages(liveCredentials, input)).resolves.toMatchObject([
+      { ...live, kind: "one_time", componentIds: [extras.id], idempotencyKey },
+    ]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe(`https://${live.site}.chargebee.com/api/v2/hosted_pages/checkout_one_time_for_items`);
+    expect(seen[0].form.toString()).toBe(groupPageForm(input, live.site).toString());
+  });
+});
+
 describe("one supported one-time page", () => {
   it("pins every documented form field, applies one discount, and returns expected receipt bindings, not payment proof", async () => {
     const seen = stubProvider(), timeout = vi.spyOn(AbortSignal, "timeout");
