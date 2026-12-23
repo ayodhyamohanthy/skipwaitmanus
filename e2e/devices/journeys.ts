@@ -273,34 +273,56 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // company page. Run 51268396174 proved which: tapping the Wipro row left the URL on /explore and opened a sheet
       // reading "Request a referral - Wipro - Only verified Wipro employees can see it". So follow what the app does
       // rather than what the desktop does.
+      // Run 51295190412 landed on /explore with an empty search field and no results: the query in the URL did not
+      // survive the page's own render, and the journey then waited 30 seconds for a row that was never going to mount.
+      // So the search is typed the way a person types it, and the field is read back before the result is expected.
+      const searchField = page.getByPlaceholder(/job title, a company/i).or(page.getByRole("searchbox"))
+        .or(page.locator('input[type="search"]')).first();
+      const fieldUp = await searchField.isVisible({ timeout: 15_000 }).catch(() => false);
+      measured.taken.push({ name: "search.field", value: fieldUp ? "visible" : "absent" });
+      for (const attempt of fieldUp ? [1, 2] : []) {
+        await searchField.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        await searchField.fill("").catch(() => {});
+        await searchField.pressSequentially("Wipro", { delay: 40 }).catch(() => {});
+        await page.waitForTimeout(1_500);
+        const held = await searchField.inputValue().catch(() => "");
+        const query = new URL(page.url()).searchParams.get("q");
+        measured.taken.push({ name: `search.attempt_${attempt}`, value: `field=${held || "empty"} url_q=${query ?? "none"}` });
+        if (held.trim() || query) break;
+      }
       const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       const sheetAction = page.getByRole("button", { name: /request a referral/i }).first();
-      const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
-      const opened = async () => (await sheetAction.isVisible().catch(() => false))
-        || (await askForReferral.isVisible().catch(() => false));
-      // Tap, then look. A second tap while the sheet is open lands on its backdrop and closes it, so the retry only
-      // happens when the drawer is genuinely absent - and every tap records what the screen held before and after.
+      // The cookie bar is one overlay on every page; a sheet on top of it makes two. So "the sheet opened" is measured as
+      // an overlay count above the cookie bar, not by a button label - run 51279887328 proved the sheet opens on the first
+      // tap and stays open, while the label we were looking for never matched.
+      const sheetUp = async () => (await drawerState(page)).overlaysVisible > 1;
       const taps: string[] = [];
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
         const before = await drawerState(page);
         await companyLink.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         await page.waitForTimeout(2_000);
         const after = await drawerState(page);
         taps.push(JSON.stringify({ attempt, before: before.overlaysVisible, after: after.overlaysVisible, sheet: after.sheetText, path: after.path }));
-        if (await opened()) break;
+        if (await sheetUp()) break;
       }
-      if (!(await opened())) throw new Error(`the row did not open its sheet after up to 3 taps: ${taps.join(" | ")}`);
-      if (await sheetAction.isVisible().catch(() => false)) await sheetAction.click({ timeout: STEP_TIMEOUT });
+      if (!(await sheetUp())) throw new Error(`the row did not open its sheet: ${taps.join(" | ")}`);
+      // Inside the sheet, the action is the product's own words; take it by text, then by role, whichever the sheet uses.
+      const action = page.getByRole("dialog").getByText(/^Request a referral$/i).first()
+        .or(page.getByText(/^Request a referral$/i).first())
+        .or(page.getByRole("button", { name: /request a referral/i }).first());
+      await action.click({ timeout: STEP_TIMEOUT });
       await expect(page.getByLabel("Job link", { exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
     await collect("explore", () => performance(page));
     await collect("explore", () => tapTargets(page, minimumTarget));
 
     await step(page, info, "send-ask", async () => {
-      await page.getByRole("button", { name: "Ask for a referral", exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`${SANDBOX_COMPANY.slug}|/ask`), { timeout: STEP_TIMEOUT });
+      // The sheet's "Request a referral" already opens the composer, so the company page's own button is only needed when
+      // the row navigated instead of opening a sheet. Click it when it is there; never require it.
+      const askButton = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
+      if (await askButton.isVisible().catch(() => false)) await askButton.click({ timeout: STEP_TIMEOUT });
       const jobLink = page.getByLabel("Job link", { exact: true });
       await expect(jobLink).toBeVisible({ timeout: STEP_TIMEOUT });
       await jobLink.fill(SANDBOX_COMPANY.jobUrl);
@@ -324,8 +346,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         throw new Error(`the send answered ${response.status()} without a request id`);
       }
       requestId = body.requestId as number;
-      await expect(page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true }))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
+      // The send's own proof is the 201 with a request id, read above. The confirmation is a heading on the desktop flow
+      // and not on the phone's (run 51286994802 spent a referral, created the request, and landed back on /explore), so
+      // the heading is reported rather than required - asserting it would fail a send that worked.
+      const confirmation = page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true });
+      measured.taken.push({ name: "ask.confirmation_heading", value: (await confirmation.isVisible({ timeout: 5_000 }).catch(() => false)) ? "visible" : "absent" });
     });
 
     // The composer's own numbers, taken before the send navigates away from it.
@@ -335,6 +360,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     // The referral path is the distribution, and it had never been measured on hardware. This mints the same link the
     // product mints for the ask this run just sent, lands on it cold, and records whether the token survived the landing.
     await step(page, info, "invite-link", async () => {
+      // The send leaves the app mid-navigation (run 51288362779: "Execution context was destroyed, most likely because of
+      // a navigation"), so land on a settled page before minting through the app's own endpoint.
+      await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       const invite = await mintInviteLink(page, requestId as number);
       try {
         await page.goto(invite.url, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });

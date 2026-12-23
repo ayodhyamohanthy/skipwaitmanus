@@ -19,7 +19,7 @@ const output = path.resolve(process.argv[3] ?? "artifacts/bug-1950-label-names")
 const label = /^[a-z0-9-]+$/.test(process.argv[4] ?? "") ? process.argv[4] : "after";
 await mkdir(output, { recursive: true });
 
-const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
+const SEARCH = 'input[role="combobox"][aria-label="Job title, company or job link"]';
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 const WIPRO = { slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"] };
 const SEARCH_ANSWER = { kind: "company-name", query: "Wipro", companies: [{ ...WIPRO, referrerPresence: "none" }], discovered: [], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" };

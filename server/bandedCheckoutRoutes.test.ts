@@ -6,7 +6,7 @@ import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
 import { planFeeMinor } from "../shared/planFamily";
 import { REFERRER_PURCHASE_REFUSED_CODE } from "../shared/referrerPurchases";
 import { bandedCheckoutIntentId } from "./bandedCheckout";
-import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
+import { BANDED_OFFER_UNAVAILABLE, BANDED_OFFER_UNWIRED, registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import { registerChargebeeRoutes } from "./chargebeeRoutes";
 import { fakeBandedDeps, KEY } from "./bandedCheckout.fixtures";
 
@@ -167,6 +167,32 @@ describe("banded offer while on sale", () => {
       ],
     });
     expect(checkout.foundingPlacesLeft).toHaveBeenCalledWith("test", expect.any(Date));
+  });
+
+  // BANDED-offer-503-branch (23 Dec 2026): a 503 has to say which branch fired, or the alert cannot be read.
+  it("names the missing wiring when this process has no banded checkout", async () => {
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { app } = appWith({ checkout: undefined });
+    const res = await request(app).get("/api/chargebee/banded/offer");
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_OFFER_UNWIRED);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(logged.mock.calls.some(([message, fields]) => message === "[Chargebee] banded offer 503" && (fields as { code?: string })?.code === BANDED_OFFER_UNWIRED)).toBe(true);
+    logged.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it("names the provider path when the offer read fails, and keeps the same words", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const checkout = fakeBandedDeps({ foundingPlacesLeft: vi.fn(async () => { throw new Error("provider down"); }) });
+    const { app } = appWith({ checkout });
+    const res = await request(app).get("/api/chargebee/banded/offer");
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_OFFER_UNAVAILABLE);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(logged.mock.calls.some(([message, fields]) => message === "[Chargebee] banded offer error" && (fields as { code?: string })?.code === BANDED_OFFER_UNAVAILABLE)).toBe(true);
+    logged.mockRestore();
   });
 
   it("answers a signed-out visitor without a member plan", async () => {

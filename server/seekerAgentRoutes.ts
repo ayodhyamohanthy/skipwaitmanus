@@ -131,6 +131,9 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentPrivacyRequestSchema,
+  agentPrivacyRequestsResponseSchema,
+  type AgentPrivacyRequest,
   agentAskQuoteResponseSchema,
   type AgentAskQuoteResponse,
   agentTrustScoreResponseSchema,
@@ -205,7 +208,7 @@ import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
-import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
+import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -570,6 +573,15 @@ export type SeekerAgentRouteDeps = {
     latest: (userId: number) => Promise<ExportSummary | null>;
     request: (userId: number) => Promise<RequestExportResult>;
     file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-privacy-requests: the person's own privacy-requests list
+   * (`listMyPrivacyRequests` in `server/db.ts`), always on the grant owner's user id;
+   * the same rows the person's GET /api/privacy/requests answers. Read-only: account
+   * deletion stays person-only (D-774). Optional so an older caller answers 503.
+   */
+  privacyRequests?: {
+    list: typeof listMyPrivacyRequests;
   };
   /**
    * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
@@ -3567,6 +3579,42 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       return noStore(res).status(503).json({ error: "We could not download your data export" });
+    }
+  });
+
+  // ---- AGENT-ACT-privacy-requests (D-443 (2), D-774): the person's own privacy requests ----
+  // Same owner-scoped store the person's GET /api/privacy/requests calls: the rows, statuses and
+  // resolution stay single-sourced. Read-only, any live grant; account deletion stays person-only
+  // (D-774). Audit detail carries only the outcome — never a request id, kind, status or resolution.
+  const privacyRequestsGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const privacyRequestsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const privacyRequestView = (row: Awaited<ReturnType<typeof listMyPrivacyRequests>>[number]): AgentPrivacyRequest => agentPrivacyRequestSchema.parse({
+    id: row.id,
+    kind: row.kind,
+    status: row.status,
+    resolution: row.resolution ?? null,
+    createdAt: isoOf(row.createdAt) ?? "",
+    updatedAt: isoOf(row.updatedAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/privacy-requests", privacyRequestsGate, privacyRequestsLimit, async (req, res) => {
+    const grant = await agentGuard(req, res, "agent.privacy_requests_read");
+    if (!grant) return;
+    if (!deps.privacyRequests) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.privacyRequestsUnavailable });
+    }
+    try {
+      const rows = await deps.privacyRequests.list(grant.userId);
+      const view = agentPrivacyRequestsResponseSchema.parse({ requests: rows.map(privacyRequestView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.privacyRequestsUnavailable });
     }
   });
 

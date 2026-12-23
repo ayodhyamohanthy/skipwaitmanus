@@ -310,6 +310,7 @@ describe("/explore with a worldwide company picked", () => {
     const commit = within(card).getByRole("link", { name: "Request a referral" });
     expect(commit.getAttribute("href")).toBe("/ask");
     expect(screen.queryByRole("button", { name: /^Find/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
     fireEvent.click(commit);
     expect(JSON.parse(localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "null")).toEqual({ ...zalando, at: expect.any(Number) });
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
@@ -328,7 +329,7 @@ describe("/explore commit when the search names a company (SEARCH-company-first-
     fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
     await screen.findByRole("list", { name: "Other jobs that mention “google”" });
     expect(screen.queryByRole("button", { name: "Find a job" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Find your company/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(go).not.toHaveBeenCalledWith(expect.stringContaining("openai"), expect.anything());
     expect(go.mock.calls.map(call => String(call[0]))).not.toContain("/explore?company=openai");
   });

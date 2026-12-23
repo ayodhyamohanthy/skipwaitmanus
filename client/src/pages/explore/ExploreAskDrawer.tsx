@@ -4,6 +4,7 @@
 // same AskDrawer with the same props and keeps the composer's behavior and DOM unchanged.
 import { useEffect, useRef } from "react";
 import type { PublicCompany } from "@shared/companies";
+import type { SearchJobLink } from "@shared/search";
 import { AskDrawer } from "./AskDrawer";
 import { useAskComposer, type AskComposer } from "./useAskComposer";
 
@@ -12,8 +13,10 @@ import type { AskJobSelection } from "./askJobSelection";
 export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange" | "selectJob">;
 export type ExploreAskControlsRef = { current: ExploreAskControls | null };
 
-export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, initialJob, onInitialUrlApplied }: {
+export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, initialJob, preview, onInitialUrlApplied }: {
   company: PublicCompany | null;
+  /** Display context only: a posting preview is not a catalog selection. */
+  preview: SearchJobLink | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAnother: () => void;
@@ -25,8 +28,13 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
   onInitialUrlApplied: () => void;
 }) {
   const composer = useAskComposer(company);
+  // The Explore link stays editable. A different URL must not keep the previous catalog job.
+  const onUrlChange: AskComposer["onUrlChange"] = (url, pasted) => {
+    if (composer.jobSelection && composer.jobSelection.applyUrl !== url) composer.selectJob(null);
+    composer.onUrlChange(url, pasted);
+  };
   useEffect(() => {
-    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange: composer.onUrlChange, selectJob: composer.selectJob };
+    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange, selectJob: composer.selectJob };
   });
   useEffect(() => () => { controls.current = null; }, []);
   // The page's own call is the same composer method; it waits here only while the chunk loads.
@@ -43,18 +51,22 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
   }, [initialUrl, initialJob, company, applyInitialUrl, onInitialUrlApplied, composer]);
 
   if (!company) return null;
+  const previewTitle = !composer.jobSelection && preview?.companySlug === company.slug && preview.url === composer.url
+    ? preview.roleTitle : null;
+  const context = previewTitle ? `${company.name} · ${previewTitle}` : composer.context;
   return (
     <AskDrawer
       open={open}
       onOpenChange={onOpenChange}
       company={company}
+      presence={company.referrerPresence ?? null}
       postRules={composer.postRules}
       postRuleAnswers={composer.postRuleAnswers}
       onPostRuleChange={composer.onPostRuleChange}
-      context={composer.sent ? null : composer.context}
+      context={composer.sent ? null : context}
       signedIn={composer.signedIn}
       url={composer.url}
-      onUrlChange={composer.onUrlChange}
+      onUrlChange={onUrlChange}
       onUrlBlur={composer.onUrlBlur}
       hint={composer.hint}
       resume={composer.resumeView}

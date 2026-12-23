@@ -97,7 +97,8 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 - **Reading a run, and proving it.** The job summary carries the BrowserStack build name and one line per session: status, device, session id and the dashboard link. The artifact carries the screenshot of the first break.
 - **Every UI report names the session id it was checked in.** A claim that a screen was proven on a device carries the BrowserStack session id (or the build name when the whole run is the proof), so the owner can open the session himself. A report that says "tested on mobile" without a session id is not proof and is treated as unverified. Where to find it: the run's job summary line for the device, or Automate dashboard > the build named `skipwait-devices-<github run id>` > the session.
 - A device failure is a finding to report, not something to re-run until it goes green.
-- **Android is not there yet.** BrowserStack's Playwright endpoint answers Android real devices with HTTP 404 Invalid Command: Android Chrome needs the provider's Node SDK (`browserstack-node-sdk`) rather than the CDP route the iOS WebKit path uses. Until that lands, "default" is true for iOS only, and a lane that needs Android proof says so instead of implying coverage it does not have.
+- **Scratch output never goes in the repo root.** A capture (curl, `gh api`, a probe script) writes under `/tmp` or a gitignored path, and never `git add -A` after a capture. Twice on 23 Dec 2026 a lane committed captured GitHub 403 bodies into the root: `dF`-`dU.json` (removed from main by #4964) and `dV`-`e1.json`. `scripts/rootArtifacts.mjs` fails the suite when a tracked root file is one or two characters, or a root `.json` that is not one of the repo's own config files.
+- **Android runs through the provider's Node SDK, and stops at sign-in.** BrowserStack's Playwright endpoint answers Android real devices with HTTP 404 Invalid Command, so Android Chrome goes through `browserstack-node-sdk` (`e2e/devices/playwright.android.config.ts`, one real Galaxy S23 Ultra). It reaches `/reviewer-sign-in` with the right copy and then `locator.click` times out on "Sign in to review" (run 51295190412, session 7541f5d11f72abde0963df96b5289e8c85c8acb0). A probe of the click point showed the button itself on top, enabled, `pointer-events: auto` and `isHit` true, so it is not yet proven a product defect. Until the click lands, Android coverage is unverified and a lane that needs it says so instead of implying coverage it does not have.
 
 ### 2. Mobile screens are held to app standards
 
@@ -1019,3 +1020,8 @@ goal-focused rule disagree, the goal-focused rule wins and the disagreement is r
 ## Checks read structure, never prose (owner, 23 Dec 2026)
 
 A check that inspects a config file must parse the structure it asserts on, never the raw text, because a comment will eventually contain the word it forbids. Three red mains in one night came from prose read as behaviour: the deploy gate matched "wrangler" inside a comment, the deploy-pages trigger pin matched workflow_run inside a comment, and the CI marker test matched a sentence. Read the block, the key, the parsed value, never the file.
+
+
+## A lane proves its branch contains current main before it reports a suite green (owner, 23 Dec 2026)
+
+A suite that passed on a branch cut from an older main proves the branch, not the merge. #5013's failing shard did not exist in the lane's tree, so its local run was green while CI's was red, and #4986 hit the same shape the same afternoon and cost a round trip to explain. Before reporting a suite green, merge current main into the branch and re-run: the proof is the merged head and the run on that head, never the local pass.
