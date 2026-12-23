@@ -47,72 +47,12 @@
     <meta name="twitter:title" content="Get referred by a verified employee — skipwait.me" />
     <meta name="twitter:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
-    <script>
-      // Refs #2975: this runs in <head>, before the blocking stylesheet and entry script are discovered, so a slow
-      // phone starts its data request at HTML parse instead of waiting for the CSS download first.
-      // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
-      // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
-      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict). On a device
-      // where someone signed in (the app's sw-signed-in mark) but no referrer bundle loaded yet, it asks the ungated access
-      // check first and starts the gated bundle only when the server says a verified referrer whose session needs no
-      // work-email code (D-057), so a seeker never sends it (BUG-2089) and a signed-out device sends nothing.
-      try {
-        var homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1";
-        var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
-        if (homeHint && location.pathname === "/referrer-home") {
-          window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
-        } else if (homeHint && location.pathname === "/inbox") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
-        } else if (location.pathname === "/inbox" && localStorage.getItem("sw-signed-in") === "1") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
-            .catch(function () { return null; }) };
-        } else if (location.pathname === "/employer/billing" && localStorage.getItem("sw-signed-in") === "1") {
-          // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
-          // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
-          // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
-          window.__swEmployerBilling = { at: Date.now(),
-            account: fetch("/api/employer/account", { credentials: "include" }),
-            spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
-        } else if (location.pathname === "/requests") {
-          // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
-          // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
-          // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
-          // the shell and app download. Do not gate on the sw-signed-in localStorage hint: a valid cookie session
-          // can exist before this browser has ever run the app (live QA signs in by API; an email link opens a
-          // fresh tab), and that hint is absent there, so /requests used to fall back to the serial reads. The
-          // server enforces the session; a signed-out visit costs three tiny 401 GETs and shows the same sign-in
-          // prompt, while the page takes each signed-in answer once (fetchMyRequests, fetchOpenReferralInbox,
-          // fetchSkippyAvailable) and otherwise asks again.
-          window.__swRequests = { at: Date.now(),
-            mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
-            interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
-            skippy: fetch("/api/skippie/access", { credentials: "include" }) };
-          // PERF-requests-usable / BUG-2665: auth.me is the gate that holds every /requests line until
-          // it answers (isLoaded). Starting it here overlaps the server read with the shell and entry
-          // download; main.tsx takes this answer once for the matching cookie-authenticated batch and
-          // otherwise asks the server normally.
-          window.__swAuthMe = { at: Date.now(),
-            response: fetch("/api/trpc/auth.me?batch=1&input=" + encodeURIComponent('{"0":{"json":null,"meta":{"values":["undefined"]}}}'), { credentials: "include" }) };
-        } else if (location.pathname === "/explore") {
-          // PERF-phone-budget-2500 (#2239): /explore's directory and default-location reads start with the
-          // HTML, in parallel with the entry and route chunks, instead of after auth.me and the first render.
-          // The page takes each answer once (takePrefetchedExplore) and otherwise asks the server normally.
-          window.__swExplore = { at: Date.now(),
-            companies: fetch("/api/companies", { credentials: "same-origin" }),
-            location: fetch("/api/locations/default", { credentials: "same-origin" }) };
-        } else {
-          // PERF-first-api-cold-start (D-1024, owner 21 Dec 2026): every /api request goes to one Cloudflare
-          // Container that stops when idle, so the first request after a quiet spell pays the start - measured
-          // at up to 8.7 s on /ask. On a route with no prefetch of its own, start the container here, at HTML
-          // parse time, with a read that needs no session and writes nothing; the page's own reads then land on
-          // a container that is already starting instead of being the thing that wakes it. The answer is unused.
-          try { fetch("/api/health", { credentials: "omit", cache: "no-store" }).catch(function () {}); } catch (e) {}
-        }
-      } catch (e) {}
-    </script>
-      <script type="application/ld+json">
+    <!-- PERF-phone-budget-2500-next: the early route-data prefetch is an external same-origin script so the
+         container's enforced CSP (script-src 'self') runs it exactly as Pages does; the inline copy it replaced
+         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script.
+         It also starts auth.me on every route, which wakes the API container (PERF-first-api-cold-start, D-1024). -->
+    <script src="/sw-prefetch.js" async></script>
+    <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
   </head>
@@ -155,6 +95,45 @@
       // PERF-prerender-remount-lcp: when the body's early reveal is waiting for the brand font, that
       // script's own 1.8 s failsafe owns the reveal; this timer must not paint fallback text first.
       setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      // BOOT-failsafe-visible (owner, 22 Dec 2026): `html.sw-boot #root{visibility:hidden}` made every failure to
+      // mount invisible by construction - a person got a white page and the skip link, with no error, no reload and
+      // no clue, and we got no signal either. Eight seconds is the wait: the app needs its first API round trip
+      // before it can mount (auth.me is the first call on every route), so a shorter timer would fire on a page
+      // that is slow but working. This is the number; do not shorten it without measuring that first call.
+      var MOUNT_FAILSAFE_MS = 8000;
+      setTimeout(function () {
+        if (window.__swMounted) return;
+        // The app never mounted: reveal, and say so instead of leaving an empty page. React renders into #root, so
+        // a late mount replaces this block on its own.
+        window.__swReveal();
+        var root = document.getElementById("root");
+        if (root && !root.firstChild) {
+          root.setAttribute("data-sw-mount-failed", "1");
+          var box = document.createElement("div");
+          box.setAttribute("role", "alert");
+          box.style.cssText = "max-width:34rem;margin:4rem auto;padding:0 1rem;font:16px/1.5 system-ui,sans-serif";
+          var heading = document.createElement("p");
+          heading.style.cssText = "font-weight:600;margin:0 0 .5rem";
+          heading.textContent = "This page did not finish loading.";
+          var body = document.createElement("p");
+          body.style.cssText = "margin:0 0 1rem";
+          body.textContent = "Something on our side stopped the page from starting. Reloading usually fixes it.";
+          var retry = document.createElement("button");
+          retry.type = "button";
+          retry.textContent = "Reload the page";
+          retry.style.cssText = "padding:.6rem 1rem;border:1px solid currentColor;border-radius:6px;background:none;font:inherit;cursor:pointer";
+          retry.onclick = function () { location.reload(); };
+          box.appendChild(heading); box.appendChild(body); box.appendChild(retry);
+          root.appendChild(box);
+        }
+        // Report it if the SDK is alive. A bundle that never parsed cannot report through itself, which is why the
+        // visible error above matters more than this line: the page tells the person, and the deploy check tells us.
+        try {
+          if (window.Sentry && typeof window.Sentry.captureMessage === "function") {
+            window.Sentry.captureMessage("app did not mount within " + MOUNT_FAILSAFE_MS + "ms", { level: "error", tags: { boot: "mount_failsafe" } });
+          }
+        } catch (e) {}
+      }, MOUNT_FAILSAFE_MS);
       setTimeout(window.__swReveal, 12000);
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>

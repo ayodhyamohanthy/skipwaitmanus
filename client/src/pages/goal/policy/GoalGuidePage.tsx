@@ -12,7 +12,7 @@ import { ES_GUIDES, ES_LABELS } from "@/content/guidesEs";
 import { PT_BR_GUIDES, PT_BR_LABELS } from "@/content/guidesPtBr";
 import { hreflangFor } from "@shared/hreflang";
 import { publicRoute, type PublicRoute } from "@shared/publicRoutes";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GoalBreadcrumbs } from "./GoalPolicyPage";
 
 const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related reading", relatedLabel: "Other guides" } as const;
@@ -60,7 +60,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
   const alternates = (hreflangFor(route.route) ?? []).filter((item): item is { readonly hreflang: Locale; readonly path: string } => item.hreflang !== "x-default" && item.path !== route.route);
   const nextStep = guide.callout ? REFERRER_NEXT_STEP : SEEKER_NEXT_STEP[locale];
   return (
-    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referrerSignInHref() : undefined}>
+    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referDoorHref() : undefined}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">

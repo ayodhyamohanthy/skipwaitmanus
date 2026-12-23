@@ -55,6 +55,8 @@ type Deps = {
    * granted at 00:00:22Z, and because the park was only a log line nothing could ever go back and resolve it.
    */
   enqueueBillingReview?: (input: { eventId: string; eventType?: string; subscriptionId?: string; reason: "unapplied_event" | "unknown_subscription"; detail?: string }) => Promise<unknown>;
+  /** PAY-invoice-reconcile: re-answer parked rows once a subscription lands, so a park that predates it is not stranded. */
+  reconcileBillingReview?: () => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
   recordGiftEvent?: (input: { eventId: string; eventType: string; giftId: string; status: string; receiverEmail?: string; receiverCustomerId?: string; subscriptionId?: string; buyerUserId?: number }) => Promise<{ giftId: string; fulfillmentStatus: string; parked: boolean }>;
   listBuyerGifts?: (buyerUserId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; receiverEmail: string | null; providerStatus: string | null; fulfillmentStatus: string; subscriptionId: string | null; creditedAt: Date | null; createdAt: Date }>>;
@@ -542,6 +544,9 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       // e.g. a renamed item price on a kit subscription) is reviewed under its own neutral label,
       // never called Pro/Max, so nobody refunds a paying kit customer on a wrong label.
       const applied = obligations.subscription as { status?: string; reason?: string } | undefined;
+      // A subscription landing is exactly when a parked invoice can become answerable, so the reconciler runs here as
+      // well as on its hourly sweep: a park that predates the subscription is never left for the next tick alone.
+      if (applied?.status === "applied") void deps.reconcileBillingReview?.().catch(() => undefined);
       const retired = isRetiredPlanItemPrice(subscription.itemPriceId) || applied?.reason === PLAN_RETIRED_CODE;
       const unsupported = !retired && applied?.status === "ignored" && applied.reason === "unsupported_plan";
       // A redelivery of an event already recorded (duplicate) was alerted on its first delivery.

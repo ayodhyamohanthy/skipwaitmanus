@@ -444,6 +444,7 @@ function bugPostFixEvidenceFixture(setup: {
   mentionPaths?: string[] | null;
   supersededPaths?: string[] | null;
   qa: "failing" | "passing" | "ambiguous" | "pre-fix";
+  issuesAlwaysOpen?: boolean;
 }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "picker-bug-evidence-"));
   const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
@@ -508,7 +509,7 @@ const response = body => ({ ok: true, status: 200, json: async () => body });
 let lists = 0;
 globalThis.fetch = async input => {
   const url = String(input);
-  if (url.includes('/issues?')) return response(lists++ === 0 ? setup.openIssues : []);
+  if (url.includes('/issues?')) return response(lists++ === 0 || setup.issuesAlwaysOpen ? setup.openIssues : []);
   if (url.includes('/issues/2665/comments')) return response(setup.comments);
   if (/\\/issues\\/\\d+\\/comments/.test(url)) return response([]);
   if (url.includes('/issues/3644/events')) return response([]);
@@ -525,7 +526,7 @@ globalThis.fetch = async input => {
   const run = () => spawnSync(process.execPath, ["--import", mock, CLI, "--claim", "Fixture · bugclaim"], {
     cwd: work, encoding: "utf8", timeout: 25_000, env: { ...process.env,
       NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-only",
-      REF_FIXTURE: JSON.stringify({ mainHead: web, openIssues: [live], liveIssue: live, comments, headPulls, closedPulls, openPulls, supersededPull }) },
+      REF_FIXTURE: JSON.stringify({ mainHead: web, openIssues: [live], liveIssue: live, comments, headPulls, closedPulls, openPulls, supersededPull, issuesAlwaysOpen: Boolean(setup.issuesAlwaysOpen) }) },
   });
   const remoteHas = (branch: string) => spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", `refs/heads/${branch}`]).status === 0;
   return { dir, run, remoteHas, baseBranch, round: bugIssueBranch({ number, title }, { round: 1 }) };
@@ -582,5 +583,31 @@ describe("PICKER-bug-post-fix-evidence: a non-deployed merge never counts as a f
         expect(f.remoteHas(f.round), qa).toBe(false);
       });
     }
+  });
+});
+
+// PICKER-bug-round-branch-claim: a fresh round branch (agent/bug/<n>-r<k>-<slug>) is chosen only by the bug-issue
+// augmentation, after the branch map was loaded. Before the fix the view had no entry for the round branch, so an
+// active claim on it read as no claim: every picker run offered the round build and its claim push always failed
+// non-fast-forward ("another agent pushed first" six times), jamming the queue on the first open round issue.
+describe("PICKER-bug-round-branch-claim: a fresh round branch that already carries a claim is in progress", () => {
+  it("reads the round branch's claim and hands the next eligible row instead of failing to claim it", () => {
+    const f = bugPostFixEvidenceFixture({ ownPaths: ["client/src/pages/requests.tsx"], qa: "failing", issuesAlwaysOpen: true });
+    try {
+      const work = path.join(f.dir, "work");
+      const g = (...args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" }).trim();
+      g("switch", "-c", f.round);
+      g("commit", "--allow-empty", "-m", "Claim BUG-2665: Other session · z9z9");
+      g("push", "origin", "HEAD");
+      const claimedTip = g("rev-parse", "HEAD");
+      g("switch", "main");
+      const result = f.run();
+      expect(result.status, output(result)).toBe(0);
+      expect(result.stdout).toContain("NEXT: BUILD W");
+      expect(result.stdout).not.toContain("FIX BUG #2665");
+      expect(output(result)).not.toContain("another agent pushed first");
+      const tip = execFileSync("git", ["--git-dir", path.join(f.dir, "origin.git"), "rev-parse", f.round], { encoding: "utf8" }).trim();
+      expect(tip).toBe(claimedTip);
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 });

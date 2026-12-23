@@ -7,7 +7,7 @@
 // request (D-176), so the door shows every company the same pre-send state.
 // Then the honest facts - responsiveness from the shared companySignalCopy
 // (never an invented figure), open roles as rows with mono dates, the three
-// ask-quality points, the privacy preview and the "Claim this company" link
+// ask-quality points, the privacy preview and the "Company dashboard" link
 // while VITE_COMPANY_CLAIM is on. Every number from /api/companies/:slug,
 // /api/companies/:slug/opportunities and the live send.
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole } from "lucide-react";
@@ -28,6 +28,7 @@ import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
 import type { CompanyResponseSignal } from "@shared/companyResponseSignal";
 import { ASK_COST_SENTENCE, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCopy";
 // ASK_COST_SENTENCE stays for the SEO description below; the block states the
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
@@ -211,12 +212,15 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         </header>
 
         <div className="mt-6">
-          <GoalNextStep reason="One request to a verified employee of this company.">
+          {/* P0 (owner, 22 Dec 2026): a company with no verified referrer is never told it has one. The ask
+              stays, and the reason says where the request actually goes and that nothing is spent until
+              somebody can see it - the same words the rest of the product uses (D-439, D-034/D-047). */}
+          <GoalNextStep reason={company.referrerPresence === "none" ? requestWaitsNote() : oneRequestSentence(company.name)}>
             <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">Company dashboard</Link>.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
         {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
@@ -410,7 +414,7 @@ function OpenRoleRow({ post, onAsk }: { post: PublicOpportunityPost; onAsk: (pos
           <p className="mt-0.5 flex items-center gap-1 font-g-mono uppercase tracking-wide text-g-meta text-g-ink-3"><CalendarDays aria-hidden="true" className="size-3.5" /> Walk-in · {walkIn}</p>
         ) : null}
       </div>
-      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" onClick={() => onAsk(post)}>
+      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" aria-label={`Ask for a referral for ${post.roleTitle}`} onClick={() => onAsk(post)}>
         Ask for a referral <ArrowRight aria-hidden="true" className="size-4" />
       </GoalButton>
     </li>

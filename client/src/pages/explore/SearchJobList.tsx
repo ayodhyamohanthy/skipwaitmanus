@@ -1,7 +1,8 @@
 import type { SearchJobHit } from "@shared/search";
 import { searchListUpdatedLabel } from "@shared/search";
 import { locatedJobsNoMatchSentence } from "@shared/jobsResults";
-import { GoalButton, GoalJobTitleLink } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
 
@@ -27,7 +28,7 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
                 {markers.has(job.applyUrl) ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
-                <GoalButton variant="outline" onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
+                <GoalButton variant="outline" aria-label={`Ask for a referral for ${job.title} at ${job.companyName}`} onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
               </div>
             </li>
           ))}

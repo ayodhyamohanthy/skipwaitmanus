@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { oneRequestSentence } from "@shared/referrerPresenceCopy";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
@@ -420,6 +421,50 @@ describe("Explore company door (goal, W2)", () => {
     expect(go).not.toHaveBeenCalledWith(expect.stringContaining("/ask"), expect.anything());
   });
 
+  it("names each posted role's ask button for that role, so a screen reader can tell them apart", async () => {
+    const posts = [
+      { id: 31, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Product Designer", targetRoleUrl: null, location: "Bengaluru", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+      { id: 32, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Backend Engineer", targetRoleUrl: null, location: "Hyderabad", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+    ];
+    stubDirectory(ALL_OPEN, posts);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    // Measured on /explore/razorpay, 22 Dec 2026: 26 ask buttons, every one named "Ask for a referral", so the
+    // list is unusable with a screen reader. Each button now names its own role.
+    const names = (await screen.findAllByRole("button", { name: /^Ask for a referral for / })).map(button => button.getAttribute("aria-label"));
+    expect(names).toContain("Ask for a referral for Product Designer");
+    expect(names).toContain("Ask for a referral for Backend Engineer");
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("says a company has no verified referrer yet, and where a request there goes, instead of implying one exists (P0, 22 Dec 2026)", async () => {
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: "none" as const } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.getByText("Your request stays private while it waits, and nothing is spent until an employee can see it.")).toBeTruthy();
+    expect(screen.queryByText(/One request to a verified employee of this company/)).toBeNull();
+  });
+
+  it("never claims a verified employee exists when the company carries no presence at all (P0, 22 Dec 2026)", async () => {
+    // The defect the coordinator saw on the served page: with no presence on the company, the old line claimed a
+    // verified employee regardless of whether one had ever joined, and it did so signed out as well as signed in.
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: undefined as unknown as "present" } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.queryByText(/One request to a verified employee/)).toBeNull();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
+  });
+
+  it("keeps the one-request line for a company that does have a verified referrer", async () => {
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: "present" as const } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
+  });
+
   it("a linkless post after a linked one never keeps the stale link or pass check, and carries no post identity (D-174 sequence)", async () => {
     const posts = [
       { id: 21, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Product Designer", targetRoleUrl: "https://careers.wipro.com/jobs/design", location: "Bengaluru", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
@@ -469,7 +514,7 @@ describe("Explore company door (goal, W2)", () => {
     expect(await heroName()).toBeTruthy();
     // D-176: no open/not-open pill; the goal line and the commit carry the truth.
     expect(screen.queryByText("People open to referral requests")).toBeNull();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
@@ -503,7 +548,7 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.queryByText(COVERAGE_WAIT_REASON)).toBeNull();
     const commit = screen.getByRole("button", { name: "Ask for a referral" });
     expect(commit.getAttribute("data-g-primary")).toBe("true");
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
   });
 
@@ -512,7 +557,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     expect(await heroName()).toBeTruthy();
     expect(screen.queryByText(COVERAGE_WAIT_REASON)).toBeNull();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(COVERAGE_WAIT_REASON.includes("credit")).toBe(false);
     expect(COVERAGE_WAIT_REASON.toLowerCase().includes("asks")).toBe(false);
   });
@@ -625,7 +670,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     expect(await screen.findByText("QA Walk-in Role")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     // No claim section, no directory-only facts or sections invented for an opening-only page.
-    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Company dashboard" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Company responsiveness" })).toBeNull();
     expect(paths(fetchMock).some(path => path.includes("/jobs"))).toBe(false);
     expect(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByText(MONEY_SENTENCE)).toBeTruthy();
@@ -811,11 +856,11 @@ describe("Goal redesign of the find surfaces", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "false");
     const off = renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." });
-    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Company dashboard" })).toBeNull();
     off.unmount();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
-    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
   });
 
@@ -826,7 +871,7 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
-    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/verify");
@@ -838,7 +883,7 @@ describe("Goal redesign of the find surfaces", () => {
     authState.isSignedIn = false;
     accessState.status = "signed-out";
     renderWithQuery(<ExploreCompany />);
-    await screen.findByRole("link", { name: "Claim this company" });
+    await screen.findByRole("link", { name: "Company dashboard" });
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/refer");
   });

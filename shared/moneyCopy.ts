@@ -83,6 +83,11 @@ export const MONEY_SENTENCE_SHORT = `${ASK_COST_SENTENCE} ${REFERRERS_NEVER_PAID
  * "nothing is used", never "credit".
  */
 /** D-174: with the ask clocks off, a waiting request stays open until it is answered or withdrawn. */
+/**
+ * COMPANY-page-rows (owner, 22 Dec 2026): the same promise the box makes, in the place a row-skimmer looks.
+ * Not "free until an employee sees it": free reads as the referral being free once seen, which is false.
+ */
+export const ROW_NOTHING_SPENT_LINE = "Nothing spent until an employee sees it.";
 export const COVERAGE_WAIT_REASON_NO_EXPIRY = "No verified employee can see referral requests yet. Yours waits at no cost until one can, and nothing is used until then.";
 export const COVERAGE_WAIT_REASON = ASK_NO_EXPIRY_ENABLED ? COVERAGE_WAIT_REASON_NO_EXPIRY : `No verified employee can see referral requests yet. Yours waits at no cost until one can - up to ${COVERAGE_WAIT_DAYS} days - and nothing is used until then.`;
 

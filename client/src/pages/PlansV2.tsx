@@ -117,8 +117,9 @@ function OfferError({ sales }: { sales?: BandedSales }) {
   if (sales?.offer.status !== "error") return null;
   return (
     <div role="alert" className="mt-6 rounded-2xl border border-g-hairline bg-g-surface p-4">
-      <p className="text-g-small font-semibold text-g-ink">We couldn’t check whether these plans are on sale.</p>
+      <p className="text-g-small font-semibold text-g-ink">We couldn’t check availability just now.</p>
       <p className="mt-1 text-g-small text-g-ink-2">{sales.offer.message}</p>
+      <p className="mt-1 text-g-small text-g-ink-2">You can still claim a plan; we check availability again before you pay.</p>
       <button type="button" onClick={sales.offer.retry} className="g-hit mt-3 inline-flex items-center rounded-[10px] border border-g-ink bg-g-surface px-4 text-g-small font-semibold text-g-ink hover:bg-g-surface-hover">Try again</button>
     </div>
   );

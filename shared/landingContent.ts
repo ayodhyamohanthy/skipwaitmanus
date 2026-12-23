@@ -13,6 +13,11 @@
 import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
+
+// PERF-phone-budget-2500-next: the small constants non-landing pages import live in ./landingMeta.
+import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
+export { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
 const FIRST_PACK_INR = firstPackClaim("INR") ?? "our smallest pack";
@@ -21,7 +26,6 @@ const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
 
-export const LANDING_TITLE = "Get referred by a verified employee";
 /**
  * The hero headline, one line per row; the page breaks between them and adds the brand dot after the last.
  * Legacy lines, no longer the hero h1. D-063: asking is free only for a monthly allowance, so no headline says "free".
@@ -31,8 +35,6 @@ export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 /** The hero paragraph, one sentence group per row (the page breaks between them on wide screens). */
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
-/** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
-export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
 
 /**
  * The category-defining sentence each anchor page opens with (OPS-seo-summary).
@@ -65,7 +67,7 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/explore", label: "Explore companies", summary: "Start with a company. We’ll help you make a thoughtful ask." },
   { href: "/jobs", label: "Browse roles", summary: "Published roles worth a referral." },
   { href: "/wall", label: "Internal openings", summary: "Hiring signals shared privately by verified employees." },
-  { href: "/referrer", label: "For employees", summary: "Verify your work email to review private requests at your company." },
+  { href: REFER_DOOR_ROUTE, label: "For employees", summary: "Verify your work email to review private requests at your company." },
   ...(CREDIT_PACKS_ON_SALE
     ? [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are sold in one-time packs that never expire." }]
     : [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are paused while we update our plans." }]),
@@ -223,7 +225,7 @@ export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
 /** The goal landing's footer columns (V9 and the prerendered snapshot share them). */
 export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, string]> }> = [
   { title: "Product", links: [["/explore", "Explore companies"], ["/jobs", "Browse roles"], ["/pricing", "Pricing"], ["/plans", "Plans"]] },
-  { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
+  { title: "People", links: [[REFER_DOOR_ROUTE, "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
   { title: "Guides", links: [["/what-is-skipwait", "What is skipwait.me"], ["/how-to-apply-for-jobs", "How to apply for jobs"], ["/job-applying-platforms", "Job applying platforms"], ["/skipwait-vs-job-boards", "Referral vs job boards"], ["/job-referral-platforms", "Job referral platforms"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
@@ -234,31 +236,8 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
  * at 390 and 320 (MOBILE-v2-release); the comparison runs after launch and rollback is false.
  * Desktop keeps GoalLandingV9 either way.
  */
-export const MOBILE_LANDING_V2 = true;
 
-/** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
-export const HOW_IT_WORKS = {
-  title: "How SkipWait works",
-  description: "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
-  h1: "How a referral request works.",
-  lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
-  nextStepReason: "Search a company, job title or job link to see who can refer you.",
-  nextStepCta: "Find your company",
-} as const;
 
-/**
- * SEARCH-dual-bar-chips (D-477 (1)(b)): the `Try:` presets under the dual bar. Each fills the words and
- * the place; an empty place leaves the location field as the seeker left it. SEARCH-try-chips (D-758):
- * `Remote roles` opens the real remote-work search (`/jobs?workMode=remote`) from `/explore` and the
- * landing, and each chip carries the destination the landing opens. D-176: no availability suffix, no count.
- */
-export const SEARCH_TRY_LABEL = "Try:";
-export const SEARCH_TRY_CHIPS = [
-  { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
-  { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
-  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
-  { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },
-] as const;
 
 /**
  * The landing's hero and black band. LANDING-global-trust (owner-approved Dec 7 2026) set the globe hero, the

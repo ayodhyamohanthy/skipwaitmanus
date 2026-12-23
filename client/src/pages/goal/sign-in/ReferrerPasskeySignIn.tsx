@@ -3,19 +3,16 @@
 // The surfaces show "Use a passkey" beside the work-email code; enrolment is
 // offered only right after a work-email-code sign-in. Gated by the released switch:
 // with it off (rollback) nothing is fetched or rendered.
-import { startAuthentication, startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { GoalButton } from "@/components/goal/GoalButton";
-import { usePlatformPasskeySupport, type AddPasskeyResult } from "@/components/goal/GoalPasskeySignIn";
+import { browserSupportsWebAuthn, usePlatformPasskeySupport } from "@/components/goal/usePlatformPasskeySupport";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
-import { recordSavedPasskey, recordSuccessfulSignIn, shouldLeadWithPasskey } from "./passkeyOfferPolicy";
+import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 
 const availabilitySchema = z.object({ enabled: z.boolean() }).strict();
-const registeredSchema = z.object({ registered: z.literal(true) }).strict();
-const signedInSchema = z.object({ signedIn: z.literal(true) }).strict();
 
 let sharedClient: QueryClient | undefined;
 function availabilityClient(): QueryClient { return (sharedClient ??= new QueryClient()); }
@@ -37,79 +34,6 @@ export function useReferrerPasskeyAvailability(active = true) {
   return { enabled: query.isFetchedAfterMount && !query.isFetching && query.data?.enabled === true && !query.isError, pending: query.isPending || query.isFetching };
 }
 
-function passkeyErrorName(error: unknown): string | undefined {
-  for (let depth = 0; depth < 5; depth += 1) {
-    if (!(error instanceof Error || error instanceof DOMException)) return;
-    if (error instanceof Error && (error.cause instanceof Error || error.cause instanceof DOMException)) { error = error.cause; continue; }
-    return error.name;
-  }
-}
-function dismissed(error: unknown) { return ["NotAllowedError", "AbortError"].includes(passkeyErrorName(error) ?? ""); }
-
-type ReferrerPasskeyReply = { error?: string; code?: string; signedIn?: boolean; registered?: boolean; ceremonyId?: number | string; [key: string]: unknown };
-
-async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: ReferrerPasskeyReply | null }> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify(body),
-  });
-  let data: ReferrerPasskeyReply | null = null;
-  try { data = (await res.json()) as ReferrerPasskeyReply; } catch { /* non-JSON */ }
-  return { ok: res.ok, status: res.status, data };
-}
-
-/** POST directly to the referrer passkey verify endpoint. Returns the user-facing error, or null on success. */
-export async function signInWithReferrerPasskey(onSignedIn?: () => void): Promise<{ signedIn: boolean; error?: string }> {
-  try {
-    const optionsRes = await postJSON("/api/auth/passkey/referrer/login/options", {});
-    if (!optionsRes.ok || !optionsRes.data) return { signedIn: false, error: optionsRes.data?.error ?? "Passkey sign-in is not available right now." };
-    const ceremonyId = optionsRes.data.ceremonyId;
-    let assertion;
-    try {
-      assertion = await startAuthentication({ optionsJSON: optionsRes.data as unknown as Parameters<typeof startAuthentication>[0]["optionsJSON"] });
-    } catch (error) {
-      return { signedIn: false, error: dismissed(error) ? undefined : "Your device could not start passkey sign-in. Try again or use your work-email code." };
-    }
-    const verifyRes = await postJSON("/api/auth/passkey/referrer/login/verify", { ...assertion, ceremonyId });
-    if (verifyRes.data?.code === "work_email_code_required") return { signedIn: false, error: verifyRes.data.error ?? "Enter your work-email code to continue" };
-    if (!verifyRes.ok || !signedInSchema.safeParse(verifyRes.data).success) {
-      return { signedIn: false, error: verifyRes.data?.error ?? "That sign-in could not be verified. Try again." };
-    }
-    recordSuccessfulSignIn({ plane: "referrer", method: "passkey" });
-    if (onSignedIn) onSignedIn(); else window.location.reload();
-    return { signedIn: true };
-  } catch {
-    return { signedIn: false, error: "We could not connect. Check your connection and try again." };
-  }
-}
-
-/** D-408 (1): add a passkey on this device. Server allows it only in a work-email-code session. */
-export async function addReferrerPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
-  try {
-    const optionsRes = await postJSON("/api/auth/passkey/referrer/register/options", {});
-    if (optionsRes.status === 401) return { ok: false, reason: "failed", error: "Sign in with your work-email code first." };
-    if (optionsRes.data?.code === "work_email_code_required" || optionsRes.status === 403) {
-      return { ok: false, reason: "unavailable", error: optionsRes.data?.error ?? "Enter your work-email code to continue" };
-    }
-    if (!optionsRes.ok || !optionsRes.data) return { ok: false, reason: optionsRes.status === 404 ? "unavailable" : "failed", error: optionsRes.data?.error ?? "Passkey setup is not available right now." };
-    let attestation;
-    try {
-      attestation = await startRegistration({ optionsJSON: optionsRes.data as unknown as Parameters<typeof startRegistration>[0]["optionsJSON"] });
-    } catch (error) {
-      if (passkeyErrorName(error) === "InvalidStateError") return { ok: false, error: "This device already has a passkey for your account." };
-      return { ok: false, reason: dismissed(error) ? "cancelled" : ["NotSupportedError", "SecurityError"].includes(passkeyErrorName(error) ?? "") ? "unavailable" : "failed", error: dismissed(error) ? "Passkey setup was dismissed. You can try again any time." : "Your device could not create a passkey. Try again or keep using your work-email code." };
-    }
-    const verifyRes = await postJSON("/api/auth/passkey/referrer/register/verify", attestation);
-    if (!verifyRes.ok || !registeredSchema.safeParse(verifyRes.data).success) return { ok: false, reason: "failed", error: verifyRes.data?.error ?? "That passkey could not be saved. Try again." };
-    recordSavedPasskey(attestation.id);
-    return { ok: true };
-  } catch {
-    return { ok: false, reason: "failed", error: "We could not connect. Check your connection and try again." };
-  }
-}
-
 /** "Use a passkey" beside the work-email code. Renders nothing unless the switch is on and the server enables it. */
 export function ReferrerPasskeyButton({ enabled, onSignedIn, primary = false }: { enabled: boolean; onSignedIn?: () => void; primary?: boolean }) {
   const [error, setError] = useState("");
@@ -127,6 +51,7 @@ export function ReferrerPasskeyButton({ enabled, onSignedIn, primary = false }: 
         onClick={async () => {
           setBusy(true); setError("");
           try {
+            const { signInWithReferrerPasskey } = await import("./referrerPasskeyCeremony");
             const result = await signInWithReferrerPasskey(onSignedIn);
             if (!result.signedIn && result.error) setError(result.error);
           } finally { setBusy(false); }
@@ -196,6 +121,7 @@ export function ReferrerPasskeySaveStep({ onDone, enabled = true }: { onDone: (o
   async function save() {
     if (busy) return;
     setState({ kind: "saving" });
+    const { addReferrerPasskeyOnThisDevice } = await import("./referrerPasskeyCeremony");
     const result = await addReferrerPasskeyOnThisDevice();
     if (result.ok) setState({ kind: "saved" });
     else if (result.reason === "cancelled") setState({ kind: "idle" });
