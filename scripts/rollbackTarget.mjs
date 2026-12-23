@@ -161,10 +161,43 @@ export function apiConverged({ sha, live, isAncestor }) {
  * Fail closed: a run that cannot read the live API's commit has not proved the API's position and must not
  * write the web. It throws, and the caller exits non-zero before any build or deploy.
  */
-export async function webTarget({ readLive }) {
-  const sha = await readLive();
-  if (!FULL_SHA.test(sha ?? "")) throw new Error("the live API reports no full commit SHA");
-  return { sha };
+export async function webTarget({ readLive, readTag, isAncestor, sleep = sleepMs, now = Date.now }) {
+  // D-1119: one budget for the tag, up to five instance reads and their local proofs.
+  // Check again after each operation: a late success is not evidence within the window.
+  const deadline = now() + 60_000;
+  const remaining = () => {
+    const ms = deadline - now();
+    if (ms <= 0) throw new Error("the 60-second web target deadline elapsed");
+    return ms;
+  };
+  const tag = await readTag(remaining);
+  if (typeof tag !== "string" || !FULL_SHA.test(tag)) throw new Error("api-runtime tag is unreadable");
+  const ancestor = (a, b) => {
+    const result = isAncestor(a, b, remaining());
+    remaining();
+    if (typeof result !== "boolean") throw new Error("commit ancestry is unknown");
+    return result;
+  };
+  let newest = null;
+  let offLine = null;
+  let lastError = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const sample = await readLive(Math.min(10_000, remaining()));
+      remaining();
+      if (typeof sample !== "string" || !FULL_SHA.test(sample)) throw new Error("the live API reports no full commit SHA");
+      if (sample === tag) return { sha: tag };
+      if (!ancestor(sample, tag)) offLine = sample;
+      else if (!newest || ancestor(newest, sample)) newest = sample;
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt === 4 || deadline - now() <= 2_000) break;
+    await sleep(2_000);
+  }
+  if (newest) return { sha: newest };
+  if (offLine) throw new Error(`served commit ${offLine} diverges from api-runtime ${tag}`);
+  throw new Error(`no readable ready API sample${lastError ? `: ${lastError.message ?? lastError}` : ""}`);
 }
 
 /** wait-api: { converged, reason }. Polls readLive() (the live API commitSha, or throws) until it converges or the time is up. */
@@ -262,10 +295,36 @@ async function main() {
     let target;
     try {
       target = await webTarget({
-        readLive: async () => {
-          const res = await fetch(`${base.replace(/\/$/, "")}/api/health/ready`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } });
+        readTag: remaining => {
+          try {
+            execFileSync("git", ["fetch", "--quiet", "--no-tags", "origin", "refs/tags/api-runtime"], { timeout: Math.min(15_000, remaining()), stdio: "ignore" });
+            return execFileSync("git", ["rev-parse", "--verify", "FETCH_HEAD^{commit}"], { timeout: remaining(), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+          } catch {
+            throw new Error("api-runtime tag is unreadable");
+          }
+        },
+        // The Pages checkout has full history. Unlike wait-api, a missing commit is not a reason to fetch main.
+        isAncestor: (a, b, timeout) => {
+          try {
+            execFileSync("git", ["merge-base", "--is-ancestor", a, b], { timeout, stdio: "ignore" });
+            return true;
+          } catch (error) {
+            if (error.status === 1) return false;
+            throw new Error("commit ancestry is unknown in this checkout");
+          }
+        },
+        readLive: async timeoutMs => {
+          const res = await fetch(`${base.replace(/\/$/, "")}/api/health/ready?cb=${Date.now()}`, {
+            signal: AbortSignal.timeout(timeoutMs), redirect: "error",
+            headers: { "cache-control": "no-cache", pragma: "no-cache", accept: "application/json" },
+          });
           const body = await res.json().catch(() => null);
-          return liveApiCommit({ status: res.status, body });
+          try {
+            return liveApiCommit({ status: res.status, body });
+          } catch {
+            // The parser's diagnostic can contain the response's untrusted state string.
+            throw new Error(`no ready API commit (HTTP ${res.status})`);
+          }
         },
       });
     } catch (error) {

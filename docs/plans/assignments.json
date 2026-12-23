@@ -10302,7 +10302,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PICKER-bug-post-fix-evidence.md",
       "syncedTo": "D-993",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -13424,7 +13424,7 @@
       "tier": 2,
       "lane": "d048-release-home-signed-in",
       "branch": "agent/queue/d048-r-home-signed-in",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "D-048-p3-home-signed-in"
@@ -19414,7 +19414,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PICKER-bug-fix-lookup.md",
       "syncedTo": "D-926",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -21771,7 +21771,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-527",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "PRIVACY-azure-processor",
       "title": "Name Microsoft Azure as the database processor in the Privacy Policy, word for word as the owner approved (D-527)",
@@ -22000,7 +22000,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-deploy-reconcile.md",
       "syncedTo": "D-890",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 1,
       "dependsOn": [],
@@ -22022,7 +22022,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-catch-up-any-earlier-run.md",
       "syncedTo": "D-965",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
@@ -22043,7 +22043,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-row-files.md",
       "syncedTo": "D-849",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
@@ -22478,7 +22478,7 @@
       "tier": 2,
       "lane": "pitch-contracts",
       "branch": "agent/queue/pitch-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-556",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35467,7 +35467,7 @@
       "lane": "refer-otp-landing-repeat",
       "branch": "agent/queue/refer-otp-landing-repeat",
       "status": "todo",
-      "syncedTo": "D-1041",
+      "syncedTo": "D-1144",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35630,7 +35630,7 @@
       "lane": "agent-act-privacy-requests",
       "branch": "agent/queue/agent-act-privacy-requests",
       "status": "todo",
-      "syncedTo": "D-1077",
+      "syncedTo": "D-1142",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35644,7 +35644,12 @@
         "docs/plans/tasks/1368-AGENT-ACT-privacy-requests.json",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (agent readiness, D-443; D-774, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main ed1751935): the released Settings Delete account panel (client/src/pages/goal/settings/accountPanels.tsx:44-96) reads the person's own privacy requests through GET /api/privacy/requests (client/src/components/settings/settingsApi.ts:120-122, schema :46-52) and renders up to three rows Deletion request - <status> - <resolution> (:93-95). The person route (server/privateReferralRoutes.ts:898-900) is session-only: resolveIdentity answers 401 Sign in to view privacy requests, then calls deps.listMyPrivacyRequests?.(identity.account.id) ?? [] and answers 200 no-store { requests }; a read failure answers 500 We could not load your privacy requests. The store (server/db.ts:1743-1746, listMyPrivacyRequests(userId)) selects id, kind, status, resolution, createdAt, updatedAt from privacyRequests (drizzle/schema.ts:2407-2420: kind enum erasure, status enum requested/in_review/completed/declined, resolution varchar(500)) for that user, newest first. D-774 keeps account deletion person-only (Account deletion is destructive and stays person-only, like safety reports); this row is the read-only list beside it. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/privacy/requests 401 Sign in to view privacy requests; GET /api/agent/v1/privacy-requests 404 Not found; GET /api/agent/v1/privacy/requests 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no privacy-requests route; shared/seekerAgents.ts has no privacy-request schema or error (AGENT_ERROR at :704); server/seekerAgentDeps.ts has no privacy-requests dep; client/public/llms.txt never mentions privacy requests (0 matches); no open row or PR covers it and no decision keeps the privacy-requests list person-only. Fix per packet docs/plans/AGENT-ACT-privacy-requests.md: add GET /api/agent/v1/privacy-requests behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, any live grant, calling deps.privacyRequests.list(grant.userId) wired to db.listMyPrivacyRequests, answering 200 no-store agentPrivacyRequestsResponseSchema.parse({ requests }) with id, kind, status, resolution, createdAt, updatedAt, 503 AGENT_ERROR.privacyRequestsUnavailable on missing dep or store failure, audit event without a request id, status or resolution; add agentPrivacyRequestSchema, agentPrivacyRequestsResponseSchema and AGENT_ERROR.privacyRequestsUnavailable in shared/seekerAgents.ts; wire privacyRequests in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPrivacyRequests.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; account deletion stays person-only (D-774), MCP tools, the store and the Settings panel unchanged. Packet docs/plans/AGENT-ACT-privacy-requests.md."
+      "note": "CEO review (agent readiness, D-443; D-774, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main ed1751935): the released Settings Delete account panel (client/src/pages/goal/settings/accountPanels.tsx:44-96) reads the person's own privacy requests through GET /api/privacy/requests (client/src/components/settings/settingsApi.ts:120-122, schema :46-52) and renders up to three rows Deletion request - <status> - <resolution> (:93-95). The person route (server/privateReferralRoutes.ts:898-900) is session-only: resolveIdentity answers 401 Sign in to view privacy requests, then calls deps.listMyPrivacyRequests?.(identity.account.id) ?? [] and answers 200 no-store { requests }; a read failure answers 500 We could not load your privacy requests. The store (server/db.ts:1743-1746, listMyPrivacyRequests(userId)) selects id, kind, status, resolution, createdAt, updatedAt from privacyRequests (drizzle/schema.ts:2407-2420: kind enum erasure, status enum requested/in_review/completed/declined, resolution varchar(500)) for that user, newest first. D-774 keeps account deletion person-only (Account deletion is destructive and stays person-only, like safety reports); this row is the read-only list beside it. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/privacy/requests 401 Sign in to view privacy requests; GET /api/agent/v1/privacy-requests 404 Not found; GET /api/agent/v1/privacy/requests 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no privacy-requests route; shared/seekerAgents.ts has no privacy-request schema or error (AGENT_ERROR at :704); server/seekerAgentDeps.ts has no privacy-requests dep; client/public/llms.txt never mentions privacy requests (0 matches); no open row or PR covers it and no decision keeps the privacy-requests list person-only. Fix per packet docs/plans/AGENT-ACT-privacy-requests.md: add GET /api/agent/v1/privacy-requests behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, any live grant, calling deps.privacyRequests.list(grant.userId) wired to db.listMyPrivacyRequests, answering 200 no-store agentPrivacyRequestsResponseSchema.parse({ requests }) with id, kind, status, resolution, createdAt, updatedAt, 503 AGENT_ERROR.privacyRequestsUnavailable on missing dep or store failure, audit event without a request id, status or resolution; add agentPrivacyRequestSchema, agentPrivacyRequestsResponseSchema and AGENT_ERROR.privacyRequestsUnavailable in shared/seekerAgents.ts; wire privacyRequests in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPrivacyRequests.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; account deletion stays person-only (D-774), MCP tools, the store and the Settings panel unchanged. Packet docs/plans/AGENT-ACT-privacy-requests.md.",
+      "verification": {
+        "proof": "Prior local integration 11dd2cd22 with main e35fd5720: server/seekerAgentPrivacyRequests.test.ts (8/8: distinct grant and browser owners, empty list, no-store, refusals, 503, no POST) and scripts/llmsTxt.test.ts (59/59: path, rules and acting sentence).",
+        "kind": "test",
+        "at": "2026-12-23"
+      }
     },
     {
       "id": "REFER-signin-dialog-phone-action",
@@ -36511,7 +36516,7 @@
       "tier": 2,
       "lane": "p0-deploy-web-build-info-missing",
       "branch": "agent/queue/p0-deploy-web-build-info-missing",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1143",
       "dependsOn": [],
       "priority": "P0",
@@ -36573,6 +36578,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-437, D-434, D-200, D-085): live 23 Dec 2026 (web/API 4235a9ec7), signed out at 390: /jobs -> Details on Senior Corporate Security Engineer (Airwallex) -> Request a referral opens /ask?jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Fairwallex%2F089c7a41-f382-4312-a24c-b98121cc132d and saves skipwait-ask-prefill {companySlug:null, targetRoleUrl:airwallex link, note:\"\", savedAt:1798008068983}; then /jobs -> Paste a job link -> /start (empty input) -> paste https://stripe.com/jobs/search?gh_jid=8447237 -> Continue -> /ask shows 'Get referred at Airwallex.' with the Airwallex link in the Job link field while skipwait-pwa-referral-draft holds the Stripe link (updatedAt:1798008109922) and is ignored. Cause: GoalStart.begin (client/src/pages/goal/start/GoalStart.tsx:136) writes the referral draft and confirmation binding but not skipwait-ask-prefill; useAskComposer reads the saved prefill first (useAskComposer.tsx:565-566) and the /start handoff fills only the still-empty link (useAskComposer.tsx:572-579); readStartHandoff (useAskComposer.tsx:174-190) returns only { targetUrl }. No board row or open PR covers it. Fix per packet docs/plans/START-fresh-link-wins.md: GoalStart.begin writes the ask prefill for the confirmed link (companySlug null, note kept only when the normalized link is unchanged, resume reference kept), replacing an older prefill so /ask fills the new link and resolves the company from it; the sign-in return (prefill newer than the draft) still wins; stale/mismatched handoffs still never apply. Red-first tests in goalStart.prefill.test.tsx/startGoal.test.tsx and ask.startHandoff.test.tsx. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/START-fresh-link-wins.md."
+    },
+    {
+      "id": "JOBS-page-seed-first-load",
+      "title": "The /jobs page seed is discarded on every first load because the worker seeds /api/jobs/results?offset=0 while the client asks with loc=<country>&locDefault=1&offset=0",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-page-seed-first-load.md",
+      "tier": 2,
+      "syncedTo": "D-1150",
+      "lane": "jobs-page-seed-first-load",
+      "branch": "agent/queue/jobs-page-seed-first-load",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsListPageHtml.ts",
+        "functions/jobs/index.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/jobsPageSeed.test.tsx",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/JOBS-page-seed-first-load.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, open bug issues; D-010, D-153, D-437, D-434, D-200, D-085): issue #4974, measured live 23 Dec 2026 on the deployed build carrying 19c7ade75: the worker seeds /api/jobs/results?offset=0 while the client asks /api/jobs/results?loc=United+States&locDefault=1&offset=0 as soon as the country default applies, so JobsResultsPage.tsx:136 compares two different keys and the seed is never used; 1440x900 first row 2466 ms with one /api/jobs/results call at 2195 ms, 390x844 first row 5827 ms (6979 ms on a repeat). Fix option 1 of #4974: emit a second seed entry for loc=<country>&locDefault=1&offset=0 alongside the plain one and let the client match either, keeping the never-paint-a-different-request rule."
     }
   ]
 }

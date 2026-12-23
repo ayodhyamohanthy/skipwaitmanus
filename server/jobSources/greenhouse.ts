@@ -221,6 +221,10 @@ export async function fetchJobBoard(
     const { fetchSmartRecruitersJobBoard } = await import("./smartRecruiters");
     return fetchSmartRecruitersJobBoard(source, opts);
   }
+  if (source.provider === "phenom") {
+    const { fetchPhenomJobBoard } = await import("./phenom");
+    return fetchPhenomJobBoard(source, opts);
+  }
   if (source.provider === "careers_page") {
     const { fetchCareersPageJobBoard } = await import("./careersPage");
     return fetchCareersPageJobBoard(source);

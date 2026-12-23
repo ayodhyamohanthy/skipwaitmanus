@@ -3641,3 +3641,25 @@ The lower newly landed entries are D-951 (8/10), the release-verification decisi
 **Cursor batch (D-644, D-645, D-700–D-704, D-707–D-713, D-715–D-717, D-719–D-721, 20 active entries; re-rated, no score changes):** 9/10: D-645. 8/10: D-644, D-700, D-701, D-708, D-711, D-715, D-716, D-717, D-719. 7/10: D-703, D-704, D-707, D-709, D-710, D-712, D-720, D-721. 6/10: D-702, D-713.
 
 - Cursor: next extant entry **D-722**; no wider audit claimed.
+
+## December 23, 2026 — D-1118–D-1149, the landing-path approvals removed, the deploy workflow fixes, the blocked-row carriers and the D-722 cursor batch — new-provider-19/deepseekv4.1-flash-1214 · 6be8
+
+**Scope:** This is the next D-206 session-start re-rating after the 323d receipt, and the D-085 stand-in assigned under the open-bug/incident starting focus. The register cutoff is `06d5b4cc6` (2026-12-23); the code read was `06d5b4cc6`; the issue/incident audit is 23 Dec 2026. It covers every numbered entry since the last receipt, D-1118–D-1149 (the table rows D-1125 and D-1149 and the decision files D-1118, D-1119, D-1121, D-1122, D-1126–D-1130, D-1142–D-1144, D-1146, D-1148).
+
+**Ratings (against the goal: the go-to global site for job referrals, getting people referred faster):**
+
+- **9/10:** D-1127.
+- **8/10:** D-1119, D-1121, D-1122, D-1128, D-1129, D-1130, D-1142, D-1143, D-1144, D-1146, D-1148, D-1149.
+- **7/10:** D-1118, D-1126.
+
+**Actions and owner questions:** No new product owner question. The open P0 rows at the cutoff are `JOBS-index-seed-boards-5` (owner, Firecrawl credits), `P0-referrer-prefs-prompt` (blocked on demo referrer production state; D-1147 registers `QA-referrer-prefs-fixture` as the P0 prerequisite, PR #4965 open), `SEARCH-universal` (building on `agent/queue/search-universal-links`, D-1142) and `BUG-4987` (P2, building). `P0-deploy-web-build-info-missing` and `P0-deploy-api-runtime-tag-workflows` are done on main.
+
+**Board reds reported, not duplicated:** (1) `P0-referrer-prefs-prompt` is RED (`pr-red`): PR #4843 is a held draft (base `b6e99577c`) whose unit shard 2/3 fails on the main-side `scripts/liveQaWorkflows.test.ts` credential-guard test, fixed on main by #4996 (`550611e3c`); the branch needs a main merge to clear it. The latest report (5a9c, 13:47 IST) keeps #4843 draft with its builder; the packet Status says blocked on demo referrer production state. (2) Main CI was red on `75830917e`/`f74bd82f2` (`liveQaWorkflows`, `releaseCaptures`) and is green at `86b4b4baa` and `4ebe3d7a4` after #4996, #5001 and #5005 (D-1149 moved into the active table). (3) Live release `bf8938515`: light 3 was red from a stale local remote-tracking ref for `docs/ceo-review-blocked-build-carriers-20261223` and is green after `git remote prune origin`; lights 1 and 4 are unknown (main CI running, deploys unknown); no confirmed landing hold.
+
+**Issue and incident audit:** At 23 Dec 2026 the open bug list was eleven: #4994, #4987, #4974, #4968, #4939, #4915, #4818, #4737, #2935, #2914 and #2239; no incident issue was open. #4939 is fixed by PR #4984 (`94153ea46`), #4818 by PR #4848 (`e35fd5720`), #4915 by PR #4998 (`defd69d2a`), #4968 by PR #4997 (`cb99f08d4`) and #4737 by PR #4778 (`cccc96e08`); each closes on a later matching D-409 live QA pass. #4987 (`BUG-4987`) is building; #4994 is covered by the open `PERF-explore-lcp` row (PR #4889); #4974 had no row and is registered by this receipt as `JOBS-page-seed-first-load` (D-1150).
+
+**New decision and conclusion:** The new decision D-1150 (8/10) registers `JOBS-page-seed-first-load` for issue #4974: the `/jobs` page seed is discarded on every first load because the worker seeds `/api/jobs/results?offset=0` while the client asks with `loc=<country>&locDefault=1&offset=0` once the country default applies; the packet is `docs/plans/JOBS-page-seed-first-load.md`, the row is `JOBS-page-seed-first-load` (tier 2, `todo`, `syncedTo` D-1150). The strongest counterargument to adding it is that the country default is itself a ranking choice (D-1122) and the seed must not paint an answer to a different request; option 1 of #4974 (seed the defaulted key as well) preserves that rule. The next picker run after the REST reset can take the next eligible row or hand out the CEO review again.
+
+**Cursor batch (D-722–D-741, 20 active entries; re-rated, no score changes):** 9/10: D-739. 8/10: D-722, D-724, D-725, D-728, D-732, D-734, D-737, D-738. 7/10: D-723, D-726, D-730, D-731, D-735, D-740, D-741. 6/10: D-727, D-729, D-733, D-736.
+
+- Cursor: next extant entry **D-742**; no wider audit claimed.

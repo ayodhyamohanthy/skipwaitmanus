@@ -95,6 +95,15 @@ if (namespace !== "") {
   secrets.TESTMAIL_NAMESPACE = namespace;
 }
 
+// PUSH-vapid-transport: the VAPID pair and the endpoint encryption key ride the release with the
+// Worker version, the same way the reviewer hashes do. They are not switches and not secrets an
+// operator edits by hand: blank keeps the existing binding, so a deploy that does not carry them
+// leaves push exactly as it was.
+for (const name of ["PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY"]) {
+  const value = (env[name] ?? "").trim();
+  if (value !== "") secrets[name] = value;
+}
+
 writeFileSync(out, JSON.stringify(secrets), { mode: 0o600 });
 const names = Object.keys(secrets);
 console.log(`Secrets uploaded with this release: ${names.length ? names.join(", ") : "none (existing secrets are kept)"}`);

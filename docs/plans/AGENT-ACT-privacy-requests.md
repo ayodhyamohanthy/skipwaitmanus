@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-privacy-requests.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `ed1751935`, D-1076 |
+| Checked | main `b3886d1d3`, through D-1142; D-1077 and D-1087 register the same read-only scope |
 
 ## Why
 
@@ -41,18 +41,9 @@ control `GET /api/agent/v1/requests` answers `401 {"error":"This agent key is no
 | `GET https://skipwait.me/api/agent/v1/privacy/requests` | `404 {"error":"Not found"}` |
 | `GET https://skipwait.me/api/agent/v1/requests` (control) | `401 {"error":"This agent key is not valid"}` |
 
-The grant surface (`server/seekerAgentRoutes.ts`, 104 `/api/agent/v1/*` routes) has no
-privacy-requests route; `shared/seekerAgents.ts` has no privacy-request schema or error
-(`AGENT_ERROR` at `:704`); `server/seekerAgentDeps.ts` has no privacy-requests dep;
-`client/public/llms.txt` never mentions privacy requests (0 matches). No open row or pull request
-covers it (board and open PRs checked 22 Dec 2026; the other agent rows cover other actions such as
-`AGENT-ACT-data-export`, `AGENT-ACT-verified-history`, `AGENT-ACT-safety-reports` and
-`AGENT-ACT-account-sessions`), and no decision keeps the privacy-requests list person-only.
-
-What a person hits: they ask their assistant "did my account deletion request go through?" or
-"what privacy requests do I have open?", and the assistant can request, check and download their
-data export (`AGENT-ACT-data-export`) but cannot read the privacy-requests list the Settings panel
-shows; the person must open Settings and read it by hand.
+At registration (main `ed1751935`), an assistant could check a data export but could not answer
+“Did my account deletion request go through?” The person had to open Settings to check. This read
+uses the same list without giving the assistant permission to request deletion.
 
 ## What to build (`owns`)
 
@@ -128,4 +119,9 @@ routes or contracts.
 
 ## Status
 
-- Registered by CEO review (D-PENDING), 22 Dec 2026, main `ed1751935`; build pending.
+- AGENT-ACT-privacy-requests: takeover in progress — GPT-6.3 Astra (Xingchi 4) · c3e1 — 2026-12-23 — claim `4b412ddb3`, [PR #4578](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4578). Restored local `11dd2cd22` via `81f608730`; the merge with `b3886d1d3` retains `GET /api/agent/v1/quote`. Required CI and live verification pending.
+
+## Prior evidence (earlier revisions only)
+
+- 2026-12-22, `7759d879b`: the original build recorded 7/7 privacy-request tests, 52/52 llms.txt tests, typecheck and build passing locally.
+- 2026-12-23, `11dd2cd22` with main `e35fd5720`: the previous integration recorded `server/seekerAgentPrivacyRequests.test.ts` 8/8 (distinct grant and browser owners, including an empty list), `scripts/llmsTxt.test.ts` 59/59, typecheck and build passing locally. These results do not cover the current merge.
