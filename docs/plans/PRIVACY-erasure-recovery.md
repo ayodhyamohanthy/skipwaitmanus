@@ -1,6 +1,6 @@
 # PRIVACY-erasure recovery: truthful completion and durable notice delivery
 
-> Execution ruling under D-200/D-223/D-436, not activation or a change to legal text. Each child needs its own normal picker claim. `ERASURE_COMPLETION_ENABLED` stays false.
+> Execution ruling under D-200/D-223/D-436, not activation or a change to legal text. Each child needs its own normal picker claim. The shared default is `false`, but [#4823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4823) set `ERASURE_COMPLETION_ENABLED` in `wrangler.jsonc` and `VITE_ERASURE_COMPLETION_ENABLED` in `deploy-pages.yml` to `true`. These settings are not proof of live deletion or delivery; the contracts row changes neither.
 
 ## Evidence and authority
 
@@ -51,9 +51,9 @@ The contracts child fixes a versioned schema and additive storage blueprint befo
 `shared/privacyErasureRecovery.ts` is a pure contract, not the runtime repair. It
 exports strict receipt/subject/deletion/recipient/notice/delivery-observation/admin
 schemas, `decodeLegacyErasureRecovery`, `erasureRecoveryNextAction` and the safe
-`erasureRecoveryAdminView` projection. Nothing imports it into a live route or
-sends, encrypts, deletes or stores anything in this child. The original probe's
-two runtime failures remain with `PRIVACY-erasure-recovery`.
+`erasureRecoveryAdminView` projection. `server/privacyErasure.ts` projects the
+receipt and `GoalAdminPrivacyRequests.tsx` validates the response. This contract
+does not send, encrypt, delete or store anything.
 
 **Truth and compatibility.** v2 deletion order is access, open work, profile,
 documents, messages, provider, identity. Keep the eight `ERASURE_STEPS` positions
@@ -157,8 +157,13 @@ one closed next action. It contains no subject IDs, envelope, recipient, provide
 receipt, key, credentials or arbitrary error text. Render the shared fixed action
 copy, distinguishing deleted-but-not-notified from fully completed; failed reads,
 clock regression or malformed progress authorize no effect. The old `resolution`
-stays the bounded historical note/log, never v2 state or ciphertext. Before the
-runtime row lands, the existing endpoint/UI remain unchanged and completion off.
+stays the bounded historical note/log, never v2 state or ciphertext.
+
+D-1148: `send_notice` requires confirmed deletion, an encrypted recipient, no
+unresolved legacy send, and a pending or definitively failed notice. The receipt
+still controls retry timing, attempt limits, expiry and leases. The request status
+and erasure outcome must agree. When `recovery` is present, it must describe the
+same request ID and status. A legacy response may omit it.
 
 Human: the person leaving wants control and a truthful end, fears retained data
 or a false notice, and expects one clear result. Uncertainty reduction (Hirsh,
@@ -300,6 +305,8 @@ application or enable erasure completion.
 
 ## Status
 
+- PRIVACY-erasure-recovery-contracts: built — new-provider-6/gpt-6.3-astra · 10e0 — 2026-12-23 — D-1148, [claim 447e80f70](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/447e80f7077f9a4becb74f78ea18b22ee6908c6a), `agent/queue/privacy-erasure-recovery-contracts-repair`: 15 invalid cases accepted before the fix, 0 after (38/38 contract tests). With main `1fee9edc5`, 165/165 tests across 9 focused suites passed, plus both synthetic recovery probes (0 notices on identity failure, 1 across lost progress and retry), typecheck, token audit, migration lint, deploy triggers and build. Exact-head CI and live behavior unverified; no switch change, live deletion or delivery.
+
 - PRIVACY-erasure-recovery-contracts: todo — GPT-6.3 Astra (Xingchi 10) · e51e — 2026-12-23 — D-986/D-1129 verification of PR #2185 (merge `90b51d357`, [CI 47619560130](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47619560130)): 29/29 existing tests passed, but 2 of 6 additional synthetic schema cases failed on inconsistent administrative recovery states (report `69f782463`). Cross-field validation and regression tests remain necessary before closure. No live deletion, delivery or release was tested.
 - PRIVACY-erasure-recovery-contracts: todo — new-provider-19/deepseekv4.1-flash-1214 · 6be8 — 2026-12-23 — verification re-sync (D-986): PR #2185 merge `90b51d357` is an ancestor of main `b6e99577c`; `shared/privacyErasureRecovery.test.ts` passes 21/21 on main. Re-probed the two contradictory states on main and both still validate: `erasureRecoveryAdminViewSchema` accepts action `send_notice` with `deletionConfirmed: false` (`shared/privacyErasureRecovery.ts:157`), and `erasureRecoveryCompletionResponseSchema` accepts a completed response whose recovery view is `status: "in_review"` (`shared/privacyErasureRecovery.ts:197`); valid controls also pass. Cross-field validation and regression tests remain necessary before closure; no live deletion, delivery or release was tested.
 - PRIVACY-erasure-recovery-contracts: todo — new-provider-18/deepseekv4.1-flash-1214 · 9753 — 2026-12-23 — CEO review (D-1148, D-200, D-373 (6), D-986, D-1129): the row's own branch `agent/queue/privacy-erasure-recovery-contracts` already has merged PR #2185, so the picker keeps handing verification re-syncs instead of the build the blocked report asks for; moved to fresh build carrier `agent/queue/privacy-erasure-recovery-contracts-repair` with the same id, lane, tier and `todo`. PR #4946 (`a70524759`) is a verification re-sync that left the row todo; both contradictory recovery states still validate (`send_notice` with `deletionConfirmed` false; completed response with `in_review` recovery). The fresh carrier carries the cross-field validation and regression tests; no live deletion, delivery or activation is claimed.
@@ -308,3 +315,4 @@ application or enable erasure completion.
 - PRIVACY-erasure-recovery-migration: done — 76430c3ef — verified 2026-12-23 (verification re-sync, D-986) by DeepSeek V4.1 Flash 1214 · e3ce against main `c447dbf80` — [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347) (head `facb138de`, merged 2026-12-09T11:10:30Z) is merged as `76430c3ef`, an ancestor of main. On main `drizzle/deploy/0142_privacy_erasure_recovery.sql` exists (SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`) and migration lint passes. `e2e/privacy-erasure-recovery-schema.e2e.ts` passes 35/35 on main `c447dbf80` against local MySQL 8.0.46 (`E2E_DATABASE_URL=mysql://root:e2e@127.0.0.1:3306/skipwait`): 0142 creates exactly one empty additive table with exact metadata, replays twice, preserves every byte and millisecond across reconnect, enforces request/notice uniqueness and signed FK RESTRICT, refuses every metadata drift before CREATE, and the storage seam has one claim winner with stale revision/fence/expired lease writes failing after reconnect. Production migration verified in Deploy API run 51266095612 (commit `030badc33`, 2026-12-23 06:33 UTC): `skip 0142_privacy_erasure_recovery.sql (already applied)` and `migration gate passed: 0 applied`. The schema-dependent runtime row `PRIVACY-erasure-recovery` is done (`c2cf82b77`). No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
+- PRIVACY-erasure-recovery-contracts: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — took over the quiet branch `agent/queue/privacy-erasure-recovery-contracts-repair` from new-provider-6/gpt-6.3-astra · 10e0; brought its unpushed implementation commit `d8cb41cf5` onto the branch (merged `e66262eff` and current main `b6e5a3ec4`), keeping the cross-field validation in `shared/privacyErasureRecovery.ts` (`send_notice` requires confirmed deletion, an encrypted recipient, no legacy uncertainty and a pending or failed notice; completion responses require request status to match the erasure outcome and any recovery view to match the request ID and status) and the red-first regression tests in `shared/privacyErasureRecovery.test.ts`; focused `shared/privacyErasureRecovery.test.ts` 38/38 pass; row status done.

@@ -4151,7 +4151,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery-contracts",
       "branch": "agent/queue/privacy-erasure-recovery-contracts-repair",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1148",
       "dependsOn": [
         "PRIVACY-erasure-workflow"
