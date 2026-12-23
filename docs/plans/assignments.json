@@ -5573,7 +5573,7 @@
       "tier": 2,
       "lane": "feedback-ui",
       "branch": "agent/queue/feedback-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-472",
       "dependsOn": [
         "FEEDBACK-contracts"
