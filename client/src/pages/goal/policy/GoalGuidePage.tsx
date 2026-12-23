@@ -12,6 +12,7 @@ import { ES_GUIDES, ES_LABELS } from "@/content/guidesEs";
 import { PT_BR_GUIDES, PT_BR_LABELS } from "@/content/guidesPtBr";
 import { hreflangFor } from "@shared/hreflang";
 import { publicRoute, type PublicRoute } from "@shared/publicRoutes";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GoalBreadcrumbs } from "./GoalPolicyPage";
 
 const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related reading", relatedLabel: "Other guides" } as const;
@@ -59,7 +60,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
   const alternates = (hreflangFor(route.route) ?? []).filter((item): item is { readonly hreflang: Locale; readonly path: string } => item.hreflang !== "x-default" && item.path !== route.route);
   const nextStep = guide.callout ? REFERRER_NEXT_STEP : SEEKER_NEXT_STEP[locale];
   return (
-    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"}>
+    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referDoorHref() : undefined}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">
@@ -113,7 +114,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           <ul className="mt-3 grid gap-3">
             {related.map(sibling => (
               <li key={sibling.route}>
-                <a href={sibling.route} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
+                <a href={sibling.route} className="g-hit max-gdesk:inline-block max-gdesk:max-w-full gdesk:after:hidden text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
                 <span className="block text-g-meta text-g-ink-2">{sibling.summary}</span>
               </li>
             ))}

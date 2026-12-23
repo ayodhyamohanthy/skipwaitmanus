@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { jobFunctionFieldSchema, type JobFunction } from "../shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "../shared/referral";
-import { referralContactSchema, referrerReviewAskSummarySchema, toLockedAskAttachment, toOpenAskAttachment, type ReferralContact, type ReferrerAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
+import { referralContactSchema, referrerReviewAskSummarySchema, referrerReviewRulesSchema, toLockedAskAttachment, toOpenAskAttachment, type ReferralContact, type ReferrerAskAttachment, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "../shared/referrerAskView";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
@@ -123,6 +123,16 @@ export function buildReferrerReviewAskSummary(row: object): AskViewResult<Referr
   const rawNote = typeof data.candidateMessage === "string" ? data.candidateMessage.trim() : "";
   const note = rawNote ? rawNote : null;
   const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length });
+  return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
+}
+
+/**
+ * REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers for the
+ * review-link payload. Null for a plain request (no rules facts); strict parse so nothing else rides along.
+ */
+export function buildReferrerReviewRulesView(facts: { rules: unknown; ruleAnswers: unknown; rulesStillMatch: boolean } | null | undefined): AskViewResult<ReferrerReviewRules> | null {
+  if (!facts) return null;
+  const view = referrerReviewRulesSchema.safeParse({ rules: facts.rules, ruleAnswers: facts.ruleAnswers, rulesStillMatch: facts.rulesStillMatch });
   return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
 }
 

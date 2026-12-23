@@ -150,6 +150,16 @@ describe("seeker /conversation on the goal doctrine (D-150)", () => {
     expect(status.textContent).toContain("Waiting");
   });
 
+  it("offers Share proof to an accepted or referred seeker and not on a waiting request", async () => {
+    renderConversation({ ...base, status: "approved", referrerId: 77 });
+    const link = await screen.findByRole("link", { name: "Share proof" });
+    expect(link.getAttribute("href")).toBe("/referral-proof");
+    cleanup();
+    renderConversation(base);
+    await screen.findByTestId("goal-status");
+    expect(screen.queryByRole("link", { name: "Share proof" })).toBeNull();
+  });
+
   it("shows a pending seeker no message composer (privacy pin, D-019 boundary)", async () => {
     renderConversation(base, { canMessage: false });
     await screen.findByTestId("goal-status");

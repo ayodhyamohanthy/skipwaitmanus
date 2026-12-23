@@ -170,6 +170,36 @@ describe("D-473 pending supply grant at work-email verification", () => {
     expect(personId).not.toBe(JOINER_PERSON);
     expect(store.rows(users).find(row => row.id === INVITER)?.canonicalPersonId).toBe(personId);
   });
+
+  it("creates the pending grant for a listed sibling domain of the same company (D-956)", async () => {
+    const outcome = await createPendingSupplyRewardTx(tx(), { invitationId: 5, joinerUserId: JOINER, workEmailDomain: "us.acme.com" });
+    expect(outcome).toEqual({ outcome: "pending", grantId: expect.any(Number) });
+    expect(store.rows(supplyRewardGrants)).toEqual([expect.objectContaining({
+      inviterCanonicalPersonId: INVITER_PERSON, joinerCanonicalPersonId: JOINER_PERSON, companyKey: "company:1", companyDomain: "us.acme.com", status: "pending_first_decision",
+    })]);
+    expect(store.rows(companyCoverageInvitations)[0]).toMatchObject({ status: "completed", joinerUserId: JOINER });
+  });
+
+  it("refuses a domain not listed for the invitation's company (D-956)", async () => {
+    const outcome = await createPendingSupplyRewardTx(tx(), { invitationId: 5, joinerUserId: JOINER, workEmailDomain: "other.com" });
+    expect(outcome).toEqual({ outcome: "ineligible", reason: "ineligible" });
+    expect(store.rows(supplyRewardGrants)).toEqual([]);
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+  });
+
+  it("completes an acme.com invitation for a colleague verifying the listed sibling us.acme.com (D-956)", async () => {
+    const result = await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: INVITE_CODE, workEmailDomain: "us.acme.com" });
+    expect(result).toEqual({ rewarded: false, reason: "pending_first_decision" });
+    expect(store.rows(supplyRewardGrants)).toEqual([expect.objectContaining({ companyKey: "company:1", companyDomain: "us.acme.com", status: "pending_first_decision" })]);
+    expect(store.rows(companyCoverageInvitations)[0]).toMatchObject({ status: "completed", joinerUserId: JOINER });
+  });
+
+  it("refuses another company's domain at an acme.com invitation (D-956)", async () => {
+    const result = await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: INVITE_CODE, workEmailDomain: "other.com" });
+    expect(result).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(supplyRewardGrants)).toEqual([]);
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+  });
 });
 
 describe("D-473 first-decision unlock", () => {
@@ -308,9 +338,15 @@ describe("D-473 private aggregate summary and 10% guardrail", () => {
   });
 
   it("serves the same summary through the database wrapper", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     summaryStore();
+    // The wrapper reads the real clock, so the fixture's fixed NOW cannot be the oracle: its grants expired
+    // at 2026-12-20T12:00Z and this test started failing the minute that passed (20 Dec 2026 17:30 IST).
+    // Read the same store at the same clock instead, which is what "the same summary" means.
+    const at = new Date();
     const summary = await getSupplyRewardSummary(SEEKER);
-    expect(summary).toMatchObject({ verifiedReferrersBroughtIn: 6, activeRewardRequestsRemaining: 5, monthlyCompaniesUnlocked: 2 });
+    expect(summary).toEqual(await readSupplyRewardSummaryTx(tx(), SEEKER, at));
   });
 
   it("counts monthly supply and paid extra sends and flags only a share strictly over 10%", async () => {

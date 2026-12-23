@@ -1,0 +1,147 @@
+# REFER-inbox-home-stepup: the referrer's Inbox and Referrer home never show the in-session work-email step-up a personal-login session needs (D-057, D-245, D-153)
+
+| Field | Value |
+|---|---|
+| Task / tier | `REFER-inbox-home-stepup` / Tier 2 |
+| Lane / branch | `refer-inbox-home-stepup` / `agent/queue/refer-inbox-home-stepup` |
+| Depends on | none |
+| Tracked issue | none open (CEO review finding, filed with this packet) |
+| Checked | main `c507cf05b` (20 Dec 2026), D-901 |
+
+## Why
+
+D-057 (with D-245) lets a referrer add a personal login (Google, personal email or password) and keeps their
+verified work email on the same account. A session made by that personal login has no work-email proof, so
+every referrer action is gated: `GET /api/company-referrals/access` answers `verifiedCompanyAccess: true`
+with `codeRequired: true` (`server/privateReferralRoutes.ts:1354`), `useReferrerAccess` returns
+`{ status: "code_required", access }` (`client/src/hooks/useReferrerAccess.ts:19-21,47`), and the gated
+routes (`server/referrerSessionGate.ts:102-103`: `GET /api/company-referrals/inbox` and
+`GET /api/referrer/home-bundle`) answer 403 `work_email_code_required` until the person confirms their
+work email in the same session through `GoalWorkEmailStepUp`.
+
+Every other signed-in referrer surface renders that step-up in place for `code_required`:
+`client/src/pages/MyCompanyInbox.tsx:316`, `client/src/pages/goal/referrer/GoalReferrer.tsx:431`,
+`client/src/pages/goal/referrer/GoalReferrerImpact.tsx:104`,
+`client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:95`,
+`client/src/pages/goal/alerts/GoalAlerts.tsx:142`,
+`client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:121,304-313`,
+`client/src/pages/RequestShare.tsx:61` and `client/src/pages/AskInviteLink.tsx:124`.
+
+Two signed-in referrer surfaces do not — the two the referrer reviews and answers requests from:
+
+- **`/inbox`** — `client/src/pages/goal/inbox/GoalInbox.tsx:115-116` computes
+  `const isReferrer = access.status === "verified";`, so for `code_required` the referring query is disabled
+  (`:120`), the `Referring` filter chip is hidden (`:213`), the `failed` source list ignores the state
+  (`:161`) and no `GoalWorkEmailStepUp` is imported or rendered. With no seeker asks, `planNextStep`
+  (`:69-73`) shows a seeker-flavoured empty state: "No conversations yet." / "They open when a referrer
+  accepts your referral request. Send one strong request to one company." with the primary button
+  "Find a referrer" → `/explore`. The person's live referring conversations vanish, and a verified referrer
+  is told to find a referrer.
+- **`/referrer-home`** — `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:1-29` imports neither
+  `useReferrerAccess` nor `GoalWorkEmailStepUp`. `fetchReferrerHome`
+  (`client/src/components/referrer-home/referrerData.ts:265-267`) tries the gated
+  `/api/referrer/home-bundle`, catches its 403 (`:235-263`; the bundle's access mapping at `:239-245` also
+  drops `codeRequired`), then `fetchReferrerHomeSeparately` (`:269-290`) reads the access verdict with
+  `codeRequired: true` (`:160`) and rejects when the gated inbox reads (`:274-275`) answer 403. The
+  `home.isError` branch (`GoalReferrerHome.tsx:247-253`) then shows "We could not load your referral home."
+  with the server's refusal and a "Try again" that can never succeed; there is no code field or step-up.
+
+The gate packet already deferred this exact gap and nobody registered the follow-up:
+`docs/plans/D-057-session-gate.md:116` says "With `code_required` its referring side stays hidden ... A
+step-up prompt there is that row's follow-up after it lands", and `:245` repeats it.
+
+No open row or pull request covers it (board and open PRs checked 20 Dec 2026):
+`REFER-phone-referrer-home-link` (D-894, PR #4029) is the phone nav link to `/referrer-home`,
+`REFER-home-share-profile-link` (D-877, PR #3988) is the empty-state share link, and
+`REFER-impact-verify-link` (D-882, done) was the impact page, which now renders the step-up.
+`client/src/pages/inboxGoal.test.tsx`, `client/src/pages/referrerHomeGoal.test.tsx` and
+`client/src/components/referrer-home/fetchReferrerHome.test.ts` have no `code_required`/`codeRequired`
+case.
+
+What a referrer hits today: signed in on a personal login at `/inbox`, their "Referring" tab and
+conversations are gone and the page offers "Find a referrer"; at `/referrer-home` the page offers no data and
+a retry that always fails. `/queue`, `/referrer` and `/referrer/impact` show the step-up for the same
+session.
+
+## What to build (`owns`)
+
+- **`client/src/pages/goal/inbox/GoalInbox.tsx`**: after the signed-out gate, add the `code_required`
+  branch that renders the page heading (`PageHeading`) and `<GoalWorkEmailStepUp access={access.access} />`
+  (same pattern as `MyCompanyInbox.tsx:316` and `GoalReferrerImpact.tsx:104`). It must not show the
+  "Find a referrer" plan, the "No conversations yet." seeker copy or the "Referring" toggle in that state.
+  Keep the signed-out, `checking`, `error`, `unverified` and verified paths unchanged; after the code
+  confirms, the existing `referrerAccessKey` invalidation re-reads the verdict and the referring side opens
+  in place (D-057: never `referrerSignInHref` for a signed-in person).
+- **`client/src/pages/goal/referrer-home/GoalReferrerHome.tsx`** and
+  **`client/src/components/referrer-home/referrerData.ts`**: surface `code_required` before the failing
+  home fetch (branch on `useReferrerAccess`, or make `fetchReferrerHome` return the access verdict with
+  `codeRequired: true` and no gated reads) and render `<GoalWorkEmailStepUp access={...} />` in place of the
+  "We could not load your referral home." error card. Carry `codeRequired` through `fetchHomeBundle`'s
+  access mapping (`referrerData.ts:239-245`). Keep the signed-out, loading, unverified and verified home
+  unchanged.
+- **Tests (red-first):**
+  - `client/src/pages/inboxGoal.test.tsx`: a `code_required` referrer sees the step-up, no "Find a
+    referrer" link and no referring fetch; after confirm the Referring side loads in place.
+  - `client/src/pages/referrerHomeGoal.test.tsx`: a `code_required` referrer sees the step-up and never
+    "We could not load your referral home." or a `Try again` button; the verified home stays as is.
+  - `client/src/components/referrer-home/fetchReferrerHome.test.ts`: the home data path carries
+    `codeRequired` instead of rejecting on the gated reads.
+- **`design/goal-ui/captures/refer-inbox-home-stepup/**`**: 1280 and 390 captures of the step-up on
+  `/inbox` and `/referrer-home` (D-437).
+- **This packet**: Status line and evidence.
+- **`docs/plans/assignments.json`**: row state only.
+
+No other files are in this row. No schema, migration, switch, environment key, dependency, price, money,
+login-rule, identity, privacy or legal-text change; the session gate and every server rule stay unchanged.
+
+## 10/10 precheck (D-437)
+
+- **Any signed-in person, keyboard and screen-reader users included:** `GoalWorkEmailStepUp` is a labelled
+  form (`GoalField`/`GoalTextInput`/`GoalButton`) with status and alert regions, already used on eight
+  surfaces; it is keyboard- and screen-reader-reachable at 1280 and 390.
+- **Any device and entry path:** both surfaces are reachable from the account menu and the referrer
+  workspace at desktop and phone widths; the step-up replaces content in place and never navigates a
+  signed-in person to the standalone code sign-in.
+- **Truth:** `/inbox` stops telling a verified referrer to "Find a referrer"; `/referrer-home` stops
+  showing a retry that cannot succeed and states the one next step, the code.
+- **Empty, error and offline states:** the step-up handles loading, error, rate-limited and offline
+  states; the `checking`, `error` and `unverified` inbox/home states are unchanged.
+- **Trust:** the person confirms the work email they already verified, in the same session and on the same
+  account; nothing is linked, merged or signed out, and no referring data is fetched before the code.
+
+## Acceptance
+
+- Red-first tests fail before the change and pass after; `inboxGoal`, `referrerHomeGoal`,
+  `fetchReferrerHome` and the affected goal suites stay green.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`,
+  `node scripts/check-deploy-triggers.mjs` and `pnpm build` pass on the branch merged with current `main`.
+- Required CI green on the exact head; after deploy, a signed-in personal-login session of a verified
+  referrer (or the sandbox equivalent) sees the step-up on `/inbox` and `/referrer-home` at 1280 and 390,
+  confirms the code, and both surfaces open on the same account with the referring side visible (D-547).
+- No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or
+  legal-text change.
+
+## Sources
+
+- Code read 20 Dec 2026 (main `c507cf05b`): `client/src/hooks/useReferrerAccess.ts:19-21,47`;
+  `client/src/pages/goal/inbox/GoalInbox.tsx:31,69-73,115-116,120,127,161,168,213`;
+  `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:1-29,193-201,247-253`;
+  `client/src/components/referrer-home/referrerData.ts:122,139,160,235-267,269-290`;
+  `server/referrerSessionGate.ts:102-103`; `server/privateReferralRoutes.ts:1354`;
+  `shared/referrerStepUp.ts:22-23`; `client/src/pages/MyCompanyInbox.tsx:316`;
+  `client/src/pages/goal/referrer/GoalReferrer.tsx:431`;
+  `client/src/pages/goal/referrer/GoalReferrerImpact.tsx:104`;
+  `client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:95`;
+  `client/src/pages/goal/alerts/GoalAlerts.tsx:142`;
+  `client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:121,304-313`;
+  `client/src/pages/RequestShare.tsx:61`; `client/src/pages/AskInviteLink.tsx:124`;
+  `docs/plans/D-057-session-gate.md:116,245`.
+- Live read 20 Dec 2026: `GET https://skipwait.me/inbox` and `GET https://skipwait.me/referrer-home` answer
+  200 (signed out); the `code_required` state needs a signed-in personal-login session of a verified
+  referrer and is evidenced by the code and test-gap reads above.
+- D-057, D-245, D-494, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- REFER-inbox-home-stepup: in progress — ZCode · bcf6 — 2026-12-20 — `/inbox` shows `GoalWorkEmailStepUp` in place and skips the seeker "Find a referrer" plan under `code_required` while the seeker side stays available; `/referrer-home` carries `codeRequired` without the gated inbox reads and shows the step-up instead of the load error, reopening in place after the code; red-first tests in `inboxGoal.test.tsx`, `referrerHomeGoal.test.tsx` and `fetchReferrerHome.test.ts`; 1280/390 captures in `design/goal-ui/captures/refer-inbox-home-stepup/PROOF.md`; check, tokens, migrations, triggers and build pass — live signed-in journey and exact-release check unverified until deploy.
+- 20 Dec 2026: registered by CEO review (D-901).

@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
-import { SEARCH_TRY_LABEL } from "@shared/landingContent";
+import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot, useLandingWordmarks } from "./HeroLogoSlot";
 import { LandingBar } from "./LandingBar";
@@ -26,10 +26,14 @@ import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
  * work-email sign-in through referrerSignInHref() (D-030, founder-locked).
  */
 
-function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
+function navLinks(copy: { navHowItGoes: string; navFairRules: string; navPricing: string; navPlans: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
   return [
     { href: "#how-it-goes", label: copy.navHowItGoes },
     { href: "#fair-rules", label: copy.navFairRules },
+    // SCORECARD-nav-shell (21 Dec 2026): Pricing and Plans were footer-only, so a phone visitor on
+    // the landing could not reach the price at all. They are the page's own words in each locale.
+    { href: "/pricing", label: copy.navPricing },
+    { href: "/plans", label: copy.navPlans },
     { href: REFER_DOOR_ROUTE, label: copy.navGiveReferral, referrer: true },
   ];
 }
@@ -117,6 +121,37 @@ type Connection = { saveData?: boolean };
 type MotionState = "pre" | "running" | "paused" | "reduced" | "saver";
 
 /**
+ * LANDING-intro-state (owner, 23 Dec 2026): `data-landing-motion` is the ambient motion STATE - "running" or
+ * "paused", which the footer's pause control and index.css both depend on - so it stays "running" for as long as
+ * the globe's drift loops run, and that is forever by design. Anything that needs "the intro has finished" must
+ * read a signal that means exactly that, so this sets `data-landing-intro="running"` while the hero's finite
+ * intro animations (sw-globe-in, sw-settle) are still playing and removes it when the last of them finishes.
+ *
+ * QA measured the difference on live 23 Dec: at 27.7s `sw-settle` and `sw-globe-in` were finished while
+ * `sw-earth-drift` and `sw-orbit-drift` were still going, so a reader of `data-landing-motion` waits forever on
+ * a page that is fully usable. The cap is a floor, not a deadline: if `getAnimations` is missing or an animation
+ * never reports finished, the attribute still clears, because a state that can stick is the bug this exists for.
+ */
+const INTRO_CLEAR_CAP_MS = 4_000;
+function useLandingIntroState() {
+  useEffect(() => {
+    const root = document.documentElement;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false) return undefined;
+    root.dataset.landingIntro = "running";
+    const clear = () => { delete root.dataset.landingIntro; };
+    const finite = (document.getAnimations?.() ?? []).filter(animation => {
+      const timing = animation.effect?.getComputedTiming?.();
+      return timing ? timing.iterations !== Infinity : false;
+    });
+    let live = finite.length;
+    if (!live) clear();
+    for (const animation of finite) animation.finished.then(() => { live -= 1; if (live <= 0) clear(); }, () => { live -= 1; if (live <= 0) clear(); });
+    const cap = window.setTimeout(clear, INTRO_CLEAR_CAP_MS);
+    return () => { window.clearTimeout(cap); clear(); };
+  }, []);
+}
+
+/**
  * The hero footer's motion control (concept: glyph Ⅱ/▷ + a label that says the state). Hidden until the
  * page can honour it, so the static snapshot has no dead button and no unpausable loop: initial HTML shows
  * the first wordmark and a still globe. Reduced motion and data saver pin the control disabled with the
@@ -189,6 +224,7 @@ export function LandingMotionToggle() {
 export function LandingHero() {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
+  useLandingIntroState();
   // LANDING-hero-referrer-presence (D-592): only wordmarks whose company has a verified referrer rotate;
   // null while the public read is unanswered, so the slot holds its neutral text rather than guessing.
   const presentWordmarks = useLandingWordmarks();
@@ -226,15 +262,24 @@ export function LandingHero() {
             {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2)). */}
             <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
           </h1>
-          <HeroLogoSlot company={company} present={presentWordmarks} />
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<><LandingCreateAccountLink /><LandingReferrerLink /></>} />
+          {/* 23 Dec 2026: the wordmarks leave the hero and sit in the search section, under a line that
+              is true whether or not any of them has a verified referrer today. */}
+          <p className="mt-4 text-g-meta text-g-ink-3" data-testid="landing-search-wordmark-lead">
+            Search open roles at these companies and ask; your request waits free until an employee joins.
+          </p>
+          <HeroLogoSlot company={company} present={presentWordmarks} />
           {/* Offer search presets only once there are words, never alongside a posting. */}
           {bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
-              {copy.tryChips.map(label => (
-                <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => bar.change(label)}>{label}</button>
-              ))}
+              {copy.tryChips.map((label, index) => {
+                // SEARCH-try-chips (D-758): a preset opens its destination; it never fills the literal label.
+                const chip = SEARCH_TRY_CHIPS.find(item => item.label === label) ?? SEARCH_TRY_CHIPS[index];
+                return chip ? (
+                  <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => setLocation(chip.href)}>{label}</button>
+                ) : null;
+              })}
             </div>
           ) : null}
         </div>

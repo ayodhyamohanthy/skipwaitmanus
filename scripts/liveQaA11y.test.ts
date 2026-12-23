@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, SEARCH, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
 const root = path.resolve(__dirname, "..");
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
@@ -99,6 +99,25 @@ describe("keyboard-only step safety", () => {
     expect(result.ok).toBe(false);
     expect(result.reason).toMatch(/focus/i);
     expect(fixture.presses).toEqual(["Tab"]);
+  });
+
+  // Issue #3729: reduced motion sets transition-duration: .01ms on every element, which activates the initial
+  // transition-property: all; the focus ring's box-shadow is still transparent on the first frame after Tab.
+  // The walk waits for the focused element's finite animations before measuring the snapshot.
+  it("waits for the focus ring transition before measuring the snapshot (issue #3729)", async () => {
+    let settled = false;
+    const presses: string[] = [];
+    const page = {
+      keyboard: { press: async (key: string) => { presses.push(key); } },
+      locator: () => ({ count: async () => 1, evaluate: async () => true }),
+      evaluate: async (fn: unknown) => {
+        if (typeof fn === "function" && String(fn).includes("getAnimations")) { settled = true; return true; }
+        return { selector: "#commit", visible: true, focusVisible: settled, insideDialog: true };
+      },
+    };
+    const result = await keyboardStep(page, { selector: "#commit", maxTabs: 4 });
+    expect(result.ok).toBe(true);
+    expect(presses).toEqual(["Tab"]);
   });
 
   it("rejects focus behind an open dialog without activating the target", async () => {
@@ -698,5 +717,14 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const demoProblem = referrer.routes.find((entry: { route: string }) => entry.route === "/demo-request");
     expect(demoProblem?.fails.some((text: string) => /could not be withdrawn/.test(text))).toBe(true);
     expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+  });
+});
+
+describe("seeker journey search selector (BUG-4915)", () => {
+  it("matches the /explore combobox accessible name", () => {
+    const explore = readFileSync(path.join(root, "client/src/pages/Explore.tsx"), "utf8");
+    const label = /role="combobox"[\s\S]{0,200}?aria-label="([^"]+)"/.exec(explore)?.[1];
+    expect(label).toBeTruthy();
+    expect(SEARCH).toContain(`aria-label="${label}"`);
   });
 });

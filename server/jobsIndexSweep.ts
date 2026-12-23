@@ -14,6 +14,7 @@ import { companies, companyDomains, companyJobSources, companySuggestions, opera
 import {
   JOBS_INDEX_CANDIDATE_LIMIT,
   JOBS_INDEX_CHECKED_ACTION,
+  JOBS_INDEX_RECORDED_CHECKED_ACTION,
   JOBS_INDEX_CONCURRENCY,
   JOBS_INDEX_ENABLED,
   JOBS_INDEX_REACH_DAYS,
@@ -283,12 +284,16 @@ export type JobsIndexSweepStore = {
   countDailyDiscoveryLaneAdditions?(nowMs: number): Promise<number>;
   /** Domains checked recently enough that their cached answer still stands. */
   listRecentlyChecked(nowMs: number): Promise<Set<string>>;
+  /** Domains the recorded lane itself read recently, so a seed board is read once and not every run. */
+  listRecordedChecked(nowMs: number): Promise<Set<string>>;
   listReachCandidates(sinceDay: string, limit: number): Promise<SweepCandidate[]>;
   listSuggestionCandidates(limit: number): Promise<SweepCandidate[]>;
   listDirectoryGaps(limit: number): Promise<SweepCandidate[]>;
   /** Of these domains, those already indexed (an active source) or hidden in the directory. */
   listCoveredDomains(domains: string[]): Promise<Set<string>>;
   recordCheck(domain: string, status: JobsIndexStatus, nowMs: number): Promise<void>;
+  /** D-607: records the recorded lane's own attempt, kept apart from the shared answer cache. */
+  recordRecordedCheck(domain: string, nowMs: number): Promise<void>;
   /** Run rows from the last JOBS_INDEX_RUN_RETENTION_DAYS, the D-465 (5) ladder's evidence. */
   listRunRecords(nowMs: number): Promise<JobsIndexRunRecord[]>;
   recordRun(record: JobsIndexRunRecord): Promise<void>;
@@ -389,6 +394,7 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     meter.reset();
 
     const checked = await store.listRecentlyChecked(context.nowMs);
+    const laneChecked = await store.listRecordedChecked(context.nowMs);
     const picked: SweepItem[] = [];
     const seen = new Set<string>();
     const sinceDay = new Date(context.nowMs - JOBS_INDEX_REACH_DAYS * DAY_MS).toISOString().slice(0, 10);
@@ -433,7 +439,7 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     // D-607: the recorded lane, picked after the usual sources and checked against the ceiling, not the ladder.
     const lane: SweepItem[] = [];
     if (laneRemaining > 0) {
-      const fresh = seed.filter(company => recordedBoards.has(company.domain) && !seen.has(company.domain) && !checked.has(company.domain)
+      const fresh = seed.filter(company => recordedBoards.has(company.domain) && !seen.has(company.domain) && !laneChecked.has(company.domain)
         && jobsIndexCandidateSchema.safeParse({ name: company.name, domain: company.domain }).success);
       const head = fresh.slice(0, recordedLaneLimit * 4);
       const covered = head.length > 0 ? await store.listCoveredDomains(head.map(company => company.domain)) : new Set<string>();
@@ -486,6 +492,9 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
         if (status === "added") { added += 1; laneRemaining -= 1; if (!onLane) remaining -= 1; }
         if (status === "daily_cap") { if (onLane) laneRemaining = 0; else remaining = 0; }
         if (CACHED.has(status)) await store.recordCheck(candidate.domain, status, context.nowMs);
+        // D-607: the lane answers for itself, so a company the shared cache gave up on before its board was
+        // recorded is still read once, and its own answer then rests for the same recheck window.
+        if (onLane) await store.recordRecordedCheck(candidate.domain, context.nowMs);
       } catch (error) {
         failed += 1;
         firstError ??= error;
@@ -611,6 +620,21 @@ export function createDrizzleSweepStore(resolveDb: () => Promise<Db | null> = ge
       const unavailableSince = nowMs - JOBS_INDEX_RECHECK_UNAVAILABLE_DAYS * DAY_MS;
       return new Set(rows.flatMap(row => row.domain && (row.outcome !== "failure" || row.createdAt.getTime() >= unavailableSince) ? [row.domain] : []));
     },
+    async listRecordedChecked(nowMs) {
+      const db = await requireDb();
+      const rows = await db.select({ domain: operationalActivityLogs.companyDomain })
+        .from(operationalActivityLogs)
+        .where(and(eq(operationalActivityLogs.action, JOBS_INDEX_RECORDED_CHECKED_ACTION), gte(operationalActivityLogs.createdAt, new Date(nowMs - JOBS_INDEX_RECHECK_NOT_PROVEN_DAYS * DAY_MS))));
+      return new Set(rows.flatMap(row => row.domain ? [row.domain] : []));
+    },
+    async recordRecordedCheck(domain, nowMs) {
+      const db = await requireDb();
+      await db.insert(operationalActivityLogs).values({
+        actorUserId: null, action: JOBS_INDEX_RECORDED_CHECKED_ACTION, outcome: "denied",
+        resourceType: "company_domain", companyDomain: domain,
+        createdAt: new Date(Math.floor(nowMs / 1000) * 1000),
+      });
+    },
     async listReachCandidates(sinceDay, limit) {
       const db = await requireDb();
       let rows: z.infer<typeof reachRowsSchema>;
@@ -717,6 +741,8 @@ export function createDrizzleSweepStore(resolveDb: () => Promise<Db | null> = ge
     },
     async pruneChecks(nowMs) {
       const db = await requireDb();
+      await db.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, JOBS_INDEX_RECORDED_CHECKED_ACTION),
+        lt(operationalActivityLogs.createdAt, new Date(nowMs - (JOBS_INDEX_RECHECK_NOT_PROVEN_DAYS + 1) * DAY_MS))));
       await db.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, JOBS_INDEX_CHECKED_ACTION),
         lt(operationalActivityLogs.createdAt, new Date(nowMs - (JOBS_INDEX_RECHECK_NOT_PROVEN_DAYS + 1) * DAY_MS))));
       await db.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, JOBS_INDEX_RUN_ACTION),

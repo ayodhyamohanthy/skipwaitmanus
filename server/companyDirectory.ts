@@ -5,11 +5,13 @@
 //   person) and below their referral capacity. Backend routing only (D-176):
 //   it reaches the admin view and internal readers (getCompanyDirectoryRecord),
 //   never a public response (D-174 public-payload).
-// - presence (referrerPresence): at least one verified, unsuspended referrer
-//   has joined at the company, paused or full included (D-360 (5)/D-363).
+// - presence (referrerPresence): at least one verified, unsuspended referrer with a current
+//   work email (D-494/D-840) has joined at the company, paused or full included (D-360 (5)/D-363).
 //   Sent only on the single-company public response.
 // Never a count, an id or a name leaves the server.
+import { createHash } from "node:crypto";
 import { adminCompanySchema, companyDirectoryResponseSchema, companyInitialsFromDomain, companySlugFromDomain, publicCompanySchema, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence } from "../shared/companies";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import type { PublicOpportunityPost } from "../shared/companyOpportunities";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord } from "./companyDirectorySource";
 import { listCompanyOpportunityPostsForSlug, notifySeekerAlertsForCompany } from "./db";
@@ -34,18 +36,20 @@ export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], c
   return open;
 }
 
-/** D-360 (5)/D-363: a verified referrer who has joined and is not suspended (account or canonical person). Pause and capacity do not matter. */
-export function isJoinedReferrer(candidate: ReferrerAvailability, companyDomain: string): boolean {
-  return isVerifiedEmployeeOfCompany(candidate, companyDomain) && !candidate.userSuspended && candidate.personSuspended !== true;
+/** D-360 (5)/D-363/D-494 (D-840): a verified referrer who has joined, is not suspended (account or canonical person) and has a current work email under REVERIFY_ENFORCE. Pause and capacity do not matter. */
+export function isJoinedReferrer(candidate: ReferrerAvailability, companyDomain: string, nowMs: number = Date.now()): boolean {
+  return isVerifiedEmployeeOfCompany(candidate, companyDomain)
+    && isReferrerReverifyCurrent(candidate.workEmailVerifiedAt, nowMs, candidate.workEmailBouncedAt)
+    && !candidate.userSuspended && candidate.personSuspended !== true;
 }
 
-export function computePresentCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[]): Set<number> {
+export function computePresentCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], nowMs: number = Date.now()): Set<number> {
   const companyByDomain = new Map(domains.map(row => [normalize(row.domain), row.companyId]));
   const present = new Set<number>();
   for (const candidate of candidates) {
     const domain = normalize(candidate.workEmailDomain ?? "");
     const companyId = companyByDomain.get(domain);
-    if (companyId !== undefined && isJoinedReferrer(candidate, domain)) present.add(companyId);
+    if (companyId !== undefined && isJoinedReferrer(candidate, domain, nowMs)) present.add(companyId);
   }
   return present;
 }
@@ -110,28 +114,72 @@ export type OpeningOnlyCompanyPage = { company: PublicCompany; opportunities: Pu
 
 export type CompanyIdentityRecord = { slug: string; name: string; initials: string };
 
+/**
+ * PERF-companies-etag (owner, 22 Dec 2026): the public list's version. It is a hash of the exact rows the body is
+ * built from - every listed company's fields and every domain of theirs - so it changes on any add, edit, rename,
+ * hide, domain add, remove or primary flip, and not otherwise. A 304 built from it can never be served for a body that
+ * would have differed. Domain rows carry no updatedAt, which is why the domains are hashed rather than timestamped.
+ */
+export function directoryVersionTag(records: readonly CompanyRecord[], domains: readonly CompanyDomainRecord[]): string {
+  const companyFields = records
+    .map(record => [record.id, record.slug, record.name, record.initials, record.industry, record.location, record.functions, record.blurb, record.sortOrder, record.updatedAt.getTime()])
+    .sort((a, b) => Number(a[0]) - Number(b[0]));
+  const domainFields = domains
+    .map(row => [row.companyId, normalize(row.domain), row.isPrimary])
+    .sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[1]).localeCompare(String(b[1])));
+  return `"${createHash("sha256").update(JSON.stringify([companyFields, domainFields]), "utf8").digest("hex")}"`;
+}
+
+/** Availability is never computed for the public list (D-176): a set nothing is ever added to. */
+const NO_OPEN_COMPANIES: ReadonlySet<number> = new Set();
+
 export function createCompanyDirectory(source: CompanyDirectorySource) {
   // One candidate read per call; presence reuses the rows availability already loaded (no extra query).
-  async function loadWithPresence(only?: (record: CompanyRecord) => boolean): Promise<{ companies: AdminCompany[]; presentIds: ReadonlySet<number> }> {
+  // One clock per lookup so availability and presence agree on work-email freshness (D-494/D-840).
+  async function loadWithPresence(only?: (record: CompanyRecord) => boolean, nowMs: number = Date.now()): Promise<{ companies: AdminCompany[]; presentIds: ReadonlySet<number> }> {
     const [allRecords, allDomains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
     const records = only ? allRecords.filter(only) : allRecords;
     const ids = new Set(records.map(record => record.id));
     const domains = allDomains.filter(row => ids.has(row.companyId));
     const candidates = await source.loadReferrerCandidates(unique(domains.map(row => normalize(row.domain))));
     const allocated = await source.loadAllocatedSlotCounts(unique(candidates.map(candidate => candidate.userId)));
-    return { companies: assembleCompanies(records, domains, computeOpenCompanyIds(domains, candidates, allocated)), presentIds: computePresentCompanyIds(domains, candidates) };
+    return { companies: assembleCompanies(records, domains, computeOpenCompanyIds(domains, candidates, allocated, nowMs)), presentIds: computePresentCompanyIds(domains, candidates, nowMs) };
   }
   const load = async (only?: (record: CompanyRecord) => boolean) => (await loadWithPresence(only)).companies;
   const listedSlug = (slug: string) => (record: CompanyRecord) => record.status === "listed" && record.slug === slug;
   return {
+    /**
+     * PERF-companies-etag (owner, 22 Dec 2026): the public list plus a version tag over the exact inputs the list is
+     * built from, from one pair of reads. A conditional request answers 304 from the tag without assembling the 875
+     * companies or serialising 138KB, and the tag changes whenever a listed company row or one of its domains does.
+     */
+    async publicListWithTag(): Promise<{ directory: CompanyDirectoryResponse; etag: string }> {
+      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const listed = records.filter(record => record.status === "listed");
+      const ids = new Set(listed.map(record => record.id));
+      const ownDomains = domains.filter(row => ids.has(row.companyId));
+      const etag = directoryVersionTag(listed, ownDomains);
+      const companies = assembleCompanies(listed, ownDomains, NO_OPEN_COMPANIES).map(company => toPublicCompany(company));
+      return { directory: companyDirectoryResponseSchema.parse({ companies }), etag };
+    },
     /** Public list: no availability, no count, no presence (D-176, D-174 public-payload). */
     async list(): Promise<CompanyDirectoryResponse> {
-      const companies = (await load(record => record.status === "listed")).map(company => toPublicCompany(company));
+      // PERF-companies-list (owner, 22 Dec 2026): this payload carries no presence, no availability and no count, but
+      // it was built through loadWithPresence, which read every referrer candidate for every directory domain (a
+      // three-table join over profiles on an unindexed workEmailDomain) and their allocated slot counts, then threw
+      // both away. /api/companies measured 0.83-7.22s on nine cache-busted samples live, and those two queries are the
+      // whole difference between the list and a plain read of the two directory tables. A company's availability is
+      // internal (D-176) and no caller of this method reads it, so the list does not compute it: two reads, no join.
+      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const listed = records.filter(record => record.status === "listed");
+      const ids = new Set(listed.map(record => record.id));
+      const companies = assembleCompanies(listed, domains.filter(row => ids.has(row.companyId)), NO_OPEN_COMPANIES)
+        .map(company => toPublicCompany(company));
       return companyDirectoryResponseSchema.parse({ companies });
     },
     /** Public single company: adds referrerPresence, never availability (D-360 (5)/D-363). */
-    async get(slug: string): Promise<PublicCompany | undefined> {
-      const { companies: [company], presentIds } = await loadWithPresence(listedSlug(slug));
+    async get(slug: string, nowMs: number = Date.now()): Promise<PublicCompany | undefined> {
+      const { companies: [company], presentIds } = await loadWithPresence(listedSlug(slug), nowMs);
       return company ? toPublicCompany(company, presentIds.has(company.id) ? "present" : "none") : undefined;
     },
     /** Internal: one listed company with its routing availability. Never serialized to a public reader. */
@@ -160,11 +208,11 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       return result;
     },
     /** D-536: verified-employee presence on one domain, using the same rule as listed-company presence. */
-    async presenceForDomain(domain: string): Promise<ReferrerPresence> {
+    async presenceForDomain(domain: string, nowMs: number = Date.now()): Promise<ReferrerPresence> {
       const normalized = normalize(domain);
       if (!normalized) return "none";
       const candidates = await source.loadReferrerCandidates([normalized]);
-      return candidates.some(candidate => isJoinedReferrer(candidate, normalized)) ? "present" : "none";
+      return candidates.some(candidate => isJoinedReferrer(candidate, normalized, nowMs)) ? "present" : "none";
     },
     /** Every domain of the company that owns `domain`, primary first, plus its name. */
     async findByDomain(domain: string): Promise<{ name: string; domains: string[] } | undefined> {
@@ -180,6 +228,8 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
 
 const live = async () => createCompanyDirectory(await resolveCompanySource());
 export const listCompanyDirectory = async () => (await live()).list();
+/** PERF-companies-etag: the public list with its version tag, from one pair of reads. */
+export const listCompanyDirectoryWithTag = async () => (await live()).publicListWithTag();
 /**
  * D-536: a verified employee's live opening at an unlisted domain gets a factual opening-only
  * company page. A listed company slug always wins, and a domain owned by a listed company is

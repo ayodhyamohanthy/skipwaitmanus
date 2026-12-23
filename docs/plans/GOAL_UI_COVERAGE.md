@@ -89,6 +89,9 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) | WARM-sources (D-553, D-566): two more optional on-device CSV sources (college and past-employer lists) behind `WARM_SOURCES_ENABLED = false`, merged by company with honest source labels; `warmSources.test.tsx`.
 | `/circles` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: goal-native from the start, behind `REFERRAL_CIRCLES_ENABLED = false` (rollback: keep false); `assertGoalPage` in `circlesGoal.test.tsx` |
 | `/circles/join/:code` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: invite join view of the same component, behind `REFERRAL_CIRCLES_ENABLED = false` |
+| `/groups/claim` | `pages/goal/groups/candidate/GoalGroupClaim` | `GROUP-candidate-ui` | GROUP-candidate-ui: goal-native from the start, dark behind `GROUP_PLAN_ENABLED = false` (D-413 §6.10, D-475); token-free sign-in return, claim confirmation, plain refusals |
+| `/groups/claim/:token` | `pages/goal/groups/candidate/GoalGroupClaim` | `GROUP-candidate-ui` | GROUP-candidate-ui: same component with the invitation token kept in memory/sessionStorage and scrubbed from telemetry |
+| `/groups/permissions` | `pages/goal/groups/candidate/GoalGroupPermissions` | `GROUP-candidate-ui` | GROUP-candidate-ui: goal-native from the start, dark behind `GROUP_PLAN_ENABLED = false`; delegation consent/revoke and proposal approve/decline with the candidate's own document, note and current cost |
 | `/groups` | `pages/goal/groups/buyer/GoalGroups` | `GROUP-buyer-ui` | GROUP-buyer-ui: goal-native buyer flow behind `VITE_GROUP_PLAN = false` (rollback: keep false); `assertGoalPage` in `GoalGroups.test.tsx` |
 | `/drive/:driveSlug` | `pages/goal/drives/GoalReferralDrive` | `DRIVE-ui` | DRIVE-ui: goal-native from the start, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
 | `/drives/new` | `pages/goal/drives/GoalCreateDrive` | `DRIVE-ui` | DRIVE-ui: goal-native referrer drive composer, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
@@ -164,6 +167,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/users` | `pages/AdminUsers` | `D-048-p3-admin-people` | D-048-p3-admin-people: to be added by its lane packet |
 | `/admin/users/:id/support` | `pages/goal/admin/GoalAdminSupport` | `ADMIN-support-view` | ADMIN-support-view: goal page built (D-393); captures and exact-SHA acceptance owed |
 | `/admin/schema` | `pages/AdminSchema` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/companies-import` | `pages/AdminCompanyImport` | `D-048-p3-admin` | Admin company import (JOBS-index-seed-boards): pastes a planned row list, previews the plan and writes the rows it marks add; `D-048-p3-admin` owns the frame, captures and exact-SHA acceptance owed |
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
 | `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | ADMIN-skippie-goal: goal page built (D-528); captures and exact-SHA acceptance owed |
@@ -177,10 +181,13 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | Component | Used by | Owner row | Rule |
 |---|---|---|---|
 | `kit/button.tsx`, `kit/preview-kit.tsx`, `kit/status-pill.tsx` | 39, 19 and 2 pages | none: each page row replaces its own use with `GoalButton`, goal states and `GoalStatus` | Deleted by `D-048-K-kit` once its last importer moves; `D-048-F-coverage` prints how many importers remain |
+| `nav/PublicNav.tsx` | every public page's frame: `/`, `/jobs`, `/explore`, `/explore/:slug`, `/pricing`, `/how-it-works`, `/status`, `/company/claim` and the reading pages through `GoalStaticFrame` | `SCORECARD-nav-shell` (new, §6.7) | One navigation for every public page, built once and mounted by `GoalStaticFrame` and the pages that frame it; fetch-free by construction (plain anchors, no `useAuth`, no `useQuery`, no router state), goal tokens only, no kit or ui imports |
 | `AccountMenu.tsx`, `NotificationBell.tsx`, `BetaNotice.tsx`, `CookieConsent.tsx` | every signed-in page; the landing and `/settings` | `D-048-F-shell-parts` (new, §6.2) | Shell-wide, so they move before the surfaces that show them |
+| `AppToaster.tsx`, `install/InstalledAppBadge.tsx` | app-wide (`App.tsx`, `main.tsx`) | `PERF-phone-budget-2500` (issue 2239) | Split out of `PwaStatus.tsx` and `main.tsx` to keep the entry bundle small; goal tokens only, no kit/ui imports |
 | `AdminNav.tsx`, `Brand.tsx` (in admin), `admin/AdminSignInCta.tsx`, `StatusBadge.tsx` | 13, 20, 6 and 4 admin pages | `D-048-p3-admin` (the admin goal frame) | The other admin rows depend on it |
 | `PolicyPageShell.tsx` | 11 policy, about, contact, pricing and guide pages | `D-048-p3-policy` | The legal words stay the owner's (D-001's lasting rule) |
 | `app-states/SystemStates.tsx` | 15 pages and `App.tsx` | `D-048-p3-system` (the `/app-states` gallery) | Each page row swaps its own loading, error and empty use to `GoalStates`; `SystemStates` retires in `D-048-K-kit` |
+| `app-states/QuietBoundary.tsx` | the four optional components in `main.tsx` (`InstallPrompt`, `InstallBar`, `WebPushOffer`, `InstalledAppBadge`) | `BUG-stale-chunk` (D-1087) | Added 22 Dec 2026 so a chunk a deploy replaced costs the prompt and not the page: it renders nothing when a child throws and reports to Sentry with its boundary name. Goal tokens only, no kit or ui imports; the owning lane should review this line |
 | `ActionErrorCard.tsx`, `LoadingSkeleton.tsx` | 3 pages each | none: replaced by `GoalStates` in each page row | Retire in `D-048-K-kit` |
 | `SeekerSignIn.tsx`, `ReferrerOtpSignIn.tsx`, `PasswordForm.tsx`, `CheckEmailStep.tsx` | sign-in, the goal sign-in, `/referrer`, company claim | `D-048-p3-signin` | Login rule pins stay green (D-030, `loginRule.test.tsx`) |
 | `WorkEmailSignIn.tsx` | `/email-review`, `/referrer` | `D-048-p3-verify` | Work-email code only (D-030) |
@@ -221,10 +228,15 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `onboarding/ResumeAutofillBanner.tsx` | `/onboarding` and `/ask` (after a PDF resume upload) | `AUTOFILL-ui` (D-475 (6)(b)) | New and goal-native, behind `RESUME_AUTOFILL_ENABLED` (on since `AUTOFILL-release`, D-497; rollback: false): clearly labelled one-tap editable suggestions from the uploaded PDF resume; nothing is saved until the seeker applies, and every filled field stays editable |
 
 | `home/BestBets.tsx` | `/explore` (seeker home) and `/jobs` (under the results) | `MATCH-best-bets` / `MATCH-best-bets-release` (D-456, D-475, D-497, D-539) | New and goal-native, on since `MATCH-best-bets-release` (`BEST_BETS_ENABLED=true`; false is the rollback): up to ten open jobs ranked by fit then current referrer visibility; "Ask for a referral" to `/ask?jobUrl=`; loading, error/retry, zero-profile prompt, empty and offline-with-cache states; never implies a referral is likely |
+| `refer/ReferralRequestCard.tsx` | `/refer` (the referrer door the email opens) | `REFER-door-arrival` (owner, 22 Dec 2026) | New and goal-native: the request the link carried, drawn as its shape (role, place, employment, when posted) with goal tokens only; the candidate's note, name and resume stay closed until the work email is verified, and Accept and Pass are outlined and lead to that step rather than acting. Added 23 Dec 2026 with the red-main fix. |
+| `trust/NoShowConsequence.tsx` | `/ask` (before Send), the queue accept step, the referral conversation accept step and the claimed review | `NO-SHOW-ban` (D-1141) | New and goal-native: one paragraph of the no-show consequence, read from the same constant the server writes into the suspension notice, so the warning and the enforcement cannot drift; no kit or ui imports and no control of its own |
+| `refer/ReferrerVerifyLink.tsx` | `/explore/:slug`, `/companies/:domain`, the route-code loading fallback and both demand lines | `REFER-company-verify-link` (D-940) | New and goal-native from the start: one inline "Verify your work email" link that follows `useReferrerAccess` — signed-out keeps `referrerSignInHref()`, unverified links to `/verify`, `code_required` renders `GoalWorkEmailStepUp`, verified links to `/queue` (same company) or `/post-opportunity`; no new primary button |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
 
+
+- `pages/goal/referrer-home/GoalReferrerHome.tsx` (owner `REFERRER-rewards`): `referrer-home/ReferrerRewardBadge.tsx`, the badge and status a referrer sees for what they have delivered. It renders from the impact summary the home already loaded, so it adds no request and no table, and it is drawn with goal tokens only. Added 23 Dec 2026 with the referrer-rewards row.
 - `App.tsx` (owner row `D-048-F-app-wrapper`, with the global toaster; packet `docs/plans/D-048-F-app-wrapper.md`): `ErrorBoundary.tsx`, `PwaStatus.tsx`
 - `pages/AdminFlowHealth.tsx` (owner `D-048-p3-admin-ops`): `admin/BaselineMetricsPanel.tsx`; D-490 A1 adds `pages/goal/admin-ops/UnmatchedCompanyDomains.tsx` and `pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts` on the existing `/admin/flow-health`, with explicit attachment through the existing company PATCH. See [the routing packet](GAPS-dec9.md) for verification.
 - `pages/AdminOverview.tsx`: `admin/AdminOverviewView.tsx`, `admin/AdminSectionViews.tsx`, `admin/AdminShell.tsx`
@@ -252,7 +264,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Landed.tsx`: `requests/RequestStates.tsx`
 - `pages/Messages.tsx`: `FollowButton.tsx`, `messages/ReferrerRuleCard.tsx`
 - `pages/MyCompanyInbox.tsx` (child build `RULES-decide`, D-517): `opportunities/PostRulesReview.tsx` (goal tokens and GoalNum only; mounted by the goal queue; the poster reads each rule beside the seeker's answer and may decline naming the rule)
-- `pages/MyRequests.tsx`: `requests/AskInviteSheet.tsx`, `requests/ReconfirmRequest.tsx` (new goal-native control owned by `D-174-held-ask-reconfirm`, D-193; page redesign ownership unchanged)
+- `pages/MyRequests.tsx`: `requests/AskInviteSheet.tsx`, `requests/ReconfirmRequest.tsx`, `requests/CoverageInviteSheet.tsx` (new goal-native control owned by `D-174-held-ask-reconfirm`, D-193; company-coverage invitation sheet owned by `REFER-coverage-invite-sender`, D-1004; page redesign ownership unchanged)
 - `pages/OpportunityWall.tsx`: `PartnerModuleCard.tsx`, `ZeroActivityShareCard.tsx`
 - `pages/Plans.tsx`: `plans/PendingCheckoutReturn.tsx`, `plans/PlanCards.tsx`, `plans/PlansCredits.tsx`, `plans/PlansKitSections.tsx`, `plans/PlansReference.tsx`, `plans/UpgradeMoments.tsx`
 - `pages/PlansV2.tsx` (row `BANDED-ui`, D-367): `plans/BandedExtraReferrals.tsx`, `plans/BandedPlanAction.tsx`
@@ -275,7 +287,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/goal/discovery/GoalWall.tsx` (row `WALL-front`, D-568; goal-native public wall filters and live referral drive cards): `wall-front/WallFilterBar.tsx`, `wall-front/WallDrivesSection.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
-- `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
+- `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; mounted by `OUTCOME-capture-wire`, D-985; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
 - `pages/goal/links/GoalPrivateLinkLanding.tsx`, `pages/conversation/SeekerConversation.tsx`, `pages/goal/public-profile/GoalPublicProfile.tsx` and `pages/goal/referrer/GoalReferrerImpact.tsx` (row `GIVING-card`, D-557; goal-native opt-in public giving record, never ranked, each count labelled verified or reported): `giving-card/GivingCard.tsx`, `giving-card/GivingCardSettings.tsx`, `giving-card/GivingCardPublic.tsx`, `giving-card/GivingCardShareLine.tsx`
 - `pages/explore/CompanyJobs.tsx` and `pages/explore/AskDrawer.tsx` (row `WARM-first-routing`, D-553; goal-native warm-first block mounted above the verified-insider request): `warm-first/WarmFirstSection.tsx`, `warm-first/WarmConnectionsCheck.tsx`, `warm-first/CircleCoverage.tsx`, `warm-first/WarmMessageDraft.tsx`, `warm-first/WarmButton.tsx`
 - `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`, and (row `REFER-handoff`, D-556; goal-native one-line hand-off to a verified colleague) `referrer-review/Handoff.tsx`
@@ -350,6 +362,13 @@ The split's row text now names them, so their lane packet writer adds them:
 - `/reviewer-sign-in` goes to `D-048-p3-signin`. It stays behind `REVIEWER_LOGIN_ENABLED`, for the fixed demo accounts only.
 - `/company/claim` and `/company/dashboard/:slug` go to `D-048-p3-for-companies`, already Tier 1. They stay aggregate-only and behind `COMPANY_CLAIM_ENABLED`, with the same-account single-use email link (D-107).
 - The three guide pages already belonged to `D-048-p3-policy`: its row covers them through `GuidePage.tsx`.
+
+### 6.7 `SCORECARD-nav-shell` (owner, 21 Dec 2026: "Fix everything until everything is 10/10")
+- **New** `client/src/components/nav/PublicNav.tsx`: one public header for every public page. Before it the site carried three shells (the app shell, a marketing header, and a logo-plus-Sign-in header on `/how-it-works`), and Pricing and Plans were reachable only from the footer. It exports `PUBLIC_NAV_LINKS`, `PublicNavLinks` (the link row) and `PublicHeader` (brand, links, one Sign in, and a phone `Menu` disclosure), and its `links` prop is optional: omitted, the header renders `PUBLIC_NAV_LINKS`.
+- Pricing and Plans carry `phoneRow: true`, so a phone shows the price without opening the menu; at 320px four labels wrapped the header onto a second row, two fit.
+- Fetch-free by construction: plain anchors, no `useAuth`, no `useQuery`, no router state, so a prerendered reading page can never start a session or an API call from its chrome. Goal tokens only, no kit or ui imports, which is why §3 lists it as shared and `goalPagesBoundary.test.ts` audits it as `goal-styled`.
+- Mounted by `components/goal/GoalStaticFrame.tsx` and the pages that frame themselves: `pages/CompanyClaim.tsx`, `pages/Status.tsx`, `pages/goal/how-it-works/GoalHowItWorks.tsx`, `pages/goal/discovery/DiscoveryFrame.tsx`.
+- **Owns:** `client/src/components/nav/PublicNav.tsx`, `client/src/components/nav/publicNav.test.tsx`, and the one-line audit entry in `client/src/test/goalPagesBoundary.test.ts`.
 
 ## 7. How agents work on this together
 - **One row, one surface (or a named group), one PR.** Inside a row, one component per commit, so a reviewer can follow it and a takeover can resume it.

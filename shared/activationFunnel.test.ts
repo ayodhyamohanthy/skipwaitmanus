@@ -6,11 +6,14 @@ import { describe, expect, it } from "vitest";
 import {
   ACTIVATION_FUNNEL_STEPS,
   ACTIVATION_SIGN_IN_ACTIONS,
+  activationFunnelSchema,
   buildActivationFunnel,
   emptyActivationFunnel,
+  FUNNEL_COUNTER_STEPS,
   type ActivationFunnelAuthEventRow,
   type ActivationFunnelRequestRow,
   type ActivationFunnelTransitionRow,
+  type ActivationFunnelVisitRow,
 } from "./activationFunnel";
 import { registerPrivateReferralRoutes } from "../server/privateReferralRoutes";
 
@@ -214,6 +217,69 @@ describe("activation funnel contract and builder (D-054)", () => {
   });
 });
 
+describe("activation funnel real-ask scope (D-807)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const ask = (id: number, overrides: Partial<ActivationFunnelRequestRow> = {}): ActivationFunnelRequestRow => requestRow({
+    id,
+    companyDomain: "acme.com",
+    role: "user",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("counts only the real request beside admin, suspended and operator-domain requests", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      ask(1, { status: "approved", coverageVisibleAt: at(1) }),
+      ask(2, { role: "admin", status: "approved", coverageVisibleAt: at(1) }),
+      ask(3, { userSuspended: true, status: "approved", coverageVisibleAt: at(1) }),
+      ask(4, { personSuspended: true, status: "approved", coverageVisibleAt: at(1) }),
+      ask(5, { companyDomain: "skipwait.me", status: "approved", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 2, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 3, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 4, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 5, action: "approve", resultingStatus: "approved" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(1);
+    expect(byKey.seen_by_referrer.count).toBe(1);
+    expect(byKey.accepted.count).toBe(1);
+    expect(byKey.referred.count).toBe(1);
+  });
+
+  it("keeps the real request's accepted and referred transitions and ignores excluded ids", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      ask(1, { status: "pending", coverageVisibleAt: at(1) }),
+      ask(2, { role: "admin", status: "pending", coverageVisibleAt: at(1) }),
+      ask(3, { companyDomain: "reviewer.skipwait.me", status: "pending", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 2, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 3, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 3, action: "progress", resultingStatus: "intro_made" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(1);
+    expect(byKey.seen_by_referrer.count).toBe(1);
+    expect(byKey.accepted.count).toBe(1);
+    expect(byKey.referred.count).toBe(1);
+  });
+
+  it("keeps calls without operator domains valid and counts rows without the new fields", () => {
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [requestRow({ id: 1 })], transitions: [], authEvents: [] });
+    expect(funnel.steps.find(step => step.key === "request_sent")?.count).toBe(1);
+  });
+});
+
 describe("admin flow-health activation funnel route (D-054)", () => {
   const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => {
     const server = express();
@@ -230,6 +296,7 @@ describe("admin flow-health activation funnel route (D-054)", () => {
     requests: [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) })],
     transitions: [transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" })],
     authEvents: [authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) })],
+    visitCounts: [{ day: new Date(NOW - DAY).toISOString().slice(0, 10), step: "landing_link_valid", source: "search", device: "mobile", count: 2 }],
   });
 
   it("returns the additive funnel to an administrator only, with no personal fields", async () => {
@@ -262,5 +329,77 @@ describe("admin flow-health activation funnel route (D-054)", () => {
     const response = await request(unwired).get("/api/admin/flow-health").set("x-test-user", "admin");
     expect(response.status).toBe(200);
     expect(response.body.health.activationFunnel).toBeNull();
+  });
+});
+
+describe("activation funnel visit counts by source and device (D-937)", () => {
+  const day = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString().slice(0, 10);
+  const visit = (overrides: Partial<ActivationFunnelVisitRow> = {}): ActivationFunnelVisitRow => ({
+    day: day(1), step: "landing_link_valid", source: "search", device: "mobile", count: 1, ...overrides,
+  });
+
+  it("keeps the closed counter step set to the two valid-preview labels", () => {
+    expect([...FUNNEL_COUNTER_STEPS]).toEqual(["landing_link_valid", "ask_link_valid"]);
+  });
+
+  it("marks visit measured with the total and source/device breakdown, and keeps ask drafted not measured", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) })],
+      visitCounts: [
+        visit({ step: "landing_link_valid", source: "search", device: "mobile", count: 4 }),
+        visit({ step: "landing_link_valid", source: "search", device: "mobile", count: 1 }),
+        visit({ step: "ask_link_valid", source: "direct", device: "desktop", count: 2 }),
+      ],
+    });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.visit).toMatchObject({ measured: true, count: 7, conversionPct: null, label: "Valid job-link previews" });
+    expect(byKey.sign_in).toMatchObject({ measured: true, count: 1, conversionPct: 14 });
+    expect(byKey.ask_drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
+    expect(funnel.visitCounts).toEqual({
+      total: 7,
+      bySource: [{ source: "direct", count: 2 }, { source: "search", count: 5 }],
+      byDevice: [{ device: "desktop", count: 2 }, { device: "mobile", count: 5 }],
+    });
+  });
+
+  it("keeps visit not measured when the counts are absent or null rather than inventing zero", () => {
+    for (const visitCounts of [undefined, null]) {
+      const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], visitCounts });
+      expect(funnel.steps.find(step => step.key === "visit")).toMatchObject({ measured: false, count: null, conversionPct: null });
+      expect(funnel.visitCounts).toBeNull();
+    }
+  });
+
+  it("counts an empty visit read as measured zero, distinct from not measured", () => {
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], visitCounts: [] });
+    expect(funnel.steps.find(step => step.key === "visit")).toMatchObject({ measured: true, count: 0, conversionPct: null });
+    expect(funnel.visitCounts).toEqual({ total: 0, bySource: [], byDevice: [] });
+  });
+
+  it("ignores invalid labels, non-positive counts and days outside the window", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [],
+      visitCounts: [
+        visit({ step: "landing_link_valid", source: "search", device: "mobile", count: 3 }),
+        visit({ step: "not_a_step", source: "search", device: "mobile", count: 50 }),
+        visit({ step: "landing_link_valid", source: "carrier_pigeon", device: "mobile", count: 50 }),
+        visit({ step: "landing_link_valid", source: "search", device: "toaster", count: 50 }),
+        visit({ step: "landing_link_valid", source: "search", device: "mobile", count: 0 }),
+        visit({ step: "landing_link_valid", source: "search", device: "mobile", count: 50, day: day(40) }),
+      ],
+    });
+    expect(funnel.visitCounts).toEqual({ total: 3, bySource: [{ source: "search", count: 3 }], byDevice: [{ device: "mobile", count: 3 }] });
+  });
+
+  it("parses an older API payload without visitCounts and keeps the visit step as sent", () => {
+    const older = {
+      windowDays: 30,
+      generatedAt: new Date(NOW).toISOString(),
+      steps: emptyActivationFunnel(30, NOW).steps.map(step => ({ ...step })),
+    };
+    const parsed = activationFunnelSchema.parse(older);
+    expect(parsed.visitCounts).toBeUndefined();
+    expect(parsed.steps.find(step => step.key === "visit")?.measured).toBe(false);
   });
 });

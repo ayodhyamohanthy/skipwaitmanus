@@ -22,9 +22,10 @@ import { captureServerError } from "./sentry";
  */
 type LinkContext = Pick<PasswordRouteContext, "emailStanding" | "store" | "now" | "sendEmail">;
 
-export function passwordResetLink(origin: string, token: string): string {
+export function passwordResetLink(origin: string, token: string, intent?: "referrer"): string {
   const url = new URL("/reset-password", origin);
   url.searchParams.set("token", token);
+  if (intent === "referrer") url.searchParams.set("intent", "referrer");
   return url.toString();
 }
 
@@ -37,7 +38,8 @@ function resetUrlPointsHome(url: string, origin: string): boolean {
 
 export async function requestWorkosPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string, purpose: PasswordLinkPurpose): Promise<void> {
   try {
-    if ((await ctx.emailStanding(email)) === "referrer_work_email" && !passwordEveryoneOn()) return;
+    const standing = await ctx.emailStanding(email);
+    if (standing === "referrer_work_email" && !passwordEveryoneOn()) return;
     const origin = configuredPublicOrigin();
     if (!origin) return reportPasswordFailure("reset_email", "origin_not_configured", undefined);
     const cap = await consumeDurableLimits(passwordLinkEmailLimits(email), { store: ctx.store, now: ctx.now() });
@@ -50,7 +52,7 @@ export async function requestWorkosPasswordReset(ctx: LinkContext, client: Passw
     if (!resetUrlPointsHome(reset.passwordResetUrl, origin)) captureServerError(new Error("WorkOS password reset URL is not skipwait.me/reset-password"), { operation: "forgot", kind: "reset_url_misconfigured" });
     const token = resetTokenSchema.safeParse(reset.passwordResetToken);
     if (!token.success) return reportPasswordFailure("reset_email", "token_unusable", undefined);
-    const message = passwordLinkEmail(purpose, passwordResetLink(origin, token.data));
+    const message = passwordLinkEmail(purpose, passwordResetLink(origin, token.data, standing === "referrer_work_email" ? "referrer" : undefined));
     const sent = await ctx.sendEmail({ to: email, subject: message.subject, text: passwordLinkEmailText(message) });
     if (!sent.sent) reportPasswordFailure("reset_email", sent.reason, undefined);
   } catch (error) {

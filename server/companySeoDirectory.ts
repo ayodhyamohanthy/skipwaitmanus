@@ -56,16 +56,18 @@ export type CompanySeoPresence = "present" | "none" | "unknown";
 export type CompanySeoPresenceReader = (domains: readonly string[]) => Promise<CompanySeoPresence>;
 
 /**
- * D-360 (5)/D-363 through the directory's own predicate: a verified, unsuspended referrer who joined at one of
- * these exact domains means present, paused or full included. Any read failure is "unknown", never "none".
+ * D-360 (5)/D-363/D-494 (D-840) through the directory's own predicate: a verified, unsuspended referrer with a
+ * current work email who joined at one of these exact domains means present, paused or full included. Any read
+ * failure is "unknown", never "none".
  */
-export function createCompanySeoPresence(loadCandidates: CompanyDirectorySource["loadReferrerCandidates"]): CompanySeoPresenceReader {
+export function createCompanySeoPresence(loadCandidates: CompanyDirectorySource["loadReferrerCandidates"], now: () => number = Date.now): CompanySeoPresenceReader {
   return async domains => {
     const wanted = Array.from(new Set(domains));
     if (wanted.length === 0) return "unknown";
     try {
       const candidates = await loadCandidates(wanted);
-      return candidates.some(candidate => wanted.some(domain => isJoinedReferrer(candidate, domain))) ? "present" : "none";
+      const nowMs = now();
+      return candidates.some(candidate => wanted.some(domain => isJoinedReferrer(candidate, domain, nowMs))) ? "present" : "none";
     } catch {
       return "unknown";
     }

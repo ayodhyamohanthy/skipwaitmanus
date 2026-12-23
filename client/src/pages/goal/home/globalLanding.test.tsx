@@ -8,8 +8,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import GoalLandingV9 from "../../GoalLandingV9";
 import GoalMobileLanding from "./GoalMobileLanding";
 import { HOME_FAQ } from "./LandingFaq";
-import { LandingGlobe, linkGlobeCards } from "./LandingGlobe";
-import { LandingMotionToggle } from "./GlobalLandingHero";
+import { LandingGlobe, applyGlobePresence, linkGlobeCards } from "./LandingGlobe";
+import { LandingHero, LandingMotionToggle } from "./GlobalLandingHero";
 import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { GLOBAL_LANDING, LANDING_GLOBE_COMPANIES } from "@shared/landingContent";
@@ -18,6 +18,8 @@ afterEach(() => {
   cleanup();
   delete document.documentElement.dataset.landingMotion;
   delete document.documentElement.dataset.landingAway;
+  delete document.documentElement.dataset.landingIntro;
+  delete (document as unknown as { getAnimations?: unknown }).getAnimations;
 });
 
 describe("global landing hero", () => {
@@ -32,6 +34,26 @@ describe("global landing hero", () => {
     expect(link?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     expect(link?.textContent).toContain(GLOBAL_LANDING.referrerLink);
     expect(container.querySelector("form[action='/explore'][method='get'] input[name='q']")).not.toBeNull();
+  });
+
+  // SCORECARD-a11y (21 Dec 2026): the skip link in index.html points at #main-content, which the landing
+  // did not have, so "Skip to main content" moved the keyboard nowhere.
+  it("is the skip link's target", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const main = container.querySelector("#main-content");
+    expect(main?.tagName).toBe("MAIN");
+    expect(main?.getAttribute("tabindex")).toBe("-1");
+    // The old anchor stays, so anything linking to the top of the page still lands there.
+    expect(container.querySelector("#landing-top")).toBeTruthy();
+  });
+
+  // SCORECARD-nav-shell (21 Dec 2026): the landing header itself carries Pricing and Plans, so the
+  // price is reachable on a phone without the footer. Red on the base: neither link existed.
+  it("keeps Pricing and Plans in the landing header", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const header = container.querySelector("header.sw-header");
+    expect(header?.querySelector('a[href="/pricing"]')?.textContent).toBe(GLOBAL_LANDING.navPricing);
+    expect(header?.querySelector('a[href="/plans"]')?.textContent).toBe(GLOBAL_LANDING.navPlans);
   });
 
   // D-709 (REGISTRATION-door): a new visitor sees an account door beside the referrer door.
@@ -117,6 +139,23 @@ describe("global landing hero", () => {
       expect(fireEvent.click(stripe, { ctrlKey: true })).toBe(true);
       expect(fireEvent.click(stripe, { metaKey: true })).toBe(true);
       expect(visited).toEqual(["/explore/stripe"]);
+    });
+
+    // LANDING-hero-referrer-presence (D-592, widened 23 Dec 2026): the art names only companies with a
+    // verified employee today. A company whose employee has not joined is neither drawn nor linked.
+    it("draws and links only the companies the presence read answers present for", () => {
+      const svg = drawing();
+      applyGlobePresence(svg, ["stripe"]);
+      linkGlobeCards(svg, labels, () => {}, ["stripe"]);
+      const drawn = Array.from(svg.querySelectorAll(".sw-orbit-label")).filter(node => (node as SVGElement).style.display !== "none");
+      expect(drawn).toHaveLength(1);
+      expect(drawn[0]?.querySelector("use")?.getAttribute("href")).toBe("#sw-logo-stripe");
+      const links = Array.from(svg.querySelectorAll("a.sw-globe-link"));
+      expect(links.map(link => link.getAttribute("href"))).toEqual(["/explore/stripe"]);
+      const ibm = Array.from(svg.querySelectorAll(".sw-orbit-label")).find(node => node.querySelector("use")?.getAttribute("href") === "#sw-logo-ibm");
+      expect((ibm as SVGElement).style.display).toBe("none");
+      expect(ibm?.closest("a")).toBeNull();
+      expect(ibm?.getAttribute("aria-hidden")).toBe("true");
     });
 
     it("says the names in the page's language", () => {
@@ -283,4 +322,45 @@ describe("global landing header section links (BUG-2381)", () => {
       expect(doc.getElementById(id)).not.toBeNull();
     }
   });
+});
+
+describe("the hero says when its intro has finished", () => {
+  // LANDING-intro-state (owner, 23 Dec 2026): `data-landing-motion` is the ambient motion state and stays
+  // "running" for as long as the globe's infinite drift loops run - QA measured it still running at 27.7s with
+  // the page fully usable. Anything that needs "the intro is over" reads `data-landing-intro`, which clears when
+  // the finite intro animations finish.
+  it("is running while a finite intro animation plays, and clears when it finishes", async () => {
+    let finish: () => void = () => {};
+    const finished = new Promise<void>(resolve => { finish = resolve; });
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [{
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+      finished,
+    }];
+    render(<Router><LandingHero /></Router>);
+    const root = document.documentElement;
+    expect(root.dataset.landingIntro).toBe("running");
+    await act(async () => { finish(); await finished; await Promise.resolve(); });
+    expect(root.dataset.landingIntro).toBeUndefined();
+  });
+
+  it("ignores the infinite ambient loops, so it does not wait on them", () => {
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [{
+      effect: { getComputedTiming: () => ({ iterations: Infinity }) },
+      finished: new Promise<void>(() => {}),
+    }];
+    render(<Router><LandingHero /></Router>);
+    expect(document.documentElement.dataset.landingIntro).toBeUndefined();
+  });
+
+  it("clears on its cap even when an animation never reports finished", async () => {
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [{
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+      finished: new Promise<void>(() => {}),
+    }];
+    render(<Router><LandingHero /></Router>);
+    const root = document.documentElement;
+    expect(root.dataset.landingIntro).toBe("running");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 4_100)); });
+    expect(root.dataset.landingIntro).toBeUndefined();
+  }, 10_000);
 });

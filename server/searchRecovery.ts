@@ -48,9 +48,14 @@ export const catalogLocationsSchema = z.preprocess(value => {
   catch { return undefined; }
 }, searchJobHitSchema.shape.locations);
 
-const catalogDateSchema = z.preprocess(value => value instanceof Date
-  ? Number.isFinite(value.getTime()) ? value.toISOString() : undefined
-  : value, searchJobHitSchema.shape.publishedAt);
+const catalogDateSchema = z.preprocess(value => {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : undefined;
+  // Raw SQL aggregates can return MySQL's UTC storage string; parse it at this boundary like the store does.
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/.test(value)) {
+    return `${value.replace(" ", "T")}Z`;
+  }
+  return value;
+}, searchJobHitSchema.shape.publishedAt);
 
 /** Derive every public field from the shared schema before ranking or matching it. */
 const catalogRowSchema = searchJobHitSchema.omit({ referrerPresence: true }).extend({
@@ -59,13 +64,16 @@ const catalogRowSchema = searchJobHitSchema.omit({ referrerPresence: true }).ext
   publishedAt: catalogDateSchema,
   closedAt: catalogDateSchema,
   workMode: z.string().optional(),
+  /** D-755/D-452 (8): the newest source fetch time behind the read, carried by each row; never public per row. */
+  updatedAt: catalogDateSchema.optional(),
 }).strict();
 
 /** SQL supplies native dates/JSON; injected sources may already supply public fields. */
-export type CatalogJobCandidateRow = Omit<CatalogJobRow, "locations" | "publishedAt" | "closedAt"> & {
+export type CatalogJobCandidateRow = Omit<CatalogJobRow, "locations" | "publishedAt" | "closedAt" | "updatedAt"> & {
   locations: string | string[];
   publishedAt: string | Date | null;
   closedAt: string | Date | null;
+  updatedAt?: string | Date | null;
 };
 
 /** One validator per request deduplicates rows across general/local and typo reads. */

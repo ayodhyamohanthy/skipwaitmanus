@@ -16,7 +16,7 @@ const JOB = jobsResultsJobSchema.parse({
 const OTHER_JOB = { ...JOB, id: 92, title: "Product Designer", snippet: "Design clear flows." };
 
 type Answer = Response | "throw" | Error;
-const HOME_LANDING = `<!doctype html><html><head><title>Get referred by a verified employee — skipwait.me</title><meta name="description" content="home" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /></head><body><div id="root"><main>home</main></div></body></html>`;
+const HOME_LANDING = `<!doctype html><html><head><title>Search jobs and ask a verified employee for a referral — skipwait.me</title><meta name="description" content="home" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /></head><body><div id="root"><main>home</main></div></body></html>`;
 
 function context(segment: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[]; landing?: string } = {}) {
   const next = vi.fn(async () => new Response(options.landing ?? LANDING, { status: 200, headers: { "content-type": "text/html" } }));
@@ -73,15 +73,88 @@ describe("functions/jobs/[id]", () => {
     const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
     expect(posting["@type"]).toBe("JobPosting");
     expect(posting.title).toBe("Senior Software Engineer");
-    expect(posting.description).toBe(JOB.snippet);
+    expect(posting.description).toBe("Build reliable systems </script><script>alert(1)</script> Read the full description on Acme’s careers site.");
     expect(posting.datePosted).toBe("2026-12-10");
     expect(posting.employmentType).toBe("FULL_TIME");
+    expect(posting.directApply).toBe(false);
     expect(posting.hiringOrganization).toMatchObject({ "@type": "Organization", name: "Acme", url: "https://skipwait.me/explore/acme" });
     expect(posting.jobLocation).toEqual([
-      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Bengaluru" } },
-      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Remote" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Bengaluru", addressCountry: "IN" } },
     ]);
+    expect(posting.jobLocationType).toBeUndefined();
+    expect(posting.applicantLocationRequirements).toBeUndefined();
     expect(posting.baseSalary).toMatchObject({ "@type": "MonetaryAmount", currency: "USD", value: { minValue: 1000, maxValue: 2000, unitText: "MONTH" } });
+  });
+
+  it("carries the employee work-email invitation on a job page with no referrer and with referrers", async () => {
+    const { ctx } = context("91-senior-software-engineer");
+    const html = await (await run(ctx)).text();
+    const invitation = '<aside aria-label="For employees"><a data-job-page-invitation href="/refer">Work at Acme? Verify your work email to help.</a><p>Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.</p></aside>';
+    expect(html).toContain(invitation);
+    const present = jobsResultsJobSchema.parse({ ...JOB, id: 96, title: "Present Role", referrerPresence: "present" });
+    const presentHtml = await (await run(context("96-present-role", { api: new Response(JSON.stringify({ job: present })) }).ctx)).text();
+    expect(presentHtml).toContain(invitation);
+    const amp = jobsResultsJobSchema.parse({ ...JOB, id: 97, title: "Ampersand Role", companyName: "Smith & Sons" });
+    const ampHtml = await (await run(context("97-ampersand-role", { api: new Response(JSON.stringify({ job: amp })) }).ctx)).text();
+    expect(ampHtml).toContain("Work at Smith &amp; Sons? Verify your work email to help.");
+    expect(ampHtml).not.toContain("Work at Smith & Sons? Verify your work email to help.");
+  });
+
+  it("emits a country address and an applicant country for each label of a remote role", async () => {
+    const remote = jobsResultsJobSchema.parse({
+      ...JOB, id: 93, title: "Staff Engineer", locations: ["United States", "United Kingdom", "Canada"], workMode: "remote",
+    });
+    const { ctx } = context("93-staff-engineer", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    expect(posting.jobLocation).toEqual([
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "US" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "GB" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "CA" } },
+    ]);
+    expect(posting.jobLocationType).toBe("TELECOMMUTE");
+    expect(posting.applicantLocationRequirements).toEqual([
+      { "@type": "Country", name: "United States" },
+      { "@type": "Country", name: "United Kingdom" },
+      { "@type": "Country", name: "Canada" },
+    ]);
+    expect(posting.directApply).toBe(false);
+  });
+
+  it("emits no JobPosting block and no TELECOMMUTE claim when a remote role resolves no country", async () => {
+    const remote = jobsResultsJobSchema.parse({ ...JOB, id: 94, title: "Remote Role", locations: ["Remote"], workMode: "remote" });
+    const { ctx } = context("94-remote-role", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    expect(html).toContain("<h1>Remote Role</h1>");
+    expect(html).toContain("Remote");
+    expect(html).not.toContain('data-skipwait-jsonld="job-posting"');
+    expect(html).not.toContain("TELECOMMUTE");
+  });
+
+  it("emits no JobPosting block for a remote role with no location", async () => {
+    const remote = jobsResultsJobSchema.parse({ ...JOB, id: 95, title: "Anywhere Role", locations: [], workMode: "remote" });
+    const { ctx } = context("95-anywhere-role", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    expect(html).toContain("<h1>Anywhere Role</h1>");
+    expect(html).not.toContain('data-skipwait-jsonld="job-posting"');
+    expect(html).not.toContain("TELECOMMUTE");
+  });
+
+  it("cuts a 400-character snippet on a word boundary in both the page and the markup", async () => {
+    const midWord = ("Build reliable systems. ".repeat(14) + "Build " + "You will own how these agents are built, evaluated, and mon").slice(0, 400);
+    expect(midWord).toHaveLength(400);
+    expect(midWord.endsWith("mo")).toBe(true);
+    const job = jobsResultsJobSchema.parse({ ...JOB, id: 96, title: "Snippet Role", snippet: midWord });
+    const { ctx } = context("96-snippet-role", { api: new Response(JSON.stringify({ job })) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    const expected = `${midWord.slice(0, midWord.lastIndexOf(" "))} Read the full description on Acme’s careers site.`;
+    expect(posting.description).toBe(expected);
+    expect(String(posting.description).endsWith("Read the full description on Acme’s careers site.")).toBe(true);
+    expect(String(posting.description)).not.toContain("mon");
+    expect(html).toContain(expected);
   });
 
   it("gives two roles their own title, description and canonical", async () => {

@@ -81,7 +81,7 @@ export function signedInIdentityOf(user: SignedInUser, access: ReferrerAccessSta
   };
 }
 
-const REFERRER_SURFACE = /^\/(queue(?:\/|$)|referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$)|inbox(?:\/|$))/;
+const REFERRER_SURFACE = /^\/(queue(?:\/|$)|referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$)|inbox(?:\/|$)|drives\/new(?:\/|$)|verified-history(?:\/|$))/;
 
 export function isReferrerSurfacePath(path: string): boolean {
   return REFERRER_SURFACE.test(path);

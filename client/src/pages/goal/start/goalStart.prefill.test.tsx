@@ -35,7 +35,7 @@ describe("extension entry on the real Goal start page", () => {
     await settle();
     expect(screen.getByRole("status").textContent).toContain("Company identified: Wipro");
     expect(screen.getByRole("status").textContent).toContain("Product designer");
-    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK }) }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK, source: "direct", step: "landing_link_valid" }) }));
     expect(readReferralDraft()?.targetUrl).toBe(LINK);
   });
 
@@ -49,6 +49,17 @@ describe("extension entry on the real Goal start page", () => {
     expect(screen.getByText(/Draft saved on this device/)).toBeTruthy();
     await settle(450);
     expect(readReferralDraft()?.targetUrl).toBe(saved);
+  });
+
+  it("D-785: a saved draft never says From Sample role, even with a stale sample flag", async () => {
+    saveReferralDraft({ name: "Asha", targetUrl: LINK });
+    localStorage.setItem("skipwait-job-source", "sample");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(preview())));
+    render(<GoalStart />);
+    const line = screen.getByText(/Draft saved on this device/);
+    expect(line.textContent).toMatch(/^Draft saved on this device · /);
+    expect(line.textContent).not.toContain("From Sample role");
+    expect(screen.getByRole("button", { name: "Clear and start new" })).toBeTruthy();
   });
 
   it("shows a recoverable error for a refused handoff and previews no unsafe URL", async () => {
@@ -124,5 +135,46 @@ describe("extension entry on the real Goal start page", () => {
     fireEvent.change(linkInput(), { target: { value: "" } });
     view.rerender(<GoalStart />);
     expect(linkInput().value).toBe("");
+  });
+
+  it("shows the catalog role title for a catalog-listed Ashby link without the open-page warning (START-catalog-preview, D-754)", async () => {
+    const ashby = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    enter(ashby);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: ashby, status: "fresh", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Zapier");
+    expect(screen.getByRole("status").textContent).toContain("Sr. Backend Engineer");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
+  });
+
+  it("says a closed catalog job is no longer listed and keeps Continue available (START-catalog-preview, D-754)", async () => {
+    const ashby = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    enter(ashby);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: ashby, status: "unreachable", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified as Zapier; this role is no longer listed.");
+    expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("keeps the existing warning for a hosted link that was never checked (START-catalog-preview control)", async () => {
+    enter(LINK);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: LINK, status: "unreachable", employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro",
+      fetched: false, reason: "Company identified from its verified job board. We have not checked this posting.",
+      recoveryAction: "Check that the job is still open, then continue.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("we couldn't verify this page is still open");
   });
 });

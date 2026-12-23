@@ -97,12 +97,42 @@ describe("decideVerifyCatchUp", () => {
     }
   });
 
+  it("D-951: verifies while a deploy is queued or running when the live web and API equal the expected heads", () => {
+    for (const status of ["queued", "pending", "waiting", "requested", "in_progress"]) {
+      const activeDeploy = { id: 12, name: DEPLOY_WEB_WORKFLOW, status };
+      expect(decideVerifyCatchUp({ ...base, webVerified: null, activeDeploy, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: true, notice: false, sha: WEB });
+    }
+    const activeApi = { id: 13, name: DEPLOY_API_WORKFLOW, status: "in_progress" };
+    expect(decideVerifyCatchUp({ ...base, apiVerified: null, activeDeploy: activeApi, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: true, sha: API });
+  });
+
+  it("D-951: keeps waiting when the live SHAs are ahead of or behind the expected heads", () => {
+    const activeDeploy = { id: 12, name: DEPLOY_WEB_WORKFLOW, status: "in_progress" };
+    for (const live of [{ liveWebSha: OLD, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: OLD }, { liveWebSha: null, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: null }]) {
+      expect(decideVerifyCatchUp({ ...base, webVerified: null, activeDeploy, ...live })).toMatchObject({ verify: false, notice: false, sha: null, reason: expect.stringMatching(/waiting for deploys to settle/) });
+    }
+  });
+
+  it("D-951: a settled live release still waits for an active verification and skips when already green", () => {
+    const activeDeploy = { id: 12, name: DEPLOY_WEB_WORKFLOW, status: "in_progress" };
+    expect(decideVerifyCatchUp({ ...base, webVerified: null, activeDeploy, activeVerify: { id: 3, status: "in_progress" }, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: false, reason: expect.stringMatching(/Release verify run 3/) });
+    expect(decideVerifyCatchUp({ ...base, activeDeploy, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: false, reason: expect.stringMatching(/already has green release\/verified/) });
+  });
+
   it("skips while a release-verify run is already queued or running (one verification at a time)", () => {
     expect(decideVerifyCatchUp({ ...base, webVerified: null, activeVerify: { id: 3, status: "in_progress" } })).toMatchObject({ verify: false, notice: false, sha: null, reason: expect.stringMatching(/Release verify run 3 is in_progress/) });
   });
 
   it("skips when the live web and API SHAs already have green release/verified status", () => {
     expect(decideVerifyCatchUp(base)).toMatchObject({ verify: false, notice: false, sha: null, reason: expect.stringMatching(/already has green release\/verified/) });
+  });
+
+  it("REL-web-target-verify: verifies at the deployed web target, not the run head", () => {
+    const TARGET = "d".repeat(40);
+    const webHead = "e".repeat(40);
+    expect(decideVerifyCatchUp({ ...base, expectedWebSha: TARGET, webVerified: null })).toMatchObject({ verify: true, sha: TARGET });
+    expect(decideVerifyCatchUp({ ...base, expectedWebSha: TARGET, webVerified: { state: "success", sha: TARGET } })).toMatchObject({ verify: false });
+    expect(decideVerifyCatchUp({ ...base, expectedWebSha: TARGET, webVerified: { state: "success", sha: webHead } })).toMatchObject({ verify: true, sha: TARGET });
   });
 
   it("skips when web and API are the same commit with one green status", () => {
@@ -168,15 +198,25 @@ describe("release-verify-catch-up.yml", () => {
   });
 
   it("lets the newest completion decide", () => {
+    // Keyed to the surface, not the head: a group carrying the head sha is a new group on every push, so an
+    // older queued catch-up is never superseded and every push stacks one more run (measured 21 Dec 2026:
+    // four queued Deploy Web catch-up runs for four different heads). The decision reads main's tip, so the
+    // newest run decides for the newest tip; D-865 still stops one head being decided twice.
     expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up\n {2}cancel-in-progress: true$/m);
   });
 
   it("decides with the module, then dispatches Release verify on main with the unverified SHA", () => {
     expect(wf).toMatch(/run: node scripts\/releaseVerifyCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
-    expect(wf).toMatch(/if: steps\.owed\.outputs\.verify == 'true'\n {8}env:[\s\S]*?run: gh workflow run release-verify\.yml --ref main -f sha="\$SHA"\s*$/);
+    expect(wf).toMatch(/if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.verify == 'true'\n {8}env:[\s\S]*?run: gh workflow run release-verify\.yml --ref main -f sha="\$SHA"\s*$/);
     const dispatch = wf.split("\n").filter(l => /gh workflow run/.test(l));
     expect(dispatch).toEqual(['        run: gh workflow run release-verify.yml --ref main -f sha="$SHA"']);
     expect(wf).not.toMatch(/reset_reviewer_passwords|--raw-field|statuses\/|gh api/);
+  });
+  it("keeps one if key on the dispatch step, combining the once-per-head skip and the owed check (D-900)", () => {
+    // Two `if:` keys in one step is invalid YAML: GitHub refused every catch-up run as a workflow file issue.
+    const step = wf.slice(wf.indexOf("- name: Dispatch Release verify on main"));
+    expect(step.match(/^ {8}if:/gm)).toHaveLength(1);
+    expect(step).toMatch(/^ {8}if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.verify == 'true'$/m);
   });
 
   it("never smokes, marks or closes itself: the dispatched release-verify run does", () => {

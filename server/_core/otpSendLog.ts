@@ -4,6 +4,13 @@
 // keeps exactly those fields, so no address, code or link can reach a report. No new environment name:
 // the Cloudflare account id and API token are the existing deployment credentials, read from the caller's env.
 
+/**
+ * Count requests in the Cloudflare **HTTP requests** dataset, never in the Workers events view.
+ * Measured 21 Dec 2026: one `POST /api/work-email/otp/send` at 19:05:05 (HTTP requests: a single
+ * row, 200 OK, "Served by Cloudflare 1") appeared as two request events 85 ms apart in the events
+ * view, and that duplicate was briefly read as a client-side double send. The events view can list
+ * one request more than once; the HTTP requests dataset is the one that counts requests.
+ */
 /** The needle that finds the send line in Workers Logs. */
 export const OTP_SEND_NEEDLE = '"event":"otp_send"';
 

@@ -1,8 +1,11 @@
 /**
  * GROUP-provider: immutable shared components, never candidate identities.
- * Only existing one-time charge items are supported. Recurring plans (including
- * one added seat) cannot yet establish D-413's independent claim-start terms.
- * No two-page fallback, price override, subscription or entitlement is created.
+ * GROUP-qa gap 2: the real adapter supports the real composition — one hosted page per
+ * component: a recurring plan component opens a subscription checkout
+ * (`hosted_pages/checkout_new_for_items`, one subscription per plan component) and a one-time
+ * referrals component opens a one-time checkout (`hosted_pages/checkout_one_time_for_items`).
+ * Each page carries only its own component; no price override, subscription or entitlement is
+ * created here. The seat term starts at candidate claim (D-413 (4)), not at payment.
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -51,6 +54,8 @@ export const groupCheckoutRequestSchema = z.strictObject({
   components: z.array(checkoutComponentSchema).min(1).max(50),
   /** Approved invoice discount, applied once; component amounts are expected net receipts. */
   discountAmount: groupPlanMinorSchema,
+  /** Per-component share of the approved discount (gross catalog price minus net component amount). */
+  componentDiscounts: z.record(groupPlanIdSchema, groupPlanMinorSchema).optional(),
   checkoutIntentId: identity(200),
   redirectUrl: httpsUrl,
   cancelUrl: httpsUrl,
@@ -79,14 +84,23 @@ export const groupCheckoutRequestSchema = z.strictObject({
   if ((order.currency === "INR") !== (order.billingCountry === "IN")) {
     context.addIssue({ code: "custom", path: ["billingCountry"], message: "Billing route must match currency" });
   }
+  if (order.componentDiscounts !== undefined) {
+    const ids = new Set(order.components.map(component => component.id));
+    const keys = Object.keys(order.componentDiscounts);
+    const sum = keys.reduce((total, key) => total + BigInt(order.componentDiscounts![key] ?? 0), BigInt(0));
+    if (keys.some(key => !ids.has(key)) || sum !== BigInt(order.discountAmount)) {
+      context.addIssue({ code: "custom", path: ["componentDiscounts"], message: "Component discounts must match the order discount" });
+    }
+  }
 });
 export type GroupCheckoutRequest = z.infer<typeof groupCheckoutRequestSchema>;
+export type GroupCheckoutPageKind = "one_time" | "subscription";
 export type GroupCheckoutPage = {
-  kind: "one_time";
+  kind: GroupCheckoutPageKind;
   components: readonly ProviderComponent[];
   idempotencyKey: string;
 };
-export type GroupCheckoutPlan = { pages: [GroupCheckoutPage]; requiresSeparatePages: false; discountAmount: number };
+export type GroupCheckoutPlan = { pages: GroupCheckoutPage[]; requiresSeparatePages: false; discountAmount: number };
 
 type RefusalCode = "invalid_input" | "wrong_site" | "policy_unresolved" | "unsupported_composition"
   | "invalid_response" | "binding_mismatch" | "not_found" | "provider_error" | "provider_timeout" | "provider_unavailable";
@@ -110,8 +124,14 @@ function validatedOrder(input: GroupCheckoutRequest, configuredSite: string): Gr
   if (order.site !== configuredSite) {
     throw new GroupProviderRefusal("wrong_site", "Group checkout belongs to a different configured site.");
   }
-  if (order.components.some(component => component.kind !== "one_time" || component.purpose !== "referrals")) {
-    throw new GroupProviderRefusal("unsupported_composition", "Group plan terms starting independently on candidate claim are not supported. No checkout was opened.");
+  // GROUP-qa gap 2: the real composition is a recurring plan component (one per plan item price)
+  // and one-time referrals components (one per referral level item price). Anything else — a
+  // one-time plan, a recurring referrals component, or a component whose purpose and kind
+  // disagree — is refused before any provider call.
+  if (order.components.some(component =>
+    !((component.purpose === "plan" && component.kind === "recurring")
+      || (component.purpose === "referrals" && component.kind === "one_time")))) {
+    throw new GroupProviderRefusal("unsupported_composition", "This Group Plan component composition is not supported. No checkout was opened.");
   }
   return order;
 }
@@ -131,22 +151,25 @@ export function groupIdempotencyKey(input: GroupCheckoutRequest, configuredSite:
 }
 export function planGroupCheckout(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutPlan {
   const order = validatedOrder(input, configuredSite);
-  return { pages: [{ kind: "one_time", components: order.components, idempotencyKey: intentKey(order) }],
-    requiresSeparatePages: false, discountAmount: order.discountAmount };
+  // GROUP-qa gap 2: one hosted page per component (the migrated page index stores one component
+  // per provider page). A recurring plan component opens a subscription checkout; a one-time
+  // referrals component opens a one-time checkout.
+  return {
+    pages: order.components.map(component => ({
+      kind: component.kind === "recurring" ? "subscription" as const : "one_time" as const,
+      components: [component],
+      idempotencyKey: intentKey({ ...order, components: [component] }),
+    })),
+    requiresSeparatePages: false, discountAmount: order.discountAmount,
+  };
 }
 
-/** Exact current checkout_one_time_for_items fields; no price override or recurring serializer. */
-function pageForm(order: GroupCheckoutRequest): URLSearchParams {
-  const form = new URLSearchParams();
-  order.components.forEach((component, index) => {
-    form.set(`item_prices[item_price_id][${index}]`, component.itemPriceId);
-    form.set(`item_prices[quantity][${index}]`, String(component.quantity));
-  });
-  form.set("currency_code", order.currency);
-  if (order.discountAmount > 0) {
-    form.set("discounts[apply_on][0]", "invoice_amount");
-    form.set("discounts[amount][0]", String(order.discountAmount));
-  }
+/** The approved discount share for one component; a single-component order carries it whole. */
+function componentDiscount(order: GroupCheckoutRequest, component: ProviderComponent): number {
+  return order.componentDiscounts?.[component.id] ?? (order.components.length === 1 ? order.discountAmount : 0);
+}
+
+function customerFields(form: URLSearchParams, order: GroupCheckoutRequest) {
   form.set("customer[id]", order.customer.id);
   if (order.customer.email) form.set("customer[email]", order.customer.email);
   if (order.customer.firstName) form.set("customer[first_name]", order.customer.firstName);
@@ -155,54 +178,97 @@ function pageForm(order: GroupCheckoutRequest): URLSearchParams {
   form.set("redirect_url", order.redirectUrl);
   form.set("cancel_url", order.cancelUrl);
   form.set("pass_thru_content", order.checkoutIntentId);
+}
+
+/** Exact checkout_one_time_for_items fields for one one-time referrals component. */
+function pageForm(order: GroupCheckoutRequest, component: ProviderComponent): URLSearchParams {
+  const form = new URLSearchParams();
+  form.set("item_prices[item_price_id][0]", component.itemPriceId);
+  form.set("item_prices[quantity][0]", String(component.quantity));
+  form.set("currency_code", order.currency);
+  const discount = componentDiscount(order, component);
+  if (discount > 0) {
+    form.set("discounts[apply_on][0]", "invoice_amount");
+    form.set("discounts[amount][0]", String(discount));
+  }
+  customerFields(form, order);
   return form;
 }
+
+/**
+ * Exact checkout_new_for_items fields for one recurring plan component: the plan item price is
+ * the first (and only) subscription item; the approved discount applies to the first invoice
+ * only (duration_type one_time), never to renewals. Currency comes from the item price.
+ */
+function subscriptionPageForm(order: GroupCheckoutRequest, component: ProviderComponent): URLSearchParams {
+  const form = new URLSearchParams();
+  form.set("subscription_items[item_price_id][0]", component.itemPriceId);
+  form.set("subscription_items[quantity][0]", String(component.quantity));
+  const discount = componentDiscount(order, component);
+  if (discount > 0) {
+    form.set("discounts[apply_on][0]", "invoice_amount");
+    form.set("discounts[amount][0]", String(discount));
+    form.set("discounts[duration_type][0]", "one_time");
+  }
+  customerFields(form, order);
+  return form;
+}
+
 /** Direct serialization has exactly the same support and input guards as HTTP. */
 export function groupPageForm(input: GroupCheckoutRequest, configuredSite: string): URLSearchParams {
-  return pageForm(validatedOrder(input, configuredSite));
+  const order = validatedOrder(input, configuredSite);
+  const component = order.components[0]!;
+  return component.kind === "recurring" ? subscriptionPageForm(order, component) : pageForm(order, component);
 }
 
 export type GroupHostedPage = {
-  kind: "one_time"; hostedPageId: string; checkoutUrl: string;
+  kind: GroupCheckoutPageKind; hostedPageId: string; checkoutUrl: string;
   site: string; environment: "test" | "live"; orderId: string;
   expectedProviderCustomerId: string; componentIds: string[]; idempotencyKey: string;
 };
 
 /**
- * One request only; no automatic retries. Same immutable intent replays within
- * Chargebee's 30-minute window. Caller must persist/reconcile uncertain intents
- * beyond that window, and verify actual customer/invoice evidence at settlement:
- * Chargebee may create a different customer if customer[id] was not found.
+ * One request per component only; no automatic retries. Same immutable intent replays within
+ * Chargebee's 30-minute window. Caller must persist/reconcile uncertain intents beyond that
+ * window, and verify actual customer/invoice evidence at settlement: Chargebee may create a
+ * different customer if customer[id] was not found.
  */
 export async function createGroupCheckoutPages(credentials: ChargebeeSite, input: GroupCheckoutRequest): Promise<GroupHostedPage[]> {
   const order = validatedOrder(input, credentials.site);
   if (credentials.environment !== order.environment || !credentials.apiKey?.trim()) {
     throw new GroupProviderRefusal("invalid_input", "Invalid Group checkout configuration or environment.");
   }
-  const idempotencyKey = intentKey(order);
   const hostedPageSchema = z.object({ hosted_page: z.object({ id: identity(70), url: httpsUrl.refine(value => {
     if (!URL.canParse(value)) return false;
     const url = new URL(value);
     return url.origin === `https://${credentials.site}.chargebee.com`;
   }) }) });
-  try {
-    const body = await chargebeeRequest(credentials, {
-      method: "POST", path: "/hosted_pages/checkout_one_time_for_items", form: pageForm(order),
-      timeoutMs: 25_000, idempotencyKey,
-    }, hostedPageSchema);
-    return [{ kind: "one_time", hostedPageId: body.hosted_page.id, checkoutUrl: body.hosted_page.url,
-      site: order.site, environment: order.environment, orderId: order.orderId,
-      expectedProviderCustomerId: order.customer.id, componentIds: order.components.map(component => component.id), idempotencyKey }];
-  } catch (error) {
-    if (error instanceof ChargebeeApiError) {
-      const code = error.status === 502 && error.apiErrorCode === "invalid_response" ? "invalid_response" : "provider_error";
-      throw new GroupProviderRefusal(code, `Group checkout provider request failed (${error.status}).`, error.status);
+  const pages: GroupHostedPage[] = [];
+  for (const component of order.components) {
+    const kind: GroupCheckoutPageKind = component.kind === "recurring" ? "subscription" : "one_time";
+    const idempotencyKey = intentKey({ ...order, components: [component] });
+    try {
+      const body = await chargebeeRequest(credentials, {
+        method: "POST",
+        path: kind === "subscription" ? "/hosted_pages/checkout_new_for_items" : "/hosted_pages/checkout_one_time_for_items",
+        form: kind === "subscription" ? subscriptionPageForm(order, component) : pageForm(order, component),
+        timeoutMs: 25_000, idempotencyKey,
+      }, hostedPageSchema);
+      pages.push({ kind, hostedPageId: body.hosted_page.id, checkoutUrl: body.hosted_page.url,
+        site: order.site, environment: order.environment, orderId: order.orderId,
+        expectedProviderCustomerId: order.customer.id, componentIds: [component.id], idempotencyKey });
+    } catch (error) {
+      if (error instanceof ChargebeeApiError) {
+        const code = error.status === 502 && error.apiErrorCode === "invalid_response" ? "invalid_response" : "provider_error";
+        throw new GroupProviderRefusal(code, `Group checkout provider request failed (${error.status}).`, error.status);
+      }
+      if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) {
+        throw new GroupProviderRefusal("provider_timeout", "Group checkout timed out; reconcile the existing intent before retrying.");
+      }
+      throw new GroupProviderRefusal("provider_unavailable", "Group checkout outcome is uncertain; reconcile the existing intent before retrying.");
     }
-    if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) {
-      throw new GroupProviderRefusal("provider_timeout", "Group checkout timed out; reconcile the existing intent before retrying.");
-    }
-    throw new GroupProviderRefusal("provider_unavailable", "Group checkout outcome is uncertain; reconcile the existing intent before retrying.");
   }
+  return pages;
 }
 
 /**
@@ -277,7 +343,7 @@ export type GroupProviderCreditNote = Readonly<{
 }>;
 export type GroupCheckoutPageProgress = Readonly<{
   site: string; environment: "test" | "live"; orderId: string; checkoutIntentId: string;
-  hostedPageId: string; pageType: "checkout_one_time"; state: GroupHostedPageState;
+  hostedPageId: string; pageType: "checkout_one_time" | "checkout_new"; state: GroupHostedPageState;
   expiresAt: Date | null; checkoutUrl: string | null; canResume: boolean;
   providerCustomerId: string | null; invoice: GroupProviderInvoice | null;
 }>;
@@ -290,11 +356,12 @@ const providerResourceVersion = z.number().int().nonnegative().safe().nullish();
 // https://apidocs.chargebee.com/docs/api/subscriptions/subscription-object.md (checked 2026-12-16)
 const hostedPageResponseSchema = z.object({
   hosted_page: z.object({
-    id: providerValue(70), type: z.literal("checkout_one_time"), state: z.enum(["created", "requested", "succeeded", "cancelled", "acknowledged"]),
+    id: providerValue(70), type: z.enum(["checkout_one_time", "checkout_new"]), state: z.enum(["created", "requested", "succeeded", "cancelled", "acknowledged"]),
     url: httpsUrl.nullish(), pass_thru_content: z.string().max(2048).nullish(), expires_at: providerDate.nullish(),
     content: z.object({
       customer: z.object({ id: providerValue(50) }).nullish(),
       invoice: z.object({ id: providerValue(50) }).nullish(),
+      subscription: z.object({ id: providerValue(50) }).nullish(),
     }).nullish(),
   }),
 });
@@ -584,7 +651,7 @@ export async function retrieveGroupCheckoutPage(
   return {
     site: binding.site, environment: binding.environment, orderId: binding.orderId,
     hostedPageId: binding.hostedPageId, checkoutIntentId: binding.checkoutIntentId,
-    pageType: "checkout_one_time", state: page.state, expiresAt, checkoutUrl, canResume,
+    pageType: page.type, state: page.state, expiresAt, checkoutUrl, canResume,
     providerCustomerId, invoice,
   };
 }

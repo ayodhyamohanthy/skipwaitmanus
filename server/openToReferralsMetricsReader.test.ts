@@ -68,6 +68,7 @@ const seededTransitions: Row[] = [
   { id: 404, referralRequestId: 301, actorUserId: 14, operationKey: "op-4", action: "expire", resultingStatus: "closed", createdAt: new Date(at(1)) },
   { id: 405, referralRequestId: 301, actorUserId: 14, operationKey: "op-5", action: "claim", resultingStatus: "pending", createdAt: new Date(at(30)) },
   { id: 406, referralRequestId: 303, actorUserId: 14, operationKey: "op-6", action: "approve", resultingStatus: "approved", createdAt: new Date(at(18)) },
+  { id: 407, referralRequestId: 301, actorUserId: 14, operationKey: "op-7", action: "decline", resultingStatus: "declined", createdAt: new Date(at(18, 4)) },
 ];
 const seededConsents: Row[] = [
   { id: 1, canonicalPersonId: 101, consent: true, source: "after_request", policyVersion: OPEN_REFERRAL_POLICY_VERSION, createdAt: new Date(at(17)) },
@@ -139,12 +140,13 @@ describe("drizzle OPEN metrics reader", () => {
     expect(snapshot.requests?.find(row => row.id === 302)).toMatchObject({ companyId: 2, firstVisibleAt: null });
     expect(snapshot.requests?.find(row => row.id === 304)).toMatchObject({ seekerPersonId: 103, companyId: 1 });
 
-    expect(snapshot.transitions?.map(row => row.id)).toEqual([401, 402, 403]);
+    expect(snapshot.transitions?.map(row => row.id)).toEqual([401, 402, 403, 407]);
     expect(snapshot.transitions?.find(row => row.id === 401)).toEqual({
       id: 401, requestId: 301, actorPersonId: 104, operationKey: "op-1",
       action: "review", resultingStatus: "approved", createdAt: at(18, 2),
     });
     expect(snapshot.transitions?.find(row => row.id === 402)).toMatchObject({ action: "pass", resultingStatus: "other" });
+    expect(snapshot.transitions?.find(row => row.id === 407)).toMatchObject({ action: "decline", resultingStatus: "other" });
 
     expect(snapshot.people).toEqual([
       { personId: 101, exclusion: "none" },

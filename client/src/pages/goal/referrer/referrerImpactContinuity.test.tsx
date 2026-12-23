@@ -73,7 +73,7 @@ describe("GoalReferrerImpact continuity private record", () => {
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText(/between companies/)).toBeTruthy();
     expect(screen.getByText("Verify your work email.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Add work email/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Add work email/ }).getAttribute("href")).toBe("/verify");
     expect(screen.queryByText(/Open my inbox/)).toBeNull();
     expect(screen.queryByText(/private impact at a glance/)).toBeNull();
     expect(screen.queryByText(/Recent referrals/)).toBeNull();

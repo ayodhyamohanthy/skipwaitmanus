@@ -124,6 +124,18 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(blob).toMatch(/A referral request is used only when a verified employee can see it/);
   });
 
+  // COPY-credit-words-pages (D-173, D-180, D-787): the English guides use referral words, never "credit(s)",
+  // and keep the reworded spend-rule and FAQ sentences truthful.
+  it("the guides speak in referral words, never credits", async () => {
+    const guides = await import("@/content/guides");
+    const blob = JSON.stringify(Object.values(guides));
+    expect(blob).not.toMatch(/\bcredits?\b/i);
+    expect(blob).toContain("A per-request charge. A referral request is used only when a verified employee can see it.");
+    expect(blob).toContain("A monthly fee that includes a set number of referral requests");
+    expect(blob).toContain("On skipwait.me the referral request stays used");
+    expect(blob).toContain("When is a referral request charged, and what is the refund window?");
+  });
+
   it("the guides include the calm employer-rules answer (D-323)", async () => {
     const guides = await import("@/content/guides");
     const guide = guides.guideFor("/how-employees-refer-candidates");

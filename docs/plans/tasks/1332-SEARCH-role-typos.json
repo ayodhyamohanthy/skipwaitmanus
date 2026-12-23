@@ -1,0 +1,28 @@
+{
+  "id": "SEARCH-role-typos",
+  "title": "Misspelled role words (\"sofware engineer\", \"software enginer\", \"enginer\", \"product manger\", \"develper\", \"recruter\") answer 0 jobs on /jobs and the one search box: forgive a clear role-word typo on the existing D-498 edit budget, return correctedQuery and keep exact=1 literal",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-role-typos.md",
+  "tier": 2,
+  "lane": "search-role-typos",
+  "branch": "agent/queue/search-role-typos",
+  "status": "done",
+  "syncedTo": "D-999",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/jobTitleTerms.ts",
+    "shared/jobTitleTerms.test.ts",
+    "server/companySearch.ts",
+    "server/companySearch.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "server/search.ts",
+    "server/search.test.ts",
+    "docs/plans/SEARCH-role-typos.md",
+    "docs/plans/tasks/1332-SEARCH-role-typos.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey, search; D-498, D-503, D-773, D-835, D-775, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 5f3bf8142, live API 8cfb2c47f, web 1bec87b3a): GET /api/jobs/results?q=sofware%20engineer&offset=0 total 0 with no correctedQuery (software engineer 3,638); ?q=software%20enginer 0 (software engineer 3,638); ?q=enginer 0 (engineer 11,874); ?q=product%20manger 0 (product manager 1,279); ?q=develper 0 (developer 11,874); ?q=recruter 0 (recruiter 271); ?q=stirpe%20engineer 157 correctedQuery \"Stripe engineer\"; ?q=stirpe%20enginer 0 with no correctedQuery; /api/search?q=sofware%20engineer&typos=1&locationDetails=1 jobs [] companies [] no correctedQuery or suggestions (software engineer 20 jobs; stirpe engineer 20 jobs correctedQuery \"Stripe engineer\"); /jobs?q=sofware%20engineer renders \"0 jobs match this search. No jobs match this search.\" Code on main 5f3bf8142: server/jobExplorerStore.ts:1157-1170 corrects only a company or mixed company+role query (correctedCompanyName :533, correctedMixedCompanyName :554), server/search.ts:1329-1361 runs company corrections only when !titleWords or mixed (:1332-1343; :1338 only correctedMixedCompanyQuery), server/companySearch.ts:177,215,242 matches companies and counts only exact JOB_TITLE_VOCABULARY words as role words, shared/jobTitleTerms.ts:186 holds the role vocabulary and shared/companyTypos.ts:98 is a generic edit-distance typo index; the existing correctedQuery line renders on /jobs (client/src/pages/jobs/JobsResultsPage.tsx:218-221) and /explore (Explore.tsx:687, SearchCorrection.tsx). Fix per packet docs/plans/SEARCH-role-typos.md: add one clear role-word typo helper over JOB_TITLE_VOCABULARY on the D-498 budget (never invent a role, never change an exact word/company/unclear typo), wire it into server/jobExplorerStore.ts and server/search.ts only when the literal read found 0 jobs and exact is off (including after a mixed company correction still finds 0: stirpe enginer -> Stripe engineer), return the existing additive correctedQuery, keep exact=1 literal; red-first tests in shared/jobTitleTerms.test.ts, server/companySearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-role-typos.md. Registered without a decision row: D-999 on main is the P0-email-code unblock ruling and the 3-digit register is full until PROCESS-decision-id-4digit lands."
+}

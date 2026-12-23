@@ -493,7 +493,9 @@ describe("reasons coach provider config contract", () => {
   it("declares each coach-only key blank in .env.example and no free-funding boolean", () => {
     const example = readFileSync(join(ROOT, ".env.example"), "utf8");
     for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
-    expect(example).not.toMatch(/^REASONS_COACH_ENABLED=/m);
+    // RELEASE-nine-switches (owner, 23 Dec 2026): the coach is a declared switch now, so the flag is
+    // in .env.example like the other eight. The funding booleans stay forbidden, below.
+    expect(example).toMatch(/^REASONS_COACH_ENABLED=$/m);
     expect(example).not.toMatch(/^(VITE_)?REASONS_COACH_[A-Z_]*FREE[A-Z_]*=/m);
   });
   it("forwards every coach key to the API container only", () => {
@@ -579,6 +581,140 @@ describe("mixpanel consent-gated journey sink config contract (D-715)", () => {
     expect(workerPassthroughKeys()).not.toContain("VITE_MIXPANEL_TOKEN");
     for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
       expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
+    }
+  });
+
+  // ANALYTICS-mixpanel-release (D-823, D-481): the Pages build env reads the public project token from
+  // the owner's repository variable; an unset variable expands empty and the sink never loads. No token
+  // literal, secret or Worker pass-through is added, and .env.example stays blank.
+  it("ANALYTICS-mixpanel-release: the Pages build env reads the public token from a repository variable", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_MIXPANEL_TOKEN=$/m);
+    expect(example).not.toMatch(/^MIXPANEL_(SECRET|SERVICE_ACCOUNT|API_KEY)=/m);
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const tokenLines = build.split("\n").filter(line => /VITE_MIXPANEL_TOKEN\s*:/.test(line));
+    expect(tokenLines).toHaveLength(1);
+    expect(tokenLines[0]).toMatch(/^\s+VITE_MIXPANEL_TOKEN:\s*\$\{\{\s*vars\.VITE_MIXPANEL_TOKEN\s*\}\}\s*$/);
+    expect(workerPassthroughKeys()).not.toContain("VITE_MIXPANEL_TOKEN");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
+    }
+  });
+});
+
+// AUTH-one-tap-pay-release (D-095 item 1, D-481, D-766): production turns the one-tap pay sign-in return on
+// through the Pages build env. The local example stays empty so a fresh clone is off; removing the line or
+// setting "false" is the rollback. The flag is a client build input only and never a Worker secret.
+it("one-tap pay sign-in release turns the Pages build flag on and keeps the local default empty", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^VITE_ONE_TAP_PAY_SIGNIN=$/m);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_ONE_TAP_PAY_SIGNIN:\s+"true"$/m);
+  expect(workerPassthroughKeys()).not.toContain("VITE_ONE_TAP_PAY_SIGNIN");
+});
+
+// ANALYTICS-clarity-release (D-490 A5/D-481/D-881): the public Clarity project id comes from the
+// owner's repository secret; an unset secret expands empty and Clarity never loads. The release
+// comment beside the line records the rollback (remove the secret or the line), .env.example stays
+// blank, and no Clarity secret or Worker/container value is added.
+describe("clarity replay release config contract (D-490 A5, D-481, D-881)", () => {
+  it("declares VITE_CLARITY_PROJECT_ID blank in .env.example and no Clarity secret", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_CLARITY_PROJECT_ID=$/m);
+    expect(example).not.toMatch(/^CLARITY_(SECRET|SERVICE_ACCOUNT|API_KEY)=/m);
+    expect(readFileSync(join(ROOT, "client/src/lib/clarityConfig.ts"), "utf8")).toContain("VITE_CLARITY_PROJECT_ID");
+  });
+
+  it("keeps the client project id out of the Worker and the API container", () => {
+    expect(workerPassthroughKeys()).not.toContain("VITE_CLARITY_PROJECT_ID");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_CLARITY_PROJECT_ID");
+    }
+  });
+
+  it("the Pages build env reads the public project id from the repository secret with its rollback comment", () => {
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const lines = build.split("\n");
+    const idLines = lines.filter(line => /VITE_CLARITY_PROJECT_ID\s*:/.test(line));
+    expect(idLines).toHaveLength(1);
+    expect(idLines[0]).toMatch(/^\s+VITE_CLARITY_PROJECT_ID:\s*\$\{\{\s*secrets\.VITE_CLARITY_PROJECT_ID\s*\}\}\s*$/);
+    const index = lines.findIndex(line => /VITE_CLARITY_PROJECT_ID\s*:/.test(line));
+    const comment = lines.slice(Math.max(0, index - 3), index).join("\n");
+    expect(comment).toMatch(/ANALYTICS-clarity-release/);
+    expect(comment).toMatch(/D-490 A5\/D-481\/D-881/);
+    expect(comment).toMatch(/Rollback: remove the secret or the line/);
+  });
+});
+
+// JOBS-company-registries-wire (D-609, JOBS-engine §3.18): the owner's free UK Companies House API key is a
+// server-only Worker secret. It is declared blank in .env.example and forwarded to the container like
+// USAJOBS_API_KEY; without it Companies House stays no_key and the other registries still answer.
+describe("company registry config contract (JOBS-company-registries-wire, D-609)", () => {
+  it("declares COMPANIES_HOUSE_API_KEY blank in .env.example and never as a VITE_ key", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^COMPANIES_HOUSE_API_KEY=$/m);
+    expect(example).not.toMatch(/^VITE_COMPANIES_HOUSE_API_KEY=/m);
+  });
+
+  it("forwards COMPANIES_HOUSE_API_KEY to the container", () => {
+    expect(workerPassthroughKeys()).toContain("COMPANIES_HOUSE_API_KEY");
+  });
+});
+
+// NO-SHOW-ban (D-1141): the ladder is dark until it has run against a real account on a real device.
+// This is the contract that keeps it dark in production: both readers default off locally, and no
+// release path (wrangler vars, the Pages build) turns it on. Turning it on is a reviewed release
+// change made after the device pass, and it is the only way this test can be made to pass with the
+// switches on.
+describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
+  it("defaults the switch off in .env.example and has no build-time mirror", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^NO_SHOW_BAN_ENABLED=false$/m);
+    // The warning asks the server (/api/no-show/state); a build-time mirror could disagree with the
+    // rule, so there must not be one.
+    expect(example).not.toMatch(new RegExp(`^${["VITE", "NO", "SHOW", "BAN"].join("_")}=`, "m"));
+  });
+
+  it("leaves production dark: no release path turns it on", () => {
+    const vars = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(vars).not.toMatch(/"NO_SHOW_BAN_ENABLED"/);
+    const pages = readFileSync(join(ROOT, ".github", "workflows", "deploy-pages.yml"), "utf8");
+    expect(pages).not.toMatch(new RegExp(`${["VITE", "NO", "SHOW", "BAN"].join("_")}\\s*:`));
+  });
+
+  it("forwards the server key to the container and never a build key", () => {
+    const keys = workerPassthroughKeys();
+    expect(keys).toContain("NO_SHOW_BAN_ENABLED");
+    expect(keys).not.toContain(["VITE", "NO", "SHOW", "BAN"].join("_"));
+  });
+
+  it("carries the warning on the session query from the same read as the rule", () => {
+    const routers = readFileSync(join(ROOT, "server", "routers.ts"), "utf8");
+    expect(routers).toMatch(/noShowBan: noShowBanEnabled\(\)/);
+    expect(routers).not.toMatch(/process\.env\.NO_SHOW_BAN_ENABLED/);
+  });
+
+  it("answers the warning from the server, so the copy and the rule cannot disagree", () => {
+    const routes = readFileSync(join(ROOT, "server", "noShowRoutes.ts"), "utf8");
+    const stateRoute = routes.indexOf('app.get("/api/no-show/state"');
+    const gate = routes.indexOf("if (!noShowBanEnabled()) return;");
+    // The state route is registered before the gate, so it always answers; everything else is after.
+    expect(stateRoute).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(-1);
+    expect(stateRoute).toBeLessThan(gate);
+    expect(routes).toMatch(/res\.json\(\{ enabled: noShowBanEnabled\(\) \}\)/);
+  });
+
+  it("reads the switch in one module, and only that module reads the variable", () => {
+    const gate = readFileSync(join(ROOT, "server", "noShowGate.ts"), "utf8");
+    expect(gate).toMatch(/process\.env\.NO_SHOW_BAN_ENABLED === "true"/);
+    for (const file of ["server/noShowRoutes.ts", "server/noShowLapseJob.ts", "server/_core/index.ts"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      expect(text, file).not.toMatch(/process\.env\.NO_SHOW_BAN_ENABLED/);
+      expect(text, file).toMatch(/noShowBanEnabled/);
     }
   });
 });

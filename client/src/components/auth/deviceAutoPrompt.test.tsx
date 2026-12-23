@@ -10,7 +10,14 @@ import {
 } from "./DeviceAutoPrompt";
 import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
 
+const trackSignupComplete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/journeyEvents", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/lib/journeyEvents")>();
+  return { ...actual, trackSignupComplete };
+});
+
 const NOW = Date.UTC(2026, 11, 15, 10, 0, 0);
+const realLocation = window.location;
 
 function memoryStorage(): DevicePromptStorageLike & { entries: Map<string, string> } {
   const entries = new Map<string, string>();
@@ -39,6 +46,9 @@ afterEach(() => {
   delete document.documentElement.dataset.authIntent;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  Reflect.deleteProperty(navigator, "credentials");
+  trackSignupComplete.mockClear();
   document.body.innerHTML = "";
   localStorage.clear();
   sessionStorage.clear();
@@ -51,6 +61,41 @@ function addEmailField() {
   field.getClientRects = () => ([{}] as unknown as DOMRectList);
   document.body.appendChild(field);
   return field;
+}
+
+function stubAssign() {
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...window.location, assign, origin: "https://skipwait.me", host: "skipwait.me", href: "https://skipwait.me/", pathname: "/", search: "", hash: "" },
+  });
+  return assign;
+}
+
+function stubPasskeyCredential() {
+  const get = vi.fn(async () => ({
+    type: "public-key",
+    id: "credential-A",
+    rawId: new ArrayBuffer(0),
+    response: {
+      authenticatorData: new ArrayBuffer(0),
+      clientDataJSON: new ArrayBuffer(0),
+      signature: new ArrayBuffer(0),
+      userHandle: null,
+    },
+    getClientExtensionResults: () => ({}),
+  }));
+  Object.defineProperty(navigator, "credentials", { configurable: true, value: { get } });
+  return get;
+}
+
+function stubPasskeyFetch() {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/login/options")) return { ok: true, status: 200, json: async () => ({ challenge: "eA", ceremonyId: 101 }) } as Response;
+    if (url.endsWith("/login/verify")) return { ok: true, status: 200, json: async () => ({ signedIn: true }) } as Response;
+    throw new Error(`unexpected fetch ${url}`);
+  }));
 }
 
 describe("D-510 device prompt destination", () => {
@@ -165,6 +210,8 @@ describe("D-510 device prompt orchestration", () => {
     for (const input of [
       { pathname: "/refer", search: "" },
       { pathname: "/referrer-home", search: "" },
+      { pathname: "/drives/new", search: "" },
+      { pathname: "/verified-history", search: "" },
       { pathname: "/sign-in", search: "?intent=referrer" },
       { pathname: "/sign-in", search: "", activeIntent: "referrer" as const },
     ]) {
@@ -251,6 +298,77 @@ describe("D-510 device prompt orchestration", () => {
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
   });
 
+  it("fires signup_complete passkey once when the seeker conditional passkey verifies", async () => {
+    addEmailField();
+    const { storage } = fixture();
+    const assign = stubAssign();
+    stubPasskeyCredential();
+    stubPasskeyFetch();
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", search: "?returnTo=%2Fexplore", storage,
+      enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true, emailFieldWaitMs: 0,
+    });
+    expect(result).toBe("attempted");
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("passkey");
+  });
+
+  it("never fires signup_complete on the referrer conditional passkey surface", async () => {
+    addEmailField();
+    const { storage } = fixture();
+    const assign = stubAssign();
+    stubPasskeyCredential();
+    stubPasskeyFetch();
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/refer", search: "", storage, enabled: async () => true,
+    });
+    expect(result).toBe("attempted");
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(trackSignupComplete).not.toHaveBeenCalled();
+  });
+
+  it("never asks Google for a prompt on a narrow phone, where the prompt would cover the hero input", async () => {
+    // ONE-TAP-narrow-phone (23 Dec 2026): on production 64f62f284 the One Tap iframe covered the hero input and
+    // the create-account link at 320 and 360. A prompt that cannot sit is not requested, and no ceremony is spent.
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async () => { throw new Error("no network call expected on a narrow phone"); });
+    vi.stubGlobal("fetch", fetchMock);
+    for (const width of [320, 360]) {
+      const attempt = fixture();
+      const result = await maybeRunDeviceAutoPrompt({
+        ...base, storage: attempt.storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+        passkeyHint: () => false, passkeySupported: () => false, viewportWidth: width,
+      });
+      expect(result).toBe("attempted");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(initialize).not.toHaveBeenCalled();
+      expect(prompt).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks Google for the prompt at 390 and wider, where it sits clear of the input and the link", async () => {
+    const { storage } = fixture();
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) } as Response;
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390,
+    });
+    expect(result).toBe("attempted");
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
   it("initializes Google One Tap with the nonce, verifies the credential and navigates", async () => {
     const { storage } = fixture();
     const initialize = vi.fn();
@@ -284,6 +402,7 @@ describe("D-510 device prompt orchestration", () => {
     const config = initialize.mock.calls[0]?.[0] as { callback: (response: { credential?: string }) => void };
     config.callback({ credential: "google-jwt" });
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/explore"));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("google");
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/verify", expect.objectContaining({ method: "POST" }));
     expect(GOOGLE_ONE_TAP_SCRIPT_SRC).toBe("https://accounts.google.com/gsi/client");
   });
@@ -314,6 +433,7 @@ describe("D-510 device prompt orchestration", () => {
     const { navigate, notify } = await oneTapVerifyWith(async () => ({ ok: false, status: 409, json: async () => ({ error: "Use Continue with Google or another sign-in method.", code: "use_another_method" }) }) as Response);
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith("Use Continue with Google or another sign-in method."));
     expect(navigate).not.toHaveBeenCalled();
+    expect(trackSignupComplete).not.toHaveBeenCalled();
   });
 
   it("continues to Google sign-in with the existing account's email prefilled", async () => {
@@ -321,6 +441,7 @@ describe("D-510 device prompt orchestration", () => {
     const { navigate, notify } = await oneTapVerifyWith(async () => ({ ok: false, status: 409, json: async () => ({ error: "Continue with Google to sign in to your existing account.", code: "use_another_method", redirectTo: target }) }) as Response);
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(target));
     expect(notify).not.toHaveBeenCalled();
+    expect(trackSignupComplete).not.toHaveBeenCalled();
   });
 
   it("shows the server's reason when the One Tap ceremony cannot start", async () => {
@@ -334,7 +455,7 @@ describe("D-510 device prompt orchestration", () => {
     expect(notify).toHaveBeenCalledWith("Google sign-in is not available right now.");
   });
 
-  it("shows why when the One Tap ceremony request cannot reach SkipWait", async () => {
+  it("fails quietly when the background One Tap ceremony request cannot reach SkipWait before any prompt", async () => {
     const { storage } = fixture();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     const notify = vi.fn();
@@ -342,7 +463,12 @@ describe("D-510 device prompt orchestration", () => {
       ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
       navigate: vi.fn(), notify, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
     });
-    expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("still notifies when a picked account's One Tap verify request cannot reach SkipWait", async () => {
+    const { notify } = await oneTapVerifyWith(async () => { throw new TypeError("Failed to fetch"); });
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED));
   });
 
   it("shows why when the Google One Tap script cannot load", async () => {

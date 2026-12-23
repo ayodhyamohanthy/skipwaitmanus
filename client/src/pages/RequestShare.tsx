@@ -9,7 +9,7 @@ import { RequestShareApiError, fetchRequestShareLanding, resolveRequestShare } f
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { requestShareTokenSchema } from "@shared/requestSharing";
 import { useState } from "react";
 
@@ -149,7 +149,7 @@ export default function RequestShare() {
   }
 
   const { companyName, roleTitle } = landing.data;
-  const signInHref = referrerSignInHref(`/request-share/${token}`);
+  const signInHref = referDoorHref(`/request-share/${token}`);
 
   return (
     <PageFrame>

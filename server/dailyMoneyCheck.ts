@@ -179,20 +179,33 @@ export async function listParkedPayments(limit: number): Promise<ParkedPaymentRo
     .orderBy(asc(paymentFulfillments.id)).limit(limit);
 }
 
-async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
+export async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
   // A refund the webhook could not match to a payment never reaches Admin >
   // Payments requiring review, so it only exists as this log row; metadata
   // paymentId null is the unmatched marker (server/chargebeeRoutes.ts).
-  const rows = await db.select({ id: operationalActivityLogs.id, resourceId: operationalActivityLogs.resourceId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
-    .from(operationalActivityLogs).where(eq(operationalActivityLogs.action, "billing.refund_needs_review"))
-    .orderBy(asc(operationalActivityLogs.id)).limit(500);
+  // Matched refunds parked for review are written as payment_fulfillment rows
+  // (resourceId = payment id, no metadata.paymentId) and already appear as
+  // parked payments, so they are never unmatched refunds (D-803). Page through
+  // every row by id so a new unmatched refund after the first 500 is still seen.
   const unmatched: UnmatchedRefundRow[] = [];
-  for (const row of rows) {
-    let paymentId: unknown;
-    try { paymentId = row.metadata ? (JSON.parse(row.metadata) as { paymentId?: unknown }).paymentId : null; } catch { paymentId = null; }
-    if (paymentId === null || paymentId === undefined) unmatched.push({ logId: row.id, resourceId: row.resourceId ?? null, createdAt: row.createdAt });
-    if (unmatched.length >= limit) break;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: operationalActivityLogs.id, resourceType: operationalActivityLogs.resourceType, resourceId: operationalActivityLogs.resourceId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
+      .from(operationalActivityLogs)
+      .where(and(eq(operationalActivityLogs.action, "billing.refund_needs_review"), gt(operationalActivityLogs.id, afterId)))
+      .orderBy(asc(operationalActivityLogs.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      if (row.resourceType === "payment_fulfillment") continue;
+      let paymentId: unknown;
+      try { paymentId = row.metadata ? (JSON.parse(row.metadata) as { paymentId?: unknown }).paymentId : null; } catch { paymentId = null; }
+      const positivePaymentId = typeof paymentId === "number" && Number.isFinite(paymentId) && paymentId > 0;
+      if (!positivePaymentId) unmatched.push({ logId: row.id, resourceId: row.resourceId ?? null, createdAt: row.createdAt });
+      if (unmatched.length >= limit) return unmatched;
+    }
+    afterId = rows[rows.length - 1]!.id;
+    if (rows.length < MONEY_CHECK_BATCH) break;
   }
   return unmatched;
 }
@@ -890,7 +903,11 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
         findings.push(`group_plan_component_total_mismatch: order ${order.id} total is ${order.total} but its ${components.length} payment component(s) sum to ${componentTotal}`);
       }
     }
-    if (allocations.length !== order.recipientCount) {
+    // A draft has no allocations by construction: insertAllocations only accepts an order in state
+    // "quoted" (server/groupPlanStore.ts). Comparing them flagged every abandoned draft forever - the
+    // 20 Dec money check reported the QA draft order 8ac4c281 this way - so a draft is not compared
+    // here. Everything from "quoted" onward still must have one allocation per recipient.
+    if (order.state !== "draft" && allocations.length !== order.recipientCount) {
       findings.push(`group_plan_seat_count_mismatch: order ${order.id} has recipientCount ${order.recipientCount} but ${allocations.length} allocation row(s)`);
     }
     if (order.normalizedRecipients.length !== order.recipientCount) {

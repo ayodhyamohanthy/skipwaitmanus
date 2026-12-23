@@ -4,6 +4,8 @@ import { useLocation } from "wouter";
 import { z } from "zod";
 import { readCookieConsent } from "@/components/CookieConsent";
 import { readApiJson } from "@/lib/apiResponse";
+import { takePrefetchedCredits } from "@/lib/creditsPrefetch";
+import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { cn } from "@/lib/utils";
 import {
   CLAIM_OFFER_HREF,
@@ -88,9 +90,13 @@ export function useClaimOfferPaidPlanBlocked({
       try {
         const token = getToken ? await getToken() : null;
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        // PERF-phone-budget-2500-next: a cookie-only session may take the early credit summary sw-prefetch.js started.
+        const earlySummary = token ? null : takePrefetchedCredits();
         const [summaryRes, offerRes] = await Promise.all([
-          fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers }),
-          fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers }),
+          earlyOrRequest(earlySummary, () => fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers })),
+          // Both calls go through earlyOrRequest so a synchronous fetch throw rejects inside Promise.all, never
+          // leaving the other promise unhandled.
+          earlyOrRequest(null, () => fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers })),
         ]);
         if (!summaryRes.ok) {
           if (!cancelled) setSignedInBlocked(true);

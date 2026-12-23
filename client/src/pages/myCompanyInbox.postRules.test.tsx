@@ -164,7 +164,11 @@ describe("rules requests in the referral queue (D-517)", () => {
     await openFirstAsk();
     fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Didn't follow: Meet every must-have in the job post" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Pass failed");
+    expect(alert.textContent).not.toContain("Accept failed");
+    expect(alert.textContent).not.toMatch(/charged/i);
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing changed for you.");
     expect(screen.getByRole("button", { name: /Accept & connect/ })).toBeTruthy();
   });
 });

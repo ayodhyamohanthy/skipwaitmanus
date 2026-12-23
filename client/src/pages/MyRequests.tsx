@@ -5,33 +5,35 @@
 // (owner, Nov 24 2026) removed the Oct 21 sample rows, so every seeker with no
 // asks gets the same honest empty state.
 import { LockKeyhole, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { AskInviteSheet } from "@/components/requests/AskInviteSheet";
-import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
-import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
-import { ReconfirmRequest } from "@/components/requests/ReconfirmRequest";
-import {
-  GoalAppShell,
-  GoalButton,
-  GoalEmptyState,
-  GoalErrorState,
-  GoalListSection,
-  GoalNum,
-  GoalSkeletonRows,
-  GoalStatus,
-} from "@/components/goal";
+// PERF-phone-budget-2500-next: the answer-time paragraph (and the copy catalogue it translates with) and the
+// per-row sheets are not needed for the first paint; loading them on demand keeps their chunks out of the
+// /requests preload graph.
+const CompanyResponseTime = lazy(() => import("@/components/requests/CompanyResponseTime").then(module => ({ default: module.CompanyResponseTime })));
+const AskInviteSheet = lazy(() => import("@/components/requests/AskInviteSheet").then(module => ({ default: module.AskInviteSheet })));
+const RequestShareSheet = lazy(() => import("@/components/requests/RequestShareSheet").then(module => ({ default: module.RequestShareSheet })));
+const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInviteSheet").then(module => ({ default: module.CoverageInviteSheet })));
+const ReconfirmRequest = lazy(() => import("@/components/requests/ReconfirmRequest").then(module => ({ default: module.ReconfirmRequest })));
+const InterestedInYou = lazy(() => import("@/components/requests/InterestedInYou").then(module => ({ default: module.InterestedInYou })));
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalListSection } from "@/components/goal/GoalListRow";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { GoalStatus } from "@/components/goal/GoalStatus";
 import { askView } from "@/components/requests/askView";
 import { companyIdentity } from "@/components/inbox/inboxThreads";
 import { canWithdrawRequest, isClosedRequest, requestNote, slotsFullCopy } from "@/components/requests/requestModel";
 import { seekerPassedCopy } from "@/components/thread/threadModel";
 import { fetchMyRequests, type ReferralRequest } from "@/components/requests/requestsApi";
 import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
-import { InterestedInYou } from "@/components/requests/InterestedInYou";
 import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -133,13 +135,15 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
           <span className="col-span-2 mt-1 min-w-0 text-g-meta text-g-ink-3">{askNextLine(request, nowMs, company.name)}</span>
         </Link>
         <StatusHelpDisclosure request={request} />
-        <ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} />
-        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /> : null}
+        <Suspense fallback={null}><ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
+        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <Suspense fallback={null}><RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /></Suspense> : null}
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
-          <AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} />
+          <Suspense fallback={null}><AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
         ) : null}
+        {/* REFER-coverage-invite-sender (D-1004): the company-coverage invitation for a waiting request, separate from the ask link. */}
+        {waitingForInvite && request.coverageInviteCode ? <Suspense fallback={null}><CoverageInviteSheet companyName={company.name} companyDomain={request.companyDomain} coverageInviteCode={request.coverageInviteCode} /></Suspense> : null}
         {/* Last, after the reconfirm and invite instructions: context, never the next step. */}
-        {answerPhase ? <CompanyResponseTime variant="request" requestId={request.id} companyName={company.name} phase={answerPhase} className="px-3 pb-2" /> : null}
+        {answerPhase ? <Suspense fallback={null}><CompanyResponseTime variant="request" requestId={request.id} companyName={company.name} phase={answerPhase} className="px-3 pb-2" /></Suspense> : null}
       </div>
     </li>
   );
@@ -217,6 +221,43 @@ function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { tit
   return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed requests appear here." };
 }
 
+/**
+ * GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's approval entry. It appears only when the
+ * Group Plan is on (VITE_GROUP_PLAN, the same client switch as the /groups pages and the account menu;
+ * the API answers 404 while off, so the request is never sent while the switch is off) and a buyer
+ * proposal is waiting for this candidate's decision; the permissions page owns the exact request,
+ * document and current-cost approval.
+ */
+function GroupProposalEntry() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const groupPlanEnabled = import.meta.env.VITE_GROUP_PLAN === "true";
+  const query = useQuery({
+    queryKey: ["group-candidate-proposals"],
+    enabled: groupPlanEnabled && isLoaded && isSignedIn,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch("/api/group-plans/proposals", { credentials: "include" });
+      if (response.status === 404) return [] as { id: string; state: string; expiresAt: string }[];
+      if (!response.ok) throw new Error("unavailable");
+      const payload = await response.json().catch(() => ({})) as { proposals?: { id: string; state: string; expiresAt: string }[] };
+      return Array.isArray(payload.proposals) ? payload.proposals : [];
+    },
+  });
+  const waiting = (query.data ?? []).filter(proposal => proposal.state === "proposed" && Date.now() < Date.parse(proposal.expiresAt));
+  if (waiting.length === 0) return null;
+  return (
+    <section aria-labelledby="group-proposals-entry" className="mx-4 mt-4 border border-g-hairline p-4 gdesk:mx-5">
+      <h2 id="group-proposals-entry" className="text-g-label text-g-ink">Group Plan proposals waiting for you</h2>
+      <p className="mt-1 text-g-meta text-g-ink-2">
+        {waiting.length === 1 ? "1 buyer proposal needs your decision." : `${waiting.length} buyer proposals need your decision.`} Nothing is sent or charged until you approve.
+      </p>
+      <GoalButton variant="outline" size="sm" className="mt-3" asChild>
+        <Link href="/groups/permissions">Review proposals</Link>
+      </GoalButton>
+    </section>
+  );
+}
+
 export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnabled: boolean }) {
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken, openSignIn } = useAuth();
@@ -269,6 +310,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slots = requestsQuery.data?.slots ?? null;
   const loadError = requestsQuery.isError && !requestsQuery.isFetching ? requestsQuery.error.message : "";
   const ready = !showSkeleton && !loadError && requestsQuery.isSuccess;
+  // BUG-4356: the next-step block and its Skippy paragraph (the page's LCP) need only the requests read;
+  // render them as soon as it resolves instead of waiting for the open-referrals inbox read or the
+  // skeleton hold, which the tabs below still wait for.
+  const nextStepReady = !loadError && requestsQuery.isSuccess;
   const nowMs = Date.now();
   const active = requests.filter(request => !isClosedRequest(request));
   const closed = requests.filter(isClosedRequest);
@@ -315,7 +360,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   } else if (ready) {
     body = openToReferralsEnabled ? (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div role="tablist" aria-label="Your referral requests" className="mx-4 mt-3 flex gap-1 overflow-x-auto border-b border-g-hairline gdesk:mx-5">
           {OPEN_REFERRAL_TABS.map(tab => (
@@ -345,13 +389,13 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
         </div>
         <div role="tabpanel" id={`requests-panel-${tabSlug(openTab)}`} aria-labelledby={`requests-tab-${tabSlug(openTab)}`} className="pt-2">
           {openTab === "Interested in you" ? (
-            <InterestedInYou
+            <Suspense fallback={null}><InterestedInYou
               enabled={openToReferralsEnabled}
               scope={scope}
               getToken={fetchToken}
               onChanged={() => { void inboxQuery.refetch(); void requestsQuery.refetch(); }}
               navigate={path => go(path)}
-            />
+            /></Suspense>
           ) : requestsByTab[openTab].length > 0 ? (
             <div className="px-1 gdesk:px-2">
               <GoalListSection label={openTab} count={requestsByTab[openTab].length}>
@@ -362,13 +406,17 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <section className="px-3 pt-5" aria-labelledby={`requests-empty-${tabSlug(openTab)}`}>
               <h2 id={`requests-empty-${tabSlug(openTab)}`} className="text-g-label text-g-ink">{emptyTabCopy(openTab).title}</h2>
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <p className="mt-2">
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </p>
+              ) : null}
             </section>
           )}
         </div>
       </>
     ) : (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div className="px-1 gdesk:px-2">
           {active.length > 0 ? (
@@ -397,6 +445,12 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <GoalEmptyState className="pb-3" title="No referral requests yet." body="Pick a company, find a verified referrer, and write a referral request." action={{ label: "Explore companies", onClick: () => go("/explore") }} />
             <p className="px-5 pb-6 max-gdesk:px-4">
               <Link href="/onboarding" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Finish setup</Link>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <>
+                  <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </>
+              ) : null}
             </p>
           </>
         ) : null}
@@ -407,6 +461,8 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   return shell(
     <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
+      {ready ? <GroupProposalEntry /> : null}
+      {nextStepReady ? <NextStep requests={requests} /> : null}
       {body}
       <TrustScoreCard role="seeker" />
     </main>,

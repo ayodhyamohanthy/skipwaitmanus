@@ -91,7 +91,7 @@ jobs:
           set +e
           node scripts/release-smoke.mjs --web-sha "$WEB_SHA" --api-sha "$API_SHA" --out smoke.txt
           code=$?
-          if [ "$code" = 0 ]; then echo "verified=true" >> "$GITHUB_OUTPUT"; else echo "verified=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$code" = 0 ]; then echo "verified=true" >> "$GITHUB_OUTPUT"; elif [ "$code" = 3 ]; then echo "inconclusive=true" >> "$GITHUB_OUTPUT"; else echo "verified=false" >> "$GITHUB_OUTPUT"; fi
           exit 0
 
       - name: Release verified
@@ -122,8 +122,19 @@ jobs:
         run: |
           echo "::notice::live release healthy (web ${WEB_SHA:0:8}, API ${API_SHA:0:8}); no status set: $REASON"
 
+      # D-951: a deploy switched the live release during the smoke. The result is
+      # inconclusive: no status, no incident and no incident comment; the next deploy
+      # or CI completion decides again.
+      - name: Release verify superseded
+        if: steps.plan.outputs.action == 'verify' && steps.smoke.outputs.inconclusive == 'true'
+        env:
+          WEB_SHA: ${{ steps.plan.outputs.web_sha }}
+          API_SHA: ${{ steps.plan.outputs.api_sha }}
+        run: |
+          echo "::notice::release-verify superseded: the live release changed during the smoke (expected web ${WEB_SHA:0:8}, API ${API_SHA:0:8}); no status set and no incident opened"
+
       - name: Release not verified
-        if: always() && (steps.plan.outputs.action == 'fail' || (steps.plan.outputs.action == 'verify' && steps.smoke.outputs.verified != 'true'))
+        if: always() && (steps.plan.outputs.action == 'fail' || (steps.plan.outputs.action == 'verify' && steps.smoke.outputs.verified != 'true' && steps.smoke.outputs.inconclusive != 'true'))
         env:
           SHA: ${{ steps.plan.outputs.status_sha }}
           INCIDENT_SHA: ${{ steps.plan.outputs.incident_sha }}

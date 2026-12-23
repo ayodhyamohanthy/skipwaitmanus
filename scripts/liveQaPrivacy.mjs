@@ -34,7 +34,19 @@ export const PHASES = Object.freeze(["export", "deletion", "admin"]);
 
 export const EXPORT_SECTIONS = Object.freeze([
   "account", "profile", "referralRequests", "uploadedDocuments", "acceptedConversations",
-  "publishedOpportunities", "creditWallets", "creditTransactions", "privacyRequests",
+  "publishedOpportunities", "creditWallets", "creditTransactions", "privacyRequests", "pushDevices",
+  "accountPreferences", "notifications", "savedRoles", "jobAlerts", "askDrafts", "verifiedEmployers",
+  "loginAliases", "companySuggestions", "userFeedback", "blocks", "safetyReports", "alertChannels",
+  "consents", "outcomeReports", "circles", "drives", "requestSaves", "requestPasses", "agentGrants",
+  "referrerRequests", "passkeys", "shareCards", "fastTrackLinks", "personalInvites", "requestShareLinks",
+  "wallLink", "verifiedHistoryLinks", "referralProofLinks", "driveCoHosts", "openReferralInterests",
+  "referrerSearchInterests", "preAcceptQuestions", "landedJourney", "userFollows", "exportRequests",
+  "employmentHistory", "moderationAppeals", "subscriptionCancellationFeedback", "seekerLevels",
+  "trustScoreSnapshots", "agentDrafts", "agentEvents", "assistantConnections", "developerApps",
+  "askInviteLinks", "referralReviewDeliveries", "referrerReviewEmailLinks", "companyClaimChallenges",
+  "referralDocumentAccessGrants", "referralAvailabilitySlots", "askWorkItems", "askOrigins", "askCosts",
+  "personalReferralRewards", "companyCoverageRewards", "planCreditGrants", "promoCreditGrants",
+  "bandedReferralBalances", "billingInvoices", "billingCustomers", "companyBonusReports",
 ]);
 export const EXPORT_FILES = Object.freeze([...EXPORT_SECTIONS.map(section => `${section}.json`), "README.txt"]);
 
@@ -148,8 +160,86 @@ const SECTION_FIELDS = Object.freeze({
   creditWallets: Object.freeze(["role", "balance", "monthlyCreditsRemaining", "monthlyAllowance", "monthlyCycleKey", "plan", "subscriptionStatus", "subscriptionCurrency", "subscriptionCurrentTermEnd", "updatedAt"]),
   creditTransactions: Object.freeze(["role", "tokenCount", "kind", "createdAt"]),
   privacyRequests: Object.freeze(["id", "kind", "status", "source", "resolution", "createdAt", "updatedAt"]),
+  pushDevices: Object.freeze(["id", "state", "generation", "consentVersion", "consentedAt", "confirmedAt", "expiresAt", "timeZone", "quietStartMinute", "quietEndMinute", "createdAt", "updatedAt"]),
+  accountPreferences: Object.freeze(["timeZone", "dateFormat", "language", "signupLanguage", "givingCardEnabled", "givingCardShowOnLink", "givingCardShowOnLinkedIn", "givingCardShowBesideName", "updatedAt"]),
+  notifications: Object.freeze(["id", "category", "title", "body", "kind", "refId", "readAt", "createdAt"]),
+  savedRoles: Object.freeze(["id", "jobId", "createdAt"]),
+  askDrafts: Object.freeze(["id", "companySlug", "targetRoleUrl", "note", "createdAt", "updatedAt"]),
+  verifiedEmployers: Object.freeze(["companyName", "emailDomain", "verifiedAt", "createdAt"]),
+  loginAliases: Object.freeze(["provider", "normalizedVerifiedEmail", "verifiedAt", "createdAt", "retiredAt"]),
+  companySuggestions: Object.freeze(["id", "companyName", "website", "jobFunction", "role", "status", "createdAt"]),
+  userFeedback: Object.freeze(["id", "feedbackType", "description", "stepsToReproduce", "status", "createdAt", "updatedAt"]),
+  blocks: Object.freeze(["blockedUserId", "reason", "createdAt"]),
+  safetyReports: Object.freeze(["id", "reason", "details", "status", "createdAt", "updatedAt"]),
+  alertChannels: Object.freeze(["channel", "isActive", "verifiedAt", "destinationHint"]),
+  outcomeReports: Object.freeze(["requestId", "reporterRole", "value", "shareWithPartner", "includeInCompanyCounts", "createdAt"]),
+  circles: Object.freeze(["circleId", "role", "joinedAt", "leftAt"]),
+  drives: Object.freeze(["title", "companyDomain", "state", "createdAt", "roleTitle"]),
+  requestSaves: Object.freeze(["referralRequestId", "createdAt"]),
+  requestPasses: Object.freeze(["referralRequestId", "reason", "createdAt"]),
+  passkeys: Object.freeze(["deviceName", "transports", "createdAt", "lastUsedAt"]),
+  shareCards: Object.freeze(["id", "referralRequestId", "isActive", "createdAt", "revokedAt"]),
+  fastTrackLinks: Object.freeze(["id", "companyDomain", "vanityAlias", "isActive", "createdAt", "updatedAt", "deactivatedAt"]),
+  personalInvites: Object.freeze(["id", "createdAt"]),
+  requestShareLinks: Object.freeze(["id", "requestId", "state", "createdAt", "expiresAt", "revokedAt"]),
+  wallLink: Object.freeze(["id", "isActive", "showFirstName", "shareLine", "createdAt", "updatedAt", "revokedAt"]),
+  verifiedHistoryLinks: Object.freeze(["id", "createdAt", "expiresAt", "revokedAt"]),
+  referralProofLinks: Object.freeze(["id", "requestId", "companyName", "roleTitle", "referralStage", "referralAt", "state", "seekerConsentAt", "referrerConsentAt", "createdAt", "expiresAt", "revokedAt"]),
+  driveCoHosts: Object.freeze(["driveId", "verifiedDomain", "joinedAt"]),
+  openReferralInterests: Object.freeze(["id", "publicRef", "state", "referralRequestId", "closedReason", "createdAt", "expiresAt", "decidedAt"]),
+  referrerSearchInterests: Object.freeze(["interestRef", "role", "note", "state", "createdAt", "expiresAt", "closedAt", "referralRequestId"]),
+  preAcceptQuestions: Object.freeze(["questionId", "referralRequestId", "questionText", "askedAt", "replyDeadlineAt", "replyText", "repliedAt"]),
+  landedJourney: Object.freeze(["id", "referralRequestId", "thankYouMessage", "shareOnWall", "payForwardChoice", "deliveredAt", "createdAt", "updatedAt"]),
+  userFollows: Object.freeze(["followerUserId", "followingUserId", "createdAt"]),
+  exportRequests: Object.freeze(["id", "status", "fileName", "byteSize", "failureNote", "requestedAt", "readyAt", "expiresAt"]),
+  employmentHistory: Object.freeze(["employmentVersion", "kind", "previousCompanyDomain", "nextCompanyDomain", "previousVerifiedAt", "verifiedAt", "endedAt", "createdAt"]),
+  moderationAppeals: Object.freeze(["id", "decisionId", "statement", "submittedAt", "createdAt"]),
+  subscriptionCancellationFeedback: Object.freeze(["id", "role", "reason", "outcome", "createdAt"]),
+  seekerLevels: Object.freeze(["level", "updatedAt"]),
+  trustScoreSnapshots: Object.freeze(["role", "scoringVersion", "revision", "confirmedReferrals", "corroboratedInterviews", "offersOrHires", "acceptedClaims", "completedClaims", "lapsedClaims", "reviewedTotal", "repliedWithin3Days", "decidedRequests", "waitingRequests", "pitchReadinessScore", "interviewYieldPct", "perInterviewRatio", "completionRatePct", "timelyResponsePct", "referralAcceptancePct", "score", "band", "computedAt"]),
+  agentDrafts: Object.freeze(["id", "grantId", "companySlug", "targetRoleUrl", "note", "jobLevel", "creditCost", "status", "createdAt", "updatedAt"]),
+  agentEvents: Object.freeze(["id", "grantId", "agentName", "action", "outcome", "detail", "createdAt"]),
+  assistantConnections: Object.freeze(["id", "provider", "appName", "scopes", "status", "connectedAt", "lastUsedAt", "revokedAt", "createdAt"]),
+  developerApps: Object.freeze(["id", "name", "kind", "description", "website", "redirectUrls", "scopes", "status", "clientId", "createdAt", "updatedAt"]),
+  askInviteLinks: Object.freeze(["id", "referralRequestId", "status", "claimedAt", "expiresAt", "closedAt", "createdAt"]),
+  referralReviewDeliveries: Object.freeze(["id", "referralRequestId", "channel", "grantVersion", "status", "sentAt", "createdAt"]),
+  referrerReviewEmailLinks: Object.freeze(["id", "referralRequestId", "expiresAt", "consumedAt", "grantVersion", "rotatedAt", "createdAt"]),
+  companyClaimChallenges: Object.freeze(["id", "domain", "createdAt", "expiresAt", "consumedAt"]),
+  referralDocumentAccessGrants: Object.freeze(["id", "referralRequestId", "requestRevision", "grantVersion", "grantedAt", "expiresAt", "revokedAt", "revokeReason", "createdAt"]),
+  referralAvailabilitySlots: Object.freeze(["id", "companyDomain", "referralRequestId", "status", "openedAt", "releasedAt"]),
+  askWorkItems: Object.freeze(["referralRequestId", "title", "kind", "source", "url", "position", "createdAt"]),
+  askOrigins: Object.freeze(["referralRequestId", "channel", "createdAt"]),
+  askCosts: Object.freeze(["referralRequestId", "jobLevel", "creditCost", "source", "createdAt"]),
+  personalReferralRewards: Object.freeze(["id", "invitationId", "tokenCount", "createdAt"]),
+  companyCoverageRewards: Object.freeze(["id", "invitationId", "tokenCount", "createdAt"]),
+  planCreditGrants: Object.freeze(["id", "role", "source", "planId", "cycleKey", "tokenCount", "creditsRemaining", "status", "grantedAt", "expiresAt", "closedAt", "createdAt"]),
+  promoCreditGrants: Object.freeze(["id", "role", "tokenCount", "creditsRemaining", "status", "source", "grantedAt", "expiresAt", "consumedAt", "revokedAt", "revokedReason", "createdAt"]),
+  bandedReferralBalances: Object.freeze(["level", "includedRemaining", "includedCycleKey", "includedExpiresAt", "purchasedRemaining", "updatedAt"]),
+  billingInvoices: Object.freeze(["id", "provider", "role", "kind", "planId", "billingPeriod", "tokenCount", "amount", "amountRefunded", "currency", "status", "paidAt", "createdAt", "updatedAt"]),
+  billingCustomers: Object.freeze(["id", "role", "provider", "createdAt", "updatedAt"]),
+  companyBonusReports: Object.freeze(["id", "companyId", "reason", "note", "suggestedSourceUrl", "status", "createdAt", "reviewedAt"]),
 });
-const SENSITIVE_KEY = /^(?:password|passwordHash|password_hash|openId|open_id|sessionToken|accessToken|refreshToken|secret|apiKey|otp|otpCode|codeHash|tokenHash|emailCode)$/i;
+const OBJECT_SECTIONS = Object.freeze({
+  jobAlerts: Object.freeze({
+    savedSearches: Object.freeze(["id", "query", "location", "workMode", "companySlug", "paused", "lastMatchedJobId", "lastDigestAt", "createdAt", "updatedAt"]),
+    watchedCompanies: Object.freeze(["id", "companyDomain", "paused", "notifiedAt", "createdAt"]),
+  }),
+  consents: Object.freeze({
+    openReferrals: Object.freeze(["consent", "source", "policyVersion", "createdAt"]),
+    referrerSearch: Object.freeze(["consent", "policyVersion", "createdAt"]),
+    referrerSearchExclusions: Object.freeze(["companyName", "companyDomain"]),
+    talentDiscovery: Object.freeze(["policyVersion", "grantedAt", "revokedAt"]),
+    hiddenCompanies: Object.freeze(["companyName", "companyDomain", "createdAt"]),
+  }),
+  agentGrants: Object.freeze({
+    grants: Object.freeze(["id", "name", "keyPrefix", "canLookup", "canDraft", "canSend", "autoSend", "maxCreditsPerAsk", "maxCreditsPerDay", "maxCreditsPerWeek", "maxAsksPerDay", "expiresAt", "revokedAt", "lastUsedAt", "createdAt", "updatedAt", "paymentScopes", "allowPaidBalanceSpend", "maxReferralsPerGrant", "paidReferralsSpent", "allowedBands", "allowedPlanIds"]),
+  }),
+  referrerRequests: Object.freeze({
+    requests: Object.freeze(["id", "status", "companyDomain", "targetRoleUrl", "createdAt", "updatedAt"]),
+    transitions: Object.freeze(["referralRequestId", "action", "resultingStatus", "createdAt"]),
+  }),
+});
+const SENSITIVE_KEY = /^(?:password|passwordHash|password_hash|openId|open_id|sessionToken|accessToken|refreshToken|secret|apiKey|otp|otpCode|codeHash|tokenHash|emailCode|keyHash|shareToken|linkCode|inviteCode|webhookUrl|destinationCiphertext|destinationLookup|verificationCodeHash|screenshotKey|screenshotBytes|zipData|linkToken|token|cardTokenHash|linkTokenHash|activeRequestKey|liveRequestKey|operationId|payloadDigest|bodyHash|fingerprint|providerMessageId|providerCustomerId|providerInvoiceId|subscriptionId|site|resourceVersion|grantKey|providerRef|joinerEmailHash|leaseOwner|lastError|rejectReasons|diagnosticsJson|adminNote|contactEmail|actorDigest|payloadHash|clientRequestId)$/i;
 const EMAIL_KEY = /^(?:email|emailAddress|requesterEmail|userEmail|workEmail)$/i;
 const OWNER_KEY = /^(?:userId|ownerId|jobSeekerId|seekerId)$/;
 
@@ -181,7 +271,16 @@ export function readExportArchive(bytes) {
 
 /** Allowlisted row counts for evidence; never content. */
 export function exportCounts(sections) {
-  return Object.fromEntries(EXPORT_SECTIONS.map(section => [section, Array.isArray(sections[section]) ? sections[section].length : sections[section] ? 1 : 0]));
+  return Object.fromEntries(EXPORT_SECTIONS.map(section => {
+    const value = sections[section];
+    if (Array.isArray(value)) return [section, value.length];
+    if (plain(value)) {
+      if (section === "agentGrants") return [section, Array.isArray(value.grants) ? value.grants.length : 0];
+      if (Object.prototype.hasOwnProperty.call(OBJECT_SECTIONS, section)) return [section, Object.values(value).reduce((sum, item) => sum + (Array.isArray(item) ? item.length : 0), 0)];
+      return [section, 1];
+    }
+    return [section, value ? 1 : 0];
+  }));
 }
 
 /**
@@ -213,6 +312,30 @@ export function exportOwnershipProblems(archive, identity) {
       if (Object.keys(row).some(key => !fields.includes(key))) problems.add("section_unexpected_field");
     }
   }
+  for (const [section, shape] of Object.entries(OBJECT_SECTIONS)) {
+    const value = sections?.[section];
+    if (!plain(value)) { problems.add("section_shape_invalid"); continue; }
+    if (section === "agentGrants") {
+      if (Object.keys(value).some(key => !["grants", "pausedAt", "updatedAt"].includes(key))) problems.add("section_unexpected_field");
+      if (value.pausedAt !== null && typeof value.pausedAt !== "string") problems.add("section_shape_invalid");
+      if (value.updatedAt !== null && typeof value.updatedAt !== "string") problems.add("section_shape_invalid");
+      if (!Array.isArray(value.grants)) { problems.add("section_shape_invalid"); continue; }
+      for (const row of value.grants) {
+        if (!plain(row)) { problems.add("section_shape_invalid"); continue; }
+        if (Object.keys(row).some(key => !shape.grants.includes(key))) problems.add("section_unexpected_field");
+      }
+      continue;
+    }
+    if (Object.keys(value).some(key => !Object.prototype.hasOwnProperty.call(shape, key))) problems.add("section_unexpected_field");
+    for (const [key, fields] of Object.entries(shape)) {
+      const rows = value[key];
+      if (!Array.isArray(rows)) { problems.add("section_shape_invalid"); continue; }
+      for (const row of rows) {
+        if (!plain(row)) { problems.add("section_shape_invalid"); continue; }
+        if (Object.keys(row).some(field => !fields.includes(field))) problems.add("section_unexpected_field");
+      }
+    }
+  }
 
   const visit = value => {
     if (Array.isArray(value)) { for (const item of value) visit(item); return; }
@@ -237,6 +360,10 @@ export function exportOwnershipProblems(archive, identity) {
   const requests = Array.isArray(sections?.privacyRequests) ? sections.privacyRequests : [];
   for (const row of requests) {
     if (!plain(row) || row.kind !== "erasure" || !["requested", "in_review", "completed", "declined"].includes(row.status)) problems.add("privacy_request_invalid");
+  }
+  const blocks = Array.isArray(sections?.blocks) ? sections.blocks : [];
+  for (const row of blocks) {
+    if (!plain(row) || row.blockedUserId === accountId) problems.add("block_invalid");
   }
   return [...problems].sort();
 }

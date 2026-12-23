@@ -1,96 +1,85 @@
 {
   "origin": "http://127.0.0.1:4179",
   "api": "https://skipwait.me",
+  "apiDelayMs": 0,
   "results": [
     {
       "width": 390,
       "sample": 1,
       "status": 200,
-      "ttfbMs": 168,
+      "ttfbMs": 160,
       "responseEndMs": -1,
-      "lcpMs": 2188,
-      "lcpElement": "LI:Marketing Manager - Paid Creative Strategy — HelloFresh · Sy",
-      "commitMs": 3475,
-      "failed": [
-        "405 /api/auth/one-tap/ceremony"
-      ],
-      "elapsedMs": 7509,
-      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,929 jobs match this search. | Sr. Backend Engineer | Zapier · India · On-site · Full-time | Posted today | Request now · goes to Zapier employees as they join | Details | Forward Deployed Engineer | Turing · Mumbai · Maharashtra, India ·"
+      "lcpMs": 1960,
+      "lcpElement": "LI:District Manager, State Government — Snowflake · Sydney · Me",
+      "commitMs": 3392,
+      "failed": [],
+      "elapsedMs": 7429,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,985 jobs match this search. Updated 37 min ago | Hardware Deployment Engineer - India | Sieve · India · On-site · Full-time | Posted today | Request now · goes to Sieve employees as they join | Details | General Manager, India | Roblox ·"
     },
     {
       "width": 390,
       "sample": 2,
       "status": 200,
-      "ttfbMs": 160,
+      "ttfbMs": 153,
       "responseEndMs": -1,
-      "lcpMs": 1780,
-      "lcpElement": "LI:Marketing Manager - Paid Creative Strategy — HelloFresh · Sy",
-      "commitMs": 3477,
-      "failed": [
-        "405 /api/auth/one-tap/ceremony"
-      ],
-      "elapsedMs": 7519,
-      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,929 jobs match this search. | Sr. Backend Engineer | Zapier · India · On-site · Full-time | Posted today | Request now · goes to Zapier employees as they join | Details | Forward Deployed Engineer | Turing · Mumbai · Maharashtra, India ·"
+      "lcpMs": 1908,
+      "lcpElement": "LI:District Manager, State Government — Snowflake · Sydney · Me",
+      "commitMs": 3278,
+      "failed": [],
+      "elapsedMs": 7307,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,985 jobs match this search. Updated 37 min ago | Hardware Deployment Engineer - India | Sieve · India · On-site · Full-time | Posted today | Request now · goes to Sieve employees as they join | Details | General Manager, India | Roblox ·"
     },
     {
       "width": 390,
       "sample": 3,
       "status": 200,
-      "ttfbMs": 161,
+      "ttfbMs": 162,
       "responseEndMs": -1,
-      "lcpMs": 1772,
-      "lcpElement": "LI:Marketing Manager - Paid Creative Strategy — HelloFresh · Sy",
-      "commitMs": 3478,
-      "failed": [
-        "405 /api/auth/one-tap/ceremony"
-      ],
-      "elapsedMs": 7506,
-      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,929 jobs match this search. | Sr. Backend Engineer | Zapier · India · On-site · Full-time | Posted today | Request now · goes to Zapier employees as they join | Details | Forward Deployed Engineer | Turing · Mumbai · Maharashtra, India ·"
+      "lcpMs": 1920,
+      "lcpElement": "LI:District Manager, State Government — Snowflake · Sydney · Me",
+      "commitMs": 3297,
+      "failed": [],
+      "elapsedMs": 7321,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,985 jobs match this search. Updated 37 min ago | Hardware Deployment Engineer - India | Sieve · India · On-site · Full-time | Posted today | Request now · goes to Sieve employees as they join | Details | General Manager, India | Roblox ·"
     },
     {
       "width": 1280,
       "sample": 1,
       "status": 200,
-      "ttfbMs": 163,
+      "ttfbMs": 161,
       "responseEndMs": -1,
-      "lcpMs": 1784,
-      "lcpElement": "P:Search published roles, save the ones you like, and request ",
-      "commitMs": 3480,
-      "failed": [
-        "405 /api/auth/one-tap/ceremony"
-      ],
-      "elapsedMs": 7527,
-      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (8) | Past 7 days (284) | Past 30 days (732) | Location | Clear | 2929 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2521) | Hybrid (203) | Remote (204) | Work mode not specified (1) | Employment type | Any employment type | Full-time (475) | Part-ti"
+      "lcpMs": 3300,
+      "lcpElement": "P:Counts show matches with the other filters applied. Date win",
+      "commitMs": 3308,
+      "failed": [],
+      "elapsedMs": 7353,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day | Past 7 days | Past 30 days | Location | Clear | Company | Any company | ▾ | Work mode | Any work mode | On-site | Hybrid | Remote | Work mode not specified | Employment type | Any employment type | Full-time | Part-time | Contract | Temporary | Internship | Level | Any level | Intern / trainee | Entry /"
     },
     {
       "width": 1280,
       "sample": 2,
       "status": 200,
-      "ttfbMs": 160,
+      "ttfbMs": 159,
       "responseEndMs": -1,
-      "lcpMs": 3784,
+      "lcpMs": 2220,
       "lcpElement": "P:Search published roles, save the ones you like, and request ",
-      "commitMs": 4420,
-      "failed": [
-        "405 /api/auth/one-tap/ceremony"
-      ],
-      "elapsedMs": 8461,
-      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (8) | Past 7 days (284) | Past 30 days (732) | Location | Clear | 2929 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2521) | Hybrid (203) | Remote (204) | Work mode not specified (1) | Employment type | Any employment type | Full-time (475) | Part-ti"
+      "commitMs": 3459,
+      "failed": [],
+      "elapsedMs": 7508,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (2) | Past 7 days (289) | Past 30 days (721) | Location | Clear | 2985 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2570) | Hybrid (211) | Remote (204) | Work mode not specified (0) | Employment type | Any employment type | Full-time (487) | Part-ti"
     },
     {
       "width": 1280,
       "sample": 3,
       "status": 200,
-      "ttfbMs": 162,
+      "ttfbMs": 161,
       "responseEndMs": -1,
-      "lcpMs": 1740,
+      "lcpMs": 1912,
       "lcpElement": "P:Search published roles, save the ones you like, and request ",
-      "commitMs": 3493,
-      "failed": [
-        "405 /api/auth/one-tap/ceremony"
-      ],
-      "elapsedMs": 7538,
-      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (8) | Past 7 days (284) | Past 30 days (732) | Location | Clear | 2929 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2521) | Hybrid (203) | Remote (204) | Work mode not specified (1) | Employment type | Any employment type | Full-time (475) | Part-ti"
+      "commitMs": 3303,
+      "failed": [],
+      "elapsedMs": 7350,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (2) | Past 7 days (289) | Past 30 days (721) | Location | Clear | 2985 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2570) | Hybrid (211) | Remote (204) | Work mode not specified (0) | Employment type | Any employment type | Full-time (487) | Part-ti"
     }
   ]
 }

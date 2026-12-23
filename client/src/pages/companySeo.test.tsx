@@ -21,7 +21,10 @@ vi.mock("@/components/goal", async importOriginal => ({
   ...await importOriginal<typeof Goal>(),
   GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main>,
 }));
+// PERF-phone-budget-2500-next: CompanySeoDirectory imports GoalAppShell directly, so the stub is registered on its module too.
+vi.mock("@/components/goal/GoalAppShell", () => ({ GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main> }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
 vi.mock("@/lib/companyOpportunities", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/companyOpportunities")>(),
@@ -86,7 +89,7 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
     const jobs = screen.getByRole("region", { name: "Jobs from the company careers site" });
-    fireEvent.click(within(jobs).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(jobs).getByRole("button", { name: /Ask for a referral/ }));
     expect((await screen.findByRole("textbox", { name: "Selected job link" })).getAttribute("value")).toBe(job.applyUrl);
   });
 
@@ -101,7 +104,59 @@ describe("directory company SEO navigation", () => {
     await screen.findByText("No listed jobs were found in the latest careers-source check.");
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
-    expect(screen.getByRole("button", { name: "Ask for a referral" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ask for a referral/ })).toBeTruthy();
+  });
+
+  it("keeps the presence line, explainer and share prompt on an empty-state company page", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Example Works employees as they join SkipWait, and nothing is spent until one can see it.");
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy company link" })).toBeTruthy();
+  });
+
+  it("shows the present presence line and no explainer on an empty-state company page", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false, presence: "present" as const };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByText("Verified referrers have joined")).toBeTruthy();
+    expect(screen.queryByTestId("company-jobs-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the presence line and share prompt on an unavailable careers-source check", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("keeps today's presence line, explainer and share prompt on a ready company page", async () => {
+    const ready = documentFor();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? ready : { company })));
+    mount();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("keeps the no-referrer waiting request door for a JobTech employer source (D-439, D-501)", async () => {
+    const ready = {
+      ...documentFor(),
+      sources: [{ key: "board-1", provider: "jobtech", boardUrl: "https://arbetsformedlingen.se/platsbanken/annonser", checkedAt: checked }],
+    };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? ready : { company })));
+    mount();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Ask for a referral/ }).length).toBeGreaterThan(0);
   });
 
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
@@ -118,7 +173,7 @@ describe("directory company SEO navigation", () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).includes("another-works") ? new Promise<Response>(() => {}) : response(String(input).startsWith("/api/company-seo/") ? documentFor() : { company })));
     const location = mount();
-    fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Ask for a referral/ })[0]);
     await screen.findByRole("region", { name: "Existing request drawer" });
     await act(async () => { location.navigate("/explore/another-works"); });
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
@@ -132,7 +187,7 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? missing : { company }, String(input).startsWith("/api/company-seo/") ? 404 : 200)));
     mount();
     await screen.findByText("This door doesn’t lead anywhere.");
-    expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ask for a referral/ })).toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
   });
 
@@ -159,7 +214,7 @@ describe("directory company SEO navigation", () => {
     expect(await screen.findByText(post.roleTitle)).toBeTruthy();
     expect(screen.queryByText("This door doesn’t lead anywhere.")).toBeNull();
     expect(screen.getByRole("heading", { name: "Get referred at reviewer.skipwait.me." })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Ask for a referral/ }).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Open roles from verified employees" })).toBeTruthy();
   });
 

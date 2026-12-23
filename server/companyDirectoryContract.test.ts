@@ -17,6 +17,7 @@ import {
   type PublicCompany,
 } from "../shared/companies";
 import { LAUNCH_COMPANY_SEED, type CompanySeed } from "../shared/companyDirectorySeed";
+import { isCorporateEmailDomain } from "../shared/const";
 
 const migration = readFileSync(join(__dirname, "..", "drizzle", "deploy", "0076_company_directory.sql"), "utf8");
 const renameMigration = readFileSync(join(__dirname, "..", "drizzle", "deploy", "0097_brand_rename_skipwait_me.sql"), "utf8");
@@ -129,9 +130,14 @@ describe("company directory contract", () => {
   });
 
   it("reads an official dual-use company domain without authorizing that host for work-email verification", () => {
+    // Owner, 21 Dec 2026: the company question and the work-email question are separate lists. zoho.com is a
+    // company's own site and a mailbox provider at the same time, so the company schemas accept it while the
+    // work-email rule still refuses it. The old assertions here pinned zoho.com as unusable for a company, which
+    // was the per-company exception the owner removed.
     expect(publicCompanySchema.parse({ ...entry, domains: ["zoho.com"] }).domains).toEqual(["zoho.com"]);
-    expect(companyDomainSchema.safeParse("zoho.com").success).toBe(false);
-    expect(adminCompanyCreateSchema.safeParse({ name: "Zoho", industry: "Software", location: "Global", functions: ["Engineering"], blurb: "Software company", primaryDomain: "zoho.com" }).success).toBe(false);
+    expect(companyDomainSchema.safeParse("zoho.com").success).toBe(true);
+    expect(adminCompanyCreateSchema.safeParse({ name: "Zoho", industry: "Software", location: "Global", functions: ["Engineering"], blurb: "Software company", primaryDomain: "zoho.com" }).success).toBe(true);
+    expect(isCorporateEmailDomain("zoho.com")).toBe(false);
   });
 
   it("normalizes domains to lowercase and validates slugs", () => {
@@ -156,6 +162,19 @@ describe("company directory contract", () => {
     expect(adminCompanyUpdateSchema.safeParse({ status: "hidden" }).success).toBe(true);
     expect(adminCompanyUpdateSchema.safeParse({ slug: "renamed" }).success).toBe(false);
     expect(adminCompanyUpdateSchema.safeParse({ addDomains: ["wipro.co.in"], removeDomains: ["wipro.in"] }).success).toBe(true);
+  });
+
+  it("a pathological name cannot make the slug regexes do polynomial work (CodeQL js/polynomial-redos)", () => {
+    // The real failure mode, not a theoretical one: a name that is a long run of separators. Before the input was
+    // bounded this took long enough to pin a request thread; now the worst case is a 256-character scan.
+    const startedAt = Date.now();
+    expect(deriveCompanySlug("-".repeat(5_000))).toBe("");
+    expect(deriveCompanySlug("_".repeat(5_000))).toBe("");
+    expect(deriveCompanySlug(" -".repeat(4_000))).toBe("");
+    expect(deriveCompanySlug(`${"-".repeat(3_000)}Acme Corp`)).toBe("acme-corp");
+    expect(deriveCompanySlug(`Acme Corp${"-".repeat(3_000)}`)).toBe("acme-corp");
+    expect(deriveCompanySlug("a".repeat(5_000))).toBe("a".repeat(48));
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
   });
 
   it("derives slugs and initials for admin-created companies", () => {

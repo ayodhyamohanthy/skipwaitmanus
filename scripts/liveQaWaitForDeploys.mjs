@@ -8,6 +8,7 @@
 // settled=false so the workflow skips capture cleanly instead of racing the rollout.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 
 export const DEPLOY_WORKFLOWS = ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"];
 export const DEPLOY_WORKFLOW_FILES = ["deploy-api.yml", "deploy-pages.yml"];
@@ -117,8 +118,41 @@ export async function pendingLiveAsset(origin = LIVE_ORIGIN, fetchImpl = fetch, 
   });
 }
 
-async function fetchDeployRuns(env, fetchImpl) {
-  const root = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}`;
+/**
+ * D-848 (QA-scheduled-capture-starvation): the ready live release, read from its own identity and assets, so a
+ * scheduled run can capture while main keeps deploying. "ready" needs /api/health/ready answering ok + state ready
+ * with a commit SHA, the web page carrying a git-commit meta, and every referenced asset answering 200. "waiting"
+ * means a rollout is mid-flip; "unreadable" means the live origin could not be read.
+ */
+export async function liveReleaseReady(origin = LIVE_ORIGIN, fetchImpl = fetch, options = {}) {
+  const timeout = () => AbortSignal.timeout(options.timeoutMs ?? ASSET_TIMEOUT_MS);
+  let health;
+  try {
+    const response = await fetchImpl(`${origin}/api/health/ready`, { signal: timeout() });
+    if (!response.ok) return { state: "waiting", why: `live readiness answered ${response.status}` };
+    health = await response.json();
+  } catch {
+    return { state: "unreadable", why: "live readiness unreadable" };
+  }
+  if (!(health?.ok === true && health?.state === "ready" && isSha(health?.commitSha))) {
+    return { state: "waiting", why: `live API is ${String(health?.state ?? "not ready")}` };
+  }
+  let html;
+  try {
+    const response = await fetchImpl(`${origin}/`, { signal: timeout() });
+    if (!response.ok) return { state: "waiting", why: `live web answered ${response.status}` };
+    html = await response.text();
+  } catch {
+    return { state: "unreadable", why: "live web unreadable" };
+  }
+  const web = readGitCommitMeta(html);
+  if (!isSha(web)) return { state: "waiting", why: "live web release identity missing" };
+  const pending = await pendingLiveAsset(origin, fetchImpl, options);
+  if (pending) return { state: "waiting", why: `live ${pending}` };
+  return { state: "ready", api: health.commitSha, web };
+}
+
+async function fetchDeployRuns(env, fetchImpl) {  const root = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}`;
   const token = env.GH_TOKEN || env.GITHUB_TOKEN;
   const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" };
   const runs = [];
@@ -156,12 +190,23 @@ export async function waitForDeploys(env = process.env, options = {}) {
       return { waited: now() > started, reason: "unreadable" };
     }
     const decision = settleDecision(runs, now());
-    const pending = decision.wait ? null : await pendingLiveAsset(origin, fetchImpl, { timeoutMs: options.assetTimeoutMs });
-    if (!decision.wait && !pending) {
-      log(`live-qa deploy settle: ${decision.reason}`);
-      return { waited: now() > started, reason: decision.reason };
+    let proceed = null;
+    let why = null;
+    if (decision.wait) {
+      // D-848: main deploys continuously, so an active run is normal. A ready live release whose assets answer 200
+      // is safe to capture; keep waiting when the live release is not ready or an asset still answers 404.
+      const live = await liveReleaseReady(origin, fetchImpl, { timeoutMs: options.assetTimeoutMs });
+      if (live.state === "ready") proceed = `live release ready (API ${live.api.slice(0, 8)}, web ${live.web.slice(0, 8)}) while main deploys; assets answer 200`;
+      else why = `${decision.reason}; ${live.why}`;
+    } else {
+      const pending = await pendingLiveAsset(origin, fetchImpl, { timeoutMs: options.assetTimeoutMs });
+      if (!pending) proceed = decision.reason;
+      else why = `live ${pending}`;
     }
-    const why = decision.wait ? decision.reason : `live ${pending}`;
+    if (proceed) {
+      log(`live-qa deploy settle: ${proceed}`);
+      return { waited: now() > started, reason: proceed };
+    }
     if (now() - started >= maxMs) {
       log(`live-qa deploy settle: still settling after ${Math.round(maxMs / 60_000)} min (${why}); skipping capture`);
       return { waited: true, reason: "timeout" };

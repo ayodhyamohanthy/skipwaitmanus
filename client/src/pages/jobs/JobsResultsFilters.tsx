@@ -150,7 +150,14 @@ function CompanyMultiSelect({ selected, companies, onChange }: {
                 const checked = selected.includes(option.slug);
                 return (
                   <li key={option.slug}>
-                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-g-control px-2 py-1.5 hover:bg-g-surface-hover">
+                    <label
+                      className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-g-control px-2 py-1.5 hover:bg-g-surface-hover"
+                      // JOBS-company-filter-row-click (D-914): pressing the row text would blur the
+                      // focused control to the body and close the panel before the label click toggles
+                      // the checkbox; keep focus where it is so the click selects the company. The
+                      // checkbox itself keeps its native focus and keyboard behavior.
+                      onMouseDown={event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); }}
+                    >
                       <span className="flex min-w-0 items-center gap-2">
                         <input
                           type="checkbox"
@@ -170,7 +177,14 @@ function CompanyMultiSelect({ selected, companies, onChange }: {
           )}
           {selected.length > 0 ? (
             <div className="mt-2 border-t border-g-hairline pt-2">
-              <GoalButton type="button" size="sm" variant="ghost" onClick={() => onChange([])}>
+              <GoalButton
+                type="button"
+                size="sm"
+                variant="ghost"
+                // Clear removes the only selected companies, so the button itself unmounts; keep
+                // focus on the Company button so Escape and keyboard navigation still work.
+                onClick={() => { onChange([]); document.getElementById(buttonId)?.focus(); }}
+              >
                 Clear companies
               </GoalButton>
             </div>
@@ -190,7 +204,11 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
   const update = (key: "location" | "workMode" | "level" | "function" | "posted" | "employmentType" | "industry" | "sort", value: string) => {
     // Native selects carry strings; the shared URL boundary validates/narrows every value.
     const nextValue = key === "sort" && value === "newest" ? undefined : value || undefined;
-    const parsed = jobsResultsQuerySchema.safeParse({ ...filters, [key]: nextValue });
+    // D-1029: choosing or clearing the Location filter drops a ranked loc — one place meaning at a time.
+    const base = key === "location" && filters.loc !== undefined
+      ? (() => { const { loc: _loc, ...rest } = filters; return rest; })()
+      : filters;
+    const parsed = jobsResultsQuerySchema.safeParse({ ...base, [key]: nextValue });
     if (parsed.success) {
       const { offset: _offset, ...next } = parsed.data;
       onChange(next);

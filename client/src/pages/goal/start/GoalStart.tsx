@@ -14,8 +14,10 @@ import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
-import { jobLinkPreviewSchema, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
+import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, normalizeCoverageDomain, type CompanyCoverageResponse } from "@shared/companyCoverage";
+import { trackClarityEvent } from "@/lib/clarity";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
 function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React.ReactNode }) {
@@ -52,6 +54,7 @@ export default function GoalStart() {
   const [previewing, setPreviewing] = useState(false);
   const [confirmedDomain, setConfirmedDomain] = useState("");
   const [previewError, setPreviewError] = useState("");
+  const [coverage, setCoverage] = useState<CompanyCoverageResponse>();
   const [retryNonce, setRetryNonce] = useState(0);
   const [targetUrl, setTargetUrl] = useState(() => initialDraft?.targetUrl || extensionUrl || "");
   const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || 0);
@@ -62,7 +65,6 @@ export default function GoalStart() {
   useEffect(() => { if (targetUrl) saveReferralDraft({ name, targetUrl }); }, [name, targetUrl]);
   const clearAndStartNew = async () => { if (isSignedIn) { const token = await getToken(); const response = await fetch("/api/documents/draft", { method: "DELETE", credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) { setPreviewError("We could not clear the saved resume. Try again."); return; } } await clearPendingResumeFiles().catch(() => undefined); clearReferralDraft(); localStorage.removeItem("bridge-target-url"); localStorage.removeItem("bridge-target-compensation"); localStorage.removeItem("bridge-seeker-attachments"); localStorage.removeItem("skipwait-job-source"); setTargetUrl(""); setDraftSavedAt(0); setPreview(undefined); setPreviewError(""); };
   const draftAge = draftSavedAt ? (() => { const minutes = Math.max(0, Math.floor((Date.now() - draftSavedAt) / 60000)); return minutes < 1 ? "just now" : minutes < 60 ? `${minutes}m ago` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`; })() : "";
-  const fromSampleRole = typeof window !== "undefined" && window.localStorage.getItem("skipwait-job-source") === "sample";
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     const controller = new AbortController();
@@ -75,7 +77,7 @@ export default function GoalStart() {
     const timer = setTimeout(async () => {
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl }), signal: controller.signal });
+        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl, source: previewSourceLabel(), step: "landing_link_valid" }), signal: controller.signal });
         const payload = response.ok ? jobLinkPreviewSchema.safeParse(await response.json()) : null;
         if (requestId !== requestIdRef.current) return;
         if (payload?.success && payload.data.canonicalUrl === expectedCanonical) {
@@ -103,6 +105,11 @@ export default function GoalStart() {
   // wrong employer.
   const domainLooksValid = COMPANY_DOMAIN_SHAPE.test(confirmedDomain.trim());
   const previewIsCurrent = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl));
+  // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer for the company the link
+  // names, read before the resume step so nobody spends a resume and a sign-in on a company where
+  // no verified employee can review the request yet. One public read; a failure leaves the page
+  // exactly as it is today (the preview has already named the employer).
+  const coverageDomain = previewIsCurrent && previewHasSafeEmployer ? normalizeCoverageDomain(preview?.companyDomain ?? "") : "";
   const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
   const previewReason = preview ? sentence(preview.reason) : "";
   const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
@@ -111,6 +118,21 @@ export default function GoalStart() {
   // the link itself is fine. Fall back to the reviewed static employer match
   // instead of stranding the seeker on a disabled Continue.
   const canBegin = previewOk;
+  useEffect(() => {
+    if (!coverageDomain) { setCoverage(undefined); return; }
+    const controller = new AbortController();
+    setCoverage(undefined);
+    void (async () => {
+      try {
+        const response = await fetch(`${COMPANY_COVERAGE_PATH}/${encodeURIComponent(coverageDomain)}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const parsed = companyCoverageResponseSchema.safeParse(await response.json());
+        if (parsed.success && !controller.signal.aborted && parsed.data.domain === coverageDomain) setCoverage(parsed.data);
+      } catch { /* the coverage line is an addition to a preview that already named the company */ }
+    })();
+    return () => controller.abort();
+  }, [coverageDomain]);
+  useEffect(() => { if (coverage) trackClarityEvent(`step1_coverage_shown.${coverage.state}`); }, [coverage]);
   const begin = () => { if (!canBegin) return; const normalizedTargetUrl = normalizeTargetRoleUrl(targetUrl); if (normalizedTargetUrl !== normalizeTargetRoleUrl(readReferralDraft()?.targetUrl || "")) localStorage.removeItem("bridge-target-compensation"); localStorage.setItem("bridge-name", name || localStorage.getItem("bridge-name") || "Candidate"); localStorage.setItem("bridge-target-url", normalizedTargetUrl); localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: normalizedTargetUrl, confirmedDomain: confirmedDomain.trim().toLowerCase() })); saveReferralDraft({ name, targetUrl: normalizedTargetUrl }); const next = fastTrackCode ? `/request?fast=${encodeURIComponent(fastTrackCode)}` : fastTrackCompanySlug && fastTrackAlias ? `/request?referCompany=${encodeURIComponent(fastTrackCompanySlug)}&referAlias=${encodeURIComponent(fastTrackAlias)}` : "/request"; go(next); };
 
   return (
@@ -127,7 +149,7 @@ export default function GoalStart() {
 
           {draftSavedAt && targetUrl ? (
             <p className="mt-6 flex flex-wrap items-center justify-between gap-3 text-g-meta text-g-ink-2">
-              <span>Draft saved on this device · {draftAge}{fromSampleRole ? " · From Sample role" : ""}</span>
+              <span>Draft saved on this device · {draftAge}</span>
               <GoalButton variant="ghost" size="sm" flush onClick={() => { void clearAndStartNew(); }}>Clear and start new</GoalButton>
             </p>
           ) : null}
@@ -172,11 +194,13 @@ export default function GoalStart() {
           {previewing ? <p className="mt-3 text-g-meta text-g-ink-3">Checking the link…</p> : null}
 
           {preview ? (
-            <StatusLine tone={preview.companyDomain ? "pass" : "warn"}>
+            <StatusLine tone={preview.companyDomain && !(preview.catalogListed === true && preview.status === "unreachable") ? "pass" : "warn"}>
               {preview.status === "unreachable" && previewHasSafeEmployer
-                ? <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
+                ? preview.catalogListed === true
+                  ? <>Company identified as {preview.companyName || preview.companyDomain}; this role is no longer listed.</>
+                  : <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
                 : preview.companyDomain
-                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && preview.fetched !== false ? <> · {preview.roleTitle}</> : null}</>
+                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && (preview.fetched !== false || preview.catalogListed === true) ? <> · {preview.roleTitle}</> : null}</>
                   : companySuggestion
                     ? <>{previewReason}{previewReason ? " " : ""}Is this {companySuggestion.name}?</>
                     : <>{preview.reason} {preview.recoveryAction}</>}
@@ -184,6 +208,15 @@ export default function GoalStart() {
           ) : null}
           {reviewedEmployer && !preview ? (
             <StatusLine tone="pass">Company identified: {reviewedEmployer.name}</StatusLine>
+          ) : null}
+
+          {coverage && coverage.domain === coverageDomain ? (
+            <>
+              <StatusLine tone={coverage.state === "covered" ? "pass" : "warn"}>{companyCoverageLine(coverage.state, coverage.companyName)}</StatusLine>
+              {companyCoverageExplainer(coverage.state, coverage.companyName) ? (
+                <p data-testid="start-coverage-explainer" className="mt-2 max-w-sm text-g-meta text-g-ink-2">{companyCoverageExplainer(coverage.state, coverage.companyName)}</p>
+              ) : null}
+            </>
           ) : null}
 
           {previewError && !preview ? (

@@ -4,10 +4,11 @@
 // verified referrers. Push consent is device-bound and separate from email.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GoalButton, GoalErrorState, GoalNextStep } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { WebPushSettings } from "@/components/push/WebPushControls";
 import { fetchReferrerPreferences, saveReferrerPreferences } from "@/components/referrer-home/referrerData";
-import { hasVerifiedWorkEmail, type TokenSource } from "@/components/settings/settingsApi";
-import { useCompanyAccess } from "@/components/settings/settingsQueries";
+import type { TokenSource } from "@/components/settings/settingsApi";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { Link } from "wouter";
 import AlertChannelsSettings from "./alertChannels";
 import { InlineError, Row, Section, Switch } from "./settingsParts";
@@ -36,7 +37,7 @@ function NewAskEmailRow({ getToken, online }: { getToken: TokenSource; online: b
 }
 
 export default function NotificationsSection({ getToken, online }: { getToken: TokenSource; online: boolean }) {
-  const access = useCompanyAccess(getToken);
+  const access = useReferrerAccess();
   return (
     <>
       <GoalNextStep reason="Email sends your referral updates — accepts, declines and Referred. Alerts collect everything that needs you inside skipwait.me.">
@@ -56,11 +57,19 @@ export default function NotificationsSection({ getToken, online }: { getToken: T
 
       <AlertChannelsSettings getToken={getToken} online={online} />
 
-      {access.isError ? (
+      {access.status === "checking" ? (
         <Section title="Referrer alerts">
-          <GoalErrorState className="mt-3 px-0" title="We could not check your work email." body="Your referrer alert settings stay hidden until the check works. Nothing was changed." retry={{ label: "Try again", onClick: () => { void access.refetch(); } }} />
+          <p role="status" className="mt-3 text-g-meta text-g-ink-3">Checking your work email…</p>
         </Section>
-      ) : hasVerifiedWorkEmail(access.data) ? (
+      ) : access.status === "error" ? (
+        <Section title="Referrer alerts">
+          <GoalErrorState className="mt-3 px-0" title="We could not check your work email." body="Your referrer alert settings stay hidden until the check works. Nothing was changed." retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
+        </Section>
+      ) : access.status === "code_required" ? (
+        <Section title="Referrer alerts">
+          <GoalWorkEmailStepUp access={access.access} />
+        </Section>
+      ) : access.status === "verified" ? (
         <Section title="Referrer alerts">
           <p className="mt-2 text-g-meta text-g-ink-2">These reach you because your work email is verified. They never replace the email record above.</p>
           <div className="mt-1"><NewAskEmailRow getToken={getToken} online={online} /></div>

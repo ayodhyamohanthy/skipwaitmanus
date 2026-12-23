@@ -1,15 +1,17 @@
 // WALL-referrer-link (D-568 (3)(c), (4)): the referrer's control for one opt-in, revocable public link that
 // lists their open posts. Off by default; revoking breaks the link at once; nothing is posted for them — the
-// LinkedIn line is their own words, editable and copied by them. Work-email-only surface: signed-out or
-// unverified visitors are sent to the work-email sign-in (D-030) and never see the account's email here.
+// LinkedIn line is their own words, editable and copied by them. Work-email-only surface: signed-out visitors
+// are sent to the work-email sign-in (D-030); a signed-in account without a verified work email adds one at
+// the in-portal /verify enrollment (D-057, D-919) and never sees the account's email here.
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GoalAppShell, GoalButton, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
+import { GoalAppShell, GoalButton, GoalErrorState, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useAuth } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { wallReferrerLinkManageSchema, type WallReferrerLinkManage } from "@shared/wallReferrerLink";
 
 const LOAD_ERROR = "We could not load your public link. Check your connection and try again.";
@@ -30,6 +32,7 @@ export default function GoalWallLink() {
   const queryClient = useQueryClient();
   const [shareLine, setShareLine] = useState("");
   const [copied, setCopied] = useState<"link" | "line" | null>(null);
+  const [copyError, setCopyError] = useState<"link" | "line" | null>(null);
   const verified = access.status === "verified";
   const query = useQuery({
     queryKey: MANAGE_KEY,
@@ -71,7 +74,8 @@ export default function GoalWallLink() {
   });
 
   const copy = async (kind: "link" | "line", value: string) => {
-    try { await navigator.clipboard.writeText(value); setCopied(kind); } catch { setCopied(null); }
+    setCopyError(null);
+    try { await navigator.clipboard.writeText(value); setCopied(kind); } catch { setCopied(null); setCopyError(kind); }
   };
   const busy = save.isPending || revoke.isPending;
   const error = save.isError ? (save.error instanceof Error ? save.error.message : SAVE_ERROR) : revoke.isError ? (revoke.error instanceof Error ? revoke.error.message : SAVE_ERROR) : null;
@@ -80,9 +84,15 @@ export default function GoalWallLink() {
   if (!isLoaded) {
     body = <p role="status" className="text-g-body text-g-ink-2">Checking sign-in — one moment.</p>;
   } else if (!isSignedIn) {
-    body = <GoalNextStep reason="Sign in with your work email to create your public referrals link."><Link href={referrerSignInHref("/referrer/wall-link")} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Sign in with your work email</Link></GoalNextStep>;
-  } else if (!verified) {
-    body = <GoalNextStep reason="Verify your work email to manage your public referrals link."><Link href={referrerSignInHref("/referrer/wall-link")} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Verify your work email</Link></GoalNextStep>;
+    body = <GoalNextStep reason="Sign in with your work email to create your public referrals link."><Link href={referDoorHref("/referrer/wall-link")} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Sign in with your work email</Link></GoalNextStep>;
+  } else if (access.status === "checking") {
+    body = <div role="status" aria-label="Checking your work-email verification"><GoalSkeletonRows density="queue" count={3} /></div>;
+  } else if (access.status === "error") {
+    body = <GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />;
+  } else if (access.status === "code_required") {
+    body = <GoalWorkEmailStepUp access={access.access} />;
+  } else if (access.status === "unverified") {
+    body = <GoalNextStep reason="Verify your work email to manage your public referrals link."><Link href="/verify" className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Verify your work email</Link></GoalNextStep>;
   } else if (query.isPending) {
     body = <div role="status" aria-label="Loading your public link"><GoalSkeletonRows density="queue" count={3} /></div>;
   } else if (query.isError || !query.data) {
@@ -99,6 +109,7 @@ export default function GoalWallLink() {
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <GoalButton variant="outline" onClick={() => { if (data.url) void copy("link", data.url); }}>Copy link</GoalButton>
             {copied === "link" ? <p role="status" className="text-g-meta text-g-ink-2">Link copied.</p> : null}
+            {copyError === "link" ? <p role="status" className="text-g-meta text-g-ink-2">Copy is unavailable in this browser. Select the link and copy it.</p> : null}
           </div>
           <p className="mt-2 text-g-meta text-g-ink-3">Shown as {data.showFirstName ? "your first name" : "a verified employee"}{data.companyName ? ` at ${data.companyName}` : ""}. No counts, no requests and no seekers appear on it.</p>
         </section>
@@ -110,6 +121,7 @@ export default function GoalWallLink() {
             <GoalButton variant="outline" busy={busy} busyLabel="Saving…" onClick={() => save.mutate({ enabled: true, shareLine })}>Save share line</GoalButton>
             <GoalButton variant="outline" onClick={() => { void copy("line", shareLine); }}>Copy share line</GoalButton>
             {copied === "line" ? <p role="status" className="text-g-meta text-g-ink-2">Line copied.</p> : null}
+            {copyError === "line" ? <p role="status" className="text-g-meta text-g-ink-2">Copy is unavailable in this browser. Select the line and copy it.</p> : null}
           </div>
         </section>
         <section aria-label="Name shown on your public link" className="mt-6">

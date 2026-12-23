@@ -2,7 +2,7 @@
 // decisions from the durable request history, not the row's current shape. Counts only: no
 // person, email or request text enters or leaves this module.
 import { describe, expect, it } from "vitest";
-import { buildFlowHealthFunnel } from "./flowHealthFunnel";
+import { buildFlowHealthFunnel, type FlowHealthFunnelRequest } from "./flowHealthFunnel";
 
 const request = (id: number, status: string, referrerId: number | null, waitingForCoverage = false) => ({ id, status, referrerId, waitingForCoverage });
 const transition = (referralRequestId: number, action: string) => ({ referralRequestId, action });
@@ -120,5 +120,61 @@ describe("flow health referral funnel (D-637)", () => {
 
   it("returns zeros for an empty request list", () => {
     expect(buildFlowHealthFunnel([], [transition(1, "approve")])).toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+  });
+});
+
+describe("flow health referral funnel real-ask scope (D-807)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const ask = (id: number, overrides: Partial<FlowHealthFunnelRequest> = {}): FlowHealthFunnelRequest => ({
+    id,
+    status: "pending",
+    referrerId: null,
+    waitingForCoverage: true,
+    companyDomain: "acme.com",
+    role: "user",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("counts only the real pending waiting ask beside admin, suspended and operator-domain asks", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1),
+      ask(2, { role: "admin" }),
+      ask(3, { userSuspended: true }),
+      ask(4, { personSuspended: true }),
+      ask(5, { companyDomain: "skipwait.me" }),
+    ], [], operator);
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+  });
+
+  it("ignores transitions on excluded request ids and never counts an excluded ask as claimed or decided", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1),
+      ask(2, { role: "admin", status: "approved" }),
+      ask(3, { userSuspended: true }),
+      ask(4, { personSuspended: true }),
+      ask(5, { companyDomain: "skipwait.me" }),
+    ], [
+      transition(2, "claim"), transition(2, "approve"),
+      transition(3, "claim"), transition(3, "pass"),
+      transition(4, "claim"), transition(4, "review"),
+      transition(5, "claim"), transition(5, "decline"),
+    ], operator);
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+  });
+
+  it("keeps the real ask's own claim and decision", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1, { status: "approved", referrerId: 9 }),
+      ask(2, { role: "admin", status: "approved", referrerId: 9 }),
+    ], [transition(1, "claim"), transition(1, "approve"), transition(2, "claim"), transition(2, "approve")], operator);
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
+  });
+
+  it("matches operator domains case-insensitively and keeps calls without operator domains valid", () => {
+    expect(buildFlowHealthFunnel([ask(1, { companyDomain: "SkipWait.ME" })], [], ["skipwait.me"]))
+      .toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+    expect(buildFlowHealthFunnel([ask(2)], [])).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
   });
 });

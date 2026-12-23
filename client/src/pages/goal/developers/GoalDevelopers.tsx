@@ -19,11 +19,11 @@ const QUICK_START = `curl ${MCP_ENDPOINT} \\
 const FACTS = [
   ["MCP connector", <>Add <code className="font-g-mono text-g-meta">{MCP_ENDPOINT}</code> in ChatGPT, Claude, Cursor or any MCP client. Sign in, approve, done.</>],
   ["Personal tokens", <>Create one in <Link href="/assistants" className="text-g-ink underline underline-offset-[3px] hover:no-underline">Connected assistants</Link> for your own scripts and trackers. The MCP tools below stay the same; a grant key also reaches the REST surface (draft, send, withdraw, record progress, confirm the referral email, manage job alerts and answer your interested-in-you inbox) under the same grant limits.</>],
-  ["Your approval", <>A proposed ask waits in skipwait.me until you approve it, with the credit cost shown first.</>],
+  ["Your approval", <>A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.</>],
 ] as const;
 
-const SAME_RULES = ["Same open-request slots and credit costs", "Quality checks on every ask", "Approval by default — or auto-send inside a grant's limits once you turn it on", "Every call logged in your Activity"];
-const NEVER = ["Automating a referrer's decision", "Bulk or spray asks", "Buying queue position", "Reading anyone else's data"];
+const SAME_RULES = ["Same open-request slots and costs", "Quality checks on every referral request", "Approval by default — or auto-send inside a grant's limits once you turn it on", "Every call logged in your Activity"];
+const NEVER = ["Automating a referrer's decision", "Bulk or spray requests", "Buying queue position", "Reading anyone else's data"];
 
 function RuleList({ title, items }: { title: string; items: readonly string[] }) {
   return (
@@ -42,7 +42,7 @@ export default function GoalDevelopers() {
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Use skipwait.me from ChatGPT, Claude, or your own code. Your assistant finds companies, drafts referrals, sends them with your approval or within a grant's limits when you turn on auto-send, withdraws requests, records progress, confirms the referral email, manages job alerts and answers your interested-in-you inbox.</p>
 
-        <div className="mt-6"><GoalNextStep reason="Connect the assistant you already use. A proposed ask waits for your approval; a grant with the send scope can send directly once you turn on auto-send within its limits.">
+        <div className="mt-6"><GoalNextStep reason="Connect the assistant you already use. A proposed referral request waits for your approval; a grant with the send scope can send directly once you turn on auto-send within its limits.">
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <GoalButton variant="primary" touch="large" asChild><Link href="/connect-assistant">Connect an assistant</Link></GoalButton>
             <GoalButton variant="outline" touch="large" asChild><Link href="/developer-console">Build an app</Link></GoalButton>

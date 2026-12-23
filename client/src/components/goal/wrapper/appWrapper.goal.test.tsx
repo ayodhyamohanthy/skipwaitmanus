@@ -6,7 +6,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { AppToaster, OfflineNotice, PwaUpdatePrompt, SW_UPDATE_EVENT, SlowConnectionNotice } from "@/components/PwaStatus";
+import { AppToaster } from "@/components/AppToaster";
+import { OfflineNotice, PwaUpdatePrompt, SW_UPDATE_EVENT, SlowConnectionNotice } from "@/components/PwaStatus";
 
 const { captureClientError } = vi.hoisted(() => ({ captureClientError: vi.fn() }));
 vi.mock("@/lib/sentry", () => ({ captureClientError }));

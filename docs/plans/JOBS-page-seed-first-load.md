@@ -1,0 +1,39 @@
+# JOBS-page-seed-first-load: the /jobs page seed is discarded on every first load because the client's country-default key differs (D-1150)
+
+| Field | Value |
+|---|---|
+| Task / tier | `JOBS-page-seed-first-load` / Tier 2 |
+| Lane / branch | `jobs-page-seed-first-load` / `agent/queue/jobs-page-seed-first-load` |
+| Packet | `docs/plans/JOBS-page-seed-first-load.md` |
+| Checked | main `06d5b4cc6`, D-1150 |
+| Depends on | none |
+
+## Why
+
+Issue #4974, measured live 23 Dec 2026 on the deployed build carrying `19c7ade75`:
+
+- The worker seeds the key `/api/jobs/results?offset=0`; the client asks `/api/jobs/results?loc=United+States&locDefault=1&offset=0` as soon as the country default applies. `JobsResultsPage.tsx:136` compares the two keys, they differ, so the seed is never used and the page waits on the network exactly as it did before the seed existed.
+- 1440x900: first row 2466 ms, one `/api/jobs/results` call at 2195 ms, document carried the seed with key `/api/jobs/results?offset=0`, app asked with `loc=United+States&locDefault=1`.
+- 390x844: first row 5827 ms (6979 ms on a repeat), one `/api/jobs/results` call at 1271 ms that took about 4.5 s to answer.
+- Also inconsistent: one 390 load carried the seed in the document, a plain `curl` and one desktop load did not (22.6 KB shell, no seed, no rows).
+
+Cause: `jobsPageSeedKey` (`shared/jobsListPageHtml.ts:142`) and `jobsPageRequestKey` (`client/src/pages/jobs/JobsResultsPage.tsx:49`) build the key from the filters the worker rendered with. The worker renders before the browser has decided the connection's country, so its filters have no `loc`/`locDefault`; the client's first request adds both.
+
+## What to build (`owns`)
+
+1. **Seed the defaulted key as well.** When the worker knows the connection country, emit a second seed entry for `loc=<country>&locDefault=1&offset=0` alongside the plain one, and let the client match either. Option 1 of #4974 is the only one that keeps the "never paint an answer to a different request" rule intact, which the existing tests enforce.
+2. **Keep the seed honest.** The defaulted seed must carry the same page-1 answer the defaulted request would return (the country-ranked page), never the un-defaulted rows labelled as the defaulted answer.
+3. **Red-first tests** in `scripts/jobsListPageFunction.test.ts` and `client/src/pages/jobs/jobsPageSeed.test.tsx`: a document seeded with the defaulted key paints from the seed on first load; the plain key still matches; a different country or filter still does not match; a missing seed still waits on the network.
+4. **Live readback.** After deploy, a first `/jobs` load at 1440 and 390 paints the first row from the seed without waiting on `/api/jobs/results`, and the document carries the defaulted seed key.
+
+No schema, migration, switch, env key, dependency, price, money rule, login rule, identity, privacy or legal-text change.
+
+Owns: `shared/jobsListPageHtml.ts`, `functions/jobs/index.ts`, `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/jobsPageSeed.test.tsx`, `scripts/jobsListPageFunction.test.ts`, `docs/plans/JOBS-page-seed-first-load.md`, `docs/plans/assignments.json`
+
+## 10/10 precheck (D-437)
+
+- **A seeker opening /jobs for the first time:** the first row paints from the seed on phone and desktop, without waiting on the network.
+- **Truth:** the seeded rows are the answer to the request the client makes (the country-ranked page when the default applies); a different country or filter never paints the seed.
+- **Failure and empty states:** a missing or mismatched seed still waits on the network; offline and error states unchanged.
+- **Privacy and identity:** same public read, no new data.
+- **Reversible:** the seed key only.

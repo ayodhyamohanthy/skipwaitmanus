@@ -28,4 +28,15 @@ describe("robots.txt welcomes search and AI crawlers", () => {
   it("lists the sitemap", () => {
     expect(robots).toContain("Sitemap: https://skipwait.me/sitemap.xml");
   });
+
+  // AGENT-READ-company-bonus (D-443, D-374): the two public company-bonus reads are open to agents.
+  it("opens the public company-bonus reads while keeping the rest of /api closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows).toContain("/api/company-bonuses");
+    expect(robots).toMatch(/^Disallow: \/api\/$/m);
+    const apiAllows = allows.filter(allow => allow.startsWith("/api/"));
+    for (const path of ["/api/company-referrals", "/api/credits", "/api/admin/company-bonuses"]) {
+      expect(apiAllows.some(allow => path.startsWith(allow)), path).toBe(false);
+    }
+  });
 });

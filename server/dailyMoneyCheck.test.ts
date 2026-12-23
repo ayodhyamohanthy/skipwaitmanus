@@ -5,7 +5,7 @@ import { ASK_TTL_MS, COVERAGE_WAIT_MS, REFERRAL_TIMERS_SINCE } from "../shared/r
 import { listRecentPayments, PROVIDER_RECON_MAX_PAGES, type ProviderPayment } from "./chargebeeAccountApi";
 import { currentChargebeeSite } from "./chargebeeApi";
 import { bandedRuntime, type BandedCheckoutDeps } from "./bandedCheckout";
-import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDoublyReversedSpends, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
+import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDoublyReversedSpends, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, listUnmatchedRefunds, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
 import { DAY_MS, LINK_OWNER, NOW as KIT_NOW, allocatedSlot, askRow, claimEvent, daysAgo, seedHeldAsks, spendRow, store } from "./heldAsk.testkit";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), sendEmail: vi.fn(), recordActivity: vi.fn() }));
@@ -1430,5 +1430,53 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     expect(text).toContain("provider_recon_unavailable");
     expect(text).toContain("provider_recon_truncated");
     expect(text).not.toContain("provider_payment_unrecorded");
+  });
+});
+
+describe("MONEY-check-unmatched-refund-scan: unmatched refunds over the in-memory database (D-803)", () => {
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const refundLog = (id: number, over: Record<string, unknown> = {}) => ({
+    id, actorUserId: null, action: "billing.refund_needs_review", outcome: "failure",
+    resourceType: "chargebee_invoice", resourceId: `inv_${id}`, companyDomain: null,
+    metadata: JSON.stringify({ eventId: `ev_${id}`, reason: "refund_unmatched", paymentId: null }),
+    createdAt: new Date("2026-10-18T11:00:00Z"), ...over,
+  });
+  const parkedRefund = (id: number) => refundLog(id, {
+    resourceType: "payment_fulfillment", resourceId: String(id),
+    metadata: JSON.stringify({ reason: "refund_partial", eventId: `ev_${id}`, invoiceId: `inv_${id}`, refundAmount: 500, refundCurrency: "INR", amount: 9900, currency: "INR", tokenCount: 4 }),
+  });
+
+  it("reports only invoice-level rows with no positive paymentId, never a payment-level parked refund", async () => {
+    store.reset([[operationalActivityLogs, [
+      // A matched refund parked for review: payment-level row, metadata without paymentId (server/db.ts park()).
+      parkedRefund(1),
+      // The invoice-level unmatched marker: resourceType chargebee_invoice, paymentId null.
+      refundLog(2),
+      // An invoice-level matched row: paymentId 7.
+      refundLog(3, { metadata: JSON.stringify({ eventId: "ev_3", reason: "refund_partial", paymentId: 7 }) }),
+    ]]]);
+    const { deps, sent } = makeDeps({ listUnmatchedRefunds });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "2026-10-18T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("unmatched refund: log #2 (inv_2");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #1");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #3");
+  });
+
+  it("still reports an unmatched refund written after 500 matched rows", async () => {
+    const rows = Array.from({ length: 500 }, (_, index) => parkedRefund(index + 1));
+    rows.push(refundLog(501));
+    store.reset([[operationalActivityLogs, rows]]);
+    const { deps, sent } = makeDeps({ listUnmatchedRefunds });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "2026-10-18T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("unmatched refund: log #501 (inv_501");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #1 ");
   });
 });

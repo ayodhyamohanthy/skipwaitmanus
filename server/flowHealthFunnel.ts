@@ -1,3 +1,5 @@
+import { isDemandEligibleSeeker } from "../shared/companyDemand";
+
 // D-637 (ADMIN-flow-health-funnel): the admin flow-health "Referral funnel" counts claims and
 // decisions from the durable request history, not the row's current shape.
 // - A personal-link ask carries referrerId from creation while pending (D-050), so referrerId
@@ -28,6 +30,11 @@ export type FlowHealthFunnelRequest = {
   status: string;
   referrerId: number | null;
   waitingForCoverage: boolean;
+  /** D-807: the real-ask scope fields the flow-health query already reads. */
+  companyDomain?: string | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
 };
 
 export type FlowHealthFunnelTransition = {
@@ -51,15 +58,21 @@ export type FlowHealthFunnel = {
  *   transition, or a legacy decided status. A withdrawal or unclaimed expiry never counts.
  * - `waitingForCoverage`: pending requests whose row is waiting for company coverage (D-733).
  * - Transitions for ids outside `requests` are ignored so filtered-out (sandbox) requests never count.
+ * - D-807: the real-ask scope (operator domains, admin accounts, suspended users and suspended
+ *   canonical people) is applied before every count, the same rule as the coverage-gap table and
+ *   the D-018 baseline (D-593/D-704/D-710).
  */
 export function buildFlowHealthFunnel(
   requests: readonly FlowHealthFunnelRequest[],
   transitions: readonly FlowHealthFunnelTransition[],
+  operatorDomains: readonly string[] = [],
 ): FlowHealthFunnel {
-  const requestIds = new Set(requests.map(request => request.id));
+  const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  const realRequests = requests.filter(request => !operator.has((request.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(request));
+  const requestIds = new Set(realRequests.map(request => request.id));
   const claimed = new Set<number>();
   const decided = new Set<number>();
-  for (const request of requests) {
+  for (const request of realRequests) {
     if (LEGACY_DECIDED_STATUSES.has(request.status)) {
       claimed.add(request.id);
       decided.add(request.id);
@@ -71,9 +84,9 @@ export function buildFlowHealthFunnel(
     if (DECISION_ACTIONS.has(transition.action)) decided.add(transition.referralRequestId);
   }
   return {
-    requestsCreated: requests.length,
+    requestsCreated: realRequests.length,
     requestsClaimed: claimed.size,
     decisionsRecorded: decided.size,
-    waitingForCoverage: requests.filter(request => request.status === "pending" && request.waitingForCoverage === true).length,
+    waitingForCoverage: realRequests.filter(request => request.status === "pending" && request.waitingForCoverage === true).length,
   };
 }

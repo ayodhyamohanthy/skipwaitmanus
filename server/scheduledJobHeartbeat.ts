@@ -8,7 +8,7 @@
 // Without a Sentry DSN (no initialised client) nothing is sent and the tick is unchanged.
 // A failing check-in never fails the tick: it is best-effort observability.
 import * as Sentry from "@sentry/node";
-import { JOBS_CRON } from "../shared/jobsTick";
+import { JOBS_CRON, JOBS_SWEEPS_CRON, type JobsTickScope } from "../shared/jobsTick";
 import { isServerSentryActive } from "./sentry";
 
 /** The monitor slug in the skipwait-backend Sentry project (D-482 (3)(c), packet §4.3). */
@@ -17,6 +17,17 @@ export const SCHEDULED_JOBS_MONITOR_SLUG = "scheduled-jobs-tick";
 /** Monitor schedule and alert thresholds; upserted with the in_progress check-in. */
 export const SCHEDULED_JOBS_MONITOR_CONFIG = {
   schedule: { type: "crontab", value: JOBS_CRON },
+  timezone: "UTC",
+  checkinMargin: 5,
+  maxRuntime: 15,
+  failureIssueThreshold: 1,
+  recoveryThreshold: 1,
+} as const;
+
+/** P0-jobs-sweeps-overdue: the :30 sweeps tick has its own monitor so each cron has one check-in per hour. */
+export const SCHEDULED_JOBS_SWEEPS_MONITOR_SLUG = "scheduled-jobs-sweeps-tick";
+export const SCHEDULED_JOBS_SWEEPS_MONITOR_CONFIG = {
+  schedule: { type: "crontab", value: JOBS_SWEEPS_CRON },
   timezone: "UTC",
   checkinMargin: 5,
   maxRuntime: 15,
@@ -46,6 +57,8 @@ export type TickHeartbeatDeps = {
   /** Sends one check-in and returns its id. Defaults to Sentry.captureCheckIn. */
   capture?: TickCheckInCapture;
   now?: () => number;
+  /** Which tick's monitor to check in to: the hourly main tick (default) or the :30 sweeps tick. */
+  monitor?: JobsTickScope;
 };
 
 export type TickHeartbeat = {
@@ -61,6 +74,9 @@ export function createTickHeartbeat(deps: TickHeartbeatDeps = {}): TickHeartbeat
   const active = deps.active ?? isServerSentryActive;
   const capture = deps.capture ?? defaultCapture;
   const now = deps.now ?? Date.now;
+  const sweeps = deps.monitor === "sweeps";
+  const monitorSlug = sweeps ? SCHEDULED_JOBS_SWEEPS_MONITOR_SLUG : SCHEDULED_JOBS_MONITOR_SLUG;
+  const monitorConfig = sweeps ? SCHEDULED_JOBS_SWEEPS_MONITOR_CONFIG : SCHEDULED_JOBS_MONITOR_CONFIG;
   let checkInId: string | null = null;
   let startedAtMs = 0;
 
@@ -68,7 +84,7 @@ export function createTickHeartbeat(deps: TickHeartbeatDeps = {}): TickHeartbeat
     if (!active()) return null;
     try {
       startedAtMs = now();
-      checkInId = capture({ monitorSlug: SCHEDULED_JOBS_MONITOR_SLUG, status: "in_progress" }, SCHEDULED_JOBS_MONITOR_CONFIG);
+      checkInId = capture({ monitorSlug, status: "in_progress" }, monitorConfig);
       return checkInId;
     } catch {
       checkInId = null;
@@ -80,7 +96,7 @@ export function createTickHeartbeat(deps: TickHeartbeatDeps = {}): TickHeartbeat
     if (!checkInId) return;
     const duration = Math.max(0, (now() - startedAtMs) / 1000);
     try {
-      capture({ monitorSlug: SCHEDULED_JOBS_MONITOR_SLUG, status, checkInId, duration });
+      capture({ monitorSlug, status, checkInId, duration });
     } catch {
       // best-effort: a Sentry outage never fails the tick
     }

@@ -1,13 +1,12 @@
-import Clarity from "@microsoft/clarity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { isClarityActive } from "@/lib/clarity";
-import { initMixpanel, optOutMixpanel } from "@/lib/mixpanel";
 import { isClarityConfigured } from "@/lib/clarityConfig";
 import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
 import { useLandingContent } from "@/lib/landingLocale";
+import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
 
-const STORAGE_KEY = "skipwait:cookie-consent";
+export { applyAnalyticsConsent, readCookieConsent, saveCookieConsent };
+export type { CookieConsentChoice };
 
 // Both choices wear GoalButton's ink-outline recipe at the large phone height
 // (variant="outline" touch="large"), class for class: the page under the banner
@@ -17,54 +16,11 @@ const STORAGE_KEY = "skipwait:cookie-consent";
 // list this file.
 const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-control border border-g-ink text-g-label text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-12";
 
-export type CookieConsentChoice = "essential" | "all";
-
-function parseChoice(value: string | null): CookieConsentChoice | null {
-  return value === "essential" || value === "all" ? value : null;
-}
-
-/** The visitor's stored choice; null before they choose or when storage is blocked. */
-export function readCookieConsent(): CookieConsentChoice | null {
-  try {
-    return parseChoice(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-/** Stores the choice on this device and applies it to Clarity. Used by the banner and by Settings > Privacy. */
-export function saveCookieConsent(choice: CookieConsentChoice): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, choice);
-  } catch {
-    // Storage blocked (private mode): the choice still applies for this visit.
-  }
-  applyAnalyticsConsent(choice);
-}
-
-/**
- * Optional analytics are the Clarity replay cookies. They are granted only
- * after "Accept all"; until then (and after "Essential only") Clarity is told
- * analytics storage is denied. No-op when Clarity is not configured.
- */
-export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void {
-  // D-715: Mixpanel is the journey sink. It initialises only on "Accept all"; "Essential only"
-  // and a later withdrawal opt the browser out, and no pre-consent event is queued or replayed.
-  if (choice === "all") initMixpanel();
-  else optOutMixpanel();
-  if (!isClarityActive()) return;
-  try {
-    Clarity.consentV2({ ad_Storage: "denied", analytics_Storage: choice === "all" ? "granted" : "denied" });
-  } catch {
-    // Analytics is best-effort; the visitor's choice is still stored.
-  }
-}
-
 // MOBILE-landing-choice (D-414 rule 4): the phone landing's slim bar. Same words and choices
 // as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
 // controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
 // floating over it, so nothing on that screen is ever covered.
-const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+const BAR_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
   // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
@@ -277,9 +233,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "bar") {
     return (
-      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
-        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-1 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
+        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-3.5 flex flex-wrap justify-end gap-x-2 gap-y-5" essentialOnly={essentialOnly} onChoose={save} />
       </div>
     );
   }

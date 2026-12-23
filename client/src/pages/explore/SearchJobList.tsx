@@ -1,10 +1,21 @@
 import type { SearchJobHit } from "@shared/search";
-import { GoalButton, GoalJobTitleLink } from "@/components/goal";
+import { searchListUpdatedLabel } from "@shared/search";
+import { locatedJobsNoMatchSentence } from "@shared/jobsResults";
+import { postalAddress } from "@shared/jobPostingPlace";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
 
+/** D-755/D-452 (8): when the list's catalog snapshot was last updated; nothing when the API gives no time. */
+export function ListUpdatedLine({ updatedAt, className = "mt-4 text-g-meta text-g-ink-3" }: { updatedAt?: string; className?: string }) {
+  const label = searchListUpdatedLabel(updatedAt);
+  if (!updatedAt || !label) return null;
+  return <p data-testid="list-updated" className={className}><time dateTime={updatedAt}>{label}</time></p>;
+}
+
 /** One list of catalog jobs: the posting title, company, locations, honest presence label and one action. */
-export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {
+export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void }) {
   return (
     <div className="mt-4">
       {heading ? <h2 className="text-g-label text-g-ink">{label}</h2> : null}
@@ -18,7 +29,7 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
                 {markers.has(job.applyUrl) ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
-                <GoalButton variant="outline" onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
+                <GoalButton variant="outline" aria-label={`Ask for a referral for ${job.title} at ${job.companyName}`} onClick={() => onOpenJobLink(job.companySlug, job.applyUrl, job)}>Ask for a referral</GoalButton>
               </div>
             </li>
           ))}
@@ -27,22 +38,25 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
   );
 }
 
-/**
- * D-441: with a location picked, jobs there come first under their own heading; with none there, one plain line
- * says so and the jobs elsewhere follow, so an answer is never silently empty or silently somewhere else.
- */
-export function LocatedJobs({ jobs, label, location, locationTotal, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; locationTotal?: number; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {
+/** D-463: the search supplies the verdict. The visible list can contradict it, never infer it. */
+export function cityEmptyNotice(message: string | undefined, jobs: SearchJobHit[], locationTotal = 0) {
+  if (!message || locationTotal > 0 || jobs.some(job => job.locationMatch)) return null;
+  const showsCity = jobs.some(job => job.locations.some(location => postalAddress(location)?.addressLocality));
+  return <p data-testid="universal-search-no-location-jobs" role="status" className="mt-4 break-words text-g-meta text-g-ink-2">{message}{showsCity ? " Showing other cities." : ""}</p>;
+}
+
+/** D-441: keep local jobs first. A positive total can explain a later page without local rows. */
+export function LocatedJobs({ jobs, label, location, locationTotal, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; locationTotal?: number; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void }) {
   if (!location) return <JobList jobs={jobs} label={label} heading markers={markers} onOpenJobLink={onOpenJobLink} />;
   const here = jobs.filter(job => job.locationMatch === true);
   const elsewhere = jobs.filter(job => !here.includes(job));
   const noHere = locationTotal !== undefined && locationTotal > 0
-    ? `No more jobs in ${location} on this page.${elsewhere.length > 0 ? " Here are jobs in other locations." : ""}`
-    : `No ${label.charAt(0).toLowerCase() + label.slice(1)} in ${location} right now.${elsewhere.length > 0 ? " Here are jobs in other locations." : ""}`;
+    ? locatedJobsNoMatchSentence(location, locationTotal, elsewhere.length > 0) : null;
   return (
     <>
       {here.length > 0
         ? <JobList jobs={here} label={`${label} in ${location}`} heading markers={markers} onOpenJobLink={onOpenJobLink} />
-        : <p data-testid="universal-search-no-location-jobs" className="mt-4 text-g-meta text-g-ink-2">{noHere}</p>}
+        : noHere && <p data-testid="universal-search-no-location-jobs" role="status" className="mt-4 text-g-meta text-g-ink-2">{noHere}</p>}
       {elsewhere.length > 0 ? <JobList jobs={elsewhere} label={`${label} in other locations`} heading markers={markers} onOpenJobLink={onOpenJobLink} /> : null}
     </>
   );

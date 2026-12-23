@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  isCanonicalJobPathSegment, jobPath, jobPathSegment, jobTitleSlug, parseJobPathSegment, parseJobQueryId,
+  isCanonicalJobPathSegment, jobPath, jobPathSegment, jobTitleSlug, ownJobPageId, parseJobPathSegment, parseJobQueryId,
 } from "./jobPath";
 
 describe("job page path contract (D-545)", () => {
@@ -40,5 +40,35 @@ describe("job page path contract (D-545)", () => {
     for (const value of [null, "", "0", "-3", "1.5", "abc", "01", " 421", "421 ", "9007199254740992"]) {
       expect(parseJobQueryId(value), String(value)).toBeNull();
     }
+  });
+});
+
+describe("ownJobPageId (SEARCH-own-job-page-link, D-866)", () => {
+  it("reads the catalog job id from a SkipWait job page URL", () => {
+    expect(ownJobPageId("https://skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing")).toBe(491182);
+    expect(ownJobPageId("https://skipwait.me/jobs/491182")).toBe(491182);
+    expect(ownJobPageId("https://skipwait.me/jobs/491182-old-title")).toBe(491182);
+    expect(ownJobPageId("https://www.skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing")).toBe(491182);
+    expect(ownJobPageId("https://skipwait.me/jobs/491182?utm_source=x#top")).toBe(491182);
+    expect(ownJobPageId("https://skipwait.me/jobs/491182/")).toBe(491182);
+  });
+
+  it("rejects other hosts, schemes, ports and paths", () => {
+    for (const value of [
+      "https://stripe.com/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing",
+      "http://skipwait.me/jobs/491182",
+      "https://skipwait.me:8443/jobs/491182",
+      "https://user:pass@skipwait.me/jobs/491182",
+      "https://skipwait.me/jobs",
+      "https://skipwait.me/jobs/491182/extra",
+      "https://skipwait.me/explore/stripe",
+      "https://skipwait.me/jobs/0-role",
+      "https://skipwait.me/jobs/abc-role",
+      "https://skipwait.me/jobs?job=491182",
+      "https://skipwait.me.evil.test/jobs/491182",
+      "https://notskipwait.me/jobs/491182",
+      "not a url",
+      "",
+    ]) expect(ownJobPageId(value), value).toBeNull();
   });
 });

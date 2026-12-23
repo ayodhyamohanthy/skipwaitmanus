@@ -71,16 +71,21 @@ function renderDrawer(sentView: AskSentView) {
 afterEach(() => cleanup());
 
 describe("drawer sent state invite offer (D-429 (3))", () => {
-  it("offers the private link on a waiting request", () => {
+  it("offers the private link on a waiting request and says it was saved, not sent", () => {
     renderDrawer(sent());
-    expect(screen.getByText("Referral request sent to Wipro.")).toBeTruthy();
+    // D-439/D-153: no employee can see a waiting request yet, so the drawer uses the /ask saved wording.
+    expect(screen.getByRole("heading", { name: "Referral request saved" })).toBeTruthy();
+    expect(screen.getByText("Referral request saved for Wipro.")).toBeTruthy();
+    expect(screen.queryByText(/Referral request sent/)).toBeNull();
     expect(screen.getByText("Know someone at this company? Send them your private link.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Invite someone you know" })).toBeTruthy();
   });
 
   it("shows no offer once the request reached employees", () => {
     renderDrawer(sent({ waitingForCoverage: false }));
+    expect(screen.getByRole("heading", { name: "Referral request sent" })).toBeTruthy();
     expect(screen.getByText("Referral request sent to Wipro.")).toBeTruthy();
+    expect(screen.queryByText(/Referral request saved/)).toBeNull();
     expect(screen.queryByText(/Send them your private link/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Invite someone you know" })).toBeNull();
   });

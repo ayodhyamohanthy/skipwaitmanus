@@ -1,3 +1,5 @@
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+
 /**
  * Where a signed-out REFERRER goes to sign in. FOUNDER-LOCKED (Oct 16 2026): referrer sign-in
  * is work-email OTP verification ONLY - never personal email, never social logins. Job seekers
@@ -8,7 +10,26 @@ export function referrerSignInHref(returnTo = "/referrer-setup"): string {
   return `/sign-in?${new URLSearchParams({ intent: "referrer", returnTo: safeReturnTo(returnTo) })}`;
 }
 
+/**
+ * Where a signed-out referrer entry goes first (D-508 (5), D-511 (1), D-973): the door asks the
+ * employer-policy question and shows the five rules before the work-email sign-in. The safe
+ * same-origin return target survives the door and the sign-in.
+ */
+export function referDoorHref(returnTo = "/referrer-setup"): string {
+  return `${REFER_DOOR_ROUTE}?${new URLSearchParams({ returnTo: safeReturnTo(returnTo) })}`;
+}
+
 /** Same-origin paths only ("/x"), never "//host" or a scheme. */
 export function safeReturnTo(value: string | null | undefined, fallback = "/referrer-setup"): string {
   return value && /^\/(?!\/)[^\s\\]*$/.test(value) ? value : fallback;
+}
+
+/**
+ * Paths that are referrer surfaces (D-030, D-055, D-222, D-467, D-947): the shell's signed-out
+ * Sign in opens the work-email sign-in, and the seeker allowance pill and early-bird claim offer
+ * stay hidden. `/drive/:slug` (a public drive page for seekers too) and `/invite` (a seeker
+ * request mode beside the referrer invite mode) stay shared surfaces.
+ */
+export function isReferrerSurfacePath(path: string): boolean {
+  return /^\/(?:queue|referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$)|drives\/new(?:\/|$)|verified-history(?:\/|$))/.test(path);
 }

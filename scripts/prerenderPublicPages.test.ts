@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
+import { entrySnapshots, landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
@@ -140,9 +140,9 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain('href="/explore/stripe"');
     expect(html).toContain('href="/explore/infosys"');
     expect(html).toContain('href="/explore"');
-    // REFER-door (D-511): both referral actions now go to the door, which keeps the sign-in unchanged.
+    // REFER-door (D-511, D-973): both referral actions and the footer link go to the door, which keeps the sign-in unchanged.
     expect(html).toContain('href="/refer"');
-    expect(html).toContain('href="/referrer"');
+    expect(html).not.toContain('href="/referrer"');
     for (const link of ["/jobs", "/wall", "/premium", "/pricing", "/plans", "/about", "/contact", "/support"]) expect(html).toContain(`href="${link}"`);
     expect(html).toContain(homeLinks(policyLinks));
   });
@@ -168,6 +168,18 @@ describe("crawlable landing and public snapshots", () => {
     }
   });
 
+  it("sends every employee-verify CTA in the public snapshots through the referrer's door (D-973)", () => {
+    const all = [...publicSnapshots(), ...entrySnapshots()];
+    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify"]) {
+      const snapshot = all.find(item => item.route === route)!;
+      expect(snapshot.markup, route).not.toContain('href="/referrer"');
+      expect(snapshot.markup, route).toContain('href="/refer"');
+    }
+    // The wall's post-opportunity link stays: that page now goes through the door itself.
+    const wall = all.find(item => item.route === "/wall")!;
+    expect(wall.markup).toContain('href="/post-opportunity"');
+  });
+
   // AGENT-copy-auto-send-snapshot (D-711, D-153): the no-JS /developers snapshot matches the live page:
   // approval by default with opt-in auto-send inside a grant's limits, and the full grant REST surface.
   it("keeps the /developers snapshot truthful about auto-send and the grant REST surface", () => {
@@ -180,6 +192,16 @@ describe("crawlable landing and public snapshots", () => {
     expect(developers.markup).not.toContain("You approve every ask before it is sent");
     expect(developers.markup).not.toContain("each referral is sent only after you approve it");
     expect(developers.markup).not.toContain("drafts referral requests and tracks replies");
+  });
+
+  // COPY-credit-words-pages (D-173, D-180, D-787): the /employer no-JS snapshot uses referral words,
+  // never "credit(s)", and keeps its links and the "Employers never buy referrals" truth.
+  it("keeps the /employer snapshot in referral words, never credits", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(employer.markup).not.toMatch(/\bcredits?\b/i);
+    expect(employer.markup).toContain("Employers never buy referrals");
+    expect(employer.markup).toContain("unlock anonymized opt-in talent, and manage a self-serve promotion budget");
+    for (const link of ["/employer", "/jobs", "/pricing", "/contact"]) expect(employer.markup).toContain(`href="${link}"`);
   });
 
   // HELP-plan-carryover-truth (D-443): an agent reading /help without JavaScript reads every answer,
@@ -211,7 +233,7 @@ describe("crawlable landing and public snapshots", () => {
     expect(wall.markup).toContain("never an employee name, a candidate name or a resume");
     expect(wall.markup).toContain("GET /api/opportunities");
     expect(wall.markup).toContain("GET /api/drives");
-    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/referrer"]) expect(wall.markup).toContain(`href="${link}"`);
+    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/refer"]) expect(wall.markup).toContain(`href="${link}"`);
     const html = renderPublicPage(template, route("/wall"), wall.markup);
     expect(html).toContain('"@type":"WebPage"');
     expect(html).toContain('"name":"Referrals offered by verified employees"');
@@ -278,7 +300,7 @@ describe("public footer and /plans title say referral, never credit (D-588)", ()
 
   it("keeps every href and the footer order while the labels change", () => {
     expect(LANDING_EXPLORE.map(link => link.href)).toEqual([
-      "/explore", "/jobs", "/wall", "/referrer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
+      "/explore", "/jobs", "/wall", "/refer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
     ]);
   });
 

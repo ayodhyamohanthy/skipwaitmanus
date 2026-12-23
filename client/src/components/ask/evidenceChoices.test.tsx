@@ -96,6 +96,17 @@ describe("EvidenceChoices (D-572)", () => {
     expect(screen.getByRole("checkbox", { name: VOUCH_AI_CONSENT_LABEL })).toBeTruthy();
   });
 
+  it("gives the Sign in, Try again and Add one in Settings actions a 44px phone hit area (ASK-touch-targets)", () => {
+    render(<EvidenceChoices choices={state({ state: "signed-out" })} />);
+    expect(screen.getByRole("button", { name: "Sign in" }).className).toContain("g-hit");
+    cleanup();
+    render(<EvidenceChoices choices={state({ state: "failed" })} />);
+    expect(screen.getByRole("button", { name: "Try again" }).className).toContain("g-hit");
+    cleanup();
+    render(<EvidenceChoices choices={state({ employers: [] })} />);
+    expect(screen.getByRole("link", { name: "Add one in Settings" }).className).toContain("g-hit");
+  });
+
   it("sends only ticked ids and the consent boolean in the ask body, and omits evidence when none was chosen", () => {
     const base = { targetRoleUrl: "https://acme.example/jobs/1", reasons: ["One result"], resumeId: 44, companySlug: "acme", fastTrack: {}, confirmedCompanyDomain: undefined } as const;
     expect(buildAskBody({ ...base, evidence: { pastEmployerIds: [3, 7], aiBriefConsent: true } })).toEqual({

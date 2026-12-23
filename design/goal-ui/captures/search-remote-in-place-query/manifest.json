@@ -1,0 +1,131 @@
+{
+  "kind": "synthetic-search-remote-in-place-query-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-20T02:13:00.138Z",
+  "sourceCommit": "3c4ddec3eb46bb9d483ea4b3935bd0a522c5e344",
+  "component": "client/src/pages/Explore.tsx, client/src/pages/explore/UniversalSearchResults.tsx, client/src/pages/explore/universalSearch.ts, server/search.ts, shared/search.ts",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false,
+    "typeaheadForcedForFixture": true
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-remote-in-india",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-in-india",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=remote+in+india"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-remote-engineer-in-india",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-engineer-in-india",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=remote+engineer+in+india"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-remote-in-india",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-in-india",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=remote+in+india"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-remote-engineer-in-india",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-engineer-in-india",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=remote+engineer+in+india"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/search-remote-in-place-query/explore-remote-in-india-1280.png",
+    "design/goal-ui/captures/search-remote-in-place-query/explore-remote-engineer-in-india-1280.png",
+    "design/goal-ui/captures/search-remote-in-place-query/explore-remote-in-india-390.png",
+    "design/goal-ui/captures/search-remote-in-place-query/explore-remote-engineer-in-india-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/search/catalog data",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-20T02:13:07.304Z"
+}

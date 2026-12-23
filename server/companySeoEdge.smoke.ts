@@ -62,7 +62,7 @@ function smokeElement(html: string, selector: string, update: (next: string) => 
 const SHELL = `<!doctype html>
 <html lang="en"><head>
   <meta charset="UTF-8" />
-  <title>Get referred by a verified employee — skipwait.me</title>
+  <title>Search jobs and ask a verified employee for a referral — skipwait.me</title>
   <meta name="description" content="Generic shell" />
   <link rel="canonical" href="https://skipwait.me/" />
   <link rel="stylesheet" href="/assets/index-current.css" />

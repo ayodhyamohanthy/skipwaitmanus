@@ -9,6 +9,8 @@ import { registerScheduledJobsRoutes } from "./scheduledJobsRoutes";
 import {
   SCHEDULED_JOBS_MONITOR_CONFIG,
   SCHEDULED_JOBS_MONITOR_SLUG,
+  SCHEDULED_JOBS_SWEEPS_MONITOR_CONFIG,
+  SCHEDULED_JOBS_SWEEPS_MONITOR_SLUG,
   createTickHeartbeat,
   tickHeartbeatOutcome,
   type TickHeartbeatCheckIn,
@@ -169,5 +171,46 @@ describe("POST /api/internal/jobs/tick sends the Sentry Crons check-in", () => {
     expect(response.status).toBe(401);
     expect(capture).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("sweeps tick monitor (P0-jobs-sweeps-overdue)", () => {
+  it("checks the sweeps tick in to its own monitor on the :30 schedule", () => {
+    expect(SCHEDULED_JOBS_SWEEPS_MONITOR_SLUG).toBe("scheduled-jobs-sweeps-tick");
+    expect(SCHEDULED_JOBS_SWEEPS_MONITOR_CONFIG).toEqual({
+      schedule: { type: "crontab", value: "30 * * * *" },
+      timezone: "UTC",
+      checkinMargin: 5,
+      maxRuntime: 15,
+      failureIssueThreshold: 1,
+      recoveryThreshold: 1,
+    });
+  });
+
+  it("sends the sweeps tick's check-ins to the sweeps monitor and the main tick's to the hourly monitor", async () => {
+    const capture = vi.fn((_checkIn: TickHeartbeatCheckIn) => "check-in-1");
+    const app = express();
+    app.use(express.json());
+    const jobs: ScheduledJobDefinition[] = [
+      { name: "ask-expiry-sweep", description: "other", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: async () => ({ processed: 0, failed: 0 }) },
+      { name: "board-discovery-sweep", description: "sweep", windowMs: 60 * MINUTE, leaseMs: 10 * MINUTE, run: async () => ({ processed: 0, failed: 0 }) },
+      { name: "jobs-index-sweep", description: "sweep", windowMs: 60 * MINUTE, leaseMs: 10 * MINUTE, run: async () => ({ processed: 0, failed: 0 }) },
+    ];
+    registerScheduledJobsRoutes(app, {
+      resolveIdentity: async () => undefined,
+      tickSecret: () => SECRET,
+      now: () => NOW,
+      processStartMs: NOW - 48 * 60 * MINUTE,
+      store: memoryStore(),
+      jobs,
+      capture: vi.fn(),
+      heartbeat: scope => createTickHeartbeat({ active: () => true, capture, now: () => NOW, monitor: scope }),
+    });
+    await request(app).post(`${JOBS_TICK_PATH}?scope=sweeps`).set(JOBS_TICK_HEADER, token());
+    expect(capture).toHaveBeenNthCalledWith(1, { monitorSlug: SCHEDULED_JOBS_SWEEPS_MONITOR_SLUG, status: "in_progress" }, SCHEDULED_JOBS_SWEEPS_MONITOR_CONFIG);
+    expect(capture).toHaveBeenNthCalledWith(2, expect.objectContaining({ monitorSlug: SCHEDULED_JOBS_SWEEPS_MONITOR_SLUG, status: "ok", checkInId: "check-in-1" }));
+    capture.mockClear();
+    await request(app).post(`${JOBS_TICK_PATH}?scope=main`).set(JOBS_TICK_HEADER, token());
+    expect(capture).toHaveBeenNthCalledWith(1, { monitorSlug: SCHEDULED_JOBS_MONITOR_SLUG, status: "in_progress" }, SCHEDULED_JOBS_MONITOR_CONFIG);
   });
 });

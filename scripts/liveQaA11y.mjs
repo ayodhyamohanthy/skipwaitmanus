@@ -193,6 +193,23 @@ function focusProblem(state) {
   return null;
 }
 
+// Issue #3729: reduced motion sets transition-duration: .01ms on every element, which activates the initial
+// transition-property: all; the focus ring's box-shadow is still transparent on the first frame after Tab.
+// Wait for the focused element's finite animations to finish before measuring the focus snapshot.
+async function settleFocusAnimations(page) {
+  await page.evaluate(() => {
+    const finite = document.getAnimations().filter(animation => {
+      const end = animation.effect?.getComputedTiming().endTime;
+      return typeof end === "number" && Number.isFinite(end) && animation.playState !== "finished";
+    });
+    if (!finite.length) return true;
+    return Promise.race([
+      Promise.all(finite.map(animation => animation.finished.then(() => true, () => true))).then(() => true),
+      new Promise(resolve => setTimeout(() => resolve(false), 250)),
+    ]);
+  }).catch(() => {});
+}
+
 export async function keyboardStep(page, { selector, activate, maxTabs = 120, direction = "Tab" } = {}) {
   const activation = activate === " " ? "Space" : activate;
   const keys = new Set(["Enter", "Space", "Escape", "Tab", "Shift+Tab"]);
@@ -202,6 +219,7 @@ export async function keyboardStep(page, { selector, activate, maxTabs = 120, di
   const target = page.locator(selector);
   for (let tabs = 1; tabs <= maxTabs; tabs++) {
     await page.keyboard.press(direction);
+    await settleFocusAnimations(page);
     const reason = focusProblem(await page.evaluate(focusSnapshot));
     if (reason) return { ok: false, reason, tabs };
     const count = await target.count();
@@ -217,6 +235,7 @@ export async function keyboardStep(page, { selector, activate, maxTabs = 120, di
       if (activation !== undefined) {
         await page.keyboard.press(activation);
         if (activation === "Tab" || activation === "Shift+Tab") {
+          await settleFocusAnimations(page);
           const reason = focusProblem(await page.evaluate(focusSnapshot));
           if (reason) return { ok: false, reason, tabs: tabs + 1 };
         }

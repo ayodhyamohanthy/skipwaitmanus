@@ -1,10 +1,13 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
   classifyDevicePromptSurface,
+  oneTapFitsViewport,
+  ONE_TAP_MIN_VIEWPORT_WIDTH,
   type DevicePromptIntent,
   type DevicePromptSurface,
 } from "@shared/deviceAutoPrompt";
@@ -232,6 +235,7 @@ async function attemptConditionalPasskey(returnTo: string, storage: DevicePrompt
       ceremonyId: options.data.ceremonyId,
     });
     if (!verify.ok || verify.data.signedIn !== true) return "failed";
+    if (plane === "seeker") trackSignupComplete("passkey");
     rememberPasskeyHint();
     storage.recordDismissal("programmatic", now());
     window.location.assign(returnTo);
@@ -247,6 +251,8 @@ type GoogleOneTapOptions = {
   navigate?: (url: string) => void;
   /** Issue #2850: a refused or failed verify is shown, never swallowed. */
   notify?: (message: string) => void;
+  /** ONE-TAP-narrow-phone: the viewport the prompt must fit in; defaults to the live window. */
+  viewportWidth?: number;
 };
 
 export const ONE_TAP_FAILED_FALLBACK = "Google sign-in didn't finish. Try again or use another way to sign in.";
@@ -263,6 +269,11 @@ function internalRedirect(value: unknown): string | null {
 }
 
 async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions = {}): Promise<void> {
+  // ONE-TAP-narrow-phone (23 Dec 2026): a 240px provider iframe on a 320 or 360 phone covers the hero input and
+  // the create-account link, so the prompt is not asked for where it cannot sit. Checked before the ceremony
+  // request, so a narrow phone makes no network call for a prompt that would never be usable.
+  const viewportWidth = options.viewportWidth ?? (typeof window === "undefined" ? ONE_TAP_MIN_VIEWPORT_WIDTH : window.innerWidth);
+  if (!oneTapFitsViewport(viewportWidth)) return;
   const clientId = (options.googleClientId ?? ((import.meta.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID as string | undefined) ?? "")).trim();
   if (!clientId) return;
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
@@ -272,7 +283,9 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   try {
     ceremony = await postJson("/api/auth/one-tap/ceremony", {});
   } catch {
-    notify(ONE_TAP_NETWORK_FAILED);
+    // D-925: the background attempt never showed the person a Google prompt; a ceremony request
+    // that cannot reach SkipWait before any prompt or user action fails quietly instead of
+    // blaming their connection on arrival. A picked account's verify failure still notifies.
     return;
   }
   if (!ceremony.ok || typeof ceremony.data.nonce !== "string") {
@@ -301,6 +314,7 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
         credentialReturned = true;
         void postJson("/api/auth/one-tap/verify", { credential: response.credential, returnTo }).then(result => {
           if (result.ok && result.data.signedIn === true) {
+            trackSignupComplete("google");
             navigate(typeof result.data.redirectTo === "string" ? result.data.redirectTo : returnTo);
             return;
           }
@@ -352,6 +366,8 @@ export type DeviceAutoPromptRunInput = {
   googleClientId?: string;
   navigate?: (url: string) => void;
   notify?: (message: string) => void;
+  /** ONE-TAP-narrow-phone: the viewport the prompt must fit in; defaults to the live window. */
+  viewportWidth?: number;
 };
 
 /** Pure orchestration: policy, one reservation, then one provider. Returns what it did. */
@@ -391,7 +407,7 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
   // Never ask a server that cannot issue a nonce: it would answer 503 on every signed-out page.
   if (!(input.oneTapReady ?? (() => serverOneTapReady))()) return "skipped";
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {
-    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify,
+    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify, viewportWidth: input.viewportWidth,
   });
   return "attempted";
 }

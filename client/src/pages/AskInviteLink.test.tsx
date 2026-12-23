@@ -5,10 +5,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AskInviteLink from "./AskInviteLink";
 import { ASK_INVITE_STATE_COPY, type AskInviteLanding } from "@shared/askInvites";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { AskInviteApiError } from "@/components/requests/askInviteApi";
 
 const TOKEN = "K".repeat(43);
+/** D-987: the employer-policy door comes before the work-email sign-in (D-508 (5)). */
+const doorHref = (path: string) => `/refer?returnTo=${encodeURIComponent(path)}`;
 const { auth, flags, route, api, access } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: false },
   flags: { byor: true },
@@ -76,8 +77,16 @@ describe("/r/:token BYOR landing", () => {
     expect(document.body.textContent).toMatch(/referral/i);
     expect(document.body.textContent).not.toMatch(/\bask\b/i);
     const signIn = screen.getByRole("link", { name: "Use your company email" });
-    expect(signIn.getAttribute("href")).toBe(referrerSignInHref(`/r/${TOKEN}`));
-    expect(signIn.getAttribute("href")).toContain("intent=referrer");
+    expect(signIn.getAttribute("href")).toBe(doorHref(`/r/${TOKEN}`));
+  });
+
+  it("keeps the signed-in claim path off the employer-policy door", async () => {
+    api.fetch.mockResolvedValue({ ...openLanding, lockedFileCount: 0 });
+    auth.isSignedIn = true;
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Take this referral request" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Use your company email" })).toBeNull();
+    expect(document.querySelector('a[href^="/refer"]')).toBeNull();
   });
 
   it("shows note and locked-file count only when the server returns verified-company fields", async () => {
@@ -141,7 +150,7 @@ describe("/r/:token BYOR landing", () => {
     expect(await screen.findByText(/Use a verified work email at Acme/)).toBeTruthy();
     expect(document.body.textContent).toMatch(/referral/i);
     expect(document.body.textContent).not.toMatch(/\bask\b/i);
-    expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("href")).toBe(referrerSignInHref(`/r/${TOKEN}`));
+    expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("href")).toBe(doorHref(`/r/${TOKEN}`));
   });
 
   it.each([

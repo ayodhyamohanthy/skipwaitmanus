@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { companyDomainSchema, companyIdentityFieldsSchema } from "./companies";
 
-export const REFERRAL_DRIVES_ENABLED = true;
+export { REFERRAL_DRIVES_ENABLED } from "./clientRouteFlags";
 export const REFERRAL_DRIVE_TTL_DAYS = 30;
 export const REFERRAL_DRIVE_TTL_MS = REFERRAL_DRIVE_TTL_DAYS * 24 * 60 * 60 * 1000;
 export const REFERRAL_DRIVE_MAX_ROLES = 10;

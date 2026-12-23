@@ -46,10 +46,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("GoalAppShell Find continuity mount (D-057-referrer-continuity.find)", () => {
-  it.each(["/explore", "/explore/acme", "/companies/acme.com"])("mounts the nudge once on Find path %s", path => {
+  it.each(["/explore", "/explore/acme", "/companies/acme.com"])("mounts the nudge once on Find path %s", async path => {
     state.path = path;
     renderShell("find");
-    expect(screen.getAllByTestId("find-nudge")).toHaveLength(1);
+    // PERF-phone-budget-2500-next: the nudge loads on demand, so wait for its chunk.
+    expect(await screen.findAllByTestId("find-nudge")).toHaveLength(1);
     expect(screen.getByText("page")).toBeTruthy();
   });
 

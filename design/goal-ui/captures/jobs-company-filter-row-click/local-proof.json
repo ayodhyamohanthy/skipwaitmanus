@@ -1,0 +1,115 @@
+{
+  "origin": "http://127.0.0.1:57166",
+  "scope": "Synthetic fixture rows only; real MySQL SQL, live sign-in and canonical release proof are separate",
+  "viewports": [
+    {
+      "width": 1280,
+      "touch": false,
+      "afterRow": {
+        "company": [
+          "fictional-foundry"
+        ],
+        "panelOpen": true,
+        "focused": "Fictional Foundry (3)",
+        "listed": 3
+      },
+      "afterClear": {
+        "company": [],
+        "panelOpen": true,
+        "listed": 18
+      },
+      "escapeFocus": "Company: Any company",
+      "outsideClosed": true,
+      "afterFilterPick": {
+        "company": [
+          "acme-labs",
+          "globex-demo"
+        ],
+        "panelOpen": true
+      },
+      "pageErrors": [],
+      "accessibility": [
+        {
+          "state": "company-row-selected",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "company-row-two-selected",
+          "serious": [],
+          "other": []
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "touch": true,
+      "afterRow": {
+        "company": [
+          "fictional-foundry"
+        ],
+        "panelOpen": true,
+        "focused": "Fictional Foundry (3)",
+        "listed": 3
+      },
+      "afterClear": {
+        "company": [],
+        "panelOpen": true,
+        "listed": 18
+      },
+      "escapeFocus": null,
+      "outsideClosed": true,
+      "afterFilterPick": {
+        "company": [
+          "acme-labs",
+          "globex-demo"
+        ],
+        "panelOpen": true
+      },
+      "pageErrors": [],
+      "accessibility": [
+        {
+          "state": "company-row-selected",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "company-row-two-selected",
+          "serious": [],
+          "other": []
+        }
+      ]
+    }
+  ],
+  "requests": [
+    [
+      "fictional-foundry"
+    ],
+    [
+      "fictional-foundry",
+      "northwind-example"
+    ],
+    [
+      "acme-labs"
+    ],
+    [
+      "acme-labs",
+      "globex-demo"
+    ],
+    [
+      "fictional-foundry"
+    ],
+    [
+      "fictional-foundry",
+      "northwind-example"
+    ],
+    [
+      "acme-labs"
+    ],
+    [
+      "acme-labs",
+      "globex-demo"
+    ]
+  ],
+  "checkedAt": "2026-12-20T19:53:02.883Z"
+}

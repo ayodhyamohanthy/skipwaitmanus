@@ -54,6 +54,38 @@ function flushPending(sdk: MixpanelGlobal): void {
   }
 }
 
+/** The init options every load uses: no page view, no IP, Mixpanel's own storage, respect DNT. */
+function mixpanelOptions(): Record<string, unknown> {
+  return {
+    // No automatic page view: the four journey events are explicit, and a page view of a
+    // single-use link would carry a token in its URL.
+    track_pageview: false,
+    // Mixpanel's own storage. This is the identity Mixpanel assigns; we send none of ours.
+    persistence: "localStorage",
+    // No IP address from the browser; the project must not need it for the journey shape.
+    ip: false,
+    api_host: "https://api-js.mixpanel.com",
+    // Respect Do Not Track. A visitor who asked not to be tracked is not tracked.
+    ignore_dnt: false,
+    loaded: () => {
+      initialized = true;
+      loading = false;
+    },
+  };
+}
+
+/**
+ * The snippet's global stub. Mixpanel's library reads `window.mixpanel` as the snippet's array
+ * carrying `__SV` and the queued `[token, options, name]` init call; without it the library logs
+ * `"mixpanel" object not initialized` and never creates the instance (found live 21 Dec 2026).
+ */
+function snippetStub(token: string, options: Record<string, unknown>): MixpanelGlobal {
+  const stub = [] as unknown as MixpanelGlobal & { __SV: number; _i: unknown[] };
+  stub.__SV = 1.2;
+  stub._i = [[token, options, "mixpanel"]];
+  return stub;
+}
+
 function initialise(token: string): void {
   const sdk = typeof window === "undefined" ? undefined : window.mixpanel;
   if (!sdk || typeof sdk.init !== "function") {
@@ -62,22 +94,7 @@ function initialise(token: string): void {
     return;
   }
   try {
-    sdk.init(token, {
-      // No automatic page view: the four journey events are explicit, and a page view of a
-      // single-use link would carry a token in its URL.
-      track_pageview: false,
-      // Mixpanel's own storage. This is the identity Mixpanel assigns; we send none of ours.
-      persistence: "localStorage",
-      // No IP address from the browser; the project must not need it for the journey shape.
-      ip: false,
-      api_host: "https://api-js.mixpanel.com",
-      // Respect Do Not Track. A visitor who asked not to be tracked is not tracked.
-      ignore_dnt: false,
-      loaded: () => {
-        initialized = true;
-        loading = false;
-      },
-    });
+    sdk.init(token, mixpanelOptions());
     initialized = true;
     loading = false;
     if (optedOut) {
@@ -120,6 +137,11 @@ export function initMixpanel(): boolean {
   }
   loading = true;
   try {
+    const options = mixpanelOptions();
+    // The library reads the snippet's array stub on load; a stale stub without init is replaced.
+    if (!window.mixpanel || typeof window.mixpanel.init !== "function") {
+      window.mixpanel = snippetStub(token, options);
+    }
     const script = document.createElement("script");
     script.src = MIXPANEL_SCRIPT_SRC;
     script.async = true;

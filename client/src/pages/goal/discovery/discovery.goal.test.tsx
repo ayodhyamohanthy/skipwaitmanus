@@ -23,6 +23,8 @@ vi.mock("@shared/reach", async original => ({ ...await original<typeof ReachModu
 vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/", go] }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+const referrerAccess = vi.hoisted(() => ({ status: "signed-out" as string }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: referrerAccess.status }) }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 // Preserve the existing page as the explicit JOBS_RESULTS_V2=false rollback contract.
 vi.mock("@shared/jobsResults", async importOriginal => ({
@@ -61,13 +63,13 @@ const jobs = [
 
 // FIX-jobs-catalog-search (issue 1706): the universal search's answer (shared/search.ts), synthetic rows only.
 const catalogHit = (over: Json = {}) => ({ id: 901, companySlug: "synthetic", companyName: "Synthetic Co", title: "Platform Engineer", locations: ["Remote"], applyUrl: "https://careers.synthetic.example/jobs/901", publishedAt: "2026-11-19T00:00:00.000Z", level: 5, referrerPresence: "none", ...over });
-const searchAnswer = (query: string, hits: Json[] = []) => ({ kind: "job-title", query, companies: [], discovered: [], discoveryState: "ok", jobLink: null, jobs: hits, catalogState: "ok" });
+const searchAnswer = (query: string, hits: Json[] = [], aliasFor?: { query: string; slug: string; name: string }) => ({ kind: "job-title", query, companies: [], discovered: [], discoveryState: "ok", jobLink: null, jobs: hits, catalogState: "ok", ...(aliasFor ? { aliasFor } : {}) });
 
-function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200, catalog = [] as Json[], searchStatus = 200 } = {}) {
+function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200, catalog = [] as Json[], searchStatus = 200, aliasFor = undefined as { query: string; slug: string; name: string } | undefined } = {}) {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/search/company-resolution") return { ...ok({ ok: true }), status: 202 };
-    if (url.startsWith("/api/search?")) return searchStatus === 200 ? ok(searchAnswer(new URL(url, "https://x.example").searchParams.get("q") ?? "", catalog)) : fail({ error: "We could not search right now" }, searchStatus);
+    if (url.startsWith("/api/search?")) return searchStatus === 200 ? ok(searchAnswer(new URL(url, "https://x.example").searchParams.get("q") ?? "", catalog, aliasFor)) : fail({ error: "We could not search right now" }, searchStatus);
     if (url.startsWith("/api/saved-roles/")) return toggleStatus === 200 ? ok({ saved: init?.method === "PUT" }) : fail({ error: "We could not update your saved roles" });
     if (url === "/api/saved-roles") return ok({ saved: saved.map(jobId => ({ jobId })) });
     return jobsStatus === 200 ? ok({ jobs: list }) : fail({ error: "We could not load the job list" }, jobsStatus);
@@ -78,7 +80,7 @@ function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggl
 
 let queryClient: QueryClient;
 const render = (ui: React.ReactElement) => renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
-beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
+beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; referrerAccess.status = "signed-out"; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
 afterEach(() => { cleanup(); queryClient.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("goal /wall", () => {
@@ -93,6 +95,34 @@ describe("goal /wall", () => {
     expect(screen.getByText("Verified employee at")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Share an opening you can refer for" }).getAttribute("href")).toBe("/post-opportunity");
     expect(container.textContent).not.toMatch(/@/);
+  });
+
+  it("offers Share a referral drive to a verified referrer beside the opening link", async () => {
+    stubWall();
+    referrerAccess.status = "verified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.getByRole("link", { name: "Share a referral drive" }).getAttribute("href")).toBe("/drives/new");
+    cleanup();
+    referrerAccess.status = "unverified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByRole("link", { name: "Share a referral drive" })).toBeNull();
+  });
+
+  it("offers the public referrals link to a verified or code-required referrer, not an unverified visitor", async () => {
+    stubWall();
+    for (const status of ["verified", "code_required"]) {
+      referrerAccess.status = status;
+      render(<GoalWall />);
+      await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+      expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
+      cleanup();
+    }
+    referrerAccess.status = "unverified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByRole("link", { name: "Public referrals link" })).toBeNull();
   });
 
   it("hands the chosen opening to /start as the referral draft", async () => {
@@ -364,6 +394,23 @@ describe("goal /jobs", () => {
     expect(go).toHaveBeenCalledWith("/start");
   });
 
+  it("D-785: the paste action navigates to /start and sets no sample-role flag", async () => {
+    stubJobs();
+    render(<GoalJobs />);
+    await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
+    fireEvent.click(screen.getByRole("button", { name: "Paste it instead." }));
+    expect(go).toHaveBeenCalledWith("/start");
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
+  });
+
+  it("D-785: no company is labelled as a sample role", async () => {
+    stubJobs({ list: [{ id: 13, title: "Product Designer", company: "acme.com", location: "Remote", seniority: "Mid", workMode: "Remote", targetRoleUrl: "https://acme.com/jobs/13" }] });
+    render(<GoalJobs />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByText(/Sample role/)).toBeNull();
+    expect(screen.getAllByText(/acme\.com/).length).toBeGreaterThan(0);
+  });
+
   it("a role without a job link cannot commit and says why", async () => {
     stubJobs();
     saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://other.example/jobs/old" });
@@ -468,10 +515,28 @@ describe("goal /jobs", () => {
     // Careers-site rows are never published as JobPosting markup (D-193).
     expect(document.head.innerHTML).not.toContain("Platform Engineer");
     expect(document.head.innerHTML).not.toContain("Data Engineer");
-    fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Ask for a referral/ })[1]);
     expect(readReferralDraft()?.targetUrl).toBe("https://jobs.example.org/data-engineer");
     expect(localStorage.getItem("bridge-target-url")).toBe("https://jobs.example.org/data-engineer");
     expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("D-1026: an alias answer says which company it resolved to above the catalog results", async () => {
+    window.history.replaceState(null, "", "/jobs?q=synth");
+    stubJobs({ list: [], catalog: [catalogHit()], aliasFor: { query: "synth", slug: "synthetic", name: "Synthetic Co" } });
+    render(<GoalJobs />);
+    const caption = await screen.findByTestId("alias-caption");
+    expect(caption.textContent).toBe("Showing Synthetic Co for synth.");
+    const heading = screen.getByRole("heading", { level: 3, name: "Platform Engineer" });
+    expect(caption.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("D-1026: an alias answer still names the company when no jobs match", async () => {
+    window.history.replaceState(null, "", "/jobs?q=synth");
+    stubJobs({ list: [], catalog: [], aliasFor: { query: "synth", slug: "synthetic", name: "Synthetic Co" } });
+    render(<GoalJobs />);
+    expect(await screen.findByText("No jobs match. Try a broader search.")).toBeTruthy();
+    expect(screen.getByTestId("alias-caption").textContent).toBe("Showing Synthetic Co for synth.");
   });
 
   it("records the chosen catalog company once per deliberate referral gesture without delaying its draft handoff", async () => {
@@ -481,7 +546,7 @@ describe("goal /jobs", () => {
     const pending = Promise.withResolvers<string | null>();
     getToken.mockReturnValue(pending.promise);
     render(<GoalJobs />);
-    const buttons = await screen.findAllByRole("button", { name: "Ask for a referral" });
+    const buttons = await screen.findAllByRole("button", { name: /Ask for a referral/ });
     const events = () => fetch.mock.calls.filter(([url]) => url === "/api/search/company-resolution");
     expect(events()).toHaveLength(0);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search roles" }), { target: { value: "" } });
@@ -505,7 +570,7 @@ describe("goal /jobs", () => {
     window.history.replaceState(null, "", "/jobs?q=engineer");
     const fetch = stubJobs({ list: [], catalog: [catalogHit()] });
     render(<GoalJobs />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ask for a referral/ }));
     expect(readReferralDraft()?.targetUrl).toBe("https://careers.synthetic.example/jobs/901");
     expect(go).toHaveBeenCalledWith("/start");
     expect(getToken).not.toHaveBeenCalled();

@@ -17,15 +17,43 @@ type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => P
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
 type Context = Parameters<PagesFunction<Env>>[0];
 
+/**
+ * JOBS-edge-cache (23 Dec 2026): the API answers in ~0.15s warm and ~2.2s cold, and a cold answer lost the
+ * race with STREAMED_LIST_WAIT_MS, so a cold visitor got a document with no jobs and then paid the same
+ * round trip again in the browser. This keeps the page-1 answer at the edge for half a minute, so one cold
+ * API hit is paid once per colo per half-minute instead of by every visitor, and the streamed document
+ * carries the list again. A miss, a cache error or a missing Cache API never changes the answer.
+ */
+export const RESULTS_EDGE_CACHE_SECONDS = 30;
+
+type CacheStorage = { default?: { match: (request: Request) => Promise<Response | undefined>; put: (request: Request, response: Response) => Promise<void> } };
+
 async function readResults(env: Env, apiOrigin: string, filters: JobsResultsFilters, offset: number): Promise<JobsResultsResponse | null> {
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
   params.set("offset", String(offset));
   const target = `${apiOrigin}/api/jobs/results?${params}`;
+  const cache = (globalThis as { caches?: CacheStorage }).caches?.default;
+  const key = cache ? new Request(target, { method: "GET" }) : null;
+  if (cache && key) {
+    try {
+      const hit = await cache.match(key);
+      const cached = hit ? jobsResultsResponseSchema.safeParse(await hit.json()) : null;
+      if (cached?.success) return cached.data;
+    } catch { /* a broken cache entry is a miss */ }
+  }
   const read = await readPublicPageJson({
     url: target, schema: jobsResultsResponseSchema, fetcher: env.API,
     headers: { "user-agent": "skipwait-jobs-page/1.0 (+https://skipwait.me/llms.txt)" },
   });
-  return read.ok ? read.data : null;
+  if (!read.ok) return null;
+  if (cache && key) {
+    try {
+      await cache.put(key, new Response(JSON.stringify(read.data), {
+        headers: { "content-type": "application/json", "cache-control": `public, max-age=${RESULTS_EDGE_CACHE_SECONDS}` },
+      }));
+    } catch { /* storing is best effort; the answer is already read */ }
+  }
+  return read.data;
 }
 
 /** Serves today's page, says it is a fallback and keeps a hiccup from being cached for 30 s. */
@@ -37,6 +65,15 @@ async function fallback(context: Context, message: string): Promise<Response> {
   headers.set("x-skipwait-snapshot-fallback", "1");
   return new Response(context.request.method === "HEAD" ? null : response.body, { status: response.status, statusText: response.statusText, headers });
 }
+
+/**
+ * D-925 (Refs #3633): the streamed page holds the document open for the server-rendered list for at
+ * most this long. A page's deferred module entry and DOMContentLoaded wait for the response to close,
+ * so waiting through the read's 2.5 s timeout and 6 s retry on a cold API held live 390 slow-4G
+ * commit usable over 5000 ms. After this bound the shell closes and the app loads its own list; a
+ * warm API answers in about 0.7 s and still injects the whole no-JS list.
+ */
+export const STREAMED_LIST_WAIT_MS = 2000;
 
 /** D-744: send the shell head immediately, then the server-rendered list when the API answers. */
 function streamJobsListPage(head: string, bodyPromise: Promise<string>): Response {
@@ -93,11 +130,23 @@ export const onRequest: PagesFunction<Env> = async context => {
     }
     const parts = splitJobsListShell(shell, 1);
     if (parts === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
-    const bodyPromise = resultsPromise.then(results => {
-      if (results === null) return `</div>${parts.tail}`;
-      const streamed = renderJobsListStream(shell, results, state.filters, state.selectedId, 1);
-      return streamed ? streamed.body : `</div>${parts.tail}`;
-    }, () => `</div>${parts.tail}`);
+    const closedShell = `</div>${parts.tail}`;
+    const bodyPromise = new Promise<string>(resolve => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (body: string) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        resolve(body);
+      };
+      timer = setTimeout(() => finish(closedShell), STREAMED_LIST_WAIT_MS);
+      resultsPromise.then(results => {
+        if (results === null) { finish(closedShell); return; }
+        const streamed = renderJobsListStream(shell, results, state.filters, state.selectedId, 1);
+        finish(streamed ? streamed.body : closedShell);
+      }, () => finish(closedShell));
+    });
     return streamJobsListPage(parts.head, bodyPromise);
   }
   let page = state.page;

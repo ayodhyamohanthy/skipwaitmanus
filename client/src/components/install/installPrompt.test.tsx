@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallPrompt, MOBILE_INSTALL_PROMPT, notifyInstallSuccess } from "./InstallPrompt";
-import { InstalledAppBadge } from "../PwaStatus";
+import { InstalledAppBadge } from "./InstalledAppBadge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { decideReview } from "@/lib/threadApi";
 const auth = vi.hoisted(() => ({ isSignedIn: true, userId: "1", getToken: vi.fn(async () => null) }));

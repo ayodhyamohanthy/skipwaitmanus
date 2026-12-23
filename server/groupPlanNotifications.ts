@@ -9,10 +9,14 @@
  * - Provider acceptance is recorded truthfully and is terminal. "Accepted" is provider acceptance,
  *   never inbox delivery; no status claims the person received or opened the email.
  * - A lease is taken by an atomic conditional update before the provider call (no network under a
- *   database lock). A crash before or after the send leaves `unknown`; retries are capped at five
- *   attempts with capped exponential backoff, then the row becomes durable admin review.
+ *   database lock). The claim writes the pre-send state (`pending` with attempts > 0); `markProviderCall`
+ *   writes `unknown` immediately before the provider call. A crash before that write sent nothing and may
+ *   retry inside the same UTC day; a crash or a lost acknowledgement from there on stays `unknown` and
+ *   reserves the recipient's day. Retries are capped at five attempts with capped exponential backoff,
+ *   then the row becomes durable admin review.
  * - At most one activation email per recipient per UTC day (D-060). A second obligation for the same
- *   destination waits for the next UTC day instead of being dropped or sent twice.
+ *   destination waits for the next UTC day instead of being dropped or sent twice; a row that may have
+ *   reached the provider today (`unknown`, `accepted`, or `review` after attempts) reserves the day.
  * - The claim link uses the canonical public origin and the existing `mintClaimToken` /
  *   `hashedClaimToken` contract. Only the token hash is stored; no token, address, credential or buyer
  *   detail is logged here. The email carries no buyer identity and no other recipient's address.
@@ -22,7 +26,7 @@
  * The notifier is unmounted: GROUP-api composes it with a resolved session/job and the real store once
  * the upstream GROUP-payments settlement exists. Group switches stay off.
  */
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import { z } from "zod";
 import { groupPlanAllocations, groupPlanEmailOutbox } from "../drizzle/schema";
@@ -105,15 +109,31 @@ export type GroupCompleteAttemptInput = {
   readonly nextAttemptAt: string;
 };
 
+/** The pre-provider-call write: the claim's attempt and lease fence it. */
+export type GroupProviderCallInput = {
+  readonly id: number;
+  readonly attempt: number;
+  readonly leaseUntil: string;
+  readonly now: string;
+};
+
 /** Storage boundary. The Drizzle adapter below implements it against the migrated groupPlanEmailOutbox. */
 export interface GroupNotificationStore {
   readAllocation(allocationId: string): Promise<GroupActivationAllocationFacts | null>;
   findActivation(allocationId: string): Promise<GroupActivationOutboxRow | null>;
   insertActivation(input: { allocationId: string; destination: string; now: string }): Promise<{ row: GroupActivationOutboxRow; created: boolean }>;
   listDue(input: { now: string; limit: number }): Promise<readonly GroupActivationOutboxRow[]>;
+  /** Paid allocations with no activation obligation yet (settlement or recovery missed the enqueue). */
+  listPaidWithoutActivation?(input: { limit: number }): Promise<readonly string[]>;
   /** Moves retryable rows at the attempt cap (for example after a crash on the final attempt) to durable review. */
   sweepExhausted(input: { now: string }): Promise<number>;
   claimForSend(input: GroupClaimForSendInput): Promise<GroupClaimForSendResult>;
+  /**
+   * Writes the provider-call state (`unknown`) immediately before the provider call, fenced on the claim's
+   * attempt and lease. A claim that dies before this write stays `pending` with attempts > 0 (nothing was
+   * sent, so it may retry inside the same UTC day); a lost acknowledgement stays `unknown` and reserves the day.
+   */
+  markProviderCall(input: GroupProviderCallInput): Promise<boolean>;
   completeAttempt(input: GroupCompleteAttemptInput): Promise<boolean>;
   listReview(limit: number): Promise<readonly GroupActivationOutboxRow[]>;
 }
@@ -149,6 +169,8 @@ export interface GroupActivationStatus {
 
 export interface GroupActivationNotifier {
   enqueuePaidActivation(allocationId: string): Promise<GroupEnqueueResult>;
+  /** Enqueues every paid allocation that has no activation obligation yet (GROUP-qa gap 4). */
+  enqueueMissingPaid(input?: { limit?: number }): Promise<number>;
   runDue(input?: { limit?: number }): Promise<GroupActivationRunSummary>;
   readStatus(allocationId: string): Promise<GroupActivationStatus | null>;
   readReviewQueue(limit?: number): Promise<readonly GroupActivationStatus[]>;
@@ -259,6 +281,18 @@ export function createGroupActivationNotifier(deps: GroupActivationNotificationD
     return { status: inserted.created ? "enqueued" : "exists", allocationId };
   }
 
+  async function enqueueMissingPaid(input: { limit?: number } = {}): Promise<number> {
+    if (!deps.store.listPaidWithoutActivation) return 0;
+    const limit = Math.min(Math.max(Math.trunc(input.limit ?? 25), 1), GROUP_ACTIVATION_MAX_BATCH);
+    const ids = await deps.store.listPaidWithoutActivation({ limit });
+    let enqueued = 0;
+    for (const allocationId of ids) {
+      const result = await enqueuePaidActivation(allocationId);
+      if (result.status === "enqueued") enqueued += 1;
+    }
+    return enqueued;
+  }
+
   async function runDue(input: { limit?: number } = {}): Promise<GroupActivationRunSummary> {
     // Fail loudly before any row is touched, as the other outbound-link jobs do.
     const baseOrigin = origin();
@@ -287,6 +321,13 @@ export function createGroupActivationNotifier(deps: GroupActivationNotificationD
         continue;
       }
       summary.claimed += 1;
+      // The claim wrote the pre-send state (`pending` with attempts > 0): a crash before this write sent
+      // nothing and may retry inside the same UTC day. Mark the provider call before calling the provider,
+      // so a crash or a lost acknowledgement from here on stays `unknown` and reserves the recipient's day.
+      const marked = await deps.store.markProviderCall({
+        id: claim.row.id, attempt: claim.attempt, leaseUntil: claim.leaseUntil, now: iso(attemptAt),
+      });
+      if (!marked) { summary.stale += 1; continue; }
 
       let outcome: GroupActivationSendOutcome;
       try {
@@ -324,7 +365,7 @@ export function createGroupActivationNotifier(deps: GroupActivationNotificationD
     return (await deps.store.listReview(bounded)).map(describeActivationStatus);
   }
 
-  return { enqueuePaidActivation, runDue, readStatus, readReviewQueue };
+  return { enqueuePaidActivation, enqueueMissingPaid, runDue, readStatus, readReviewQueue };
 }
 
 /* ------------------------------------------------------------------------------------------------ */
@@ -406,6 +447,22 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
       return rows.map(decodeOutbox);
     },
 
+    async listPaidWithoutActivation({ limit }) {
+      const rows = await db.select({ id: groupPlanAllocations.id }).from(groupPlanAllocations)
+        .leftJoin(groupPlanEmailOutbox, and(
+          eq(groupPlanEmailOutbox.allocationId, groupPlanAllocations.id),
+          eq(groupPlanEmailOutbox.purpose, GROUP_ACTIVATION_PURPOSE),
+        ))
+        .where(and(
+          inArray(groupPlanAllocations.state, [...PAID_STATES]),
+          isNotNull(groupPlanAllocations.paidAt),
+          isNotNull(groupPlanAllocations.paymentComponentId),
+          isNull(groupPlanEmailOutbox.id),
+        ))
+        .orderBy(asc(groupPlanAllocations.updatedAt), asc(groupPlanAllocations.id)).limit(limit);
+      return rows.map(row => row.id);
+    },
+
     async sweepExhausted({ now }) {
       const at = new Date(now);
       const result = await db.update(groupPlanEmailOutbox).set({
@@ -445,8 +502,16 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           return { status: "preferences" };
         }
         const dayStart = new Date(input.dayStart);
-        const conflicting = recipientRows.some(row => Number(row.id) !== input.id
-          && row.attempts > 0 && row.updatedAt.getTime() >= dayStart.getTime());
+        // D-060: an obligation that may already have reached the provider today reserves the recipient's day.
+        // Another obligation of the same recipient that was attempted today reserves it conservatively; this
+        // row's own earlier attempt reserves it only when it may have reached the provider (`unknown`,
+        // `accepted`, or `review` after attempts). A `pending` row with attempts > 0 is a claim that died
+        // before the provider call (nothing was sent), and a `failed` attempt was refused by the provider;
+        // neither reserves the day, so both retry today.
+        const reservesDay = (row: typeof current) => row.attempts > 0
+          && row.updatedAt.getTime() >= dayStart.getTime()
+          && (Number(row.id) !== input.id || row.providerState === "unknown" || row.providerState === "accepted" || row.providerState === "review");
+        const conflicting = recipientRows.some(reservesDay);
         if (conflicting) {
           const next = new Date(input.dayEnd);
           await tx.update(groupPlanEmailOutbox).set({ nextAttemptAt: next, updatedAt: at }).where(and(
@@ -454,8 +519,10 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           ));
           return { status: "day_capped", nextAttemptAt: next.toISOString() };
         }
+        // The claim writes the pre-send state (`pending` with attempts > 0); markProviderCall writes `unknown`
+        // immediately before the provider call, so the two cases stay distinguishable.
         await tx.update(groupPlanEmailOutbox).set({
-          attempts: current.attempts + 1, providerState: "unknown", leaseUntil: new Date(input.leaseUntil),
+          attempts: current.attempts + 1, providerState: "pending", leaseUntil: new Date(input.leaseUntil),
           tokenHash: input.tokenHash, tokenExpiresAt: new Date(input.tokenExpiresAt), failureCode: null, updatedAt: at,
         }).where(and(
           eq(groupPlanEmailOutbox.id, current.id), eq(groupPlanEmailOutbox.attempts, current.attempts),
@@ -468,6 +535,18 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           leaseUntil: input.leaseUntil,
         };
       });
+    },
+
+    async markProviderCall(input) {
+      const result = await db.update(groupPlanEmailOutbox).set({
+        providerState: "unknown", updatedAt: new Date(input.now),
+      }).where(and(
+        eq(groupPlanEmailOutbox.id, BigInt(input.id)),
+        eq(groupPlanEmailOutbox.attempts, input.attempt),
+        eq(groupPlanEmailOutbox.providerState, "pending"),
+        eq(groupPlanEmailOutbox.leaseUntil, new Date(input.leaseUntil)),
+      ));
+      return Number(result[0]?.affectedRows ?? 0) === 1;
     },
 
     async completeAttempt(input) {

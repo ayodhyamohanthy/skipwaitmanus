@@ -12,7 +12,7 @@ import { LEGACY_PACK_SALES_PAUSED, SINGLE_CREDIT_RETIRED_CODE, SINGLE_CREDIT_RET
 import { anyPackAvailableForCurrency, refusalBody, startKitPackCheckout, startKitPlanCheckout, type KitCheckoutDeps } from "./kitCheckout";
 import { REFERRER_PURCHASE_REFUSED_CODE, REFERRER_PURCHASE_REFUSED_ERROR, isReferrerPurchaseRefused } from "../shared/referrerPurchases";
 import type { RetiredPlanAlertInput } from "./errorAlerting";
-import { recordWebhookUnauthorized } from "./webhookAuthAlarm";
+import { isWebhookProbe, recordWebhookProbeRefused, recordWebhookUnauthorized, WEBHOOK_PROBE_HEADER } from "./webhookAuthAlarm";
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 import { defaultDemoTestWebhookDeps, registerDemoTestBillingWebhookRoute } from "./demoTestBillingWebhook";
@@ -49,6 +49,14 @@ type Deps = {
   applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: "test" | "live" }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
   alertPaymentRefund?: (input: { eventId: string; invoiceId?: string; paymentId?: number; reason: string; refundAmount?: number; currency?: string }) => Promise<unknown>;
   alertUnmatchedPayment?: (input: { eventId: string; invoiceId?: string; hostedPageId?: string; reason: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
+  /**
+   * PAY-invoice-queued (owner, 22 Dec 2026): a paid invoice we cannot tie to anything becomes a durable queue entry,
+   * not only an activity line. Invoice #1 was parked as billing.payment_unmatched at 23:21:05Z and the plan was
+   * granted at 00:00:22Z, and because the park was only a log line nothing could ever go back and resolve it.
+   */
+  enqueueBillingReview?: (input: { eventId: string; eventType?: string; subscriptionId?: string; reason: "unapplied_event" | "unknown_subscription"; detail?: string }) => Promise<unknown>;
+  /** PAY-invoice-reconcile: re-answer parked rows once a subscription lands, so a park that predates it is not stranded. */
+  reconcileBillingReview?: () => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
   recordGiftEvent?: (input: { eventId: string; eventType: string; giftId: string; status: string; receiverEmail?: string; receiverCustomerId?: string; subscriptionId?: string; buyerUserId?: number }) => Promise<{ giftId: string; fulfillmentStatus: string; parked: boolean }>;
   listBuyerGifts?: (buyerUserId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; receiverEmail: string | null; providerStatus: string | null; fulfillmentStatus: string; subscriptionId: string | null; creditedAt: Date | null; createdAt: Date }>>;
@@ -429,7 +437,10 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     const secret = resolveChargebeeWebhookSecret(req.hostname);
     if (!secret || !basicAuthMatches(req.header("authorization"), secret)) {
       // D-212: a drifted secret refuses every refund and renewal; record it (no headers or body) and tell Sentry, throttled.
-      recordWebhookUnauthorized(deps.recordActivity);
+      // PAY-probe-signature: our own probe carries the exact probe header, so its refusal is recorded under the probe
+      // action and never counted as a delivery a provider attempted. The refusal itself is unchanged.
+      if (isWebhookProbe(req.header(WEBHOOK_PROBE_HEADER))) recordWebhookProbeRefused(deps.recordActivity);
+      else recordWebhookUnauthorized(deps.recordActivity);
       return res.status(401).send("Unauthorized");
     }
     const subscription = parseSubscriptionEvent(req.body);
@@ -510,12 +521,32 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         console.error("[Chargebee] subscription entitlement error", error);
         return res.status(500).json({ error: "Subscription synchronization retry required" });
       }
+      // PAY-event-log (owner, 22 Dec 2026): a subscription changing state leaves a trace in the activity log, not only
+      // in the current state. If a customer disputes a cancellation, the moment it changed is the evidence, and until
+      // this row existed the only thing we held was what the wallet says now. One row per event, applied, parked or
+      // dropped, carrying the provider's event id and the outcome so a support read can follow the thread.
+      const eventOutcome = obligations.subscription as { status?: string; reason?: string } | undefined;
+      record({
+        action: "billing.subscription_event",
+        outcome: eventOutcome?.status === "applied" ? "success" : "failure",
+        resourceType: "chargebee_subscription",
+        resourceId: subscription.subscriptionId,
+        metadata: {
+          eventId: subscription.eventId,
+          eventType: subscription.eventType,
+          status: eventOutcome?.status ?? "unknown",
+          reason: eventOutcome?.reason ?? null,
+        },
+      });
       // D-067: an event that was recorded and granted nothing because of its plan reaches a human.
       // A retired Pro/Max item price, or a wallet/intent still stored as Pro/Max (plan_retired), is
       // cancelled and refunded in Chargebee. Any other price skipwait.me cannot place (unsupported_plan,
       // e.g. a renamed item price on a kit subscription) is reviewed under its own neutral label,
       // never called Pro/Max, so nobody refunds a paying kit customer on a wrong label.
       const applied = obligations.subscription as { status?: string; reason?: string } | undefined;
+      // A subscription landing is exactly when a parked invoice can become answerable, so the reconciler runs here as
+      // well as on its hourly sweep: a park that predates the subscription is never left for the next tick alone.
+      if (applied?.status === "applied") void deps.reconcileBillingReview?.().catch(() => undefined);
       const retired = isRetiredPlanItemPrice(subscription.itemPriceId) || applied?.reason === PLAN_RETIRED_CODE;
       const unsupported = !retired && applied?.status === "ignored" && applied.reason === "unsupported_plan";
       // A redelivery of an event already recorded (duplicate) was alerted on its first delivery.
@@ -575,24 +606,85 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       }
     }
 
-    // A paid event is a credit obligation when its amount is a whole number of
-    // packs OR it carries our checkout intent. The second arm matters: a paid
+    // Chargebee's v2 events carry neither the hosted page nor the pass-through
+    // checkout intent, so a paid invoice has to resolve its purchase intent
+    // server-to-server before anything can bind it. Resolve for EVERY paid
+    // invoice, not only pack multiples: a plan invoice is never a pack
+    // multiple, and that was exactly the case that never reached the resolver.
+    let paidRuntime: ReturnType<typeof resolveChargebeeRuntime> | undefined;
+    if (!groupOwned && payment && (!payment.hostedPageId || !payment.passThruContent) && deps.resolveHostedPage) {
+      try {
+        paidRuntime = resolveChargebeeRuntime(req.hostname);
+      } catch (error) {
+        // A missing or half-configured provider credential is a retryable failure, not a silent
+        // 200: answer as the webhook always has, so Chargebee redelivers instead of dropping money.
+        console.error("[Chargebee] payment environment error", error);
+        return res.status(500).json({ error: "Fulfillment retry required" });
+      }
+    }
+    let resolvedHostedPage: { hostedPageId: string; passThruContent?: string } | undefined;
+    if (payment && paidRuntime && deps.resolveHostedPage) {
+      try {
+        resolvedHostedPage = await deps.resolveHostedPage({ invoiceId: payment.invoiceId, amount: payment.amount, currency: payment.currency, site: paidRuntime.site, apiKey: paidRuntime.apiKey });
+      } catch (error) {
+        // A failed lookup is not proof that no purchase exists: fall through so
+        // the pack arm can still try and the safety net still records it.
+        console.error("[Chargebee] hosted page resolution error", error);
+      }
+    }
+    const paidHostedPageId = payment?.hostedPageId ?? resolvedHostedPage?.hostedPageId;
+    const paidCheckoutIntent = payment?.passThruContent ?? resolvedHostedPage?.passThruContent;
+
+    // A paid invoice naming a subscription is a PLAN purchase. Bind it through
+    // the subscription arm with the resolved ids, so a plan payment credits the
+    // plan the same way a pack payment credits credits.
+    // The status is the subscription's own, never a blind "active": a paid invoice can arrive for a
+    // subscription already cancelled upstream (the 21 Dec Rs 229 case, paid 04:50 and cancelled 05:14).
+    // Stamping active there would leave an account looking subscribed forever with nothing to correct it.
+    // When the delivery carries no subscription object, the term is granted as active and left to the
+    // reconciliation check to correct.
+    type SubscriptionEventInput = Parameters<NonNullable<typeof deps.applySubscriptionEvent>>[0];
+    const planStatus = subscription?.status ?? "active";
+    let planApplied: { status?: string; reason?: string } | undefined;
+    if (!groupOwned && payment?.subscriptionId && paidHostedPageId && paidCheckoutIntent && deps.applySubscriptionEvent) {
+      handled = true;
+      try {
+        planApplied = (await deps.applySubscriptionEvent({
+          eventId: `paid:${payment.eventId}`,
+          eventType: "payment_succeeded",
+          hostedPageId: paidHostedPageId,
+          passThruContent: paidCheckoutIntent,
+          subscriptionId: payment.subscriptionId,
+          status: planStatus,
+          currency: payment.currency as "INR" | "USD",
+          currentTermStart: payment.occurredAt,
+          // site is the billing ENVIRONMENT ("test" | "live"), not the Chargebee site name.
+          ...(paidRuntime ? { site: paidRuntime.environment } : {}),
+        } as unknown as SubscriptionEventInput)) as { status?: string; reason?: string } | undefined;
+        obligations.subscription = planApplied;
+        if (planApplied?.status === "applied") {
+          record({ action: "billing.plan_payment_fulfilled", outcome: "success", resourceType: "chargebee_subscription", resourceId: payment.subscriptionId, metadata: { eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: paidHostedPageId, subscriptionStatus: planStatus } });
+        } else if (planApplied?.status !== "duplicate") {
+          console.error("[Chargebee] plan payment granted nothing", { eventId: payment.eventId, subscriptionId: payment.subscriptionId, reason: planApplied?.reason });
+        }
+      } catch (error) {
+        console.error("[Chargebee] plan fulfillment error", error);
+        return res.status(500).json({ error: "Fulfillment retry required" });
+      }
+    }
+
+    // A paid event is also a credit obligation when its amount is a whole number
+    // of packs OR it carries our checkout intent. The second arm matters: a paid
     // invoice with tax/coupon/rounding is not a pack multiple, and dropping it
     // here would be a silent loss of a real payment. fulfillPayment parks
     // amount mismatches for admin review.
-    if (!groupOwned && payment && (tokenPackFromAmount(payment.amount, payment.currency) || payment.passThruContent)) {
+    if (!groupOwned && payment && !planApplied && (tokenPackFromAmount(payment.amount, payment.currency) || paidCheckoutIntent)) {
       handled = true;
       try {
-        const runtime = (!payment.hostedPageId || !payment.passThruContent) && deps.resolveHostedPage
-          ? resolveChargebeeRuntime(req.hostname)
-          : undefined;
-        const resolvedHostedPage = runtime && deps.resolveHostedPage
-          ? await deps.resolveHostedPage({ invoiceId: payment.invoiceId, amount: payment.amount, currency: payment.currency, site: runtime.site, apiKey: runtime.apiKey })
-          : undefined;
         obligations.payment = await deps.fulfillPayment({
           ...payment,
-          hostedPageId: payment.hostedPageId ?? resolvedHostedPage?.hostedPageId,
-          passThruContent: payment.passThruContent ?? resolvedHostedPage?.passThruContent,
+          hostedPageId: paidHostedPageId,
+          passThruContent: paidCheckoutIntent,
         });
         const fulfilled = obligations.payment;
         if (isReviewResult(fulfilled)) {
@@ -610,7 +702,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     // the administrator. Subscription renewals (handled above) are not
     // unmatched. A gifted subscription's invoice is (D-067: no plan can be
     // gifted any more, so nothing explains that payment).
-    const subscriptionHandled = Boolean(subscription && obligations.subscription && (obligations.subscription as { status?: string }).status !== "ignored");
+    const subscriptionHandled = (Boolean(subscription && obligations.subscription && (obligations.subscription as { status?: string }).status !== "ignored")) || Boolean(planApplied);
     const paymentResult = obligations.payment as { status?: string; reason?: string } | undefined;
     const paymentUnmatched = payment && !subscriptionHandled && (
       (paymentResult?.status === "ignored" && ["unknown_checkout", "missing_hosted_page", "missing_checkout_intent"].includes(paymentResult.reason ?? ""))
@@ -622,6 +714,15 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       obligations.payment = { status: "requires_review", reason };
       console.error("[Chargebee] unmatched paid invoice needs review", { eventId: payment.eventId, invoiceId: payment.invoiceId, reason });
       record({ action: "billing.payment_unmatched", outcome: "failure", resourceType: "chargebee_invoice", resourceId: payment.invoiceId ?? payment.eventId, metadata: { eventId: payment.eventId, hostedPageId: payment.hostedPageId, reason, amount: payment.amount, currency: payment.currency } });
+      // The queue row is the durable half and the alert is the immediate half: he asked for failures to reach him at
+      // once, and a row nobody reads is slower than an email, so both fire.
+      void deps.enqueueBillingReview?.({
+        eventId: payment.eventId,
+        eventType: "payment_succeeded",
+        subscriptionId: payment.subscriptionId,
+        reason: "unapplied_event",
+        detail: `unmatched_invoice invoice=${(payment.invoiceId ?? "unknown").slice(0, 24)} amount=${payment.amount} ${payment.currency} reason=${reason}`.slice(0, 80),
+      })?.catch(() => undefined);
       void deps.alertUnmatchedPayment?.({ eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: payment.hostedPageId, reason, paidAmount: payment.amount, paidCurrency: payment.currency });
     }
 

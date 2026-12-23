@@ -31,6 +31,7 @@ import { isSandboxAccount, isSandboxSeeker, SANDBOX_REFERRER_EMAIL, SANDBOX_SEEK
 import { REFERRAL_LEVELS } from "../shared/planFamily";
 import { isOwnEmployer } from "../shared/ownEmployer";
 import { writeLedgerRow, type LedgerTx } from "./creditLedger";
+import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { isDuplicateKeyError } from "./dbErrors";
 
 export const supplyRewardGrants = mysqlTable("supplyRewardGrants", {
@@ -144,7 +145,10 @@ export async function createPendingSupplyRewardTx(
     await tx.update(companyCoverageInvitations).set({ status: "ineligible", joinerUserId: input.joinerUserId }).where(and(eq(companyCoverageInvitations.id, invitation.id), eq(companyCoverageInvitations.status, "active")));
     return { outcome: "ineligible", reason };
   };
-  if (!domain || invitation.companyDomain.trim().toLowerCase() !== domain || invitation.inviterUserId === input.joinerUserId) return markIneligible("ineligible");
+  if (!domain || invitation.inviterUserId === input.joinerUserId) return markIneligible("ineligible");
+  // D-956: a listed company's registered domains are one company (D-363, D-828); an unlisted domain stays a singleton.
+  const invitationFamily = await resolveListedCompanyDomainFamily(tx, invitation.companyDomain);
+  if (!invitationFamily.domains.includes(domain)) return markIneligible("ineligible");
   const inviterCanonicalPersonId = await resolveCanonicalPersonIdTx(tx, invitation.inviterUserId, now);
   const joinerCanonicalPersonId = await resolveCanonicalPersonIdTx(tx, input.joinerUserId, now);
   if (inviterCanonicalPersonId === joinerCanonicalPersonId) return markIneligible("ineligible");

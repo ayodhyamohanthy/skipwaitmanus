@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fetchJobBoard } from "./greenhouse";
 import {
   JOBTECH_API_HOST,
   JOBTECH_MAX_PAGES,
@@ -63,6 +64,33 @@ describe("official public-sector feeds (D-609)", () => {
     if (result.ok && !result.notModified) expect(result.jobs.map(job => job.externalId)).toEqual(["1"]);
   });
 
+  it("keeps only hits whose named employer is the requested employer, not the API's fuzzy matches", async () => {
+    // The JobSearch employer= filter is a text search: it also matches "Arbetsförmedlingen Södra Skåne",
+    // "Hänvisning till Arbetsförmedlingen" and (for "Region Stockholm") "Kriminalvården". A source sync writes
+    // under its own company, so only an exact (case/space-insensitive) employer belongs there.
+    const fetchImpl = async () => new Response(page(5, [
+      hit(1),
+      hit(2, { employer: { name: "  Arbetsförmedlingen  " } }),
+      hit(3, { employer: { name: "Arbetsförmedlingen Södra Skåne" } }),
+      hit(4, { employer: { name: "Hänvisning till Arbetsförmedlingen" } }),
+      hit(5, { employer: { name: "Region Stockholm" } }),
+    ]));
+    const result = await fetchJobTechJobs("Arbetsförmedlingen", { ...noWait, fetchImpl });
+    expect(result).toMatchObject({ ok: true, notModified: false });
+    if (result.ok && !result.notModified) expect(result.jobs.map(job => job.externalId)).toEqual(["1", "2"]);
+  });
+
+  it("matches the requested employer name without case or repeated-space differences", async () => {
+    const fetchImpl = async () => new Response(page(3, [
+      hit(1, { employer: { name: "REGION STOCKHOLM" } }),
+      hit(2, { employer: { name: "Region   Stockholm" } }),
+      hit(3, { employer: { name: "Kriminalvården" } }),
+    ]));
+    const result = await fetchJobTechJobs("Region Stockholm", { ...noWait, fetchImpl });
+    expect(result).toMatchObject({ ok: true, notModified: false });
+    if (result.ok && !result.notModified) expect(result.jobs.map(job => job.externalId)).toEqual(["1", "2"]);
+  });
+
   it("fails the whole read on a page that is not the documented shape, never returning part of the list", async () => {
     const fetchImpl = async (url: unknown) => new Response(Number(new URL(String(url)).searchParams.get("offset")) === 0
       ? page(102, Array.from({ length: JOBTECH_PAGE_SIZE }, (_, index) => hit(index + 1)))
@@ -89,6 +117,20 @@ describe("official public-sector feeds (D-609)", () => {
     const fetchImpl = async () => { throw new Error("no request expected"); };
     await expect(fetchJobTechJobs("  ", { ...noWait, fetchImpl })).resolves.toEqual({ ok: false, reason: "invalid_input" });
     await expect(fetchJobTechJobs("x".repeat(121), { ...noWait, fetchImpl })).resolves.toEqual({ ok: false, reason: "invalid_input" });
+  });
+
+  it("dispatches a jobtech catalog source to the JobTech reader with the source row's employer", async () => {
+    resetJobTechPacing();
+    const urls: string[] = [];
+    const fetchImpl = async (url: unknown) => {
+      urls.push(String(url));
+      return new Response(page(1, [hit(77)]), { status: 200 });
+    };
+    const result = await fetchJobBoard({ provider: "jobtech", boardToken: "Arbetsförmedlingen" }, { fetchImpl });
+    expect(result).toMatchObject({ ok: true, notModified: false });
+    if (result.ok && !result.notModified) expect(result.jobs.map(job => job.externalId)).toEqual(["77"]);
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0]).searchParams.get("employer")).toBe("Arbetsförmedlingen");
   });
 
   it("keeps the API's one-second gap between two pages", async () => {

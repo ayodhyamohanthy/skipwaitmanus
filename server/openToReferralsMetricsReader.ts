@@ -45,8 +45,8 @@ export function classifyOpenReferralPerson(accounts: readonly OpenReferralAccoun
 
 const toIso = (value: Date | string): string => new Date(value).toISOString();
 
-function normalizeAction(action: string): "approve" | "review" | "pass" | "claim" | "other" {
-  return action === "approve" || action === "review" || action === "pass" || action === "claim" ? action : "other";
+function normalizeAction(action: string): "approve" | "review" | "pass" | "decline" | "claim" | "other" {
+  return action === "approve" || action === "review" || action === "pass" || action === "decline" || action === "claim" ? action : "other";
 }
 
 const normalizeResultingStatus = (status: string): "approved" | "other" => status === "approved" ? "approved" : "other";

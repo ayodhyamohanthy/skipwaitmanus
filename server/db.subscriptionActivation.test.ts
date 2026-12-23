@@ -326,6 +326,35 @@ describe("applyChargebeeSubscriptionEvent on a kit pass (0091)", () => {
   });
 });
 
+// PAY-webhook-never-silent (owner, 22 Dec 2026): a provider event we cannot apply is parked in the review queue,
+// never recorded and forgotten. Before this, a Chargebee cancellation for a subscription no wallet names was written
+// to subscription_events and nothing else happened: no local change, no alert, and the app kept reporting the plan
+// active. This is the exact case that produced that.
+it("parks a subscription we cannot match in the review queue instead of dropping it", async () => {
+  const result = await applyChargebeeSubscriptionEvent({
+    eventId: "ev_cancel_unmatched", eventType: "subscription_cancelled", subscriptionId: "AzqPtjVeO6DFEBGsi",
+    status: "cancelled", currency: "INR", currentTermStart: termStart, currentTermEnd: termEnd, resourceVersion: 4,
+  });
+  expect(result).toMatchObject({ status: "ignored", reason: "unknown_subscription" });
+  expect(events).toHaveLength(1);
+  expect(reviewRows).toHaveLength(1);
+  const payload = JSON.parse(String(reviewRows[0].payload));
+  expect(payload.classification).toBe("unapplied");
+  expect(payload.evidence).toMatchObject({ reason: "unknown_subscription", eventId: "ev_cancel_unmatched", eventType: "subscription_cancelled", subscriptionId: "AzqPtjVeO6DFEBGsi" });
+  expect(walletInserts).not.toHaveBeenCalled();
+  expect(walletUpdates).not.toHaveBeenCalled();
+});
+
+it("parks every other refusal too, naming the check that refused it", async () => {
+  const result = await applyChargebeeSubscriptionEvent({ ...input, hostedPageId: "page_wrong", passThruContent: "intent_wrong" });
+  expect(result).toMatchObject({ status: "ignored", reason: "checkout_intent_mismatch" });
+  expect(reviewRows).toHaveLength(1);
+  const payload = JSON.parse(String(reviewRows[0].payload));
+  expect(payload.classification).toBe("unapplied");
+  expect(payload.evidence.reason).toBe("unapplied_event");
+  expect(payload.evidence.detail).toBe("checkout_intent_mismatch");
+});
+
 it("persists a retired event review independently for each event id, with replay dedup", async () => {
   const retired = { ...input, itemPriceId: "skipwait_pro_monthly-USD" };
   await applyChargebeeSubscriptionEvent(retired);

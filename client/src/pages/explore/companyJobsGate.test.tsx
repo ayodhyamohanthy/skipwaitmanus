@@ -32,4 +32,17 @@ describe("company jobs first fetch waits for the defaulted location", () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
     expect(String(fetchSpy.mock.calls[0][0])).toContain("/api/companies/stripe/jobs");
   });
+
+  it("sends the preferred location on the first request and keys it (D-753)", async () => {
+    vi.stubGlobal("fetch", fetchSpy);
+    const { rerender } = renderHook(
+      ({ prefer }) => useCompanyJobs("stripe", { location: "", level: "", function: "" }, true, true, prefer),
+      { wrapper: wrapper(), initialProps: { prefer: "Bangalore" } },
+    );
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    expect(String(fetchSpy.mock.calls[0][0])).toContain("/api/companies/stripe/jobs?preferLocation=Bangalore");
+    rerender({ prefer: "Tokyo" });
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    expect(String(fetchSpy.mock.calls[1][0])).toContain("preferLocation=Tokyo");
+  });
 });

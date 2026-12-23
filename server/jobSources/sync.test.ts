@@ -6,12 +6,15 @@ import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
+import { resetJobTechPacing, type JobTechHit } from "./officialFeeds";
 import {
   JOB_CATALOG_FAILING_GRACE_MS,
   JOB_CATALOG_FAILING_RETRY_MS,
   JOB_CATALOG_REFRESH_MS,
   JOB_CATALOG_SYNC_WRITERS,
   catalogFailureKind,
+  boardCursorOffset,
+  isPartialBoardCursor,
   publishOneRead,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
@@ -31,6 +34,12 @@ beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
 const unverified: CatalogSourceRow = { id: 8, companyId: 4, provider: "greenhouse", boardToken: "missing", status: "unverified" };
+const jobTechHit: JobTechHit = {
+  id: "101", headline: "Roll 101", webpage_url: "https://arbetsformedlingen.se/platsbanken/annonser/101",
+  employer: { name: "Arbetsförmedlingen", organization_number: "2021002114" },
+  workplace_address: { city: "Solna", municipality: "Solna", region: "Stockholms län", country: "Sverige" },
+  publication_date: "2026-12-18T15:15:23", description: { text: "Ansök nu" }, removed: false,
+};
 
 function fakeStore() {
   const calls: {
@@ -87,6 +96,26 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(now).toEqual(new Date("2026-10-25T11:00:00Z"));
     expect(publication.etag).toBeNull();
     expect(outcome).toEqual({ ok: true, closed: 2, count: 2 });
+  });
+
+  it("reads a JobTech source through the same atomic publish under its own company", async () => {
+    resetJobTechPacing();
+    const store = fakeStore();
+    const source: CatalogSourceRow = { ...verified, id: 9, companyId: 12, provider: "jobtech", boardToken: "Arbetsförmedlingen" };
+    const urls: string[] = [];
+    const fetchImpl = async (url: unknown) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ total: { value: 1 }, hits: [jobTechHit] }), { status: 200 });
+    };
+    const outcome = await syncOneSource(source, store, new Date("2026-12-21T12:00:00Z"), fetchImpl);
+    expect(outcome).toMatchObject({ ok: true, count: 1 });
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0]).searchParams.get("employer")).toBe("Arbetsförmedlingen");
+    const [expected, publication] = store.calls.applyFetch[0];
+    expect(expected).toEqual(source);
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    expect(publication.jobs).toHaveLength(1);
+    expect(publication.jobs[0]).toMatchObject({ companyId: 12, sourceId: 9, externalId: "101", title: "Roll 101" });
   });
 
   it("keeps a failing source in the daily load set - one timeout is not permanent (F3)", () => {
@@ -644,6 +673,15 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(toUpsert(verified, { ...short, rawLocation: null, department: null })).toMatchObject({ rawLocation: null, department: null });
   });
 
+  it("D-761: clamps a job's places to the 20-location contract maximum and keys dedupe on the clamped list", () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const row = toUpsert(verified, { ...short, locations: places });
+    expect(row.locations).toEqual(places.slice(0, 20));
+    expect(row.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: verified.companyId, title: row.title, locations: places.slice(0, 20), rawLocation: row.rawLocation, applyUrl: row.applyUrl,
+    }));
+  });
+
   it("never cuts inside a surrogate pair, and cuts an unbroken run at the limit", () => {
     const fitted = toUpsert(verified, { ...short, title: ASTRAL.repeat(301) }).title;
     expect(fitted === `${ASTRAL.repeat(299)}…`, "301 astral characters become 299 and an ellipsis").toBe(true);
@@ -732,5 +770,24 @@ describe("JOBS-search-scale: upsert carries structured fields and the dedupe key
   it("stores null for every field the reader did not state", () => {
     const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
     expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): the cursor a part-read board leaves behind is the offset the next sweep
+// resumes from, and the page's coverage claim is read off the same value as its "partial" label - one reader, so the
+// two cannot disagree.
+describe("the resume cursor in a source etag", () => {
+  it("reads the offset a part-read board left off at", () => {
+    expect(boardCursorOffset("cursor:60")).toBe(60);
+    expect(boardCursorOffset(" cursor:100 ")).toBe(100);
+  });
+
+  it("answers null for a whole read and for a validator that is not a cursor", () => {
+    expect(boardCursorOffset(null)).toBeNull();
+    expect(boardCursorOffset(undefined)).toBeNull();
+    expect(boardCursorOffset('W/"Original"')).toBeNull();
+    expect(boardCursorOffset("cursor:")).toBeNull();
+    expect(isPartialBoardCursor('W/"Original"')).toBe(false);
+    expect(isPartialBoardCursor("cursor:20")).toBe(true);
   });
 });

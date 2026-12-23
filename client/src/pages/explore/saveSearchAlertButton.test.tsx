@@ -43,6 +43,7 @@ function renderButton(props: Parameters<typeof SaveSearchAlertButton>[0]) {
 const search = { query: "  Backend Engineer ", location: "Bengaluru", workMode: "remote" as const };
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   flags.on = true; auth.isSignedIn = true; auth.isLoaded = true; auth.openSignIn.mockReset();
   Object.assign(server, { list: [], postStatus: 201, postError: "", posts: [], gets: 0 });
   fetchMock.mockClear();
@@ -89,8 +90,56 @@ describe("SaveSearchAlertButton", () => {
     auth.isSignedIn = false;
     renderButton({ filters: search });
     fireEvent.click(screen.getByRole("button", { name: "Alert me to new matching jobs" }));
-    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/" });
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/?saveAlert=1" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("carries a one-shot save marker in the sign-in return so the alert can be saved after sign-in", () => {
+    auth.isSignedIn = false;
+    window.history.replaceState({}, "", "/jobs?q=Backend+Engineer&location=Bengaluru");
+    renderButton({ filters: search });
+    fireEvent.click(screen.getByRole("button", { name: "Alert me to new matching jobs" }));
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/jobs?q=Backend+Engineer&location=Bengaluru&saveAlert=1" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("saves the alert once on a signed-in return with the marker and strips the marker before the request", async () => {
+    window.history.replaceState({}, "", "/jobs?q=Backend+Engineer&location=Bengaluru&saveAlert=1");
+    renderButton({ filters: search });
+    expect(await screen.findByText(/Alert saved/)).toBeTruthy();
+    expect(server.posts).toHaveLength(1);
+    expect(server.posts[0]).toMatchObject({ query: "Backend Engineer", location: "Bengaluru", workMode: "remote", companySlug: null });
+    expect(window.location.search).toBe("?q=Backend+Engineer&location=Bengaluru");
+    cleanup();
+    renderButton({ filters: search });
+    await waitFor(() => expect(server.gets).toBeGreaterThanOrEqual(2));
+    expect(server.posts).toHaveLength(1);
+  });
+
+  it("does not save on a signed-in return without the marker", async () => {
+    window.history.replaceState({}, "", "/jobs?q=Backend+Engineer&location=Bengaluru");
+    renderButton({ filters: search });
+    await waitFor(() => expect(server.gets).toBe(1));
+    expect(server.posts).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Alert me to new matching jobs" })).toBeTruthy();
+  });
+
+  it("does not save again when the marked search is already saved, and strips the marker", async () => {
+    server.list = [alertRow({ query: "backend engineer", location: "BENGALURU" })];
+    window.history.replaceState({}, "", "/jobs?q=Backend+Engineer&location=Bengaluru&saveAlert=1");
+    renderButton({ filters: search });
+    expect(await screen.findByText("You already get alerts for this search.")).toBeTruthy();
+    expect(server.posts).toHaveLength(0);
+    expect(window.location.search).toBe("?q=Backend+Engineer&location=Bengaluru");
+  });
+
+  it("shows the error and does not loop when the resumed save fails", async () => {
+    server.postStatus = 500;
+    window.history.replaceState({}, "", "/jobs?q=Backend+Engineer&location=Bengaluru&saveAlert=1");
+    renderButton({ filters: search });
+    expect((await screen.findByRole("alert")).textContent).toContain("We could not save this alert");
+    expect(server.posts).toHaveLength(1);
+    expect(window.location.search).toBe("?q=Backend+Engineer&location=Bengaluru");
   });
 
   it("names the exact search and the filters it cannot keep, then saves on the server's word", async () => {

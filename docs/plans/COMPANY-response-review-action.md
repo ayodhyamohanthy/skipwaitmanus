@@ -73,7 +73,8 @@ No open row or pull request covers this (D-700 released the answer-time context;
 - **`shared/referral.ts`**: add one exported constant,
   `REFERRAL_DECISION_ACTIONS = ["approve", "review", "pass"] as const`, with a comment naming both
   acceptance writers (`approve` in `oneClickReviewReferralRequest`, `review` in
-  `reviewReferralRequest`) and the voluntary decline (`pass`).
+  `reviewReferralRequest`) and the voluntary decline (`pass`). D-757 later added the rules-post
+  `decline` action (D-517 (4)) to the same constant: `["approve", "review", "pass", "decline"]`.
 - **`server/flowBaseline.ts`**: build `DECISION_ACTIONS` from that constant so `decisionLatency`
   counts a claimed-review approval as a first decision.
 - **`server/flowBaselineSource.ts`**: correct the `:46` comment (accept is `approve` or `review`;

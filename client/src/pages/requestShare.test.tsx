@@ -63,7 +63,7 @@ describe("public request-share landing", () => {
     expect(screen.getByText(/Only verified Acme employees/i)).toBeTruthy();
     expect(document.title).not.toContain(TOKEN);
     const signIn = screen.getByRole("link", { name: /work email/i });
-    expect(signIn.getAttribute("href")).toBe(`/sign-in?intent=referrer&returnTo=${encodeURIComponent(`/request-share/${TOKEN}`)}`);
+    expect(signIn.getAttribute("href")).toBe(`/refer?returnTo=${encodeURIComponent(`/request-share/${TOKEN}`)}`);
     expect(fetchMock.mock.calls.every(([, init]) => (init as RequestInit | undefined)?.method !== "POST")).toBe(true);
   });
 
@@ -74,6 +74,7 @@ describe("public request-share landing", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /review/i }));
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith("/queue?request=42", { replace: true }));
+    expect(document.querySelector('a[href^="/refer"]')).toBeNull();
   });
 
   it("says a waiting request is still waiting and offers the company inbox", async () => {

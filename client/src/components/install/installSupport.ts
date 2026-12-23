@@ -15,22 +15,14 @@ export const INSTALL_VISITS_KEY = "skipwait-install-visits-v1";
 export const INSTALL_VISIT_SESSION_KEY = "skipwait-install-visit-v1";
 export const INSTALL_BAR_DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface InstallEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-export function isInstallEvent(event: Event): event is InstallEvent {
-  return "prompt" in event && typeof (event as InstallEvent).prompt === "function" && "userChoice" in event && (event as InstallEvent).userChoice instanceof Promise;
-}
-
-export function isInstalledApp(): boolean {
-  return typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches === true || ("standalone" in navigator && (navigator as Navigator & { standalone?: boolean }).standalone === true));
-}
-
-export function isPhoneViewport(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches === true;
-}
+import {
+  attachInstallCapture, isInstallEvent, isInstalledApp, isPhoneViewport, peekDeferredInstallPrompt,
+  promptDeferredInstall, subscribeInstallPrompt, type InstallEvent,
+} from "./installCapture";
+export {
+  attachInstallCapture, isInstallEvent, isInstalledApp, isPhoneViewport, peekDeferredInstallPrompt,
+  promptDeferredInstall, subscribeInstallPrompt, type InstallEvent,
+};
 
 /** True from the goal UI's 641px breakpoint up, like useIsDesktop, and when matchMedia is absent. */
 export function usePhoneViewport(): boolean {
@@ -53,72 +45,6 @@ function isIosDevice(): boolean {
 /** iOS Safari is the only browser that gets the two-step Share / Add to Home Screen sheet. */
 export function isIosSafari(): boolean {
   return typeof navigator !== "undefined" && isIosDevice() && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
-}
-
-// One captured beforeinstallprompt event shared by the bar, the after-success
-// sheet and the phone menu. The browser fires it once; whoever prompted clears
-// it, so one tap opens the browser's prompt at most once.
-let deferredPrompt: InstallEvent | null = null;
-const installListeners = new Set<() => void>();
-let attached = false;
-
-function emitInstallChange(): void {
-  for (const listener of Array.from(installListeners)) listener();
-}
-
-function beforeInstallPrompt(event: Event): void {
-  if (!isPhoneViewport() || isInstalledApp() || !isInstallEvent(event)) return;
-  event.preventDefault();
-  deferredPrompt = event;
-  emitInstallChange();
-}
-
-function appInstalledEvent(): void {
-  deferredPrompt = null;
-  emitInstallChange();
-}
-
-function attachInstallCapture(): void {
-  if (attached || typeof window === "undefined") return;
-  attached = true;
-  window.addEventListener("beforeinstallprompt", beforeInstallPrompt);
-  window.addEventListener("appinstalled", appInstalledEvent);
-}
-
-function detachInstallCapture(): void {
-  if (!attached || typeof window === "undefined") return;
-  attached = false;
-  window.removeEventListener("beforeinstallprompt", beforeInstallPrompt);
-  window.removeEventListener("appinstalled", appInstalledEvent);
-  deferredPrompt = null;
-}
-
-export function subscribeInstallPrompt(listener: () => void): () => void {
-  attachInstallCapture();
-  installListeners.add(listener);
-  return () => {
-    installListeners.delete(listener);
-    if (installListeners.size === 0) detachInstallCapture();
-  };
-}
-
-export function peekDeferredInstallPrompt(): InstallEvent | null {
-  return deferredPrompt;
-}
-
-/** Prompts the saved Android event once; clears it before awaiting so a double tap cannot re-use it. */
-export async function promptDeferredInstall(): Promise<{ ok: boolean; outcome?: "accepted" | "dismissed" }> {
-  const event = deferredPrompt;
-  if (!event) return { ok: false };
-  deferredPrompt = null;
-  emitInstallChange();
-  try {
-    await event.prompt();
-    const choice = await event.userChoice;
-    return { ok: true, outcome: choice.outcome };
-  } catch {
-    return { ok: false };
-  }
 }
 
 export function useDeferredInstallPrompt(enabled = true): InstallEvent | null {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { readExtensionJobUrl } from "@shared/extensionHandoff";
@@ -72,6 +72,22 @@ describe("the unified landing field", () => {
     expect(input.value).toBe(words);
     submit();
     expect(last()).toBe("/explore?q=" + encodeURIComponent(words));
+  });
+});
+
+describe("the landing's Try: presets (D-758)", () => {
+  it.each([
+    ["Wipro", "/explore?q=Wipro"],
+    ["Stripe", "/explore?q=Stripe"],
+    ["Engineer in Bengaluru", "/explore?q=Engineer&location=Bengaluru"],
+    ["Remote roles", "/jobs?workMode=remote"],
+  ])("opens %s at %s instead of filling the label", (label, href) => {
+    const { type, last } = mount();
+    type("engineer");
+    const chips = screen.getByTestId("landing-try-chips");
+    expect(within(chips).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(within(chips).getByRole("button", { name: label }));
+    expect(last()).toBe(href);
   });
 });
 

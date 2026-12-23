@@ -132,6 +132,12 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(screen.getAllByRole("link", { name: "support@skipwait.me" }).every(link => link.getAttribute("href") === "mailto:support@skipwait.me")).toBe(true);
   });
 
+  it("D-791: Guidelines say referral requests, not the noun asks", () => {
+    const { container } = render(<Guidelines />);
+    expect(container.textContent).toContain("Don't send identical referral requests in bulk or follow up more than once if there's no reply.");
+    expect(container.textContent).not.toContain("identical asks");
+  });
+
   it("Guidelines carry the no-money rules and the D-063 cost line, published, with no intro paragraph", () => {
     const { container } = render(<Guidelines />);
     expect(document.querySelector('[data-skipwait-screen="guidelines"]')).toBeTruthy();
@@ -157,7 +163,8 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(document.querySelector('[data-skipwait-screen="refund-policy"]')).toBeTruthy();
     expect(screen.getByText(/The moment one can see your referral request, 1 is deducted from your balance/)).toBeTruthy();
     expect(screen.getByText(/withdraw before someone picks it up/)).toBeTruthy();
-    expect(screen.getByText(/not on sale right now/)).toBeTruthy();
+    // SCORECARD-copy-plans-on-sale: the policies said paid plans were not on sale while /pricing sold them.
+    expect(screen.getByText(/Plans are on sale: Early to Mid and Mid to Senior can be bought/)).toBeTruthy();
     expect(screen.queryByText(/Momentum|Keep warm/)).toBeNull();
     expect(screen.getByText(/until the end of the current billing cycle/)).toBeTruthy();
     expect(screen.getByText(/approved by a skipwait.me administrator/)).toBeTruthy();
@@ -319,7 +326,7 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
   it("About states the live on-sale plans and extra referrals, legacy packs paused, and never says credit", () => {
     const { container: about } = render(<About />);
     const text = about.textContent ?? "";
-    expect(text).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
     expect(text).toContain("Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application.");
     expect(text).toContain("Extra referrals can be bought for the referral levels your plan covers, with volume discounts.");
     expect(text).toContain("Legacy referral packs are paused, and referral requests already bought still work.");
@@ -330,13 +337,13 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
 });
 
 describe("/pricing free allowance copy (D-219, D-173, D-180, PR666 F3)", () => {
-  it("/pricing states 3 free referrals a month at any level, no card needed while the card switch is off, and contains no credit/ask in its free line", () => {
+  it("/pricing states 3 free referrals a month at any level with a verified card, and contains no credit/ask in its free line", () => {
     render(<Pricing />);
     const freeSection = screen.getByRole("heading", { name: "Free" }).closest("section")!;
-    expect(freeSection.textContent).toContain("3 free referrals a month at any level; no carry-forward.");
-    expect(freeSection.textContent).not.toMatch(/verified card/i);
+    expect(freeSection.textContent).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(freeSection.textContent).toMatch(/verified card/i);
     const freeLine = freeSection.querySelector("p")?.textContent ?? "";
-    expect(freeLine).toBe("3 free referrals a month at any level; no carry-forward.");
+    expect(freeLine).toBe("3 free referrals a month at any level with a verified card; no carry-forward.");
     expect(freeLine).not.toMatch(/\bcredits?\b/i);
     expect(freeLine).not.toMatch(/\basks?\b/i);
     cleanup();

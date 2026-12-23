@@ -138,6 +138,12 @@ describe("companyResponseTimeSource: directory and exclusion mapping", () => {
     expect(report.company).toEqual(insufficient);
   });
 
+  it("keeps a rules-post decline row as a voluntary answer (D-757)", () => {
+    const snapshot = snapshotOf([sourceRequest(1)], [sourceDecision(1, { action: "decline" })]);
+    expect(snapshot.decisions.map(row => row.action)).toEqual(["decline"]);
+    expect(buildCompanyResponseTime(snapshot, NOW, 1).admin.answered).toEqual({ sampleSize: 1, medianHours: 24 });
+  });
+
   it("never uses creation time as a visibility fallback and keeps null visibility counted as missing", () => {
     const snapshot = snapshotOf([sourceRequest(1, { coverageVisibleAt: null })], [sourceDecision(1)]);
     const report = buildCompanyResponseTime(snapshot, NOW, 1);

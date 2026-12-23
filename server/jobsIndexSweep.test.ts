@@ -3,6 +3,7 @@ import { boardDiscoveryCandidates, companies, companyDomains, companyJobSources,
 import {
   JOBS_INDEX_CAP_CEILING,
   JOBS_INDEX_CHECKED_ACTION,
+  JOBS_INDEX_RECORDED_CHECKED_ACTION,
   JOBS_INDEX_DAILY_ADDITION_LIMIT,
   JOBS_INDEX_RUN_ACTION,
   JOBS_INDEX_SOURCE_ADDED_ACTION,
@@ -45,21 +46,27 @@ const T0 = Date.parse("2026-12-02T12:00:00.000Z");
 const run = { nowMs: T0, windowKey: "2026-12-02T12:00Z" };
 const as = (company: JobsIndexCandidate, origin: SweepCandidate["origin"], nameTrusted = true): SweepCandidate => ({ ...company, origin, nameTrusted });
 
-function store(overrides: Partial<JobsIndexSweepStore> = {}): JobsIndexSweepStore & { checks: [string, JobsIndexStatus][]; runs: JobsIndexRunRecord[] } {
+function store(overrides: Partial<JobsIndexSweepStore> = {}): JobsIndexSweepStore & { checks: [string, JobsIndexStatus][]; laneChecks: string[]; runs: JobsIndexRunRecord[] } {
   const checks: [string, JobsIndexStatus][] = [];
+  const laneChecks: string[] = [];
   const runs: JobsIndexRunRecord[] = [];
   return {
     checks,
+    laneChecks,
     runs,
     listRunRecords: async () => [],
     recordRun: async record => { runs.push(record); },
     countDailyAdditions: async () => 0,
     listRecentlyChecked: async () => new Set(),
+    listRecordedChecked: async () => new Set(),
     listReachCandidates: async () => [],
     listSuggestionCandidates: async () => [],
     listDirectoryGaps: async () => [],
     listCoveredDomains: async () => new Set(),
     recordCheck: async (domain, status) => { checks.push([domain, status]); },
+    // The lane's own record, kept apart from the shared answer cache (D-607). Without this the fake omits a
+    // store method the sweep calls, the lane read throws, and the lane's assertions see an empty list.
+    recordRecordedCheck: async domain => { laneChecks.push(domain); },
     pruneChecks: async () => undefined,
     ...overrides,
   };
@@ -173,7 +180,7 @@ describe("bounded worldwide jobs-index sweep", () => {
       const indexed: string[] = [];
       const limited = sweepOf({
         enabled: () => true, seed, recordedBoards: new Set(seed.map(company => company.domain)), recordedLaneLimit: 2, concurrency: 1,
-        store: store({ listRecentlyChecked: async () => new Set(["board0.com"]), listCoveredDomains: async domains => new Set(domains.filter(domain => domain === "board1.com")) }),
+        store: store({ listRecordedChecked: async () => new Set(["board0.com"]), listCoveredDomains: async domains => new Set(domains.filter(domain => domain === "board1.com")) }),
         indexCandidate: async candidate => { indexed.push(candidate.domain); return { status: "not_proven" }; },
       });
       await expect(limited(run)).resolves.toMatchObject({ processed: 2 });
@@ -188,6 +195,30 @@ describe("bounded worldwide jobs-index sweep", () => {
       });
       await expect(backoff(run)).resolves.toMatchObject({ processed: 1 });
       expect(throttled).toEqual(["board0.com"]);
+    });
+
+    it("reads a seeded board the shared answer cache has given up on, then rests it on the lane's own clock", async () => {
+      // beta was checked and answered "no board" before the seed named its board: the shared cache still holds it.
+      const indexed: string[] = [];
+      const laneStore = store({ listRecentlyChecked: async () => new Set([beta.domain]) });
+      const sweep = sweepOf({
+        enabled: () => true, seed: [beta], recordedBoards: new Set([beta.domain]), concurrency: 1,
+        store: laneStore,
+        indexCandidate: async candidate => { indexed.push(candidate.domain); return { status: "not_proven" }; },
+      });
+      await sweep(run);
+      expect(indexed).toEqual([beta.domain]);
+      expect(laneStore.laneChecks).toEqual([beta.domain]);
+
+      // The lane's own answer now keeps it quiet: a later run does not read the board again.
+      const second: string[] = [];
+      const again = sweepOf({
+        enabled: () => true, seed: [beta], recordedBoards: new Set([beta.domain]), concurrency: 1,
+        store: store({ listRecentlyChecked: async () => new Set([beta.domain]), listRecordedChecked: async () => new Set([beta.domain]) }),
+        indexCandidate: async candidate => { second.push(candidate.domain); return { status: "not_proven" }; },
+      });
+      await again(run);
+      expect(second).toEqual([]);
     });
 
     it("still runs the recorded lane after a ladder host throttles", async () => {

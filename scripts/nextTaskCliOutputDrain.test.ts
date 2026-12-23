@@ -91,7 +91,8 @@ globalThis.fetch = async (input, options = {}) => {
   if ((options.method || 'GET') !== 'GET') throw Error('fixture forbids network writes');
   const url = String(input);
   if (url === 'https://skipwait.me/api/health/jobs') return textResponse(JSON.stringify({ ok: true }));
-  if (url === 'https://skipwait.me/api/health') return textResponse(JSON.stringify({ commitSha: head }));
+  const health = 'https://skipwait.me/api/health?cb=';
+  if (url.startsWith(health) && /^[0-9]+$/.test(url.slice(health.length))) return textResponse(JSON.stringify({ commitSha: head }));
   if (url === 'https://skipwait.me/') return textResponse('<meta name="git-commit" content="' + head + '">');
   if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) {
     if (process.env.FIXTURE_MODE === 'stop') return response({ message: 'fixture' }, 500);
@@ -192,7 +193,7 @@ describe("actual picker CLI output drain", () => {
   it("drains exact STOP output and preserves the real GitHub error on stderr", async () => {
     await inFixture("todo", async f => {
       const before = f.refs(), expected = expectedReadOnly(f, { state: "unknown" });
-      const stderr = "next-task: GitHub /actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10 answered 500\n";
+      const stderr = "next-task: GitHub /actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100&page=1 answered 500\n";
       const file = f.runFile([], "stop");
       expect(file.status).toBe(2);
       expect(file.stderr.toString()).toBe(stderr);

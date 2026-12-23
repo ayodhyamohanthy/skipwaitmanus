@@ -98,19 +98,19 @@ export const PUBLIC_MCP_TOOLS = [
   },
 ] as const;
 
-const INSTRUCTIONS = "Public, read-only skipwait.me tools. Use them to find a company or role and the page where a person can request a private referral from verified employees there. Nothing here sends, spends or signs anyone in: a request is made by the person, signed in on skipwait.me, and the employee decides. Never present a referral or interview as guaranteed or bought.";
+const INSTRUCTIONS = "Public, read-only skipwait.me tools. Use them to find a company or role and the page where a person can request a private referral from verified employees there. Nothing here sends, spends or signs anyone in: acting for a person (sending, withdrawing, replying, confirming and the rest of the grant surface) happens only under that person's own live grant — OAuth 2.0 authorization code + PKCE through https://skipwait.me/connect-assistant, the authenticated POST https://skipwait.me/api/mcp, and https://skipwait.me/api/agent/v1/* — with approval by default, opt-in auto-send inside the grant's limits, and never as a referrer; see https://skipwait.me/llms.txt. The employee decides. Never present a referral or interview as guaranteed or bought.";
 
 const HOW_IT_WORKS = {
   steps: [
     "Find the company or paste the job link on skipwait.me.",
-    "Sign in (email or a social sign-in) and send one private request: the job link and three short reasons why you fit.",
+    "Sign in with email (a one-click link and code, or a password) or a social account, and send one private request: the job link and three short reasons why you fit.",
     "Only employees who verified a work email at that company can see it. One may accept and refer you through the company's own process.",
   ],
   privacy: "Your name and resume stay hidden until an employee accepts.",
   noReferrerYet: "If no verified employee has joined a company yet, a request still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.",
   cost: `Seekers get a free monthly allowance of referral requests; current prices are only on ${SITE}/pricing. Employees are never paid.`,
   guarantees: "No referral or interview is guaranteed.",
-  assistants: "This public server only reads. Acting for a person (sending, withdrawing or paying) happens only inside that person's own signed-in account. A public agent API for acting is not open yet.",
+  assistants: "This public server only reads. Acting for a person (sending, withdrawing, replying in an accepted conversation, confirming, and the rest of the grant surface) happens only under that person's own live grant: OAuth 2.0 authorization code + PKCE through https://skipwait.me/connect-assistant, the authenticated POST https://skipwait.me/api/mcp, and https://skipwait.me/api/agent/v1/* — with approval by default, opt-in auto-send inside the grant's limits, and never as a referrer. Details: https://skipwait.me/llms.txt.",
   moreInfo: `${SITE}/llms.txt`,
 };
 

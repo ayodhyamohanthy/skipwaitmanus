@@ -362,7 +362,7 @@ async function localCheck(
 
   const grouped = new Map<string, {
     purpose: "plan" | "referrals"; kind: "recurring" | "one_time";
-    itemPriceId: string; quantity: number; amount: number;
+    itemPriceId: string; quantity: number; amount: number; discount: number;
   }>();
   for (const line of quote.lines) {
     const purpose = line.price.kind === "banded_plan" ? "plan" as const : "referrals" as const;
@@ -371,11 +371,12 @@ async function localCheck(
     const previous = grouped.get(descriptor);
     const quantity = (previous?.quantity ?? 0) + line.quantity;
     const amount = (previous?.amount ?? 0) + line.total;
+    const discount = (previous?.discount ?? 0) + line.discount;
     if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 4_294_967_295
-      || !Number.isSafeInteger(amount) || amount <= 0) {
+      || !Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(discount) || discount < 0) {
       return { ok: false, refusal: refuse("quote_changed") };
     }
-    grouped.set(descriptor, { purpose, kind, itemPriceId: line.price.itemPriceId, quantity, amount });
+    grouped.set(descriptor, { purpose, kind, itemPriceId: line.price.itemPriceId, quantity, amount, discount });
   }
   const timestamp = groupPlanInstantSchema.parse(now.toISOString());
   const requestFingerprint = sha256(JSON.stringify({
@@ -403,9 +404,18 @@ async function localCheck(
   }));
   const sum = components.reduce((total, component) => total + BigInt(component.amount), BigInt(0));
   if (sum !== BigInt(order.total)) return { ok: false, refusal: refuse("quote_changed") };
+  // GROUP-qa gap 2: each component's hosted page carries its own share of the approved discount.
+  const componentDiscounts: Record<string, number> = {};
+  let discountSum = 0;
+  for (const [descriptor, component] of Array.from(grouped.entries())) {
+    const id = deterministicUuid(`group-checkout-component|${order.id}|${order.quoteFingerprint}|${descriptor}`);
+    componentDiscounts[id] = component.discount;
+    discountSum += component.discount;
+  }
+  if (discountSum !== order.discount) return { ok: false, refusal: refuse("quote_changed") };
   const parsedRequest = groupCheckoutRequestSchema.safeParse({
     site: order.site, environment: order.environment, orderId: order.id, policyVersion: order.policyVersion,
-    currency: order.currency, components, discountAmount: order.discount,
+    currency: order.currency, components, discountAmount: order.discount, componentDiscounts,
     checkoutIntentId: input.checkoutIntentId, redirectUrl: input.redirectUrl, cancelUrl: input.cancelUrl,
     billingCountry: input.billingCountry, customer: input.customer,
   });
@@ -417,8 +427,14 @@ async function localCheck(
 }
 
 type PlannedPage = { readonly idempotencyKey: string; readonly componentId: string };
+const pageKindSchema = z.enum(["one_time", "subscription"]);
+/** A recurring plan component opens a subscription checkout; a one-time referrals component a one-time page. */
+const expectedPageKind = (component: ProviderComponent): "one_time" | "subscription" =>
+  component.kind === "recurring" ? "subscription" : "one_time";
+const expectedPageType = (component: ProviderComponent): "checkout_one_time" | "checkout_new" =>
+  component.kind === "recurring" ? "checkout_new" : "checkout_one_time";
 const plannedComponentPageSchema = z.object({
-  kind: z.literal("one_time"),
+  kind: pageKindSchema,
   components: z.array(providerComponentSchema).min(1).max(50),
   idempotencyKey: z.string().min(1).max(100),
 }).readonly();
@@ -459,7 +475,8 @@ function planFor(
     keys.add(page.idempotencyKey);
     const component = page.components[0]!;
     const expected = byId.get(component.id);
-    if (!expected || seen.has(component.id) || comparableComponent(component) !== comparableComponent(expected)) {
+    if (!expected || seen.has(component.id) || comparableComponent(component) !== comparableComponent(expected)
+      || page.kind !== expectedPageKind(expected)) {
       return { ok: false, refusal: refuse("provider_unavailable") };
     }
     seen.add(component.id);
@@ -470,7 +487,7 @@ function planFor(
 }
 
 const hostedPageSchema = z.strictObject({
-  kind: z.literal("one_time"),
+  kind: pageKindSchema,
   hostedPageId: z.string().trim().min(1).max(255).refine(value => value === value.trim()),
   checkoutUrl: httpsUrl(2048),
   site: z.string().min(1).max(50),
@@ -489,11 +506,14 @@ function validateCreatedPages(
   const parsed = z.array(hostedPageSchema).min(1).max(50).safeParse(raw);
   if (!parsed.success || parsed.data.length !== planned.length) return { ok: false };
   const byKey = new Map(planned.map(page => [page.idempotencyKey, page]));
+  const componentById = new Map(request.components.map(component => [component.id, component]));
   const seen = new Set<string>(), hostedIds = new Set<string>();
   const pages: CreatedPage[] = [];
   for (const page of parsed.data) {
     const expected = byKey.get(page.idempotencyKey);
     if (!expected || seen.has(page.idempotencyKey) || hostedIds.has(page.hostedPageId)) return { ok: false };
+    const component = componentById.get(expected.componentId);
+    if (!component || page.kind !== expectedPageKind(component)) return { ok: false };
     if (page.site !== request.site || page.environment !== request.environment || page.orderId !== request.orderId
       || page.expectedProviderCustomerId !== request.customer.id
       || page.componentIds.length !== 1 || page.componentIds[0] !== expected.componentId) return { ok: false };
@@ -651,7 +671,7 @@ export function createGroupPlanCheckout(deps: GroupPlanCheckoutDeps): GroupPlanC
       }
       if (!progress || progress.site !== binding.site || progress.environment !== binding.environment
         || progress.orderId !== binding.orderId || progress.hostedPageId !== binding.hostedPageId
-        || progress.checkoutIntentId !== binding.checkoutIntentId || progress.pageType !== "checkout_one_time") {
+        || progress.checkoutIntentId !== binding.checkoutIntentId || progress.pageType !== expectedPageType(component)) {
         return refuse("requires_review");
       }
       if (progress.canResume) {

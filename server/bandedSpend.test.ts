@@ -65,6 +65,33 @@ describe("D-473 banded supply allocation order", () => {
     expect(allocation.cost.source[0]?.bucket).toBe("included");
   });
 
+  // PAY-cancel-keeps-term (owner, 22 Dec 2026): what he paid for runs out with the term. A cancellation stops the
+  // renewal, so a cancelled wallet inside its term still spends its included referrals; the term end stops it.
+  it("lets a cancelled wallet inside its term spend an included referral", async () => {
+    const { tx, wallet } = seed({
+      wallet: walletRow({ subscriptionId: null, subscriptionStatus: "cancelled" }),
+      balance: balanceRow({ includedRemaining: 1 }),
+    });
+    const allocation = await readBandedAllocationTx(tx, wallet(), 4, NOW);
+    expect(allocation.cost.source[0]?.bucket).toBe("included");
+  });
+
+  it("stops a cancelled wallet once its term has ended", async () => {
+    const { tx, wallet } = seed({
+      wallet: walletRow({
+        subscriptionId: null,
+        subscriptionStatus: "cancelled",
+        subscriptionCurrentTermEnd: new Date(NOW.getTime() - DAY),
+      }),
+      balance: balanceRow({ includedRemaining: 1, purchasedRemaining: 4 }),
+    });
+    const allocation = await readBandedAllocationTx(tx, wallet(), 4, NOW);
+    expect(allocation.cost.source[0]?.bucket).not.toBe("included");
+    // The plan's own monthly credits are unaffected; the band's included and purchased units are gone with the term.
+    expect(allocation.cost.source[0]?.bucket).toBe("free");
+    expect(allocation.available).toBe(2);
+  });
+
   it("spends monthly free credits before supply rewards", async () => {
     const { tx, wallet } = seed({ wallet: walletRow({ monthlyCreditsRemaining: 1 }), grants: [grantRow(5)] });
     const allocation = await readBandedAllocationTx(tx, wallet(), 4, NOW);

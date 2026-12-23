@@ -8,6 +8,7 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
@@ -72,22 +73,24 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable" };
+  const legacy = body as { kind?: "company-name" | "job-title"; companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable"; jobs?: unknown[]; updatedAt?: string; aliasFor?: { query: string; slug: string; name: string } };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
   });
   const discovered = legacy.discovered ?? [];
   return {
-    kind: companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title",
+    kind: legacy.kind ?? (companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title"),
     query: q,
     companies,
     discovered,
     ...(legacy.discoveryState ? { discoveryState: legacy.discoveryState } : {}),
     ...(legacy.correctedQuery ? { correctedQuery: legacy.correctedQuery } : {}),
     ...(legacy.suggestions ? { suggestions: legacy.suggestions } : {}),
+    ...(legacy.aliasFor ? { aliasFor: legacy.aliasFor } : {}),
     jobLink: null,
-    jobs: [],
+    jobs: legacy.jobs ?? [],
+    ...(legacy.updatedAt ? { updatedAt: legacy.updatedAt } : {}),
     // A healthy empty answer proves no-match; an unavailable catalog must opt in explicitly below.
     catalogState: legacy.catalogState ?? "ok",
   };
@@ -151,7 +154,7 @@ describe("the switch (dark in this test environment; production and preview buil
     const fetchMock = stub(() => ({ status: 200, body: { companies: [searchRow("wipro")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("searchbox", { name: "Search companies" });
+    const box = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     expect(screen.queryByRole("combobox")).toBeNull();
     fireEvent.change(box, { target: { value: "tcs" } });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
@@ -170,6 +173,12 @@ describe("fetchCompanySearch", () => {
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip"]);
     expect(companies.map(item => item.slug)).toEqual(["wipro"]);
     expect(discovered).toEqual([]);
+  });
+
+  it("D-1026: keeps the alias the company route returned as its state", async () => {
+    const aliasFor = { query: "JPMC", slug: "tcs", name: "TCS" };
+    stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], aliasFor } }));
+    await expect(fetchCompanySearch("JPMC")).resolves.toMatchObject({ aliasFor });
   });
 
   it("parses worldwide discovery candidates and rejects a malformed one", async () => {
@@ -212,6 +221,13 @@ describe("useCompanySearch", () => {
     expect(result.current.noMatch).toBe(false);
   });
 
+  it("D-1026: keeps the aliasFor the company route returned", async () => {
+    const aliasFor = { query: "JPMC", slug: "tcs", name: "TCS" };
+    stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], aliasFor } }));
+    const { result } = renderHook(() => useCompanySearch("JPMC", true), { wrapper });
+    await waitFor(() => expect(result.current.aliasFor).toEqual(aliasFor));
+  });
+
   it("does nothing when disabled", async () => {
     const fetchMock = stub(() => ({ status: 200, body: { companies: [] } }));
     renderHook(() => useCompanySearch("wipro", false), { wrapper });
@@ -227,14 +243,15 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [searchRow("tcs"), searchRow("wipro")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     expect(box.getAttribute("aria-expanded")).toBe("false");
     fireEvent.change(box, { target: { value: "w" } });
     const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
     expect(box.getAttribute("aria-expanded")).toBe("true");
     expect(box.getAttribute("aria-controls")).toBe(listbox.id);
     const options = within(listbox).getAllByRole("option");
-    expect(options.map(option => option.textContent)).toEqual(["TCS", "Wipro"]);
+    // SEARCH-top-employer-first (D-797): the prefix match Wipro ranks above TCS, which does not match "w".
+    expect(options.map(option => option.textContent)).toEqual(["Wipro", "TCS"]);
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(box.getAttribute("aria-activedescendant")).toBe(options[0].id);
     expect(options[0].getAttribute("aria-selected")).toBe("true");
@@ -247,8 +264,8 @@ describe("switch on: typeahead on /explore", () => {
     expect(box.getAttribute("aria-activedescendant")).toBe(options[0].id);
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(go).toHaveBeenCalledWith("/explore/wipro");
-    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
+    expect(go).toHaveBeenCalledWith("/explore/tcs");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "tcs" }]]);
     expect(events).toEqual(["journey_company_suggested"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("w");
@@ -258,7 +275,7 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [searchRow("merkle")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "mer" } });
     const option = await screen.findByRole("option", { name: "Merkle" });
     fireEvent.keyDown(box, { key: "Escape" });
@@ -275,7 +292,7 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [], discovered: [google] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "google" } });
     const option = await screen.findByTestId("company-discovery-option");
     expect(option.textContent).toContain("Google");
@@ -304,7 +321,7 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [], discovered: [acme] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "acme" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "acme" } });
     fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
     const card = await screen.findByTestId("company-discovery-confirm");
     fireEvent.click(within(card).getByRole("link", { name: "Paste a job link on the ask page" }));
@@ -320,7 +337,7 @@ describe("switch on: typeahead on /explore", () => {
     const pick = { name: "Acme Corp", domain: "acme.example" };
     const fetchMock = stub(() => ({ status: 200, body: { companies: [], discovered: [{ ...pick, source: "wikidata" }] } }));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "acme" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "acme" } });
     fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
     const card = await screen.findByTestId("company-discovery-confirm");
     expect(card.textContent).toContain("Acme Corp · acme.example");
@@ -341,7 +358,7 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [], discovered: [], discoveryState: "degraded", discoveryDegradedReason: "busy" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "zqxunknownco" } });
     const line = await screen.findByTestId("company-discovery-degraded");
     expect(line.textContent).toContain("briefly limited");
@@ -356,7 +373,7 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [], discovered: [google] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "google" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
     const option = await screen.findByTestId("company-discovery-option");
     // Loading (or hung): the initial is already there and the img is present but unpainted.
     expect(screen.getByTestId("company-discovery-initial")).toBeTruthy();
@@ -375,13 +392,24 @@ describe("switch on: typeahead on /explore", () => {
   });
 
   it("an alias-resolved server answer renders: typing tata shows TCS (the alias lives server-side)", async () => {
-    const fetchMock = stub(q => ({ status: 200, body: q === "tata" ? { companies: [searchRow("tcs")], discovered: [] } : { companies: [], discovered: [] } }));
+    const aliasFor = { query: "tata", slug: "tcs", name: "TCS" };
+    const fetchMock = stub(q => ({ status: 200, body: q === "tata" ? { companies: [searchRow("tcs")], discovered: [], aliasFor } : q === "wipro" ? { companies: [searchRow("wipro")], discovered: [] } : { companies: [], discovered: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "tata" } });
     const option = await screen.findByRole("option", { name: "TCS" });
     expect(option).toBeTruthy();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]);
+    const caption = within(screen.getByTestId("goal-search-input")).getByTestId("alias-caption");
+    expect(caption.textContent).toBe("Showing TCS for tata.");
+    expect(caption.querySelector("button, a")).toBeNull();
+    const listbox = screen.getByRole("listbox", { name: "Company suggestions" });
+    expect(caption.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&locationDetails=1&typos=1"]);
+    fireEvent.change(box, { target: { value: "wipro" } });
+    await screen.findByRole("option", { name: "Wipro" });
+    await waitFor(() => expect(screen.queryByTestId("alias-caption")).toBeNull());
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&locationDetails=1&typos=1", "/api/companies/search?q=wipro&locationDetails=1&typos=1"]);
   });
 
   it("directory suggestions come first, discovered candidates after; arrows cross both kinds", async () => {
@@ -389,7 +417,7 @@ describe("switch on: typeahead on /explore", () => {
     stub(() => ({ status: 200, body: { companies: [searchRow("wipro")], discovered: [zeta] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "wipro" } });
     const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
     const options = within(listbox).getAllByRole("option");
@@ -402,12 +430,67 @@ describe("switch on: typeahead on /explore", () => {
     expect(go).not.toHaveBeenCalled();
   });
 
+  it("SEARCH-top-employer-first: Meta lists Meta Platforms (meta.com) first and Enter opens its confirm card, not /explore/metal", async () => {
+    const metal = { slug: "metal", name: "Metal", initials: "ME", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["metal.ai"] };
+    stub(() => ({ status: 200, body: { companies: [metal], discovered: [{ name: "Meta Platforms", domain: "meta.com", source: "wikidata" }] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "Meta" } });
+    const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const options = within(listbox).getAllByRole("option");
+    expect(options[0].textContent).toContain("Meta Platforms");
+    expect(options[0].textContent).toContain("meta.com");
+    expect(options[1].textContent).toBe("Metal");
+    fireEvent.keyDown(box, { key: "Enter" });
+    const confirm = await screen.findByTestId("company-discovery-confirm");
+    expect(confirm.textContent).toContain("Meta Platforms");
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("SEARCH-top-employer-first: Intel lists Intel (intel.com) first and EY lists Ernst & Young (ey.com) first", async () => {
+    const solve = { slug: "solve-intelligence", name: "Solve Intelligence", initials: "SI", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["solveintelligence.com"] };
+    stub(q => ({ status: 200, body: q === "Intel" ? { companies: [solve], discovered: [{ name: "Intel", domain: "intel.com", source: "wikidata" }] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "Intel" } });
+    const intelList = await screen.findByRole("listbox", { name: "Company suggestions" });
+    expect(within(intelList).getAllByRole("option")[0].textContent).toContain("Intel");
+    expect(within(intelList).getAllByRole("option")[0].textContent).toContain("intel.com");
+    cleanup();
+    const beyond = { slug: "beyond-reach-labs", name: "Beyond Reach Labs", initials: "BR", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["beyondreachlabs.com"] };
+    stub(q => ({ status: 200, body: q === "EY" ? { companies: [beyond], discovered: [{ name: "Ernst & Young", domain: "ey.com", source: "wikidata" }] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box2 = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box2, { target: { value: "EY" } });
+    const eyList = await screen.findByRole("listbox", { name: "Company suggestions" });
+    expect(within(eyList).getAllByRole("option")[0].textContent).toContain("Ernst & Young");
+    expect(within(eyList).getAllByRole("option")[0].textContent).toContain("ey.com");
+  });
+
+  it("SEARCH-top-employer-first: Stripe keeps its directory exact match first and Enter opens /explore/stripe", async () => {
+    const stripe = { slug: "stripe", name: "Stripe", initials: "ST", industry: "Financial infrastructure", location: "Global", functions: ["Engineering"], blurb: "", domains: ["stripe.com"] };
+    stub(() => ({ status: 200, body: { companies: [stripe], discovered: [{ name: "Stripe Foundation", domain: "stripefoundation.org", source: "wikidata" }] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "Stripe" } });
+    const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const options = within(listbox).getAllByRole("option");
+    expect(options[0].textContent).toBe("Stripe");
+    expect(options[1].textContent).toContain("Stripe Foundation");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/stripe");
+  });
+
   it("no suggestion: the paste-a-link path comes first, Request a company stays the quiet link, and the event has no query text", async () => {
     stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Zeta Labs" } });
-    const primary = await screen.findByRole("link", { name: "Paste a Zeta Labs job link to request a referral" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Zeta Labs" } });
+    const primary = await screen.findByRole("link", { name: "Paste a job link to request a referral" });
     expect(primary.getAttribute("href")).toBe("/ask");
     const quiet = screen.getAllByRole("link", { name: "Request a company" });
     expect(quiet).toHaveLength(1);
@@ -425,11 +508,11 @@ describe("switch on: typeahead on /explore", () => {
     const fetchMock = stub(() => new Promise<SearchAnswer>(resolve => { release = resolve; }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tata" } });
     const loading = await screen.findByTestId("company-search-loading");
     expect(loading.getAttribute("aria-busy")).toBe("true");
     expect(loading.textContent).toContain("Searching companies");
-    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&locationDetails=1&typos=1"]));
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expectNoAvailabilityText();
@@ -447,7 +530,7 @@ describe("switch on: typeahead on /explore", () => {
     const fetchMock = stub(() => (fail ? { status: 500, body: { error: "boom" } } : { status: 200, body: { companies: [searchRow("tcs")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tcs" } });
     await waitFor(() => expect(searchCalls(fetchMock)).toHaveLength(1));
     expect(screen.getByTestId("company-search-loading")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -462,11 +545,11 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual([]);
     expectNoAvailabilityText();
-    expect(searchCalls(fetchMock)).toEqual(Array(2).fill("/api/companies/search?q=tcs&typos=1"));
+    expect(searchCalls(fetchMock)).toEqual(Array(2).fill("/api/companies/search?q=tcs&locationDetails=1&typos=1"));
     fail = false;
     fireEvent.click(retry);
     await screen.findByRole("option", { name: "TCS" });
-    expect(searchCalls(fetchMock)).toEqual(Array(3).fill("/api/companies/search?q=tcs&typos=1"));
+    expect(searchCalls(fetchMock)).toEqual(Array(3).fill("/api/companies/search?q=tcs&locationDetails=1&typos=1"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
     expect(recordReach).not.toHaveBeenCalled();
@@ -479,7 +562,7 @@ describe("switch on: typeahead on /explore", () => {
     const fetchMock = stub(() => { throw new TypeError("private transport details"); });
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     const alert = await screen.findByRole("alert", {}, { timeout: 2_500 });
     expect(alert.textContent).toContain(online ? "Search hit a problem on our side. Try again in a moment." : "Check your connection and try again.");
     if (online) expect(alert.textContent).not.toContain("Check your connection");
@@ -493,7 +576,7 @@ describe("switch on: typeahead on /explore", () => {
     const fetchMock = stub(() => ({ status: 200, body: { companies: [], catalogState: "unavailable" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     const status = await screen.findByTestId("company-search-catalog-unavailable");
     expect(status.textContent).toContain("Job search is briefly unavailable.");
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -509,7 +592,7 @@ describe("switch on: typeahead on /explore", () => {
     const fetchMock = stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "   " } });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, COMPANY_SEARCH_DEBOUNCE_MS + 100)); });
     expect(searchCalls(fetchMock)).toEqual([]);
@@ -521,11 +604,29 @@ describe("switch on: typeahead on /explore", () => {
     expect(recordReach).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "Qwerty Works" } });
     const empty = await screen.findByTestId("company-search-no-match");
-    expect(within(empty).getByRole("link", { name: "Paste a Qwerty Works job link to request a referral" }).getAttribute("href")).toBe("/ask");
+    expect(within(empty).getByRole("link", { name: "Paste a job link to request a referral" }).getAttribute("href")).toBe("/ask");
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual(["journey_company_no_match"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("Qwerty Works");
+  });
+});
+
+describe("switch on: D-755/D-452 (8) list freshness on /explore", () => {
+  beforeEach(() => { flag.on = true; });
+
+  it("shows when the job list was last updated on /explore search results", async () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const hit = {
+      id: 1, companySlug: "stripe", companyName: "Stripe", title: "Product Designer", locations: ["Remote"],
+      applyUrl: "https://stripe.com/jobs/1", publishedAt: null, level: 5, referrerPresence: "none",
+    };
+    stub(() => ({ status: 200, body: { companies: [], jobs: [hit], updatedAt } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "product designer" } });
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
   });
 });
 
@@ -536,13 +637,13 @@ describe("switch on: a company-name typo is forgiven in the open (SEARCH-company
     const fetchMock = stub((q, params) => ({ status: 200, body: q === "wiprp" && params?.get("exact") !== "1" ? { companies: [searchRow("wipro")], discovered: [], correctedQuery: "Wipro" } : { companies: [], discovered: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "wiprp" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "wiprp" } });
     const line = await screen.findByTestId("company-search-corrected");
     expect(line.textContent).toContain("Showing results for Wipro.");
     expect(await screen.findByRole("option", { name: "Wipro" })).toBeTruthy();
     expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected"]);
     fireEvent.click(within(line).getByRole("button", { name: "Search instead for “wiprp”" }));
-    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wiprp&typos=1", "/api/companies/search?q=wiprp&typos=1&exact=1"]));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wiprp&locationDetails=1&typos=1", "/api/companies/search?q=wiprp&locationDetails=1&typos=1&exact=1"]));
     await waitFor(() => expect(screen.queryByTestId("company-search-corrected")).toBeNull());
     expect(screen.queryByRole("option", { name: "Wipro" })).toBeNull();
     expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected", "journey_company_typo_declined"]);
@@ -553,7 +654,7 @@ describe("switch on: a company-name typo is forgiven in the open (SEARCH-company
     stub(q => ({ status: 200, body: q === "tcx" ? { companies: [], discovered: [], suggestions: [{ slug: "tcs", name: "TCS" }, { slug: "merkle", name: "Merkle" }] } : { companies: [], discovered: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tcx" } });
     const line = await screen.findByTestId("company-search-did-you-mean");
     expect(line.textContent).toBe("Did you mean: TCS · Merkle?");
     expect(within(line).getByRole("link", { name: "TCS" }).getAttribute("href")).toBe("/explore/tcs");
@@ -567,7 +668,7 @@ describe("switch on: a company-name typo is forgiven in the open (SEARCH-company
     stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], discovered: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tcs" } });
     expect(await screen.findByRole("option", { name: "TCS" })).toBeTruthy();
     expect(screen.queryByTestId("company-search-corrected")).toBeNull();
     expect(screen.queryByTestId("company-search-did-you-mean")).toBeNull();
@@ -584,7 +685,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Engineering" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Engineering" } });
     await settle();
     await settle();
     expect(screen.getByTestId("goal-directory-summary").textContent).not.toMatch(/^0 /);
@@ -599,7 +700,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     stub(() => ({ status: 200, body: { companies: [searchRow("tcs")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tata" } });
     await screen.findByRole("option", { name: "TCS" });
     expect(document.body.textContent ?? "").not.toMatch(EMPTY_CLAIM);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -611,7 +712,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     stub(() => new Promise<SearchAnswer>(() => {}));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     await screen.findByTestId("company-search-loading");
     await settle();
     expect(screen.getByTestId("company-search-loading")).toBeTruthy();
@@ -624,7 +725,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     stub(() => ({ status: 500, body: {} }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     await screen.findByRole("alert", {}, { timeout: 2_500 });
     expect(document.body.textContent ?? "").not.toMatch(EMPTY_CLAIM);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -635,7 +736,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     await screen.findByTestId("company-search-no-match");
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
     expect(events).toEqual(["journey_company_no_match"]);
@@ -697,7 +798,7 @@ describe("switch on: the function chip never makes a company 'unlisted'", () => 
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Product" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Technology services" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Technology services" } });
     await settle();
     await settle();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -718,7 +819,7 @@ describe("switch on: the function chip never makes a company 'unlisted'", () => 
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Product" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "TCS" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "TCS" } });
     await screen.findByRole("option", { name: "TCS" });
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -731,7 +832,7 @@ describe("switch on: the function chip never makes a company 'unlisted'", () => 
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Product" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     await screen.findByTestId("company-search-no-match");
     expect(events).toEqual(["journey_company_no_match"]);
     expectNoQueryInEvents("zzqx");
@@ -745,7 +846,7 @@ describe("switch on: directory guards on 'unlisted'", () => {
   it("while the directory is still loading, an empty search answer is not 'unlisted'", async () => {
     stub(() => ({ status: 200, body: { companies: [] } }), () => new Promise<SearchAnswer>(() => {}));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     await settle();
     await settle();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -756,7 +857,7 @@ describe("switch on: directory guards on 'unlisted'", () => {
     stub(() => ({ status: 200, body: { companies: [] } }), () => ({ status: 500, body: { error: "boom" } }));
     renderExplore();
     await screen.findByText("We couldn’t load companies.");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqx" } });
     await settle();
     await settle();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
@@ -832,7 +933,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     const fetchMock = stub(() => ({ status: 400, body: { error: "Invalid search" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tcs" } });
     await wait();
     await wait();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -840,7 +941,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&locationDetails=1&typos=1"]);
     expect(events).toEqual([]);
     expectNoQueryInEvents("tcs");
   });
@@ -850,7 +951,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     const fetchMock = stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: UNIVERSAL_LONG } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: UNIVERSAL_LONG } });
     await wait();
     await wait();
     expect(searchCalls(fetchMock)).toEqual([]);
@@ -867,7 +968,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     const fetchMock = stub(() => ({ status: 400, body: { error: "Invalid search" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: LONG } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: LONG } });
     await wait();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(searchCalls(fetchMock)).toEqual([]);
@@ -913,21 +1014,34 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq"]);
   });
 
-  it("over the length cap: the length line shows, the query is not sent or truncated, and the directory makes no missing-company claim", async () => {
+  it.each([
+    { query: "b".repeat(SEARCH_QUERY_MAX + 1), guidance: TOO_LONG },
+    { query: "https://careers.wipro.com/jobs/701?source=".padEnd(2049, "x"), guidance: "Use a job link with 2,048 characters or fewer." },
+  ])("over the length cap: announces $guidance without sending or truncating the input", async ({ query, guidance }) => {
     flag.on = true;
     const fetchMock = stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const LONG = "b".repeat(SEARCH_QUERY_MAX + 1);
-    const box = screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement;
-    fireEvent.change(box, { target: { value: LONG } });
-    await wait();
-    expect(screen.getByTestId("company-search-invalid").textContent).toBe(TOO_LONG);
+    const box = screen.getByRole<HTMLInputElement>("combobox", { name: "Job title, company or job link" });
+    const user = userEvent.setup();
+    await user.click(box);
+    await user.paste(query);
+    const feedback = await screen.findByTestId("company-search-invalid");
+    expect(feedback.textContent).toBe(guidance);
+    expect(feedback.getAttribute("role")).toBe("status");
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(box.getAttribute("aria-describedby") ?? "")).toBe(feedback);
     expect(screen.queryByText(REFUSED)).toBeNull();
-    expect(box.value).toBe(LONG);
+    expect(box.value).toBe(query);
+    const commit = screen.getByRole("button", { name: "Search" });
+    expect(commit.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(commit.getAttribute("aria-describedby") ?? "")?.textContent).toBe(guidance);
+    fireEvent.click(commit);
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).not.toHaveBeenCalled();
     expect(searchCalls(fetchMock)).toEqual([]);
     expectNoMissingClaim();
-    expectNoRetryNoPasteNoEvent(LONG);
+    expectNoRetryNoPasteNoEvent(query);
     expectNoAvailabilityText();
   });
 
@@ -936,12 +1050,12 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     const fetchMock = stub(() => ({ status: 400, body: { error: "Invalid search" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqq" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zzqq" } });
     await wait();
     await wait();
     expect(screen.getByTestId("company-search-invalid").textContent).toBe(REFUSED);
     expect(screen.queryByText(TOO_LONG)).toBeNull();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq&locationDetails=1&typos=1"]);
     expectNoMissingClaim();
     expectNoRetryNoPasteNoEvent("zzqq");
     expectNoAvailabilityText();
@@ -952,7 +1066,7 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     stub(() => ({ status: 400, body: { error: "Invalid search" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "tcs" } });
     await wait();
     await wait();
     expect(screen.getByTestId("company-search-invalid").textContent).toBe(REFUSED);
@@ -964,7 +1078,7 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     stub(() => ({ status: 400, body: { error: "Invalid search" } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: "c".repeat(81) } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: "c".repeat(81) } });
     await wait();
     expect(screen.queryByTestId("company-search-invalid")).toBeNull();
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
@@ -979,7 +1093,7 @@ describe("explicit Explore reach selections", () => {
     fireEvent.click(within(row).getByRole("link"));
     expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
     expect(recordReach).not.toHaveBeenCalled();
-    const box = screen.getByRole("searchbox", { name: "Search companies" });
+    const box = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "   " } });
     fireEvent.click(within(screen.getByTestId("goal-company-wipro")).getByRole("link"));
     expect(recordReach).not.toHaveBeenCalled();
@@ -990,12 +1104,12 @@ describe("explicit Explore reach selections", () => {
     expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
   });
 
-  it("Find commits a client-filtered company exactly once", async () => {
+  it("Search commits a client-filtered company exactly once", async () => {
     stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: "wipro" } });
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: "wipro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
   });
@@ -1006,7 +1120,7 @@ describe("explicit Explore reach selections", () => {
     const witness = `proof.${"a".repeat(64)}`;
     stub(() => ({ status: 200, body: { companies: [], discovered: [{ name: "Acme Corp", domain: "acme.example", source: "wikidata", reachWitness: witness }] } }));
     renderExplore();
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "acme" } });
     const option = await screen.findByTestId("company-discovery-option");
     expect(recordReach).not.toHaveBeenCalled();
@@ -1027,7 +1141,7 @@ describe("explicit Explore reach selections", () => {
     flag.on = true;
     const fetchMock = stub(() => ({ status: 200, body: { companies: [searchRow("wipro")] } }));
     renderExplore();
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "wip" } });
     fireEvent.mouseDown(await screen.findByRole("option", { name: "Wipro" }));
     expect(recordReach).toHaveBeenCalledTimes(1);
@@ -1037,34 +1151,74 @@ describe("explicit Explore reach selections", () => {
     fireEvent.change(box, { target: { value: "wip" } });
     const option = await screen.findByRole("option", { name: "Wipro" });
     expect(recordReach).toHaveBeenCalledTimes(1);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip&locationDetails=1&typos=1"]);
     fireEvent.mouseDown(option);
     expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }], [{ kind: "directory", slug: "wipro" }]]);
     expect(go).toHaveBeenLastCalledWith("/explore/wipro");
   });
 });
 
-describe("Enter and Find take the top company suggestion (AUDIT-first-minute-polish, B8)", () => {
+describe("Enter and Search take the top company suggestion (AUDIT-first-minute-polish, B8)", () => {
   it("pressing Enter opens the top suggested company instead of asking the visitor to pick", async () => {
     flag.on = true;
     stub(() => ({ status: 200, body: { companies: [searchRow("wipro"), searchRow("tcs")] } }));
     renderExplore();
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "alpha" } });
     await screen.findByRole("listbox", { name: "Company suggestions" });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(go).toHaveBeenCalledWith("/explore/wipro");
   });
 
-  it("Find is enabled and opens the top suggested company when the search answers with several companies", async () => {
+  it("Search is enabled and opens the top suggested company when the search answers with several companies", async () => {
     flag.on = true;
     stub(() => ({ status: 200, body: { companies: [searchRow("wipro"), searchRow("tcs")] } }));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "alpha" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "alpha" } });
     await screen.findByRole("listbox", { name: "Company suggestions" });
-    const commit = screen.getByRole("button", { name: "Find your company" });
+    const commit = screen.getByRole("button", { name: "Search" });
     expect(commit.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(commit);
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+  });
+});
+
+describe("SEARCH-job-title-word-company (D-802): a job-title answer opens the jobs, not a prefix company suggestion", () => {
+  const salesloft = { ...searchRow("wipro"), slug: "salesloft", name: "Salesloft", initials: "SL", domains: ["salesloft.com"] };
+  const jobHit = {
+    id: 701, companySlug: "tcs", companyName: "TCS", title: "Account Executive, Sales", locations: ["Bengaluru"],
+    applyUrl: "https://careers.tcs.com/jobs/sales-701", publishedAt: null, level: 5, referrerPresence: "none",
+  };
+  const salesAnswer = () => ({ status: 200, body: { kind: "job-title", companies: [salesloft], jobs: [jobHit] } });
+  const renderSales = async () => {
+    flag.on = true;
+    stub(q => (q === "sales" ? salesAnswer() : { status: 200, body: { companies: [] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "sales" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    return box;
+  };
+
+  it.each(["Enter", "Search"])("%s opens matching roles without selecting or recording a company", async action => {
+    const box = await renderSales();
+    if (action === "Enter") fireEvent.keyDown(box, { key: "Enter" });
+    else fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/jobs?q=sales");
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
+    expect(recordReach).not.toHaveBeenCalled();
+  });
+
+  it("an exact Salesloft company answer still opens /explore/salesloft", async () => {
+    flag.on = true;
+    stub(() => ({ status: 200, body: { kind: "company-name", companies: [salesloft], jobs: [] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
+    fireEvent.change(box, { target: { value: "Salesloft" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/salesloft");
   });
 });

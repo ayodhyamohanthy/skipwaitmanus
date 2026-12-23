@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRequest, isDefaultJobsResultsRequest, isPersonalisedRequest, JOBS_CACHE_FRESH_MS } from "../functions/api/[[path]]";
+import { cacheableJobsLocation } from "../shared/edgeJobsCache";
+import { COUNTRY_LABELS } from "../shared/countryLabels";
 
 const STORED_AT = "x-edge-stored-at";
 
@@ -43,7 +45,8 @@ describe("edge cache for the default jobs first page", () => {
     expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/jobs/results"))).toBe(true);
     expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/jobs/results?offset=0"))).toBe(true);
     expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/jobs/results?offset=50"))).toBe(false);
-    expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/jobs/results?location=India"))).toBe(false);
+    // The page fills in the visitor's country before its first request, so that view is the default one.
+    expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/jobs/results?location=India"))).toBe(true);
     expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/jobs/results?q=engineer"))).toBe(false);
     expect(isDefaultJobsResultsRequest(new URL("https://skipwait.me/api/companies/stripe/jobs"))).toBe(false);
     expect(isPersonalisedRequest(new Request("https://skipwait.me/api/jobs/results", { headers: { authorization: "Bearer x" } }))).toBe(true);
@@ -94,13 +97,13 @@ describe("edge cache for the default jobs first page", () => {
     vi.stubGlobal("caches", { default: cache });
     const headers = new Headers(); headers.set(STORED_AT, String(Date.now()));
     await cache.put(new Request("https://skipwait.me/__edge-cache/api/jobs/results?build=build-1"), new Response('{"jobs":["default"]}', { status: 200, headers }));
-    for (const search of ["?offset=50", "?location=India", "?q=engineer"]) {
+    for (const search of ["?offset=50", "?location=Bengaluru", "?q=engineer", "?location=India&q=engineer", "?location=India&offset=50"]) {
       const { value } = context(`https://skipwait.me/api/jobs/results${search}`, { cache });
       const response = await onRequest(value as never);
       expect(response.headers.get("x-edge-cache")).toBeNull();
       expect(await response.text()).toContain("1");
     }
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(fetchSpy).toHaveBeenCalledTimes(5);
   });
 
   it("rewrites only a redirect whose parsed origin is the API origin, never a lookalike host", async () => {
@@ -115,5 +118,55 @@ describe("edge cache for the default jobs first page", () => {
     const { value: lookalike } = context("https://skipwait.me/api/jobs/results", { cache });
     const kept = await onRequest(lookalike as never);
     expect(kept.headers.get("location")).toBe("https://api.example.evil.test/next");
+  });
+});
+
+describe("a country location joins the cache key, free text does not", () => {
+  it("keys a country label, case- and space-insensitively", () => {
+    const plain = cacheableJobsLocation(new URL("https://skipwait.me/api/jobs/results?offset=0"));
+    expect(plain).toEqual({ cacheable: true, location: null });
+    const us = cacheableJobsLocation(new URL("https://skipwait.me/api/jobs/results?location=United%20States&offset=0"));
+    expect(us).toEqual({ cacheable: true, location: "United States" });
+    const padded = cacheableJobsLocation(new URL("https://skipwait.me/api/jobs/results?location=%20united%20%20states%20"));
+    expect(padded).toEqual({ cacheable: true, location: "United States" });
+    expect(cacheableJobsLocation(new URL("https://skipwait.me/api/jobs/results?location=India"))).toEqual({ cacheable: true, location: "India" });
+  });
+
+  it("refuses anything that is not a country label, so free text cannot fragment the cache", () => {
+    for (const location of ["Bengaluru", "94103", "united states of america", "USA", "India, Karnataka", "", "England"]) {
+      const view = cacheableJobsLocation(new URL(`https://skipwait.me/api/jobs/results?location=${encodeURIComponent(location)}`));
+      expect(view.cacheable).toBe(false);
+    }
+  });
+
+  it("keeps two countries on separate entries and never serves one to the other", async () => {
+    const cache = memoryCache();
+    vi.stubGlobal("caches", { default: cache });
+    vi.stubGlobal("fetch", vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      return jsonResponse(JSON.stringify({ from: new URL(url).pathname + new URL(url).search }));
+    }));
+    const first = context("https://skipwait.me/api/jobs/results?location=India&offset=0", { cache });
+    const firstResponse = await onRequest(first.value as never);
+    expect(firstResponse.headers.get("x-edge-cache")).toBe("miss");
+    await Promise.all(first.waits);
+    const us = context("https://skipwait.me/api/jobs/results?location=United%20States&offset=0", { cache });
+    const usResponse = await onRequest(us.value as never);
+    expect(usResponse.headers.get("x-edge-cache")).toBe("miss");
+    const again = context("https://skipwait.me/api/jobs/results?location=INDIA&offset=0", { cache });
+    const againResponse = await onRequest(again.value as never);
+    expect(againResponse.headers.get("x-edge-cache")).toBe("hit");
+    expect([...cache.store.keys()].sort()).toEqual([
+      "https://skipwait.me/__edge-cache/api/jobs/results?build=build-1&location=India",
+      "https://skipwait.me/__edge-cache/api/jobs/results?build=build-1&location=United%20States",
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("lists every country the default-location lookup can return", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const artifact = JSON.parse(await readFile(new URL("../server/data/gazetteer.json", import.meta.url), "utf8"));
+    const fromArtifact = [...new Set(artifact.places.filter((p: { kind: string }) => p.kind === "country").map((p: { name: string }) => p.name))].sort();
+    expect([...COUNTRY_LABELS].sort()).toEqual(fromArtifact);
   });
 });

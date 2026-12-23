@@ -1,0 +1,22 @@
+{
+  "id": "REFER-conversation-stepup",
+  "title": "The conversation page never shows the in-session work-email step-up: a referrer whose session is code_required opens /conversation/:id from an email or link and sees \"This thread isn't available.\" with a \"Try again\" that can never succeed (D-057, D-245, D-494, D-408, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-conversation-stepup.md",
+  "tier": 2,
+  "lane": "refer-conversation-stepup",
+  "branch": "agent/queue/refer-conversation-stepup",
+  "status": "todo",
+  "syncedTo": "D-923",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/pages/conversation/referralConversation.stepup.test.tsx",
+    "design/goal-ui/captures/refer-conversation-stepup/**",
+    "docs/plans/REFER-conversation-stepup.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-923 CEO review (D-515 stand-in, referrer journey review and accept; D-057, D-245, D-494, D-408, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main d218554fa): useReferrerAccess.ts:21,47 returns code_required for a verified referrer whose session lacks a current work-email proof (D-057/D-245 personal-login session; D-494 stale work-email password or D-408 stale work-email passkey); /api/company-referrals/access answers codeRequired true (privateReferralRoutes.ts:1354); the gate refuses GET /api/company-referrals/:id/preview and GET /api/company-referrals/:id with 403 work_email_code_required (referrerSessionGate.ts:111-112,262-290; shared/referrerStepUp.ts:25-26 'Confirm your work email with a code to continue.'); ten surfaces render GoalWorkEmailStepUp (MyCompanyInbox.tsx:316, GoalReferrer.tsx:431, GoalReferrerImpact.tsx:104, GoalPostOpportunity.tsx:95, GoalAlerts.tsx:142, GoalEmailReviewAction.tsx:121,304-321, RequestShare.tsx:61, AskInviteLink.tsx:124, plus /inbox and /referrer-home registered by D-901 REFER-inbox-home-stepup). The conversation page does not: ReferralConversation.tsx:1-11 imports neither useReferrerAccess nor GoalWorkEmailStepUp; reload (:59-74) calls loadThread (threadApi.ts:179-226); loadThread reads /api/company-referrals/mine (ungated, empty for a referrer), then preview (:194) which the gate refuses 403 work_email_code_required, authedFetch notifies and throws (:162) but the preview catch swallows the refusal (:195), then the detail read (:211) throws the same message; reload sets failure (:71,73); while role is null the wrapper renders SeekerConversation's null-request state (:115-138), whose error card is 'This thread isn't available.' with body 'Confirm your work email with a code to continue.' and Try again (SeekerConversation.tsx:116-127; referrer branch ReferrerConversation.tsx:152-163); Try again repeats the same 403 forever and no code field or renewal is offered. /conversation/:id is where referrers open a request from /queue, /referrer-home and Inbox (MyCompanyInbox.tsx:182,215,275,370,381,387,416; inboxThreads.ts:114,140) and where three emails link directly: pre-accept reply (preAcceptQuestionStore.ts:526), acceptance confirmation (privateReferralRoutes.ts:1887), outcome capture (outcomeCapture.ts:142). No open row or PR covers it: REFER-inbox-home-stepup (D-901) is /inbox and /referrer-home only; REFER-email-review-evidence (D-908, PR #4054) is the review-email evidence section; REFER-conversation-rules D-886, REFER-conversation-evidence D-899, REFER-conversation-back-link D-853 and REFER-password-signin-landing D-913 are other surfaces; referralConversation* and threadApi tests have no code_required case. Fix per packet docs/plans/REFER-conversation-stepup.md: surface the work_email_code_required refusal as a typed catchable error from authedFetch and rethrow it in loadThread; in ReferralConversation.tsx render GoalWorkEmailStepUp in place when the thread load fails with that refusal, using the code_required access verdict from useReferrerAccess, never referrerSignInHref; after confirm and the verdict flips to verified, reload the same thread in place; keep seeker, signed-out, loading, error and success paths unchanged. Red-first client/src/pages/conversation/referralConversation.stepup.test.tsx. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-conversation-stepup.md."
+}

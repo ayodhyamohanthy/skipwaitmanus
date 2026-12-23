@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_PREFILL_TTL_MS } from "@/lib/askPrefill";
 import { DISCOVERY_HANDOFF_KEY, clearDiscoveryHandoff, readDiscoveryHandoff, saveDiscoveryHandoff } from "./discoveryHandoff";
+import { UNLISTED_COMPANY_HINT } from "./findModel";
 
 const { go, uploadResumeMock } = vi.hoisted(() => ({ go: vi.fn(), uploadResumeMock: vi.fn() }));
 
@@ -135,12 +136,12 @@ describe("the composer wiring (Tier 1: one hint line, display only)", () => {
     expect(screen.queryByText(PICK_HINT)).toBeNull();
   });
 
-  it("typing a link replaces the pick hint with the required company-selection message", async () => {
+  it("typing a link replaces the pick hint with the message that names a door that exists", async () => {
     saveDiscoveryHandoff({ name: "Acme Corp", domain: "acme.example" });
     renderAsk();
     expect(await screen.findByText(PICK_HINT)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("Paste the job posting link…"), { target: { value: "https://careers.acme.example/jobs/123" } });
-    expect(await screen.findByText("Select the company listed on the job. The link must match it before you can send.")).toBeTruthy();
+    expect(await screen.findByText(UNLISTED_COMPANY_HINT)).toBeTruthy();
     expect(screen.queryByText(PICK_HINT)).toBeNull();
   });
 

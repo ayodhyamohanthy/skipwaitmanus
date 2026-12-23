@@ -69,3 +69,49 @@ LCP; it does not model live database or provider variance, and the landing arm's
 Live acceptance is a signed-in Live QA `network-seeker` run at 390 on a web release that contains
 this change and shows `/requests` LCP at or below 4000 ms and the primary action usable at or below
 5000 ms. The QA filer then closes #2665 (D-409). Until then the live improvement is unverified.
+
+## PERF-requests-usable-live (21 Dec 2026)
+
+The follow-up row measured the current production build with the same harness
+(`design/goal-ui/captures/perf-requests-usable/capture.mjs`, 390×844, slow 4G, Brotli-5,
+synthetic signed-in seeker, 200 ms API delay). The `/requests` shell already existed; its
+transitive preload graph had grown to **58 modulepreloads / 135,274 bytes Brotli** and the
+shell arm was borderline (mean LCP 4,008 ms, 3/4 green; one sample 4,124 ms).
+
+`ROUTE_SHELL_SKIP_SHARED_CHUNKS` in `scripts/routePreload.ts` now leaves seven measured shared
+chunks out of the `/requests` shell preloads (`_seo-`, `_schemas-`, `_useCreditBalance-`,
+`_index-`, `_feedback-`, `_InstallPrompt-`, `_referrerData-`). The page still imports them; they
+load after the entry instead of competing with it. The shell graph is **50 modulepreloads /
+56,201 bytes Brotli**; every other route graph is unchanged.
+
+| Measure (390, four pairs) | landing | shell | Change |
+| --- | --- | --- | --- |
+| LCP (ms) | 4800, 4800, 4780, 4816 (mean 4799) | 3896, 3852, 3904, 3856 (mean 3877) | −922 ms (−19%) |
+| Commit usable (ms) | 4792, 4791, 4769, 4804 (mean 4789) | 3880, 3846, 3892, 3845 (mean 3866) | −923 ms (−19%) |
+| Green samples | 0/4 | 4/4 | — |
+
+- 1280 shell: LCP 3,300 ms, primary 3,891 ms (landing 4,184 / 4,752 ms).
+- Content parity: 390 true, 1280 true; no page errors; no write requests.
+- Raw results and captures: `design/goal-ui/captures/perf-requests-usable/live-20261221/`.
+- Tests: `scripts/routePreload.test.ts` (51), `scripts/prerenderOutput.test.ts` (48).
+- This is still a local synthetic measurement. Live acceptance remains a signed-in Live QA
+  `network-seeker` run at 390 on a release containing this change; the QA filer closes #2665
+  only on that pass (D-409).
+
+## BUG-4774: data reads after expiry reconciliation (22 Dec 2026)
+
+The live [network QA run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51132911619)
+reported the 390px next step usable at 17,857 ms against a 5,000 ms budget (API and web `8856a116`).
+That web release already served the `/requests` shell with its route preload. The `/mine` handler
+still waited for the list and its projections before making independent slot and history reads.
+Those reads now start together, after expiry reconciliation. The list's block check and private
+projections still run as before; unavailable slots and history retain their existing fallbacks.
+
+In a local A/B using the actual Express route, the same production web assets (Brotli-5), a
+synthetic signed-in seeker, and the 390px slow-4G settings above, independent store reads were
+assigned identical delays in both arms (expiry 100 ms, list 900 ms, block check and company
+identity 100 ms each, slots 800 ms, history 500 ms). The `/mine` handler went from 2,507–2,508 ms
+to 1,201–1,204 ms; the same `Read update` link to the same conversation went from 5,092–5,135 ms
+to 3,800–3,832 ms. The route regression failed twice on the serialized read order before the fix.
+This proves one avoidable delay, not the cause of the entire 17.9 s live sample. The issue stays
+open for matching live QA on a release containing the change (D-409).

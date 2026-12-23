@@ -54,7 +54,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); });
 
 async function openMenu() {
-  const trigger = screen.getAllByRole("button", { name: "Account menu" })[0];
+  // PERF-phone-budget-2500 (issue 2239): AccountMenu is lazy, so wait for its chunk to resolve.
+  const trigger = (await screen.findAllByRole("button", { name: "Account menu" }))[0];
   trigger.focus();
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
   expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeTruthy();

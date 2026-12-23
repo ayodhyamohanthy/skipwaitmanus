@@ -52,6 +52,7 @@ async function approveWith(label: string) {
   expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
   expect(approve.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(screen.getByRole("radio", { name: label }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
   fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
 }
 const vouchCounts = () => track.mock.calls.filter(([name]) => String(name).startsWith("referral_vouch_"));
@@ -61,7 +62,7 @@ describe("claimed review approval with the honest answer", () => {
     review = body => { stored = String(body.vouchBasis); return reply({ status: "approved", revision: 3, replayed: false, vouchBasis: body.vouchBasis }); };
     await approveWith("Profile match: I haven’t worked with them");
     expect(await screen.findByText("Referral approved.")).toBeTruthy();
-    expect(posts).toEqual([{ decision: "approved", vouchBasis: "profile_match" }]);
+    expect(posts).toEqual([{ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" }]);
     expect(vouchCounts()).toEqual([["referral_vouch_profile_match"]]);
   });
 

@@ -387,7 +387,7 @@ export const profiles = mysqlTable("profiles", {
   defaultResumeAttachmentId: int("defaultResumeAttachmentId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [uniqueIndex("profiles_user_id_unique").on(table.userId), uniqueIndex("profiles_handle_unique").on(table.handle)]);
+}, table => [uniqueIndex("profiles_user_id_unique").on(table.userId), uniqueIndex("profiles_handle_unique").on(table.handle), index("profiles_work_email_domain_idx").on(table.workEmailDomain)]);
 
 export const workItems = mysqlTable("workItems", {
   id: int("id").autoincrement().primaryKey(),
@@ -413,9 +413,14 @@ export const safetyReports = mysqlTable("safetyReports", {
   status: mysqlEnum("status", ["open", "under_review", "resolved", "dismissed"]).default("open").notNull(),
   severity: varchar("severity", { length: 8 }).default("normal").notNull(),
   dueAt: timestamp("dueAt"),
+  // NO-SHOW-ban (D-1131): the confirmed call a no-show report is about, and - while the
+  // reported account is suspended pending review - the moment that provisional hold lapses
+  // if nobody decides. A permanent ban has no lapse.
+  callId: int("callId"),
+  holdLapsesAt: timestamp("holdLapsesAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("safety_reports_reporter_idx").on(table.reporterUserId), index("safety_reports_status_idx").on(table.status)]);
+}, table => [index("safety_reports_reporter_idx").on(table.reporterUserId), index("safety_reports_status_idx").on(table.status), index("safety_reports_call_idx").on(table.callId)]);
 
 // Per-report case file (task 5 phase 1): reviewer notes and the audit trail. Admin-visible only.
 export const moderationEvents = mysqlTable("moderationEvents", {
@@ -438,6 +443,48 @@ export const moderationEvidence = mysqlTable("moderationEvidence", {
   sentAt: timestamp("sentAt").notNull(),
   capturedAt: timestamp("capturedAt").defaultNow().notNull(),
 }, table => [index("moderation_evidence_report_idx").on(table.reportId, table.seq)]);
+
+// NO-SHOW-ban (D-1131, 23 Dec 2026): the call both sides agreed, which is what a no-show is
+// measured against. Either side proposes; the other side confirms, and only a confirmed call
+// whose start time has passed can carry a no-show report. Attendance is recorded per side so a
+// report can never be the only statement on file. Additive, empty table.
+export const referralCalls = mysqlTable("referralCalls", {
+  id: int("id").autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),
+  proposedByUserId: int("proposedByUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  startsAt: timestamp("startsAt").notNull(),
+  minutes: int("minutes").notNull().default(15),
+  status: mysqlEnum("status", ["proposed", "confirmed", "declined", "cancelled"]).default("proposed").notNull(),
+  confirmedAt: timestamp("confirmedAt"),
+  seekerAttendance: mysqlEnum("seekerAttendance", ["pending", "attended", "missed"]).default("pending").notNull(),
+  referrerAttendance: mysqlEnum("referrerAttendance", ["pending", "attended", "missed"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  index("referral_calls_request_idx").on(table.referralRequestId, table.startsAt),
+  index("referral_calls_status_idx").on(table.status, table.startsAt),
+]);
+
+// NO-SHOW-ban (D-1131): what a permanent ban is enforced on. Only hashes are stored - the
+// banned person's email and mobile are normalised (one number, one key) and hashed with the
+// deployment pepper, so the table never holds an address in the clear. nameKey is recorded for
+// the reviewer and matched as a signal only: people share names, so a name alone never blocks a
+// sign-up. A row per identity, so one ban can block an email and a mobile independently.
+export const bannedIdentities = mysqlTable("bannedIdentities", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").references(() => users.id, { onDelete: "set null" }),
+  reportId: int("reportId").references(() => safetyReports.id, { onDelete: "set null" }),
+  emailHash: varchar("emailHash", { length: 64 }),
+  phoneHash: varchar("phoneHash", { length: 64 }),
+  nameKey: varchar("nameKey", { length: 120 }),
+  reason: varchar("reason", { length: 600 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  index("banned_identities_email_idx").on(table.emailHash),
+  index("banned_identities_phone_idx").on(table.phoneHash),
+  index("banned_identities_name_idx").on(table.nameKey),
+  index("banned_identities_user_idx").on(table.userId),
+]);
 
 // Per-account display preferences (queue task 25). NULL = use this device.
 export const accountPreferences = mysqlTable("accountPreferences", {
@@ -1552,6 +1599,37 @@ export const askReconfirmEmailOutbox = mysqlTable("askReconfirmEmailOutbox", {
   check("ask_reconfirm_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
 ]);
 
+// NOTIFY-referrer-request (D-1115): one email obligation per referral request, for the referrer it was routed to.
+// Until this existed the write path made an in-app row and a web push and nothing else, so a verified referrer was
+// never told by email that work was waiting, and web push needs a subscription a new referrer does not have. The
+// request's own row is the only dedupe: never a digest, never a second nudge for the same request. No message text,
+// no candidate detail and no token is stored here.
+export const referrerRequestEmailOutbox = mysqlTable("referrerRequestEmailOutbox", {
+  id: int("id").notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  recipientUserId: int("recipientUserId").notNull(),
+  status: askReconfirmEmailOutboxStatusEnum("status").notNull().default("pending"),
+  attemptCount: int("attemptCount", { unsigned: true }).notNull().default(0),
+  leaseOwner: preAcceptUtf8Text("leaseOwner", { length: 64 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  nextAttemptAt: datetime("nextAttemptAt", { fsp: 3 }).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  providerMessageId: preAcceptUtf8Text("providerMessageId", { length: 255 }),
+  failureCode: preAcceptUtf8Text("failureCode", { length: 80 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("referrer_request_email_outbox_request_uq").on(table.requestId),
+  index("referrer_request_email_outbox_recipient_idx").on(table.recipientUserId, table.createdAt),
+  index("referrer_request_email_outbox_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt),
+  foreignKey({ name: "referrer_request_email_outbox_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "referrer_request_email_outbox_recipient_fk", columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referrer_request_email_outbox_request_ck", sql`requestId > 0`),
+  check("referrer_request_email_outbox_recipient_ck", sql`recipientUserId > 0`),
+  check("referrer_request_email_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
+  check("referrer_request_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+]);
+
 // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
 // migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
 // summary, app UTC time and RESTRICT identity links. No money/bonus columns.
@@ -1851,6 +1929,19 @@ export const workEmailOtpRateLimits = mysqlTable("workEmailOtpRateLimits", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("work_email_otp_rate_window_unique").on(table.limiterKey, table.windowStart), index("work_email_otp_rate_expiry_idx").on(table.expiresAt)]);
+
+/** P0-email-code-server (D-491 (6)): the send line written where it can be queried, not only to a console nobody can search.
+ * The address is the table's own one-way fingerprint (`workEmailStorageKeys().write`, `h:<hmac>`), never the address itself. */
+export const workEmailOtpSends = mysqlTable("workEmailOtpSends", {
+  id: int("id").autoincrement().primaryKey(),
+  event: varchar("event", { length: 32 }).notNull(),
+  plane: varchar("plane", { length: 1 }).notNull(),
+  latencyMs: int("latencyMs").notNull(),
+  outcome: varchar("outcome", { length: 32 }).notNull(),
+  requestId: varchar("requestId", { length: 128 }),
+  addressHash: varchar("addressHash", { length: 96 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("work_email_otp_sends_created_idx").on(table.createdAt)]);
 
 export const referrerSlackWebhooks = mysqlTable("referrerSlackWebhooks", {
   id: int("id").autoincrement().primaryKey(),
@@ -2289,6 +2380,10 @@ export const subscriptionEvents = mysqlTable("subscriptionEvents", {
   subscriptionId: varchar("subscriptionId", { length: 80 }),
   resourceVersion: bigint("resourceVersion", { mode: "number" }),
   eventType: varchar("eventType", { length: 80 }).notNull(),
+  // PAY-receipt-outcome (owner, 22 Dec 2026): what actually happened to the event - applied, parked or dropped.
+  // A receipt with no outcome is what made the 21 Dec cancellation invisible for ten hours: the row existed, so a
+  // redelivery was treated as work already done. NULL only on rows written before this column existed.
+  outcome: varchar("outcome", { length: 16 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("subscription_events_provider_event_unique").on(table.provider, table.providerEventId), index("subscription_events_subscription_idx").on(table.subscriptionId)]);
 
@@ -2572,6 +2667,10 @@ export const billingReviewOutbox = mysqlTable("billingReviewOutbox", {
   acceptedAt: timestamp("acceptedAt", { fsp: 3 }),
   providerMessageId: varchar("providerMessageId", { length: 255 }),
   lastError: varchar("lastError", { length: 80 }),
+  // PAY-invoice-reconcile (owner, 22 Dec 2026): what closed a parked row, or why it is still parked. A row closed
+  // without its evidence is the same silence in a different place, so the note names the record and the field.
+  resolution: varchar("resolution", { length: 200 }),
+  resolvedAt: timestamp("resolvedAt", { fsp: 3 }),
   createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
 }, table => [uniqueIndex("billing_review_obligation_unique").on(table.obligationKey), index("billing_review_due_idx").on(table.status, table.nextAttemptAt, table.id)]);
 

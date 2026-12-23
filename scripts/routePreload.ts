@@ -35,6 +35,10 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
   "/sign-in": Object.freeze(["src/pages/SignIn.tsx"]),
   "/requests": Object.freeze(["src/pages/MyRequests.tsx"]),
+  // PERF-phone-budget-2500-next: /queue had no shell of its own, so the landing index.html served it with no
+  // page hint and the queue waited for the entry, then MyCompanyInbox, then its data. Its own shell starts the
+  // page chunk with the HTML.
+  "/queue": Object.freeze(["src/pages/MyCompanyInbox.tsx"]),
   // PERF-referrer-routes-lcp: slow-4G LCP 4440–4724 ms at 390 and 4452–4572 ms at 1280 on the landing
   // fallback; the shell starts both lazy levels with the HTML (A/B in docs/qa/perf-referrer-routes-lcp.md).
   "/referrer/impact": Object.freeze(["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"]),
@@ -46,6 +50,17 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   "/employer/billing": Object.freeze(["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"]),
   "/post-opportunity": Object.freeze(["src/pages/PostOpportunity.tsx", "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"]),
 });
+
+/**
+ * PERF-requests-usable-live: shared chunks a route shell leaves out of its modulepreload list.
+ * /requests' 58-chunk graph (135 KB Brotli) competed with the entry on slow 4G; leaving the two
+ * largest shared chunks (seo, schemas) to load after the entry measured 56 chunks / 92 KB and
+ * 4/4 green at 390 (mean LCP 4008 -> 3890 ms, commit usable 3996 -> 3882 ms).
+ * PERF-phone-budget-2500-next: the 2500 ms real-page budget measures when the page is usable, and a
+ * skipped chunk is discovered only after the entry executes (1630 -> 2939 ms on /requests), so the
+ * shells preload their whole static graph again; the entry is 35 KB gzip lighter after the i18n split.
+ */
+export const ROUTE_SHELL_SKIP_SHARED_CHUNKS: Readonly<Record<string, readonly string[]>> = Object.freeze({});
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
 const moduleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/);
@@ -101,9 +116,9 @@ function pageEntryKey(manifest: ViteManifest, pageModule: string): string {
 }
 
 /** Page first, then transitive static imports, once per asset; the HTML already loads entry chunks. */
-export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
-  const key = pageEntryKey(manifest, pageModule);
-  const page = Object.hasOwn(manifest, key) ? manifest[key] : undefined;
+export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[] } = {}): PagePreloadFiles {
+  const entryKey = pageEntryKey(manifest, pageModule);
+  const page = Object.hasOwn(manifest, entryKey) ? manifest[entryKey] : undefined;
   if (!page) throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
   if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)
     || (page.src === undefined && page.name !== pageNameOf(pageModule))) {
@@ -112,8 +127,10 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
   const seen = new Set<string>();
   const modules = new Set<string>();
   const styles = new Set<string>();
+  const skip = options.skipManifestPrefixes ?? [];
   const visit = (key: string): void => {
     if (seen.has(key)) return;
+    if (key !== entryKey && skip.some(prefix => key.startsWith(prefix))) return;
     const chunk = Object.hasOwn(manifest, key) ? manifest[key] : undefined;
     if (!chunk) throw new Error(`routePreload: ${pageModule} imports ${key}, which is not in the Vite manifest`);
     seen.add(key);
@@ -123,7 +140,7 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
     for (const css of chunk.css ?? []) styles.add(styleAsset.parse(css));
     for (const imported of chunk.imports ?? []) visit(imported);
   };
-  visit(key);
+  visit(entryKey);
   return {
     modules: Array.from(modules).filter(file => !alreadyLoaded.has(file)),
     styles: Array.from(styles).filter(file => !alreadyLoaded.has(file)),
@@ -142,12 +159,12 @@ export const TOKEN_ROUTE_SHELLS: Readonly<Record<string, { readonly file: string
 });
 
 /** A route with several lazy levels: each level's static graph in load order, once per asset. */
-export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
+export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[] } = {}): PagePreloadFiles {
   if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
   const modules = new Set<string>();
   const styles = new Set<string>();
   for (const pageModule of pageModules) {
-    const files = pagePreloadFiles(manifest, pageModule, alreadyLoaded);
+    const files = pagePreloadFiles(manifest, pageModule, alreadyLoaded, options);
     for (const file of files.modules) modules.add(file);
     for (const file of files.styles) styles.add(file);
   }

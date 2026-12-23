@@ -43,10 +43,17 @@ export const activationFunnelStepSchema = z.object({
   count: z.number().int().nonnegative().nullable(),
   conversionPct: z.number().int().nonnegative().nullable(),
 });
+/** D-937: valid job-link preview counts by closed source and device labels; optional for older API answers. */
+export const activationFunnelVisitCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: z.enum(["direct", "internal", "search", "social", "referral", "unknown"]), count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: z.enum(["desktop", "mobile", "tablet", "unknown"]), count: z.number().int().nonnegative() })),
+});
 export const activationFunnelSchema = z.object({
   windowDays: z.number().int().positive(),
   generatedAt: z.string(),
   steps: z.array(activationFunnelStepSchema),
+  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
 });
 
 export const flowHealthSchema = z.object({

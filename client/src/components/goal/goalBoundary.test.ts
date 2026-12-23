@@ -58,6 +58,9 @@ MOVED_SURFACES.add("components/requests/CompanyResponseTime.tsx");
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
 MOVED_SURFACES.add("components/referrer-home/ColleagueInviteCard.tsx");
+// JOBS-index-seed-boards / company import (D-607 lane): the admin import page is new and goal-native, mounted only
+// by the admin route, and it reads the plan from the import API rather than any kit surface.
+MOVED_SURFACES.add("pages/AdminCompanyImport.tsx");
 // OPEN-referrer-cards (D-425/D-471): the anonymous cards and role-tied interest step, new and goal-native,
 // mounted only by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on; off on main.
 MOVED_SURFACES.add("components/referrer-home/OpenCandidates.tsx");
@@ -128,6 +131,9 @@ MOVED_SURFACES.add("components/home/BestBets.tsx");
 // behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
 MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
 MOVED_SURFACES.add("pages/RequestShare.tsx");
+// REFER-coverage-invite-sender (D-1004): new goal-native company-coverage invitation sheet (GoalButton,
+// GoalIconButton and goal tokens only), mounted only by the moved MyRequests page.
+MOVED_SURFACES.add("components/requests/CoverageInviteSheet.tsx");
 // OUTCOME-ui (D-426): the private independent outcome panel and the company-page count line, new and
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
@@ -179,6 +185,9 @@ MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
 MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
 MOVED_SURFACES.add("components/continuity/ReferrerContinuityPanel.tsx");
 MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
+// REFER-conversation-stepup (D-923): the route entry renders GoalWorkEmailStepUp inside GoalAppShell
+// when the conversation read is refused with work_email_code_required.
+MOVED_SURFACES.add("pages/ReferralConversation.tsx");
 // D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
 // (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
 // switch REFERRER_CONTINUITY_ENABLED off.
@@ -194,6 +203,17 @@ MOVED_SURFACES.add("components/wall-front/WallDrivesSection.tsx");
 // D-048-K-kit-saved-alerts (D-580): the released /alerts Saved tab rebuilt on Goal primitives, mounted only by
 // the moved GoalAlerts page.
 MOVED_SURFACES.add("components/alerts/SavedAlerts.tsx");
+// COMPANY-presence-empty-source (D-818): the shared presence line, explainer and share prompt, new and
+// goal-native (GoalShareButton and goal tokens only), mounted only by the moved CompanyJobs and
+// CompanySeoSourceState.
+MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
+// REFER-company-verify-link (D-940): the shared company-page and demand-line verify link, new and
+// goal-native (GoalWorkEmailStepUp and goal tokens only), mounted only by the moved company pages
+// and demand lines.
+MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
+// REFER-door-arrival (owner, 22 Dec 2026): the arrival card on the referrer door, new and goal-native
+// (GoalButton and goal tokens only), mounted only by the moved ReferDoor page.
+MOVED_SURFACES.add("components/refer/ReferralRequestCard.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

@@ -121,10 +121,13 @@ export async function fetchCompanySeo(lookup: CompanySeoLookup, signal?: AbortSi
     if (response.redirected) return { document: undefined, redirectPath: directoryRedirect(response.url) };
     if (response.status !== 200 && response.status !== 404 && response.status !== 503) throw new Error(PUBLIC_ERROR);
     const document = parseDocument(await responseText(response), input.data);
+    // COMPANY-seo-thin-page: the directory door answers a company we know but have not gathered with 200 and state
+    // "unavailable", so the status no longer tells a thin page from a real one - the document's own state does. A 200
+    // is a ready, empty or unavailable document; a 503 still has to be unavailable, and a 404 still has to be not_found.
     if (!document || (response.status === 404 ? document.state !== "not_found"
       : response.status === 503 ? document.state !== "unavailable"
-        : document.state !== "ready" && document.state !== "empty")) throw new Error(PUBLIC_ERROR);
-    if (document.state === "unavailable") captureClientError(new Error(PUBLIC_ERROR), { source: "company-seo", status: 503 });
+        : document.state !== "ready" && document.state !== "empty" && document.state !== "unavailable")) throw new Error(PUBLIC_ERROR);
+    if (document.state === "unavailable") captureClientError(new Error(PUBLIC_ERROR), { source: "company-seo", status: response.status });
     return { document, redirectPath: null };
   } catch (error) {
     if (signal?.aborted) throw error;

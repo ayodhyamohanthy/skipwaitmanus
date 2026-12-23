@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
-import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
+import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, storedSourceEtag, type CatalogSourceActivity } from "./catalogSyncStore";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -185,6 +185,29 @@ describe("catalog publication ordering", () => {
   });
 });
 
+// JOBS-accumulate (owner, 23 Dec 2026): measured live on Genpact and Salesforce. The reader returned cursor:120, the
+// store ran it through the entity-tag parser, the parser dropped it, and the page then said "complete" over 120 of
+// 2,000 postings while the next sweep started at the top and never accumulated. The bug lived across the boundary
+// between the publication and the stored row, so this is the round trip, not either end of it.
+describe("a resume cursor survives the round trip into the stored row (JOBS-accumulate)", () => {
+  it("keeps our own cursor verbatim instead of dropping it as a non-entity-tag", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const jobs = [{ companyId: 3, sourceId: 7, externalId: "1", title: "Engineer", rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const, department: null, jobFunction: null, level: 5, applyUrl: "https://careers.example.test/jobs/1", snippet: "", publishedAt: null, employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey: null }];
+    await store.applyFetch(source, { notModified: false, jobs, etag: "cursor:120", whole: false }, NOW);
+    expect(fixture.rows(companyJobSources)[0].etag).toBe("cursor:120");
+  });
+
+  it("keeps a real entity-tag and refuses a value that is neither", () => {
+    expect(storedSourceEtag('W/"abc"')).toBe('W/"abc"');
+    expect(storedSourceEtag("cursor:120")).toBe("cursor:120");
+    expect(storedSourceEtag(" cursor:0 ")).toBe("cursor:0");
+    expect(storedSourceEtag("garbage")).toBeNull();
+    expect(storedSourceEtag(null)).toBeNull();
+  });
+});
+
 describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503 (5))", () => {
   const job = (id: number, title = `Role ${id}`, change: Partial<CatalogJobUpsert> = {}): CatalogJobUpsert => ({
     companyId: 3, sourceId: 7, externalId: String(id), title, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
@@ -228,6 +251,26 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     expect(planCatalogPublication([stored(1, { publishedAt: null })], [{ ...job(1), publishedAt: null }]).write).toEqual([]);
     const plan = planCatalogPublication([], [job(1, "First copy"), job(1, "Last copy")]);
     expect(plan.write.map(row => row.title)).toEqual(["Last copy"]);
+  });
+
+  it("D-761: rewrites a stored row over the 20-location contract when the board returns its clamped list", () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const incoming = toUpsert(source, {
+      externalId: "1", title: "Role 1", rawLocation: "Pune", locations: places, workMode: "onsite",
+      department: "Engineering", applyUrl: "https://careers.example.test/jobs/1", snippet: "Build things.",
+      publishedAt: "2026-12-01T09:30:00.000Z",
+    });
+    const row: StoredCatalogJob = {
+      id: 1001, externalId: incoming.externalId, title: incoming.title, rawLocation: incoming.rawLocation,
+      locations: JSON.stringify(places), workMode: incoming.workMode, department: incoming.department,
+      jobFunction: incoming.jobFunction, level: incoming.level, applyUrl: incoming.applyUrl, snippet: incoming.snippet,
+      publishedAt: new Date(incoming.publishedAt!), closedAt: null, employmentType: incoming.employmentType,
+      salaryMin: incoming.salaryMin, salaryMax: incoming.salaryMax, salaryCurrency: incoming.salaryCurrency,
+      salaryPeriod: incoming.salaryPeriod, dedupeKey: incoming.dedupeKey,
+    };
+    const plan = planCatalogPublication([row], [incoming]);
+    expect(plan.write.map(entry => entry.externalId)).toEqual(["1"]);
+    expect(plan.write[0]?.locations).toEqual(places.slice(0, 20));
   });
 
   it("never closes a row that is already closed, and closes nothing when the board returns every open job", () => {
@@ -423,6 +466,20 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     expect(empty.rows(catalogJobs)).toEqual([]);
   });
 
+  it("D-761: clamps an oversized stored row on a 304 even when rawLocation yields no new places", async () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const oversized = storedJob(1, { rawLocation: null, locations: JSON.stringify(places), dedupeKey: "old-key" });
+    const fixture = fixtureWith([oversized]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: true }, NOW);
+    const row = fixture.rows(catalogJobs).find(entry => entry.id === 1001);
+    expect(row?.locations).toBe(JSON.stringify(places.slice(0, 20)));
+    expect(row?.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: 3, title: "Role 1", locations: places.slice(0, 20), rawLocation: null, applyUrl: "https://careers.example.test/jobs/1",
+    }));
+  });
+
   it("keeps office-derived places when rawLocation names only a work mode and still refreshes the mode", async () => {
     const row = storedJob(1, { rawLocation: "Hybrid", locations: '["Pune","Berlin"]', workMode: "onsite" });
     const fixture = fixtureWith([row]);
@@ -430,6 +487,23 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const store = await createDrizzleCatalogSyncStore();
     await store.applyFetch(source, { notModified: true }, NOW);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune","Berlin"]', workMode: "hybrid", dedupeKey: row.dedupeKey, updatedAt: NOW });
+  });
+
+  // JOBS-1930-location-leftovers (D-769): a company or placeholder label the current parser drops clears the
+  // stale stored places instead of keeping them; the live raw labels are "US - National" and "US - Premium".
+  it("clears stale stored places when the current parser drops a company or placeholder label", async () => {
+    const national = storedJob(1, { rawLocation: "US - National", locations: '["National"]', dedupeKey: "old-key" });
+    const toro = storedJob(2, { rawLocation: "Toro", locations: '["Toro"]', dedupeKey: "old-key-2" });
+    const fixture = fixtureWith([national, toro]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: true }, NOW);
+    const rows = fixture.rows(catalogJobs);
+    expect(rows.find(row => row.id === 1001)).toMatchObject({ locations: "[]", updatedAt: NOW });
+    expect(rows.find(row => row.id === 1002)).toMatchObject({ locations: "[]", updatedAt: NOW });
+    expect(rows.find(row => row.id === 1001)?.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: 3, title: "Role 1", locations: [], rawLocation: "US - National", applyUrl: "https://careers.example.test/jobs/1",
+    }));
   });
 });
 
@@ -444,6 +518,20 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
   it("orders never-fetched boards, then busy boards, then the rest, oldest read first inside each", () => {
     const rows = [row(1, 5), row(2, 1), row(3, null), row(4, 2), row(5, 1.5)];
     expect(dueBusyFirst(rows, activity([2, 4], [1, 5]), NOW).map(r => r.id)).toEqual([3, 4, 2, 1, 5]);
+  });
+
+  it("reads a verified source the catalog has never synced before any board that was read and came back quiet", () => {
+    // PERF-source-never-synced (owner 21 Dec 2026): a source created from a proof read held lastCount 29 and a
+    // lastFetchedAt stamped at creation, so it was classified quiet (three hours' wait after a read that returned
+    // nothing) and sorted behind every never-fetched and busy board. It read verified, held 29 roles, and stayed
+    // empty on the site. The create path no longer stamps lastFetchedAt; this pins the consequence - the row sorts
+    // first, not last, and is due at once rather than three hours later.
+    const created = row(30, null, 29);
+    const readAndQuiet = row(31, 1, 29);
+    const busy = row(32, 1, 5);
+    expect(isQuietCatalogSource(created, activity([]))).toBe(false);
+    // The never-synced row is read first, ahead of a busy board that was read an hour ago.
+    expect(dueBusyFirst([busy, readAndQuiet, created], activity([32]), NOW).map(r => r.id)).toEqual([30, 32]);
   });
 
   it("breaks ties by id", () => {

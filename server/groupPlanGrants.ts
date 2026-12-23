@@ -42,6 +42,17 @@ export const groupIncludedCycleKey = (site: string, environment: string, subscri
   `group:${hex("group-cycle", site, environment, subscriptionId, termStart.toISOString()).slice(0, 24)}:${level}`;
 
 export type GroupGrantTerm = { readonly start: Date; readonly end: Date; readonly subscriptionId: string };
+
+/**
+ * D-413 (4): each candidate seat starts its own full monthly term when the candidate claims it,
+ * with no proration. One calendar month later in UTC, clamped to the target month's last day.
+ */
+export function groupSeatTermEnd(start: Date): Date {
+  const year = start.getUTCFullYear(), month = start.getUTCMonth(), day = start.getUTCDate();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month + 1, Math.min(day, lastDay), start.getUTCHours(),
+    start.getUTCMinutes(), start.getUTCSeconds(), start.getUTCMilliseconds()));
+}
 export type GroupGrantAllocationFacts = {
   readonly id: string;
   readonly groupId: string;
@@ -194,7 +205,9 @@ export function planGroupGrant(facts: GroupGrantFacts): GroupGrantPlan {
   }
   const bound = facts.components.find(component => component.id === allocation.paymentComponentId);
   if (!bound || bound.state !== "paid" || bound.paidAt === null) return review("payment_unverified");
-  const term: GroupGrantTerm = { start: planComponent.termStart, end: planComponent.termEnd, subscriptionId: planComponent.providerSubscriptionId };
+  // D-413 (4): the seat's own full monthly term starts when the candidate claims it, not at payment.
+  const claimedAt = allocation.claimedAt;
+  const term: GroupGrantTerm = { start: claimedAt, end: groupSeatTermEnd(claimedAt), subscriptionId: planComponent.providerSubscriptionId };
   if (term.start.getTime() > now.getTime()) return { status: "deferred", reason: "term_not_started" };
   if (term.end.getTime() <= now.getTime()) return review("term_elapsed");
 
@@ -202,11 +215,15 @@ export function planGroupGrant(facts: GroupGrantFacts): GroupGrantPlan {
   if (!wallet) return review("wallet_missing");
   const walletLive = (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing")
     && wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > now.getTime();
-  if (wallet.subscriptionId !== null && wallet.subscriptionId !== term.subscriptionId && walletLive) {
-    return review("existing_subscription");
-  }
   const walletTermStart = wallet.subscriptionCurrentTermStart?.getTime() ?? null;
-  if (wallet.subscriptionId === term.subscriptionId && walletTermStart !== null && walletTermStart !== term.start.getTime()) {
+  const walletTermEnd = wallet.subscriptionCurrentTermEnd?.getTime() ?? null;
+  // GROUP-qa gap 1: several seats share one provider subscription id, while tokenBalances.subscriptionId
+  // is unique. A group seat binds its wallet by plan and term dates, never by the shared subscription id.
+  const walletBoundToTerm = wallet.subscriptionId === term.subscriptionId
+    || (wallet.subscriptionId === null && wallet.plan === allocation.plan
+      && walletTermStart === term.start.getTime() && walletTermEnd === term.end.getTime());
+  if (walletLive && !walletBoundToTerm) return review("existing_subscription");
+  if (walletBoundToTerm && walletTermStart !== null && walletTermStart !== term.start.getTime()) {
     if (walletTermStart > term.start.getTime()) return { status: "ignored", reason: "stale_term" };
     if (walletLive) return { status: "deferred", reason: "term_overlap" };
   }
@@ -283,8 +300,8 @@ export type GroupGrantWithdrawalPlan = {
 export function planGroupGrantWithdrawal(facts: GroupGrantFacts): GroupGrantWithdrawalPlan {
   const planComponent = planComponentFor(facts);
   const currentCycle = (level: ReferralLevel) => planComponent && planComponent.providerSubscriptionId !== null
-    && planComponent.termStart !== null
-    ? groupIncludedCycleKey(facts.allocation.site, facts.allocation.environment, planComponent.providerSubscriptionId, planComponent.termStart, level)
+    && facts.allocation.claimedAt !== null
+    ? groupIncludedCycleKey(facts.allocation.site, facts.allocation.environment, planComponent.providerSubscriptionId, facts.allocation.claimedAt, level)
     : null;
   const lines: GroupGrantWithdrawalLine[] = [];
   let shortfall = false;

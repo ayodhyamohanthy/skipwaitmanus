@@ -176,24 +176,63 @@ export function applySeo(input: SeoInput) {
   }
 }
 
-/** Structured data for a list of publicly listed roles. */
-export function jobsJsonLd(jobs: Array<{ id: number; title: string; company: string; location?: string; seniority?: string }>) {
+/** schema.org employmentType values, from the posting's own stated type. */
+const EMPLOYMENT_TYPE_SCHEMA: Record<string, string> = {
+  full_time: "FULL_TIME", part_time: "PART_TIME", contractor: "CONTRACTOR", temporary: "TEMPORARY",
+  intern: "INTERN", internship: "INTERN", volunteer: "VOLUNTEER", per_diem: "PER_DIEM", other: "OTHER",
+};
+/** schema.org salary unitText, from the posting's own stated period. */
+const SALARY_PERIOD_SCHEMA: Record<string, string> = { hour: "HOUR", day: "DAY", week: "WEEK", month: "MONTH", year: "YEAR" };
+
+/**
+ * Structured data for a list of publicly listed roles.
+ *
+ * AUDIT-structured-data (owner, 23 Dec 2026): rich results need the posting's own employment type,
+ * pay and validity, so they are emitted from what the posting actually states. Each field is omitted
+ * when the posting states nothing: an invented validThrough or salary would be a claim about someone
+ * else's job, which is the one thing this markup must never do.
+ */
+export function jobsJsonLd(jobs: Array<{
+  id: number; title: string; company: string; location?: string; seniority?: string;
+  employmentType?: string | null;
+  postedSalary?: { min: number | null; max: number | null; currency: string | null; period: string | null } | null;
+  validThrough?: string | null;
+}>) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: jobs.slice(0, 50).map((job, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      item: {
-        "@type": "JobPosting",
-        title: job.title,
-        hiringOrganization: { "@type": "Organization", name: job.company },
-        jobLocation: job.location ? { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location } } : undefined,
-        employmentType: job.seniority || undefined,
-        url: `${siteOrigin()}/jobs?job=${job.id}`,
-        datePosted: new Date().toISOString().slice(0, 10),
-      },
-    })),
+    itemListElement: jobs.slice(0, 50).map((job, index) => {
+      const employmentType = job.employmentType ? EMPLOYMENT_TYPE_SCHEMA[job.employmentType] : undefined;
+      const salary = job.postedSalary;
+      const unitText = salary?.period ? SALARY_PERIOD_SCHEMA[salary.period] : undefined;
+      const baseSalary = salary && salary.currency && unitText && (salary.min !== null || salary.max !== null)
+        ? {
+          "@type": "MonetaryAmount",
+          currency: salary.currency,
+          value: {
+            "@type": "QuantitativeValue",
+            ...(salary.min !== null ? { minValue: salary.min } : {}),
+            ...(salary.max !== null ? { maxValue: salary.max } : {}),
+            unitText,
+          },
+        }
+        : undefined;
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        item: {
+          "@type": "JobPosting",
+          title: job.title,
+          hiringOrganization: { "@type": "Organization", name: job.company },
+          jobLocation: job.location ? { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location } } : undefined,
+          employmentType,
+          ...(baseSalary ? { baseSalary } : {}),
+          ...(job.validThrough ? { validThrough: job.validThrough } : {}),
+          url: `${siteOrigin()}/jobs?job=${job.id}`,
+          datePosted: new Date().toISOString().slice(0, 10),
+        },
+      };
+    }),
   };
 }
 

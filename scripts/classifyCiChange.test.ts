@@ -991,3 +991,75 @@ describe("CI-docs-light: the light test set is the script tests plus every test 
     expect(files.every((file) => file === "scripts/" || /^(server|shared|client\/src)\//.test(file))).toBe(true);
   });
 });
+
+// CI-docs-light-on-main (23 Dec 2026): the event that actually costs a cycle is a push to main. A docs-only
+// commit pushed to main used to run the whole matrix, and every full run also moves the deploy target forward.
+// The same allow-list now answers for a push to main, from the event's own before/after pair, and nothing else
+// may take it: a push to any other branch, a dispatch, a re-run, an unreadable pair or one path outside the
+// allow-list all run the full required steps.
+describe("CI-docs-light-on-main: a docs-only push to main goes light, and nothing else does", () => {
+  const push = (diff: unknown, extra: Record<string, unknown> = {}) =>
+    decide({ eventName: "push", base: SHA_A, head: SHA_B, diff: diff as never, pushIsMain: true, ...extra });
+
+  it("lightens a push to main whose every changed path is documentation", () => {
+    const verdict = push(read(["docs/plans/CI-deploy-head-move.md", "docs/DECISIONS.md"]));
+    expect(verdict.docsOnly).toBe(true);
+    expect(verdict.markerOnly).toBe(false);
+    expect(verdict.reason).toContain("push to main");
+  });
+
+  it("runs everything for a push to main that touches one runtime path", () => {
+    expect(push(read(["docs/plans/CI-deploy-head-move.md", "server/db.ts"])).docsOnly).toBe(false);
+    expect(push(read(["scripts/deployTargetDecision.mjs"])).docsOnly).toBe(false);
+  });
+
+  it("runs everything for a push that is not to main", () => {
+    expect(push(read(["docs/DECISIONS.md"]), { pushIsMain: false }).docsOnly).toBe(false);
+    expect(push(read(["docs/DECISIONS.md"]), { pushIsMain: "false" }).docsOnly).toBe(false);
+  });
+
+  it("runs everything for a dispatch or a re-run on main", () => {
+    for (const eventName of ["workflow_dispatch", "workflow_run", "merge_group", ""]) {
+      expect(decide({ eventName, base: SHA_A, head: SHA_B, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly, eventName).toBe(false);
+    }
+  });
+
+  it("never trusts an unreadable, unpinned, same-commit or disagreeing push read", () => {
+    expect(push({ ok: false, reason: "no git" }).docsOnly).toBe(false);
+    expect(push(pinnedPair(["docs/DECISIONS.md"])).docsOnly).toBe(false);
+    expect(push(read(["docs/DECISIONS.md"], true)).docsOnly).toBe(false);
+    expect(push(read([])).docsOnly).toBe(false);
+    expect(decide({ eventName: "push", base: "abc", head: SHA_B, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly).toBe(false);
+    expect(decide({ eventName: "push", base: SHA_A, head: SHA_A, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly).toBe(false);
+    expect(decide({ eventName: "push", base: "0".repeat(40), head: SHA_B, diff: read(["docs/DECISIONS.md"]), pushIsMain: true }).docsOnly).toBe(false);
+  });
+
+  it("maps the workflow environment onto the same rule", () => {
+    const env = { GITHUB_EVENT_NAME: "push", PUSH_BASE_SHA: SHA_A, PUSH_HEAD_SHA: SHA_B, PUSH_IS_MAIN: "true" };
+    expect(classify(env, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(true);
+    expect(classify({ ...env, PUSH_IS_MAIN: "false" }, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
+    expect(classify({ ...env, GITHUB_EVENT_NAME: "workflow_dispatch" }, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
+  });
+});
+
+describe("CI-docs-light-on-main: the workflow wires the push pair and the light typecheck", () => {
+  const workflow = fs.readFileSync(path.join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+
+  it("classifies the push's own before/after pair under their own names", () => {
+    expect(workflow).toContain("PUSH_BASE_SHA: ${{ github.event.before }}");
+    expect(workflow).toContain("PUSH_HEAD_SHA: ${{ github.event.after }}");
+    expect(workflow).toContain("PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}");
+    // The pull request pair keeps its pinned literals: this change adds a second pair, it does not rewrite the first.
+    expect(workflow).toContain("BASE_SHA: ${{ github.event.pull_request.base.sha }}");
+  });
+
+  it("does not use a workflow-level path filter, which would silence the CI completion the deploys listen to", () => {
+    expect(workflow).not.toMatch(/^ {2}paths-ignore:/m);
+    expect(workflow).not.toMatch(/^ {2}paths:/m);
+  });
+
+  it("leaves typecheck running in full, as the repo's own shape tests pin", () => {
+    const typecheck = workflow.slice(workflow.indexOf("- name: Typecheck"), workflow.indexOf("- name: Design tokens"));
+    expect(typecheck).not.toContain("if:");
+  });
+});

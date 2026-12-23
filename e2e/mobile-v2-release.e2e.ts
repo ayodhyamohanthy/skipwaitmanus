@@ -15,12 +15,6 @@ import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
-async function searchFromLanding(page: Page, words: string): Promise<void> {
-  await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
-  const field = page.getByRole("textbox", { name: "Job title or job link", exact: true });
-  await field.fill(words);
-  await field.press("Enter");
-}
 
 // D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then
 // the save-password sheet before the destination. Decline each as a person would with Not now, then land.
@@ -51,7 +45,8 @@ let companyName = "";
 let referrerCookie = "";
 // The released source itself: both switches must read true on disk, and the defaults must use them.
 const flags = [
-  { file: "shared/landingContent.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
+  // PERF-phone-budget-2500-next: the switch lives in landingMeta.ts (re-exported by landingContent.ts).
+  { file: "shared/landingMeta.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
   { file: "client/src/pages/Home.tsx", declaration: "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />" },
   { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "export const MOBILE_SIGNIN_V2 = true;" },
   { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "mobileSignInEnabled = MOBILE_SIGNIN_V2" },
@@ -151,8 +146,17 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
     } }));
     const openCompany = async () => {
-      await page.getByLabel("Search companies", { exact: true }).fill(companyName);
-      const find = page.getByRole("button", { name: "Find your company", exact: true });
+      // MOBILE-E2E-fast-fail: wait for the search screen itself before filling it. A navigation that did not happen
+      // used to surface as a three-minute fill timeout with no clue where the page actually was; this fails in 20s
+      // on the assertion that says so, and the screenshot on failure shows the screen the run really reached.
+      await expect(page.getByTestId("goal-search-input")).toBeVisible({ timeout: 20_000 });
+      // D-506 renamed the search box to "Job title, company or job link" and the typeahead renders it as a
+      // combobox; the old "Search companies" label no longer exists, so the field is resolved by its current
+      // name inside the visible search bar.
+      const companyBox = page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+      await expect(companyBox).toBeVisible({ timeout: 20_000 });
+      await companyBox.fill(companyName);
+      const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
       await expect(find).not.toHaveAttribute("aria-disabled", "true");
       await find.click();
       await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
@@ -216,8 +220,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.goto("/sign-in");
       await expect(page.getByRole("heading", { level: 1, name: "What brings you here?", exact: true })).toBeVisible();
       await capture(page, info, "sign-in-role", [page.getByRole("button", { name: /I want a referral/ }), page.getByRole("button", { name: /I can refer someone/ })], true);
-      await page.goto("/");
-      await searchFromLanding(page, "acme.example");
+      // Front-door split (owner, 21 Dec 2026): the landing-to-search transition is covered by e2e/front-door.e2e.ts,
+      // which asserts the destination itself. This journey starts where its subject begins, so a slow bundle on the
+      // landing can no longer take the whole real-api journey - and with it the release gate - down.
+      await page.goto("/explore");
       await openCompany();
       await capture(page, info, "signed-out-company");
       await page.getByTestId("goal-drawer").getByRole("button", { name: "Close", exact: true }).click();

@@ -22,13 +22,14 @@ function isWebLink(value: string): boolean {
   }
 }
 
-export function useCompanyJobs(slug: string, filters: CompanyJobsFilters, online: boolean, enabled = true) {
+export function useCompanyJobs(slug: string, filters: CompanyJobsFilters, online: boolean, enabled = true, preferLocation = "") {
   return useInfiniteQuery({
-    queryKey: ["company-jobs", slug, filters.location, filters.level, filters.function],
+    queryKey: ["company-jobs", slug, filters.location, filters.level, filters.function, preferLocation],
     initialPageParam: "",
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams();
       if (filters.location) params.set("location", filters.location);
+      else if (preferLocation) params.set("preferLocation", preferLocation);
       if (filters.level) params.set("level", filters.level);
       if (filters.function) params.set("function", filters.function);
       if (pageParam) params.set("cursor", pageParam);

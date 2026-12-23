@@ -13,6 +13,7 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ getToken: async () => "t", us
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/reset-password", vi.fn()],
+  useSearch: () => "",
 }));
 
 const FRAGMENT = { kind: "password" as const, intentId: "22222222-2222-4222-8222-222222222222", resetToken: "reset-token-123456" };

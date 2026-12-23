@@ -434,3 +434,20 @@ describe("second route: provider public careers page JobPosting data (D-609)", (
       .toEqual({ status: "failed", reason: "http_error" });
   });
 });
+
+describe("D-1025: a board token that is a hostname names where the postings live", () => {
+  it("treats a dotted token as a Teamtailor board on the employer's own domain", () => {
+    expect(careerTargets("career.spendesk.com")).toEqual([{ provider: "teamtailor", token: "career.spendesk.com", boardUrl: "https://career.spendesk.com" }]);
+    expect(careerTargets("wise.jobs")).toEqual([{ provider: "teamtailor", token: "wise.jobs", boardUrl: "https://wise.jobs" }]);
+  });
+
+  it("keeps a bare token on the provider's own subdomain shape", () => {
+    expect(careerTargets("spendesk")).toContainEqual({ provider: "teamtailor", token: "spendesk", boardUrl: "https://spendesk.teamtailor.com" });
+  });
+
+  it("still refuses a token that is neither a bare identifier nor a host", () => {
+    expect(careerTargets("Careers Spendesk")).toEqual([]);
+    expect(careerTargets("-bad-")).toEqual([]);
+    expect(careerTargets("a".repeat(64))).toEqual([]);
+  });
+});
