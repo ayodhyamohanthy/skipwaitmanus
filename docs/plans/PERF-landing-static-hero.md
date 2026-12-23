@@ -33,6 +33,10 @@ hand-written HTML string (`scripts/prerender-public-pages.tsx:241`), not React's
      `#root`, and the FAQ and footer move inside that `main` or into a second root. Keeps every
      landmark, and is the larger change: `index.html`'s `#root` placement, the reveal script's
      node lookups and the snapshot-parity test all move with it.
+
+   **Decided (owner, 23 Dec 2026): (b).** "Root inside the prerendered main. Take the day." The
+   argument that settled it: (a) puts us back here in a week, and the next person re-derives it
+   under time pressure and picks (a) because it is smaller.
 2. **One h1.** Both landing halves keep their own h1 today, mutually exclusive by width. With the
    hero static, `GoalLandingV9` and `GoalMobileLanding` must skip `LandingHeader` and `LandingHero`
    when the block is present, so exactly one h1 remains at any width.
@@ -40,9 +44,10 @@ hand-written HTML string (`scripts/prerender-public-pages.tsx:241`), not React's
    under `html.sw-boot`, unhidden by `__swReveal`, and removed instead when the page is not the
    landing or the device is signed in (`__swSnapshotIsThisPage` plus the signed-in hint). A
    signed-in visitor must never see the landing first (D-414 rule 2).
-4. **Locale twins.** `/es` and `/pt-br` are built from the same `landingSnapshot` and need the
-   same split, or they keep today's behaviour and the change applies to `/` only. Decide
-   explicitly; do not let them drift silently.
+4. **Locale twins.** `/es` and `/pt-br` are built from the same `landingSnapshot`. **Decided:
+   the same split for both.** If the twins keep today's behaviour they drift, and the drift stays
+   invisible until a Spanish speaker lands on a page with different landmarks from the English
+   one.
 5. **No-JS search.** Already true and worth keeping pinned: `LandingBar` renders
    `action="/explore"` with `name="q"` while `modeOfText` says "search", which it does for empty
    and non-address text, so a visitor with JavaScript off submits a plain GET search. The inline
@@ -52,6 +57,25 @@ hand-written HTML string (`scripts/prerender-public-pages.tsx:241`), not React's
    larger than the hero line takes LCP back; the story band is the candidate. Only the production
    measurement settles it.
 
+## Open sub-decision inside (b): where the FAQ and the footer land
+
+With `#root` inside `main`, everything React renders lands inside `main`: the story band and the
+wall strip belong there, but the site footer does not, and today the FAQ sits after `</main>` as
+well. Two ways to keep the outline honest: render the FAQ and footer through a portal into a
+`#sw-tail` node the prerender places after `</main>`, or accept them inside `main` and state that
+change. The portal keeps one React root and the current outline; it is the option to implement
+unless the measurement or a test says otherwise.
+
+## What must not regress: the crawler link block
+
+`crawlerLinks` is assembled inside the landing snapshot and today sits after `</footer>`, outside
+`main`, inside the `sw-landing` wrapper: the explore, company, info, guide, language and policy
+link graph that the indexing audit counts. Moving `#root` must leave that block in the static
+markup exactly where a no-JS crawler reads it today, and the parity and link-graph tests must
+still pass on the combined output. If the move changes what a no-JS crawler sees, that is an SEO
+regression on the pages the audit counts as indexed, and it gets named before the change lands,
+not after.
+
 ## Acceptance
 
 - Lighthouse 12.8.2, mobile, simulated 4G, 4x CPU, three cache-busted runs against production:
@@ -60,3 +84,7 @@ hand-written HTML string (`scripts/prerender-public-pages.tsx:241`), not React's
 - The hero still submits a search with JavaScript disabled, proven by a real submit, not asserted.
 - Exactly one h1 at 390 px and at 1280 px, in the HTML and after mount.
 - Lands after the hero PR (#4854), one change to the hero at a time.
+- The `main` landmark contains the hero on the rendered page, not merely somewhere in the DOM.
+- The skip link still resolves to `#main-content` and lands on the hero region.
+- Report what happens to the story band: whether it paints later and larger than the hero line and
+  therefore takes LCP back.
