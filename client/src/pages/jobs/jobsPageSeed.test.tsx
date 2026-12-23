@@ -221,6 +221,36 @@ describe("D-1150: the first /jobs request uses only its own page seed", () => {
     expect(requests).toEqual([key]);
   });
 
+  it("reuses the ranked seed when the stream completes the same partial script", async () => {
+    const finish = startStream();
+    seedDocument(plainKey, plain);
+    const script = seedDocument(countryKey, ranked);
+    script.text = script.text.slice(0, -1);
+    const { requests } = visit();
+    await screen.findByTestId("jobs-location-default");
+    expect(client.isFetching({ queryKey: ["jobs-results"] })).toBe(1);
+    expect(requests).toEqual([]);
+    script.append("}");
+    await finish();
+    expect(requests).toEqual([]);
+    expect(await screen.findByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+    expect(screen.queryByText("Payments Engineer")).toBeNull();
+    expect(requests).toEqual([]);
+  });
+
+  it("fetches once if the announced country seed remains invalid after parsing", async () => {
+    const finish = startStream();
+    seedDocument(countryKey, ranked).textContent = "{";
+    const { requests, respond } = visit();
+    await screen.findByTestId("jobs-location-default");
+    expect(requests).toEqual([]);
+    await finish();
+    expect(requests).toEqual([countryKey]);
+    respond(json(ranked));
+    expect(await screen.findByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+    expect(requests).toEqual([countryKey]);
+  });
+
   it("fetches as soon as parsing ends without the announced country seed", async () => {
     const finish = startStream();
     const { requests, respond } = visit();

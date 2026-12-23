@@ -40,7 +40,13 @@ function createJobsPageSeedReader() {
       if (!scripts.has(script)) {
         const raw = script.textContent;
         if (!raw) continue;
-        try { scripts.set(script, JSON.parse(raw)); } catch { scripts.set(script, null); }
+        try {
+          scripts.set(script, JSON.parse(raw));
+        } catch {
+          // The HTML parser can still append JSON to this same script while the document loads.
+          if (document.readyState !== "loading") scripts.set(script, null);
+          continue;
+        }
       }
       const parsed = scripts.get(script);
       if (typeof parsed !== "object" || !parsed || !("key" in parsed) || parsed.key !== key) continue;
