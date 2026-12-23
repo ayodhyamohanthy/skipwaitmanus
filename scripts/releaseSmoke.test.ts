@@ -725,9 +725,9 @@ describe("deploy workflow notices", () => {
       [
         "      - name: Update deployed runtime marker",
         "        if: steps.changes.outputs.classification == 'runtime'",
-        "        run: |",
-        '          git tag -f api-runtime "${{ needs.resolve-target.outputs.target }}"',
-        "          git push -f origin refs/tags/api-runtime",
+        "        env:",
+        "          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
+        '        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true',
         "",
       ].join("\n"),
     );

@@ -5,8 +5,13 @@
 // banded offer passed in as `sales`: with no offer, or an offer that is not on
 // sale, every card keeps the read-only "not switched on" state.
 import { useEffect, useId, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Gift } from "lucide-react";
 import { Link } from "wouter";
+import { z } from "zod";
+import { useAuth } from "@/_core/auth";
+import { CardValidationAction, isFreeCardLocked } from "@/components/SeekerCreditsCard";
+import { creditSummarySchema } from "@/components/plans/billingApi";
 import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import {
   BAND_LEVELS,
@@ -54,7 +59,53 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
   );
 }
 
-function FreePlanCard({ book }: { book: PlanPriceBook }) {
+function FreePlanLink() {
+  return <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>;
+}
+
+const freeCardSummary = z.object({
+  summary: creditSummarySchema.pick({ plan: true, freeCreditsLocked: true, cardValidated: true }),
+});
+const freeCheckError = "We couldn’t check your free referrals.";
+
+// D-1126: only mount the account check when the card requirement is on.
+function FreePlanAction({ sales }: { sales?: BandedSales }) {
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const isReferrer = new URLSearchParams(window.location.search).get("role") === "referrer";
+  const offer = sales?.offer;
+  const isMember = offer?.status === "ready" && offer.offer.onSale && offer.offer.memberPlan !== null;
+  if (!isLoaded || !isSignedIn || !userId || isReferrer || isMember) return <FreePlanLink />;
+  return <FreePlanCheck userId={userId} />;
+}
+
+function FreePlanCheck({ userId }: { userId: string }) {
+  const { getToken } = useAuth();
+  const check = useQuery({
+    queryKey: ["free-card-validation", "job_seeker", userId],
+    retry: false,
+    refetchOnMount: "always", // A return from the hosted page must not reuse a cached lock.
+    networkMode: "always",
+    queryFn: async ({ signal }) => {
+      const token = await getToken();
+      const response = await fetch("/api/credits/summary?role=job_seeker", {
+        credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {}, signal,
+      });
+      if (!response.ok) throw new Error(freeCheckError);
+      const { summary } = freeCardSummary.parse(await response.json());
+      return isFreeCardLocked(summary);
+    },
+  });
+  if (check.isPending || check.isFetching) return <p role="status" className="text-g-badge text-g-ink-2">Checking your free referrals…</p>;
+  if (check.isError) return (
+    <>
+      <p role="alert" data-testid="goal-field-error" className="flex items-start gap-2 text-g-meta text-destructive">{freeCheckError}</p>
+      <button type="button" className="mt-2 min-h-11 w-full rounded-g-control border border-g-hairline px-3 text-g-label focus-visible:shadow-g-focus" onClick={() => void check.refetch()}>Try again</button>
+    </>
+  );
+  return check.data ? <CardValidationAction key={userId} variant="outline" getToken={getToken} /> : <FreePlanLink />;
+}
+
+function FreePlanCard({ book, sales }: { book: PlanPriceBook; sales?: BandedSales }) {
   return (
     <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-2.5 gdesk:p-5">
       <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] gdesk:text-[19px]">Free</h2>
@@ -65,7 +116,7 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
         {FREE_REFERRALS_PER_MONTH} free referrals every month.
       </p>
       <div className="mt-auto pt-2">
-        <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>
+        {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? <FreePlanAction sales={sales} /> : <FreePlanLink />}
       </div>
     </section>
   );
@@ -117,8 +168,9 @@ function OfferError({ sales }: { sales?: BandedSales }) {
   if (sales?.offer.status !== "error") return null;
   return (
     <div role="alert" className="mt-6 rounded-2xl border border-g-hairline bg-g-surface p-4">
-      <p className="text-g-small font-semibold text-g-ink">We couldn’t check whether these plans are on sale.</p>
+      <p className="text-g-small font-semibold text-g-ink">We couldn’t check availability just now.</p>
       <p className="mt-1 text-g-small text-g-ink-2">{sales.offer.message}</p>
+      <p className="mt-1 text-g-small text-g-ink-2">You can still claim a plan; we check availability again before you pay.</p>
       <button type="button" onClick={sales.offer.retry} className="g-hit mt-3 inline-flex items-center rounded-[10px] border border-g-ink bg-g-surface px-4 text-g-small font-semibold text-g-ink hover:bg-g-surface-hover">Try again</button>
     </div>
   );
@@ -196,7 +248,7 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
       </div>
       <OfferError sales={sales} />
       <div className="mt-3 grid grid-cols-2 gap-2 gdesk:mt-6 min-[1024px]:grid-cols-4">
-        <FreePlanCard book={book} />
+        <FreePlanCard book={book} sales={sales} />
         {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={book} sales={sales} earlyBirdEnabled={earlyBirdEnabled} />)}
       </div>
       <TopUpTable book={book} />

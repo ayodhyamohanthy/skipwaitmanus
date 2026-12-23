@@ -270,7 +270,14 @@ export async function admitIndexedSource(tx: Writer, input: JobsIndexRegistratio
 /** Total attempts for a rolled-back lock error (1213/1205): the sweep admits three boards at once. */
 export const JOBS_INDEX_LOCK_RETRY_ATTEMPTS = 5;
 /** Total attempts for a duplicate-key race: one retry reads the committed winner. */
-export const JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS = 2;
+export const JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS = 3;
+/**
+ * How long a losing admission waits before asking again whether the winner has committed.
+ *
+ * The check runs inside the transaction, so an immediate retry can still miss a winner that has not committed yet.
+ * Long enough for a small commit, short enough that a caller never notices.
+ */
+const DUPLICATE_KEY_RETRY_DELAY_MS = 40;
 const LOCK_RETRY_MIN_DELAY_MS = 10;
 const LOCK_RETRY_MAX_DELAY_MS = 80;
 
@@ -312,9 +319,22 @@ export function createDrizzleJobsIndexStore(deps: {
           return await db.transaction(tx => admitIndexedSource(tx, input, now, limit));
         } catch (error) {
           if (isDuplicateKeyError(error)) {
+            // JOBS-index-admission-race (owner, 22 Dec 2026): two admissions for one board at once both pass the
+            // "is it registered" check, one insert wins and the other loses on the unique key. The retry used to be
+            // immediate, so it re-ran the same check before the winner's transaction had committed and lost again -
+            // which is a real double-count in production, not only a flaky test. A short wait lets the winner
+            // commit, and the last resort is a read-back rather than a throw: the board IS indexed, and saying
+            // "already_indexed" is the truth the caller needs.
             if (duplicateAttempts < JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS - 1) {
               duplicateAttempts += 1;
+              await sleep(DUPLICATE_KEY_RETRY_DELAY_MS);
               continue;
+            }
+            const winner = await db.select({ companyId: companyJobSources.companyId }).from(companyJobSources)
+              .where(and(eq(companyJobSources.provider, input.source.provider), eq(companyJobSources.boardToken, input.source.boardToken))).limit(1);
+            if (winner[0]) {
+              const domains = await db.select({ domain: companyDomains.domain }).from(companyDomains).where(eq(companyDomains.companyId, winner[0].companyId));
+              return domains.some(row => row.domain === input.company.domain) ? "already_indexed" : "conflict";
             }
             throw error;
           }

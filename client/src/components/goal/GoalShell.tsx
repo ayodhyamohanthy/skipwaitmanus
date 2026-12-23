@@ -1,13 +1,14 @@
 // GoalShell (D-048 §4.1, amended by D-477): 240px labeled desktop sidebar + top bar,
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
-import { ArrowLeft, Bell } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
+import { AlertsTabBadge } from "./AlertsTabBadge";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
 import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
@@ -37,7 +38,6 @@ export type GoalShellProps = {
   languagePicker?: ReactNode;
   alertsHref: string;
   /** Designer review (W0): signed-out visitors get no bell — /alerts is a dead end without sign-in. */
-  showAlerts?: boolean;
   giveReferralHref?: string;
   hideBottomBar?: boolean;
   drawer?: ReactNode;
@@ -166,7 +166,6 @@ export function GoalShell({
   welcome,
   languagePicker,
   alertsHref,
-  showAlerts = true,
   giveReferralHref = REFER_DOOR_ROUTE,
   hideBottomBar = false,
   drawer,
@@ -180,6 +179,10 @@ export function GoalShell({
   children,
 }: GoalShellProps) {
   const items = goalNavFor(verifiedReferrer);
+  // DAILY-RETURN-alerts-centre (owner direction, 23 Dec 2026) put Alerts in the middle of the
+  // navigation, for everyone: a signed-out person lands on the sign-in door, never a dead end.
+  // It is a navigation item like every other one, so it renders once per layout - the desktop
+  // rail and the phone bar - and never again as a second control in the top bar.
   const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const isAskRoute = resolvedPath.startsWith("/ask");
   const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
@@ -261,6 +264,10 @@ export function GoalShell({
             <GOAL_NAV.asks.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate capitalize">{GOAL_NAV.asks.railLabel}</span>
           </a>
+          <a href={alertsHref} aria-current={active === "alerts" ? "page" : undefined} className={sidebarLinkClass(active === "alerts")}>
+            <GOAL_NAV.alerts.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.alerts.railLabel}</span>
+          </a>
           {verifiedReferrer ? (
             <a href={GOAL_NAV.queue.href} aria-current={active === "queue" ? "page" : undefined} className={sidebarLinkClass(active === "queue")}>
               <GOAL_NAV.queue.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -320,11 +327,6 @@ export function GoalShell({
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
-          {showAlerts ? (
-            <a href={alertsHref} aria-label="Alerts" className="g-hit inline-flex size-9 items-center justify-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11">
-              <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />
-            </a>
-          ) : null}
         </span>
       </header>
 
@@ -356,7 +358,7 @@ export function GoalShell({
               )}
             >
               <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              {item.railLabel}
+              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
             </a>
           ))}
           <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>

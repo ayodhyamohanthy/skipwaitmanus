@@ -218,7 +218,7 @@ describe("Careers jobs browsing", () => {
     expect(listedTitles()).toEqual([teamJob.title]);
     expect(screen.getByTestId("company-jobs-count").textContent).toBe("1 matching job loaded");
     expect(screen.queryByRole("button", { name: "Request a referral" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(pick).toHaveBeenCalledExactlyOnceWith(teamJob);
 
     fireEvent.change(keyword, { target: { value: "Platform" } });
@@ -297,7 +297,7 @@ describe("Company presence is independent of careers inventory", () => {
     expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe(`Send your request now. It goes to verified ${company.name} employees as they join SkipWait, and nothing is spent until one can see it.`);
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
     expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(initialOptions);
-    fireEvent.click(within(jobsList()).getAllByRole("button", { name: "Ask for a referral" })[0]);
+    fireEvent.click(within(jobsList()).getAllByRole("button", { name: /Ask for a referral/ })[0]);
     expect(pick).toHaveBeenCalledExactlyOnceWith(job);
     view.rerender(<CompanyJobs company={company} onPickJob={pick} />);
     expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
@@ -344,7 +344,7 @@ describe("Company presence is independent of careers inventory", () => {
     await screen.findByRole("heading", { name: job.title });
     fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Remote" } });
     await screen.findByRole("heading", { name: job.title });
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(state.event.mock.calls).toEqual([["journey_jobs_viewed"], ["journey_jobs_filtered"], ["journey_job_picked"]]);
   });
 });
@@ -388,13 +388,22 @@ describe("Honest catalog read states", () => {
   it.each([
     { ...catalog, jobs: [], source: null, completeness: "unavailable" as const },
     { ...catalog, completeness: "unavailable" as const },
-    { ...catalog, source: { ...catalog.source!, status: "unverified" as const } },
-  ])("does not show inventory from an unavailable or unverified source", async body => {
+  ])("does not show inventory from an unavailable source", async body => {
     stubCatalog(body);
     renderJobs();
     await screen.findByText(/No listed jobs we can read yet for Example Works/);
     expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
     expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
+  });
+
+  // Z7 (owner, 22 Dec 2026): a registered-but-unverified source is a different fact from no source at all, and the page
+  // says which one it is instead of serving both as "no listed jobs we can read yet".
+  it("says a registered source is not verified yet, rather than looking like no source at all", async () => {
+    stubCatalog({ ...catalog, jobs: [], source: { ...catalog.source!, status: "unverified" as const } });
+    renderJobs();
+    await screen.findByText(/careers source registered but not verified yet/);
+    expect(screen.queryByText(/No listed jobs we can read yet for Example Works/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
   });
 
   it("says what is true (no listed jobs we can read yet) and keeps the next step beside it", async () => {
@@ -528,7 +537,7 @@ describe("Meanwhile company-door integration", () => {
       expect(last?.searchParams.get("loc")).toBe("Remote");
     });
     await screen.findByRole("link", { name: "Juniper Systems" });
-    fireEvent.click(within(jobsList()).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(jobsList()).getByRole("button", { name: /Ask for a referral/ }));
     expect(pick).toHaveBeenCalledExactlyOnceWith(job);
     view.rerender(<CompanyJobs company={{ ...company, referrerPresence: "present" }} onPickJob={pick} />);
     expect(screen.queryByRole("link", { name: "Juniper Systems" })).toBeNull();
@@ -563,7 +572,7 @@ describe("WALL-job-marker (D-568)", () => {
     await screen.findByRole("heading", { name: job.title });
     await waitFor(() => expect(screen.getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role"));
     expect(screen.getAllByTestId("wall-job-marker")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(pick).toHaveBeenCalledExactlyOnceWith(job, expect.objectContaining({ id: 91, targetRoleUrl: job.applyUrl }));
   });
 

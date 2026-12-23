@@ -373,8 +373,8 @@ describe("UniversalSearchResults", () => {
     expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getAllByRole("link")).toEqual([posting]);
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
-    expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
+    expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1", job());
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
@@ -413,7 +413,7 @@ describe("UniversalSearchResults", () => {
       : input === "/api/seeker-job-alerts" ? json(200, { alerts: [] }) : json(404, {})));
     render(<UniversalSearchResults state={ready({ jobs: [hit] })} onOpenJobLink={onOpenJobLink} />, { wrapper });
     await waitFor(() => expect(screen.getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role"));
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith(`/ask?post=42&job=${encodeURIComponent(hit.applyUrl)}`);
     expect(onOpenJobLink).not.toHaveBeenCalled();
   });
@@ -574,7 +574,7 @@ describe("UniversalSearchResults", () => {
     expect(posting.getAttribute("target")).toBe("_blank");
     expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://boards.greenhouse.io/acme/jobs/123");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
@@ -585,7 +585,7 @@ describe("UniversalSearchResults", () => {
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/zeta/jobs/1", companySlug: null, companyName: null, roleTitle: "Engineer", employerConfidence: "ambiguous", status: "fresh" } })}
       onOpenJobLink={onOpenJobLink}
     />);
-    expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ask for a referral/ })).toBeNull();
     expect(screen.getByText(/We could not match this posting to a company in the directory\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
     expect(screen.getByRole("link", { name: "Engineer" }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
@@ -923,7 +923,7 @@ describe("Explore resolved-company reach actions", () => {
     const fetchMock = exploreFetch(resolved);
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: query } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: query } });
     if (kind === "company" || kind === "website") await screen.findByRole("option", { name: "Wipro" });
     else await screen.findByTestId("universal-search-results");
     expect(recorded(fetchMock)).toEqual([]);
@@ -940,13 +940,13 @@ describe("Explore resolved-company reach actions", () => {
     const resolved = answer({ query: kind === "link" ? posting.applyUrl : "product designer", kind: kind === "link" ? "job-link" : "job-title", jobLink: kind === "link" ? link : null, jobs: kind === "title" ? [posting] : [] });
     const fetchMock = exploreFetch(resolved);
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: resolved.query } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: resolved.query } });
     const results = await screen.findByTestId("universal-search-results");
     const postingLink = within(results).getByRole("link", { name: new RegExp(posting.title) });
     postingLink.addEventListener("click", event => event.preventDefault(), { once: true });
     fireEvent.click(postingLink);
     expect(recorded(fetchMock)).toEqual([]);
-    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
@@ -961,9 +961,9 @@ describe("Explore resolved-company reach actions", () => {
       return attempts === 1 ? pending.promise.then(() => json(503, {})) : Promise.reject(new Error("private-query-canary"));
     });
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "product designer" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "product designer" } });
     const results = await screen.findByTestId("universal-search-results");
-    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(attempts).toBe(1));
@@ -1002,7 +1002,7 @@ describe("Explore resolved-company reach actions", () => {
     exploreFetch(answer({ jobs: [posting] }));
     renderExplore();
     const results = await screen.findByTestId("universal-search-results");
-    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
   });
 });
@@ -1024,7 +1024,7 @@ describe("SEARCH-company-role-typos (D-835): a corrected mixed query on /explore
     const stripeJob = job({ title: "Payments Engineer", companyName: "Stripe", companySlug: "stripe" });
     exploreFetch(answer({ query: "stirpe engineer", correctedQuery: "Stripe engineer", jobs: [stripeJob] }));
     render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "stirpe engineer" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "stirpe engineer" } });
     const line = await screen.findByTestId("company-search-corrected");
     expect(line.textContent).toContain("Showing results for Stripe engineer.");
     expect(line.textContent).toContain("Search instead for “stirpe engineer”");
@@ -1065,7 +1065,7 @@ describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
   it("carries a pasted job link to /ask?jobUrl= and never tells the seeker to paste it again", async () => {
     exploreFetch(answer({ query: link, kind: "job-link" }));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: link } });
     const empty = await screen.findByTestId("company-search-no-match");
     const action = within(empty).getByRole("link", { name: "Request a referral with this job link" });
     expect(action.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
@@ -1078,7 +1078,7 @@ describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
     const hit = job({ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511" });
     exploreFetch(answer({ query: link, kind: "job-link", companies: [stripeHit], jobs: [hit] }));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: link } });
     const results = await screen.findByTestId("universal-search-results");
     expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe(hit.applyUrl);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();

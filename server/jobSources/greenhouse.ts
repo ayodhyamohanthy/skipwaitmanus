@@ -143,7 +143,10 @@ export type NormalizedCatalogJob = {
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  // JOBS-accumulate: `whole` says whether this read reached the end of the board. A reader that does not set it read
+  // the board whole; a reader that stopped partway sets it false, because a publication must not close a posting the
+  // read could never have seen.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean }
   | { ok: true; notModified: true; bytes: 0; etag: string }
   // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
   // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
@@ -184,8 +187,11 @@ export async function fetchJobBoard(
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
   // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
-  // so its token - the tenant host - is what the admission is asked about.
-  if (!isSourceAdmitted(source.provider, source.provider === "successfactors" ? source.boardToken : undefined)) {
+  // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,
+  // whose token is host plus site. Without the token here an admitted Workday tenant was still refused as
+  // `invalid_input` before the reader ran, which is what kept Expedia dark after its admission.
+  const tenantKey = source.provider === "successfactors" || source.provider === "workday" ? source.boardToken : undefined;
+  if (!isSourceAdmitted(source.provider, tenantKey)) {
     return { ok: false, reason: "invalid_input" };
   }
   if (source.provider === "successfactors") {

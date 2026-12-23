@@ -55,7 +55,7 @@ import { VOUCH_EVIDENCE_ENABLED } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError } from "./vouchEvidenceStore";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
-import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, companySlugFromDomain } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
 import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, isWorkEmailDomain, resolveAskJobContext } from "./db";
@@ -1433,7 +1433,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const link = await deps.getOrCreateReferrerFastTrackLink(identity.account.id);
       const origin = publicOutboundOrigin(req);
       const url = `${origin}/fast/${encodeURIComponent(link.linkCode)}`;
-      const vanityUrl = `${origin}/refer/${encodeURIComponent(link.companyDomain.split(".")[0] || link.companyDomain)}/${encodeURIComponent(link.vanityAlias)}`;
+      const vanityUrl = `${origin}/refer/${encodeURIComponent(companySlugFromDomain(link.companyDomain))}/${encodeURIComponent(link.vanityAlias)}`;
       record({ actorUserId: identity.account.id, action: "referrer_fast_track.link_accessed", outcome: "success", resourceType: "referrer_fast_track", companyDomain: link.companyDomain, metadata: { active: link.isActive } });
       res.set("Cache-Control", "private, no-store");
       // D-089.server (§4.6): the screen name the referrer chose, only while the switch is on.
@@ -1612,7 +1612,17 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       try {
         if (deps.reconcileExpiredPendingReferrals) expiredRequestIds = (await deps.reconcileExpiredPendingReferrals(identity.account.id, Date.now())).expiredRequestIds ?? [];
       } catch { expiredRequestIds = []; }
-      const listed = await deps.listJobSeekerCompanyReferrals?.(identity.account.id) ?? [];
+      // These reads all depend on expiry reconciliation, but not on each other. Start the
+      // independent slot/history reads while the list and its private projections are loading.
+      const listedRead = deps.listJobSeekerCompanyReferrals?.(identity.account.id);
+      const slotsRead = (async () => {
+        try { return await deps.getOpenAskSlots?.(identity.account.id, Date.now()); } catch { return undefined; }
+      })();
+      const historyRead = (async () => {
+        // Fail closed: a payload doubt must never show first-timer sample rows.
+        try { return await deps.hasEverCreatedReferralRequest?.(identity.account.id) ?? true; } catch { return true; }
+      })();
+      const listed = await listedRead ?? [];
       const toExpiresAt = (row: Record<string, unknown>): string | null => {
         const createdAt = row.createdAt;
         if (typeof createdAt !== "string" && !(createdAt instanceof Date)) return null;
@@ -1664,11 +1674,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         } catch (error) { captureServerError(error, { area: "coverage_invite_mine_projection" }); }
       }
       record({ actorUserId: identity.account.id, action: "company_referral.seeker_home_viewed", outcome: "success", resourceType: "request_home", metadata: { requestCount: requests.length, expiredCount: expiredRequestIds.length } });
-      // Counted after the expiry reconcile above, so expired asks have already freed their slots.
-      let slots: OpenAskSlots | undefined;
-      try { slots = await deps.getOpenAskSlots?.(identity.account.id, Date.now()); } catch { slots = undefined; }
-      let hasEverAsked = true; // fail closed: a payload doubt must never show first-timer sample rows
-      try { hasEverAsked = deps.hasEverCreatedReferralRequest ? await deps.hasEverCreatedReferralRequest(identity.account.id) : true; } catch { hasEverAsked = true; }
+      const [slots, hasEverAsked] = await Promise.all([slotsRead, historyRead]);
       res.json({ requests, expiredRequestIds, hasEverAsked, ...(slots ? { slots } : {}) });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); res.status(500).json({ error: "We could not load your referral requests" }); }
   });

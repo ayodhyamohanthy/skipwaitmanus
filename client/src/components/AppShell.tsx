@@ -15,7 +15,7 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfacePath, referrerSignInHref } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       return {
         initials: "·",
         menu: (
-          <Link href={onReferrerSurface ? referrerSignInHref() : "/sign-in"}>
+          <Link href={onReferrerSurface ? referDoorHref() : "/sign-in"}>
             <GoalButton variant="ghost" size="sm">Sign in</GoalButton>
           </Link>
         ),
@@ -96,7 +96,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
-      showAlerts={isLoaded && isSignedIn === true}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >
       <GoalLanguageConsent />

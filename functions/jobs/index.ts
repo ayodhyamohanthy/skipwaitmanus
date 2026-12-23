@@ -17,15 +17,43 @@ type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => P
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
 type Context = Parameters<PagesFunction<Env>>[0];
 
+/**
+ * JOBS-edge-cache (23 Dec 2026): the API answers in ~0.15s warm and ~2.2s cold, and a cold answer lost the
+ * race with STREAMED_LIST_WAIT_MS, so a cold visitor got a document with no jobs and then paid the same
+ * round trip again in the browser. This keeps the page-1 answer at the edge for half a minute, so one cold
+ * API hit is paid once per colo per half-minute instead of by every visitor, and the streamed document
+ * carries the list again. A miss, a cache error or a missing Cache API never changes the answer.
+ */
+export const RESULTS_EDGE_CACHE_SECONDS = 30;
+
+type CacheStorage = { default?: { match: (request: Request) => Promise<Response | undefined>; put: (request: Request, response: Response) => Promise<void> } };
+
 async function readResults(env: Env, apiOrigin: string, filters: JobsResultsFilters, offset: number): Promise<JobsResultsResponse | null> {
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
   params.set("offset", String(offset));
   const target = `${apiOrigin}/api/jobs/results?${params}`;
+  const cache = (globalThis as { caches?: CacheStorage }).caches?.default;
+  const key = cache ? new Request(target, { method: "GET" }) : null;
+  if (cache && key) {
+    try {
+      const hit = await cache.match(key);
+      const cached = hit ? jobsResultsResponseSchema.safeParse(await hit.json()) : null;
+      if (cached?.success) return cached.data;
+    } catch { /* a broken cache entry is a miss */ }
+  }
   const read = await readPublicPageJson({
     url: target, schema: jobsResultsResponseSchema, fetcher: env.API,
     headers: { "user-agent": "skipwait-jobs-page/1.0 (+https://skipwait.me/llms.txt)" },
   });
-  return read.ok ? read.data : null;
+  if (!read.ok) return null;
+  if (cache && key) {
+    try {
+      await cache.put(key, new Response(JSON.stringify(read.data), {
+        headers: { "content-type": "application/json", "cache-control": `public, max-age=${RESULTS_EDGE_CACHE_SECONDS}` },
+      }));
+    } catch { /* storing is best effort; the answer is already read */ }
+  }
+  return read.data;
 }
 
 /** Serves today's page, says it is a fallback and keeps a hiccup from being cached for 30 s. */

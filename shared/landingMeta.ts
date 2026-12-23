@@ -1,9 +1,9 @@
 // PERF-phone-budget-2500-next: the small landing constants that non-landing pages import (publicRoutes,
 // Explore's Try: chips, Home's mobile flag) live here, so those pages do not pull the whole landing copy
 // deck (shared/landingContent.ts) into their route graphs. landingContent.ts re-exports them unchanged.
-export const LANDING_TITLE = "Get referred by a verified employee";
+export const LANDING_TITLE = "Search jobs and ask a verified employee for a referral";
 /** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
-export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
+export const LANDING_SUMMARY = `skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins.`;
 
 /** MOBILE-landing-choice (D-414): the one-screen phone landing. Desktop keeps GoalLandingV9 either way. */
 export const MOBILE_LANDING_V2 = true;

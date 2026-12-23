@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests } from "./sourceAdmission";
+import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests, workdayTargetAdmitted } from "./sourceAdmission";
 import {
   WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
   parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
@@ -8,17 +8,75 @@ import {
 
 // The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
 // wait an earlier test set on purpose.
-// No Workday tenant is admitted in production (22 Dec 2026: the host serves a Cloudflare managed challenge to our
-// client), so the reader's tests admit the target under test through the seam and put the production list back after.
+// Production admits exactly one tenant (Expedia, the only one that answers our client), so the reader's tests admit
+// the target under test through the seam and put the production list back after.
 const ACCENTURE = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
+const EXPEDIA = "expedia.wd108.myworkdayjobs.com/search";
+const GENPACT = "genpact.wd108.myworkdayjobs.com/External_Careers";
+const SALESFORCE = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
+const POSTMAN = "postman.wd108.myworkdayjobs.com/careers";
 beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
 
 describe("workday admission", () => {
-  it("admits no tenant in production, because none answers our client today", async () => {
-    expect(ADMITTED_WORKDAY_TARGETS).toEqual([]);
+  it("admits exactly the tenants that answer our client", () => {
     setAdmittedWorkdayTargetsForTests(null);
-    await expect(fetchWorkdayJobBoard({ provider: "workday", boardToken: ACCENTURE })).resolves.toEqual({ ok: false, reason: "invalid_input" });
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN]);
+  });
+
+  it("admits Genpact, Salesforce and Postman by exact host and site, and no neighbouring site on the same host", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    for (const boardToken of [GENPACT, SALESFORCE, POSTMAN]) {
+      expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!)).toBe(true);
+    }
+    // Same host, different site segment: not admitted.
+    for (const boardToken of ["genpact.wd108.myworkdayjobs.com/campussite", "salesforce.wd12.myworkdayjobs.com/Slack", "postman.wd108.myworkdayjobs.com/External"]) {
+      expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!)).toBe(false);
+    }
+    // A bare host with no site is refused even though its site is admitted.
+    expect(workdayTargetAdmitted({ host: "genpact.wd108.myworkdayjobs.com", site: null })).toBe(false);
+  });
+
+  it("reads a newly admitted tenant through fetchJobBoard", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const { fetchJobBoard } = await import("./greenhouse");
+    let seen = "";
+    const fetchImpl = (async (url: string) => {
+      seen = String(url);
+      return new Response(JSON.stringify({ total: 2000, jobPostings: [{ title: "Specialist - F&A - R2R 4A", externalPath: "/job/Bucharest/Specialist_JR10042550", postedOn: "Posted Today", bulletFields: ["JR10042550", "Bucharest, Romania"] }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchJobBoard>[1]["fetchImpl"];
+    const result = await fetchJobBoard({ provider: "workday", boardToken: GENPACT }, { fetchImpl });
+    expect(seen).toBe("https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/jobs");
+    expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Specialist - F&A - R2R 4A"]);
+  });
+
+  it("still refuses the five tenants whose host answers our client a Cloudflare challenge, before any request", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    let called = 0;
+    const fetchImpl = (async () => { called += 1; return new Response("{}", { status: 200 }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    for (const boardToken of [
+      ACCENTURE,
+      "citi.wd5.myworkdayjobs.com/2",
+      "target.wd5.myworkdayjobs.com/targetcareers",
+      "ghr.wd1.myworkdayjobs.com/lateral-us",
+      "workday.wd5.myworkdayjobs.com/Workday",
+    ]) expect(await fetchWorkdayJobBoard({ provider: "workday", boardToken }, { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(called).toBe(0);
+  });
+
+  it("reaches the reader through fetchJobBoard once admitted, instead of being refused before it runs", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const { fetchJobBoard } = await import("./greenhouse");
+    let seen = "";
+    const fetchImpl = (async (url: string) => {
+      seen = String(url);
+      // The board's total matches what this stub serves: a read short of a real total is now refused as partial, and
+      // this test is about the reader being reached at all, not about paging.
+      return new Response(JSON.stringify({ total: 1, jobPostings: [{ title: "Pricing Analyst II", externalPath: "/job/Bellevue/Pricing-Analyst-II_R-1", postedOn: "Posted Today", locationsText: "Bellevue, Washington", bulletFields: ["R-1"] }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchJobBoard>[1]["fetchImpl"];
+    const result = await fetchJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl });
+    expect(seen).toBe("https://expedia.wd108.myworkdayjobs.com/wday/cxs/expedia/search/jobs");
+    expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Pricing Analyst II"]);
   });
 });
 
@@ -120,6 +178,33 @@ describe("Workday reader pages until a short page and never on total", () => {
     expect(bodies()[1]).toContain(`"offset":${WORKDAY_PAGE_SIZE}`);
   });
 
+  it("stops on the 112th posting when the board's last page is short, which is Expedia's measured shape", async () => {
+    const sizes = [20, 20, 20, 20, 20, 12];
+    let call = 0;
+    const fetchImpl = (async () => {
+      const size = sizes[Math.min(call, sizes.length - 1)];
+      const start = call * WORKDAY_PAGE_SIZE;
+      call += 1;
+      const postings = Array.from({ length: size }, (_, i) => posting(start + i + 1));
+      return new Response(JSON.stringify({ total: 112, jobPostings: postings }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, sleep: async () => undefined },
+    );
+    expect(result.ok && result.jobs).toHaveLength(112);
+    expect(call).toBe(6);
+  });
+
+  it("reads an empty tenant as an empty board, not as a failure and not by stopping on total", async () => {
+    let call = 0;
+    const fetchImpl = (async () => { call += 1; return new Response(JSON.stringify({ total: 0, jobPostings: [] }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.jobs).toEqual([]);
+    expect(call).toBe(1);
+  });
+
   it("stops on a short page even when total is the 2000 cap", async () => {
     const { fetchImpl, bodies } = respond([{ total: 2000, postings: [posting(1), posting(2)] }]);
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
@@ -208,6 +293,11 @@ describe("Workday does not re-read a board that has nothing new at the top", () 
     );
     expect(calls).toBe(1);
     expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
+    // JOBS-accumulate (owner, 23 Dec 2026): this read stopped at page one because it already held every id on it. The
+    // board is not whole, so it must not close a posting it never read: the result says so even though its etag is
+    // cleared for the next sweep to start at the top.
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+    expect(result.ok && result.etag).toBeNull();
   });
 
   it("walks the whole board when the first page carries an id it has never seen", async () => {
@@ -269,14 +359,18 @@ describe("Workday spacing and budget, because the limit is a short window per cl
     expect(slept[0]).toBeLessThanOrEqual(3_000);
   });
 
-  it("stops at its page budget and says the read is not the whole board, rather than returning a truncated list as complete", async () => {
+  it("stops at its page budget, publishing what it read with a cursor rather than a truncated board as complete", async () => {
     let calls = 0;
     const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
       { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
       { fetchImpl, pageBudget: 3, sleep: async () => undefined },
     );
-    expect(result).toEqual({ ok: false, reason: "budget_exhausted" });
+    // Partial, not complete: the rows are published, the cursor says where the next sweep carries on, and the route
+    // labels a board that still carries a cursor "partial" (isPartialBoardCursor).
+    // The stub serves the same 20 rows each page, so the ids dedupe to 20 while the offset still advances three pages.
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 3}`);
     expect(calls).toBe(3);
   });
 
@@ -289,4 +383,104 @@ describe("Workday spacing and budget, because the limit is a short window per cl
     expect(result.ok).toBe(true);
   });
 });
+});
+
+// Measured on the live boards on 23 Dec 2026, after the first sweep published 50 of Expedia's 115 postings with no
+// location on any of them: the location lives in `locationsText`, and `bulletFields` carries only the requisition id.
+describe("Workday location and completeness (measured 23 Dec 2026)", () => {
+  const target = workdayTargetOf(EXPEDIA)!;
+  const page = (total: number, rows: unknown[]) => new Response(JSON.stringify({ total, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
+  const read = (bodies: unknown[], opts: { fetchImpl?: unknown } = {}) => {
+    let call = 0;
+    const fetchImpl = (async () => page(bodies[0] && typeof bodies[0] === "object" && "total" in (bodies[0] as object) ? (bodies[0] as { total: number }).total : 0, ((bodies[Math.min(call++, bodies.length - 1)] as { jobPostings?: unknown[] }).jobPostings ?? []))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    return fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl: (opts.fetchImpl as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"]) ?? fetchImpl, sleep: async () => {} });
+  };
+
+  it("takes the location from locationsText, which is where these boards put it", () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const job = workdayJobOf(target, {
+      title: "Operations Specialist",
+      externalPath: "/job/India---Gurgaon/Operations-Specialist_R-111937",
+      postedOn: "Posted Today",
+      locationsText: "India - Gurgaon",
+      bulletFields: ["R-111937"],
+    });
+    expect(job).toMatchObject({ externalId: "R-111937", rawLocation: "India - Gurgaon", locations: ["India - Gurgaon"] });
+  });
+
+  it("keeps the second bullet field as the fallback for a board with no locationsText", () => {
+    const job = workdayJobOf(target, { title: "Product Designer", externalPath: "/job/Bengaluru/Product-Designer_R-2", bulletFields: ["R-2", "Bengaluru, India"] });
+    expect(job).toMatchObject({ rawLocation: "Bengaluru, India", locations: ["Bengaluru, India"] });
+  });
+
+  it("does not turn a multi-location count into a place", () => {
+    const job = workdayJobOf(target, { title: "Business Resilience Manager", externalPath: "/job/x/y_R-3", locationsText: "2 Locations", bulletFields: ["R-3"] });
+    expect(job).toMatchObject({ rawLocation: "2 Locations", locations: [] });
+  });
+
+  it("publishes a read that came back short of the board's total as partial, with a cursor", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const rows = Array.from({ length: 20 }, (_, n) => posting(n));
+    const short = Array.from({ length: 10 }, (_, n) => posting(100 + n));
+    const result = await read([{ total: 115, jobPostings: rows }, { total: 115, jobPostings: short }]);
+    // The rows surface (the India slice is the point), and the cursor keeps the board marked partial until a sweep
+    // reaches the total the board reports.
+    expect(result.ok && result.jobs).toHaveLength(30);
+    expect(result.ok && result.etag).toMatch(/^cursor:\d+$/);
+  });
+
+  it("reports complete when the read matches the board's total", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const rows = Array.from({ length: 20 }, (_, n) => posting(n));
+    const last = Array.from({ length: 10 }, (_, n) => posting(100 + n));
+    const result = await read([{ total: 30, jobPostings: rows }, { total: 30, jobPostings: last }]);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.jobs.length).toBe(30);
+  });
+});
+
+// A board larger than the sweep's page budget must still publish what it read, labelled partial, and carry on from
+// where it stopped on the next sweep instead of restarting at the top (owner, 23 Dec 2026).
+describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
+  const page = (total: number, rows: unknown[]) => new Response(JSON.stringify({ total, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
+  const full = (start: number) => Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(start + i));
+
+  it("publishes what it read with a cursor when the budget runs out before the board ends", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const fetchImpl = (async () => page(2000, full(1))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 1, sleep: async () => {} });
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE}`);
+    // The same shape the route reads as "partial" (isPartialBoardCursor in sync.ts).
+    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+$/);
+  });
+
+  it("resumes from the cursor instead of reading the top again", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const bodies: string[] = [];
+    const fetchImpl = (async (_url: string, init: { body?: string }) => {
+      bodies.push(String(init?.body ?? ""));
+      return page(2000, full(21));
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: `cursor:${WORKDAY_PAGE_SIZE}` },
+      { fetchImpl, pageBudget: 1, sleep: async () => {} },
+    );
+    expect(JSON.parse(bodies[0]).offset).toBe(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.jobs[0].externalId).toBe("R0021");
+    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 2}`);
+  });
+
+  it("clears the cursor when the read reaches the board's own total, so the board is complete", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    let call = 0;
+    const fetchImpl = (async () => {
+      call += 1;
+      return call === 1 ? page(30, full(1)) : page(30, Array.from({ length: 10 }, (_, i) => posting(21 + i)));
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 6, sleep: async () => {} });
+    expect(result.ok && result.jobs.length).toBe(30);
+    expect(result.ok && result.etag).toBe(null);
+  });
 });

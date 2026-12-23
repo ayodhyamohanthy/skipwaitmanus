@@ -16,7 +16,7 @@ const JOB = jobsResultsJobSchema.parse({
 const OTHER_JOB = { ...JOB, id: 92, title: "Product Designer", snippet: "Design clear flows." };
 
 type Answer = Response | "throw" | Error;
-const HOME_LANDING = `<!doctype html><html><head><title>Get referred by a verified employee — skipwait.me</title><meta name="description" content="home" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /></head><body><div id="root"><main>home</main></div></body></html>`;
+const HOME_LANDING = `<!doctype html><html><head><title>Search jobs and ask a verified employee for a referral — skipwait.me</title><meta name="description" content="home" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /></head><body><div id="root"><main>home</main></div></body></html>`;
 
 function context(segment: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[]; landing?: string } = {}) {
   const next = vi.fn(async () => new Response(options.landing ?? LANDING, { status: 200, headers: { "content-type": "text/html" } }));

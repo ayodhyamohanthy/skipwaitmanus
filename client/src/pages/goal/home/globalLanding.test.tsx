@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import GoalLandingV9 from "../../GoalLandingV9";
 import GoalMobileLanding from "./GoalMobileLanding";
 import { HOME_FAQ } from "./LandingFaq";
-import { LandingGlobe, linkGlobeCards } from "./LandingGlobe";
+import { LandingGlobe, applyGlobePresence, linkGlobeCards } from "./LandingGlobe";
 import { LandingMotionToggle } from "./GlobalLandingHero";
 import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
@@ -137,6 +137,23 @@ describe("global landing hero", () => {
       expect(fireEvent.click(stripe, { ctrlKey: true })).toBe(true);
       expect(fireEvent.click(stripe, { metaKey: true })).toBe(true);
       expect(visited).toEqual(["/explore/stripe"]);
+    });
+
+    // LANDING-hero-referrer-presence (D-592, widened 23 Dec 2026): the art names only companies with a
+    // verified employee today. A company whose employee has not joined is neither drawn nor linked.
+    it("draws and links only the companies the presence read answers present for", () => {
+      const svg = drawing();
+      applyGlobePresence(svg, ["stripe"]);
+      linkGlobeCards(svg, labels, () => {}, ["stripe"]);
+      const drawn = Array.from(svg.querySelectorAll(".sw-orbit-label")).filter(node => (node as SVGElement).style.display !== "none");
+      expect(drawn).toHaveLength(1);
+      expect(drawn[0]?.querySelector("use")?.getAttribute("href")).toBe("#sw-logo-stripe");
+      const links = Array.from(svg.querySelectorAll("a.sw-globe-link"));
+      expect(links.map(link => link.getAttribute("href"))).toEqual(["/explore/stripe"]);
+      const ibm = Array.from(svg.querySelectorAll(".sw-orbit-label")).find(node => node.querySelector("use")?.getAttribute("href") === "#sw-logo-ibm");
+      expect((ibm as SVGElement).style.display).toBe("none");
+      expect(ibm?.closest("a")).toBeNull();
+      expect(ibm?.getAttribute("aria-hidden")).toBe("true");
     });
 
     it("says the names in the page's language", () => {
