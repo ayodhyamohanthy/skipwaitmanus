@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { COOKIE_NAME } from "@shared/const";
+import { suspensionSignInNotice } from "../suspensionSignInNotice";
 import { PASSWORD_AUTH_COPY } from "@shared/passwordAuth";
 import { resolveLoginIdentity } from "../db";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
@@ -106,7 +107,13 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
       if (checked.status !== "ok") { event(req, "failure", { reason: "wrong_code" }); return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." }); }
       const openId = `emailcode_${email}`;
       const account = await resolveLoginIdentity({ provider: "email_code", subject: email, openId, email, emailVerified: true, name: email.split("@")[0], loginMethod: "email_code" });
-      if (account.suspended) { event(req, "denied", { reason: "suspended", userId: account.id }); return res.status(403).json({ error: "We could not complete sign-in. Contact support@skipwait.me." }); }
+      if (account.suspended) {
+        event(req, "denied", { reason: "suspended", userId: account.id });
+        // D-1131: the code was just verified, so this person controls the inbox; tell them the rule,
+        // the call and the appeal date here rather than only in an email.
+        const notice = await suspensionSignInNotice(account.id).catch(() => null);
+        return res.status(403).json({ error: notice?.message ?? "We could not complete sign-in. Contact support@skipwait.me." });
+      }
       const token = await sdk.createSessionToken(account.openId, { name: account.name ?? email, authTime: Math.floor(Date.now() / 1000) });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       event(req, "success", { userId: account.id });
