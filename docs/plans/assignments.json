@@ -3089,7 +3089,7 @@
       "tier": 2,
       "lane": "audit-first-minute-polish",
       "branch": "agent/queue/audit-first-minute-polish",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
