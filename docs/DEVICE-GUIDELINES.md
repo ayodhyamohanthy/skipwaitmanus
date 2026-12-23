@@ -58,13 +58,21 @@ https://skipwait.me, on BrowserStack real devices.
 | Tap targets | 44pt (HIG) / 48dp (Material) | `measure.ts tapTargets` -> `tap_targets_checked`, `tap_targets_under_<min>`, `tap_targets_worst` | /plans: 15-16 targets checked, 3 under 44: "3 referrals left. Open plan details" 91x36, "Dismiss welcome" 32x32, "How plans work" 118x24 | /plans: 15 targets checked, 10 under 48, including "Account menu" 44x44, "Give a referral" 93x44, "Start with 3 free" 147x44 |
 | Spacing between targets | 8dp between neighbours | `measure.ts tapSpacing` -> `tap_spacing_under_8`, `tap_spacing_worst` | not yet read | not yet read |
 | Safe-area insets | a bar pinned to the bottom clears the home-indicator inset | `measure.ts safeArea` -> `safe_area_inset_px`, `safe_area_bars_ignoring_inset` | not yet read | not yet read |
-| Largest contentful paint | 2.5s | `measure.ts performance` -> `lcp_ms` | /plans: 110ms, 131ms, 187ms, 242ms over four runs; one run reported 0 and is treated as no reading | not yet read (journey stops before a page is measured) |
+| Largest contentful paint | 2.5s | `measure.ts performance` -> `lcp_ms` | /plans: 110ms, 131ms, 187ms, 242ms over four runs. Run 51253847389 reported 0 - that is the instrument failing, not a fast page: the largest-contentful-paint observer recorded no entry at all, so 0 is read as no measurement and never as a pass | not yet read (journey stops before a page is measured) |
 | Layout shift | 0.1 | `measure.ts performance` -> `cls` | /plans: 0 on every run | not yet read |
 | Keyboard focus ring and tab order | focus visible on every stop | `measure.ts focusWalk` -> `focus_visible_ring`, `focus_order` | not yet read | not applicable (touch-first, still recorded) |
-| Deep link under an active service worker | the URL asked for is the page rendered | `journeys.ts` sign-in capture: headings, inputs, email-field presence, spinner count, readyState, script list, redirects, broken requests | /reviewer-sign-in intermittently renders the home document: headings were the landing page's, email field absent, no spinner, readyState complete, scripts `sw-prefetch.js`, `beacon.min.js`, `index-CQC6PW3o.js`; no 3xx, no broken requests | same capture available; not yet read |
+| Deep link under an active service worker | the URL asked for is the page rendered | `journeys.ts` sign-in capture: headings, inputs, email-field presence, spinner count, readyState, script list, redirects, broken requests | No confirmed product failure. One capture (run 51255750130) showed a document, path and mounted component that did not agree - the home document at /reviewer-sign-in - and it was subsequently traced to the harness carrying session state between runs, not to the app: the service worker is network-first for navigations and caches no shell, the CDN serves the reviewer document with `max-age=0, must-revalidate` and the reviewer copy in its body, and no guard in ReviewerSignIn or GoalAuthFrame bounces a session. Re-measure on a cold profile before recording a failure here | same capture available; not yet read |
+| Referral link `/r/<token>` and `/refer/<companySlug>`, signed out and cold | the landing page renders and the token or slug is still in the app's state | `journeys.ts` capture plus the state the app holds after the landing (the request the page makes, the slug in the URL it keeps) | not yet read | not yet read |
+| Referral link, signed in and warm | same, with the session's own state not replacing the link's | as above, with a warm session | not yet read | not yet read |
+| Referral link, no network at the click | the link does not render a page that looks right and has lost the token | as above, with the network cut at the click | not yet read | not yet read |
 | Screen-reader traversal | every control announced in order | not measurable from a Playwright device session - recorded as unverified, never as a pass | unverified | unverified |
 | Bottom sheet and menu patterns | the platform's own pattern for a sheet and a menu | not yet instrumented | unverified | unverified |
 
 The deep-link row is a UX property, not only a bug: a returning visitor whose service worker is active must get the page
-they asked for. It stays in this table after the defect is fixed, and its acceptance test is the capture shape above,
-run three times in a row, because an intermittent failure is not fixed by one green run.
+they asked for. It stays in this table whether or not it has ever failed, and a stated zero is worth more than a failure
+we cannot reproduce. Its acceptance test is the capture shape above, run three times in a row, because an intermittent
+failure is not fixed by one green run - and any reading taken with state carried over from an earlier run in the same
+session is not a reading at all.
+
+The referral rows extend the same rule to the links the product is built on: a correct-looking page that has dropped the
+token or the slug looks like success in a screenshot, and it is the failure this table exists to catch.
