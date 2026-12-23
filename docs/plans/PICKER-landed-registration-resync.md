@@ -105,4 +105,4 @@ login method, identity, privacy, legal-text or ranking-order change.
   The predicate grows from "a registration note" to "a merge that changed nothing but docs", decided
   by one `git diff --name-only <merge>^ <merge>` on the merge the report names, fail-open when the
   diff cannot be read; a docs-only merge leaves the row an open build or takeover and never a resync.
-- PICKER-landed-registration-resync: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — extending the predicate to D-1125's docs-only merge rule (one `git diff --name-only <merge>^ <merge>`, fail-open) and resolving PR #4605's conflicts with main.
+- PICKER-landed-registration-resync: done — 74f64d4f1 — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — takeover of PR #4605; `isRegistrationLanding` (D-1042) and `isDocsOnlyLanding` (D-1125) exclude registration and docs-only merge landings from `reportedLanded`; `reportMergeSha` reads the named merge and `reportMergeDocsOnly` decides from one `git diff --name-only --no-renames <merge>^ <merge>` (fail-open when unreadable); red-first D-1042/D-1125 tests fail before and pass after; PR #4605.
