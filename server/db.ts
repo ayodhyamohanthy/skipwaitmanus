@@ -18,7 +18,7 @@ import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmail
 import { ContinuityRefusalError, lockContinuityUserTx, readContinuityEmploymentTx } from "./referrerContinuityState";
 import { isDuplicateKeyError } from "./dbErrors";
 import { bannedIdentities, identityEmailOwners } from "../drizzle/schema";
-import { banIdentityKeys } from "../shared/noShowPolicy";
+import { banIdentityKeys } from "./banIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { passReasonSeekerLabel } from "../shared/passReasons";
 import { CREDIT_ENDED_CAVEAT } from "../shared/moneyCopy";

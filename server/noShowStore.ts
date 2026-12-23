@@ -10,7 +10,7 @@
 
 import { and, desc, eq, gte, isNotNull, lte, or } from "drizzle-orm";
 import { bannedIdentities, moderationEvents, referralCalls, referralRequests, safetyReports, users } from "../drizzle/schema";
-import { banIdentityKeys, type BanIdentityKeys } from "../shared/noShowPolicy";
+import { banIdentityKeys, type BanIdentityKeys } from "./banIdentity";
 import { issueModerationDecisionAndNotify } from "./appeals";
 import { createNotification, getDb, recordOperationalActivity, setUserSuspended } from "./db";
 import type { CallRow, NoShowStore } from "./noShowService";
