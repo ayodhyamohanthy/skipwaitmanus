@@ -1,6 +1,6 @@
-# QA-referrer-prefs-fixture · Tier 1 · D-1147
+# QA-referrer-prefs-fixture · Tier 1 · D-1154
 
-A returning referrer should see their saved choices and know how to edit them. Build one manual Live QA mode for [D-492 proof item 7](P0-referrer-prefs.md#row-p0-referrer-prefs-prompt-tier-2-p0) (L4/L6). [D-1147](../decisions/D-1147.md) records the two failed attempts to observe this state. The child owns preparation, capture and recovery. `P0-referrer-prefs-prompt` owns product acceptance and draft #4843. The child has no dependencies.
+A returning referrer should see their saved choices and know how to edit them. Build one manual Live QA mode for [D-492 proof item 7](P0-referrer-prefs.md#row-p0-referrer-prefs-prompt-tier-2-p0) (L4/L6). [D-1154](../decisions/D-1154.md) records three runs that did not show the required state. The child owns preparation, capture and recovery. `P0-referrer-prefs-prompt` owns product acceptance and draft #4843. The child has no dependencies.
 
 ## Dispatch and limits
 
@@ -10,7 +10,7 @@ A returning referrer should see their saved choices and know how to edit them. B
 
 ## Prepare, capture, restore
 
-1. Record the canonical web `git-commit` and ready API `commitSha`. Snapshot all preferences, capacity and both `/api/company-referrals/inbox?scope=new` and `?scope=saved` lists. Validate complete, disjoint scopes. Match every original New request by unique positive ID and pending state against the demo seeker's `/api/company-referrals/mine`. Limit New to **two**. Refuse mixed, duplicate, changed, unknown or incomplete data. Recheck before each change and capture; stop on new arrivals. Never expand the initial set.
+1. Record the canonical web `git-commit` and ready API `commitSha`. Snapshot all preferences, capacity and both `/api/company-referrals/inbox?scope=new` and `?scope=saved` lists. Validate complete, disjoint scopes. If preflight finds more than **two** New requests, stop **before any preparation write**, including preference changes. Report the unmet precondition with the count only and leave `P0-referrer-prefs-prompt` open. Do not raise the cap or sweep the queue. Match every original New request by unique positive ID and pending state against the demo seeker's `/api/company-referrals/mine`. Refuse mixed, duplicate, changed, unknown or incomplete data. Recheck before each change and capture; stop on new arrivals. Never expand the initial set.
 2. Use only these referrer API writes. Journal each intent before sending, then verify by reading back. Skip changes when the state already qualifies.
    - Only if `GET /api/referrer-preferences` has `preferAreas: []`, send `PUT /api/referrer-preferences` with just `{"preferAreas":["Engineering"]}` (shared `REFERRER_AREAS`). Restore with `{"preferAreas":[]}`. Leave existing lists and all other fields alone. See `server/profileRoutes.ts` and `server/db.ts` (`getReferrerPreferences`, `updateReferrerPreferences`).
    - For each confirmed original New request, `POST /api/company-referrals/:requestId/save` with `{"saved":true}`; undo only this run's saves with `{"saved":false}`. Preserve all prior saves. `server/db.ts` (`listCompanyReferralInboxByState`, `saveCompanyReferralRequest`) scopes saves to the viewer; Saved requests remain pending. `server/privateReferralRoutes.ts` loads `scope=new` into `inboxNew`; `client/src/components/referrer-home/referrerData.ts` derives waiting from its pending requests. Confirm New is empty, Saved contains exactly the expected requests and the home bundle agrees. Reject failed or unavailable reads.

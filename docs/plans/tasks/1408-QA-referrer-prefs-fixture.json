@@ -7,7 +7,7 @@
   "lane": "qa-referrer-prefs-fixture",
   "branch": "agent/queue/qa-referrer-prefs-fixture",
   "status": "todo",
-  "syncedTo": "D-1147",
+  "syncedTo": "D-1154",
   "dependsOn": [],
   "owns": [
     "scripts/live-qa-referrer-prefs.mjs",
@@ -20,6 +20,6 @@
     "docs/plans/tasks/1408-QA-referrer-prefs-fixture.json",
     "docs/plans/assignments.json"
   ],
-  "note": "D-1147: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only.",
+  "note": "D-1154: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only.",
   "epic": "P0-referrer-prefs"
 }
