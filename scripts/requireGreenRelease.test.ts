@@ -31,7 +31,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -43,6 +43,7 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async commitTree(sha: string) { gate(`tree ${sha}`); return sha in trees ? trees[sha] : `tree-${sha}`; },
     async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
+    async liveWebMarker() { gate("webMarker"); return webMarker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
     async contents(p: string, ref: string) { gate(`contents ${p}@${ref}`); return `${p}@${ref}` in schema ? schema[`${p}@${ref}`] : sameSchema(p); },
   };
@@ -148,6 +149,18 @@ describe("superseded and out-of-line releases", () => {
     const pages = [{ id: 5, head_sha: NEWER }, { id: 4, head_sha: T }, { id: 3, head_sha: OLDER }];
     expect((await evaluate(fake({ pages, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
     expect((await evaluate(fake({ pages: [{ id: 4, head_sha: T }, { id: 3, head_sha: OLDER }] }), "web")).state).toBe("green");
+  });
+
+  it("judges the Web by what the live site serves, not by a Pages run's head_sha", async () => {
+    // 23 Dec 2026: run 51221598425 has head_sha b3788409 (a descendant of the target) and published
+    // 3bc8ea1c0, which is what the live site carried. The run list alone refused every web deploy for
+    // 34 minutes and the Web fell 49 commits behind main.
+    const published = [{ id: 5, head_sha: NEWER }];
+    expect((await evaluate(fake({ pages: published, webMarker: T, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("green");
+    expect((await evaluate(fake({ pages: published, webMarker: NEWER, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
+    expect((await evaluate(fake({ pages: published, webMarker: OLDER, compares: { [`${T}...${OLDER}`]: "behind" } }), "web")).state).toBe("green");
+    // A site that cannot be read falls back to the run list rather than passing everything.
+    expect((await evaluate(fake({ pages: published, webMarker: null, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
   });
 
   it("never reads superseded state for a commit whose CI is not green", async () => {

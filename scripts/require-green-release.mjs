@@ -21,7 +21,8 @@
 //     skipped may still release on a green CI run of a different commit on main carrying the identical
 //     tree sha - the same bytes, actually tested - and the pass names that run and that commit.
 //   - Production does not already run a newer commit (a stale rerun would roll it back):
-//     refs/tags/api-runtime for the API, the newest successful Pages deploys for the Web.
+//     refs/tags/api-runtime for the API, the live site's git-commit tag for the Web (the newest
+//     successful Pages runs only when the site cannot be read).
 // There is no switch that skips it. A commit that skipped CI ([skip ci]) gets a CI run by
 // dispatching the CI workflow on main; the gate waits for it.
 //
@@ -193,12 +194,33 @@ const compare = async (gh, base, head) => parseCompare(await gh.compare(base, he
 // "ahead" with nothing behind means head strictly descends from base.
 const descends = c => c.status === "ahead" && c.behind_by === 0;
 
+// The live site's own build marker: the commit the Web actually serves.
+const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
+async function readLiveWebMarker() {
+  const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) return null;
+  const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+  return m ? m[1] : null;
+}
+
 /** Production already runs a commit newer than sha: the reason, or null. */
 async function supersededBy({ gh, sha, target, runId }) {
   if (target === "api") {
     const marker = await gh.apiRuntimeMarker();
     if (!marker || marker === sha) return null;
     return descends(await compare(gh, sha, marker)) ? `the API already runs ${marker} (refs/tags/api-runtime), which is newer than ${sha}` : null;
+  }
+  // REL-web-live-marker (23 Dec 2026): a Pages run deploys the commit the live API served when it started
+  // (REL-web-follows-api), not its own head_sha, so the run list answers a different question than "what
+  // does production serve". Run 51221598425 has head_sha b3788409 and published 3bc8ea1c0 (its log:
+  // "Published the preview-tested output for 3bc8ea1c0... to production", then "SYNC OK: live site carries
+  // 3bc8ea1c0"). Comparing the target with that head_sha refused every web deploy from 07:16 to 07:50 on
+  // 23 Dec 2026 while production stayed on 3bc8ea1c0, and the Web fell 49 commits behind main. Read what
+  // the site serves; the run list stays the fallback for a site that cannot be read.
+  const live = await (gh.liveWebMarker ? gh.liveWebMarker() : readLiveWebMarker()).catch(() => null);
+  if (live) {
+    if (live === sha) return null;
+    return descends(await compare(gh, sha, live)) ? `the Web already serves ${live} (the live site's git-commit tag), which is newer than ${sha}` : null;
   }
   const deployed = (await gh.pagesRuns())
     .filter(r => r.conclusion === "success" && r.head_branch === RELEASE_BRANCH && String(r.id) !== String(runId) && r.head_sha !== sha)
