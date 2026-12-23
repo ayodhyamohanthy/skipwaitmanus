@@ -24282,7 +24282,7 @@
       "tier": 2,
       "lane": "picker-never-idle",
       "branch": "agent/queue/picker-never-idle",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-515",
       "dependsOn": [],
       "owns": [
