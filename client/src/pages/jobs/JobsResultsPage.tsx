@@ -304,7 +304,7 @@ export default function JobsResultsPage() {
       {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
       {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
         {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
-        {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
+        {!paused && (results.isPending || awaitingDefault) ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">

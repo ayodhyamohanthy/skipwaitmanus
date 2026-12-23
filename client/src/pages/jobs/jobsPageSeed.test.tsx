@@ -64,6 +64,19 @@ describe("JOBS-page-seed: the app paints the rows the worker already fetched", (
     expect(resultsCalls(fetchMock)).toBe(0);
   });
 
+  // A seeded page must never look like an empty one while the country default is still being decided: the
+  // seed is painted only once that is settled, and until then the page keeps its loading state.
+  it("keeps the loading state, never an empty list, while the country default is still being decided", async () => {
+    localStorage.clear();
+    seedDocument(jobsPageRequestKey({}, 1));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/locations/default") ? new Promise<Response>(() => {}) : json(page));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(screen.getByRole("status", { name: "Loading job results" })).toBeTruthy();
+    expect(screen.queryByText("No jobs match this search.")).toBeNull();
+    expect(resultsCalls(fetchMock)).toBe(0);
+  });
+
   it("ignores a seed that answers a different request and fetches as before", async () => {
     seedDocument("/api/jobs/results?location=Berlin&offset=0", page);
     const fresh = resultPage({ jobs: [resultPage().jobs[0]], total: 1 });
