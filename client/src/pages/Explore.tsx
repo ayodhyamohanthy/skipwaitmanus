@@ -32,7 +32,7 @@ import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
 import type { SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
-import { buildJobsResultsSearch, type JobsResultsFilters } from "@shared/jobsResults";
+import { buildJobsResultsSearch, jobsResultsQuerySchema } from "@shared/jobsResults";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
@@ -307,9 +307,9 @@ export default function Explore() {
     if (jobTitleAnswer && !companySearch.jobLink && commitJobs.length > 0) {
       const place = location.trim();
       // buildJobsResultsSearch returns the query string only, so the /jobs path is added here. The filter
-      // is annotated so each branch is checked against the type on its own, which is what keeps the
-      // optional `loc` absent rather than explicitly undefined.
-      const filters: JobsResultsFilters = place ? { q: query.trim(), loc: place } : { q: query.trim() };
+      // goes through the schema rather than a hand-written literal: the schema is the only thing that
+      // knows every default the results page expects, and its parsed output is the type the builder takes.
+      const filters = jobsResultsQuerySchema.parse(place ? { q: query.trim(), loc: place } : { q: query.trim() });
       navigate(`/jobs${buildJobsResultsSearch(filters)}`);
       return;
     }
