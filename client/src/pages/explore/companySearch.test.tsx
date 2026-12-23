@@ -1091,7 +1091,7 @@ describe("explicit Explore reach selections", () => {
     renderExplore();
     const row = await screen.findByTestId("goal-company-wipro");
     fireEvent.click(within(row).getByRole("link"));
-    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
+    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(recordReach).not.toHaveBeenCalled();
     const box = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "   " } });
@@ -1101,7 +1101,7 @@ describe("explicit Explore reach selections", () => {
     expect(recordReach).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByTestId("goal-company-wipro")).getByRole("link"));
     expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
-    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
+    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
   });
 
   it("Search commits a client-filtered company exactly once", async () => {
@@ -1110,7 +1110,7 @@ describe("explicit Explore reach selections", () => {
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: "wipro" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
   });
 
@@ -1179,7 +1179,7 @@ describe("Enter and Search take the top company suggestion (AUDIT-first-minute-p
     const commit = screen.getByRole("button", { name: "Search" });
     expect(commit.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(commit);
-    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
   });
 });
 
@@ -1206,7 +1206,7 @@ describe("SEARCH-job-title-word-company (D-802): a job-title answer opens the jo
     else fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(go).toHaveBeenCalledWith("/jobs?q=sales");
     expect(go).toHaveBeenCalledTimes(1);
-    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
     expect(recordReach).not.toHaveBeenCalled();
   });

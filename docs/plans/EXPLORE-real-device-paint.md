@@ -1,0 +1,38 @@
+# EXPLORE-real-device-paint: bring the real-phone /explore paint under the device budget
+
+**Registration only · 23 Dec 2026 · `todo` · Tier 2 · L1.** [D-1168](../decisions/D-1168.md) · `agent/queue/explore-real-device-paint` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** A seeker opening `/explore` on a phone waits 17.6–18.5 s for the first useful paint, then sees the page fill in after the data. [Effort is the enemy (Fogg Behavior Model)](../PSYCHOLOGY.md) means lowering the effort to see results beats asking the seeker to wait; the search page is the first step of the request journey (D-438).
+
+## Reproduce the finding
+
+Issue [#4994](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4994) (open, `bug`, `performance`), real device, production `https://skipwait.me`, same iPhone profile (`ios-large`: iPhone 16 Pro Max, Safari, BrowserStack), three runs:
+
+| Run | Page build | `/explore` LCP | `/explore` requests | Over 1 s | Slowest request |
+|---|---|---:|---:|---:|---|
+| [51299348666](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51299348666) | `597bd3963` | 17,635 ms | 201 | 16 | `/api/company-referrals/access` 4,795 ms |
+| [51302020077](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51302020077) | `42effa06e` | 18,496 ms | — | — | — |
+| [51307930060](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51307930060) | `bf8938515` | 18,418 ms | 199 | 15 | `/api/company-referrals/access` 3,244 ms |
+
+The largest paint is the paragraph `p "Referrers see your job link and reasons."`, not an image. On the same phone and run, `/plans` made 64–73 requests with none over 1 s (LCP 0 is the instrument recording no entry, read as unmeasured, never as fast). `/explore`'s 199–201 requests were 162 `/assets` (our own chunks), 21 our API, 13 third-party and 1 image (`commons.wikimedia.org`); the hotlinked logo is one request and is not the cause. Safari on this profile reports neither `navigator.connection` nor the LCP element's load time, so how much of the 18 s is the connection is unmeasured. A separate desktop-profile instrument read the same page at 4.33 s with FCP equal to LCP — the same data-then-paint shape. Audit row: `docs/DEVICE-GUIDELINES.md`, "Largest contentful paint".
+
+## What
+
+- Measure the two named causes before changing code: why `GET /api/company-referrals/access` is on the `/explore` critical path and takes 3.2–4.8 s, and where the 162 `/assets` requests come from. Record the waterfall and the attribution in `docs/qa/explore-real-device-paint.md`.
+- Then make the smallest change that brings the real-phone `/explore` paint inside the device budget without changing any visible content, layout, copy, URL or keyboard/screen-reader behavior:
+  - if the measured gate is the access read, keep the page's first paint independent of it (for example, load the referrer verdict after the first paint) without changing what a seeker sees once it answers;
+  - if the measured weight is the asset graph, reduce only the `/explore` first-paint graph in `scripts/routePreload.ts` and `client/src/pages/Explore.tsx`, keeping every other route's graph and its schema checks unchanged;
+  - if it needs a new dependency or a paid service, stop and report.
+- No new dependency, environment key, service, price, schema or switch. No copy or visual change.
+- Cover the changed modules with the existing focused route-preload, prerender-output and Explore tests; add a regression where the graph or first paint changes (red first).
+
+## Owns
+
+`client/src/pages/Explore.tsx`, `client/src/pages/explore/**`, `client/src/hooks/useReferrerAccess.ts`, `client/src/components/goal/GoalAppShell.tsx`, `scripts/routePreload.ts`, `scripts/routePreload.test.ts`, `scripts/prerender-public-pages.tsx`, `scripts/prerenderOutput.test.ts`, `docs/plans/EXPLORE-real-device-paint.md`, `docs/qa/explore-real-device-paint.md`, `design/goal-ui/captures/explore-real-device-paint/**`
+
+## Acceptance
+
+- A paired measurement on the same device profile that separates connection from app weight, with the `/api/company-referrals/access` timing and the `/assets` request count attributed; method and numbers in `docs/qa/explore-real-device-paint.md`.
+- Local slow-4G A/B at 390 on a production build, several paired runs of `/explore`: LCP under 4000 ms and the primary action usable under 5000 ms, with no regression on the listing, filters, pagination, the ask drawer or the wall markers at 1280 and 390; keyboard and screen-reader behavior unchanged.
+- Required CI green on the pull request head, merged with the latest main.
+- After deploy, a real-device BrowserStack run on the same profile shows the `/explore` paint inside the device budget, with the session id and build name recorded; the QA filer closes #4994 on that pass (D-409). Only that closure counts as live proof.
