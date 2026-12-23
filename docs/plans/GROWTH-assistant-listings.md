@@ -103,7 +103,7 @@ curl --disable --proto '=https' --connect-timeout 5 --max-time 20 \
   --output /dev/null --write-out 'initialize HTTP %{http_code}\n'
 ```
 
-POSIX Python 3 smoke (stdlib only, stdin-safe `-I` heredoc). Each request has a 20-second wall-clock deadline and 128 KiB response limit, sequential with no redirects, proxies, credentials, cookies or retries. Output is closed check/status text, never response payloads or private fields.
+POSIX Python 3 smoke (stdlib only, stdin-safe `-I` heredoc). Each request has a 20-second wall-clock deadline and 128 KiB response limit, sequential with no redirects, proxies, credentials, cookies or retries. Output is closed check/status text, never response payloads or private fields. The request sends an explicit honest `User-Agent` (`skipwait-listing-smoke/1.0.0`): on 2026-12-18 the edge answered Python's default `Python-urllib` signature with Cloudflare `403 Error 1010`, while the same request with this header passed.
 
 ```bash
 python3 -I - <<'PY'
@@ -154,7 +154,7 @@ def fetch(payload=None, expected=200):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = request.Request(URL, data=data, method="GET" if payload is None else "POST",
         headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                 "MCP-Protocol-Version": PROTOCOL})
+                 "MCP-Protocol-Version": PROTOCOL, "User-Agent": "skipwait-listing-smoke/1.0.0"})
     signal.setitimer(signal.ITIMER_REAL, 20)
     try:
         try:
@@ -229,7 +229,20 @@ PY
 
 ## Evidence and founder publication checklist
 
-Source claims above were checked against `server/publicMcp.ts`, `server/mcpServer.ts` and `client/public/llms.txt` at `ef073feac`. They are not deployed facts. **Live endpoint and focused-suite verification are pending from the separate verifier worker**; this checkpoint does not wait for or invent that evidence. Local descriptor/schema and embedded-command validation must be recorded in the commit handoff. No Registry acceptance, directory submission, screenshot, growth result or signed-in/device journey is verified here.
+### Dated live verification, 2026-12-18
+
+Read-only checks by `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7c02` on branch `agent/queue/growth-assistant-listings` (build-ahead preparation only; no submission or founder action):
+
+- `GET https://skipwait.me/api/health` answered HTTP 200 with `commitSha` `8bd500659e3abbf7b5028f2a39c9ed2fda1e4c4f` and `schemaReconcileState: "ready"`.
+- `GET https://skipwait.me/llms.txt` answered HTTP 200; its public MCP line names `POST https://skipwait.me/api/mcp/public` with `search_referrals`, `get_company` and `how_it_works`.
+- The POSIX Python smoke with `User-Agent: skipwait-listing-smoke/1.0.0` passed all five printed checks: `initialize HTTP=200 protocol_server_info`, `initialized_notification HTTP=202 empty_body`, `tools_list HTTP=200 exact_three_readonly_nondestructive`, `how_it_works HTTP=200 json_no_guarantee_private_boundary`, `get HTTP=405 Allow=POST`. Before adding the header, the same script failed on the first request with Cloudflare `403 Error 1010` because it used the default `Python-urllib` signature; the standalone `curl` initialize returned HTTP 200. The smoke snippet above now sends the explicit header.
+- The official `$schema` URL returned HTTP 200 (22,090 bytes); the descriptor above carries every required `ServerDetail` field (`name`, `description`, `version`), matches the `name` pattern, uses only known properties, has a 91-character description, and its `repository` (`url`, `source: "github"`) and `remotes` entry (`type: "streamable-http"`, `url`) satisfy their definitions' required fields.
+- `GET https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ayodhyamohanthy%2Fskipwait-public` returned HTTP 200 with `{"servers":[],"metadata":{"count":0}}`: the name is not currently registered. This is an observation, not a reservation or ownership claim.
+- Focused suites `server/publicMcp.test.ts` and `server/mcpRoutes.test.ts` passed 40/40 tests (`pnpm vitest run`).
+
+No account, install, login, submission, approval, capture or metric exists from these checks. Directory routes, moderator review and publication states remain for the founder checklist below.
+
+Source claims above were checked against `server/publicMcp.ts`, `server/mcpServer.ts` and `client/public/llms.txt` at `ef073feac`. The dated live checks above verify the deployed endpoint contract and official-schema shape; they are not Registry acceptance. No Registry acceptance, directory submission, screenshot, growth result or signed-in/device journey is verified here.
 
 - [ ] Obtain a per-item founder yes before any install/login, account registration, reserved public statement or actual submission/publication in his name. Use public/free routes only; stop on any paid prompt, boost or credit spend.
 - [ ] Recheck the current official routes and notices; verify exact Registry name, version and remote, official-schema validity, and a successful dated public smoke. Do not treat source agreement as deployment proof.
