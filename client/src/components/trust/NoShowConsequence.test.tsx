@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // NO-SHOW-ban (D-1141): the guard that would have caught today's breakage.
 //
 // The first version of this component called a session hook directly, so a mount rendered outside the
