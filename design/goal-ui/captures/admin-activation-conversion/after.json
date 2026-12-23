@@ -28,7 +28,7 @@
       ],
       "primaryActions": 1,
       "clippedText": 0,
-      "summaryMs": 909,
+      "summaryMs": 879,
       "axe": {
         "fails": [],
         "findings": []
@@ -68,7 +68,7 @@
       ],
       "primaryActions": 1,
       "clippedText": 0,
-      "summaryMs": 840,
+      "summaryMs": 825,
       "axe": {
         "fails": [],
         "findings": []
@@ -108,7 +108,7 @@
       ],
       "primaryActions": 1,
       "clippedText": 0,
-      "summaryMs": 839,
+      "summaryMs": 838,
       "axe": {
         "fails": [],
         "findings": []
@@ -148,7 +148,7 @@
       ],
       "primaryActions": 1,
       "clippedText": 0,
-      "summaryMs": 843,
+      "summaryMs": 826,
       "axe": {
         "fails": [],
         "findings": []
