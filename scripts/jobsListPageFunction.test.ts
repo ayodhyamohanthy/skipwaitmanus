@@ -1,8 +1,9 @@
 // JOBS-numbered-pages (D-612, D-443): the /jobs Pages Function serves the same 50-role page, total and numbered
 // page links as the app to plain fetches, clamps a page past the end to the last page, and falls back on failure.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { onRequest, STREAMED_LIST_WAIT_MS } from "../functions/jobs/index";
-import { EMPTY_JOBS_RESULTS_FACETS, type JobsResultsResponse } from "../shared/jobsResults";
+import { EMPTY_JOBS_RESULTS_FACETS, jobsResultsResponseSchema, type JobsResultsResponse } from "../shared/jobsResults";
 import { jobPath } from "../shared/jobPath";
 
 const SHELL = `<!doctype html><html><head><title>Generic</title><meta name="description" content="generic" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/jobs" /><meta property="og:title" content="generic" /><meta property="og:description" content="generic" /><meta property="og:url" content="https://skipwait.me/jobs" /><meta name="twitter:title" content="generic" /><meta name="twitter:description" content="generic" /></head><body><div id="root"></div></body></html>`;
@@ -15,7 +16,7 @@ const job = (id: number) => ({
 const results = (changes: Partial<JobsResultsResponse> = {}): JobsResultsResponse => ({ jobs: [job(1)], total: 5000, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null, ...changes });
 
 type Answer = Response | "throw" | Error | Promise<Response>;
-function context(search: string, options: { shell?: Response | "throw" | Promise<Response>; method?: string; api?: Answer | Answer[] | ((url: string, call: number) => Answer) } = {}) {
+function context(search: string, options: { country?: string; shell?: Response | "throw" | Promise<Response>; method?: string; api?: Answer | Answer[] | ((url: string, call: number) => Answer) } = {}) {
   const next = vi.fn(async () => new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }));
   const assets = vi.fn(async () => {
     if (options.shell === "throw") throw new Error("no assets");
@@ -36,6 +37,7 @@ function context(search: string, options: { shell?: Response | "throw" | Promise
     params: {}, request: new Request(`https://skipwait.me/jobs${search}`, { method: options.method ?? "GET" }),
     env: { ASSETS: { fetch: assets } }, next,
   };
+  if (options.country) Object.assign(ctx.request, { cf: { country: options.country } });
   return { ctx, next, assets, fetchMock };
 }
 const run = async (ctx: unknown) => onRequest(ctx as never);
@@ -193,6 +195,7 @@ describe("functions/jobs (numbered pages)", () => {
     expect(firstText).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
     expect(firstText).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
     expect(firstText.endsWith('<div id="root">')).toBe(true);
+    expect(firstText).not.toContain("skipwait-jobs-stream");
     expect(firstText).not.toContain("Platform Engineer 1");
     expect(firstText).not.toContain("Job results");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -245,10 +248,12 @@ describe("functions/jobs (numbered pages)", () => {
 
   // JOBS-page-seed (23 Dec 2026): the document carries the answer it rendered, keyed by the exact request
   // the app would make, so the app paints those rows instead of fetching the same page again.
-  const seedOf = (html: string) => {
-    const raw = /<script type="application\/json" data-skipwait-jobs-seed="1">([\s\S]*?)<\/script>/.exec(html)?.[1];
-    return raw === undefined ? null : JSON.parse(raw) as { key: string; response: { jobs: { title: string }[] } };
-  };
+  const seedSchema = z.strictObject({ key: z.string(), response: jobsResultsResponseSchema });
+  const seedsOf = (html: string) => Array.from(
+    html.matchAll(/<script type="application\/json" data-skipwait-jobs-seed="1">([\s\S]*?)<\/script>/g),
+    ([, raw]) => seedSchema.parse(JSON.parse(raw)),
+  );
+  const seedOf = (html: string) => seedsOf(html)[0] ?? null;
 
   it("JOBS-page-seed: the streamed page carries the page-1 answer under the app's own request key", async () => {
     const { ctx } = context("", { api: () => new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }) });
@@ -260,6 +265,126 @@ describe("functions/jobs (numbered pages)", () => {
   it("JOBS-page-seed: a query's page carries that query's key, so a different search never reuses it", async () => {
     const { ctx } = context("?q=dev", { api: () => new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }) });
     expect(seedOf(await (await run(ctx)).text())?.key).toBe("/api/jobs/results?q=dev&offset=0");
+  });
+
+  describe("D-1150: country-default first load", () => {
+    const plain = results({ total: 1 });
+    const ranked = results({ total: 1, locationTotal: 1, jobs: [
+      { ...job(2), locations: ["Seattle"], locationMatch: true, snippet: "R&D </script><b>team</b>" },
+    ] });
+    const keys = (filters = "") => [
+      `/api/jobs/results?${filters}offset=0`,
+      `/api/jobs/results?${filters}loc=United+States&locDefault=1&offset=0`,
+    ] as const;
+    const announcements = (html: string) => Array.from(
+      html.split("</head>")[0].matchAll(/<meta name="skipwait-jobs-stream" content="([^"]+)"/g), ([, key]) => key,
+    );
+
+    it.each([
+      ["stream", "?sort=relevant&company=acme&q=R%26D+Engineer&workMode=hybrid", "q=R%26D+Engineer&company=acme&workMode=hybrid&sort=relevant&"],
+      ["results before shell", "", ""],
+    ])("%s: seeds both exact answers, keeping the no-JS list and ItemList plain", async (path, search, filters) => {
+      const [plainKey, rankedKey] = keys(filters);
+      const release = Promise.withResolvers<void>();
+      if (path !== "stream") release.resolve();
+      const { ctx, fetchMock } = context(search, {
+        country: "US",
+        shell: path === "stream" ? undefined : new Promise<Response>(resolve => setImmediate(() => resolve(new Response(SHELL)))),
+        api: url => release.promise.then(() => Response.json(url.includes("locDefault=1") ? ranked : plain)),
+      });
+      const response = await run(ctx);
+      if (path === "stream") {
+        const reader = response.clone().body?.getReader();
+        const head = new TextDecoder().decode((await reader?.read())?.value);
+        void reader?.cancel();
+        release.resolve();
+        expect(announcements(head)).toEqual([rankedKey, plainKey].map(key => key.replaceAll("&", "&amp;")));
+      }
+      const html = await response.text();
+      if (path !== "stream") expect(html.split("</head>")[0]).toContain('data-skipwait-jsonld="jobs-list"');
+      expect(html).toContain(`<a href="${jobPath(job(1))}">Platform Engineer 1</a>`);
+      expect(html).toContain('"name":"Platform Engineer 1 at Acme"');
+      expect(html).not.toContain(jobPath(job(2)));
+      expect(html).not.toContain("</script><b>team");
+      expect.soft(response.headers.get("cache-control")).toBe("private, no-store");
+      expect.soft(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(keys(filters).map(key => `https://skipwait.me${key}`).sort());
+      expect(seedsOf(html)).toEqual([{ key: plainKey, response: plain }, { key: rankedKey, response: ranked }]);
+    });
+
+    it.each([
+      ["?loc=India", "US", "GET", "loc=India&offset=0"],
+      ["?location=London", "US", "GET", "location=London&offset=0"],
+      ["?job=7", "US", "GET", "offset=0"],
+      ["", "XX", "GET", "offset=0"],
+      ["?page=2", "US", "GET", "offset=50"],
+      ["", "US", "HEAD", "offset=0"],
+    ])("bypasses the default for /jobs%s (%s, %s)", async (search, country, method, params) => {
+      const { ctx, fetchMock } = context(search, { country, method });
+      const html = await (await run(ctx)).text();
+      const key = `/api/jobs/results?${params}`;
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([`https://skipwait.me${key}`]);
+      expect(seedsOf(html)).toEqual(method === "HEAD" ? [] : [{ key, response: results() }]);
+      expect(html).not.toContain("locDefault=1");
+      expect(announcements(html)).toEqual([]);
+    });
+
+    it.each(["plain", "ranked"])("omits a %s read that already failed before the stream opened", async failed => {
+      const pending = Promise.withResolvers<Response>();
+      const { ctx } = context("", {
+        country: "US", shell: new Promise<Response>(resolve => setImmediate(() => resolve(new Response(SHELL)))),
+        api: url => (url.includes("locDefault=1") ? "ranked" : "plain") === failed ? new Response(null, { status: 404 }) : pending.promise,
+      });
+      const response = await run(ctx);
+      pending.resolve(Response.json(failed === "plain" ? ranked : plain));
+      const expected = failed === "plain" ? keys()[1] : keys()[0];
+      expect(announcements(await response.text())).toEqual([expected.replaceAll("&", "&amp;")]);
+    });
+
+    it("reuses the plain cache entry across countries but only reuses a matching country answer", async () => {
+      const cache = new Map<string, Response>();
+      vi.stubGlobal("caches", { default: {
+        match: async (request: Request) => cache.get(request.url)?.clone(),
+        put: async (request: Request, response: Response) => { cache.set(request.url, response); },
+      } });
+      const india = results({ total: 1, locationTotal: 0 });
+      const indiaKey = "/api/jobs/results?loc=India&locDefault=1&offset=0";
+      for (const [country, key, response, misses] of [["US", keys()[1], ranked, 2], ["IN", indiaKey, india, 1], ["US", keys()[1], ranked, 0]] as const) {
+        const { ctx, fetchMock } = context("", { country, api: url => Response.json(url.endsWith(indiaKey) ? india : url.endsWith(keys()[1]) ? ranked : plain) });
+        expect(seedsOf(await (await run(ctx)).text())).toEqual([{ key: keys()[0], response: plain }, { key, response }]);
+        expect(fetchMock).toHaveBeenCalledTimes(misses);
+      }
+      expect([...cache.keys()].sort()).toEqual([...keys(), indiaKey].map(key => `https://skipwait.me${key}`).sort());
+    });
+
+    it("keeps only the plain seed when the ranked read fails", async () => {
+      const { ctx, fetchMock } = context("", {
+        country: "US", api: url => url.includes("locDefault=1") ? new Response(null, { status: 404 }) : Response.json(plain),
+      });
+      expect(seedsOf(await (await run(ctx)).text())).toEqual([{ key: keys()[0], response: plain }]);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(["plain", "ranked"])("if %s stalls, closes at 2000 ms with only the other read's own seed", async stalled => {
+      vi.useFakeTimers();
+      try {
+        const { ctx } = context("", { country: "US", api: url => {
+          const kind = url.includes("locDefault=1") ? "ranked" : "plain";
+          if (kind === stalled) return new Promise<Response>(() => {});
+          return Response.json(kind === "ranked" ? ranked : plain);
+        } });
+        const page = run(ctx).then(response => response.text());
+        let closed = false;
+        void page.then(() => { closed = true; });
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(closed).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(closed).toBe(true);
+        const html = await page;
+        expect(html).toContain("</body></html>");
+        expect(seedsOf(html)).toEqual(stalled === "plain"
+          ? [{ key: keys()[1], response: ranked }] : [{ key: keys()[0], response: plain }]);
+      } finally { vi.useRealTimers(); }
+    });
   });
 
   it("D-925: closes the streamed shell after the bounded list wait when the API is still pending", async () => {
