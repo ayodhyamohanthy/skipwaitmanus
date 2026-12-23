@@ -17,22 +17,15 @@
 > The owner's yes is the one action: confirm the D-219 (3) verified-card rule is to be enabled,
 > **after the client entry point is restored and the Chargebee TEST-site QA passes.**
 
-Both preconditions are unreachable while the row is one owner-parked unit:
+D-1126 split out the client work. Landing it is necessary but not sufficient for release:
 
 - **The entry point is not on `main`.** The D-127 goal-UI migration (`93003de21`) removed the
   sign-up card-validation gate UX, so no client source calls `POST /api/chargebee/card-validation`.
-  PR #4111 (`agent/queue/free-credits-card-release`) restored it behind the off switch and is
-  finished and green — `SUCCESS` status rollup on `50304cc9f`, `mergeable: MERGEABLE` — but it has
-  been a **draft since 20 Dec 2026 20:19Z**, because the row it belongs to is the owner's and no
-  session may land any part of it. It is 3201 commits behind `main`.
-- **The TEST-site QA cannot run before the screen ships.** The packet's QA proves the hosted
+  Draft PR #4111 (`50304cc9f`) supplied the client entry point behind the off switch.
+- **Full TEST-site QA also needs a real locked allowance.** The release must prove the hosted
   page opens from the seeker's card, a valid test card validates the wallet and grants the month
   once, a declined card grants nothing, the webhook and provider-truth reconcile agree, and
-  nothing settles. None of that can be exercised from a branch nobody lands.
-
-So the owner is being asked to say yes to a money rule whose own screen does not exist, and the
-QA that would inform that yes cannot start. D-428 already separates these halves — "build first,
-pay at push": work that needs a paid item is built and tested in full up to the step that spends.
+  nothing settles. The current server grants the allowance without validation (see below).
 
 ## What to build (`owns`)
 
@@ -42,15 +35,15 @@ build):
 
 - **`client/src/components/SeekerCreditsCard.tsx`** — restore the locked branch, gated on
   `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (`shared/planFamily.ts:76`, `false`): a signed-in free
-  seeker with no validated card sees one plain **"Validate your card"** action that calls
-  `POST /api/chargebee/card-validation` and opens the provider-hosted page; an unavailable page
+  seeker with an explicitly locked allowance and unvalidated card sees one plain action,
+  **"Validate your card"**. It calls `POST /api/chargebee/card-validation` and opens the hosted page; a failure
   shows "Card validation is unavailable right now. Nothing has been charged." Nothing renders
   while the constant is false, so the live card is byte-identical in behaviour.
 - **`client/src/pages/PlansV2.tsx`** — the same entry point on the plans surface (PR #4111's
   +47/-1), so the seeker who reads the free allowance can act from there.
 - **`client/src/components/seekerCreditsCardValidation.test.tsx`** and
-  **`client/src/pages/plansV2CardValidation.test.tsx`** — PR #4111's 88 added test lines, green.
-- Captures at 1280 and 390 of the locked state and the unavailable-page state, in the pull request.
+  **`client/src/pages/plansV2CardValidation.test.tsx`** — PR #4111's 88 added test lines must pass.
+- Label the 1280 and 390 locked and unavailable component captures as **fixtures** in the pull request.
 - **This packet**: Status line and evidence.
 
 ## What this row must not do
@@ -69,10 +62,10 @@ build):
 
 - Red-first: the two component tests fail before the restore (no "Validate your card" action on a
   locked free seeker) and pass after; the constant-false path renders exactly today's card.
-- The action posts to the existing `POST /api/chargebee/card-validation` route and opens the
-  returned hosted page; while the switch is off the route answers 503 and the UI shows the
-  plain unavailable line, never a silent failure.
-- 1280 and 390 captures of the locked state and the unavailable state in the pull request.
+- The action calls `POST /api/chargebee/card-validation` and opens the returned hosted page.
+  With the server flag off, a signed-in request gets 503. The enabled client fixture must show
+  the plain unavailable line; with the client switch off there is no action.
+- 1280 and 390 fixture captures of the locked and unavailable states in the pull request.
 - `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass;
   required CI green on the exact head (D-082).
 - No schema, migration, new switch, dependency, price, money rule, legal text, login, identity,
@@ -80,11 +73,26 @@ build):
 
 ## After this lands
 
-`FREE-credits-card-release` is then the flip alone, and its own condition becomes executable in
-the order the packet states: run the Chargebee TEST-site QA on a page that is already on `main`,
-then ask the owner for the yes, then set `"FREE_CREDITS_REQUIRE_CARD_VALIDATION": "true"` in
-`wrangler.jsonc` vars and `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true`, update the copy lines
-and the two pins, and verify live. The rollback stays the flip.
+**Keep `FREE-credits-card-release` at `owner` and both switches off.** A flip alone cannot enforce
+D-219 (3). D-1126 is client-only. Changes to the wallet summary contract and Free grant logic
+require separate money-rule approval and must land before full Chargebee TEST-site QA. Only after
+that QA passes and the owner says yes may the release change both switches, copy and pins and
+verify live. Rollback remains switching both off.
+
+### Evidence on `fc65794c5` (23 Dec 2026)
+
+- **Release blocker:** `server/db.ts:6317–6320` always returns `freeCreditsLocked: false`.
+  Under D-127, `server/creditCycles.ts:64–80` ignores `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+  for the initial Free grant. The flag gates the hosted page, not that grant. **44/44 passed**
+  across `server/creditCycles.cardValidation.test.ts:22–51`, `server/db.cardValidation.test.ts:49–61`,
+  `server/chargebeeRoutes.cardValidation.test.ts:87–122`, `shared/planFamily.test.ts` and
+  `server/billingSettings.test.ts`, confirming current behaviour, not release readiness.
+- **Reach:** legacy `client/src/pages/ReferralRequest.tsx:83–92` drops `freeCreditsLocked` and
+  `cardValidated` when passing props to `SeekerCreditsCard`. `/ask` uses `Ask`, not that page
+  (`client/src/App.tsx:203`). A locked component fixture does not prove a reachable `/ask` flow.
+- **Red baseline:** before restoring the UI, PR #4111's two test files (`50304cc9f`) passed 2/5.
+  Three tests could not find “Validate your card” (two on `SeekerCreditsCard`, one on `PlansV2`).
+  No signed-in provider journey or live verification is established here.
 
 ## Sources
 
@@ -97,7 +105,21 @@ and the two pins, and verify live. The rollback stays the flip.
 - Decisions: D-1126, D-939, D-428, D-399, D-520, D-481, D-219 (3), D-079, D-127, D-434 (3),
   D-153, D-437, D-065, D-082, D-085.
 
+## D-437 precheck (goals, not results)
+
+- A seeker checking their monthly allowance may fear a charge. Reduce uncertainty (Hirsh, Mar &
+  Peterson 2012, [psychological entropy](../PSYCHOLOGY.md)): state the correct allowance of 3 free
+  referrals a month and explain that only their action opens Chargebee. No card input on SkipWait
+  and no payment.
+- Offer one **Validate your card** action only with the switch on for a signed-in Free seeker whose
+  allowance is explicitly locked and card explicitly unvalidated. Keep the switch-off `/explore`
+  link, existing locales and INR/USD prices. Never prompt paid users, referrers or signed-out
+  visitors, or infer eligibility from missing data.
+- At 320, 390 and 1280 px, aim for a 44 px touch target, visible keyboard focus and an accessible
+  alert. Show loading, prevent duplicate activation and offer retry after offline, error or malformed
+  responses. Trust checks: one POST per deliberate activation and no navigation on any failure.
+
 ## Status
 
-- FREE-credits-card-build: registered — CEO review D-1126 — 2026-12-22 — branch
-  agent/queue/free-credits-card-build.
+- FREE-credits-card-build: in progress — takeover by GPT-6.3 Astra (Xingchi 6) · 95a8 on 2026-12-23 at `1f529e848`, salvage `a33b891d4`. Chargebee TEST-site QA and owner-approved activation remain separate release work.
+- FREE-credits-card-build: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — branch `agent/queue/free-credits-card-build`; merged current `origin/main` (`a9517efb6`, which includes `RELEASE-nine-switches` PR #4823 turning `FREE_CREDITS_REQUIRE_CARD_VALIDATION` on and `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true`). Fixed the red CI: `PlansV2.tsx` now mounts the account check in a child component so `useQuery` is only called when the seeker can be checked, reads `window.location.search` instead of `useSearch`, and renders the retry alert/button without importing `components/goal` (goal boundary); `bandedSales.test.tsx` and `plansV2.config-guard.test.tsx` mock `@/_core/auth` as signed out; `seekerCreditsCard.test.tsx`'s D-127 switch-off pin passes `cardValidationEnabled={false}`; `seekerCreditsCardValidation.test.tsx` mocks the constant false for its switch-off test. Focused suites 143/143 pass (PlansV2, PlansV2Connected, seekerCreditsCard, seekerCreditsCardValidation, plansV2CardValidation, bandedSales, plansV2.config-guard, pricingConsistency, goalBoundary); `pnpm check`, design-token audit and build pass. No switch flip, copy, price, money, login, identity, privacy or legal change by this row.

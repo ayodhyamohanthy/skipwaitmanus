@@ -19,7 +19,7 @@ const credits = (overrides: Partial<SeekerCredits>): SeekerCredits => ({
 
 describe("Seeker credits card: card validation (D-079)", () => {
   it("D-127: a locked payload renders the ordinary card - card validation moved to first purchase, never sign-up", () => {
-    render(<SeekerCreditsCard credits={credits({ monthlyAllowance: 0, monthlyCreditsRemaining: 0, totalAvailable: 0, freeCreditsLocked: true, cardValidated: false })} />);
+    render(<SeekerCreditsCard cardValidationEnabled={false} credits={credits({ monthlyAllowance: 0, monthlyCreditsRemaining: 0, totalAvailable: 0, freeCreditsLocked: true, cardValidated: false })} />);
     expect(screen.queryByText(/Validate your card/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Validate your card/ })).toBeNull();
     expect(screen.getByRole("progressbar")).toBeTruthy();
