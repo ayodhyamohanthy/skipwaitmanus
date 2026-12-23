@@ -72,8 +72,10 @@ export default function Ask() {
   const directory = useCompanyDirectory();
   const [urlCompany, setUrlCompany] = useState<PublicCompany | null>(null);
 
+  // D-1162: a chosen job link decides the company. An older account draft belongs to another role (and
+  // often another company), so its slug never names the company the seeker picked from /jobs.
   const slugCompany = (() => {
-    const slug = prefill?.companySlug ?? draft?.companySlug;
+    const slug = prefill?.companySlug ?? (prefill?.targetRoleUrl.trim() ? null : draft?.companySlug);
     return directory.data?.companies.find(company => company.slug === slug) ?? null;
   })();
   const directoryCompany = slugCompany ?? urlCompany;
