@@ -14,7 +14,7 @@ import Explore from "./Explore";
 vi.mock("wouter", async () => {
   const React = await import("react");
   const listeners = new Set<() => void>();
-  const emit = () => { for (const listener of listeners) listener(); };
+  const emit = () => { listeners.forEach(listener => listener()); };
   const navigate = (to: string, options?: { replace?: boolean; state?: unknown }) => {
     if (options?.replace) window.history.replaceState(options.state ?? null, "", to);
     else window.history.pushState(options?.state ?? null, "", to);
