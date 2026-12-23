@@ -6,6 +6,7 @@ import React from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { jobsResultsQuerySchema, type JobsResultsFilters } from "@shared/jobsResults";
 import { resultPage } from "./jobsResults.fixtures";
 import JobsResultsPage, { jobsPageRequestKey } from "./JobsResultsPage";
 
@@ -19,6 +20,11 @@ vi.mock("@/components/goal/GoalLanguageConsent", () => ({ GoalLanguageConsent: (
 
 let client: QueryClient;
 const page = resultPage();
+/** The filters a bare /jobs visit has: parsed through the shared schema so the type is the real one. */
+const EMPTY_FILTERS: JobsResultsFilters = (() => {
+  const { offset: _offset, ...filters } = jobsResultsQuerySchema.parse({});
+  return filters;
+})();
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
 function seedDocument(key: string, response: unknown = page) {
@@ -54,7 +60,7 @@ afterEach(() => {
 
 describe("JOBS-page-seed: the app paints the rows the worker already fetched", () => {
   it("renders the seeded page and never asks the API for it again", async () => {
-    seedDocument(jobsPageRequestKey({}, 1));
+    seedDocument(jobsPageRequestKey(EMPTY_FILTERS, 1));
     const fetchMock = vi.fn(async () => json({ place: null }));
     vi.stubGlobal("fetch", fetchMock);
     mount();
@@ -68,7 +74,7 @@ describe("JOBS-page-seed: the app paints the rows the worker already fetched", (
   // seed is painted only once that is settled, and until then the page keeps its loading state.
   it("keeps the loading state, never an empty list, while the country default is still being decided", async () => {
     localStorage.clear();
-    seedDocument(jobsPageRequestKey({}, 1));
+    seedDocument(jobsPageRequestKey(EMPTY_FILTERS, 1));
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/locations/default") ? new Promise<Response>(() => {}) : json(page));
     vi.stubGlobal("fetch", fetchMock);
     mount();
@@ -87,7 +93,7 @@ describe("JOBS-page-seed: the app paints the rows the worker already fetched", (
   });
 
   it("ignores a seed whose body is not a page, rather than rendering it", async () => {
-    seedDocument(jobsPageRequestKey({}, 1), { jobs: "not a list" });
+    seedDocument(jobsPageRequestKey(EMPTY_FILTERS, 1), { jobs: "not a list" });
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/results") ? json(page) : json({ place: null }));
     vi.stubGlobal("fetch", fetchMock);
     mount();
