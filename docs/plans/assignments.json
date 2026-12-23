@@ -22585,7 +22585,7 @@
       "tier": 2,
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "DM-KIT-contracts-ui"
