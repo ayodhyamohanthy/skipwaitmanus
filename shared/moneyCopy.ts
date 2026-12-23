@@ -75,6 +75,14 @@ export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use
  */
 export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employee can see your request, and you get it back if you withdraw before someone picks it up.";
 
+/**
+ * SPEC-first-ask C follow-up (owner, 23 Dec 2026): the only clause of the money sentence worth keeping above
+ * Send, now that the charge sentence above it says what asking costs and when. The allowance and the
+ * balance are billing mechanics the cost line already states; this is the trust fact a nervous person
+ * needs, because it answers whether the whole thing is a scam.
+ */
+export const ASK_TRUST_LINE = "Referrers are never paid and never ask you for money.";
+
 /** The shortest referrer fact, for chips and footers. */
 export const REFERRERS_NEVER_PAID = "Referrers are never paid.";
 /** D-120 landing fair rules, line one (designer Oct 21): referring costs nothing and is never bought. */

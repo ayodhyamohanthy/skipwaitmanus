@@ -292,7 +292,12 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
         case "invalid": return res.status(400).json({ error: result.error });
         case "unavailable": reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE });
       }
-    } catch { reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE }); }
+    } catch (error) {
+      // The 503 says nothing on purpose, but an operator needs the cause: a failed write here was invisible
+      // in the server log, so a broken save looked identical to a dependency being down.
+      console.warn("[referrer-search] visibility save failed:", error instanceof Error ? error.message : "unknown");
+      reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE });
+    }
   });
 
   app.get(REFERRER_SEARCH_PATHS.seekerInterests, offSwitch, async (req, res) => {

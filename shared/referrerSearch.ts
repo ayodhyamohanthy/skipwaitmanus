@@ -8,9 +8,14 @@ import { REFERRAL_LEVELS } from "./planFamily";
 
 /** D-460/D-475, released by RSEARCH-release (D-526): on; setting this false is the one-line rollback. */
 export { REFERRER_SEARCH_ENABLED } from "./clientRouteFlags";
-export const REFERRER_SEARCH_POLICY_VERSION = "referrer-search-v1";
+// PULL-standing-ask (owner, 23 Dec 2026): a candidate is visible only to the companies they chose.
+// The version moves with the allowlist, so every earlier consent re-consents and nothing becomes
+// visible under the old, wider rule.
+export const REFERRER_SEARCH_POLICY_VERSION = "referrer-search-v2";
 export const REFERRER_SEARCH_LIMITS = Object.freeze({
   interestsPerDay: 5, interestDays: 7, declineQuietDays: 90, aggregateMinPeople: 3, pageSize: 50,
+  // The position list a seeker edits: enough to be a real shortlist, small enough to stay a choice.
+  chosenCompanies: 25,
 });
 const DAY_MS = 86_400_000;
 const idSchema = z.number().int().min(1).max(2_147_483_647);
@@ -45,12 +50,28 @@ const consentFields = { policyVersion: z.literal(REFERRER_SEARCH_POLICY_VERSION)
 export const referrerSearchVisibilityInputSchema = z.discriminatedUnion("consent", [
   z.strictObject({
     ...consentFields, consent: z.literal(true), profile: referrerSearchProfileSchema,
+    // PULL-standing-ask: the companies the person asks to be referred into. Required, because the
+    // promise is "verified employees at these companies can find you; nobody else can" and an empty
+    // list would mean every company or none, neither of which is that promise.
+    chosenCompanySlugs: z.array(companySlugSchema).min(1).max(REFERRER_SEARCH_LIMITS.chosenCompanies)
+      .refine(values => new Set(values).size === values.length, "Choose each company once"),
     excludedCompanySlugs: z.array(companySlugSchema).max(100)
       .refine(values => new Set(values).size === values.length, "Exclude each company once"),
   }),
   z.strictObject({ ...consentFields, consent: z.literal(false) }),
 ]);
 export type ReferrerSearchVisibilityInput = z.infer<typeof referrerSearchVisibilityInputSchema>;
+
+/**
+ * PULL-standing-ask: the seeker's own list needs one honest fact per company - whether a verified
+ * employee exists there today - so a row never looks live when nobody can find them. Booleans only:
+ * no person, no count, no availability, and the same public directory answer the company page gives.
+ */
+export const REFERRER_SEARCH_PRESENCE_PATH = "/api/referrer-search/presence";
+export const referrerSearchPresenceResponseSchema = z.strictObject({
+  companies: z.array(z.strictObject({ slug: companySlugSchema, present: z.boolean() })).max(REFERRER_SEARCH_LIMITS.chosenCompanies),
+});
+export type ReferrerSearchPresenceResponse = z.infer<typeof referrerSearchPresenceResponseSchema>;
 
 /** cardRef is random and viewer/company/consent-bound, never a person/account id. */
 export const referrerSearchCardSchema = referrerSearchProfileSchema.omit({ jobFunction: true, noticePeriodDays: true })
@@ -88,6 +109,8 @@ export type ReferrerSearchVisibilityProof = Readonly<{
   viewerCanonicalPersonId: number; seekerCanonicalPersonId: number; viewerCompanyId: number;
   viewerCompanyDomains: readonly string[] | null; seekerWorkEmails: readonly PersonWorkEmail[] | null;
   excludedCompanyIds: readonly number[] | null; blocked: boolean | null;
+  /** The companies this person asked to be referred into; null is unknown, and unknown hides the card. */
+  chosenCompanyIds: readonly number[] | null;
 }>;
 /** Trusted server proof must cover every canonical alias and every directory domain. Null is unknown, not empty. */
 export function canViewReferrerSearchCandidate(proof: ReferrerSearchVisibilityProof): boolean {
@@ -96,7 +119,12 @@ export function canViewReferrerSearchCandidate(proof: ReferrerSearchVisibilityPr
     || !idSchema.safeParse(proof.viewerCanonicalPersonId).success || !idSchema.safeParse(proof.seekerCanonicalPersonId).success
     || !idSchema.safeParse(proof.viewerCompanyId).success || proof.viewerCanonicalPersonId === proof.seekerCanonicalPersonId
     || proof.viewerCompanyDomains === null || proof.viewerCompanyDomains.length === 0
-    || proof.seekerWorkEmails === null || proof.excludedCompanyIds === null) return false;
+    || proof.seekerWorkEmails === null || proof.excludedCompanyIds === null
+    || proof.chosenCompanyIds === null) return false;
+  // The allowlist is the promise: a viewer's company must be one the person chose, and an
+  // exclusion always wins over a choice.
+  if (proof.chosenCompanyIds.some(id => !idSchema.safeParse(id).success)) return false;
+  if (!proof.chosenCompanyIds.includes(proof.viewerCompanyId)) return false;
   if (proof.excludedCompanyIds.some(id => !idSchema.safeParse(id).success || id === proof.viewerCompanyId)) return false;
   if (proof.viewerCompanyDomains.some(domain => !companyDomainSchema.safeParse(domain).success)) return false;
   if (proof.seekerWorkEmails.some(email => email.workEmailVerifiedAt !== null

@@ -39,6 +39,7 @@ type State = {
   companies: ReferrerSearchDirectoryCompany[];
   consents: ReferrerSearchConsentRecord[];
   exclusions: Map<number, number[]>;
+  targets: Map<number, number[]>;
   cardGrants: ReferrerSearchCardGrantRecord[];
   interests: ReferrerSearchInterestRecord[];
   dailyCounts: Map<string, number>;
@@ -88,6 +89,7 @@ function baseState(): State {
     companies: [acme, other],
     consents: [],
     exclusions: new Map(),
+    targets: new Map(),
     cardGrants: [],
     interests: [],
     dailyCounts: new Map(),
@@ -153,6 +155,7 @@ function storeFor(state: State): ReferrerSearchStore & { state: State } {
       return out;
     },
     async loadExcludedCompanyIds(consentId) { return state.exclusions.get(consentId) ?? []; },
+    async loadChosenCompanyIds(consentId) { return state.targets.get(consentId) ?? []; },
     async insertConsent(input) {
       const id = state.consents.reduce((max, row) => Math.max(max, row.id), 0) + 1;
       state.consents.push({
@@ -161,6 +164,7 @@ function storeFor(state: State): ReferrerSearchStore & { state: State } {
         payloadDigest: input.payloadDigest, operationId: input.operationId,
       });
       if (input.excludedCompanyIds.length) state.exclusions.set(id, [...input.excludedCompanyIds]);
+      if (input.chosenCompanyIds.length) state.targets.set(id, [...input.chosenCompanyIds]);
       return { id };
     },
     async findConsentByOperation(personId, operationId) {
@@ -259,10 +263,12 @@ function optionsFor(state: State, overrides: Partial<ReferrerSearchServiceOption
   };
 }
 
-async function optIn(state: State, userId: number, profileValue: ReferrerSearchProfile = profile(), excludedCompanySlugs: string[] = []) {
+const VIEWER_COMPANY_SLUG = "acme";
+
+async function optIn(state: State, userId: number, profileValue: ReferrerSearchProfile = profile(), excludedCompanySlugs: string[] = [], chosenCompanySlugs: string[] = [VIEWER_COMPANY_SLUG]) {
   return setReferrerSearchVisibility(optionsFor(state), userId, {
     policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: true,
-    profile: profileValue, excludedCompanySlugs,
+    profile: profileValue, excludedCompanySlugs, chosenCompanySlugs,
   });
 }
 
@@ -298,7 +304,7 @@ describe("referrer search visibility and card privacy", () => {
     const state = baseState();
     const input = {
       policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: true as const,
-      profile: profile(), excludedCompanySlugs: [] as string[],
+      profile: profile(), excludedCompanySlugs: [] as string[], chosenCompanySlugs: [VIEWER_COMPANY_SLUG],
     };
     const first = await setReferrerSearchVisibility(optionsFor(state), 201, input);
     expect(first.state).toBe("updated");
@@ -335,7 +341,7 @@ describe("referrer search visibility and card privacy", () => {
     const excluded = state.consents.find(row => row.canonicalPersonId === 10)!;
     await setReferrerSearchVisibility(optionsFor(state), 201, {
       policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: true,
-      profile: profile({ role: "Platform engineer" }), excludedCompanySlugs: ["acme"],
+      profile: profile({ role: "Platform engineer" }), excludedCompanySlugs: ["acme"], chosenCompanySlugs: ["other"],
     });
     const excludedResult = await search(state);
     expect(excludedResult).toMatchObject({ state: "ok", aggregate: { state: "few" } });
@@ -809,11 +815,11 @@ describe("rollback switch and helpers", () => {
     const state = await visibleSetup();
     const updated = await setReferrerSearchVisibility(optionsFor(state), 201, {
       policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: true,
-      profile: profile({ role: "Platform engineer" }), excludedCompanySlugs: ["acme"],
+      profile: profile({ role: "Platform engineer" }), excludedCompanySlugs: ["acme"], chosenCompanySlugs: ["other"],
     });
     expect(updated.state).toBe("updated");
     expect(await getReferrerSearchVisibility(optionsFor(state), 201)).toMatchObject({
-      state: "ok", view: { consent: true, policyVersion: REFERRER_SEARCH_POLICY_VERSION, excludedCompanySlugs: ["acme"] },
+      state: "ok", view: { consent: true, policyVersion: REFERRER_SEARCH_POLICY_VERSION, excludedCompanySlugs: ["acme"], chosenCompanySlugs: ["other"] },
     });
     const off = await setReferrerSearchVisibility(optionsFor(state), 201, { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: false });
     expect(off.state).toBe("updated");
@@ -829,7 +835,7 @@ describe("rollback switch and helpers", () => {
   });
 
   it("rejects a profile with contact details, markup or unknown fields", () => {
-    const base = { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: uuid(1), consent: true, profile: profile(), excludedCompanySlugs: [] };
+    const base = { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: uuid(1), consent: true, profile: profile(), excludedCompanySlugs: [], chosenCompanySlugs: [VIEWER_COMPANY_SLUG] };
     expect(matchesReferrerSearchFilters(profile(), { role: "platform", skills: ["sql"] })).toBe(true);
     expect(matchesReferrerSearchFilters(profile(), { maxNoticePeriodDays: 29 })).toBe(false);
     expect(matchesReferrerSearchFilters(profile(), { location: { kind: "place", label: "Bengaluru" } })).toBe(false);

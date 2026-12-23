@@ -20,7 +20,8 @@ import type { AskJobSelection } from "./askJobSelection";
 import type { PublicCompany } from "@shared/companies";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
-import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_CHARGE_SENTENCE, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
+import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_CHARGE_SENTENCE, ASK_TRUST_LINE, type AskCostLine } from "@shared/moneyCopy";
+import { askCardPrivacySentence } from "@shared/referrerPresenceCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
@@ -90,6 +91,8 @@ export type AskDrawerProps = {
   /** VOUCH-ui (D-572): verified past employers and AI summary consent; the parent composer owns the state. */
   evidence?: EvidenceChoicesState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
+  /** PULL-standing-ask: the company's referrer presence, so a card with nobody joined says what the wait is. */
+  presence?: "present" | "none" | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
   costRetry?: AskCostRetry | null;
@@ -177,13 +180,22 @@ export function AskDrawer(props: AskDrawerProps) {
       {/* SPEC-first-ask C: one sentence about price, the same at every width, with the edge cases behind
           a link to the section that states them. The old paragraph carried four conditionals and a hedge
           about answer-time data; a hedge at the moment of commitment is not honesty, it is noise. */}
+      {/* PULL-standing-ask: the privacy half of the wait, above the charge sentence and only when nobody
+          has joined. The charge sentence already says nothing is spent until an employee can see it, so
+          this line does not repeat it. */}
+      {props.presence === "none" ? (
+        <p data-testid="goal-ask-privacy" className="text-pretty text-g-meta text-g-ink-2">{askCardPrivacySentence()}</p>
+      ) : null}
       {isRefundDetail ? (
         <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
           {ASK_CHARGE_SENTENCE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
         </p>
       ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
-      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
+      {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
+          so only the trust fact stays. It is also what keeps the action on a 390 screen with the presence
+          line added - the block is shorter than it was, not longer. */}
+      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{ASK_TRUST_LINE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
         <div data-testid="ask-send-guidance" className="mt-2">

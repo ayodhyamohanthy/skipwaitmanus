@@ -63,6 +63,11 @@ async function searchFromLanding(page: Page, words: string): Promise<void> {
   await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Job title or job link", exact: true }).fill(words);
   await page.getByRole("button", { name: "Search", exact: true }).click();
+  // The landing runs its motion and the search navigates after it, so wait for the move instead of reading
+  // the URL on the beat after the gesture. QA reproduced the same search by hand on the live build and got
+  // /explore?q=... every time, which is what told us this was the test reading too early rather than a
+  // handler that never fired.
+  await page.waitForURL(/\/explore/, { timeout: 30_000 });
 }
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });

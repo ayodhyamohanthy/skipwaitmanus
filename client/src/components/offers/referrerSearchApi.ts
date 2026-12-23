@@ -5,7 +5,7 @@ import { z } from "zod";
 import { companySearchResponseSchema, companySlugSchema } from "@shared/companies";
 import { bandedAskQuoteSchema } from "@shared/acceptedAskCost";
 import {
-  referrerSearchAggregateSchema, referrerSearchInterestSchema, referrerSearchProfileSchema,
+  REFERRER_SEARCH_PRESENCE_PATH, referrerSearchAggregateSchema, referrerSearchInterestSchema, referrerSearchProfileSchema,
   type ReferrerSearchDecisionInput, type ReferrerSearchInterest, type ReferrerSearchProfile,
   type ReferrerSearchVisibilityInput,
 } from "@shared/referrerSearch";
@@ -35,6 +35,8 @@ export const referrerSearchVisibilityViewSchema = z.strictObject({
   consent: z.boolean(),
   policyVersion: z.string().nullable(),
   profile: referrerSearchProfileSchema.nullable(),
+  /** PULL-standing-ask: the companies the person chose. Absent on a payload cached before the allowlist. */
+  chosenCompanySlugs: z.array(companySlugSchema).default([]),
   excludedCompanySlugs: z.array(companySlugSchema),
   effectiveAt: z.string().nullable(),
 });
@@ -79,6 +81,20 @@ export type OwnResume = z.infer<typeof ownResumeListSchema>["resumes"][number];
 
 export const referrerSearchCompanySearchSchema = companySearchResponseSchema.pick({ companies: true });
 export type ReferrerSearchCompany = z.infer<typeof referrerSearchCompanySearchSchema>["companies"][number];
+
+/** PULL-standing-ask: one honest fact per chosen company - does a verified employee exist there today. */
+export const referrerSearchPresenceSchema = z.object({
+  companies: z.array(z.object({ slug: z.string(), present: z.boolean() }).strict()).max(25),
+}).strict();
+export type ReferrerSearchPresence = z.infer<typeof referrerSearchPresenceSchema>["companies"];
+
+export async function fetchReferrerSearchPresence(slugs: readonly string[], signal?: AbortSignal): Promise<ReferrerSearchPresence> {
+  if (slugs.length === 0) return [];
+  const response = await fetch(`${REFERRER_SEARCH_PRESENCE_PATH}?slugs=${encodeURIComponent(slugs.join(","))}`, { credentials: "include", signal });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ReferrerSearchApiError(null, COMPANY_SEARCH_ERROR);
+  return parse(referrerSearchPresenceSchema, payload, COMPANY_SEARCH_ERROR).companies;
+}
 
 export class ReferrerSearchApiError extends Error {
   constructor(readonly code: string | null, message: string) {
