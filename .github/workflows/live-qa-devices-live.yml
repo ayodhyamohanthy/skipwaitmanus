@@ -35,6 +35,11 @@ on:
         type: choice
         options: [quick, full]
         default: quick
+      ref:
+        description: "Branch to test (default main). Used to prove a change on a device before it merges."
+        required: false
+        type: string
+        default: main
 
 permissions:
   contents: read
@@ -53,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.ref || github.ref_name }}
           persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -92,8 +97,11 @@ jobs:
 
       # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
       # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
+      #
+      # `always()`: a broken iOS step must not skip Android. Until this step has started a device, the run covers one
+      # platform only, and device testing that silently stops at the iPhone is the failure mode to avoid.
       - name: Run both journeys on the Android device
-        if: ${{ hashFiles('browserstack.yml') != '' }}
+        if: ${{ always() && hashFiles('browserstack.yml') != '' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -134,4 +142,7 @@ jobs:
             # tee, so each session id and dashboard link lands in the log as well as the summary: a UI report has to
             # carry the session it was checked in, and the log is where a lane reads it.
             node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY" || true
-          } >> "$GITHUB_STEP_SUMMARY"
+          # The group goes through tee rather than into a redirect: a redirect into the summary file is what kept each
+          # session id and dashboard link out of the log, and the log is where a lane reads the session a UI report
+          # must carry.
+          } | tee -a "$GITHUB_STEP_SUMMARY"

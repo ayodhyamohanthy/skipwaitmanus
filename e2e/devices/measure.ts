@@ -50,11 +50,18 @@ export async function performance(page: Page): Promise<Measurement[]> {
 }
 
 /**
- * Tap-target sizes on the page currently shown. `minimum` is 44 for iOS (HIG, points) and 48 for Android (Material,
- * dp); both are compared against the CSS pixel box the device actually renders.
+ * Waits until the page has stopped fetching, so a measurement describes the page a person sees and not its skeleton.
+ * A settled page is the difference between "one control, all big enough" and a real sample.
  */
-export async function tapTargets(page: Page, minimum: number): Promise<Measurement[]> {
-  const result = await page.evaluate(({ selector, min }) => {
+async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(750);
+}
+
+type TargetSample = { total: number; small: number; worst: { label: string; width: number; height: number }[] } | null;
+
+async function readTargets(page: Page, minimum: number): Promise<TargetSample> {
+  return page.evaluate(({ selector, min }) => {
     const elements = [...document.querySelectorAll(selector)] as HTMLElement[];
     const visible = elements.filter(element => {
       const box = element.getBoundingClientRect();
@@ -70,13 +77,53 @@ export async function tapTargets(page: Page, minimum: number): Promise<Measureme
       })
       .filter(entry => entry.side < min);
     return { total: visible.length, small: small.length, worst: small.slice(0, 8) };
-  }, { selector: INTERACTIVE, min: minimum }).catch(() => null);
+  }, { selector: INTERACTIVE, min: minimum }).catch(() => null) as Promise<TargetSample>;
+}
+
+/**
+ * Tap-target sizes on the page currently shown. `minimum` is 44 for iOS (HIG, points) and 48 for Android (Material,
+ * dp); both are compared against the CSS pixel box the device actually renders.
+ */
+export async function tapTargets(page: Page, minimum: number): Promise<Measurement[]> {
+  await settle(page);
+  let result = await readTargets(page, minimum);
+  // A page that is still mounting can answer with a single control and read as clean. Take a thin sample again before
+  // believing it: "1 checked, 0 under 44" is not a claim about the page.
+  if (result && result.total < 3) {
+    await page.waitForTimeout(2_500);
+    result = (await readTargets(page, minimum)) ?? result;
+  }
   if (!result) return [{ name: "tap_targets", value: null, detail: "unreadable" }];
   return [
     { name: "tap_targets_checked", value: result.total },
     { name: `tap_targets_under_${minimum}`, value: result.small },
+    { name: "tap_targets_sample", value: result.total < 3 ? "thin" : "ok" },
     { name: "tap_targets_worst", value: result.worst.map(entry => `${entry.label} ${entry.width}x${entry.height}`).join(" | ") || "none" },
   ];
+}
+
+/**
+ * The same surfaces the headless audit measured, on the device in hand: LCP, CLS and 44/48 tap targets per page, plus the
+ * keyboard's first stops on the entry page. Each page is measured from a fresh load. A page that cannot be read is
+ * reported by its own line instead of ending the audit, so one broken route never hides the other numbers.
+ */
+export async function pageAudit(page: Page, targets: { label: string; url: string }[], minimum: number): Promise<Measurement[]> {
+  const out: Measurement[] = [];
+  for (const [index, target] of targets.entries()) {
+    try {
+      await page.goto(target.url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      await settle(page);
+      for (const entry of await performance(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await tapTargets(page, minimum)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      if (index === 0) {
+        for (const entry of await focusWalk(page, 10)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      }
+      out.push({ name: `${target.label}.landed`, value: page.url().replace(/\?.*$/, "") });
+    } catch (error) {
+      out.push({ name: `${target.label}.unreadable`, value: (error as Error)?.message ?? String(error) });
+    }
+  }
+  return out;
 }
 
 /** The keyboard's first stops: does focus move in a sane order and is it visible? */

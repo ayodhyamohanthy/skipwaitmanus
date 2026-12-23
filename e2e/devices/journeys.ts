@@ -21,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY } from "../../scripts/liveQaJourneyContracts.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
-import { focusWalk, offlineNavigation, performance, report, tapTargets, watchPerformance } from "./measure";
+import { focusWalk, offlineNavigation, pageAudit, performance, report, tapTargets, watchPerformance } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
@@ -256,6 +256,19 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     } catch (error) {
       leftovers.push(`request ${requestId ?? "unknown"} may need a manual withdraw: ${(error as Error)?.message ?? error}`);
     }
+  }
+
+  // The numbers the benchmarks lane asked for, per surface, on this device: the same pages the headless audit measured,
+  // so a phone number and a headless number describe the same screen. Runs before the offline check, which replaces the
+  // page under the journey.
+  if (!failure) {
+    await collect("audit", () => pageAudit(page, [
+      { label: "home", url: `${ORIGIN}/` },
+      { label: "plans", url: `${ORIGIN}/plans` },
+      { label: "explore-search", url: `${ORIGIN}/explore?q=Wipro` },
+      { label: "explore-company", url: `${ORIGIN}/explore/${SANDBOX_COMPANY.slug}` },
+      { label: "requests", url: `${ORIGIN}/requests` },
+    ], minimumTarget));
   }
 
   // Offline last, because it replaces the page under the journey.

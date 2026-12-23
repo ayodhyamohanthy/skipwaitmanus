@@ -144,6 +144,10 @@ export function androidYaml(devices, { buildName = "skipwait-devices" } = {}) {
     "consoleLogs: disabled",
     "networkLogs: false",
     "video: false",
+    // The journeys are against the public production URL, so nothing needs a local tunnel, and Test Observability is
+    // off: this lane reports through the run log and the provider's own sessions, not a second dashboard.
+    "local: false",
+    "testObservability: false",
     "platforms:",
     ...platforms,
     "",
