@@ -118,5 +118,7 @@ jobs:
             echo ""
             echo "Build \`$DEVICE_BUILD_NAME\`"
             echo ""
-            node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' || true
+            # tee, so each session id and dashboard link lands in the log as well as the summary: a UI report has to
+            # carry the session it was checked in, and the log is where a lane reads it.
+            node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY" || true
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1699,7 +1699,7 @@
       "tier": 2,
       "lane": "jobs-filters-company-sort",
       "branch": "agent/queue/jobs-filters-company-sort",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
@@ -2684,7 +2684,8 @@
         "e2e/devices/production-journeys.devices.ts",
         "scripts/browserstack-devices.mjs",
         "AGENTS.md",
-        "docs/MOBILE-PWA-STANDARD.md"
+        "docs/MOBILE-PWA-STANDARD.md",
+        "docs/DEVICE-GUIDELINES.md"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"
