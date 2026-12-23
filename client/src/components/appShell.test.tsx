@@ -89,7 +89,9 @@ describe("AppShell on GoalShell (W0)", () => {
       state.path = path; state.referrer = referrer;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
-      expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+      // One Alerts item per layout: the desktop rail and the phone bar. jsdom applies no CSS, so both
+      // layouts are in the DOM and the first one is the rail.
+      expect(screen.getAllByRole("link", { name: "Alerts" })[0]).toBeTruthy();
       unmount();
     }
   });
@@ -164,14 +166,25 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
-  it("shows the alerts bell only when signed in (signed-out /alerts is a dead end)", () => {
+  // DAILY-RETURN-alerts-centre (23 Dec 2026) supersedes the old pin here: Alerts is a nav tab for everyone,
+  // so a signed-out person sees it and lands on the sign-in door. What must never come back is a second
+  // Alerts control in the top bar next to the tab: on a phone that was two bells, one above the other.
+  it("keeps exactly one Alerts control per layout, signed in or out", () => {
     state.path = "/requests"; state.signedIn = true;
-    render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
-    cleanup();
+    const signedIn = render(<AppShell><p>page</p></AppShell>);
+    const signedInAlerts = screen.getAllByRole("link", { name: "Alerts" });
+    // One per layout (desktop rail, phone bar); jsdom applies no CSS, so both layouts are in the DOM.
+    expect(signedInAlerts.length).toBe(2);
+    expect(signedInAlerts.every(link => link.getAttribute("href") === "/alerts")).toBe(true);
+    expect(screen.getByRole("banner").querySelector('a[aria-label="Alerts"]')).toBeNull();
+    for (const nav of screen.getAllByRole("navigation")) {
+      expect(nav.querySelectorAll('a[href="/alerts"]').length).toBeLessThanOrEqual(1);
+    }
+    signedIn.unmount();
     state.signedIn = false;
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("banner").querySelector('a[aria-label="Alerts"]')).toBeNull();
   });
 
   it("sets only the count numeral in mono, the referral unit in sans", () => {
@@ -205,7 +218,7 @@ describe("D-467: the person's allowance follows the surface", () => {
       expect(screen.queryByText("9 referrals left"), route).toBeNull();
       expect(screen.queryByRole("button", { name: "Retry" }), route).toBeNull();
       expect(screen.getByRole("banner").textContent, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
-      expect(screen.getByRole("link", { name: "Alerts" }).getAttribute("href"), route).toBe("/alerts");
+      expect(screen.getAllByRole("link", { name: "Alerts" })[0].getAttribute("href"), route).toBe("/alerts");
       unmount();
     }
   });
