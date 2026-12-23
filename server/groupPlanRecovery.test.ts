@@ -1,8 +1,9 @@
 // GROUP-recovery (§6.7, D-413): refund evidence from provider credit notes, the locked
 // refund decision and its ledger effects, cancellation ending only the included term,
 // and bounded idempotent recovery batches over the real store on in-memory drizzle.
-import { getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { drizzle } from "drizzle-orm/mysql2";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bandedReferralBalances, canonicalPeople, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts,
@@ -11,6 +12,7 @@ import {
 } from "../drizzle/schema";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/bandedCatalog";
+import { refundBandedDebitTx, spendBandedReferralTx } from "./bandedSpend";
 import { assessGroupPlanRefund } from "./groupPlanRefunds";
 import {
   buildGroupPlanRefundEvidence, createGroupPlanRecoveryService, createGroupPlanRecoveryStore,
@@ -20,11 +22,14 @@ import {
 import { createGroupPlanGrantStore } from "./groupPlanGrantStore";
 import { createGroupPlanPaymentStore } from "./groupPlanPaymentStore";
 import {
-  groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey,
+  groupCycleIdentity, groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey, groupWithdrawalLedgerKey,
 } from "./groupPlanGrants";
-import type { GroupProviderCreditNote } from "./groupPlanProvider";
+import type { GroupProviderCreditNote, GroupProviderSubscription } from "./groupPlanProvider";
+import type { GroupPlanDb } from "./groupPlanStore";
 
 const mem = createInMemoryDrizzle();
+const db: GroupPlanDb = Object.assign(drizzle.mock(), mem.db);
+const grantStore = createGroupPlanGrantStore(db);
 const full = (table: MySqlTable, values: Row): Row => ({
   ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values,
 });
@@ -114,7 +119,7 @@ function seed(options: SeedOptions = {}) {
     ]],
     [bandedReferralBalances, [
       full(bandedReferralBalances, {
-        userId: CANDIDATE_USER, level: "mid",
+        id: 1, userId: CANDIDATE_USER, level: "mid",
         includedRemaining: withReceipts ? 5 : 0,
         includedCycleKey: withReceipts ? CYCLE_KEY : null,
         includedExpiresAt: withReceipts ? TERM_END : null,
@@ -123,7 +128,7 @@ function seed(options: SeedOptions = {}) {
       ...(options.secondAllocation ? [full(bandedReferralBalances, { userId: CANDIDATE_B_USER, level: "mid", includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, purchasedRemaining: 2 })] : []),
     ]],
     [tokenTransactions, withReceipts ? [
-      full(tokenTransactions, { id: 400, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 5, kind: "plan_grant", source: "banded:included:mid", referenceType: "group_plan_term", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "inc-a" }),
+      full(tokenTransactions, { id: 400, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 5, kind: "plan_grant", source: "banded:included:mid", sourceCycleKey: groupCycleIdentity(CYCLE_KEY), referenceType: "group_plan_term", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "inc-a" }),
       ...([
         full(tokenTransactions, { id: LEDGER_PURCHASE_ID, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 2, kind: "purchase", source: "banded:purchased:mid", referenceType: "group_plan_allocation", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "pur-a" }),
         ...(spent > 0 ? [full(tokenTransactions, { id: 502, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: -spent, kind: "credit_spend", source: "banded:spend", referenceType: "ask", referenceId: "ask-1", idempotencyKey: "spend-a", creditGrantId: LEDGER_PURCHASE_ID })] : []),
@@ -196,7 +201,7 @@ const refundRequest = (over: Record<string, unknown> = {}) => ({
 
 function service(over: Partial<GroupPlanRecoveryServiceDeps> = {}) {
   return createGroupPlanRecoveryService({
-    store: createGroupPlanRecoveryStore(mem.db as never),
+    store: createGroupPlanRecoveryStore(db),
     readCreditNote: async () => creditNote(),
     now: () => NOW,
     ...over,
@@ -364,13 +369,20 @@ describe("Group refund recovery over the locked store", () => {
     expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(2);
     expect((await service().recoverRefund(refundRequest())).applied).toMatchObject({ status: "duplicate" });
   });
+});
+
+describe("Group cancellation over the locked store", () => {
+  const cancelled: GroupProviderSubscription = {
+    subscriptionId: SUB, customerId: CUSTOMER, status: "cancelled", currency: "INR",
+    currentTermStart: TERM_START, currentTermEnd: TERM_END, nextBillingAt: null, resourceVersion: 3, items: [],
+  };
+  const scope = { site: SITE, environment: ENVIRONMENT, subscriptionId: SUB };
+  const cancel = (subscription: GroupProviderSubscription | null = cancelled) =>
+    service({ readSubscription: async () => subscription }).recoverCancelledSubscription(scope);
+  const balancesAndLedger = () => [tokenBalances, bandedReferralBalances, groupPlanGrantReceipts, tokenTransactions].map(rows);
 
   it("cancellation ends only the current included term and keeps purchased units", async () => {
-    const readSubscription = vi.fn(async () => ({
-      subscriptionId: SUB, customerId: CUSTOMER, status: "cancelled" as const, currency: "INR" as const,
-      currentTermStart: TERM_START, currentTermEnd: TERM_END, nextBillingAt: null, resourceVersion: 3, items: [],
-    }));
-    const result = await service({ readSubscription }).recoverCancelledSubscription({ site: SITE, environment: ENVIRONMENT, subscriptionId: SUB });
+    const result = await cancel();
     expect(result).toEqual({ allocations: 1, endedIncludedUnits: 5 });
     const balance = rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid");
     expect(balance).toMatchObject({ includedRemaining: 0, includedCycleKey: null, purchasedRemaining: 2 });
@@ -381,9 +393,136 @@ describe("Group refund recovery over the locked store", () => {
     ]);
     expect(rows(operationalActivityLogs).some(candidate => candidate.action === GROUP_CANCELLATION_ACTION)).toBe(true);
     // Repeated cancellation is idempotent.
-    expect(await service({ readSubscription }).recoverCancelledSubscription({ site: SITE, environment: ENVIRONMENT, subscriptionId: SUB }))
-      .toEqual({ allocations: 1, endedIncludedUnits: 0 });
+    expect(await cancel()).toEqual({ allocations: 1, endedIncludedUnits: 0 });
     expect(rows(tokenTransactions).filter(candidate => candidate.kind === "plan_credit_expiry")).toHaveLength(1);
+  });
+
+  it.each([
+    ["immediate", TERM_START],
+    ["delayed", new Date("2026-12-19T09:15:19.333Z")],
+  ] as const)("expires the %s claim's included grants once with their 16-character ledger identities", async (_, claimedAt) => {
+    seed({ allocationState: "claimed", receipts: false });
+    await mem.db.update(groupPlanAllocations).set({ claimedAt }).where(eq(groupPlanAllocations.id, ALLOCATION_A));
+    await mem.db.update(tokenBalances).set({ plan: "free", subscriptionId: null, subscriptionStatus: null,
+      subscriptionCurrency: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null,
+    }).where(eq(tokenBalances.id, WALLET_ID));
+    expect(await service({ grantStore }).retryAllocation(ALLOCATION_A)).toMatchObject({ grant: "grant" });
+    const grants = rows(tokenTransactions).filter(tx => tx.kind === "plan_grant");
+    expect(grants).toHaveLength(2);
+    expect(await cancel()).toEqual({ allocations: 1, endedIncludedUnits: 5 });
+    const expiries = rows(tokenTransactions).filter(tx => tx.kind === "plan_credit_expiry");
+    expect(expiries).toHaveLength(2);
+    for (const [level, units] of [["mid", 3], ["senior", 2]] as const) {
+      const referenceId = `${ALLOCATION_A}:${level}`;
+      const providerTermKey = groupProviderTermKey(SITE, ENVIRONMENT, SUB, claimedAt);
+      const sourceCycleKey = groupCycleIdentity(groupIncludedCycleKey(SITE, ENVIRONMENT, SUB, claimedAt, level));
+      expect(sourceCycleKey).toHaveLength(16);
+      expect(grants.find(tx => tx.referenceId === referenceId)).toMatchObject({ tokenCount: units, sourceCycleKey });
+      expect(expiries.find(tx => tx.referenceId === referenceId)).toMatchObject({ tokenCount: -units, sourceCycleKey,
+        referenceType: "group_plan_cancellation", userId: CANDIDATE_USER,
+        idempotencyKey: groupWithdrawalLedgerKey(ALLOCATION_A, providerTermKey, level) });
+      expect(rows(bandedReferralBalances).find(balance => balance.level === level)).toMatchObject({
+        includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, purchasedRemaining: level === "mid" ? 2 : 0,
+      });
+      expect(rows(groupPlanGrantReceipts).find(receipt => receipt.grantKind === "included" && receipt.level === level))
+        .toMatchObject({ componentId: PLAN_COMPONENT, providerTermKey,
+          remainingUnits: 0n, revokedUnits: BigInt(units) });
+    }
+    expect(row(tokenBalances, WALLET_ID)).toMatchObject({ monthlyCreditsRemaining: 3, monthlyCycleKey: "2026-12" });
+    expect(rows(groupPlanGrantReceipts).find(receipt => receipt.grantKind === "purchased"))
+      .toMatchObject({ providerTermKey: LOT_KEY, remainingUnits: 2n, revokedUnits: 0n });
+    const after = balancesAndLedger();
+    expect(await cancel()).toEqual({ allocations: 1, endedIncludedUnits: 0 });
+    expect(balancesAndLedger()).toEqual(after);
+    expect(rows(operationalActivityLogs).filter(log => log.action === GROUP_CANCELLATION_ACTION)).toHaveLength(1);
+  });
+
+  it.each([2, 5])("expires only the remaining units after %i spends and prevents a later reversal from restoring them", async spent => {
+    await db.transaction(async tx => {
+      const [wallet] = await tx.select().from(tokenBalances).where(eq(tokenBalances.id, WALLET_ID));
+      for (let i = 0; i < spent; i++) {
+        const { chargedCost } = await spendBandedReferralTx(tx, { wallet, level: 4, now: NOW,
+          meta: { referenceType: "referral_request", referenceId: String(100 + i), idempotencyKey: `spend-${i}` } });
+        expect(chargedCost.source[0]).toMatchObject({ bucket: "included", cycleKey: groupCycleIdentity(CYCLE_KEY) });
+      }
+    });
+    const remaining = 5 - spent;
+    expect(rows(bandedReferralBalances)[0]?.includedRemaining).toBe(remaining);
+    const receipts = rows(groupPlanGrantReceipts);
+    expect(await cancel()).toEqual({ allocations: 1, endedIncludedUnits: remaining });
+    expect(rows(tokenTransactions).filter(tx => tx.kind === "plan_credit_expiry").map(tx => tx.tokenCount))
+      .toEqual(remaining === 0 ? [] : [-remaining]);
+    if (remaining === 0) expect(rows(groupPlanGrantReceipts)).toEqual(receipts);
+    expect(row(groupPlanGrantReceipts, 1)?.revokedUnits).toBe(BigInt(remaining));
+    const reversal = await db.transaction(async tx => {
+      const [wallet] = await tx.select().from(tokenBalances).where(eq(tokenBalances.id, WALLET_ID));
+      const [debit] = await tx.select().from(tokenTransactions).where(eq(tokenTransactions.kind, "credit_spend")).limit(1);
+      return refundBandedDebitTx(tx, wallet, debit, new Date(NOW.getTime() + 1));
+    });
+    expect(reversal).toEqual({ handled: true, restored: 0, monthly: 3 });
+    expect(rows(bandedReferralBalances)[0]).toMatchObject({ includedRemaining: 0, includedCycleKey: null,
+      includedExpiresAt: null, purchasedRemaining: 2 });
+  });
+
+  async function expectNoExpiry(subscription: GroupProviderSubscription | null = cancelled) {
+    const before = balancesAndLedger();
+    expect((await cancel(subscription)).endedIncludedUnits).toBe(0);
+    expect(balancesAndLedger()).toEqual(before);
+    expect(rows(operationalActivityLogs).some(log => log.action === GROUP_CANCELLATION_ACTION)).toBe(false);
+  }
+
+  it("leaves a replacement cycle with a nonzero balance intact", async () => {
+    await mem.db.update(bandedReferralBalances).set({ includedCycleKey: groupIncludedCycleKey(SITE, ENVIRONMENT, SUB, NOW, "mid") })
+      .where(eq(bandedReferralBalances.userId, CANDIDATE_USER));
+    await expectNoExpiry();
+  });
+
+  it.each([
+    ["another component", { componentId: REFERRAL_COMPONENT }],
+    ["another claim term", { providerTermKey: groupProviderTermKey(SITE, ENVIRONMENT, SUB, NOW) }],
+    ["a missing grant ledger entry", { ledgerTransactionId: null }],
+    ["fewer units than the balance", { remainingUnits: 3n }],
+  ] as const)("does not debit a matching balance against a receipt for %s", async (_, patch) => {
+    const [change] = await mem.db.update(groupPlanGrantReceipts).set(patch).where(eq(groupPlanGrantReceipts.id, 1n));
+    expect(change.affectedRows).toBe(1);
+    await expectNoExpiry();
+  });
+
+  it("does not apply a provider cancellation from a different term to this seat", async () => {
+    await expectNoExpiry({ ...cancelled, currentTermStart: new Date("2026-11-19T00:00:00.000Z"), currentTermEnd: TERM_START });
+  });
+
+  it.each([{ providerInvoiceId: null }, { paidAt: null }, { termEnd: null }])("requires a settled component with complete payment evidence: %o", async patch => {
+    await mem.db.update(groupPlanPaymentComponents).set(patch).where(eq(groupPlanPaymentComponents.id, PLAN_COMPONENT));
+    await expectNoExpiry();
+  });
+
+  it.each([
+    ["another subscription", { subscriptionId: "sub-other" }],
+    ["another customer", { customerId: "cust-other" }],
+    ["another currency", { currency: "USD" }],
+    ["a missing provider term", { currentTermStart: null }],
+    ["a stopped renewal (D-1056)", { status: "non_renewing" }],
+  ] as const)("keeps the paid seat intact for %s", async (_, patch) => {
+    await expectNoExpiry({ ...cancelled, ...patch });
+  });
+
+  it.each([{ site: "other-site" }, { environment: "live" }])("rechecks the component scope under lock after a stale lookup: %o", async patch => {
+    const store = createGroupPlanRecoveryStore(db);
+    vi.spyOn(store, "listSubscriptionAllocations").mockResolvedValue([ALLOCATION_A]);
+    await mem.db.update(groupPlanPaymentComponents).set(patch).where(eq(groupPlanPaymentComponents.id, PLAN_COMPONENT));
+    const before = balancesAndLedger();
+    const recovery = service({ store, readSubscription: async () => cancelled });
+    expect((await recovery.recoverCancelledSubscription(scope)).endedIncludedUnits).toBe(0);
+    expect(balancesAndLedger()).toEqual(before);
+  });
+
+  it("leaves money alone if provider evidence is absent or the read fails", async () => {
+    await expectNoExpiry(null);
+    const before = balancesAndLedger();
+    const recovery = service({ readSubscription: async () => { throw new Error("provider unavailable"); } });
+    await expect(recovery.recoverCancelledSubscription(scope)).rejects.toThrow("provider unavailable");
+    expect(balancesAndLedger()).toEqual(before);
   });
 });
 
@@ -433,7 +572,6 @@ describe("Buyer recovery view and per-component provider recheck", () => {
 describe("Bounded Group recovery batches and review queue", () => {
   it("retries only claimed paid allocations, applies the grant once, and records one bounded batch activity", async () => {
     seed({ receipts: false, allocationState: "claimed" });
-    const grantStore = createGroupPlanGrantStore(mem.db as never);
     const svc = service({ grantStore });
     const first = await svc.runBatch({ limit: 1 });
     expect(first).toMatchObject({ allocationsRetried: 1, grantsApplied: 1 });
