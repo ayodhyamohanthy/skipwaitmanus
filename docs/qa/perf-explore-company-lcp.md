@@ -174,3 +174,11 @@ and [17648296874](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/
 On `452e89516` + `882ab4fe5`, 147/147 Vitest checks passed across the three suites above and
 `scripts/liveQaNetwork.test.ts`. Token audit, migration lint and deploy triggers passed. All 36 archived A/B
 timings matched the table above and both PNG pairs were byte-identical.
+
+**Second verification re-sync, 23 Dec 18:25 UTC.** Live web/API `ddf5480ba` (both contain `0e4930cdc`)
+answered `/explore/wipro` HTTP 200 with title/H1 “How to get a referral at Wipro”, canonical
+`https://skipwait.me/explore/wipro`, `cache-control: public, max-age=60, s-maxage=60`,
+`x-skipwait-snapshot: company` and two valid JSON-LD blocks. Workflow runs 51379806032 through 51395366310
+(16:18–17:32 UTC) completed `success` with the `network` job skipped; the latest run with the network job
+remains 51372572765 (Wipro 2,604/4,270 ms; only `/jobs` failed). #3632 remains closed from before the merge
+and #4772 from after it, so the D-925 filer-closure condition stays unmet and the row stays `todo`.
