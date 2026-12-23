@@ -626,7 +626,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(summary.demoRequest).toEqual(expect.objectContaining({ id: 900, swept: [40], withdrawn: [900], remaining: [], ledgerKeys: ["900#1", "900#refund#1"] }));
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
       "seeker /api/company-referrals/40/withdraw", "seeker /api/company-referrals",
-      "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+      "referrer inbox", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
     ]);
     expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
@@ -642,17 +642,17 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(events).toEqual([]);
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
     expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
-    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(3);
   });
 
-  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280 and 390 with no failure and no write beyond the run-owned demo request", async () => {
+  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280, 390 and 320 with no failure and no write beyond the run-owned demo request", async () => {
     const server = sandbox();
     const { events, run } = runnerFixture(server);
     const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
     const seeker = summary.roles.find((role: { role: string }) => role.role === "a11y-seeker");
-    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
+    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390, 320].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
-      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
     ]);
   });
 

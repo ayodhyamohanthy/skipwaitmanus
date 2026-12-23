@@ -730,7 +730,7 @@ describe("Goal redesign of the find surfaces", () => {
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
     fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(container).toBeTruthy();
   });
 
@@ -833,7 +833,7 @@ describe("Goal redesign of the find surfaces", () => {
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro has no Design function
     fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(container).toBeTruthy();
   });
 
@@ -1224,7 +1224,7 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(result.getByRole("link", { name: /Product Designer/ }).getAttribute("href")).toBe(link);
     if (action === "Enter") await user.keyboard("{Enter}");
     else await user.click(screen.getByRole("button", { name: "Search" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
     expect(go).not.toHaveBeenCalledWith("/explore/tcs");
     const drawer = within(await screen.findByTestId("goal-drawer"));
     expect(await drawer.findByText("TCS · Product Designer")).toBeTruthy();
@@ -1368,7 +1368,7 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
     else fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(go).toHaveBeenCalledWith("/jobs?q=sales");
     expect(go).toHaveBeenCalledTimes(1);
-    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
     expect(screen.queryByTestId("goal-drawer")).toBeNull();
   });
@@ -1376,7 +1376,7 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
   it("requesting a referral from a title result opens that role with its posting link", async () => {
     await typeSales();
     fireEvent.click(screen.getByRole("button", { name: `Ask for a referral for ${salesJob.title} at TCS` }));
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
     expect(go).toHaveBeenCalledTimes(1);
     const drawer = within(await screen.findByTestId("goal-drawer"));
     expect(await drawer.findByText(`TCS · ${salesJob.title}`)).toBeTruthy();
@@ -1398,7 +1398,7 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
     fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Salesloft" } });
     await screen.findByRole("option", { name: "Salesloft" });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=salesloft", { replace: true });
+    expect(go).toHaveBeenCalledWith("/explore?company=salesloft", { state: { exploreDrawer: true } });
     expect(go).toHaveBeenCalledTimes(1);
   });
 

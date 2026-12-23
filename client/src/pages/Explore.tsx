@@ -88,6 +88,17 @@ export function exploreHrefWithParams(currentSearch: string, changes: Readonly<R
   return search ? `/explore?${search}` : "/explore";
 }
 
+// EXPLORE-drawer-back (D-1163): an in-page drawer open adds one history entry, marked in
+// history.state. Back closes the drawer and keeps the same results; dismissing clears `company`
+// in that entry (reused on the next open), while a direct ?company= link is cleared in place.
+const DRAWER_ENTRY_FLAG = "exploreDrawer";
+const historyStateRecord = (): Record<string, unknown> | null => {
+  const state: unknown = typeof window !== "undefined" ? window.history.state : null;
+  return state && typeof state === "object" ? state as Record<string, unknown> : null;
+};
+const onPushedDrawerEntry = () => historyStateRecord()?.[DRAWER_ENTRY_FLAG] === true;
+const pushedDrawerState = () => ({ ...(historyStateRecord() ?? {}), [DRAWER_ENTRY_FLAG]: true });
+
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
 // GOAL_PAGE yet: §1.7's assertGoalPage needs exactly one h1, and the goal
@@ -106,6 +117,8 @@ export default function Explore() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => new URLSearchParams(search).get("company"));
   const [drawerOpen, setDrawerOpen] = useState(() => Boolean(new URLSearchParams(search).get("company")));
   const closeTimer = useRef<number | null>(null);
+  // EXPLORE-drawer-back (D-1163): the control that opened the drawer gets focus back when it closes.
+  const drawerOpener = useRef<HTMLElement | null>(null);
   // The company the form was written for. Reopening the same company keeps the
   // draft; picking another one starts empty instead of carrying its link and reasons.
   const formCompany = useRef<string | null>(selectedSlug);
@@ -234,6 +247,16 @@ export default function Explore() {
     if (closeTimer.current !== null) { window.clearTimeout(closeTimer.current); closeTimer.current = null; }
   };
   useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
+  // EXPLORE-drawer-back (D-1163): the closed drawer returns focus to the control that opened it;
+  // when that row is gone (the results changed) focus falls back to the list, then the search box.
+  const restoreDrawerFocus = () => {
+    const opener = drawerOpener.current;
+    drawerOpener.current = null;
+    if (typeof document === "undefined") return;
+    if (opener && opener.isConnected) { opener.focus({ preventScroll: true }); return; }
+    const fallback = listRef.current?.isConnected ? listRef.current : document.querySelector<HTMLElement>('[data-testid="goal-search-input"] input');
+    fallback?.focus({ preventScroll: true });
+  };
   const selectCompany = (slug: string) => {
     // Shared by Find, directory rows and job-result actions: count only here,
     // not again in the nested openJobLink/findCompany callbacks.
@@ -244,9 +267,16 @@ export default function Explore() {
       formCompany.current = slug;
       askControls.current?.resetForm();
     }
+    if (!drawerOpen && typeof document !== "undefined" && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) drawerOpener.current = document.activeElement;
     setSelectedSlug(slug);
     setDrawerOpen(true);
-    navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: slug }), { replace: true });
+    const currentSearch = typeof window !== "undefined" ? window.location.search : "";
+    const href = exploreHrefWithParams(currentSearch, { company: slug });
+    const pushed = onPushedDrawerEntry();
+    // From a list entry: one new history entry, so Back closes the drawer and keeps the list.
+    // Already on a drawer entry (ours, or a direct link): keep one entry and our marker.
+    if (!pushed && new URLSearchParams(currentSearch).get("company") === null) navigate(href, { state: pushedDrawerState() });
+    else navigate(href, { replace: true, ...(pushed ? { state: pushedDrawerState() } : {}) });
   };
   // Radix keeps the closing content mounted for its 200 ms exit (D-077(1)); the
   // company clears after it, while the route changes at once so the URL stays honest.
@@ -259,19 +289,47 @@ export default function Explore() {
       setSelectedSlug(null);
       setAskPendingUrl(null);
       askControls.current?.clearAfterClose();
+      restoreDrawerFocus();
     }, 200);
+  };
+  // EXPLORE-drawer-back (D-1163): dismissing clears only `company` in the current entry, in place
+  // (the entry an in-page open added is reused, never popped, so repeated cycles stay bounded and
+  // a direct ?company= link never calls Back on history this page does not know).
+  const leaveDrawerEntry = () => {
+    const href = exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null });
+    if (onPushedDrawerEntry()) navigate(href, { replace: true, state: pushedDrawerState() });
+    else navigate(href, { replace: true });
   };
   const closeDrawer = (open: boolean) => {
     if (open || !selectedSlug) return;
-    dismissDrawer(() => navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true }));
+    dismissDrawer(leaveDrawerEntry);
   };
 
   const another = () => {
     dismissDrawer(() => {
       askControls.current?.resetForm({ clearResume: true });
-      navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true });
+      leaveDrawerEntry();
     });
   };
+  // EXPLORE-drawer-back (D-1163): Back closes the open drawer with no further navigation, and
+  // Forward reopens the entry the address names with that entry's company and a fresh job role.
+  useEffect(() => {
+    const onPopState = () => {
+      const slug = new URLSearchParams(window.location.search).get("company");
+      if (!slug) { dismissDrawer(() => {}); return; }
+      clearCloseTimer();
+      setAskPendingUrl(null);
+      setAskPendingJob(null);
+      if (formCompany.current !== slug) {
+        formCompany.current = slug;
+        askControls.current?.resetForm();
+      }
+      setSelectedSlug(slug);
+      setDrawerOpen(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const clearFilters = () => { updateQuery(""); setFn(null); };
 
