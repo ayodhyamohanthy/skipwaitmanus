@@ -84,3 +84,25 @@ switch, schema, migration or legal-text change; the owner-approved hero wording 
 ## Status
 
 - LANDING-hero-referrer-presence: done — 757f762d0 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-18 — branch agent/queue/hero-referrer-presence — GET /api/landing/wordmarks answers `{ wordmarks: [{ slug, present }] }` from the directory's own `referrerPresence` (strict schema, `public, max-age=60`, sanitised 503); the hero rotates only wordmarks whose `present` is true and holds the neutral slot text "the company you want to join" before the read answers or when none are present; the prerendered snapshot carries the neutral text for `/`, `/es` and `/pt-br`; red-first server/client pins pass; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass; exact-head CI, landing and live readback remain pending.
+
+## Amendment, 23 Dec 2026: the hero carries the conversion claim
+
+**This supersedes the line above that says "Do not change the owner-approved h1Lines wording."** The
+owner raised it himself at 07:34 IST (`phonemsg-01MAGA8AF2HDKS7J3HYMRER96Y`, "May be our hero should
+show Referral converts better") and approved the sourced wording at 07:39.
+
+- `GLOBAL_LANDING.h1Lines` is now "Referred applications reach an interview 40% of the time." / "Cold
+  ones, 3%.", and `h1Sr` carries the attribution: "Ashby, 38 million applications across 93,000 jobs,
+  January 2021 to December 2024. Employer-side figures, not a promise for any one person." The
+  attribution sits in the element that completes the heading, so no layout change can separate the
+  claim from its source.
+- The source is checked against the report itself: Ashby Talent Trends, referrals
+  (https://www.ashbyhq.com/talent-trends-report/reports/referrals) states 40% of referred candidates go
+  from application to interview against 3% of inbound, over 38M applications and 93K jobs from January
+  2021 to December 2024.
+- The wordmarks leave the hero for the search section, under "Search open roles at these companies and
+  ask; your request waits free until an employee joins." The `wordmarks` array is untouched; only the
+  render site moved. None of the four present companies has a verified referrer today, so the row shows
+  the neutral text and no marker, which is correct rather than a bug.
+- `landingContentEs.ts` and `landingContentPtBr.ts` keep their existing hero: a translated number
+  without a translated attribution and sample would be a claim without its source.

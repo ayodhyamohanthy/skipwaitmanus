@@ -8,7 +8,31 @@ const workflowState = run => !run || run.status !== "completed" ? "unknown"
 const issuesState = (issues, complete = true) => Array.isArray(issues) ? issues.length ? "red" : complete ? "green" : "unknown" : "unknown";
 const issueNumbers = issues => Array.isArray(issues) ? issues.map(i => i.number).filter(Number.isSafeInteger) : [];
 
+const API_GRACE_MINUTES = 60;
+
+// D-1119: a health read identifies an instance. Only a proven ancestor gets rollout grace.
+function liveApiIdentity(e) {
+  const live = e.liveApi, tag = e.expectedApi;
+  const age = e.now - Date.parse(e.deployApi?.created_at ?? "");
+  const minutes = Number.isFinite(age) && age >= 0 ? Math.floor(age / 60_000) : null;
+  const timing = minutes === null ? "rollout age is unknown" : `rollout age: ${minutes} min`;
+  const report = (state, detail) => ({ state, detail: `${detail}; ${timing}` });
+  if (!isSha(live) || !isSha(tag)) {
+    return report("unknown", `API commit: ${isSha(live) ? live : "unreadable"}; api-runtime: ${isSha(tag) ? tag : "unreadable"}`);
+  }
+  if (live === tag) return report("green", `API serves api-runtime ${tag}`);
+  if (e.liveApiIsAncestor === false) return report("red", `API serves ${live}, which api-runtime ${tag} does not contain`);
+  if (e.liveApiIsAncestor !== true) return report("unknown", `API ancestry unreadable: ${live} vs api-runtime ${tag}`);
+
+  const relation = `API serves ancestor ${live} of api-runtime ${tag}`;
+  if (minutes === null) return report("unknown", relation);
+  const stalled = minutes >= API_GRACE_MINUTES;
+  return { state: stalled ? "red" : "unknown",
+    detail: `${relation}; ${stalled ? "rollout stalled" : "rolling out"}, ${minutes} min into a ${API_GRACE_MINUTES} min window` };
+}
+
 export function releaseLights(e = {}) {
+  const apiIdentity = liveApiIdentity(e);
   const sha = isSha(e.liveWeb) ? e.liveWeb : null;
   const identity = (live, expected) => !isSha(live) || !isSha(expected) ? "unknown" : live === expected ? "green" : "red";
   const verification = sha && e.verified?.sha === sha
@@ -25,8 +49,8 @@ export function releaseLights(e = {}) {
       light(3, "Landed cleanly", known(e.landed), "merged PR into main, merge commit and retired branch/markers"),
       light(4, "Deployed", combine([workflowState(e.deployApi), workflowState(e.deployWeb)]),
         `Deploy API: ${workflowState(e.deployApi)}; Deploy Web: ${workflowState(e.deployWeb)}`),
-      light(5, "Verified live", combine([identity(e.liveApi, e.expectedApi), identity(e.liveWeb, e.expectedWeb), verification]),
-        "API vs api-runtime; web vs newest successful Pages deploy; release/verified on live web SHA"),
+      light(5, "Verified live", combine([apiIdentity.state, identity(e.liveWeb, e.expectedWeb), verification]),
+        `${apiIdentity.detail}; web vs newest successful Pages deploy; release/verified on live web SHA`),
       light(6, "Watched", combine([issuesState(e.downIssues, e.downIssuesComplete), jobs]),
         `watchdog: ${issuesState(e.downIssues, e.downIssuesComplete)}; job heartbeats: ${jobs}`),
       light(7, "No open incident", issuesState(e.incidents, e.incidentsComplete),

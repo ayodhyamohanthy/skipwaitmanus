@@ -62,9 +62,29 @@ function sendJourneyEvent(eventName: string, properties: Record<string, string |
   trackMixpanel(eventName, properties);
 }
 
-/** A visitor opened a landing page. */
-export function trackLandingView(): void {
-  sendJourneyEvent(JOURNEY_EVENTS.landingView, { ...journeyDimensions() });
+/**
+ * The route prefixes a journey event may name. A closed list on purpose: a single-use link puts a token in
+ * the path, and a token must never reach an analytics property. Anything not under one of these is
+ * reported as "/other" rather than echoed back.
+ */
+const ROUTE_PREFIXES = [
+  "/jobs", "/explore", "/pricing", "/plans", "/refer", "/sign-in", "/requests",
+  // These three carry a token or a code in the path. Naming the prefix is safe precisely because only the
+  // prefix is ever returned; the segment after it never reaches a property.
+  "/fast", "/share-card", "/r",
+] as const;
+
+/** The pathname, stripped of its query and reduced to an allow-listed prefix. Never a token, never an id. */
+export function normalizeRoute(route: string): string {
+  const path = (route.split(/[?#]/)[0] ?? "").trim();
+  if (path === "" || path === "/") return "/";
+  const match = ROUTE_PREFIXES.find(prefix => path === prefix || path.startsWith(`${prefix}/`));
+  return match ?? "/other";
+}
+
+/** A visitor opened a page. Called at consent and on every later route change, never on a bare mount. */
+export function trackLandingView(route: string = "/"): void {
+  sendJourneyEvent(JOURNEY_EVENTS.landingView, { ...journeyDimensions(), route: normalizeRoute(route) });
 }
 
 /** The sign-up screen opened for a signed-out seeker: the start of registration, not a completion. */

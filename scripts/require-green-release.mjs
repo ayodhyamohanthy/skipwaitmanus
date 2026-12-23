@@ -51,7 +51,8 @@ import { pathToFileURL } from "node:url";
 
 export const RELEASE_BRANCH = "main";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
-export const REQUIRED_JOBS = Object.freeze(["typecheck", "unit + component + route tests", "production build"]);
+export const UNIT_AGGREGATE = "unit + component + route tests";
+export const REQUIRED_JOBS = Object.freeze(["typecheck", UNIT_AGGREGATE, "production build"]);
 // CI-journeys-executed (owner, 23 Dec 2026): a required job that can conclude success without running is not
 // evidence. Three times tonight a tip was called green while the journey lane had executed nothing: a docs-only
 // diff sends the e2e shards down the "Docs-only change exits green" path, every step from "Does this change
@@ -61,6 +62,15 @@ export const REQUIRED_JOBS = Object.freeze(["typecheck", "unit + component + rou
 const JOURNEY_SHARD = /^e2e journeys \(shard \d+\/\d+\)$/;
 const JOURNEY_JOB = "e2e journeys";
 const JOURNEY_STEP = "Journeys";
+// GATE-unit-ran (23 Dec 2026): the unit lane has the same hole the journey lane had. On a docs-only merge
+// commit the classifier lightens the shard, so "Vitest" is skipped, the shard still concludes success, and
+// the required "unit + component + route tests" aggregate reports green in three seconds. The gate read that
+// as a tested commit. The step is the only place the difference is visible.
+const UNIT_SHARD = /^unit tests \(shard \d+\/\d+\)$/;
+const UNIT_STEP = "Vitest";
+// Paths the CI classifier itself treats as documentation (scripts/classifyCiChange.mjs, CI-docs-light). Used
+// only to justify carrying an ancestor's suite evidence forward, never to skip anything here.
+const DOCS_ONLY_PATH = /^(docs\/.*|.*\.md)$/;
 const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
 // The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
 // decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
@@ -113,6 +123,8 @@ const NO_VERDICT = new Set(["cancelled", "skipped"]);
 // How many green CI runs on main the same-tree search looks at, newest first, before refusing. Bounded
 // because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
 const SAME_TREE_CANDIDATES = 10;
+// How many green main runs the ancestor-suite search looks at before refusing.
+const ANCESTOR_CANDIDATES = 10;
 
 /**
  * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is
@@ -133,6 +145,29 @@ export function journeyProblem(jobs, sha, label) {
     if (!step) return { state: "red", reason: `"${job.name}" in ${label} has no "${JOURNEY_STEP}" step, so nothing proves the journeys ran on ${sha}` };
     if (step.status !== "completed") return { state: "pending", reason: `the "${JOURNEY_STEP}" step of "${job.name}" in ${label} is ${step.status}` };
     if (step.conclusion !== "success") return { state: "red", reason: `"${job.name}" in ${label} concluded success but its "${JOURNEY_STEP}" step was ${step.conclusion ?? "without a result"}, so no journey test ran on ${sha}; a green run that executed nothing is not evidence` };
+  }
+  return null;
+}
+
+/**
+ * Why the unit lane is not evidence for this commit, or null when it actually ran. `unmeasured` (not red) when
+ * the classifier lightened the commit: a docs-only merge is allowed to skip the suite, but it must not be
+ * reported as a tested commit - the caller has to name the commit where the suite did run.
+ */
+export function unitProblem(jobs, sha, label) {
+  const shards = jobs.filter(j => UNIT_SHARD.test(j.name));
+  if (!shards.length) {
+    const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
+    return { state: "red", reason: `${label} has no "unit tests (shard n/m)" job, so nothing proves the unit suite ran on ${sha}; found: ${found}` };
+  }
+  for (const job of shards) {
+    if (job.status !== "completed") return { state: "pending", reason: `"${job.name}" in ${label} is ${job.status}` };
+    if (job.conclusion !== "success" || job.head_sha !== sha) return { state: "red", reason: `"${job.name}" in ${label} ${job.head_sha !== sha ? `ran on ${job.head_sha}` : `concluded ${job.conclusion ?? "without a result"}`}` };
+    const step = job.steps.find(s => s.name === UNIT_STEP);
+    if (!step) return { state: "red", reason: `"${job.name}" in ${label} has no "${UNIT_STEP}" step, so nothing proves the unit suite ran on ${sha}` };
+    if (step.status !== "completed") return { state: "pending", reason: `the "${UNIT_STEP}" step of "${job.name}" in ${label} is ${step.status}` };
+    if (step.conclusion === "skipped") return { state: "unmeasured", reason: `"${job.name}" in ${label} concluded success but its "${UNIT_STEP}" step was skipped: the classifier lightened this commit, so the unit suite did not run on ${sha}` };
+    if (step.conclusion !== "success") return { state: "red", reason: `"${job.name}" in ${label} concluded success but its "${UNIT_STEP}" step was ${step.conclusion ?? "without a result"}, so no unit test ran on ${sha}; a green run that executed nothing is not evidence` };
   }
   return null;
 }
@@ -168,8 +203,13 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
       const open = named.find(j => j.status !== "completed");
       if (open) return { state: "pending", reason: `"${name}" in ${runName(r)} is ${open.status}` };
       const bad = named.find(j => j.conclusion !== "success" || j.head_sha !== sha);
+      // GATE-unit-ran: with the CI change, a lightened commit's aggregate is skipped rather than green. That
+      // is not a failure and not a pass: the caller has to find the commit where the suite ran.
+      if (bad && bad.conclusion === "skipped" && name === UNIT_AGGREGATE) return { state: "unmeasured", reason: `"${name}" in ${runName(r)} was skipped: the classifier lightened ${sha}, so the unit suite did not run on it` };
       if (bad) return { state: "red", reason: `"${name}" in ${runName(r)} ${bad.head_sha !== sha ? `ran on ${bad.head_sha}` : `concluded ${bad.conclusion ?? "without a result"}`}` };
     }
+    const unit = unitProblem(jobs, sha, runName(r));
+    if (unit) return unit;
     const journey = journeyProblem(jobs, sha, runName(r));
     if (journey) return journey;
   }
@@ -207,6 +247,40 @@ export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
     // that tested them actually ran the tests.
     if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
     return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
+  }
+  return null;
+}
+
+/**
+ * The commit whose CI actually executed the suites, when the target's own CI did not. A docs-only merge commit
+ * is allowed to skip the suite; what it may not do is ship on a green that ran nothing. The gate walks the green
+ * main runs newest first and accepts one only when
+ *   (1) its commit is an ancestor of the target,
+ *   (2) its own run executed both the unit suite and the journeys,
+ *   (3) every path changed between that commit and the target is documentation - the same allow-list the CI
+ *       classifier uses to lighten a commit - so the code that ships is the code that run tested.
+ * The pass names that commit and that run, so the deploy log says which commit's tests the release stands on.
+ */
+export async function ancestorSuiteEvidence({ gh, sha, jobsByRun }) {
+  const green = (await gh.greenMainRuns(ANCESTOR_CANDIDATES))
+    .filter(r => r.status === "completed" && r.conclusion === "success" && r.head_sha !== sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, ANCESTOR_CANDIDATES);
+  for (const r of green) {
+    if (!descends(await compare(gh, r.head_sha, sha))) continue;
+    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    if (unitProblem(jobs, r.head_sha, runName(r))) continue;
+    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
+    const files = await gh.compareFiles(r.head_sha, sha);
+    // The compare API caps its file list; a truncated read cannot prove the rest is documentation.
+    if (!files.length || files.length >= 300) continue;
+    if (files.some(f => !DOCS_ONLY_PATH.test(f))) continue;
+    return { state: "green", ancestor: r.head_sha, reason: `the release stands on ${r.head_sha} (${runName(r)}), where the unit suite and the journeys actually ran; all ${files.length} path${files.length === 1 ? "" : "s"} changed between it and ${sha} are documentation, so the code that ships is the code that run tested` };
   }
   return null;
 }
@@ -305,6 +379,14 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
   // Only the untested case may look for another commit's green run on the same tree; nothing else is
   // turned into a pass this way.
   if (ci.untested) ci = (await sameTreeVerdict({ gh, sha, jobsByRun })) ?? ci;
+  // GATE-unit-ran (23 Dec 2026): a green that executed nothing is not a pass. When the classifier lightened
+  // this commit, the release may only stand on the commit whose own run executed the suites.
+  if (ci.state === "unmeasured") {
+    ci = (await ancestorSuiteEvidence({ gh, sha, jobsByRun })) ?? {
+      state: "red",
+      reason: `unmeasured: ${ci.reason}, and none of the last ${ANCESTOR_CANDIDATES} green main runs executed the suites on an ancestor whose only changes since are documentation; dispatch CI on ${RELEASE_BRANCH} for ${sha}, or release a commit whose own run ran the suites`,
+    };
+  }
   if (ci.state !== "green") return ci;
   if (recovery) {
     const drift = await schemaDrift(gh, sha, workflowSha);
@@ -407,6 +489,12 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
   return {
     async compare(base, head) {
       return parseCompare(await get(`/compare/${base}...${head}?per_page=1`));
+    },
+    // The file list of one compare, for the ancestor-suite search. The compare API caps at 300 files, so a
+    // read that comes back at the cap is treated by the caller as unusable rather than as a full list.
+    async compareFiles(base, head) {
+      const body = await get(`/compare/${base}...${head}?per_page=100`);
+      return list(body?.files, "compare files").map(f => text(f?.filename, "compare filename"));
     },
     async ciRuns(sha) {
       return list((await get(`/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
