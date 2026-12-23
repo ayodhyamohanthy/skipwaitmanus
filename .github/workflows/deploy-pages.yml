@@ -59,6 +59,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # web-target needs local history to prove ancestry against api-runtime.
       # DEPLOY-gate-the-target (23 Dec 2026): the gate judges the commit this workflow will actually
       # publish, which is the commit the live API serves, not the tip this run was dispatched for. The
       # tip moves faster than CI finishes, so gating the tip refused a deploy of a commit that was green
@@ -86,6 +88,8 @@ jobs:
       # scripts/rollbackTarget.mjs" on every run since REL-web-follows-api landed, which stopped the web
       # deploying at all. The checkout below still pins the deploy to the target commit.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # The target reader must prove sampled commits are ancestors of api-runtime.
       - name: Resolve the web deploy target from the live API
         id: target
         shell: bash
