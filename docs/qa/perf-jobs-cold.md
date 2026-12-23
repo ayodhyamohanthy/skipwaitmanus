@@ -79,3 +79,23 @@ First row means the first animation frame with a nonempty, positive-size row and
 All 18/18 valid responses passed the `shared/jobsResults.ts` schema. Search and page two (`offset=50`) bypassed the cache. The literal `page=2` is an invalid API query and was rejected 3/3 times.
 
 **Remaining check:** [D-1122](../decisions/D-1122.md) ranks a guessed country first (`loc=India&locDefault=1`: 6,658 local of 44,383 total); a chosen `location=India` filters to 6,658. Neither the strict nor bare answer can substitute for the ranked one. The actual ranked query carried `x-edge-cache` on **0/6 browser visits and 0/3 direct controls**. Recheck first visits after [JOBS-page-seed-first-load](../plans/JOBS-page-seed-first-load.md) (D-1150, [#4974](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4974#issuecomment-7999610165)) or a distinct ranked cache key. A matching document seed can avoid a request; that is not an edge-cache hit.
+
+## Live verification, 24 Dec 2026
+
+**Verification remains open.** The country-ranked first `/jobs` query still bypasses the edge cache; the company page single fetch and guest notification checks pass on the current release.
+
+Release pair: web `07bf4b43d`, API `f7a964452` (both contain the four merges `2cdd8b182`, `e6587d164`, `62cb2d068`, `b44544221`). Direct cache controls (three sequential GETs per path, no credentials, cookies, client cache, retries or cache busting):
+
+| `/api/jobs/results` suffix | HTTP | `x-edge-cache` in order |
+|---|---:|---|
+| (bare) | 200 | miss / hit / hit |
+| `?offset=0` | 200 | hit / hit / hit |
+| `?location=India&offset=0` | 200 | miss / hit / hit |
+| `?loc=India&locDefault=1&offset=0` | 200 | — / — / — |
+| `?q=engineer` | 200 | — / — / — |
+| `?offset=50` | 200 | — / — / — |
+| `?page=2` (invalid API query) | 400 | — / — / — |
+
+Signed-out Playwright readback at 390×844 and 1280×900 (slow-4G profile, service workers blocked): `/explore/stripe` made exactly one `GET /api/companies/stripe/jobs?preferLocation=India` (200) after `/api/locations/default` (390: 5,117 ms, LCP 3,164 ms, first row 4,659 ms; 1280: 5,208 ms, LCP 3,204 ms, first row 4,482 ms) and zero `/api/notifications` requests.
+
+**Remaining check:** the country-ranked first `/jobs` query (`loc=India&locDefault=1&offset=0`) carries no `x-edge-cache` (0/3 direct controls); `JOBS-page-seed-first-load` (#4974) is still open/todo. Recheck after that row lands or a distinct ranked cache key exists.
