@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
-import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
+import { buildJobsResultsSearch, jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
@@ -22,6 +22,35 @@ import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+/**
+ * JOBS-page-seed (23 Dec 2026): the worker fetches page 1 to server-render it, and the app then fetched the
+ * same page again, so the first row waited on a second round trip to an API that can take seconds when cold.
+ * The document carries that answer; when its key is exactly the request this page would make, the app paints
+ * it instead. Any difference (a saved or typed place, a country default, another page) makes the keys differ
+ * and the app fetches as before, so D-514's country-first rule is untouched.
+ */
+const JOBS_SEED_SELECTOR = 'script[data-skipwait-jobs-seed="1"]';
+
+export function readJobsPageSeed(): { key: string; response: JobsResultsResponse } | null {
+  if (typeof document === "undefined") return null;
+  const raw = document.querySelector(JOBS_SEED_SELECTOR)?.textContent;
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const key: unknown = Reflect.get(parsed, "key");
+    const response = jobsResultsResponseSchema.safeParse(Reflect.get(parsed, "response"));
+    return typeof key === "string" && response.success ? { key, response: response.data } : null;
+  } catch { return null; }
+}
+
+/** The request this page makes for its filters and page, in the same shape the worker seeds. */
+export function jobsPageRequestKey(filters: Filters, page: number): string {
+  const params = new URLSearchParams(buildJobsResultsSearch(filters));
+  params.set("offset", String(jobsResultsPageOffset(page)));
+  return `/api/jobs/results?${params.toString()}`;
+}
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
 export function jobsAlertFilters(filters: Filters) {  const omitted = [
@@ -103,6 +132,8 @@ export default function JobsResultsPage() {
     catch { /* An unusable saved value leaves the search unfiltered. */ }
   }, [preferred, preferredSource, nav]);
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
+  const seed = useRef(readJobsPageSeed()).current;
+  const seededPage = seed !== null && seed.key === jobsPageRequestKey(nav.filters, nav.page) ? seed.response : undefined;
   const results = useQuery({
     queryKey: ["jobs-results", nav.filters, nav.page],
     queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, rankedDefault),
@@ -110,8 +141,13 @@ export default function JobsResultsPage() {
     retry: false,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
+    // The rows the worker already fetched: painting them is the whole point, so they start fresh and are not
+    // refetched. While a location default is still being decided the page keeps its skeleton, exactly as
+    // before, so the first list a visitor sees is never the worldwide one (D-514).
+    initialData: seededPage,
+    initialDataUpdatedAt: seededPage ? Date.now() : undefined,
   });
-  const first = results.data;
+  const first = awaitingDefault ? undefined : results.data;
   const jobs = first?.jobs ?? [];
   // D-1029: a loc link is a ranked place; the count line and split need the API's own locationTotal,
   // so an older answer without it keeps the total line and the flat list.
@@ -268,7 +304,7 @@ export default function JobsResultsPage() {
       {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
       {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
         {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
-        {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
+        {!paused && (results.isPending || awaitingDefault) ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">
