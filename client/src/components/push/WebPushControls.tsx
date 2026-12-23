@@ -132,7 +132,7 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     if (result.state.state === "unavailable") {
       if (result.state.reason === "disabled") { setView({ phase: "hidden" }); return; }
       const message = result.state.reason === "configuration_unavailable"
-        ? "Notifications aren't ready right now. Try again later."
+        ? "Notifications aren't available on this site yet."
         : result.state.reason === "permission_denied" ? BLOCKED_MESSAGE
           : result.state.reason === "insecure_context" ? INSECURE_MESSAGE : UNSUPPORTED_MESSAGE;
       setView({ phase: "unavailable", message });
