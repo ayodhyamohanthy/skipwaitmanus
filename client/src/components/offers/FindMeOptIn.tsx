@@ -9,7 +9,7 @@ import { LEVEL_DISPLAY_NAME, REFERRAL_LEVELS } from "@shared/planFamily";
 import { REFERRER_SEARCH_POLICY_VERSION, REFERRER_SEARCH_LIMITS } from "@shared/referrerSearch";
 import {
   COMPANY_SEARCH_ERROR, FIND_ME_LOAD_ERROR, FIND_ME_SAVE_ERROR, OFFLINE_ACTION,
-  fetchReferrerSearchVisibility, saveReferrerSearchVisibility, searchReferrerSearchCompanies,
+  fetchReferrerSearchPresence, fetchReferrerSearchVisibility, saveReferrerSearchVisibility, searchReferrerSearchCompanies,
   newIdempotencyKey, type ReferrerSearchCompany, type TokenSource,
 } from "./referrerSearchApi";
 import { EMPTY_PROFILE_DRAFT, buildVisibilityInput, draftFromProfile, snapshotLines, type ProfileDraft } from "./referrerSearchModel";
@@ -17,6 +17,16 @@ import { EMPTY_PROFILE_DRAFT, buildVisibilityInput, draftFromProfile, snapshotLi
 const SELECT = "min-h-11 w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink";
 const TEXTAREA = "min-h-24 w-full rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body text-g-ink";
 const messageOf = (reason: unknown, fallback: string) => reason instanceof Error && reason.message ? reason.message : fallback;
+const displayName = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
+
+/** PULL-standing-ask: the position, in the person's own words, above the switch that turns it on. */
+export const POSITION_LINE = "I want to be referred into these companies";
+export const POSITION_CONSEQUENCE = "Verified employees at these companies can find you. Nobody else can.";
+export const POSITION_NOT_A_REFERRAL = "Being found is not a referral. A verified employee still chooses whether to send you an interest for a role.";
+export const POSITION_WIDER_RULE_NOTICE = "You chose to be findable by any company. Choose the companies you want to be found by.";
+export const POSITION_EMPTY_CHOICE = "Choose at least one company to be findable. Until you do, nobody can find you.";
+export const PRESENCE_PRESENT = "A verified employee works here.";
+export const PRESENCE_NONE = "No verified employee here yet, so nobody can find you at this company.";
 
 type Exclusion = { slug: string; name: string };
 export type FindMeOptInProps = { getToken: TokenSource; online: boolean };
@@ -27,6 +37,7 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
   const visibilityQuery = useQuery({ queryKey: visibilityKey, queryFn: () => fetchReferrerSearchVisibility(getToken), retry: false, refetchOnWindowFocus: false });
   const [draft, setDraft] = useState<ProfileDraft>(EMPTY_PROFILE_DRAFT);
   const [consent, setConsent] = useState(false);
+  const [chosen, setChosen] = useState<Exclusion[]>([]);
   const [excluded, setExcluded] = useState<Exclusion[]>([]);
   const [actionKey, setActionKey] = useState(newIdempotencyKey);
   const [dirty, setDirty] = useState(false);
@@ -44,7 +55,8 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     loadedKey.current = key;
     setConsent(view.consent);
     setDraft(draftFromProfile(view.profile));
-    setExcluded(view.excludedCompanySlugs.map(slug => ({ slug, name: slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()) })));
+    setChosen(view.chosenCompanySlugs.map(slug => ({ slug, name: displayName(slug) })));
+    setExcluded(view.excludedCompanySlugs.map(slug => ({ slug, name: displayName(slug) })));
     setDirty(false);
     setSaveError("");
   }, [visibilityQuery.data]);
@@ -62,6 +74,16 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     staleTime: 30_000,
   });
 
+  // One honest fact per chosen row: does a verified employee exist there today. Public booleans only.
+  const presenceQuery = useQuery({
+    queryKey: ["referrer-search", "presence", chosenSlugs.join(",")],
+    queryFn: ({ signal }) => fetchReferrerSearchPresence(chosenSlugs, signal),
+    enabled: online && chosenSlugs.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const presenceOf = (slug: string) => presenceQuery.data?.find(row => row.slug === slug)?.present;
+
   const save = useMutation({
     mutationFn: (input: Parameters<typeof saveReferrerSearchVisibility>[0]) => saveReferrerSearchVisibility(input, getToken),
     onSuccess: result => {
@@ -69,13 +91,14 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
       setDirty(false);
       setSaveError("");
       setActionKey(newIdempotencyKey());
-      setNotice(result.consent ? "You’re visible to verified employees at companies you haven’t excluded. You can turn this off any time." : "You’re hidden from verified employees. You can turn this on again any time.");
+      setNotice(result.consent ? "You’re visible to verified employees at the companies you chose. Nobody else can find you. You can turn this off any time." : "You’re hidden from verified employees. You can turn this on again any time.");
       void queryClient.invalidateQueries({ queryKey: visibilityKey });
     },
     onError: reason => setSaveError(messageOf(reason, FIND_ME_SAVE_ERROR)),
   });
 
   const slugList = useMemo(() => excluded.map(item => item.slug), [excluded]);
+  const chosenSlugs = useMemo(() => chosen.map(item => item.slug), [chosen]);
   function edit(change: (current: ProfileDraft) => ProfileDraft) {
     setDraft(change);
     setDirty(true);
@@ -88,13 +111,15 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     if (save.isPending) return;
     setNotice("");
     setSaveError("");
-    const built = buildVisibilityInput(draft, slugList, actionKey, next);
+    if (next && chosen.length === 0) { setSaveError(POSITION_EMPTY_CHOICE); return; }
+    const built = buildVisibilityInput(draft, chosenSlugs, slugList, actionKey, next);
     if (!built.ok) { setSaveError(built.error); return; }
     save.mutate(built.input);
   }
   function saveChanges() {
     if (!online) { setSaveError(OFFLINE_ACTION); return; }
-    const built = buildVisibilityInput(draft, slugList, actionKey, true);
+    if (chosen.length === 0) { setSaveError(POSITION_EMPTY_CHOICE); return; }
+    const built = buildVisibilityInput(draft, chosenSlugs, slugList, actionKey, true);
     if (!built.ok) { setSaveError(built.error); return; }
     save.mutate(built.input);
   }
@@ -108,6 +133,26 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     setActionKey(newIdempotencyKey());
     setCompanyTerm("");
   }
+  function addChosen(company: ReferrerSearchCompany) {
+    if (chosen.some(item => item.slug === company.slug)) return;
+    if (chosen.length >= REFERRER_SEARCH_LIMITS.chosenCompanies) { setSaveError(`You can choose up to ${REFERRER_SEARCH_LIMITS.chosenCompanies} companies.`); return; }
+    // A company cannot be both chosen and excluded: the exclusion always wins, so adding it here
+    // removes it there rather than storing a pair that can never be honoured.
+    setExcluded(current => current.filter(item => item.slug !== company.slug));
+    setChosen(current => [...current, { slug: company.slug, name: company.name }]);
+    setDirty(true);
+    setSaveError("");
+    setNotice("");
+    setActionKey(newIdempotencyKey());
+    setCompanyTerm("");
+  }
+  function removeChosen(slug: string) {
+    setChosen(current => current.filter(item => item.slug !== slug));
+    setDirty(true);
+    setSaveError("");
+    setNotice("");
+    setActionKey(newIdempotencyKey());
+  }
   function removeExclusion(slug: string) {
     setExcluded(current => current.filter(item => item.slug !== slug));
     setDirty(true);
@@ -116,6 +161,8 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
     setActionKey(newIdempotencyKey());
   }
 
+  // An opt-in made under v1 was "findable by any company". Say so, and make choosing the first step.
+  const widerRuleNotice = visibilityQuery.data?.visibility.policyVersion === "referrer-search-v1" && chosen.length === 0;
   const snapshot = snapshotLines(draft);
   const pending = save.isPending;
   const offline = !online;
@@ -132,10 +179,18 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
 
   return (
     <div className="mt-4" data-testid="find-me-opt-in">
-      <div className="flex min-h-14 items-center justify-between gap-4 border-b border-g-hairline py-3">
+      {/* PULL-standing-ask (owner, 23 Dec 2026): the seeker meets a position they take, not a
+          permission they grant. The switch underneath is how it is turned on. */}
+      <h3 className="text-g-heading text-g-ink" data-testid="find-me-position">{POSITION_LINE}</h3>
+      <p className="mt-2 text-g-body text-g-ink-2">{POSITION_CONSEQUENCE}</p>
+      <p className="mt-1 text-g-meta text-g-ink-3">{POSITION_NOT_A_REFERRAL}</p>
+      {widerRuleNotice ? (
+        <p role="status" className="mt-3 border-l-2 border-g-ink pl-3 text-g-meta text-g-ink">{POSITION_WIDER_RULE_NOTICE}</p>
+      ) : null}
+      <div className="mt-4 flex min-h-14 items-center justify-between gap-4 border-b border-g-hairline py-3">
         <span className="min-w-0">
           <strong className="block text-g-label text-g-ink">Let verified employees find me</strong>
-          <small className="block text-g-meta text-g-ink-3">Off by default. You stay hidden from your current employer and any company you exclude.</small>
+          <small className="block text-g-meta text-g-ink-3">Off by default. You stay hidden from your current employer, from companies you did not choose, and from any company you exclude.</small>
         </span>
         <button
           type="button" role="switch" aria-checked={consent} aria-label="Let verified employees find me"
@@ -211,26 +266,52 @@ export function FindMeOptIn({ getToken, online }: FindMeOptInProps) {
         <p className="mt-2 text-g-meta text-g-ink-3">Never shown: your name, photo, email, current employer or resume. Job function and notice period are used for matching only. Information you write in free text may still identify you, so leave out contact details.</p>
       </div>
 
-      <fieldset className="mt-5">
-        <legend className="text-g-label font-semibold text-g-ink">Companies you exclude</legend>
-        <p className="mt-1 text-g-meta text-g-ink-2">Excluded companies never see your card. You are always hidden from employers linked to your verified work emails.</p>
-        <label htmlFor="find-me-company-search" className="mt-3 block text-g-label text-g-ink">Search companies to exclude</label>
-        <GoalTextInput id="find-me-company-search" type="search" maxLength={80} value={companyTerm} disabled={offline || excluded.length >= 100} onChange={event => setCompanyTerm(event.target.value)} placeholder="Company name" />
-        {excluded.length >= 100 ? <p className="mt-2 text-g-meta text-g-ink-3">You can exclude up to 100 companies.</p> : null}
+      <fieldset className="mt-5" data-testid="find-me-chosen">
+        <legend className="text-g-label font-semibold text-g-ink">Companies you want to be referred into</legend>
+        <p className="mt-1 text-g-meta text-g-ink-2">{POSITION_CONSEQUENCE}</p>
+        <label htmlFor="find-me-company-search" className="mt-3 block text-g-label text-g-ink">Search companies</label>
+        <GoalTextInput id="find-me-company-search" type="search" maxLength={80} value={companyTerm} disabled={offline} onChange={event => setCompanyTerm(event.target.value)} placeholder="Company name" />
         {companySearch.isError && searchTerm ? <GoalFieldError role="alert">{COMPANY_SEARCH_ERROR}</GoalFieldError> : null}
         {companySearch.isFetching && searchTerm ? <p role="status" className="mt-2 text-g-meta text-g-ink-3">Searching companies…</p> : null}
         {companySearch.data && companySearch.data.length > 0 ? (
           <ul className="mt-2 grid gap-2">
-            {companySearch.data.filter(company => !excluded.some(item => item.slug === company.slug)).map(company => (
+            {companySearch.data.filter(company => !chosen.some(item => item.slug === company.slug)).map(company => (
               <li key={company.slug} className="flex min-h-11 items-center justify-between gap-3 border-b border-g-hairline py-2 last:border-0">
                 <span className="min-w-0 text-g-label text-g-ink">{company.name}</span>
-                <GoalButton size="sm" variant="outline" onClick={() => addExclusion(company)}>Exclude {company.name}</GoalButton>
+                <span className="flex items-center gap-2">
+                  <GoalButton size="sm" variant="outline" onClick={() => addChosen(company)}>Choose {company.name}</GoalButton>
+                  <GoalButton size="sm" variant="ghost" onClick={() => addExclusion(company)}>Exclude</GoalButton>
+                </span>
               </li>
             ))}
           </ul>
         ) : searchTerm.length >= 2 && companySearch.isSuccess && companySearch.data.length === 0 ? (
           <p className="mt-2 text-g-meta text-g-ink-2">No listed company matches that name.</p>
         ) : null}
+        {chosen.length === 0 ? <p className="mt-3 text-g-meta text-g-ink-2">{POSITION_EMPTY_CHOICE}</p> : (
+          <ul className="mt-3" data-testid="find-me-chosen-list">
+            {chosen.map(item => {
+              const present = presenceOf(item.slug);
+              return (
+                <li key={item.slug} className="flex min-h-12 items-center justify-between gap-3 border-b border-g-hairline last:border-0">
+                  <span className="min-w-0">
+                    <span className="block text-g-label text-g-ink">{item.name}</span>
+                    <small className="block text-g-meta text-g-ink-3" data-testid={`find-me-presence-${item.slug}`}>
+                      {present === undefined ? "Checking who works here…" : present ? PRESENCE_PRESENT : PRESENCE_NONE}
+                    </small>
+                  </span>
+                  <GoalButton size="sm" variant="ghost" disabledReason={offline ? "Reconnect to change your companies." : undefined} onClick={() => removeChosen(item.slug)}>Remove {item.name}</GoalButton>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </fieldset>
+
+      <fieldset className="mt-5">
+        <legend className="text-g-label font-semibold text-g-ink">Companies you exclude</legend>
+        <p className="mt-1 text-g-meta text-g-ink-2">Excluded companies never see your card. You are always hidden from employers linked to your verified work emails.</p>
+        <p className="mt-3 text-g-meta text-g-ink-3">Use the search above and choose Exclude. A company you exclude never sees your card.</p>
         {excluded.length === 0 ? <p className="mt-3 text-g-meta text-g-ink-2">You haven’t excluded any companies.</p> : (
           <ul className="mt-3">
             {excluded.map(item => (

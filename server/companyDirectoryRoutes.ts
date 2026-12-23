@@ -16,6 +16,7 @@ import { companyImportRequestSchema } from "../shared/companyImport";
 import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
 import { LANDING_PRESENCE_COMPANIES, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_PRESENCE_PATH, referrerSearchPresenceResponseSchema } from "../shared/referrerSearch";
 import { aliasResolution, namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
@@ -180,6 +181,22 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
    * when the caller already holds that version, and may be held by a shared cache for longer because revalidation is
    * now two small reads rather than a rebuild and 138KB.
    */
+  // PULL-standing-ask (owner, 23 Dec 2026): the seeker's chosen-company list asks one question per
+  // row - does a verified employee exist at this company today - so a row never looks live when
+  // nobody can find them. Same directory answer the company page and the hero wordmarks use;
+  // booleans only, at most the chosen-list cap, and a shared cache because the answer is public.
+  app.get(REFERRER_SEARCH_PRESENCE_PATH, async (req, res) => {
+    const raw = typeof req.query.slugs === "string" ? req.query.slugs : "";
+    const slugs = Array.from(new Set(raw.split(",").map(slug => slug.trim()).filter(Boolean)));
+    if (slugs.length === 0 || slugs.length > REFERRER_SEARCH_LIMITS.chosenCompanies || slugs.some(slug => !COMPANY_SLUG_PATTERN.test(slug))) {
+      return res.status(400).json({ error: "Ask for between 1 and 25 company slugs" });
+    }
+    try {
+      const companies = await Promise.all(slugs.map(async slug => ({ slug, present: (await getOne(slug))?.referrerPresence === "present" })));
+      res.set("Cache-Control", PUBLIC_CACHE).json(referrerSearchPresenceResponseSchema.parse({ companies }));
+    } catch (error) { failure(res, error, "We could not load those companies"); }
+  });
+
   app.get("/api/companies", async (req, res) => {
     try {
       const { directory, etag } = await listWithTag();

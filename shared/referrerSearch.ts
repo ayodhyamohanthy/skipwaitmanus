@@ -62,6 +62,17 @@ export const referrerSearchVisibilityInputSchema = z.discriminatedUnion("consent
 ]);
 export type ReferrerSearchVisibilityInput = z.infer<typeof referrerSearchVisibilityInputSchema>;
 
+/**
+ * PULL-standing-ask: the seeker's own list needs one honest fact per company - whether a verified
+ * employee exists there today - so a row never looks live when nobody can find them. Booleans only:
+ * no person, no count, no availability, and the same public directory answer the company page gives.
+ */
+export const REFERRER_SEARCH_PRESENCE_PATH = "/api/referrer-search/presence";
+export const referrerSearchPresenceResponseSchema = z.strictObject({
+  companies: z.array(z.strictObject({ slug: companySlugSchema, present: z.boolean() })).max(REFERRER_SEARCH_LIMITS.chosenCompanies),
+});
+export type ReferrerSearchPresenceResponse = z.infer<typeof referrerSearchPresenceResponseSchema>;
+
 /** cardRef is random and viewer/company/consent-bound, never a person/account id. */
 export const referrerSearchCardSchema = referrerSearchProfileSchema.omit({ jobFunction: true, noticePeriodDays: true })
   .extend({ cardRef: referenceSchema }).strict();

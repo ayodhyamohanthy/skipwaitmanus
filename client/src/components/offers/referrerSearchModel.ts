@@ -44,7 +44,10 @@ export function draftFromProfile(profile: ReferrerSearchProfile | null): Profile
 
 type BuildResult = { ok: true; input: ReferrerSearchVisibilityInput } | { ok: false; error: string };
 
-export function buildVisibilityInput(draft: ProfileDraft, excludedCompanySlugs: readonly string[], idempotencyKey: string, consent: boolean): BuildResult {
+export function buildVisibilityInput(
+  draft: ProfileDraft, chosenCompanySlugs: readonly string[], excludedCompanySlugs: readonly string[],
+  idempotencyKey: string, consent: boolean,
+): BuildResult {
   if (!consent) {
     const input = referrerSearchVisibilityInputSchema.safeParse({ consent: false, policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey });
     return input.success ? { ok: true, input: input.data } : { ok: false, error: input.error.issues[0]?.message ?? "Check your choices and try again." };
@@ -68,7 +71,9 @@ export function buildVisibilityInput(draft: ProfileDraft, excludedCompanySlugs: 
   }
   const input = referrerSearchVisibilityInputSchema.safeParse({
     consent: true, policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey,
-    profile: profile.data, excludedCompanySlugs: Array.from(new Set(excludedCompanySlugs)),
+    profile: profile.data,
+    chosenCompanySlugs: Array.from(new Set(chosenCompanySlugs)),
+    excludedCompanySlugs: Array.from(new Set(excludedCompanySlugs)),
   });
   return input.success ? { ok: true, input: input.data } : { ok: false, error: input.error.issues[0]?.message ?? "Check your profile and try again." };
 }
