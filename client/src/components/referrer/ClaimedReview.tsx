@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, ExternalLink, FileText, Send, XCircle } from "lucide-react";
 import { GoalButton, GoalCompanyMark, GoalNextStep } from "@/components/goal";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
 import { Handoff } from "@/components/referrer-review/Handoff";
@@ -94,6 +95,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
                 <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink" />
                 {`I’ll refer only through ${request.companyDomain}’s official process and won’t accept anything in return.`}
               </label>
+              {/* D-1131: the same consequence a seeker reads, said before a referrer commits, because the ladder runs both ways. */}
+              <NoShowConsequence role="referrer" className="mt-4 text-g-meta text-g-ink-2" />
               <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => { if (vouch && ethicsConfirmed) onDecide(true); }}>
                 Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
               </GoalButton>
