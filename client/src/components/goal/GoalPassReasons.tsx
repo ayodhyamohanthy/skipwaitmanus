@@ -26,6 +26,12 @@ export function GoalPassReasons({ open, onOpenChange, title, description, note, 
   const titleId = useId();
   const [picked, setPicked] = useState<PassReasonCode | null>(null);
 
+  // D-1021: each opening starts clean; closing clears any stale pick so a reopened
+  // popover has no reason checked and Pass stays aria-disabled until a fresh pick.
+  useEffect(() => {
+    setPicked(null);
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {

@@ -198,6 +198,25 @@ export function isKnownRoute(pathname: string): boolean {
   return KNOWN_ROUTE_RE.test(normalized);
 }
 
+/**
+ * QUALITY-signed-in-routes-identity (D-1082): the private dynamic routes that are not public or entry
+ * pages. They carry `X-Robots-Tag: noindex, follow` so they never claim the home canonical to a crawler.
+ * Public dynamic pages (/explore/:slug, /companies/:domain, /jobs/:jobPath, /p/:handle, /drive/:driveSlug)
+ * stay indexable, and the function-served token routes keep their own stricter headers.
+ */
+export const PRIVATE_ROUTE_PATTERNS: readonly RegExp[] = [
+  /^\/admin(?:\/|$)/,
+  /^\/conversation\/[^/]+\/?$/,
+  /^\/thread\/[^/]+\/?$/,
+  /^\/email-review\/[^/]+\/?$/,
+  /^\/company\/dashboard\/[^/]+\/?$/,
+  /^\/circles\/join\/[^/]+\/?$/,
+  /^\/groups\/claim\/[^/]+\/?$/,
+  /^\/appeal\/[^/]+\/?$/,
+  /^\/history\/[^/]+\/?$/,
+  /^\/w\/[^/]+\/?$/,
+];
+
 const CANONICAL_HOST = "skipwait.me";
 const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
 
@@ -225,7 +244,11 @@ const CSP_POLICY = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
   `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_SCRIPT_HOSTS}`,
-  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
+  // CWV-beacon-connect (23 Dec 2026): Cloudflare Web Analytics ships a beacon from
+  // static.cloudflareinsights.com (already in script-src) and it POSTs its measurements to
+  // https://cloudflareinsights.com/cdn-cgi/rum. Without that host in connect-src the beacon loads and
+  // every report is blocked, which reads as "no field data" rather than as a CSP error.
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ https://cloudflareinsights.com ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
@@ -352,6 +375,14 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
   if (url.pathname.startsWith("/proof/")) { headers.set("X-Robots-Tag", "noindex, nofollow, noarchive"); headers.set("Cache-Control", "private, no-store"); }
+  // QUALITY-signed-in-routes-identity (D-1082): private signed-in routes (the admin pages and the token
+  // routes that are not public or entry pages) carry noindex, follow so they never claim the home canonical
+  // to a crawler. Public dynamic pages (/explore/:slug, /companies/:domain, /jobs/:jobPath, /p/:handle,
+  // /drive/:driveSlug) keep their own indexability; /request-share/, /proof/ and the invite/share functions
+  // keep their own stricter headers.
+  if (!headers.has("X-Robots-Tag") && PRIVATE_ROUTE_PATTERNS.some(pattern => pattern.test(url.pathname))) {
+    headers.set("X-Robots-Tag", "noindex, follow");
+  }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.

@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "quality-signed-in-routes-identity",
   "branch": "agent/queue/quality-signed-in-routes-identity",
-  "status": "todo",
-  "syncedTo": "D-1078",
+  "status": "done",
+  "syncedTo": "D-1082",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

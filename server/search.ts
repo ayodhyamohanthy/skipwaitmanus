@@ -30,7 +30,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { correctedMixedCompanyQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord, aliasResolution } from "./companySearch";
+import { correctedMixedCompanyQuery, correctedRoleQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord, aliasResolution } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -684,9 +684,9 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
  * `correctTypos` (SEARCH-company-typos, D-498; GET /api/search?typos=1, the public MCP): when the words name no
  * directory company, find no job and hold no job-title word, a clear company-name typo answers as a search for that
  * company (`correctedQuery`), and an unclear one adds up to three `suggestions`. Off, the answer is unchanged.
- * `locationDefault` (D-514/D-441, BUG-2671; GET /api/search?locDefault=1): `location` is only the connection's
- * country default, never a place the seeker chose, so a place typed in the words still splits from the phrase
- * and wins; an explicit location keeps precedence over an inline city (D-463).
+ * `locationDefault` (D-514/D-441, BUG-2671; GET /api/search?locDefault=1): `location` is the connection's
+ * country default. A saved location is also only a default: a place or a work-mode phrase typed in the words
+ * splits from the phrase and wins over either (D-1057, amending D-463/D-813).
  * `exact` (D-773 "Search instead", GET /api/search?exact=1): search the typed words exactly, with no
  * company-name typo correction and no job-search word strip (D-783).
  */
@@ -697,6 +697,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const snapshot = await deps.loadDirectory();
   let catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
   let locationResult: SearchResponse["locationResult"];
+  // D-1057: a saved location is a default like the connection's country default, so the phrase readers run.
+  // exact=1 still searches the typed words and keeps them literal (D-773).
+  const readPhrases = !exact || !location || locationDefault;
 
   if (shape !== "text") {
     const url = completeTargetRoleUrl(query);
@@ -941,19 +944,19 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     });
     if (inCompany) query = inCompany;
   }
-  // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
-  // location box already says where. A place the seeker chose still wins; the connection's country default
-  // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).
-  // A company whose own name ends with a place still matches whole.
+  // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first. A saved
+  // location is a default, not a veto (D-1057), and so is the connection's country default (D-514); a place
+  // typed in the words splits and wins over either (BUG-2671). exact=1 keeps the typed words. A company
+  // whose own name ends with a place still matches whole.
   const whole = matchedFor(query);
   // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter with
   // no title words; a company the whole query names stays whole.
   let barePlace: string | null = null;
-  if ((!location || locationDefault) && whole.length === 0 && !exact) {
+  if (readPhrases && whole.length === 0 && !exact) {
     try { barePlace = await barePlaceQuery(query); } catch { barePlace = null; }
   }
   let split: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
-  if ((!location || locationDefault) && whole.length === 0 && !barePlace) {
+  if (readPhrases && whole.length === 0 && !barePlace) {
     let splitFailed = false;
     try {
       split = await splitTrailingLocation(query, undefined, { isCompanyName: isListedCompanyWord });
@@ -1015,13 +1018,13 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // D-813: "remote in india", "remote jobs in india", "remote engineer in india" — a leading "remote"
   // (optionally with a job-search word) plus "in <place>" or a trailing place is the Remote work mode in
   // that place. D-833: "bengaluru remote jobs", "new york remote openings" — the place-first order is
-  // the same Remote work mode in that place. An explicit location the seeker chose still wins (D-463);
-  // the connection default (D-514) does not.
+  // the same Remote work mode in that place. A saved location is a default, not a veto (D-1057), and
+  // neither is the connection default (D-514); exact=1 still searches the typed words.
   let remotePlaceLocation: string | undefined;
   let splitWorkMode: "remote" | undefined;
   let splitLocation: string | undefined;
   let splitQuery: string | undefined;
-  if (whole.length === 0 && (!location || locationDefault) && !exact) {
+  if (whole.length === 0 && !exact) {
     let place: string | undefined;
     let words = "";
     const knownPlace = async (candidatePlace: string): Promise<boolean> => {
@@ -1087,10 +1090,11 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       inline = words ? { query: words, location: place } : null;
     }
   }
-  // D-777: "remote jobs", "remote roles", "remote work" — the Remote work mode with no title words; an
-  // explicit location the seeker chose still wins (D-463), the connection default (D-514) does not.
+  // D-777: "remote jobs", "remote roles", "remote work" — the Remote work mode with no title words. A
+  // saved location is the default (D-1057), like the connection default (D-514), so the phrase wins over it;
+  // exact=1 keeps the typed words.
   let remoteJobsLocation: string | undefined;
-  if (remotePlaceLocation === undefined && whole.length === 0 && (!location || locationDefault)) {
+  if (remotePlaceLocation === undefined && whole.length === 0 && readPhrases) {
     const remoteJobs = isRemoteJobsQuery(query);
     if (remoteJobs) {
       remoteJobsLocation = remoteJobs.location;
@@ -1100,9 +1104,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   // D-772: "remote data analyst", "remote jobs data analyst" — a leading "remote" is the place Remote,
-  // not a required title word. An explicit location the seeker chose still wins (D-463); the connection
-  // default (D-514) does not.
-  if (remotePlaceLocation === undefined && whole.length === 0 && (!location || locationDefault)) {
+  // not a required title word. A saved location is a default, not a veto (D-1057), like the connection
+  // default (D-514); exact=1 keeps the typed words.
+  if (remotePlaceLocation === undefined && whole.length === 0 && readPhrases) {
     const leading = splitLeadingRemote(searchText);
     if (leading) {
       searchText = leading.query;
@@ -1115,10 +1119,11 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // title search, and "in <place>" or a trailing place after a bare phrase is the D-798 place form.
   // D-857: a place before the phrase ("bengaluru hybrid jobs") is the Location filter, and so is a place
   // trailing the phrase's role words ("hybrid engineer in bengaluru"); both answer the work mode in that
-  // place, as choosing the two filters does.
+  // place, as choosing the two filters does. A saved location is a default, not a veto (D-1057); exact=1
+  // keeps the typed words.
   let workModePhrase: { mode: "hybrid" | "onsite"; query: string; location?: string } | undefined;
   let workModeSplitLocation: string | undefined;
-  if (remoteJobsLocation === undefined && whole.length === 0 && (!location || locationDefault)) {
+  if (remoteJobsLocation === undefined && whole.length === 0 && readPhrases) {
     const phrase = splitWorkModePhrase(query);
     if (phrase) {
       if (phrase.query === "") {
@@ -1176,11 +1181,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   // D-795: "jobs in bengaluru", "bengaluru jobs", "openings in bengaluru" — a query of job-search words
-  // plus a place is that place's jobs with no title words. A company the typed words name ("google
-  // careers", "stripe careers") stays a company query, and exact=1 searches the typed words.
+  // plus a place is that place's jobs with no title words. A saved location is a default, not a veto
+  // (D-1057). A company the typed words name ("google careers", "stripe careers") stays a company query,
+  // and exact=1 searches the typed words.
   // D-862: a bare multi-word place ("san francisco", "new york", "bay area") takes the same path.
   let splitPlaceOnly = false;
-  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && whole.length === 0 && matched.length === 0 && !exact && (!location || locationDefault)) {
+  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && whole.length === 0 && matched.length === 0 && !exact) {
     let only: { place: string; remote: boolean } | null = null;
     if (barePlace) only = { place: typedPlace(query, barePlace), remote: false };
     if (!only && inline) only = placeOnlyJobQuery(query, effectiveLocation ?? inline.location);
@@ -1220,7 +1226,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       let strippedQuery = stripped.query;
       let strippedMatched = matchedFor(strippedQuery);
       let strippedInline: { query: string; location: string } | null = null;
-      if (strippedMatched.length === 0 && (!location || locationDefault)) {
+      if (strippedMatched.length === 0 && readPhrases) {
         let strippedSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
         try {
           strippedSplit = await splitTrailingLocation(strippedQuery, undefined, { isCompanyName: isListedCompanyWord });
@@ -1280,7 +1286,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     if (stripped && kept.toLowerCase() !== "remote" && !keptNamesCompany) {
       let keptQuery = kept;
       let keptInline: { query: string; location: string } | null = inline;
-      if (!keptInline && (!location || locationDefault)) {
+      if (!keptInline && readPhrases) {
         // D-845: "jobs remote software engineer" — after the job-search word is stripped, a kept leading
         // remote phrase is the Remote place and the remaining words are the title search (D-772 guards).
         const leadingRemote = splitLeadingRemote(keptQuery);
@@ -1327,7 +1333,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // D-966: "london stripe" — a leading known place plus a listed company exactly, without a job-search
   // word; the company's jobs in that place, as the Company and Location filters would answer.
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && matched.length === 0 && !exact
-    && inline === null && (!location || locationDefault) && searchText === query) {
+    && inline === null && searchText === query) {
     const leading = await splitLeadingPlaceCompany(searchText, isListedCompanyWord);
     const leadingMatches = leading
       ? matchedFor(leading.query).filter(company => isExactCompanyName(leading.query, company.name, COMPANY_NAME_ALIASES[company.slug]))
@@ -1433,6 +1439,19 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           typo = { correctedQuery: forgiven.correctedQuery };
         } else if (forgiven.suggestions) {
           typo = { suggestions: forgiven.suggestions };
+        }
+      }
+      // SEARCH-role-typos: when the company path corrected nothing (or the mixed correction still
+      // leaves 0 jobs, e.g. "stirpe enginer"), forgive a clearly misspelled role word and re-run.
+      if (!typo.correctedQuery && !typo.suggestions) {
+        const roleCorrected = correctedRoleQuery(snapshot.companies, searchText);
+        if (roleCorrected) {
+          // The role-corrected words may still carry a company typo ("stirpe enginer" -> "stirpe engineer").
+          const mixedAfterRole = queryHasJobTitleWords(roleCorrected) ? correctedMixedCompanyQuery(snapshot.companies, roleCorrected) : null;
+          const corrected = mixedAfterRole?.correctedQuery ?? roleCorrected;
+          searchText = corrected;
+          uncorrectedJobs = undefined;
+          typo = { correctedQuery: corrected };
         }
       }
     } else if (offsetRequested) {

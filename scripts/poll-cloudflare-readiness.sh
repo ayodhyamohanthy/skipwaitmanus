@@ -8,12 +8,15 @@ poll_cloudflare_readiness(){
   # of that was pure waiting on the grid. READY_INTERVAL_SECONDS pins a fixed interval when set (tests do); unset, the
   # interval starts tight while the old release is still serving and backs off. The ceiling and the assertion are
   # unchanged: success still requires HTTP 200, state=ready and the served sha equal to the expected one, never a 200.
-  local url="$1" expected="$2" timeout="${READY_TIMEOUT_SECONDS:-360}" interval="${READY_INTERVAL_SECONDS:-0}" start_ms deadline_ms attempt=0 last_status=000 last_sha= last_state=
+  # DEPLOY-version-override: an optional third argument is a header the request must carry. The gated deploy
+  # uses it to reach a version that is in the deployment at 0% of traffic, so the new release can prove itself
+  # before it takes a single visitor.
+  local url="$1" expected="$2" extra_header="${3:-}" timeout="${READY_TIMEOUT_SECONDS:-360}" interval="${READY_INTERVAL_SECONDS:-0}" start_ms deadline_ms attempt=0 last_status=000 last_sha= last_state=
   start_ms=$(now_ms);deadline_ms=$((start_ms+timeout*1000))
   while (( $(now_ms) < deadline_ms ));do
     attempt=$((attempt+1));local headers body status content_type retry_after service sha state rc=0
     headers=$(mktemp);body=$(mktemp)
-    curl -sS --max-time 20 -D "$headers" -o "$body" "$url" || rc=$?
+    if [[ -n "$extra_header" ]]; then curl -sS --max-time 20 -H "$extra_header" -D "$headers" -o "$body" "$url" || rc=$?; else curl -sS --max-time 20 -D "$headers" -o "$body" "$url" || rc=$?; fi
     status=$(awk 'toupper($1)~/^HTTP\//{s=$2}END{print s+0}' "$headers");content_type=$(awk -F': *' 'tolower($1)=="content-type"{print tolower($2)}' "$headers"|tr -d '\r'|tail -1);retry_after=$(awk -F': *' 'tolower($1)=="retry-after"{print $2}' "$headers"|tr -d '\r'|tail -1)
     if ((rc==0)) && [[ "$content_type" == application/json* ]] && jq -e 'type=="object" and (.service|type=="string") and (.commitSha|type=="string") and (.state|type=="string")' "$body" >/dev/null 2>&1;then
       service=$(jq -r .service "$body");sha=$(jq -r .commitSha "$body");state=$(jq -r .state "$body");last_sha=$sha;last_state=$state;last_status=$status

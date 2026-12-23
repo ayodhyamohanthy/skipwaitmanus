@@ -71,6 +71,15 @@ async function provision(role: ReviewerRole, email: string) {
   return account;
 }
 
+/** A Group Plan link the reviewer was sent is the only landing followed; every other value keeps the role's own. */
+const GROUP_LINK_PREFIX = "/groups/";
+export function reviewerLanding(role: ReviewerRole, returnTo: unknown): string {
+  const landing = ACCOUNTS[role].landing;
+  if (typeof returnTo !== "string" || returnTo.length === 0 || returnTo.length > 512) return landing;
+  if (!returnTo.startsWith(GROUP_LINK_PREFIX) || returnTo.includes("\\") || returnTo.includes("..") || /\s/.test(returnTo)) return landing;
+  return returnTo;
+}
+
 export function registerReviewerLoginRoutes(app: Express) {
   const perIp = createLimiter(15), perEmail = createLimiter(8);
   app.post("/api/auth/reviewer/sign-in", async (req: Request, res: Response) => {
@@ -96,7 +105,8 @@ export function registerReviewerLoginRoutes(app: Express) {
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       console.info("[ReviewerLogin] signed in", { role });
       event("success", { userId: account.id });
-      res.json({ signedIn: true, role, redirectTo: ACCOUNTS[role].landing });
+      // A reviewer arriving from a Group Plan quote keeps that link instead of losing it on /plans.
+      res.json({ signedIn: true, role, redirectTo: reviewerLanding(role, req.body?.returnTo) });
     } catch (error) {
       console.error("[ReviewerLogin] failed", error instanceof Error ? error.message : error);
       event("failure", { reason: "unavailable" });

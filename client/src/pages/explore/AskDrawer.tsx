@@ -6,23 +6,19 @@
 import { FileText, Info, Lock } from "lucide-react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import {
-  GoalButton,
-  GoalDrawer,
-  GoalField,
-  GoalFieldError,
-  GoalNum,
-  GoalReasonInput,
-  GoalVerifiedMark,
-  GoalTextInput,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalDrawer } from "@/components/goal/GoalDrawer";
+import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/GoalField";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
+import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
+import type { AskJobSelection } from "./askJobSelection";
 import type { PublicCompany } from "@shared/companies";
-import type { CatalogJob } from "@shared/jobCatalog";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
@@ -107,7 +103,7 @@ export type AskDrawerProps = {
   onPostRuleChange?: (index: number, answer: PostRuleAnswerDraft) => void;
   onChangeRole?: () => void;
   /** D-174: whether a careers-site catalog job is selected, showing read-only title/location/level/link and Change job */
-  jobSelection?: CatalogJob | null;
+  jobSelection?: AskJobSelection | null;
   onChangeJob?: () => void;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): set when the by-level quote is short; the primary action becomes the top-up. */
   topUp: { shortfall: number; href?: string } | null;
@@ -266,9 +262,9 @@ export function AskDrawer(props: AskDrawerProps) {
               <div className="rounded-g-control border border-g-hairline bg-g-surface-sunken p-3">
                 <h3 className="break-words text-g-label text-g-ink">{props.jobSelection.title}</h3>
                 <p className="mt-1 break-words text-g-meta text-g-ink-3">
-                  {props.jobSelection.locations.join(" · ") || (isPlaceholderLocation(props.jobSelection.rawLocation ?? "") ? "" : props.jobSelection.rawLocation) || "Location not stated"}
+                  {(props.jobSelection.locations ?? []).join(" · ") || (isPlaceholderLocation(props.jobSelection.rawLocation ?? "") ? "" : props.jobSelection.rawLocation) || "Location not stated"}
                 </p>
-                <p className="mt-0.5 break-words text-g-meta text-g-ink-3">{jobLevelLabel(props.jobSelection.level) ?? "Level not stated"}</p>
+                <p className="mt-0.5 break-words text-g-meta text-g-ink-3">{props.jobSelection.level ? jobLevelLabel(props.jobSelection.level) ?? "Level not stated" : "Level not stated"}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a

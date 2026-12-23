@@ -71,11 +71,12 @@ describe("MOBILE_LANDING_V2 switch", () => {
     expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
-  it("on: signed-in people never see a landing (rule 2)", () => {
+  it("on: signed-in people never see a landing (rule 2)", async () => {
     setPhone(true);
     auth.isSignedIn = true;
     render(<HomeView mobileLandingEnabled />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
   });
 });
@@ -124,9 +125,11 @@ describe("the phone landing", () => {
   it("cold renders the same phone entry with a native search form and the referrer path", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
-    expect(mobile?.querySelector("h1")).toBeNull();
+    // A11Y-nojs-h1: the phone view keeps its own h1, because the desktop view's h1 is inside a
+    // display:none wrapper at phone width and a visitor without JavaScript would have none.
+    expect(mobile?.querySelector("h1")).not.toBeNull();
     expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
-    expect(doc.querySelectorAll("h1")).toHaveLength(1);
+    expect(doc.querySelectorAll("h1")).toHaveLength(2);
     const form = mobile?.querySelector('form[action="/explore"][method="get"]');
     expect(form?.querySelector('input[name="q"][type="text"]')).toBeTruthy();
     expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);

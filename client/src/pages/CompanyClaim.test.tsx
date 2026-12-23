@@ -38,7 +38,7 @@ describe("company access UI", () => {
     render(<CompanyClaim />);
     expect(screen.getByText("Want to give referrals instead?")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Verify your work email" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(link.closest('[data-testid="seeker-sign-in"]')).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
   });

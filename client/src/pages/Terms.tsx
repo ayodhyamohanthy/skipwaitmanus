@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
-import { CREDIT_RULE, ON_SALE_SENTENCE } from "@shared/moneyCopy";
+import { CREDIT_RULE, EXTRA_REFERRALS_SALE_LINE, ON_SALE_SENTENCE } from "@shared/moneyCopy";
+import { EXTRA_REFERRAL_PRICE_LINES, PLAN_PRICE_LINES, VOLUME_DISCOUNT_LINE } from "@shared/policyPrices";
 
 /**
  * /terms — Terms of Service.
@@ -53,7 +54,12 @@ export default function Terms() {
     <PolicySection number="03" title="Credits, plans, and payment">
       <ul>
         <li>The free allowance is <strong>3 referral requests per calendar month</strong>, subject to account eligibility and card verification when required. Unused monthly allowance does not carry forward. {CREDIT_RULE}</li>
-        <li>{ON_SALE_SENTENCE} Existing balances and already-started payments remain subject to their applicable terms and recovery process. If you have an existing renewing plan, cancellation stops renewal at the end of its paid term.</li>
+        <li><strong>What is on sale.</strong> {ON_SALE_SENTENCE} Existing balances and already-started payments remain subject to their applicable terms and recovery process. If you have an existing renewing plan, cancellation stops renewal at the end of its paid term.</li>
+        <li><strong>Plan prices.</strong> Each plan is a monthly subscription, charged in INR in India and in USD elsewhere. The price that applies to you is shown before checkout, with no GST added.
+          <ul>{PLAN_PRICE_LINES.map(line => <li key={line.label}><strong>{line.label}:</strong> {line.detail}.</li>)}</ul>
+        </li>
+        <li><strong>Extra referrals.</strong> {EXTRA_REFERRALS_SALE_LINE} One referral, priced by the level of the role it is used on: {EXTRA_REFERRAL_PRICE_LINES.join("; ")}. {VOLUME_DISCOUNT_LINE} A purchased referral never expires, and buying one never unlocks a level your plan does not cover.</li>
+        <li><strong>Refunds and cancellation.</strong> Unused purchased referrals can be refunded on request within 14 days of purchase. When a refund is approved, the unused referrals from that payment are removed from your balance at the same time; referrals already used are not refunded and are never taken back as a negative balance - a person reviews that case instead. Cancelling a plan stops renewal at the end of the paid cycle, and the plan and its allowance stay active until then. The <Link href="/refunds" className="font-semibold text-g-ink">Refunds &amp; cancellation policy</Link> sets out both in full.</li>
         <li>Payments are processed by a hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). Purchased referral balance is added only after the payment is verified. Refund and cancellation rules are in the <Link href="/refunds" className="font-semibold text-g-ink">Refunds & cancellation policy</Link>.</li>
         <li>Basic reviewing and referring is free for Referrers. Employees are never paid by skipwait.me for a referral and decide independently under their employer's own process.</li>
       </ul>
@@ -80,7 +86,7 @@ export default function Terms() {
     </PolicySection>
 
     <PolicySection number="08" title="Contact">
-      <p>Questions about these terms: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-g-ink">{SUPPORT_EMAIL}</a>, or visit the <Link href="/support" className="font-semibold text-g-ink">Support</Link> page.</p>
+      <p>Questions about these terms, a payment, or a refund: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-g-ink">{SUPPORT_EMAIL}</a>, or visit the <Link href="/support" className="font-semibold text-g-ink">Support</Link> page. We reply <strong>within 2 business days</strong> (Monday to Friday), and acknowledge a formal complaint within 48 hours.</p>
     </PolicySection>
 
     <PolicySection number="09" title="Business identity">

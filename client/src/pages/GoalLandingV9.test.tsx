@@ -54,7 +54,7 @@ describe("GoalLandingV9", () => {
   });
 
   it("keeps the owner-approved h1 wording unchanged", () => {
-    expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Search the job.", "Then ask someone who works at"]);
   });
 
   it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {

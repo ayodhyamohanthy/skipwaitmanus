@@ -7,10 +7,15 @@ import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
+import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { seekerSignalResultSchema } from "./twoSidedScoring";
+import {
+  verifiedHistoryMeSchema, verifiedHistoryRevokeSchema, verifiedHistoryShareCreateSchema,
+} from "@shared/verifiedHistory";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -641,6 +646,39 @@ export const agentPersonalInviteResponseSchema = z.strictObject({
 export type AgentPersonalInviteResponse = z.infer<typeof agentPersonalInviteResponseSchema>;
 
 /**
+ * D-443 (2), D-1032 (AGENT-ACT-company-claim): an agent acting for a signed-in person sends the
+ * company-claim verification email, confirms its one-time token and reads the claimed
+ * aggregate-only company dashboard through the same store the person's /company/claim routes use.
+ * The email and one-time token are never logged; the dashboard carries only the same aggregate
+ * `{ company, signal }` projection (no user ids, emails, asks or conversations) and the claim
+ * grants no employee management or company ownership rights.
+ */
+export const agentCompanyClaimSendResponseSchema = z.strictObject({ sent: z.literal(true) });
+export type AgentCompanyClaimSendResponse = z.infer<typeof agentCompanyClaimSendResponseSchema>;
+export const agentCompanyClaimConfirmResponseSchema = z.strictObject({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+});
+export type AgentCompanyClaimConfirmResponse = z.infer<typeof agentCompanyClaimConfirmResponseSchema>;
+export const agentCompanyClaimDashboardSchema = z.strictObject({
+  company: z.strictObject({
+    name: z.string().min(1).max(255),
+    slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+    domain: z.string().min(1).max(255),
+    openToReferrals: z.boolean(),
+  }),
+  signal: z.discriminatedUnion("state", [
+    z.strictObject({ state: z.literal("insufficient") }),
+    z.strictObject({
+      state: z.literal("shown"),
+      answeredThisMonth: z.number().int().min(0),
+      usualFirstReplyDays: z.number().int().min(0),
+      referrersInside: z.number().int().min(0),
+    }),
+  ]),
+});
+export type AgentCompanyClaimDashboard = z.infer<typeof agentCompanyClaimDashboardSchema>;
+
+/**
  * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
  * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
  * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
@@ -690,6 +728,49 @@ export const agentLegacyAskQuoteSchema = z.strictObject({
 export type AgentLegacyAskQuote = z.infer<typeof agentLegacyAskQuoteSchema>;
 export const agentAskQuoteResponseSchema = z.union([bandedAskQuoteSchema, agentLegacyAskQuoteSchema]);
 export type AgentAskQuoteResponse = z.infer<typeof agentAskQuoteResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score block as the agent
+ * route answers it — the same `seekerSignalResultSchema` the person's own `/api/trust/score-summary`
+ * carries, with `enabled`; never the referrer block.
+ */
+export const agentTrustScoreResponseSchema = z.strictObject({
+  enabled: z.boolean(),
+  seeker: seekerSignalResultSchema.nullable(),
+});
+export type AgentTrustScoreResponse = z.infer<typeof agentTrustScoreResponseSchema>;
+/**
+ * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own plan renewal state
+ * after the agent cancels it — the same `{ status: "non_renewing", currentTermEnd }` the person's
+ * `POST /api/chargebee/subscription-cancel` answers, with the term end as an ISO string or null;
+ * never a card, price, term amount, subscription id or provider id.
+ */
+export const agentSubscriptionCancelResponseSchema = z.strictObject({
+  status: z.literal("non_renewing"),
+  currentTermEnd: z.iso.datetime().nullable(),
+});
+export type AgentSubscriptionCancelResponse = z.infer<typeof agentSubscriptionCancelResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary as the agent
+ * route returns it — the same strict `supplyRewardSummarySchema` the person's `/api/supply-rewards/me`
+ * route returns, wrapped like credits. Aggregate counts only; never an invitation, employee or
+ * per-grant field.
+ */
+export const agentSupplyRewardsResponseSchema = z.strictObject({ summary: supplyRewardSummarySchema });
+export type AgentSupplyRewardsResponse = z.infer<typeof agentSupplyRewardsResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-verified-history: the grant owner's own verified work history and its
+ * share state as the agent routes answer it — the person's own strict `{ entries, share }`
+ * contract (`verifiedHistoryMeSchema`), wrapped as `{ history }` like `/api/agent/v1/credits`
+ * answers `{ summary }`; never another account's entries, email, domain, colleague, request or
+ * outcome. The share and revoke bodies are the person's own strict schemas, re-exported here so
+ * the agent routes parse with them and never copy their fields.
+ */
+export const agentVerifiedHistoryResponseSchema = z.strictObject({ history: verifiedHistoryMeSchema });
+export type AgentVerifiedHistoryResponse = z.infer<typeof agentVerifiedHistoryResponseSchema>;
+export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
 
 /**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
@@ -834,6 +915,8 @@ export const AGENT_ERROR = {
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
   atsConsentScope: "This agent cannot change ATS sharing",
+  /** D-443 (2), AGENT-ACT-ats-proof: uploading the ATS email receipt needs the `send` scope. */
+  atsProofScope: "This agent cannot upload ATS receipts",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
   /** D-443 (2), D-867 (AGENT-ACT-dms): sending a direct message needs the `send` scope. */
@@ -846,6 +929,10 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-1032 (AGENT-ACT-company-claim): sending or confirming a company claim needs the `send` scope. */
+  companyClaimScope: "This agent cannot manage a company claim",
+  /** D-443 (2), D-1032 (AGENT-ACT-company-claim): the company-claim store is unavailable right now. */
+  companyClaimUnavailable: "Company verification is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-978 (AGENT-ACT-company-bonus-report): reporting a wrong company referral-bonus figure needs the `send` scope. */
   companyBonusReportScope: "This agent cannot report company bonus figures",
   /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
@@ -864,12 +951,26 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-trust-score: the grant owner has no private score summary to read. */
+  trustScoreNotAvailable: "Your private referral score is not available.",
+  /** D-443 (2), AGENT-ACT-trust-score: the scoring store is unavailable right now. */
+  trustScoreUnavailable: "Your private referral score is unavailable right now. Try again in a minute.",
+  /** D-443 (2), D-1007 (AGENT-ACT-best-bets): best bets takes no filters. */
+  bestBetsQuery: "Best bets takes no filters.",
+  /** D-443 (2), D-1007 (AGENT-ACT-best-bets): the best-bets store is unavailable right now. */
+  bestBetsUnavailable: "We could not load your best bets. Try again.",
+  /** D-443 (2), AGENT-ACT-supply-rewards: the referral-reward summary store is unavailable right now. */
+  supplyRewardsUnavailable: "We could not load your referral rewards right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */
   sessionsScope: "This agent cannot sign out your devices",
   /** D-443 (2), AGENT-ACT-account-sessions: the id is not one of the grant owner's own active sessions. */
   sessionNotAvailable: "That session is not available",
   /** D-443 (2), AGENT-ACT-account-sessions: the session service is unavailable right now. */
   sessionManagementUnavailable: "Session management is unavailable right now",
+  /** D-443 (2), AGENT-ACT-verified-history: creating or revoking the verified work history share link needs the `send` scope. */
+  verifiedHistoryScope: "This agent cannot share your verified work history",
+  /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
+  verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
   safetyReportsScope: "This agent cannot file safety reports",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
@@ -880,4 +981,8 @@ export const AGENT_ERROR = {
   quoteTarget: "Give a job link, a catalog job or an opportunity to quote",
   /** D-443 (2), AGENT-ACT-quote: the same retryable sentence the person's quote route answers. */
   quoteUnavailable: "We could not price this referral request just now. Try again in a moment.",
+  /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): cancelling the plan renewal needs the `send` scope. */
+  subscriptionCancelScope: "This agent cannot cancel your plan",
+  /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */
+  subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
 } as const;
