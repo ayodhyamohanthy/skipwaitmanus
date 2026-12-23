@@ -1,0 +1,23 @@
+{
+  "id": "PICKER-resync-lease",
+  "title": "Keep a fresh re-sync with its holder and give the next session another eligible row",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-resync-lease.md",
+  "tier": 2,
+  "lane": "picker-resync-lease",
+  "branch": "agent/queue/picker-resync-lease",
+  "status": "todo",
+  "syncedTo": "D-1143",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskResyncLease.test.ts",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PICKER-resync-lease.md",
+    "docs/plans/tasks/1404-PICKER-resync-lease.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1143: enforce D-085 §4 for merged-PR, landed-report and decision re-syncs. Preserve the verification evidence on resume, renew the architect lock and show its holder and age. Do not change evidence classification or mark rows done automatically."
+}
