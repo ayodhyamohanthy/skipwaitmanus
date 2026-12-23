@@ -1,8 +1,56 @@
-import { useState } from "react";
-import { ArrowRight, CreditCard } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowRight, CreditCard, ShieldCheck } from "lucide-react";
 import { Link } from "wouter";
+import { z } from "zod";
+import { agentCheckoutIntentResultSchema } from "@shared/agentPaymentGrants";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
 import { planEntitlementsFor } from "@shared/planEntitlements";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD, FREE_REFERRALS_PER_MONTH } from "@shared/planFamily";
+import { GoalButton } from "./goal/GoalButton";
+import { GoalFieldError } from "./goal/GoalField";
+
+// The page has a different response shape but the same HTTPS Chargebee host policy as checkout.
+const cardValidationPage = z.strictObject({ url: agentCheckoutIntentResultSchema.shape.checkoutUrl });
+
+export function CardValidationAction({ variant = "primary" }: { variant?: "primary" | "outline" }) {
+  const opening = useRef(false);
+  const [status, setStatus] = useState<"idle" | "opening" | "error">("idle");
+
+  async function startValidation() {
+    if (opening.current) return;
+    opening.current = true;
+    setStatus("opening");
+    try {
+      const response = await fetch("/api/chargebee/card-validation", { method: "POST", credentials: "include" });
+      if (!response.ok) throw new Error("Card validation unavailable");
+      const { url } = cardValidationPage.parse(await response.json());
+      window.location.assign(url);
+    } catch {
+      opening.current = false;
+      setStatus("error");
+    }
+  }
+
+  return (
+    <>
+      <GoalButton
+        variant={variant}
+        leadingIcon={ShieldCheck}
+        busy={status === "opening"}
+        busyLabel="Opening card validation…"
+        onClick={startValidation}
+        className="h-auto max-gdesk:h-auto min-h-11 w-full py-2 whitespace-normal wrap-anywhere focus-visible:shadow-g-focus"
+      >
+        Validate your card
+      </GoalButton>
+      {status === "error" && (
+        <GoalFieldError role="alert">
+          Card validation is unavailable right now. Nothing has been charged.
+        </GoalFieldError>
+      )}
+    </>
+  );
+}
 
 export type SeekerCredits = {
   plan: string;
@@ -32,7 +80,17 @@ export type SeekerCredits = {
  * unknown id reads as Free), and nothing here offers an upgrade: /plans sells
  * no plan until the D-046 passes go on sale.
  */
-export function SeekerCreditsCard({ credits, compact = false }: { credits: SeekerCredits; compact?: boolean }) {
+export function SeekerCreditsCard({
+  credits,
+  compact = false,
+  cardValidationEnabled = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD,
+}: {
+  credits: SeekerCredits;
+  compact?: boolean;
+  cardValidationEnabled?: boolean;
+}) {
+  const locked = cardValidationEnabled && credits.plan === "free"
+    && credits.freeCreditsLocked === true && credits.cardValidated === false;
   const used = Math.max(0, credits.monthlyAllowance - credits.monthlyCreditsRemaining);
   const entitlements = planEntitlementsFor(credits.plan);
   const isFreePlan = entitlements.plan === "free";
@@ -57,34 +115,44 @@ export function SeekerCreditsCard({ credits, compact = false }: { credits: Seeke
         </p>
       </div>
 
-      <div
-        role="progressbar"
-        aria-label={isFreePlan ? "Monthly free referral credits used" : "Monthly plan credits used"}
-        aria-valuemin={0}
-        aria-valuemax={credits.monthlyAllowance}
-        aria-valuenow={used}
-        className="mt-3 h-2 overflow-hidden rounded-full bg-[#f0f0f0]"
-      >
-        <span
-          className={`block h-full rounded-full ${outOfCredits ? "bg-[#b45309]" : "bg-[#141414]"}`}
-          style={{ width: `${credits.monthlyAllowance ? Math.min(100, (used / credits.monthlyAllowance) * 100) : 0}%` }}
-        />
-      </div>
+      {locked ? (
+        <p className="mt-3 text-sm leading-5 text-g-ink-2">
+          Validate your card to unlock your {FREE_REFERRALS_PER_MONTH} free referrals this month. The card check is free and nothing is charged.
+        </p>
+      ) : (
+        <>
+          <div
+            role="progressbar"
+            aria-label={isFreePlan ? "Monthly free referral credits used" : "Monthly plan credits used"}
+            aria-valuemin={0}
+            aria-valuemax={credits.monthlyAllowance}
+            aria-valuenow={used}
+            className="mt-3 h-2 overflow-hidden rounded-full bg-[#f0f0f0]"
+          >
+            <span
+              className={`block h-full rounded-full ${outOfCredits ? "bg-[#b45309]" : "bg-[#141414]"}`}
+              style={{ width: `${credits.monthlyAllowance ? Math.min(100, (used / credits.monthlyAllowance) * 100) : 0}%` }}
+            />
+          </div>
 
-      <p className="mt-3 text-sm leading-5 text-[#505050]">
-        {used} of {credits.monthlyAllowance} {isFreePlan ? "free" : "plan"} credits used this month.
-        {hasPurchased ? (
-          <span className="block pt-1 text-[#505050]">
-            {credits.purchasedCreditsRemaining} purchased credit{credits.purchasedCreditsRemaining === 1 ? "" : "s"} — these never expire.
-          </span>
-        ) : null}
-        {!isFreePlan && renewText ? (
-          <span className="block pt-1 text-[#505050]">Plan renews {renewText}.</span>
-        ) : null}
-      </p>
+          <p className="mt-3 text-sm leading-5 text-[#505050]">
+            {used} of {credits.monthlyAllowance} {isFreePlan ? "free" : "plan"} credits used this month.
+            {hasPurchased ? (
+              <span className="block pt-1 text-[#505050]">
+                {credits.purchasedCreditsRemaining} purchased credit{credits.purchasedCreditsRemaining === 1 ? "" : "s"} — these never expire.
+              </span>
+            ) : null}
+            {!isFreePlan && renewText ? (
+              <span className="block pt-1 text-[#505050]">Plan renews {renewText}.</span>
+            ) : null}
+          </p>
+        </>
+      )}
 
       <div className="mt-4 grid gap-2">
-        {outOfCredits ? (
+        {locked ? (
+          <CardValidationAction />
+        ) : outOfCredits ? (
           CREDIT_PACKS_ON_SALE ? <Link href="/premium?role=job_seeker"
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#141414] px-4 py-3 text-sm font-semibold text-white"
           >
