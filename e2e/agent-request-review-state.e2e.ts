@@ -251,11 +251,14 @@ test("AGENT-ACT-request-review-state: both grant transports agree through hold, 
     expect(requestRows.find(row => row.id === seed!.requests.pickup)).toMatchObject({ status: "pending", referrerId: seed.referrerAId, revision: 0 });
     const [[eventsBefore]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM referralTransitionEvents WHERE referralRequestId IN (?)", [Object.values(seed.requests)]);
     const [[ledgerBefore]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM tokenTransactions WHERE userId IN (?)", [[seed.ownerId, seed.referrerAId, seed.referrerBId]]);
+    const [[balancesBefore]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM tokenBalances WHERE userId IN (?)", [[seed.ownerId, seed.referrerAId, seed.referrerBId]]);
     await assertBoth({ hold: "under_review" });
     const [[eventsAfter]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM referralTransitionEvents WHERE referralRequestId IN (?)", [Object.values(seed.requests)]);
     const [[ledgerAfter]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM tokenTransactions WHERE userId IN (?)", [[seed.ownerId, seed.referrerAId, seed.referrerBId]]);
+    const [[balancesAfter]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM tokenBalances WHERE userId IN (?)", [[seed.ownerId, seed.referrerAId, seed.referrerBId]]);
     expect(Number(eventsAfter.count)).toBe(Number(eventsBefore.count));
     expect(Number(ledgerAfter.count)).toBe(Number(ledgerBefore.count));
+    expect(Number(balancesAfter.count)).toBe(Number(balancesBefore.count));
   } finally {
     try { await cleanup(pool, seed); } finally {
       await pool.end().catch(() => undefined);
