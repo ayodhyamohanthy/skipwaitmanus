@@ -26,6 +26,15 @@ describe("bugsFromSummary", () => {
     for (const text of ["1280", "390", "document answered 502", "500 /api/x", "400 GET /api/y", "boom", "scrolls sideways at 390", "a".repeat(8), "b".repeat(8)]) expect(bugs[0].body).toContain(text);
   });
 
+  it("names the width in a 320 sideways finding instead of saying 390", () => {
+    const bugs = bugsFromSummary(summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [
+      route({ route: "/messages", width: 320, sideways: true }),
+    ] }]));
+    expect(bugs).toHaveLength(1);
+    expect(bugs[0].body).toContain("- **320px** (document 200):\n  - scrolls sideways at 320");
+    expect(bugs[0].body).not.toContain("scrolls sideways at 390");
+  });
+
   it("files a sign-in failure for the role, and nothing for its routes", () => {
     const bugs = bugsFromSummary(summary([{ role: "referrer", signIn: { ok: false, status: 401, message: "secrets do not match" }, routes: [] }]));
     expect(bugs.map(b => [b.key, b.title])).toEqual([[keyOf("referrer", "sign-in"), "Live QA: referrer sign-in fails (401)"]]);
