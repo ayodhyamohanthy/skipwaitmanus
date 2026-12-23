@@ -22,3 +22,7 @@ In `client/src/pages/Explore.tsx:102–103,212–242` (`c81901947`), `selectedSl
 4. **10/10 (D-437):** Back stays usable during loading, empty, failed and offline reads. Verify focus fallback if the row disappears, keyboard and screen-reader navigation, translated labels, reduced motion and real back gestures under [mobile rules 6 and 12](../MOBILE-PWA-STANDARD.md). Run both component suites, browser test, `pnpm check`, `pnpm build` and exact-head CI.
 
 BrowserStack `skipwait-devices-51365692959` failed at the iOS step. The viewport checks provide no device or signed-in proof. On the exact release repeat signed out and signed in on desktop and BrowserStack iOS/Android with real results. Record session IDs and counts; keep signed-out 1280/390 captures only in `design/goal-ui/captures/explore-drawer-back/`, free of personal data. **Rollback:** revert the Explore history handling and retain D-720.
+
+## Status
+
+- EXPLORE-drawer-back: in progress — Kimi k3.1 pro · 2393 — 2026-12-24 — branch agent/queue/explore-drawer-back
