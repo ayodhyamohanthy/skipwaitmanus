@@ -36600,6 +36600,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, open bug issues; D-010, D-153, D-437, D-434, D-200, D-085): issue #4974, measured live 23 Dec 2026 on the deployed build carrying 19c7ade75: the worker seeds /api/jobs/results?offset=0 while the client asks /api/jobs/results?loc=United+States&locDefault=1&offset=0 as soon as the country default applies, so JobsResultsPage.tsx:136 compares two different keys and the seed is never used; 1440x900 first row 2466 ms with one /api/jobs/results call at 2195 ms, 390x844 first row 5827 ms (6979 ms on a repeat). Fix option 1 of #4974: emit a second seed entry for loc=<country>&locDefault=1&offset=0 alongside the plain one and let the client match either, keeping the never-paint-a-different-request rule."
+    },
+    {
+      "id": "REFER-dm-kit-copy",
+      "title": "Give each referrer DM kit copy button a distinct name and explain how to copy manually when the clipboard is unavailable",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-dm-kit-copy.md",
+      "tier": 2,
+      "syncedTo": "D-1151",
+      "lane": "refer-dm-kit-copy",
+      "branch": "agent/queue/refer-dm-kit-copy",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ReferrerDmKit.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "design/goal-ui/captures/refer-dm-kit-copy/",
+        "docs/plans/REFER-dm-kit-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515, D-085, D-443; L4). On /referrer-home all three buttons say Copy snippet. The 23 Dec 2026 jsdom probe on ab7f81e24 found 0/3 unique names, 3/3 correct writes and 0/6 manual instructions on missing or denied clipboard. Test first, then identify the template in each button name, confirm only successful writes and show polite manual guidance on failure. Browser only, in the referrer's existing work-email session. Keep the shared link read, QR and DM-KIT-release unchanged."
     }
   ]
 }

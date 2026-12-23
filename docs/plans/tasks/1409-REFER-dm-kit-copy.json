@@ -1,0 +1,21 @@
+{
+  "id": "REFER-dm-kit-copy",
+  "title": "Give each referrer DM kit copy button a distinct name and explain how to copy manually when the clipboard is unavailable",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-dm-kit-copy.md",
+  "tier": 2,
+  "syncedTo": "D-1151",
+  "lane": "refer-dm-kit-copy",
+  "branch": "agent/queue/refer-dm-kit-copy",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/referrer-home/ReferrerDmKit.tsx",
+    "client/src/components/referrer-home/referrerDmKit.test.tsx",
+    "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+    "design/goal-ui/captures/refer-dm-kit-copy/",
+    "docs/plans/REFER-dm-kit-copy.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515, D-085, D-443; L4). On /referrer-home all three buttons say Copy snippet. The 23 Dec 2026 jsdom probe on ab7f81e24 found 0/3 unique names, 3/3 correct writes and 0/6 manual instructions on missing or denied clipboard. Test first, then identify the template in each button name, confirm only successful writes and show polite manual guidance on failure. Browser only, in the referrer's existing work-email session. Keep the shared link read, QR and DM-KIT-release unchanged."
+}
