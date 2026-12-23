@@ -31591,7 +31591,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-vouch-evidence.md",
       "syncedTo": "D-858",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
