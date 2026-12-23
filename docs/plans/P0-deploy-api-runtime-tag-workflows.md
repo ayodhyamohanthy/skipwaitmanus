@@ -64,4 +64,4 @@ closes.
 
 ## Status
 
-- P0-deploy-api-runtime-tag-workflows: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — branch agent/queue/p0-deploy-api-runtime-tag-workflows
+- P0-deploy-api-runtime-tag-workflows: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — branch agent/queue/p0-deploy-api-runtime-tag-workflows. Changed the "Update deployed runtime marker" step in `.github/workflows/deploy-api.yml` from `git tag -f` + `git push -f` to the REST ref update `gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true` with `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` (the same call `rollback.yml:182` uses with the same token). Updated the `PRODUCTION` regex in `scripts/requireGreenRelease.test.ts` and the marker pin in `scripts/releaseSmoke.test.ts`, and added a red-first regression test in `scripts/requireGreenRelease.test.ts` (both failed before the workflow change; 184/184 pass after). Deploy-related suites 346/346 pass; `scripts/assert-api-workflow-selection.sh` passes.
