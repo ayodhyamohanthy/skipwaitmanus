@@ -21,7 +21,7 @@ The seeker pasted the Stripe job on `/start` ("Paste the job link. We match it p
 Cause:
 
 - `GoalStart.begin` (`client/src/pages/goal/start/GoalStart.tsx:136`) writes `skipwait-pwa-referral-draft` and `bridge-company-confirmation` and routes `/request` → `/ask`; it does not touch `skipwait-ask-prefill`.
-- `useAskComposer` reads the saved prefill first (`readAskPrefill`, `client/src/lib/askPrefill.ts:92-116`; `useAskComposer.tsx:565-566`) and the `/start` handoff fills only the still-empty link (`useAskComposer.tsx:572-579`), so the older prefill wins. `readStartHandoff` (`useAskComposer.tsx:174-190`) returns only `{ targetUrl }`, not the draft's `updatedAt`.
+- `useAskComposer` reads the saved prefill first (`readAskPrefill`, `client/src/lib/askPrefill.ts:93-115`; `useAskComposer.tsx:565-566`) and the `/start` handoff fills only the still-empty link (`useAskComposer.tsx:572-579`), so the older prefill wins. `readStartHandoff` (`useAskComposer.tsx:174-190`) returns only `{ targetUrl }`, not the draft's `updatedAt`.
 - `client/src/pages/ask.startHandoff.test.tsx:88-93` ("keeps the session prefill ahead of the start draft", `e46d22753`) pins the precedence; it protects the sign-in return but also lets an older prefill beat a fresh paste.
 
 ## What to build (`owns`)
@@ -56,7 +56,7 @@ Owns: `client/src/pages/goal/start/GoalStart.tsx`, `client/src/pages/goal/start/
 
 ## Sources
 
-- Live reads 23 Dec 2026 on web/API `4235a9ec7`; `client/src/pages/goal/start/GoalStart.tsx:136`; `client/src/pages/explore/useAskComposer.tsx:174-190,473,565-579`; `client/src/lib/askPrefill.ts:92-116`; `client/src/pages/jobs/jobsResultsClient.ts:50-74`; `client/src/pages/ask.startHandoff.test.tsx:88-93`; `docs/plans/EXTENSION-refer-me.md` §2; D-048-fix-start-ask-handoff; D-010, D-153, D-437, D-434, D-200, D-085.
+- Live reads 23 Dec 2026 on web/API `4235a9ec7`; `client/src/pages/goal/start/GoalStart.tsx:136`; `client/src/pages/explore/useAskComposer.tsx:174-190,473,565-579`; `client/src/lib/askPrefill.ts:93-115`; `client/src/pages/jobs/jobsResultsClient.ts:50-74`; `client/src/pages/ask.startHandoff.test.tsx:88-93`; `docs/plans/EXTENSION-refer-me.md` §2; D-048-fix-start-ask-handoff; D-010, D-153, D-437, D-434, D-200, D-085.
 
 ## Status
 
