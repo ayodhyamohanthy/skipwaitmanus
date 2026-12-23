@@ -36624,6 +36624,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 CEO review, D-1154: one signed-in account sending twice yields 200% in the synthetic fixture. Preserve counts and downstream rates, suppress the two mixed-unit rates and show the observed 30-day account conversion with its sampling limit. Related: #102."
+    },
+    {
+      "id": "PICKER-resync-lease",
+      "title": "Keep a fresh re-sync with its holder and give the next session another eligible row",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-resync-lease.md",
+      "tier": 2,
+      "lane": "picker-resync-lease",
+      "branch": "agent/queue/picker-resync-lease",
+      "status": "todo",
+      "syncedTo": "D-1155",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTaskResyncLease.test.ts",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-resync-lease.md",
+        "docs/plans/tasks/1414-PICKER-resync-lease.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1155 (carries over #4904's D-1143 draft): enforce D-085 §4 for merged-PR, landed-report and decision re-syncs; 22 takeovers in 4 h on the D-057 guard verification lock (#5007) each cancelled CI. Preserve the verification evidence on resume, renew the architect lock and show its holder and age. Do not change evidence classification or mark rows done automatically."
     }
   ]
 }
