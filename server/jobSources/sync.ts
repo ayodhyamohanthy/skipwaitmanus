@@ -87,7 +87,7 @@ export type CatalogJobUpsert = {
 
 export type CatalogFetchPublication =
   | { notModified: true }
-  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null };
+  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean };
 
 export type CatalogFetchOutcome =
   | { applied: true; closed: number; count: number }
@@ -159,6 +159,10 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
+import { boardCursorOffset } from "./boardCursor";
+
+export { boardCursorOffset, isPartialBoardCursor } from "./boardCursor";
+
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
 /** `skipped`: postings left out of a published board because their id or link is longer than its column. */
 export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused">; skipped?: number };
@@ -192,7 +196,15 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
   const skipped = result.notModified ? 0 : result.jobs.length - storable.length;
   const publication: CatalogFetchPublication = result.notModified
     ? { notModified: true }
-    : { notModified: false, jobs: storable.map(job => toUpsert(expected, job)), etag: result.etag };
+    // `whole` is stated only when it is false: a reader that read the board to its end says nothing, so a publication
+    // keeps the shape every other reader already produced. A cursor in the etag means part-read even when the reader
+    // does not say so itself.
+    : {
+      notModified: false,
+      jobs: storable.map(job => toUpsert(expected, job)),
+      etag: result.etag,
+      ...(result.whole ?? boardCursorOffset(result.etag) === null ? {} : { whole: false }),
+    };
   const outcome = await store.applyFetch(expected, publication, now);
   // Superseded responses persisted nothing, including their downloaded count.
   return { ok: outcome.applied, closed: outcome.closed, count: outcome.count, ...(outcome.applied && skipped > 0 ? { skipped } : {}) };

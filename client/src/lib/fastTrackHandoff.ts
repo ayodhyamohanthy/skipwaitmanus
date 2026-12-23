@@ -7,6 +7,8 @@
  * these helpers keep the URL parameters alive across the /request → /ask
  * redirect and turn them into the ask payload's fields.
  */
+import { companySlugFromDomain } from "@shared/companies";
+
 export type FastTrackAskFields =
   | { fastTrackCode: string }
   | { fastTrackCompanySlug: string; fastTrackAlias: string }
@@ -35,4 +37,23 @@ export function askRedirectTarget(search: string): string {
   });
   const query = kept.toString();
   return query ? `/ask?${query}` : "/ask";
+}
+
+/**
+ * PINNED-fast-link (owner, 23 Dec 2026): a personal link is pinned to the referrer's
+ * company. When the pasted job is at another company the screen says so and the person
+ * chooses; the request is never silently re-routed to the job's company, because that
+ * evaporates the referral the link offered without either side knowing.
+ */
+export function fastLinkCompanyMismatch(linkCompanyDomain: string | null | undefined, jobCompanySlug: string | null | undefined): boolean {
+  if (!linkCompanyDomain || !jobCompanySlug) return false;
+  return companySlugFromDomain(linkCompanyDomain) !== jobCompanySlug.trim().toLowerCase();
+}
+
+/** The same query string with the link's fields removed: the ask stays, the private link does not. */
+export function withoutFastTrack(search: string): string {
+  const params = new URLSearchParams(search);
+  for (const key of ["fast", "referCompany", "referAlias"]) params.delete(key);
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }

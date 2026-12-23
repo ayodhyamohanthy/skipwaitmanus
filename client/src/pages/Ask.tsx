@@ -27,6 +27,7 @@ import {
 } from "@/components/goal";
 import { AskContactFields } from "@/components/ask/AskContactFields";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 // The poster's first look is one clock (D-220): the sentence below reads it rather than a copy of 24.
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
@@ -71,8 +72,10 @@ export default function Ask() {
   const directory = useCompanyDirectory();
   const [urlCompany, setUrlCompany] = useState<PublicCompany | null>(null);
 
+  // D-1162: a chosen job link decides the company. An older account draft belongs to another role (and
+  // often another company), so its slug never names the company the seeker picked from /jobs.
   const slugCompany = (() => {
-    const slug = prefill?.companySlug ?? draft?.companySlug;
+    const slug = prefill?.companySlug ?? (prefill?.targetRoleUrl.trim() ? null : draft?.companySlug);
     return directory.data?.companies.find(company => company.slug === slug) ?? null;
   })();
   const directoryCompany = slugCompany ?? urlCompany;
@@ -158,6 +161,22 @@ export default function Ask() {
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
               {!authPending && !composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
             </div>
+            {composer.fastLinkNotice ? (
+              <div data-testid="fast-link-notice" role="status" className="mt-5 rounded-g-tile border border-g-hairline bg-g-surface px-4 py-3">
+                {composer.fastLinkNotice.kind === "mismatch" ? (
+                  <>
+                    <p className="text-g-label font-semibold text-g-ink">This link is for {composer.fastLinkNotice.linkCompanyDomain} roles{companyName ? `, not ${companyName}` : ""}.</p>
+                    <p className="mt-1 text-pretty text-g-meta text-g-ink-2">It came from a verified employee at {composer.fastLinkNotice.linkCompanyDomain}, so it can only ask them. Choose one:</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" onClick={composer.fastLinkNotice.keepLink} className="g-hit inline-flex min-h-11 items-center rounded-g-control border border-g-control-edge px-3 text-g-label font-medium text-g-ink">Ask at {composer.fastLinkNotice.linkCompanyDomain} instead</button>
+                      <button type="button" onClick={composer.fastLinkNotice.drop} className="g-hit inline-flex min-h-11 items-center rounded-g-control border border-g-control-edge px-3 text-g-label font-medium text-g-ink">Ask at {companyName ?? "this company"} without the link</button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2">Put the link back</button></p>
+                )}
+              </div>
+            ) : null}
             <SkippyEntry className="mt-3" />
 
             <div className="mt-8 grid gap-6">
@@ -184,6 +203,10 @@ export default function Ask() {
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
                 {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
+                {/* D-1131: the consequence, before they commit, in the words the server enforces. It sits
+                    above the Send control, not below it: the phone screenshot showed it under the button,
+                    where a person taps before they ever read it. */}
+                <NoShowConsequence role="seeker" className="mt-4 text-pretty text-g-meta text-g-ink-3" />
                 <div className="mt-4 flex items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-1">
                 {composer.onSaveDraft ? (
                   <GoalButton variant="ghost" touch="large" className="max-gdesk:w-full" busy={composer.draftState === "saving"} busyLabel="Saving…" onClick={composer.onSaveDraft}>

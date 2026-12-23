@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFlagValue, readRuntimeFlag, runtimeFlag, serverFlagValue } from "./runtimeFlag";
+import { buildFlagValue, readRuntimeFlag, RUNTIME_FLAG_NAMES, runtimeFlag, serverFlagValue } from "./runtimeFlag";
 
 describe("runtime flag override", () => {
   it.each([
@@ -20,7 +20,9 @@ describe("runtime flag override", () => {
     try {
       expect(serverFlagValue("SKIPWAIT_TEST_FLAG")).toBe("true");
       expect(runtimeFlag("SKIPWAIT_TEST_FLAG", false)).toBe(true);
-      expect(runtimeFlag("SKIPWAIT_TEST_FLAG_ABSENT", true)).toBe(true);
+      // A name the static map does not carry is a programming error, not a false: silently defaulting
+      // is what let six switches report "on" while their modules were folded out of the bundle.
+      expect(() => runtimeFlag("SKIPWAIT_TEST_FLAG_ABSENT", true)).toThrow(/no static VITE_ entry/);
     } finally {
       if (original === undefined) delete process.env.SKIPWAIT_TEST_FLAG;
       else process.env.SKIPWAIT_TEST_FLAG = original;
@@ -47,5 +49,23 @@ describe("runtime flag override", () => {
       delete process.env.SKIPWAIT_BOTH;
       delete (globalThis as { __viteFlagEnv?: Record<string, string> }).__viteFlagEnv;
     }
+  });
+});
+
+describe("the static build map", () => {
+  it("carries every name the source asks runtimeFlag for, so none can be added without one", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path);
+      return /\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
+    });
+    const names = new Set<string>();
+    for (const file of [...walk("shared"), ...walk("client/src")]) {
+      for (const match of readFileSync(file, "utf8").matchAll(/runtimeFlag\("([A-Z0-9_]+)"/g)) names.add(match[1] as string);
+    }
+    expect(names.size).toBeGreaterThan(0);
+    expect([...names].sort()).toEqual([...RUNTIME_FLAG_NAMES].sort());
   });
 });

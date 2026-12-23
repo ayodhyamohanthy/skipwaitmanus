@@ -1,3 +1,4 @@
+import { POLICY_UPDATED_AT } from "@shared/policyUpdated";
 import { Link } from "wouter";
 import { CircleSlash } from "lucide-react";
 import { EXTRA_REFERRALS_SALE_LINE, LEGACY_PACKS_PAUSED_LINE, PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
@@ -17,7 +18,7 @@ export default function CancellationPolicy() {
     eyebrow="Cancellation policy"
     title="Understand your cancellation options."
     intro="When you can withdraw a referral request, stop a plan renewal, or request a refund for unused referrals."
-    updated="23 Dec 2026"
+    updated={POLICY_UPDATED_AT.cancellations}
     footnote="Statutory consumer rights in your country apply in addition to this policy and are not limited by it."
   >
     <PolicySection number="01" title="Cancelling a referral request">

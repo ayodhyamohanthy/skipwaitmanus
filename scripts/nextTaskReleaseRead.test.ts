@@ -1,17 +1,21 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readLiveRelease } from "./nextTaskReleaseRead.mjs";
 import { releaseLandingHold } from "./nextTaskCore.mjs";
 
 const WEB = "a".repeat(40), API = "b".repeat(40), HEAD = "c".repeat(40), OLD = "d".repeat(40);
 const DATE = "2026-11-20T06:00:00Z";
+const HEALTH = "https://skipwait.me/api/health";
+const API_RUNS = "/actions/workflows/deploy-api.yml/runs?branch=main&per_page=100";
 const workflow = (head_sha: string, id = 1) => ({ id, head_sha, head_branch: "main", status: "completed", conclusion: "success", created_at: DATE });
 const issue = (number: number, title = "Incident") => ({ number, title, state: "open" });
 
-function fixture() {
+afterEach(() => vi.restoreAllMocks());
+
+function fixture(liveApi = API) {
   const calls: string[] = [], warnings: string[] = [];
   const data = new Map<string, object>([
-    ["/actions/workflows/deploy-api.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(API)] }],
+    [API_RUNS, { workflow_runs: [workflow(API)] }],
     ["/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(WEB)] }],
     ["/git/ref/tags/api-runtime", { object: { type: "commit", sha: API } }],
     ["/issues?state=open&labels=incident&per_page=100&page=1", []],
@@ -24,7 +28,7 @@ function fixture() {
   ]);
   const publicData = new Map([
     ["https://skipwait.me/", `<html><head><meta name="git-commit" content="${WEB}"></head></html>`],
-    ["https://skipwait.me/api/health", JSON.stringify({ commitSha: API })],
+    [HEALTH, JSON.stringify({ commitSha: liveApi })],
     ["https://skipwait.me/api/health/jobs", JSON.stringify({ ok: true })],
   ]);
   const github = async (_repo: string, route: string) => {
@@ -32,20 +36,23 @@ function fixture() {
     if (!data.has(route)) throw new Error(`unexpected fixture route ${route}`);
     return data.get(route);
   };
+  const publicReads: { url: string; headers: RequestInit["headers"] }[] = [];
   const fetchImpl: typeof fetch = async (url, options) => {
     expect(options?.redirect).toBe("error");
-    expect(options?.headers).toBeUndefined(); // GitHub credentials never cross to the public origin.
-    calls.push(String(url));
-    return new Response(publicData.get(String(url)) ?? "missing", { status: publicData.has(String(url)) ? 200 : 404 });
+    expect(options?.cache).toBe("no-store");
+    const address = String(url);
+    publicReads.push({ url: address, headers: options?.headers });
+    const body = publicData.get(address.startsWith(`${HEALTH}?cb=`) ? HEALTH : address);
+    return new Response(body ?? "missing", { status: body === undefined ? 404 : 200 });
   };
-  const tryGit = (...args: string[]) => {
-    if (args[0] === "rev-list") return `${WEB} ${HEAD} ${OLD}`;
-    if (args[0] === "merge-base" || args[0] === "for-each-ref") return "";
-    throw new Error("unexpected fixture git read");
-  };
+  const git = new Map([
+    [`rev-list --parents -n 1 ${WEB}`, `${WEB} ${HEAD} ${OLD}`],
+    [`merge-base --is-ancestor ${WEB} origin/main`, ""],
+  ]);
+  const tryGit = vi.fn((...args: string[]) => args[0] === "for-each-ref" ? "" : git.get(args.join(" ")) ?? null);
   const read = () => readLiveRelease({ repo: "o/r", github, mainCi: { state: "green", sha: WEB }, tryGit,
     fetchImpl, warn: (message: string) => warnings.push(message) });
-  return { calls, warnings, data, publicData, read, github, fetchImpl, tryGit };
+  return { calls, warnings, data, publicData, publicReads, read, git, tryGit };
 }
 
 describe("the live release adapter reads exact, independently deployed evidence", () => {
@@ -146,14 +153,66 @@ describe("the live release adapter reads exact, independently deployed evidence"
     expect(releaseLandingHold(result)).toMatchObject({ sha: WEB, lights: [4] });
   });
 
+  it("D-1064 cache-busts only the API identity without sending credentials", async () => {
+    const now = Date.parse(DATE);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const f = fixture();
+    await f.read();
+    expect(f.publicReads).toEqual([
+      { url: `${HEALTH}?cb=${now}`, headers: { "cache-control": "no-cache", pragma: "no-cache", accept: "application/json" } },
+      { url: "https://skipwait.me/", headers: undefined },
+      { url: `${HEALTH}/jobs`, headers: undefined },
+    ]);
+    clock.mockReturnValue(now + 1);
+    await f.read();
+    expect(f.publicReads[3].url).toBe(`${HEALTH}?cb=${now + 1}`);
+  });
+
+  it("uses the newest main Deploy API creation time, not response order, run ID or last success", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-20T07:12:00Z"));
+    const f = fixture(OLD);
+    f.data.set(API_RUNS, { workflow_runs: [
+      workflow(HEAD, 5),
+      { ...workflow(API, 2), status: "in_progress", conclusion: null, created_at: "2026-11-20T07:00:00Z" },
+      { ...workflow(HEAD, 6), head_branch: "other", created_at: "2026-11-20T07:10:00Z" },
+    ] });
+    f.git.set(`merge-base --is-ancestor ${OLD} ${API}`, "");
+    const result = await f.read();
+    expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining("rolling out, 12 min into a 60 min window") });
+    expect(releaseLandingHold(result)).toBeNull();
+    expect(f.tryGit).not.toHaveBeenCalledWith("rev-list", "-1", `${API}..${OLD}`);
+    expect(f.calls).toHaveLength(9); // Same GitHub reads as for a matching API.
+  });
+
+  it("marks unrelated histories red immediately when both commits resolve but have no merge base", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(DATE) + 60_000);
+    const f = fixture(OLD);
+    f.git.set(`rev-list -1 ${API}..${OLD}`, OLD);
+    const result = await f.read();
+    expect(f.tryGit).toHaveBeenCalledWith("merge-base", "--is-ancestor", OLD, API);
+    expect(result.lights[4]).toMatchObject({ state: "red", detail: expect.stringContaining(`API serves ${OLD}, which api-runtime ${API} does not contain`) });
+    expect(result.lights[4].detail).toContain("rollout age: 1 min");
+    expect(releaseLandingHold(result)).toMatchObject({ sha: WEB, lights: [5] });
+  });
+
+  it.each([null, "", "not-a-sha"])("keeps unreadable ancestry unknown without a local divergence proof (%s)", async output => {
+    const f = fixture(OLD);
+    if (output !== null) f.git.set(`rev-list -1 ${API}..${OLD}`, output);
+    const result = await f.read();
+    expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining(`ancestry unreadable: ${OLD} vs api-runtime ${API}`) });
+    expect(releaseLandingHold(result)).toBeNull();
+  });
+
   it("resolves an annotated api-runtime tag to the commit", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(DATE) + 12 * 60_000);
     const f = fixture();
     f.data.set("/git/ref/tags/api-runtime", { object: { type: "tag", sha: OLD } });
     f.data.set(`/git/tags/${OLD}`, { object: { type: "commit", sha: API } });
-    expect((await f.read()).lights[4].state).toBe("green");
+    expect((await f.read()).lights[4]).toMatchObject({ state: "green", detail: expect.stringContaining(`API serves api-runtime ${API}; rollout age: 12 min`) });
+    expect(f.tryGit).not.toHaveBeenCalledWith("merge-base", "--is-ancestor", API, API);
   });
 
-  it.each(["/git/ref/tags/api-runtime", "/actions/workflows/deploy-api.yml/runs?branch=main&per_page=100"])
+  it.each(["/git/ref/tags/api-runtime", API_RUNS])
   ("unreadable %s is unknown, not green or red", async route => {
     const f = fixture();
     f.data.delete(route);

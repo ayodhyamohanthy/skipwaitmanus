@@ -247,9 +247,15 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
  * coverage, live activity or an outcome.
  */
 export const GLOBAL_LANDING = {
-  /** The h1 is two light lines (owner concept, Dec 7 2026); the wordmark slot under it finishes the sentence. */
-  h1Lines: ["Search the job.", "Then ask someone who works at"],
-  h1Sr: "the company you want to join. Your request waits until a verified employee joins.",
+  /**
+   * LANDING-hero-referrer-presence, amended 23 Dec 2026: the owner approved the conversion claim in the
+   * hero (raised by him at 07:34, "May be our hero should show Referral converts better", then approved
+   * the sourced wording). The attribution is part of the claim, so it lives in h1Sr - the element that
+   * completes the heading - and never in fine print a layout can drop. Source: Ashby Talent Trends,
+   * referrals (https://www.ashbyhq.com/talent-trends-report/reports/referrals), employer-side data.
+   */
+  h1Lines: ["Referred applications reach an interview 40% of the time.", "Cold ones, 3%."],
+  h1Sr: "Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.",
   /** The four wordmarks that rotate in the hero slot; symbols live in HeroLogoSlot. */
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */

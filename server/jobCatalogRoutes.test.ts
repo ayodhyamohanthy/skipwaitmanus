@@ -975,3 +975,43 @@ describe("listing job sources, the read half of every admin write", () => {
     expect((await request(app).get("/api/admin/job-sources?slug=nobody").set("x-test-user", "admin")).status).toBe(404);
   });
 });
+
+// JOBS-accumulate (owner, 23 Dec 2026): "partial" alone told the page a board was incomplete without saying how
+// incomplete. A board the sweep has only partly read now states the slice it is showing and where the next sweep
+// resumes. It deliberately carries no board total: Workday caps its own count at 2000, so a fraction out of it lies.
+describe("a board the sweep has only partly read states its slice (JOBS-accumulate)", () => {
+  it("carries the published count and the offset the next sweep resumes from", async () => {
+    const rows = [1, 2, 3].map((n) => jobRow({ id: n, externalId: String(n) }));
+    const { app, store } = appWith({}, rows);
+    store.getSourceForCompany.mockResolvedValue({
+      id: 5, companyId: 10, provider: "workday", boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
+      evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers", status: "verified" as const,
+      lastFetchedAt: new Date("2026-10-25T10:00:00Z"), etag: "cursor:60",
+    });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("partial");
+    expect(res.body.boardCoverage).toEqual({ published: 3, resumesAt: 60 });
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("claims no coverage on a board that has been read whole", async () => {
+    const { app } = appWith({}, [jobRow()]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.body.completeness).toBe("complete");
+    expect(res.body).not.toHaveProperty("boardCoverage");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("refuses a coverage claim that is not a whole non-negative count", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue({
+      id: 5, companyId: 10, provider: "workday", boardToken: "acme.wd1/Site",
+      evidenceUrl: "https://acme.wd1.myworkdayjobs.com/Site", status: "verified" as const,
+      lastFetchedAt: new Date("2026-10-25T10:00:00Z"), etag: "cursor:20",
+    });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(() => companyJobsResponseSchema.parse({ ...res.body, boardCoverage: { published: -1, resumesAt: 20 } })).toThrow();
+    expect(() => companyJobsResponseSchema.parse({ ...res.body, boardCoverage: { published: 1 } })).toThrow();
+  });
+});

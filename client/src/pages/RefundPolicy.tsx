@@ -1,3 +1,4 @@
+import { POLICY_UPDATED_AT } from "@shared/policyUpdated";
 import { Link } from "wouter";
 import { ReceiptText } from "lucide-react";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
@@ -24,7 +25,7 @@ export default function RefundPolicy() {
     eyebrow="Refunds & cancellation"
     title="You only pay for what actually happened."
     intro="A referral is used only when a verified employee can see your request, never before. Subscriptions stop at the end of the cycle you already paid for. When something goes wrong with a payment, a person reviews it."
-    updated="23 Dec 2026"
+    updated={POLICY_UPDATED_AT.refunds}
     footnote="Statutory consumer rights in your country apply in addition to this policy and are not limited by it."
   >
     <PolicySection number="01" title="How a credit is used">

@@ -62,6 +62,37 @@ export const FREE_ASKS_CHIP = `${FREE_ASKS_PER_MONTH} free referrals every month
 /** The seeker half of the money sentence: what asking costs. */
 export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use your balance.`;
 
+/**
+ * SPEC-first-ask C: the one sentence about price above Send, the same in every case. The edge cases
+ * (when the charge comes back, what is not refunded) live on /help#charging behind the link, so the
+ * moment of commitment carries one sentence instead of a paragraph of conditions.
+ *
+ * It carries no count on purpose. The allowance is a monthly figure, so "1 of your 3 free asks" would
+ * be false for anyone past their first ask of the month; the true number is the balance, and the cost
+ * line immediately above this sentence already states it ("Uses 1 from your balance of 2"). A sentence
+ * about money must not contain a number that is not the number true at that moment, and one that only
+ * makes sense in states where it is not shown is the wrong sentence. Do not add the count back.
+ */
+export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employee can see your request, and you get it back if you withdraw before someone picks it up.";
+
+/**
+ * ASK-copy-merge (owner, 23 Dec 2026): the cost line and ASK_CHARGE_SENTENCE were the same fact written twice -
+ * the line carried the price and the charge condition, the sentence carried the charge condition again plus the
+ * refund and the link - and at 390 the two took five lines between them saying it. The block above Send is now
+ * the cost line, this refund clause and the link, in one paragraph. The price stays in the cost line, so "Uses 1"
+ * is readable before the tap and not only behind the link. ASK_CHARGE_SENTENCE stays for surfaces that state the
+ * whole rule in one breath; the drawer no longer uses it.
+ */
+export const ASK_REFUND_CLAUSE = "You get it back if you withdraw before someone picks it up.";
+
+/**
+ * SPEC-first-ask C follow-up (owner, 23 Dec 2026): the only clause of the money sentence worth keeping above
+ * Send, now that the charge sentence above it says what asking costs and when. The allowance and the balance
+ * are billing mechanics the cost line already states; this is the trust fact a nervous person needs, because
+ * it answers whether the whole thing is a scam.
+ */
+export const ASK_TRUST_LINE = "Referrers are never paid and never ask you for money.";
+
 /** The shortest referrer fact, for chips and footers. */
 export const REFERRERS_NEVER_PAID = "Referrers are never paid.";
 /** D-120 landing fair rules, line one (designer Oct 21): referring costs nothing and is never bought. */
