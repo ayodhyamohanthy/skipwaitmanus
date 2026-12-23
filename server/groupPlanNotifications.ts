@@ -9,10 +9,14 @@
  * - Provider acceptance is recorded truthfully and is terminal. "Accepted" is provider acceptance,
  *   never inbox delivery; no status claims the person received or opened the email.
  * - A lease is taken by an atomic conditional update before the provider call (no network under a
- *   database lock). A crash before or after the send leaves `unknown`; retries are capped at five
- *   attempts with capped exponential backoff, then the row becomes durable admin review.
+ *   database lock). The claim writes the pre-send state (`pending` with attempts > 0); `markProviderCall`
+ *   writes `unknown` immediately before the provider call. A crash before that write sent nothing and may
+ *   retry inside the same UTC day; a crash or a lost acknowledgement from there on stays `unknown` and
+ *   reserves the recipient's day. Retries are capped at five attempts with capped exponential backoff,
+ *   then the row becomes durable admin review.
  * - At most one activation email per recipient per UTC day (D-060). A second obligation for the same
- *   destination waits for the next UTC day instead of being dropped or sent twice.
+ *   destination waits for the next UTC day instead of being dropped or sent twice; a row that may have
+ *   reached the provider today (`unknown`, `accepted`, or `review` after attempts) reserves the day.
  * - The claim link uses the canonical public origin and the existing `mintClaimToken` /
  *   `hashedClaimToken` contract. Only the token hash is stored; no token, address, credential or buyer
  *   detail is logged here. The email carries no buyer identity and no other recipient's address.
@@ -105,6 +109,14 @@ export type GroupCompleteAttemptInput = {
   readonly nextAttemptAt: string;
 };
 
+/** The pre-provider-call write: the claim's attempt and lease fence it. */
+export type GroupProviderCallInput = {
+  readonly id: number;
+  readonly attempt: number;
+  readonly leaseUntil: string;
+  readonly now: string;
+};
+
 /** Storage boundary. The Drizzle adapter below implements it against the migrated groupPlanEmailOutbox. */
 export interface GroupNotificationStore {
   readAllocation(allocationId: string): Promise<GroupActivationAllocationFacts | null>;
@@ -116,6 +128,12 @@ export interface GroupNotificationStore {
   /** Moves retryable rows at the attempt cap (for example after a crash on the final attempt) to durable review. */
   sweepExhausted(input: { now: string }): Promise<number>;
   claimForSend(input: GroupClaimForSendInput): Promise<GroupClaimForSendResult>;
+  /**
+   * Writes the provider-call state (`unknown`) immediately before the provider call, fenced on the claim's
+   * attempt and lease. A claim that dies before this write stays `pending` with attempts > 0 (nothing was
+   * sent, so it may retry inside the same UTC day); a lost acknowledgement stays `unknown` and reserves the day.
+   */
+  markProviderCall(input: GroupProviderCallInput): Promise<boolean>;
   completeAttempt(input: GroupCompleteAttemptInput): Promise<boolean>;
   listReview(limit: number): Promise<readonly GroupActivationOutboxRow[]>;
 }
@@ -303,6 +321,13 @@ export function createGroupActivationNotifier(deps: GroupActivationNotificationD
         continue;
       }
       summary.claimed += 1;
+      // The claim wrote the pre-send state (`pending` with attempts > 0): a crash before this write sent
+      // nothing and may retry inside the same UTC day. Mark the provider call before calling the provider,
+      // so a crash or a lost acknowledgement from here on stays `unknown` and reserves the recipient's day.
+      const marked = await deps.store.markProviderCall({
+        id: claim.row.id, attempt: claim.attempt, leaseUntil: claim.leaseUntil, now: iso(attemptAt),
+      });
+      if (!marked) { summary.stale += 1; continue; }
 
       let outcome: GroupActivationSendOutcome;
       try {
@@ -477,13 +502,15 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           return { status: "preferences" };
         }
         const dayStart = new Date(input.dayStart);
-        // D-060: an obligation that may already have reached the provider today reserves the recipient's day, and
-        // that includes this row's own earlier attempt. A send whose acknowledgement was lost leaves the row
-        // `unknown`, so re-claiming it the same UTC day sends a second activation email; a `failed` attempt sent
-        // nothing and may retry today.
+        // D-060: an obligation that may already have reached the provider today reserves the recipient's day.
+        // Another obligation of the same recipient that was attempted today reserves it conservatively; this
+        // row's own earlier attempt reserves it only when it may have reached the provider (`unknown`,
+        // `accepted`, or `review` after attempts). A `pending` row with attempts > 0 is a claim that died
+        // before the provider call (nothing was sent), and a `failed` attempt was refused by the provider;
+        // neither reserves the day, so both retry today.
         const reservesDay = (row: typeof current) => row.attempts > 0
           && row.updatedAt.getTime() >= dayStart.getTime()
-          && (Number(row.id) !== input.id || row.providerState === "unknown" || row.providerState === "accepted");
+          && (Number(row.id) !== input.id || row.providerState === "unknown" || row.providerState === "accepted" || row.providerState === "review");
         const conflicting = recipientRows.some(reservesDay);
         if (conflicting) {
           const next = new Date(input.dayEnd);
@@ -492,8 +519,10 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           ));
           return { status: "day_capped", nextAttemptAt: next.toISOString() };
         }
+        // The claim writes the pre-send state (`pending` with attempts > 0); markProviderCall writes `unknown`
+        // immediately before the provider call, so the two cases stay distinguishable.
         await tx.update(groupPlanEmailOutbox).set({
-          attempts: current.attempts + 1, providerState: "unknown", leaseUntil: new Date(input.leaseUntil),
+          attempts: current.attempts + 1, providerState: "pending", leaseUntil: new Date(input.leaseUntil),
           tokenHash: input.tokenHash, tokenExpiresAt: new Date(input.tokenExpiresAt), failureCode: null, updatedAt: at,
         }).where(and(
           eq(groupPlanEmailOutbox.id, current.id), eq(groupPlanEmailOutbox.attempts, current.attempts),
@@ -506,6 +535,18 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           leaseUntil: input.leaseUntil,
         };
       });
+    },
+
+    async markProviderCall(input) {
+      const result = await db.update(groupPlanEmailOutbox).set({
+        providerState: "unknown", updatedAt: new Date(input.now),
+      }).where(and(
+        eq(groupPlanEmailOutbox.id, BigInt(input.id)),
+        eq(groupPlanEmailOutbox.attempts, input.attempt),
+        eq(groupPlanEmailOutbox.providerState, "pending"),
+        eq(groupPlanEmailOutbox.leaseUntil, new Date(input.leaseUntil)),
+      ));
+      return Number(result[0]?.affectedRows ?? 0) === 1;
     },
 
     async completeAttempt(input) {
