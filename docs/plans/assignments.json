@@ -30914,7 +30914,7 @@
       "syncedTo": "D-824",
       "lane": "refer-queue-email-promise",
       "branch": "agent/queue/refer-queue-email-promise",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/MyCompanyInbox.tsx",
