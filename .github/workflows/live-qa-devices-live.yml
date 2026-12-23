@@ -121,6 +121,7 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ secrets.REVIEWER_SUSPENDED_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
