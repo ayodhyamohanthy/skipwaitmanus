@@ -37,4 +37,4 @@ Run `pnpm exec vitest run scripts/nextTaskResyncLease.test.ts scripts/nextTask.t
 
 ## Status
 
-`PICKER-resync-lease`: in progress — Claude Code · db76 — 2026-12-23 — branch agent/queue/picker-resync-lease
+`PICKER-resync-lease`: in progress — Claude Code · db76 — 2026-12-23 — branch agent/queue/picker-resync-lease — repair built: `pickNextTask` skips a merged-PR, landed-report or D-202 re-sync whose architect lock has another holder who pushed or heartbeat within `IDLE_MS` (`leasedResync`), including the build holder's D-202 conversion; `ownStage` hands the lock's holder `continue` of `resync` with the original evidence (register passed through `ownWorkList`, `heldBy`, `heldAllBy`, the `--heartbeat` path and the session chooser); `statusBoard` shows that holder and `quietHours`, `free` only past `IDLE_MS`. Red → green: `scripts/nextTaskResyncLease.test.ts` 30/36 fail on main (9/9 fresh non-holder picks answered `resync A`) → 36/36; the CLI lost-race fixture in `scripts/nextTaskAuthoritativeRefs.test.ts` now keeps the rival's fresh `Claim` and hands the next row instead of pushing `Takeover` on top (red on main, green here).

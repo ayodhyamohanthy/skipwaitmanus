@@ -4,7 +4,7 @@
 // past IDLE_MS is free to take over. The holder continues on the same lock with its evidence. Before the fix all 24
 // picks in the matrix below answered `resync A` (23 Dec 2026: 22 takeovers on one lock in under four hours, #5007).
 import { describe, expect, it } from "vitest";
-import { IDLE_MS, heldAllBy, leaseFor, pickNextTask, statusBoard } from "./nextTaskCore.mjs";
+import { IDLE_MS, heldAllBy, heldBy, leaseFor, pickNextTask, statusBoard } from "./nextTaskCore.mjs";
 
 const NOW = Date.parse("2026-12-23T15:00:00Z");
 const HOUR = 3_600_000;
@@ -122,5 +122,26 @@ describe("PICKER-resync-lease: a fresh re-sync lock stays with its holder (D-115
     ];
     expect(pick("decision (D-202)", branches, BETA)).toMatchObject({ kind: "build", task: { id: "B" } });
     expect(pick("decision (D-202)", branches, ALPHA)).toMatchObject({ kind: "continue", of: "resync", task: { id: "A" }, lock: LOCK });
+  });
+
+  it("never hands the build's own holder a takeover of another session's fresh D-202 re-sync lock", () => {
+    const branches: [string, Branch][] = [
+      ["agent/queue/a", { tipMs: NOW - 60_000, tipSha: "e".repeat(40), merged: false, markers: [{ verb: "Claim", id: "A", who: BETA }] }],
+      [LOCK, claimedBy(ALPHA, 116_000)],
+    ];
+    const picked = pick("decision (D-202)", branches, BETA);
+    expect(picked.kind).not.toBe("resync");
+    expect(picked).toMatchObject({ kind: "build", task: { id: "B" } });
+    const quietLock: [string, Branch][] = [branches[0], [LOCK, claimedBy(ALPHA, IDLE_MS + 1)]];
+    expect(pick("decision (D-202)", quietLock, BETA)).toMatchObject({ kind: "resync", task: { id: "A" }, from: ALPHA });
+  });
+
+  it("a fresh Takeover protects its new holder, and heldBy names the holder, never the stranger", () => {
+    const taken = lock([{ verb: "Claim", id: "A", who: ALPHA }, { verb: "Takeover", id: "A", who: BETA }], 60_000);
+    expect(pick("merged PR (D-986)", [[LOCK, taken]], ALPHA)).toMatchObject({ kind: "build", task: { id: "B" } });
+    expect(pick("merged PR (D-986)", [[LOCK, taken]], BETA)).toMatchObject({ kind: "continue", of: "resync", task: { id: "A" } });
+    const state = stateOf("merged PR (D-986)", [[LOCK, taken]]);
+    expect(heldBy({ ...state, claimant: BETA })).toMatchObject({ kind: "continue", of: "resync", lock: LOCK });
+    expect(heldBy({ ...state, claimant: ALPHA })).toBeNull();
   });
 });
