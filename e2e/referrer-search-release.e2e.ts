@@ -219,7 +219,11 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       await adaPage.locator("#find-me-company-search").fill(company.name);
       await adaPage.getByRole("button", { name: `Choose ${company.name}` }).click();
       await expect(adaPage.getByRole("switch", { name: "Let verified employees find me" })).toHaveAttribute("aria-checked", "false");
+      // Capture the save's own response, so a failure reports the HTTP truth rather than only the page's
+      // generic sentence: the status and body separate a rejected payload from a dependency being down.
+      const saveResponse = adaPage.waitForResponse(response => response.url().includes("/api/referrer-search/visibility") && response.request().method() === "PUT", { timeout: 20_000 }).catch(() => null);
       await adaPage.getByRole("switch", { name: "Let verified employees find me" }).click();
+      const saved = await saveResponse;
       // If the notice is missing, fail with the page's own words: the component renders its reason in an
       // alert, and without this the run reports only "element not found" and sends the next reader to an
       // artifact to find out what the server actually said.
@@ -227,7 +231,8 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
         .catch(async error => {
           const alerts = await adaPage.locator('[data-testid="find-me-opt-in"] [role="alert"]').allTextContents().catch(() => []);
           const state = await adaPage.getByRole("switch", { name: "Let verified employees find me" }).getAttribute("aria-checked").catch(() => "unknown");
-          throw new Error(`${(error as Error).message}\nSwitch is ${state}. The page said: ${JSON.stringify(alerts)}`);
+          const http = saved ? `PUT ${saved.status()} ${(await saved.text().catch(() => "")).slice(0, 300)}` : "no PUT response was seen";
+          throw new Error(`${(error as Error).message}\nSwitch is ${state}. The page said: ${JSON.stringify(alerts)}\n${http}`);
         });
       await expect.poll(async () => Number((await pool.execute<RowDataPacket[]>(
         "SELECT COUNT(*) AS count FROM referrerSearchConsents WHERE canonicalPersonId = ? AND consent = 1", [ada.personId],
