@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
@@ -18,7 +18,8 @@ import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
-import { useWallJobMarkers } from "@/lib/wallJobMarkers";
+import { useWallJobMarkers, wallJobMarkerIdFor } from "@/lib/wallJobMarkers";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
@@ -241,7 +242,11 @@ export default function JobsResultsPage() {
     if (pastEnd && first) nav.goToPage(jobsResultsPageCount(first.total), true);
   }, [pastEnd, first, nav]);
   // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
-  const jobMarkers = useWallJobMarkers(jobs.map(job => job.applyUrl));
+  // PERF-jobs-marker-after-paint (#5054): the read is an enhancement nothing above the fold needs, so it
+  // starts after the first paint and the markers fill in a moment later instead of competing with the
+  // description and results the page is waiting to paint.
+  const afterFirstPaint = useAfterFirstPaint();
+  const jobMarkers = useWallJobMarkers(jobs.map(job => job.applyUrl), { enabled: afterFirstPaint });
   // A link to one role carries an id the loaded page may not hold: ask for that role directly rather than telling a
   // visitor (or a crawler) the job is not here. 404 keeps the existing "not in these results" message.
   const listedJob = nav.selectedId === null ? undefined : jobs.find(job => job.id === nav.selectedId);
@@ -274,10 +279,14 @@ export default function JobsResultsPage() {
   };
   // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
   const paste = () => { go("/start"); };
-  const request = (job: JobsResultsJob) => {
+  const queryClient = useQueryClient();
+  const request = async (job: JobsResultsJob) => {
     if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
     // A job with a live post asks through that post (its first look, or the poster alone with rules).
-    const opportunityId = jobMarkers.get(job.applyUrl);
+    // A click that lands before the deferred marker read finishes waits for that one answer, so the
+    // deferral never routes a marked job past its poster.
+    const opportunityId = jobMarkers.get(job.applyUrl)
+      ?? await wallJobMarkerIdFor(queryClient, jobs.map(listed => listed.applyUrl), job.applyUrl);
     if (opportunityId !== undefined) { go(wallJobAskHref(opportunityId, job.applyUrl)); return; }
     try { prepareJobsResultsReferral(job.applyUrl); go(jobsResultsAskHref(job.applyUrl)); }
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
@@ -334,7 +343,7 @@ export default function JobsResultsPage() {
                 : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
               {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
             </div>
-            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
+            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => { void request(selected); }} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
               {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
                   a retry instead of "not in these results": the same job usually loads on the next try. */}
               {directJob.isError || !online ? <>

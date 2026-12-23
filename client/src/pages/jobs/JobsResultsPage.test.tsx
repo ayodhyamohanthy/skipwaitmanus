@@ -200,10 +200,12 @@ describe("catalog jobs goal page", () => {
     }));
     mount();
     const list = await screen.findByRole("list", { name: "Job results" });
-    await waitFor(() => expect(within(list).getAllByTestId("wall-job-marker")).toHaveLength(1));
+    // PERF-jobs-marker-after-paint (#5054): the marker read starts after the first paint, so the
+    // sentence appears a moment later than the rows themselves.
+    await waitFor(() => expect(within(list).getAllByTestId("wall-job-marker")).toHaveLength(1), { timeout: 4000 });
     expect(within(list).getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role");
     fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
-    expect(go).toHaveBeenCalledWith(`/ask?post=77&job=${encodeURIComponent(marked.applyUrl)}`);
+    await waitFor(() => expect(go).toHaveBeenCalledWith(`/ask?post=77&job=${encodeURIComponent(marked.applyUrl)}`));
   });
 
   it("shows device-storage failures rather than navigating to an unprepared request", async () => {

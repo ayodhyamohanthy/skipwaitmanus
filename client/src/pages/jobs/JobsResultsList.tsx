@@ -3,6 +3,7 @@ import type { JobsResultsJob } from "@shared/jobsResults";
 import { JobsResultsDate, JobsResultsPresence, JobsResultsSalary } from "./JobsResultsFacts";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
 
 /**
@@ -12,7 +13,9 @@ import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
  */
 export function JobsResultsList({ jobs, selectedId, onSelect }: { jobs: JobsResultsJob[]; selectedId: number | null; onSelect(id: number): void }) {
   // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
-  const markers = useWallJobMarkers(jobs.map(job => job.applyUrl));
+  // PERF-jobs-marker-after-paint (#5054): the sentence fills in after the first paint, so the read never
+  // holds the row's first paint up for an enhancement.
+  const markers = useWallJobMarkers(jobs.map(job => job.applyUrl), { enabled: useAfterFirstPaint() });
   return (
     <ul aria-label="Job results" className="min-w-0 divide-y divide-g-hairline">
       {jobs.map(job => {
