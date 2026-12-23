@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { GOAL_NAV, goalNavFor } from "./nav";
 
 describe("goal nav", () => {
-  it("names exactly find, wall, asks, queue and inbox", () => {
-    expect(Object.keys(GOAL_NAV).sort()).toEqual(["asks", "find", "inbox", "queue", "wall"]);
+  it("names exactly find, wall, asks, alerts, queue and inbox", () => {
+    expect(Object.keys(GOAL_NAV).sort()).toEqual(["alerts", "asks", "find", "inbox", "queue", "wall"]);
   });
 
   it("points at the five existing routes", () => {
@@ -13,6 +13,7 @@ describe("goal nav", () => {
     expect(GOAL_NAV.queue.href).toBe("/queue");
     expect(GOAL_NAV.inbox.href).toBe("/inbox");
     expect(GOAL_NAV.wall.href).toBe("/wall");
+    expect(GOAL_NAV.alerts.href).toBe("/alerts");
   });
 
   // WALL-front (D-568 (3)(d), D-569): /wall is "Referrals offered" in the main navigation.
@@ -35,7 +36,18 @@ describe("goal nav", () => {
   });
 
   it("adds the referral queue only for a verified referrer", () => {
-    expect(goalNavFor(false).map(item => item.id)).toEqual(["find", "wall", "asks", "inbox"]);
-    expect(goalNavFor(true).map(item => item.id)).toEqual(["find", "wall", "asks", "queue", "inbox"]);
+    expect(goalNavFor(false).map(item => item.id)).toEqual(["find", "asks", "alerts", "wall", "inbox"]);
+    expect(goalNavFor(true).map(item => item.id)).toEqual(["find", "asks", "alerts", "queue", "inbox"]);
+  });
+
+  // DAILY-RETURN-alerts-centre (owner direction, 23 Dec 2026): the return-driver is the
+  // centre tab, both variants. This is the pin that stops a later lane restoring the
+  // four-item bar from the frozen shell without arguing with the reason.
+  it("keeps Alerts as the centre tab for a seeker and for a referrer", () => {
+    for (const verifiedReferrer of [false, true]) {
+      const ids = goalNavFor(verifiedReferrer).map(item => item.id);
+      expect(ids[Math.floor(ids.length / 2)]).toBe("alerts");
+      expect(ids).toHaveLength(5);
+    }
   });
 });

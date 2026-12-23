@@ -61,3 +61,15 @@ The owner inspected the Vibecode `webapp/` prototype (`GoalShell.tsx`, `Index.ts
 - `PLANS-four-col-toggle`: done — landed on `main` via [PR #2180](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2180) (`2026-12-06`).
 - `SHELL-sidebar-240`: done — landed on `main` via [PR #2181](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2181) (`2026-12-06`).
 - `ASK-insider-layout`: done — landed on `main` via [PR #2182](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2182) (`2026-12-06`).
+
+- **Addendum, 23 Dec 2026 — Alerts becomes the centre tab (`DAILY-RETURN-alerts-centre`).**
+  Owner direction: "we should design this for trending everyday using app like linkedin mobile app".
+  The mechanic copied is LinkedIn mobile's: the tab that brings a person back sits in the middle of the
+  bar, not the largest content surface. Alerts was missing from the navigation entirely, so `/alerts`
+  and its working feed (`GET /api/notifications`, unread `readAt`) could only be reached by knowing the
+  URL, which is a defect rather than a preference. `client/src/components/goal/nav.ts` now carries
+  `alerts` and orders the bar `Find · My referrals · Alerts · Referrals offered · Inbox` for a seeker and
+  `Find · My referrals · Alerts · Queue · Inbox` for a verified referrer; the seeker bar grows from four
+  items to five and the referral queue stays referrer-only. `nav.test.ts` pins the centre position with
+  the reason, so this cannot be reverted by restoring the older order. No other shell rule changes: the
+  240px sidebar, the one-black-commit rule and the dot-and-text status language are untouched.
