@@ -128,7 +128,15 @@ jobs:
       - name: Build web app
         run: |
           pnpm build
-          node scripts/writeBuildInfo.mjs
+          # DEPLOY-build-info-skew (23 Dec 2026): the env block above is main's version at run time, but the source
+          # tree is the resolved target, which can predate this script. A target from before the stamp landed
+          # (88fd0fc24) failed the whole deploy with MODULE_NOT_FOUND on scripts/writeBuildInfo.mjs, so the Web could
+          # not follow the API. Skip the stamp and say so rather than refuse to ship a build that is otherwise fine.
+          if [ -f scripts/writeBuildInfo.mjs ]; then
+            node scripts/writeBuildInfo.mjs
+          else
+            echo "::warning::scripts/writeBuildInfo.mjs is absent at this target; /build-info.json is not stamped for this build"
+          fi
         env:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
