@@ -108,7 +108,11 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
-        run: pnpm exec browserstack-node-sdk playwright test -c e2e/devices/playwright.android.config.ts
+        # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
+        # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
+        # step fail with its log instead of holding the job's whole hour.
+        timeout-minutes: 20
+        run: pnpm exec browserstack-node-sdk playwright test -c e2e/devices/playwright.android.config.ts < /dev/null
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
       - name: Upload the device evidence
