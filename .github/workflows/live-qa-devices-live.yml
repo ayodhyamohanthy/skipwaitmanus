@@ -119,7 +119,9 @@ jobs:
         working-directory: e2e/devices
         run: |
           set +e
-          timeout --signal=SIGINT --kill-after=30 900 pnpm exec browserstack-node-sdk playwright test < /dev/null
+          # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
+          timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+            playwright test < /dev/null
           code=$?
           echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
           exit $code
