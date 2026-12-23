@@ -1,4 +1,4 @@
-// NO-SHOW-ban (D-1131): the HTTP surface for agreeing a call, reporting a missed one, and
+// NO-SHOW-ban (D-1141): the HTTP surface for agreeing a call, reporting a missed one, and
 // deciding the report. Reachable by both sides on purpose: a seeker and a referrer call the same
 // endpoints, and the service decides who is who from the referral rather than from the URL.
 //

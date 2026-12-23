@@ -1,4 +1,4 @@
-// NO-SHOW-ban (D-1131): the MySQL binding for server/noShowService.ts, plus the two identity
+// NO-SHOW-ban (D-1141): the MySQL binding for server/noShowService.ts, plus the two identity
 // reads a ban needs - the keys to record when one is issued, and the lookup that refuses a new
 // sign-up presenting a banned email or mobile.
 //

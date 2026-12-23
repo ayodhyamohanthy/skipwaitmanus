@@ -26,7 +26,7 @@ const ACCOUNTS: Record<ReviewerRole, { email: string; hashEnv: string; landing: 
   referrer: { email: `referrer@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_REFERRER_PASSWORD_HASH", landing: "/referrer-home" },
   employer: { email: `employer@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_EMPLOYER_PASSWORD_HASH", landing: "/employer" },
   admin: { email: `admin@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_ADMIN_PASSWORD_HASH", landing: "/admin" },
-  // NO-SHOW-ban (D-1131): a demo identity that is suspended on purpose and can never hold a session.
+  // NO-SHOW-ban (D-1141): a demo identity that is suspended on purpose and can never hold a session.
   // Its only job is to let the real-device pass prove the suspension notice is on the sign-in screen.
   suspended: { email: `suspended@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_SUSPENDED_PASSWORD_HASH", landing: "/" },
 };
@@ -60,7 +60,7 @@ type Provisioned = { account: { id: number; openId: string; name: string | null 
 async function provision(role: ReviewerRole, email: string): Promise<Provisioned | undefined> {
   const openId = `reviewer_${role}`;
   const account = await db.resolveLoginIdentity({ provider: "reviewer", subject: email, openId, email, emailVerified: true, name: `Demo ${role}`, loginMethod: "reviewer_password" });
-  // A suspended demo account gets no session, but the door tells it why (D-1131): the password was
+  // A suspended demo account gets no session, but the door tells it why (D-1141): the password was
   // already checked, so the reader is the holder of this account, and the notice is the consequence.
   if (account.suspended) return { suspendedUserId: account.id };
   const handle = await db.getDb(); if (!handle) throw new Error("Database unavailable");
@@ -97,7 +97,7 @@ export function registerReviewerLoginRoutes(app: Express) {
     const fail = () => res.status(401).json({ error: "Email or password is not right." });
     const now = Date.now();
     // ADMIN-activity-log (D-393): every demo sign-in and attempt is logged like any other, never the password.
-    const event = (outcome: "success" | "failure" | "denied", extra: { reason?: "rate_limited" | "wrong_password" | "unavailable"; userId?: number } = {}) => void recordAuthEvent(req, { action: "auth.reviewer_sign_in", outcome, email, method: "reviewer", plane: "reviewer", ...extra });
+    const event = (outcome: "success" | "failure" | "denied", extra: { reason?: "rate_limited" | "wrong_password" | "unavailable" | "suspended"; userId?: number } = {}) => void recordAuthEvent(req, { action: "auth.reviewer_sign_in", outcome, email, method: "reviewer", plane: "reviewer", ...extra });
     // The visitor's own address (P0-email-code-server, D-491 (2)); an unreadable one is held by the per-email limit only.
     const ip = requestIp(req);
     if ((ip !== "unknown" && !perIp(ip, now)) || !perEmail(email.slice(0, 320), now)) { event("denied", { reason: "rate_limited" }); res.set("Retry-After", "900"); return res.status(429).json({ error: "Too many tries. Wait 15 minutes." }); }

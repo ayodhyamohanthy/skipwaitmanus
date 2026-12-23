@@ -109,7 +109,7 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
       const account = await resolveLoginIdentity({ provider: "email_code", subject: email, openId, email, emailVerified: true, name: email.split("@")[0], loginMethod: "email_code" });
       if (account.suspended) {
         event(req, "denied", { reason: "suspended", userId: account.id });
-        // D-1131: the code was just verified, so this person controls the inbox; tell them the rule,
+        // D-1141: the code was just verified, so this person controls the inbox; tell them the rule,
         // the call and the appeal date here rather than only in an email.
         const notice = await suspensionSignInNotice(account.id).catch(() => null);
         return res.status(403).json({ error: notice?.message ?? "We could not complete sign-in. Contact support@skipwait.me." });

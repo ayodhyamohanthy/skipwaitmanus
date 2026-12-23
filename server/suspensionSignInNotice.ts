@@ -1,4 +1,4 @@
-// NO-SHOW-ban (D-1131): what a suspended or banned person is told on the sign-in screen itself.
+// NO-SHOW-ban (D-1141): what a suspended or banned person is told on the sign-in screen itself.
 //
 // Owner's rule: "Because there will be consequences on account suspension", and the parent's
 // instruction for this build: a suspended person must be told which rule they broke, the call it
@@ -8,12 +8,12 @@
 // This is only ever read AFTER the person proved they control the account's email (they entered
 // the six-digit code), so it discloses nothing to someone who merely knows an address. It amends
 // the earlier generic-refusal stance in the OTP paths, which was written before a suspension could
-// be caused by a report; the amendment is recorded in D-1131 and is trivially revertible by
+// be caused by a report; the amendment is recorded in D-1141 and is trivially revertible by
 // returning the old sentence.
 import { desc, eq } from "drizzle-orm";
-import { moderationDecisions, referralCalls, safetyReports } from "../../drizzle/schema";
-import { getDb } from "../db";
-import { NO_SHOW_REASON } from "../../shared/noShowPolicy";
+import { moderationDecisions, referralCalls, safetyReports } from "../drizzle/schema";
+import { getDb } from "./db";
+import { NO_SHOW_REASON } from "../shared/noShowPolicy";
 
 const DAY_MS = 86_400_000;
 const format = (value: Date) => value.toISOString().replace("T", " ").slice(0, 16) + " UTC";
