@@ -26974,7 +26974,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-description-words.md",
       "syncedTo": "D-597",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
