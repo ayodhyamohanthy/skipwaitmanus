@@ -9,20 +9,25 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { REQUIRED_JOBS, SCHEMA_CONTRACT, ciVerdict, contextProblem, evaluateRelease, gitHubClient, parseCompare, recoveryProblem, runGate } from "./require-green-release.mjs";
+import { REQUIRED_JOBS, SCHEMA_CONTRACT, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, recoveryProblem, runGate, sameTreeVerdict } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
 const NEWER = "b".repeat(40);
 const OLDER = "c".repeat(40);
 type Run = { id: number; name: string; path: string; event: string; head_branch: string; head_sha: string; status: string; conclusion: string | null; run_attempt: number };
-type Job = { name: string; status: string; conclusion: string | null; head_sha: string };
+type Step = { name: string; status: string; conclusion: string | null };
+type Job = { name: string; status: string; conclusion: string | null; head_sha: string; steps?: Step[] };
 type Cmp = { status: string; ahead_by: number; behind_by: number };
 const run = (extra: Partial<Run> = {}): Run => ({
   id: 1, name: "CI", path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: T, status: "completed", conclusion: "success", run_attempt: 1, ...extra,
 });
+// The journey lane as CI actually reports it: four shards, each with a "Journeys" step that ran. A shard can
+// conclude success with that step skipped (a docs-only diff), which is why the gate reads the step.
+const journeyJobs = (over: Partial<Job> = {}, sha = T, step: Partial<Step> = {}): Job[] =>
+  [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion: "success", head_sha: sha, steps: [{ name: "Journeys", status: "completed", conclusion: "success", ...step }], ...over }));
 const jobs = (over: Record<string, Partial<Job>> = {}, sha = T): Job[] =>
-  REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion: "success", head_sha: sha, ...over[name] }));
+  [...REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion: "success", head_sha: sha, ...over[name] })), ...journeyJobs(over.journeys ?? {}, sha, over.journeyStep ?? {})];
 // Counts as GitHub reports them for each status: a diverged compare has commits on both sides.
 const cmp = (status: string): Cmp => ({ status, ahead_by: status === "ahead" || status === "diverged" ? 2 : 0, behind_by: status === "behind" || status === "diverged" ? 3 : 0 });
 
@@ -127,6 +132,51 @@ describe("release context", () => {
     expect(contextProblem({ sha: T, ref: "refs/heads/main", event: "pull_request", target: "api" })).toMatch(/pull_request/);
     expect(contextProblem({ sha: "abc", ref: "refs/heads/main", event: "push", target: "api" })).toMatch(/commit/);
     expect(contextProblem({ sha: T, ref: "refs/heads/main", event: "push", target: "db" })).toMatch(/target/);
+  });
+});
+
+describe("the journeys have to have run", () => {
+  // 23 Dec 2026, three times in one night: a docs-only diff sends the e2e shards down "Docs-only change exits
+  // green", every later step including "Journeys" is skipped, and the job still reports success. 586a30bb0 was
+  // called green that way while two e2e files could not even load.
+  it("passes when every shard ran its Journeys step", () => {
+    expect(verdict([run()]).state).toBe("green");
+    expect(journeyProblem(jobs(), T, "run 1")).toBeNull();
+  });
+
+  it("refuses a run whose shards concluded success with the Journeys step skipped", () => {
+    const skipped = jobs({ journeyStep: { conclusion: "skipped" } });
+    const v = verdict([run()], { 1: skipped });
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("Journeys");
+    expect(v.reason).toContain("executed nothing");
+    // The three required jobs really did pass in that shape; the journey lane is the only thing that did not run.
+    expect(skipped.filter(j => REQUIRED_JOBS.includes(j.name)).every(j => j.conclusion === "success")).toBe(true);
+  });
+
+  it("refuses a run with no journey job at all, and one whose shard has no Journeys step", () => {
+    const absent = jobs().filter(j => !j.name.startsWith("e2e journeys"));
+    expect(verdict([run()], { 1: absent }).state).toBe("red");
+    const noStep = jobs({ journeys: { steps: [] } });
+    const v = verdict([run()], { 1: noStep });
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("no \"Journeys\" step");
+  });
+
+  it("waits rather than passing while a shard or its step is still running", () => {
+    expect(verdict([run()], { 1: jobs({ journeys: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
+    expect(verdict([run()], { 1: jobs({ journeyStep: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
+  });
+
+  it("does not borrow the evidence of a same-tree run whose journeys never ran", async () => {
+    const sameTree = "d".repeat(40);
+    const gh = fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [NEWER]: sameTree },
+      greenRuns: [{ id: 7, head_sha: NEWER }],
+      jobsOf: { 1: jobs(), 7: jobs({ journeyStep: { conclusion: "skipped" } }, NEWER) },
+    });
+    await expect(sameTreeVerdict({ gh, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
   });
 });
 
