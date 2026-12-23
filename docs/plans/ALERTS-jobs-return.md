@@ -26,3 +26,9 @@ Under `client/src/pages/`, `jobs/useJobsResultsNavigation.ts:65` rewrites the UR
 4. **10/10 (D-437):** verify loading, zero matches, list or save errors, retry, offline and saved states with clear screen-reader feedback, keyboard focus, long translations and phone-sized controls. Run both suites, `jobs/JobsResultsPage.test.tsx`, `pnpm check`, `pnpm build` and exact-head CI.
 
 BrowserStack `skipwait-devices-51365692959` failed at the iOS step and supplies no proof here. On the exact release repeat the real sign-in return on desktop and BrowserStack iOS/Android with a controlled account. Verify one saved alert, clean it up and record session IDs, counts and any untested load path. Keep fictional 1280/390 captures only in `design/goal-ui/captures/alerts-jobs-return/`; exclude account screenshots and personal data. **Rollback:** revert the page handoff, retaining D-922 and existing saved alerts.
+
+
+
+## Status
+
+- ALERTS-jobs-return: in progress — Kimi k3.1 pro · 6381 — 2026-12-24 — branch agent/queue/alerts-jobs-return
