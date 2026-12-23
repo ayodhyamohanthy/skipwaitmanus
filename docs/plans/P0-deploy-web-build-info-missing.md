@@ -10,24 +10,28 @@
 
 ## Status
 
-- P0-deploy-web-build-info-missing: in progress — GPT-6.3 Astra · aecc — 2026-12-23 — branch agent/queue/p0-deploy-web-build-info-missing
+- P0-deploy-web-build-info-missing: locally verified — GPT-6.3 Astra · aecc — 2026-12-23 — branch agent/queue/p0-deploy-web-build-info-missing — [run 51260249824](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51260249824): reproduced `MODULE_NOT_FOUND` on `b0c1d9476`; #4916 skipped the stamp; the local build now stamps that target SHA and seven test `VITE_*` keys with the secret-shaped value redacted; 229/229 focused tests passed; CI and live verification of this fix pending.
+
+The workflow saves four helpers under `$RUNNER_TEMP/pages-tools` before switching to the target.
+`classify-api-changes.sh` uses the target working directory. `rollbackTarget.mjs` needs its sibling
+`require-green-release.mjs`, so the final gate also uses the same version as the first gate.
+`writeBuildInfo.mjs` runs in the target working directory with the same environment as `pnpm build`.
+The target still supplies the package and build inputs and Wrangler.
+
+Incident #4891 closed after [run 51265175276](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51265175276)
+deployed the newer target `4235a9ec7`. That deployment did not verify this fix.
 
 ## Why
 
-On 23 Dec 2026 Deploy Web (Cloudflare Pages) fails on every run with
-`Cannot find module '/home/runner/work/skipwaitmanus/skipwaitmanus/scripts/writeBuildInfo.mjs'`
-(run 51260249824 on `6795b307e`; incident #4891 is open). The workflow file on main — the
-`workflow_run` version — checks out the resolved target sha, which is the live API commit
-`b0c1d9476`, and then runs `pnpm build` followed by `node scripts/writeBuildInfo.mjs`.
-`scripts/writeBuildInfo.mjs` was added in PR #4895 (`ed3acc723`, `f925a9c88`), which is not an
-ancestor of `b0c1d9476`, so the target checkout does not contain the script. The build step
-fails before upload, the live web stays on `ae88c1517`, the live release is red on lights 3, 4
-and 7, and D-212 holds every landing except a registered fix and documentation-only pull
+On 23 Dec 2026 Deploy Web (Cloudflare Pages) failed on `6795b307e` with
+`Cannot find module '/home/runner/work/skipwaitmanus/skipwaitmanus/scripts/writeBuildInfo.mjs'`.
+The workflow and build environment came from the run's initial checkout (push or dispatch).
+The job then checked out the live API target `b0c1d9476` and ran `pnpm build` followed by
+`node scripts/writeBuildInfo.mjs`. The build step assumed the target contained the writer,
+but `b0c1d9476` predated PR #4895 (`ed3acc723`, `f925a9c88`), which added it.
+The build failed before upload, the live web stayed on `ae88c1517`, and release lights 3, 4
+and 7 were red. D-212 held every landing except a registered fix and documentation-only pull
 requests.
-
-The workflow's own comment already states the skew: the source tree is the resolved target sha,
-while the env block and the workflow file are main's version at run time. The build-info step
-assumed the target tree contained the new script.
 
 ## What to build
 
