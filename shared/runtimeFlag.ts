@@ -28,10 +28,6 @@ export function serverFlagValue(name: string): string | undefined {
  * Every flag this reader may take from the build, with each `import.meta.env.VITE_...` written out
  * literally so Vite's inliner can substitute it.
  *
- * Each entry is a plain `import.meta.env.VITE_...` access with no optional chaining, because the inliner
- * substitutes that exact expression and nothing looser - `import.meta.env?.VITE_...` is left alone and
- * resolves to undefined, which is how the first attempt at this map failed in the deployed bundle.
- *
  * The computed lookup this replaces (`import.meta.env[`VITE_${name}`]`) is invisible to the inliner:
  * it does not replace a dynamic key, the inlined env object carries no VITE_ keys at all, the lookup
  * returns undefined, the flag falls to its default of false, and the bundler then folds that constant
@@ -42,12 +38,12 @@ export function serverFlagValue(name: string): string | undefined {
  * A flag that is not in this map is a programming error, not a false: see buildFlagValue.
  */
 const BUILD_FLAG_VALUES: Readonly<Record<string, string | undefined>> = {
-  AGENT_PAYMENT_GRANTS_ENABLED: import.meta.env.VITE_AGENT_PAYMENT_GRANTS_ENABLED,
-  ERASURE_COMPLETION_ENABLED: import.meta.env.VITE_ERASURE_COMPLETION_ENABLED,
-  REASONS_COACH_ENABLED: import.meta.env.VITE_REASONS_COACH_ENABLED,
-  REFERRER_CONTINUITY_ENABLED: import.meta.env.VITE_REFERRER_CONTINUITY_ENABLED,
-  REFERRER_EMPLOYMENT_CHANGE_ENABLED: import.meta.env.VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED,
-  WEB_PUSH_ENABLED: import.meta.env.VITE_WEB_PUSH_ENABLED,
+  AGENT_PAYMENT_GRANTS_ENABLED: import.meta.env?.VITE_AGENT_PAYMENT_GRANTS_ENABLED,
+  ERASURE_COMPLETION_ENABLED: import.meta.env?.VITE_ERASURE_COMPLETION_ENABLED,
+  REASONS_COACH_ENABLED: import.meta.env?.VITE_REASONS_COACH_ENABLED,
+  REFERRER_CONTINUITY_ENABLED: import.meta.env?.VITE_REFERRER_CONTINUITY_ENABLED,
+  REFERRER_EMPLOYMENT_CHANGE_ENABLED: import.meta.env?.VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED,
+  WEB_PUSH_ENABLED: import.meta.env?.VITE_WEB_PUSH_ENABLED,
 };
 
 /** The flag names this reader knows, for tests and for the enumeration in the docs. */
