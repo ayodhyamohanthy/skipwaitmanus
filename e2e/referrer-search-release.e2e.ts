@@ -220,7 +220,15 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       await adaPage.getByRole("button", { name: `Choose ${company.name}` }).click();
       await expect(adaPage.getByRole("switch", { name: "Let verified employees find me" })).toHaveAttribute("aria-checked", "false");
       await adaPage.getByRole("switch", { name: "Let verified employees find me" }).click();
-      await expect(adaPage.getByText("You’re visible to verified employees at the companies you chose. Nobody else can find you. You can turn this off any time.")).toBeVisible({ timeout: 15_000 });
+      // If the notice is missing, fail with the page's own words: the component renders its reason in an
+      // alert, and without this the run reports only "element not found" and sends the next reader to an
+      // artifact to find out what the server actually said.
+      await expect(adaPage.getByText("You’re visible to verified employees at the companies you chose. Nobody else can find you. You can turn this off any time.")).toBeVisible({ timeout: 15_000 })
+        .catch(async error => {
+          const alerts = await adaPage.locator('[data-testid="find-me-opt-in"] [role="alert"]').allTextContents().catch(() => []);
+          const state = await adaPage.getByRole("switch", { name: "Let verified employees find me" }).getAttribute("aria-checked").catch(() => "unknown");
+          throw new Error(`${(error as Error).message}\nSwitch is ${state}. The page said: ${JSON.stringify(alerts)}`);
+        });
       await expect.poll(async () => Number((await pool.execute<RowDataPacket[]>(
         "SELECT COUNT(*) AS count FROM referrerSearchConsents WHERE canonicalPersonId = ? AND consent = 1", [ada.personId],
       ))[0][0]?.count ?? 0)).toBe(1);
