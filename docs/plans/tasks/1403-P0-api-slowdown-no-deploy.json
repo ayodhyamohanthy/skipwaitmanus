@@ -1,0 +1,15 @@
+{
+  "id": "P0-api-slowdown-no-deploy",
+  "title": "The API swings from 0.41s to 6.09s across minutes with no deploy, and at 23:42 that became 255 of 316 company pages at 503 for six minutes before clearing by itself",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-api-slowdown-no-deploy.md",
+  "tier": 2,
+  "lane": "p0-api-slowdown-no-deploy",
+  "branch": "agent/queue/p0-api-slowdown-no-deploy",
+  "status": "todo",
+  "syncedTo": "D-1128",
+  "dependsOn": [],
+  "priority": "P0",
+  "priorityBy": "D-1128",
+  "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: /api/companies measured 0.41s to 6.09s across minutes with no deploy; 23:42 answered 503 on 255 of 316 company pages for six minutes, then cleared. A concurrency-12 probe was running in that window, so whether our own load caused it is unproven; measure one in-flight request at a time."
+}

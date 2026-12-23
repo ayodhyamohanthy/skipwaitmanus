@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -468,8 +468,13 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
     }
     for (const name of failed) err(`branch-cleanup: ${name}: git branch -d refused`);
     for (const r of kept.filter(r => r.reason === "checked-out" || r.reason === "unmerged-local")) {
-      if (r.reason === "checked-out") log(`LOCAL: ${r.name} is merged into main but checked out in ${worktrees.get(r.name)} (kept)`);
-      else if (r.reason === "unmerged-local") log(`LOCAL: ${r.name} upstream is gone but commits are not in main (kept)`);
+      if (r.reason === "checked-out") {
+        // A checked-out branch is kept whatever its ancestry, so the classifier never asked and this line used to
+        // say "merged into main" without checking - it told a lane its branch had landed when it had not
+        // (coordinator, 22 Dec 2026: "that line will send a lane to build on nothing"). Ask now, and say which.
+        const inMain = tryGit("merge-base", "--is-ancestor", r.sha, "refs/remotes/origin/main") !== null;
+        log(`LOCAL: ${r.name} is checked out in ${worktrees.get(r.name)} and ${inMain ? "is merged into main" : "is NOT in main: its commits exist only in this clone, push them"} (kept)`);
+      } else if (r.reason === "unmerged-local") log(`LOCAL: ${r.name} upstream is gone but commits are not in main (kept)`);
     }
     return { deleted, kept, failed };
   } catch (error) {
@@ -519,14 +524,14 @@ function refreshAuthoritativeRefs() {
   return trackingRefs();
 }
 
-function captureDecisionRefs(tasks, refs, register) {
+function captureDecisionRefs(tasks, refs, register, repo) {
   const names = new Set(["main", REPORTS, LAND_SLOT, ...(LIST_REF.startsWith("origin/") ? [LIST_REF.slice(7)] : []),
     ...tasks.flatMap(t => [t.branch, reviewLockOf(t), architectLockOf(t), heartbeatOf(slugOf(t.branch))])]);
   const slugs = tasks.map(t => `/${slugOf(t.branch)}`);
   const includes = name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug))) || name.startsWith("agent/queue/fix-main-") || name.startsWith("agent/heartbeat/fix-main-");
   const selected = new Map([...refs].filter(([name]) => includes(name)));
   if (!selected.has("main") || tryGit("rev-list", "--count", ...new Set(selected.values())) === null) fail("STOP: authoritative history is incomplete; fetch full origin main and agent history before running again", 2);
-  decisionRefs = { includes, refs: selected, tasks, register };
+  decisionRefs = { includes, refs: selected, tasks, register, repo };
 }
 
 /**
@@ -553,7 +558,7 @@ function writeScopeOf(rows, extra = []) {
 const scopeOfPick = pick => {
   const task = pick.task && (pick.task.branch ? pick.task : decisionRefs?.tasks.find(t => t.id === pick.task.id));
   const writesSlot = pick.of === "land" || pick.kind === "land";
-  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]);
+  return { ...writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]), gitOnly: pick.gitOnly === true };
 };
 
 /**
@@ -596,9 +601,12 @@ function mainInputsUnchanged(scope) {
   const same = id => before.has(id) && (before.get(id)?.bugIssue === true
     || JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null));
   const decidedMain = decisionRefs.refs.get("main");
+  const recentMerges = scope.gitOnly ? tryGit("log", "--merges", "--format=%s", `${decidedMain}..${current}`) : "";
+  if (recentMerges === null) return null;
+  const recentlyMerged = scope.gitOnly ? gitOnlyMergedBranches(recentMerges, decisionRefs.repo) : null;
   for (const id of scope.taskIds) {
     const task = before.get(id);
-    if (!task || !same(id) || !(task.dependsOn ?? []).every(same)) return null;
+    if (!task || !same(id) || !(task.dependsOn ?? []).every(same) || recentlyMerged?.has(task.branch)) return null;
     if (task.bugIssue !== true && outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
     const tip = decisionRefs.refs.get(task.branch);
     if (tip && tryGit("merge-base", "--is-ancestor", tip, decidedMain) === null && tryGit("merge-base", "--is-ancestor", tip, current) !== null) return null;
@@ -851,6 +859,12 @@ export async function github(repo, reqPath, {
   sleepAsync = ms => new Promise(r => setTimeout(r, ms)),
   allowWaitOnRateLimit = true,
 } = {}) {
+  // PICKER-git-queue proof (coordinator, 22:57 22 Dec 2026): "prove it by running the picker with the API forced to
+  // fail". This is the seam for that run and for the regression: every read fails the way an exhausted allowance
+  // fails, while git keeps working, which is exactly the state a spent allowance leaves a session in.
+  if (process.env.NEXT_TASK_SIMULATE_API_FAILURE === "1") {
+    throw new GithubRateLimitError("GitHub reads are unavailable: simulated failure (NEXT_TASK_SIMULATE_API_FAILURE=1)", { resetEpochSec: null, remaining: 0, limit: 5000, waitMs: null });
+  }
   // D-109: any token raises GitHub's limit from 60 reads an hour; `gh auth token` covers agents signed in with the GitHub CLI.
   const resolvedToken = token !== undefined ? token : githubTokenOf();
   if (cacheDir && !prunedThisProcess) {
@@ -1658,13 +1672,15 @@ async function state({ withRelease = false } = {}) {
   try { liveBugTasks = await loadBugIssueTasks(doc.repo); }
   catch (error) { console.error(`next-task: ${error.message}; bug-issue dispatch is unavailable until GitHub answers completely`); }
   const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
-  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
+  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register, doc.repo);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, openPullList = null, mergedHeads = null, closedFirst = null;
   const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
+  let githubFailed = false;
   const noteGithubError = e => {
+    githubFailed = true;
     if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
     console.error(`next-task: ${e.message}`);
   };
@@ -1705,8 +1721,23 @@ async function state({ withRelease = false } = {}) {
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
   } catch (e) { noteGithubError(e); }
+  // Only a spent allowance degrades. A 500 or a thrown read keeps its STOP: that is a broken answer, not a queue
+  // nobody can afford to read, and nextTaskSingleFlight and nextTaskCliOutputDrain both pin the STOP on purpose.
   if (rateLimitErr && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
-    throw rateLimitErr;
+    // PICKER-git-queue (coordinator, 22:57 22 Dec 2026): "the picker reads its task queue from GitHub over the API,
+    // so when the allowance is gone every agent waits. Point that read at git instead, which costs nothing and
+    // cannot run out." The queue is in git already - the task list, the branches, the claim markers - so a session
+    // can still be handed untouched work with no API read at all. What the API would have told us (open pull
+    // requests, merged heads, main's CI) is missing here, so the pick stays narrow: nothing in review, nothing to
+    // land, nothing that needs CI to judge (scripts/nextTaskCore.mjs, pickGitOnly). Set NEXT_TASK_NO_GIT_QUEUE=1 to
+    // get the old stop back.
+    if (process.env.NEXT_TASK_NO_GIT_QUEUE === "1" && rateLimitErr) throw rateLimitErr;
+    return {
+      doc: effectiveDoc, register, later, mainCi, openPrs: null, mergedHeads: null,
+      landedEvidence: new Map(), landedUnblocks: new Map(), prCi: new Map(), prFacts: new Map(), prBehind: new Map(),
+      branches: loadBranches(effectiveDoc.tasks), release: null, reports: loadReports({ tasks: effectiveDoc.tasks }),
+      degraded: rateLimitErr ?? new Error("GitHub reads are unavailable (rate limit, authentication or network); the queue was read from git"),
+    };
   }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
@@ -2039,8 +2070,44 @@ async function runCommand(args) {
     if (args.task) delete args.task;
   };
   for (let attempt = 1; attempt <= 6; attempt++) {
-    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
+    const loaded = await state({ withRelease: true });
+    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release, degraded } = loaded;
     const now = Date.now();
+    if (degraded) {
+      // The shared allowance is spent: hand out work from git alone and say plainly what is not being judged.
+      const degradedAvoid = avoidSetOf(args.avoid);
+      const degradedWho = args.claim ? sanitizeName(args.requested ?? args.claim) : null;
+      const mergeSubjects = tryGit("log", "--merges", "--format=%s", decisionRefs.refs.get("main"));
+      if (mergeSubjects === null) fail("STOP: cannot read main merge history for the git-only queue; no claim written", 2);
+      const mergedBranches = gitOnlyMergedBranches(mergeSubjects, doc.repo);
+      const gitPick = pickGitOnly({ tasks: doc.tasks, branches, mergedBranches, avoid: degradedAvoid, only: args.task });
+      console.log("GITHUB UNREADABLE - GIT-ONLY QUEUE");
+      console.log(`next-task: ${degraded.message}\n`);
+      if (gitPick.kind === "none") {
+        console.log(`NEXT: NO FRESH GIT-ONLY BUILD\n${gitPick.reason}`);
+        process.exitCode = EXIT.none;
+        return;
+      }
+      if (!args.claim || !CLAIMABLE.includes(gitPick.kind)) {
+        console.log(renderPick(gitPick, { who: degradedWho ?? "<your session name>", date, claimed: false, register, requestedTask: args.task }));
+        if (gitPick.reason) console.log(`\n${gitPick.reason}`);
+        return;
+      }
+      let degradedClaimed = false;
+      try {
+        degradedClaimed = claim(gitPick, degradedWho, branches);
+      } catch (error) {
+        fail(`the claim push failed (${error?.message ?? String(error)}); nothing was claimed`, 1);
+      }
+      console.log(renderPick(gitPick, { who: degradedWho, date, claimed: degradedClaimed, register }));
+      console.log(`\n${gitPick.reason}`);
+      if (degradedClaimed) {
+        console.log(`${renderResumeCommand(degradedWho)}\n`);
+        saveSession({ model: modelOfSession(args.requested ?? degradedWho), name: degradedWho, at: new Date(now).toISOString() });
+        return;
+      }
+      fail("another session pushed first; run again", 4);
+    }
     // PICKER-short-session (D-401): chosen once per run, on the first loaded state; every retry keeps that name.
     // An agent loop's own name (PICKER-durable-session) was already taken in main, so it is never replaced here.
     if (args.claim && !args.named) {
