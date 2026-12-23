@@ -3,6 +3,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { noShowBanEnabled } from "./noShowGate";
 import { TRPCError } from "@trpc/server";
 import * as ai from "./ai";
 import * as db from "./db";
@@ -25,7 +26,10 @@ const disabledMessageSend = async (): Promise<Awaited<ReturnType<typeof db.sendM
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    // D-1141: the no-show warning is switched by the same read that decides whether the no-show
+    // endpoints exist, and it travels with the session the client already asks for, so the copy and
+    // the rule cannot disagree and no extra request is made.
+    me: publicProcedure.query(opts => (opts.ctx.user ? { ...opts.ctx.user, noShowBan: noShowBanEnabled() } : null)),
     // D-057-referrer-continuity.revocation (packet step 7): a real sign-out ends the durable
     // session chain and its pending proof. A cookie-only clear is reported as a failure, never
     // as success; no session cookie is already-signed-out and stays idempotent.
