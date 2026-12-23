@@ -4173,7 +4173,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery-migration",
       "branch": "agent/queue/privacy-erasure-recovery-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-484",
       "dependsOn": [
         "PRIVACY-erasure-recovery-contracts"
