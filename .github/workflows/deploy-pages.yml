@@ -59,9 +59,18 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # DEPLOY-gate-the-target (23 Dec 2026): the gate judges the commit this workflow will actually
+      # publish, which is the commit the live API serves, not the tip this run was dispatched for. The
+      # tip moves faster than CI finishes, so gating the tip refused a deploy of a commit that was green
+      # while main churned above it, and the site stayed hours stale. The target is resolved here, in
+      # the same way the deploy job resolves it, and the gate reads that commit's own CI conclusion.
+      - name: Resolve the web deploy target
+        id: target
+        run: node scripts/rollbackTarget.mjs web-target
       - name: Require green CI on this exact commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web
 
   deploy:
