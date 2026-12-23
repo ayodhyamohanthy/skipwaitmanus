@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Referrer, { ReferralCoverageInviteBanner } from "./Referrer";
 // Warm the real chunk; assertions still exercise the lazy route entrypoint.
@@ -100,7 +100,10 @@ describe("Referrer work-email OTP verification", () => {
     // An unverified personal session stays behind the server verdict without enrollment or sign-out.
     expect(screen.queryByRole("button", { name: "Continue with work email" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
-    expect(screen.getByRole("dialog", { name: "Your private profile." }).textContent).toContain("REFERRER SETUP · 1 OF 3");
+    const setupDialog = screen.getByRole("dialog", { name: "Your private profile." });
+    expect(setupDialog.textContent).toContain("REFERRER SETUP · 1 OF 3");
+    expect(within(setupDialog).getByRole("button", { name: "Close setup" })).toBeTruthy();
+    expect(within(setupDialog).queryByRole("button", { name: /^Close sign[ -]in$/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect((await screen.findByRole("link", { name: /Verify with a one-time code/ })).getAttribute("href")).toBe("/verify");
     expect(screen.queryByText(/DESIGN PREVIEW/)).toBeNull();
