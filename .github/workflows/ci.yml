@@ -227,12 +227,17 @@ jobs:
   # with the same fetch, classify and install steps the single job had. The
   # required check name stays on the aggregate job below.
   test-shard:
-    name: unit tests (shard ${{ matrix.shard }}/3)
+    name: unit tests (shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        # CI-main-one-shard (23 Dec 2026): a push to main runs the whole suite in ONE job instead of
+        # three. Three shards per merge is what starved the account's 20 concurrent slots tonight: with
+        # 25 runs waiting, main's own tip never got a runner, so the deploy gate never saw a green
+        # commit and production sat on a build from hours earlier. Pull requests keep the three-way
+        # split, where the parallelism actually helps a person waiting on their own branch.
+        include: ${{ github.event_name == 'push' && fromJSON('[{"shard":1,"total":1}]') || fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -301,9 +306,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            pnpm vitest run --shard=${{ matrix.shard }}/3
+            pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else
-            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/3
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
       # every script test (the decision register, the queue, these workflow

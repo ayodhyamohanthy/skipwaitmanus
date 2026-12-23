@@ -5,7 +5,7 @@
 | Task / tier | `REFER-signin-dialog-close-label` / Tier 2 |
 | Lane / branch | `refer-signin-dialog-close-label` / `agent/queue/refer-signin-dialog-close-label` |
 | Packet | `docs/plans/REFER-signin-dialog-close-label.md` |
-| Checked | main `8bb870ac8`, D-1130 |
+| Checked | main `6a0fe88e1`, D-1130 |
 | Depends on | none |
 
 ## What changed
@@ -41,6 +41,13 @@ Keep the employer-policy step before work-email sign-in (D-508, D-511).
   the policy page and preserved the return path. The deployed `GoalReferrer-DtR483kU.js`
   contained one “Close setup” label and no sign-in dialog title.
 
+### Make-green evidence — `78d5d9c08`
+
+- In [failed run 51203516928](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51203516928), “Job link” matched two elements in `reasons-coach`; `mobile-v2-release` timed out waiting for “Search companies”.
+  Integrating main `6a0fe88e1` brings the E2E fixes already merged in #4825 and #4826.
+- D-1094: disabling focus restoration failed the direct work-email close test. With restoration enabled,
+  83/83 tests passed on `78d5d9c08` (report `42484ba87`).
+
 ## Status
 
-- REFER-signin-dialog-close-label: done — `75d911ebc` removed the sign-in dialog (D-973). GPT-6.3 Astra (Xingchi 4) · c3e1 — 2026-12-23 — takeover `d62fa6fac`, [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539) checks pending.
+- REFER-signin-dialog-close-label: done on branch — `75d911ebc` removed the sign-in dialog (D-973). GPT-6.3 Astra (Xingchi 4) · c3e1 — 2026-12-23 — claim `37d032f75` (previous takeover `d62fa6fac`). [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539): integrated checks, required CI, BrowserStack real-device verification and landing pending.
