@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerMcpRoutes, type McpRouteDeps } from "./mcpRoutes";
 import { MCP_TOOL_NAMES, MCP_TOOLS, shapeAlert, shapeJob, shapeRequest } from "./mcpServer";
 import { resetAgentCallWindowsForTest } from "./agentPortalAccess";
+import { applyAgentRequestReviewState, type AgentReviewEventRow, type AgentReviewRequestRow } from "./agentRequestReviewState";
 
 const TOKEN = `sw_${"a".repeat(32)}`;
 
@@ -214,5 +215,121 @@ describe("D-178.mcp-grant: a grant's MCP proposal is bound to its grant", () => 
     const { app } = setup({ proposeAsk: async (userId, input, grant) => { calls.push({ userId, grant }); return { id: 57, status: "pending" as const, creditCost: 1, expiresAt: "2026-10-10T00:00:00.000Z" }; } });
     await rpc(app, propose);
     expect(calls).toEqual([{ userId: 7, grant: undefined }]);
+  });
+});
+
+describe("list_my_requests reviewState for grants (D-1157)", () => {
+  const GRANT_KEY = `swa_${"d".repeat(64)}`;
+  const NOW = Date.parse("2026-12-23T12:00:00.000Z");
+  const HOUR = 60 * 60 * 1000;
+  const OWNER = 7;
+  const OTHER = 8;
+  const REFERRER = 88;
+  const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_my_requests", arguments: {} } };
+
+  type ReviewSeed = {
+    id: number; jobSeekerId: number; status: string; referrerId: number | null;
+    createdAt: Date; updatedAt?: Date; jobTitle?: string; company?: string;
+  };
+  const reviewRow = (id: number, over: Partial<ReviewSeed> = {}): ReviewSeed => ({
+    id, jobSeekerId: OWNER, status: "pending", referrerId: REFERRER,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"), updatedAt: new Date("2026-12-02T00:00:00.000Z"),
+    jobTitle: `Role ${id}`, company: "Wipro", ...over,
+  });
+  const reviewDeps = (rows: ReviewSeed[], blocked: number[] = [], events: AgentReviewEventRow[] = []) => ({
+    readOwnedRequests: async (ownerUserId: number, ids: readonly number[]): Promise<AgentReviewRequestRow[]> => rows
+      .filter(row => ids.includes(row.id) && row.jobSeekerId === ownerUserId)
+      .map(row => ({ id: row.id, jobSeekerId: row.jobSeekerId, status: row.status, referrerId: row.referrerId, waitingForCoverage: false, createdAt: row.createdAt, updatedAt: row.updatedAt })),
+    readEvents: async (ids: readonly number[]) => events.filter(event => ids.includes(event.referralRequestId)),
+    readBlockedIds: async (_ownerUserId: number, ids: readonly number[]) => new Set(blocked.filter(id => ids.includes(id))),
+  });
+  const grantSetup = (over: Partial<McpRouteDeps> = {}) => setup({
+    resolveBearer: async token => (token === GRANT_KEY
+      ? { ok: true, capKey: 51, principal: { kind: "grant", grantId: 51, userId: OWNER, canLookup: true, canDraft: true } }
+      : { ok: false, status: 401, error: "This token is not valid. It may have been revoked." }),
+    ...over,
+  });
+
+  it("returns waiting, under_review and null reviewState for a grant without identity", async () => {
+    const rows = [
+      reviewRow(1),
+      reviewRow(2),
+      reviewRow(3, { status: "approved" }),
+    ];
+    const events: AgentReviewEventRow[] = [
+      { id: 10, referralRequestId: 2, action: "claim", actorUserId: REFERRER, resultingStatus: "pending", createdAt: new Date(NOW - HOUR) },
+    ];
+    const listRequests = vi.fn(async (userId: number, options?: { grant?: unknown }) => options?.grant
+      ? applyAgentRequestReviewState({ ownerUserId: userId, rows, nowMs: NOW, deps: reviewDeps(rows, [], events) })
+      : rows);
+    const { app } = grantSetup({ listRequests });
+    const res = await rpc(app, call, GRANT_KEY);
+    const body = JSON.parse(res.body.result.content[0].text);
+    expect(body.requests.map((row: { id: number; reviewState: unknown }) => [row.id, row.reviewState])).toEqual([[1, "waiting"], [2, "under_review"], [3, null]]);
+    expect(body.truncated).toBe(false);
+    expect(JSON.stringify(body)).not.toMatch(/referrerId|referrerName|actorUserId|jobSeekerId|claimedAt|"88"/);
+  });
+
+  it.each([[24, false], [25, false], [26, true]] as const)("filters hidden rows before the 25-row cap and truncated (%i visible)", async (visibleCount, expectedTruncated) => {
+    const visible = Array.from({ length: visibleCount }, (_, index) => reviewRow(100 + index));
+    const hidden = Array.from({ length: 6 }, (_, index) => index % 2 === 0
+      ? reviewRow(500 + index, { jobSeekerId: OTHER })
+      : reviewRow(600 + index));
+    const blocked = hidden.filter(row => row.jobSeekerId === OWNER).map(row => row.id);
+    const allRows: ReviewSeed[] = [];
+    for (let index = 0; index < Math.max(visible.length, hidden.length); index += 1) {
+      if (visible[index]) allRows.push(visible[index]);
+      if (hidden[index]) allRows.push(hidden[index]);
+    }
+    const listRequests = vi.fn(async (userId: number, options?: { grant?: unknown }) => options?.grant
+      ? applyAgentRequestReviewState({ ownerUserId: userId, rows: allRows, nowMs: NOW, deps: reviewDeps(allRows, blocked) })
+      : allRows);
+    const { app } = grantSetup({ listRequests });
+    const res = await rpc(app, call, GRANT_KEY);
+    const body = JSON.parse(res.body.result.content[0].text);
+    expect(body.requests).toHaveLength(Math.min(visibleCount, 25));
+    expect(body.truncated).toBe(expectedTruncated);
+    expect(body.requests.map((row: { id: number }) => row.id)).toEqual(visible.slice(0, 25).map(row => row.id));
+    expect(body.requests.every((row: { reviewState: string }) => row.reviewState === "waiting")).toBe(true);
+    expect(JSON.stringify(body)).not.toMatch(/referrerId|actorUserId|jobSeekerId|"88"/);
+  });
+
+  it("keeps legacy sw_ output unchanged, without reviewState or filtering", async () => {
+    const rows = Array.from({ length: 26 }, (_, index) => reviewRow(200 + index));
+    const listRequests = vi.fn(async () => rows);
+    const { app } = setup({ listRequests });
+    const res = await rpc(app, call);
+    const body = JSON.parse(res.body.result.content[0].text);
+    expect(listRequests).toHaveBeenCalledWith(OWNER);
+    expect(body.requests).toHaveLength(25);
+    expect(body.truncated).toBe(true);
+    expect("reviewState" in body.requests[0]).toBe(false);
+    expect(JSON.stringify(body)).not.toMatch(/referrerId|jobSeekerId|"88"/);
+  });
+
+  it("refuses off, invalid, expired, revoked, paused and capped grants before reading requests", async () => {
+    const listRequests = vi.fn(async () => []);
+    const off = grantSetup({ enabled: () => false, listRequests });
+    expect((await rpc(off.app, call, GRANT_KEY)).status).toBe(404);
+    const invalid = grantSetup({ listRequests });
+    expect((await rpc(invalid.app, call, `swa_${"0".repeat(64)}`)).status).toBe(401);
+    const expired = grantSetup({ resolveBearer: async () => ({ ok: false, status: 401, error: "This agent's access expired. Ask your seeker for a new key." }), listRequests });
+    expect((await rpc(expired.app, call, GRANT_KEY)).status).toBe(401);
+    const revoked = grantSetup({ resolveBearer: async () => ({ ok: false, status: 401, error: "This agent's access was revoked" }), listRequests });
+    expect((await rpc(revoked.app, call, GRANT_KEY)).status).toBe(401);
+    const paused = grantSetup({ resolveBearer: async () => ({ ok: false, status: 403, error: "Your seeker paused all agents" }), listRequests });
+    expect((await rpc(paused.app, call, GRANT_KEY)).status).toBe(403);
+    let t = 0;
+    const capped = grantSetup({ listRequests, now: () => t });
+    for (let i = 0; i < 20; i += 1) expect((await rpc(capped.app, call, GRANT_KEY)).status).toBe(200);
+    expect((await rpc(capped.app, call, GRANT_KEY)).status).toBe(429);
+    expect(listRequests).toHaveBeenCalledTimes(20);
+  });
+
+  it("shapes reviewState only when it is a valid state or null", () => {
+    expect(shapeRequest({ id: 1, reviewState: "waiting" })).toMatchObject({ reviewState: "waiting" });
+    expect(shapeRequest({ id: 1, reviewState: null })).toMatchObject({ reviewState: null });
+    expect(shapeRequest({ id: 1 })).not.toHaveProperty("reviewState");
+    expect(shapeRequest({ id: 1, reviewState: "bogus" })).not.toHaveProperty("reviewState");
   });
 });

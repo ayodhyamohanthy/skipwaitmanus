@@ -367,5 +367,11 @@ export async function fetchWorkdayJobBoard(
   // so it must not close a row it never read - the etag is cleared so the next sweep starts at the top, and `whole`
   // carries the fact the etag alone cannot.
   if (stoppedOnKnownIds) return { ok: true, notModified: false, jobs, bytes, etag: null, whole: false };
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished };
+  // JOBS-accumulate (owner, 24 Dec 2026): reaching the end of the board on a RESUMED read is not the same as reading
+  // the whole board. It is the last window of an accumulation, and the rows it does not contain are held from the
+  // previous fifteen windows. Treating it as whole closed 863 Salesforce postings in one sweep on 23 Dec 2026 - the
+  // publication said complete over its last 96. Only a read that started at offset 0 and reached the end in one pass
+  // may close what it did not return; a resumed read never closes, and the nine-hour absence rule retires what really
+  // vanished.
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished && !resumed };
 }
