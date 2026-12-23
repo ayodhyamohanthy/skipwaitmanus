@@ -61,3 +61,7 @@ closes.
 - No change to the deployed container, build output, `VITE_*` flags, prices, money, login,
   identity, privacy, legal text, target resolution, release gate or rollback behavior. No switch
   flip. No weakening of the release gate or the marker's meaning.
+
+## Status
+
+- P0-deploy-api-runtime-tag-workflows: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — branch agent/queue/p0-deploy-api-runtime-tag-workflows
