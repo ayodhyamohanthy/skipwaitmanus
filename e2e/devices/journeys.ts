@@ -258,15 +258,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
-      // The row sits below the fold on a phone (run 51265093101 measured it at y=1185 in a 796-tall viewport), so bring it
-      // into view deliberately and let the list settle before tapping, rather than trusting the click's own scroll.
-      await companyLink.scrollIntoViewIfNeeded({ timeout: 15_000 }).catch(() => {});
-      await page.waitForTimeout(800);
-      await companyLink.click({ timeout: STEP_TIMEOUT });
       const sheetAction = page.getByRole("button", { name: /request a referral/i }).first();
       const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
-      // Either the row opened a sheet with "Request a referral", or it navigated to the company page with its own button.
-      await expect(sheetAction.or(askForReferral).first()).toBeVisible({ timeout: 30_000 });
+      const opened = async () => (await sheetAction.isVisible().catch(() => false))
+        || (await askForReferral.isVisible().catch(() => false));
+      // The row sits below the fold on a phone, and one tap does not always open the sheet: the probe run showed the sheet
+      // after a plain click, and two later runs showed nothing after a scroll-then-click. So tap, wait, and tap again
+      // rather than trusting a single gesture on a list that re-renders under it.
+      for (let attempt = 1; attempt <= 3 && !(await opened()); attempt += 1) {
+        await companyLink.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        await page.waitForTimeout(2_000);
+      }
+      await expect(sheetAction.or(askForReferral).first()).toBeVisible({ timeout: 20_000 });
       if (await sheetAction.isVisible().catch(() => false)) await sheetAction.click({ timeout: STEP_TIMEOUT });
       await expect(page.getByLabel("Job link", { exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
