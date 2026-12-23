@@ -30914,7 +30914,7 @@
       "syncedTo": "D-824",
       "lane": "refer-queue-email-promise",
       "branch": "agent/queue/refer-queue-email-promise",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/MyCompanyInbox.tsx",
@@ -31106,7 +31106,7 @@
       "tier": 2,
       "lane": "seo-door-degraded-copy",
       "branch": "agent/queue/seo-door-degraded-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-834",
       "dependsOn": [],
       "owns": [
