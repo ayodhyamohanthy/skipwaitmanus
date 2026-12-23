@@ -36633,7 +36633,7 @@
       "tier": 2,
       "lane": "picker-resync-lease",
       "branch": "agent/queue/picker-resync-lease",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1155",
       "dependsOn": [],
       "owns": [
