@@ -51,6 +51,9 @@ const PARENT_DDL = [
 type Harness = {
   pool: Pool;
   deps: { store: Awaited<ReturnType<typeof createNoShowStore>>; now: () => Date };
+  /** The service's clock. Tests move it forward instead of waiting: a call must be proposed in the
+   *  future and reported after it has passed, and no test should take an hour to say so. */
+  clock: { at: Date };
   suspended: Array<{ userId: number; suspended: boolean }>;
   decisions: Array<{ userId: number; kind: string; reason: string }>;
   notices: Array<{ userId: number; title: string }>;
@@ -89,10 +92,10 @@ async function withDatabase(run: (harness: Harness) => Promise<void>) {
       setUserSuspended: async (userId: number, value: boolean) => { suspended.push({ userId, suspended: value }); },
       issueDecision: async input => { decisions.push({ userId: input.userId, kind: input.kind, reason: input.reason }); return { decisionId: 900 + decisions.length }; },
       notify: async (userId: number, title: string) => { notices.push({ userId, title }); },
-      record: () => {},
+      record: async () => {},
     });
-    const clock = { at: new Date("2026-12-20T10:00:00.000Z") };
-    await run({ pool, deps: { store, now: () => clock.at }, suspended, decisions, notices });
+    const clock = { at: new Date() };
+    await run({ pool, clock, deps: { store, now: () => clock.at }, suspended, decisions, notices });
   } finally {
     if (pool) await pool.end().catch(() => {});
     await admin.query(`DROP DATABASE IF EXISTS \`${databaseName}\``).catch(() => {});
@@ -101,9 +104,10 @@ async function withDatabase(run: (harness: Harness) => Promise<void>) {
 }
 
 test("a confirmed call that was missed suspends, and an upheld report bans with the email and mobile blocked", async () => {
-  await withDatabase(async ({ pool, deps, suspended, decisions, notices }) => {
-    // Both sides agree the call, an hour before the clock the service reads.
-    const proposed = await proposeCall(deps, SEEKER, { referralRequestId: REQUEST, startsAt: new Date("2026-12-20T09:00:00.000Z"), minutes: 15 });
+  await withDatabase(async ({ pool, deps, clock, suspended, decisions, notices }) => {
+    // A call is proposed for an hour from now - the service refuses a time in the past - and the clock
+    // then moves past it, so the report is inside its window without the test waiting.
+    const proposed = await proposeCall(deps, SEEKER, { referralRequestId: REQUEST, startsAt: new Date(clock.at.getTime() + 60 * 60 * 1000), minutes: 15 });
     expect(proposed.ok, JSON.stringify(proposed)).toBe(true);
     const callId = proposed.ok ? proposed.value.callId : 0;
 
@@ -112,6 +116,7 @@ test("a confirmed call that was missed suspends, and an upheld report bans with 
     expect(tooEarly.ok).toBe(false);
     expect(tooEarly.ok ? "" : tooEarly.error).toMatch(/confirm/i);
 
+    clock.at = new Date(clock.at.getTime() + 2 * 60 * 60 * 1000);
     const confirmed = await respondToCall(deps, REFERRER, { callId, accept: true });
     expect(confirmed.ok, JSON.stringify(confirmed)).toBe(true);
     expect((await pool.query(`SELECT status FROM referralCalls WHERE id = ?`, [callId]) as unknown as [Array<{ status: string }>])[0][0].status).toBe("confirmed");
@@ -154,9 +159,10 @@ test("a confirmed call that was missed suspends, and an upheld report bans with 
 });
 
 test("an overturned report restores the account and bans nobody", async () => {
-  await withDatabase(async ({ pool, deps, suspended }) => {
-    const proposed = await proposeCall(deps, SEEKER, { referralRequestId: REQUEST, startsAt: new Date("2026-12-20T09:00:00.000Z"), minutes: 15 });
+  await withDatabase(async ({ pool, deps, clock, suspended }) => {
+    const proposed = await proposeCall(deps, SEEKER, { referralRequestId: REQUEST, startsAt: new Date(clock.at.getTime() + 60 * 60 * 1000), minutes: 15 });
     const callId = proposed.ok ? proposed.value.callId : 0;
+    clock.at = new Date(clock.at.getTime() + 2 * 60 * 60 * 1000);
     await respondToCall(deps, REFERRER, { callId, accept: true });
     await recordAttendance(deps, REFERRER, { callId, attended: true });
     await recordAttendance(deps, SEEKER, { callId, attended: false });

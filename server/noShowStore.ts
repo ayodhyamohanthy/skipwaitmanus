@@ -159,13 +159,15 @@ export async function createNoShowStore(deps: NoShowStoreDeps = {}): Promise<NoS
     notify: async (userId, title, body) => { await notify(userId, "system", title, body); },
 
     recordActivity: input => {
-      void record({
+      // Promise.resolve, not .catch on the return: an injected recorder may answer with nothing, and
+      // activity is never allowed to break the decision it is recording.
+      void Promise.resolve(record({
         actorUserId: input.actorUserId,
         action: input.action,
         outcome: input.outcome,
         resourceType: input.resourceType,
         resourceId: input.resourceId,
-      }).catch(() => undefined);
+      })).catch(() => undefined);
     },
   };
 }
