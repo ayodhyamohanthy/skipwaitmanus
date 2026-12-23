@@ -82,6 +82,26 @@ describe("public chrome phone touch targets (D-1121)", () => {
     expect(signIn.className.split(/\s+/)).toContain("max-[22.5rem]:text-g-meta");
   });
 
+  it("keeps the phone disclosure and full-height links through 640px", () => {
+    render(<PublicHeader />);
+    const site = screen.getByRole("navigation", { name: "Site" });
+    expect(site.querySelector("details")?.classList).toContain("gdesk:hidden");
+    expect(site.querySelector('a[href="/jobs"]')?.classList).toContain("max-gdesk:hidden");
+    for (const name of ["Pricing", "Plans", "Sign in"]) {
+      expect(within(site).getByRole("link", { name }).classList).toContain("gdesk:min-h-0");
+    }
+  });
+
+  it("fits keyboard focus inside the 4px phone gutter, including the Menu trigger", () => {
+    render(<PublicHeader />);
+    const header = screen.getByRole("banner");
+    expect(header.classList).toContain("max-gdesk:[&_a:focus-visible]:outline-offset-1!");
+    const menu = within(header).getByText("Menu", { selector: "summary" });
+    expect(menu.className.split(/\s+/)).toEqual(expect.arrayContaining([
+      "focus-visible:outline-3", "focus-visible:outline-g-ink", "focus-visible:outline-offset-1",
+    ]));
+  });
+
   it("gives all policy footer links both minimum dimensions, including narrow Terms and About", () => {
     render(<GoalStaticFrame><p>Page content</p></GoalStaticFrame>);
     const nav = within(screen.getByRole("navigation", { name: "Policies" }));
