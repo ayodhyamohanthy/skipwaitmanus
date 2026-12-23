@@ -38,7 +38,11 @@ export const GOAL_SIDEBAR_EXTRAS = {
  * `nav.test.ts` pins the centre position with this reason.
  */
 export function goalNavFor(verifiedReferrer: boolean): GoalNavItem[] {
+  // The phone bar renders these items and then appends the More menu (GoalShell), so the bar is
+  // four nav slots plus More at 390px. Six slots gave each item about 65px, which a
+  // 17-character label cannot hold, so "Referrals offered" lives in More rather than clipping.
+  // Nothing disappears without a way to reach it: /wall is a More link.
   return verifiedReferrer
-    ? [GOAL_NAV.find, GOAL_NAV.asks, GOAL_NAV.alerts, GOAL_NAV.queue, GOAL_NAV.inbox]
-    : [GOAL_NAV.find, GOAL_NAV.asks, GOAL_NAV.alerts, GOAL_NAV.wall, GOAL_NAV.inbox];
+    ? [GOAL_NAV.find, GOAL_NAV.asks, GOAL_NAV.alerts, GOAL_NAV.queue]
+    : [GOAL_NAV.find, GOAL_NAV.asks, GOAL_NAV.alerts, GOAL_NAV.inbox];
 }
