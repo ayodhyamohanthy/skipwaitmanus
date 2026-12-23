@@ -62,6 +62,15 @@ export const FREE_ASKS_CHIP = `${FREE_ASKS_PER_MONTH} free referrals every month
 /** The seeker half of the money sentence: what asking costs. */
 export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use your balance.`;
 
+/**
+ * SPEC-first-ask C: the one sentence about price above Send, the same in every case. The edge cases
+ * (when the charge comes back, what is not refunded) live on /help#charging behind the link, so the
+ * moment of commitment carries one sentence instead of a paragraph of conditions. The count comes
+ * from the Free plan, never a literal.
+ */
+export const askChargeSentence = (cost = 1): string =>
+  `${Math.max(1, Math.round(cost))} of your ${FREE_ASKS_PER_MONTH} free asks. You are charged only when a verified employee can see your request, and you get it back if you withdraw before they pick it up.`;
+
 /** The shortest referrer fact, for chips and footers. */
 export const REFERRERS_NEVER_PAID = "Referrers are never paid.";
 /** D-120 landing fair rules, line one (designer Oct 21): referring costs nothing and is never bought. */

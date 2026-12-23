@@ -544,67 +544,23 @@ describe("ask drawer answer-time context (D-438, switch off)", () => {
     expect(reads()).toEqual([]);
   });
 
-  it("on: one read for the company, shown as one quiet paragraph after the cost and before the money sentence", async () => {
+  // SPEC-first-ask C removed the answer-time hedge from the send block: a hedge at the moment of
+  // commitment is not honesty. The four tests that pinned it here (one read, a failed read, a retry,
+  // a signed-out neutral line) asserted a component the composer no longer renders, so they are
+  // replaced by the assertion that it is gone and that nothing is read even with the switch on.
+  it("on: the send block carries no answer-time line and makes no answer-time read", async () => {
     waitTime.on = true;
     const fetchMock = stub();
     const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
     const drawer = await openWipro();
-    const line = await within(drawer).findByTestId("answer-time");
-    await waitFor(() => expect(line.isConnected && within(drawer).getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
-    const shown = within(drawer).getByTestId("answer-time");
-    expect(shown.textContent).toBe("Over the last 90 days, the median first answer at Wipro was 5 hours after a request reached verified employees. An answer may be an acceptance or a decline; this is not a deadline.");
-    const cost = within(drawer).getByTestId("goal-ask-cost");
-    const money = within(drawer).getByTestId("goal-money-sentence");
-    expect(cost.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(shown.compareDocumentPosition(money) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(reads()).toEqual(["/api/company-response-time?companySlug=wipro"]);
-    // Still exactly one commit, with its own label.
-    expect(within(drawer).getAllByRole("button", { name: "Send referral request" })).toHaveLength(1);
-  });
-
-  it("on: a failed answer-time read never changes the cost, the send or its idempotency", async () => {
-    waitTime.on = true;
-    const fetchMock = stub();
-    const reads = answerTime(fetchMock, () => ANSWER_DOWN);
-    const drawer = await openWipro();
-    expect((await within(drawer).findByRole("status")).textContent).toBe(ANSWER_UNAVAILABLE);
-    expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it");
-    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(MONEY_SENTENCE);
-    const init = await sendFromDrawer(fetchMock, drawer);
-    expect(JSON.parse(String(init.body))).toEqual(WIPRO_BODY);
-    expect(init.headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) });
-    expect(posts(fetchMock)).toHaveLength(1);
-    expect(reads()).toEqual(["/api/company-response-time?companySlug=wipro"]);
-  });
-
-  it("on: retrying the answer-time read keeps the link, the reasons and the resume in place", async () => {
-    waitTime.on = true;
-    let down = true;
-    const fetchMock = stub();
-    const reads = answerTime(fetchMock, () => (down ? ANSWER_DOWN : ANSWER_SHOWN));
-    const drawer = await openWipro();
-    await within(drawer).findByTestId("answer-time-unavailable");
-    fillLink(drawer);
-    fillReasons(drawer);
-    down = false;
-    fireEvent.click(within(within(drawer).getByTestId("answer-time-unavailable")).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(within(drawer).getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
-    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
-    expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off 18%.");
-    expect(within(drawer).getByText("ada-resume.pdf")).toBeTruthy();
-    expect(reads()).toHaveLength(2);
-    expect(posts(fetchMock)).toHaveLength(0);
-  });
-
-  it("on: a signed-out visitor gets the neutral line and no answer-time read", async () => {
-    waitTime.on = true;
-    authState.isSignedIn = false;
-    const fetchMock = stub();
-    const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
-    const drawer = await openWipro();
-    expect((await within(drawer).findByTestId("answer-time")).textContent).toBe(ANSWER_SPARSE);
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toMatch(/^Uses 1/));
+    expect(within(drawer).queryByTestId("answer-time")).toBeNull();
+    expect(within(drawer).queryByTestId("answer-time-unavailable")).toBeNull();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(reads()).toEqual([]);
+    // The money sentence and the one commit are still there: only the hedge went.
+    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(MONEY_SENTENCE);
+    expect(within(drawer).getAllByRole("button", { name: "Send referral request" })).toHaveLength(1);
   });
 });
 
