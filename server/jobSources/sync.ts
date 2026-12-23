@@ -60,6 +60,10 @@ export type CatalogSourceRow = {
   lastFetchedAt?: Date | null;
   etag?: string | null;
   lastCount?: number | null;
+  /** Consecutive reads that returned no postings; three of them retire the source (JOBS-empty-boards). */
+  zeroPostingReads?: number | null;
+  /** Why the row carries the status it does, in words an admin can read. */
+  statusReason?: string | null;
 };
 
 export type CatalogJobUpsert = {
