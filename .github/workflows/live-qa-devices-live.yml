@@ -100,6 +100,9 @@ jobs:
             e2e/devices/.results
             e2e/devices/devices.json
           if-no-files-found: ignore
+          # Playwright's output directory and the captures are dot-directories; upload-artifact skips hidden files
+          # unless this is set, which is why an earlier run's artifact held only the device list.
+          include-hidden-files: true
           retention-days: 14
 
       - name: Record this build's sessions
