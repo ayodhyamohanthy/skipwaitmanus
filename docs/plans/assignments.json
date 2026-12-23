@@ -36328,7 +36328,7 @@
       "tier": 2,
       "lane": "public-chrome-touch-targets",
       "branch": "agent/queue/public-chrome-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1121",
       "dependsOn": [],
       "epic": "ROADMAP",
