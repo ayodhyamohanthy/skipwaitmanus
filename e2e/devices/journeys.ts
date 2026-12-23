@@ -60,6 +60,24 @@ async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
   }, requestId).catch(() => {});
 }
 
+/** What the screen holds that would mean the row's handler ran: a sheet, its text, the path, the drawer copy. */
+async function drawerState(page: Page): Promise<{ overlaysVisible: number; sheetText: string[]; path: string; bodyHasDrawerCopy: boolean }> {
+  return page.evaluate(() => {
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    };
+    const overlays = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"],aside')].filter(visible);
+    return {
+      overlaysVisible: overlays.length,
+      sheetText: overlays.map(element => (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 80)).slice(0, 3),
+      path: location.pathname,
+      bodyHasDrawerCopy: /check who you know|who you know at|request a referral/i.test(document.body.innerText.slice(0, 4000)),
+    };
+  }).catch(() => ({ overlaysVisible: -1, sheetText: [], path: "unreadable", bodyHasDrawerCopy: false }));
+}
+
 /** The build the page itself reports. A reading taken on a build that is not production is not a production reading. */
 async function pageBuildCommit(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -262,14 +280,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
       const opened = async () => (await sheetAction.isVisible().catch(() => false))
         || (await askForReferral.isVisible().catch(() => false));
-      // The row sits below the fold on a phone, and one tap does not always open the sheet: the probe run showed the sheet
-      // after a plain click, and two later runs showed nothing after a scroll-then-click. So tap, wait, and tap again
-      // rather than trusting a single gesture on a list that re-renders under it.
-      for (let attempt = 1; attempt <= 3 && !(await opened()); attempt += 1) {
+      // Tap, then look. A second tap while the sheet is open lands on its backdrop and closes it, so the retry only
+      // happens when the drawer is genuinely absent - and every tap records what the screen held before and after.
+      const taps: string[] = [];
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const before = await drawerState(page);
         await companyLink.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         await page.waitForTimeout(2_000);
+        const after = await drawerState(page);
+        taps.push(JSON.stringify({ attempt, before: before.overlaysVisible, after: after.overlaysVisible, sheet: after.sheetText, path: after.path }));
+        if (await opened()) break;
       }
-      await expect(sheetAction.or(askForReferral).first()).toBeVisible({ timeout: 20_000 });
+      if (!(await opened())) throw new Error(`the row did not open its sheet after up to 3 taps: ${taps.join(" | ")}`);
       if (await sheetAction.isVisible().catch(() => false)) await sheetAction.click({ timeout: STEP_TIMEOUT });
       await expect(page.getByLabel("Job link", { exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
