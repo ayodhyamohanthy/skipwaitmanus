@@ -8,7 +8,7 @@
 
 On `ab7f81e24`, Node 22.21.1 with `tsx` ran `activationFunnelSchema.parse(buildActivationFunnel(input))` and an independent distinct-account comparison. Six synthetic cases × three runs = 18 parses, identical within each case. No production data. Letters below denote distinct positive IDs within each case.
 
-| Signed in | Requests by sender | Current `request_sent` rate | Matched senders / accounts | Target rate |
+| Signed in | Requests by sender | Previous `request_sent` rate | Matched senders / accounts | Observed account rate |
 |---|---|---:|---:|---:|
 | A | A, A | 200% | 1/1 | 100% |
 | A, B | A, A | 100% | 1/2 | 50% |
@@ -32,3 +32,11 @@ Set `nowMs` to 2026-12-23 00:00 UTC, window 30 days. Use one `landing_link_valid
 - Run both suites, `server/funnelSandboxExclusion.test.ts`, `pnpm check`, `pnpm build` and exact-head CI. Verify `GET /api/admin/flow-health`: admin-only, 403 otherwise, `private, no-store` on success, aggregates only. No IDs, emails or request text in output, logs or captures. No new query, tracking, identity write, secret, dependency, migration, money or legal change.
 - Verify the exact release through the protected signed-in admin path. Record sanitized 1280/390 proof in `design/goal-ui/captures/admin-activation-conversion/`. Use BrowserStack by default; record the admin session ID or explain the gap and mark device proof unverified. The existing seeker/referrer journey skips admin.
 - **Rollback:** omit the optional aggregate and hide its line. Keep both mixed rates suppressed and every count intact.
+
+## Local proof · 23 Dec 2026 · synthetic data only
+
+- Node v22.21.1 parsed all six cases before (`cfbf5a471`) and after ([`185c7ddd7`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/185c7ddd7b37dbc8ce4bbf989956edd419b33c8a)). On each revision, each case gave the same result in all three runs (18/18 parses). Afterward, 6/6 matched the independent account calculation exactly. Both mixed rates were `null`; downstream rates were unchanged.
+- `pnpm vitest run shared/activationFunnel.test.ts flowHealth.goal.test.tsx`: 45/99 failed before the fix. Afterward, the wider focused admin, route and sandbox run passed 343/343 tests across 24 files.
+- Built server with isolated MySQL 8.0.46: `GET /api/admin/flow-health` returned 403 signed out and as a member, 200 with `private, no-store` as admin. Strict parsing confirmed an empty cohort, then two requests from one of two signed-in accounts (50%). The admin page loaded and re-checked at 1280 and 390 px.
+- Separate [Chromium fixture captures](../../design/goal-ui/captures/admin-activation-conversion/): [before.json](../../design/goal-ui/captures/admin-activation-conversion/before.json) and [after.json](../../design/goal-ui/captures/admin-activation-conversion/after.json). Copy `capture.mjs` to the same path on `cfbf5a471` and run `pnpm build && pnpm exec tsx design/goal-ui/captures/admin-activation-conversion/capture.mjs before`. On the integrated branch with the mobile layout fix, run the same command with `after` instead of `before`.
+- Signed-in admin verification on the exact production release and on BrowserStack remains pending. The [device workflow](../../.github/workflows/live-qa-devices-live.yml) skips admin.
