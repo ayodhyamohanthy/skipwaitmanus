@@ -36516,7 +36516,7 @@
       "tier": 2,
       "lane": "p0-deploy-web-build-info-missing",
       "branch": "agent/queue/p0-deploy-web-build-info-missing",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1143",
       "dependsOn": [],
       "priority": "P0",
