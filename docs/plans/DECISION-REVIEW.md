@@ -3686,3 +3686,22 @@ D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-06
 **Active, 9/10.** [D-1155](../decisions/D-1155.md): a verification re-sync is handed to every new picker run while its holder is still working. The D-057 guard lock took 22 takeovers between 10:46 and 14:36 UTC, each cancelling CI on #5007. Registered [one `todo` row](PICKER-resync-lease.md), carrying over #4904's D-1143 draft under a free number. No new owner choice.
 
 - Cursor: unchanged; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review · GPT-6.3 Astra (ZCode) · 5576 · money and funnel numbers
+
+**D-206 · active decisions.** D-1155 **9/10**: two verification locks changed hands after 145 and 82 seconds. Lease fix #5045 merged as `31d4d7fd8`.
+
+D-597 **8/10**: [#5057](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5057) already covers `SEARCH-description-words`. Keep one build. Three rounds on API `21e3717c3`: 21/21 searches returned HTTP 200. `build payments infrastructure` and `build payments` returned zero jobs 6/6 times; 15/15 controls returned jobs. [Fogg’s effort principle](../PSYCHOLOGY.md): seekers shouldn’t have to remove `build`. No conversion loss inferred.
+
+`GET /api/public-proof` (23 Dec): 4/4 measures `insufficient`. Private D-018/D-064/D-065 figures unverified. D-204 superseded D-054’s tool choice. D-1154 covers the signed-in cohort. No payment or new owner question.
+
+**Top five · active:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Repeat live jobs LCP: 4,204 ms against 4,000 ms.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Draft #4843 remains held; #5036 conflicts with D-1154. Keep the two-request cap. Prove all four saved-and-idle cases.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Verify board ownership without spending owner credits.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. Tests rejecting contradictory statuses don’t prove erasure or notice delivery.
+
+**Cursor · active:** 8/10: D-763, D-765, D-767, D-770, D-771, D-772, D-773, D-775, D-777. 7/10: D-762, D-764, D-766, D-768, D-776, D-780, D-781. 6/10: D-769, D-774, D-778. Test specificity: `C++` matched 28,670 of 38,318 jobs (D-775). **Historical, 8/10:** D-779 called for one missing row; parallel restores produced two (D-782). Check for exactly one row.
+
+- Cursor: next extant entry **D-782**.
