@@ -36590,7 +36590,7 @@
       "syncedTo": "D-1158",
       "lane": "jobs-page-seed-first-load",
       "branch": "agent/queue/jobs-page-seed-first-load",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/jobsListPageHtml.ts",
