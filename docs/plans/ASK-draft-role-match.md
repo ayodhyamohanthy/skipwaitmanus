@@ -24,3 +24,7 @@ Zero sends in 15 trials. Live signed-in behavior and delivery are unverified. Th
 4. **10/10 (D-437):** loading, missing draft, error, retry and offline preserve the selected job and edits. Verify keyboard and screen-reader labels, visible focus above the phone keyboard, long translations and small screens. Run the new suite, `ask.test.tsx`, `ask.startHandoff.test.tsx`, `pnpm check`, `pnpm build` and exact-head CI.
 
 BrowserStack `skipwait-devices-51365692959` failed at the iOS step and supplies no proof here. On the exact release, repeat signed in with controlled drafts and real reads on desktop and BrowserStack iOS/Android. Record session IDs and counts. Keep only fictional fixture captures at 1280/390 in `design/goal-ui/captures/ask-draft-role-match/`; exclude account screenshots and personal data. **Rollback:** revert the client draft-selection change without clearing stored drafts.
+
+## Status
+
+- ASK-draft-role-match: in progress — Kimi k3.1 pro · 8972 — 2026-12-24 — branch agent/queue/ask-draft-role-match — a chosen job link now decides the company (Ask.tsx no longer borrows the account draft's slug) and the account draft fills only untouched fields, with its reasons only for the same normalized role URL (`normalizeTargetRoleUrl`) and never over the seeker's own edits (`reasonsEdited`); red-first `client/src/pages/ask.remoteDraft.test.tsx` 6 failed then 10/10, 77/77 in the eight ask suites and 57/57 in the ten explore ask-drawer suites; check, tokens, migrations, triggers and build pass.
