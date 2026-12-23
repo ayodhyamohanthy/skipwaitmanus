@@ -36719,7 +36719,7 @@
       "syncedTo": "D-1162",
       "lane": "ask-draft-role-match",
       "branch": "agent/queue/ask-draft-role-match",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Ask.tsx",
@@ -36801,12 +36801,32 @@
       "note": "D-515 CEO review, D-1165: run 51365692959 confirmed the rule was off, then iOS waited for its warning. Android failed separately at sign-in. Neither device reached Send. Require matching live and signed-in state on both runners; keep enabled warnings and suspension checks strict. No product or flag change."
     },
     {
+      "id": "QA-signed-in-320-viewport",
+      "title": "The signed-in Live QA runner checks 1280 and 390 but never 320, so a signed-in layout that breaks at 320 passes CI",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-signed-in-320-viewport.md",
+      "tier": 2,
+      "syncedTo": "D-1167",
+      "lane": "qa-signed-in-320-viewport",
+      "branch": "agent/queue/qa-signed-in-320-viewport",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "docs/plans/QA-signed-in-320-viewport.md",
+        "docs/plans/tasks/1425-QA-signed-in-320-viewport.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1167 CEO review (D-515, D-085, D-200, D-437, D-497, D-1165): docs/MOBILE-PWA-STANDARD.md:130 names 320 as a width to check and docs/design/DEVICE_PRINCIPLES.md:47 forbids a layout that depends on 390 and breaks at 320, but scripts/live-qa-signed-in.mjs:34 VIEWPORTS is 1280/390 (pinned by scripts/liveQaSignedIn.test.ts:198), the sideways check runs only at 390 (:185, :207) and the finding string is fixed at 390 (:110). The other QA modes open 320 only on their own steps (liveQaMeanwhile.mjs:8, liveQaReferrerJourney.mjs:13-17). DM-KIT-release stayed open on 23 Dec for a missing 320 capture and closed only via a referrer-journey dispatch (run 51399751248). Add 320x640 to VIEWPORTS, make the sideways check and finding width-aware, update the tests and record the added captures and run time. No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "EXPLORE-real-device-paint",
       "title": "Bring the real-phone /explore paint inside the device budget: 17.6-18.5 s on an iPhone, waiting on /api/company-referrals/access and 162 asset requests (issue #4994)",
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1167",
+      "syncedTo": "D-1168",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint",
       "status": "todo",
@@ -36825,7 +36845,7 @@
         "design/goal-ui/captures/explore-real-device-paint/**",
         "docs/plans/assignments.json"
       ],
-      "note": "D-515 CEO review, D-1167: issue #4994 reports /explore LCP 17,635-18,496 ms on BrowserStack ios-large (iPhone 16 Pro Max, Safari) in three runs; 199-201 requests (162 /assets, 21 API), slowest /api/company-referrals/access 3,244-4,795 ms; /plans on the same phone made 64-73 requests with none over 1 s. Measure the access read and the asset graph before changing code; no queue row or open PR covers #4994."
+      "note": "D-515 CEO review, D-1168: issue #4994 reports /explore LCP 17,635-18,496 ms on BrowserStack ios-large (iPhone 16 Pro Max, Safari) in three runs; 199-201 requests (162 /assets, 21 API), slowest /api/company-referrals/access 3,244-4,795 ms; /plans on the same phone made 64-73 requests with none over 1 s. Measure the access read and the asset graph before changing code; no queue row or open PR covers #4994."
     }
   ]
 }

@@ -1,6 +1,6 @@
 # EXPLORE-real-device-paint: bring the real-phone /explore paint under the device budget
 
-**Registration only · 23 Dec 2026 · `todo` · Tier 2 · L1.** [D-1167](../decisions/D-1167.md) · `agent/queue/explore-real-device-paint` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 23 Dec 2026 · `todo` · Tier 2 · L1.** [D-1168](../decisions/D-1168.md) · `agent/queue/explore-real-device-paint` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opening `/explore` on a phone waits 17.6–18.5 s for the first useful paint, then sees the page fill in after the data. [Effort is the enemy (Fogg Behavior Model)](../PSYCHOLOGY.md) means lowering the effort to see results beats asking the seeker to wait; the search page is the first step of the request journey (D-438).
 
