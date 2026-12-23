@@ -59,6 +59,7 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
       open={open}
       onOpenChange={onOpenChange}
       company={company}
+      presence={company.referrerPresence ?? null}
       postRules={composer.postRules}
       postRuleAnswers={composer.postRuleAnswers}
       onPostRuleChange={composer.onPostRuleChange}
