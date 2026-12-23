@@ -493,7 +493,9 @@ describe("reasons coach provider config contract", () => {
   it("declares each coach-only key blank in .env.example and no free-funding boolean", () => {
     const example = readFileSync(join(ROOT, ".env.example"), "utf8");
     for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
-    expect(example).not.toMatch(/^REASONS_COACH_ENABLED=/m);
+    // RELEASE-nine-switches (owner, 23 Dec 2026): the coach is a declared switch now, so the flag is
+    // in .env.example like the other eight. The funding booleans stay forbidden, below.
+    expect(example).toMatch(/^REASONS_COACH_ENABLED=$/m);
     expect(example).not.toMatch(/^(VITE_)?REASONS_COACH_[A-Z_]*FREE[A-Z_]*=/m);
   });
   it("forwards every coach key to the API container only", () => {
