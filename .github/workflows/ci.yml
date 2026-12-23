@@ -539,6 +539,22 @@ jobs:
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
         run: node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
+      # NO-SHOW-ban (D-1141): the warning's own proof, on the runner and browser the journeys already use.
+      # One spec, two widths, one server started with NO_SHOW_BAN_ENABLED=true - no extra job, no matrix.
+      # The spec asserts the server really is in that state before it looks for the warning, so a page
+      # that merely loaded cannot pass it, and a run that lost the environment fails by saying so.
+      - name: The no-show warning, with the switch on
+        if: ${{ matrix.shard == 1 && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        run: pnpm exec playwright test -c e2e/no-show-warning.config.ts
+      - name: Upload the no-show warning captures
+        if: ${{ always() && matrix.shard == 1 && hashFiles('e2e/.results/no-show-warning/*.png') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-show-warning-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          path: e2e/.results/no-show-warning/*.png
+          retention-days: 14
+          if-no-files-found: error
       - name: Upload phone performance budget report
         if: ${{ always() && steps.docs.outputs.docs_only != 'true' && hashFiles('e2e/.results/**/perf-budget/report.json') != '' }}
         uses: actions/upload-artifact@v4
