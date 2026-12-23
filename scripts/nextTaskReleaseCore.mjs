@@ -8,21 +8,27 @@ const workflowState = run => !run || run.status !== "completed" ? "unknown"
 const issuesState = (issues, complete = true) => Array.isArray(issues) ? issues.length ? "red" : complete ? "green" : "unknown" : "unknown";
 const issueNumbers = issues => Array.isArray(issues) ? issues.map(i => i.number).filter(Number.isSafeInteger) : [];
 
-const API_GRACE_MS = 60 * 60 * 1_000;
+const API_GRACE_MINUTES = 60;
 
+// D-1119: a health read identifies an instance. Only a proven ancestor gets rollout grace.
 function liveApiIdentity(e) {
   const live = e.liveApi, tag = e.expectedApi;
-  if (!isSha(live) || !isSha(tag)) return { state: "unknown", detail: "API or api-runtime unreadable" };
-  if (live === tag) return { state: "green", detail: `API serves api-runtime ${tag}` };
-  if (e.liveApiIsAncestor === false) return { state: "red", detail: `API serves ${live}, which api-runtime ${tag} does not contain` };
-  if (e.liveApiIsAncestor !== true) return { state: "unknown", detail: `API ancestry unreadable: ${live} vs api-runtime ${tag}` };
-  const started = Date.parse(e.deployApi?.created_at ?? "");
-  const age = (e.now ?? Date.now()) - started;
-  if (!Number.isFinite(age) || age < 0) return { state: "unknown", detail: `API serves ancestor ${live} of ${tag}; rollout age is unknown` };
-  const minutes = Math.floor(age / 60_000);
-  const state = age < API_GRACE_MS ? "unknown" : "red";
-  const status = state === "unknown" ? "rolling out" : "rollout stalled";
-  return { state, detail: `API serves ancestor ${live} of ${tag}; ${status}, ${minutes} min into a 60 min window` };
+  const age = e.now - Date.parse(e.deployApi?.created_at ?? "");
+  const minutes = Number.isFinite(age) && age >= 0 ? Math.floor(age / 60_000) : null;
+  const timing = minutes === null ? "rollout age is unknown" : `rollout age: ${minutes} min`;
+  const report = (state, detail) => ({ state, detail: `${detail}; ${timing}` });
+  if (!isSha(live) || !isSha(tag)) {
+    return report("unknown", `API commit: ${isSha(live) ? live : "unreadable"}; api-runtime: ${isSha(tag) ? tag : "unreadable"}`);
+  }
+  if (live === tag) return report("green", `API serves api-runtime ${tag}`);
+  if (e.liveApiIsAncestor === false) return report("red", `API serves ${live}, which api-runtime ${tag} does not contain`);
+  if (e.liveApiIsAncestor !== true) return report("unknown", `API ancestry unreadable: ${live} vs api-runtime ${tag}`);
+
+  const relation = `API serves ancestor ${live} of api-runtime ${tag}`;
+  if (minutes === null) return report("unknown", relation);
+  const stalled = minutes >= API_GRACE_MINUTES;
+  return { state: stalled ? "red" : "unknown",
+    detail: `${relation}; ${stalled ? "rollout stalled" : "rolling out"}, ${minutes} min into a ${API_GRACE_MINUTES} min window` };
 }
 
 export function releaseLights(e = {}) {

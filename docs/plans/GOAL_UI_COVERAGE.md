@@ -233,6 +233,8 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
 
+
+- `pages/goal/referrer-home/GoalReferrerHome.tsx` (owner `REFERRER-rewards`): `referrer-home/ReferrerRewardBadge.tsx`, the badge and status a referrer sees for what they have delivered. It renders from the impact summary the home already loaded, so it adds no request and no table, and it is drawn with goal tokens only. Added 23 Dec 2026 with the referrer-rewards row.
 - `App.tsx` (owner row `D-048-F-app-wrapper`, with the global toaster; packet `docs/plans/D-048-F-app-wrapper.md`): `ErrorBoundary.tsx`, `PwaStatus.tsx`
 - `pages/AdminFlowHealth.tsx` (owner `D-048-p3-admin-ops`): `admin/BaselineMetricsPanel.tsx`; D-490 A1 adds `pages/goal/admin-ops/UnmatchedCompanyDomains.tsx` and `pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts` on the existing `/admin/flow-health`, with explicit attachment through the existing company PATCH. See [the routing packet](GAPS-dec9.md) for verification.
 - `pages/AdminOverview.tsx`: `admin/AdminOverviewView.tsx`, `admin/AdminSectionViews.tsx`, `admin/AdminShell.tsx`

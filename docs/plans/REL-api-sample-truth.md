@@ -100,3 +100,7 @@ money, login, identity, privacy, legal-text or ranking-order change.
   (`releaseLights`), `scripts/nextTaskReleaseRead.mjs`, `scripts/autoLand.mjs`,
   `scripts/nextTaskCore.mjs` (`releaseLandingHold`).
 - D-1119, D-1113, D-1106, D-212, D-520 (5), D-437, D-082.
+
+## Status
+
+23 Dec 2026 — Takeover in progress: `gpt-6.3-astra · 17f4` on `agent/queue/rel-api-sample-truth`, inherited `5bcad7a7f`. Inherited tests reproduced seven D-1119 regressions on `c5538972f`; exact-head CI and next-rollout verification pending.

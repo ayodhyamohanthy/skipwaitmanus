@@ -133,14 +133,14 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
     // D-1128: during a cutover the container behind the release-named Durable Object is being replaced, so the read
     // that fails here is the container, not the data. Answer the page this isolate already rendered rather than a
     // generic fallback; a company it never rendered still fails closed.
-    return degradedDocumentResponse(request, lastGood.get(documentKey));
+    return degradedOrStale(request, route.lookup, lastGood.get(documentKey));
   }
   if (result.kind === "redirect") {
     const location = safeDirectoryRedirectPath(result.location, url);
-    return location === null ? fallbackResponse(request, 503)
+    return location === null ? degradedOrStale(request, route.lookup, lastGood.get(documentKey))
       : new Response(null, { status: 308, headers: { location, "cache-control": "no-store" } });
   }
-  if (result.kind === "invalid") return degradedDocumentResponse(request, lastGood.get(documentKey));
+  if (result.kind === "invalid") return degradedOrStale(request, route.lookup, lastGood.get(documentKey));
   rememberDocument(lastGood, documentKey, result.document, result.evaluatedAtMs);
   // D-536: an unlisted verified domain's live opening has a real company page at /explore/:slug. A listed
   // directory company always wins (the SEO directory resolves it before this), so only a directory
@@ -148,7 +148,7 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
   if (route.lookup.kind === "directory" && result.document.state === "not_found") {
     const openingPage = await checkUnlistedOpeningPage(route.lookup.slug, deps, deadlineMs);
     if (openingPage === "page") return deps.originFetch(request);
-    if (openingPage === "unavailable") return fallbackResponse(request, 503);
+    if (openingPage === "unavailable") return degradedOrStale(request, route.lookup, lastGood.get(documentKey));
   }
   return respondWithDocument(request, result.document, result.evaluatedAtMs, deps, deadlineMs);
 }
@@ -459,6 +459,60 @@ function standaloneHtml(rendered: CompanySeoHtml): string {
     + renderCompanySeoHeadHtml(rendered) + `</head><body>${rendered.rootHtml}</body></html>`;
 }
 
+// DEPLOY-window-stale-page (owner, 22 Dec 2026): a container swap makes the company read answer 5xx for a minute
+// or two. The last rendered copy for a company is kept in the shared cache under the same internal key
+// functions/explore/[slug].ts uses, and served marked stale (no-store) when the read fails just now. A 404 never
+// serves a stale copy: a company that has genuinely gone says so. With no cached copy the behaviour is unchanged.
+const STALE_PREFIX = "https://skipwait.invalid/company-page-stale/";
+const STALE_TTL_SECONDS = 86_400;
+const staleKeyFor = (key: string) => new Request(`${STALE_PREFIX}${encodeURIComponent(key)}`, { method: "GET" });
+const staleKeyOf = (lookup: CompanySeoLookup) => lookup.kind === "directory" ? lookup.slug : `domain:${lookup.domain}`;
+const staleKeyOfDocument = (document: CompanySeoDocument) => document.state === "not_found" ? null
+  : document.identity.kind === "directory" ? document.identity.slug : `domain:${document.identity.domain}`;
+
+type StaleCache = { put(request: Request, response: Response): Promise<void>; match(request: Request): Promise<Response | undefined> };
+function staleCache(): StaleCache | null {
+  const store = (globalThis as { caches?: { default?: StaleCache } }).caches;
+  return store?.default ?? null;
+}
+
+/** Keeps the rendered page as the last-known-good copy. Best effort: a cache that refuses never breaks the page. */
+async function keepStaleCopy(key: string, html: string): Promise<void> {
+  try {
+    const cache = staleCache();
+    if (!cache) return;
+    await cache.put(staleKeyFor(key), new Response(html, {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": `public, max-age=${STALE_TTL_SECONDS}` },
+    }));
+  } catch { /* a page that rendered is not made worse by a cache that refused */ }
+}
+
+/** The last rendered copy for a company, marked stale, or null when there is none. */
+async function readStaleCopy(key: string): Promise<Response | null> {
+  try {
+    const cache = staleCache();
+    if (!cache) return null;
+    const hit = await cache.match(staleKeyFor(key));
+    if (!hit) return null;
+    return new Response(await hit.text(), {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-skipwait-stale": "1",
+      },
+    });
+  } catch { return null; }
+}
+
+async function staleOrFallback(request: Request, lookup: CompanySeoLookup, status: 503 | 404): Promise<Response> {
+  if (status === 503) {
+    const stale = await readStaleCopy(staleKeyOf(lookup));
+    if (stale) return stale;
+  }
+  return fallbackResponse(request, status);
+}
+
 /** The company a lookup names, as the key of this isolate's rendered pages. */
 function companyDocumentKey(lookup: CompanySeoLookup): string {
   return lookup.kind === "directory" ? `directory:${lookup.slug}` : `worldwide:${lookup.domain}`;
@@ -495,7 +549,9 @@ async function degradedDocumentResponse(
   headers.set("x-robots-tag", "noindex, follow");
   headers.set("x-skipwait-company-stale", "1");
   const rendered = renderCompanySeoHtml(remembered.document, remembered.evaluatedAtMs);
-  return pageResponse(request, standaloneHtml(rendered), 200, headers);
+  // Same rule as the thin page: the header says noindex, so the body must not say index,follow.
+  const rememberedHtml = standaloneHtml(rendered).replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex,follow">');
+  return pageResponse(request, rememberedHtml, 200, headers);
 }
 
 /** The thin page the edge renders itself when the Pages shell could not be read inside the deadline. */
@@ -504,7 +560,22 @@ async function thinPageResponse(request: Request, rendered: CompanySeoHtml, stat
   headers.set("cache-control", "no-store");
   headers.set("x-robots-tag", "noindex, follow");
   headers.set("x-skipwait-company-thin", "1");
-  return pageResponse(request, standaloneHtml(rendered), status, headers);
+  // COMPANY-seo-thin-page (22 Dec 2026): a thin page is served no-store and noindex on the header, and the document
+  // it renders from can be a ready one whose own meta says index,follow. The two disagreed, so the page told a
+  // crawler to index it in its body and not to in its header. The body now says what the header says.
+  const thin = standaloneHtml(rendered).replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex,follow">');
+  return pageResponse(request, thin, status, headers);
+}
+
+/** D-1128 first (the page this isolate already rendered), then the shared stale copy a fresh isolate can still serve,
+ *  then the honest 503. */
+async function degradedOrStale(
+  request: Request,
+  lookup: CompanySeoLookup,
+  remembered: { document: CompanySeoDocument; evaluatedAtMs: number } | undefined,
+): Promise<Response> {
+  if (remembered) return degradedDocumentResponse(request, remembered);
+  return staleOrFallback(request, lookup, 503);
 }
 
 async function fallbackResponse(request: Request, status: 503 | 404): Promise<Response> {
@@ -538,6 +609,7 @@ async function respondWithDocument(
   // action to ask for a referral, so it renders as 200 rather than as the 503 error page. A real outage never reaches
   // here - a container that throws, times out or answers an unreadable body is answered by fallbackResponse(503).
   const status = document.state === "not_found" ? 404 : 200;
+  const staleKey = staleKeyOfDocument(document);
   const template = await fetchTemplate(request, deps, deadlineMs);
   if (template === null) {
     if (document.state === "not_found" || document.state === "unavailable") {
@@ -566,5 +638,6 @@ async function respondWithDocument(
   for (const name of REMOVED_HEADERS) headers.delete(name);
   if (mediaType(headers.get("content-type")) !== HTML_TYPE) headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", status === 200 ? successCacheControl(document, nowMs) : "no-store");
+  if (status === 200 && staleKey !== null) await keepStaleCopy(staleKey, html);
   return pageResponse(request, html, status, headers);
 }
