@@ -13,6 +13,8 @@ import {
   JOB_CATALOG_REFRESH_MS,
   JOB_CATALOG_SYNC_WRITERS,
   catalogFailureKind,
+  boardCursorOffset,
+  isPartialBoardCursor,
   publishOneRead,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
@@ -768,5 +770,24 @@ describe("JOBS-search-scale: upsert carries structured fields and the dedupe key
   it("stores null for every field the reader did not state", () => {
     const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
     expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): the cursor a part-read board leaves behind is the offset the next sweep
+// resumes from, and the page's coverage claim is read off the same value as its "partial" label - one reader, so the
+// two cannot disagree.
+describe("the resume cursor in a source etag", () => {
+  it("reads the offset a part-read board left off at", () => {
+    expect(boardCursorOffset("cursor:60")).toBe(60);
+    expect(boardCursorOffset(" cursor:100 ")).toBe(100);
+  });
+
+  it("answers null for a whole read and for a validator that is not a cursor", () => {
+    expect(boardCursorOffset(null)).toBeNull();
+    expect(boardCursorOffset(undefined)).toBeNull();
+    expect(boardCursorOffset('W/"Original"')).toBeNull();
+    expect(boardCursorOffset("cursor:")).toBeNull();
+    expect(isPartialBoardCursor('W/"Original"')).toBe(false);
+    expect(isPartialBoardCursor("cursor:20")).toBe(true);
   });
 });

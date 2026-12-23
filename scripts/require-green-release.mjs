@@ -233,11 +233,23 @@ const descends = c => c.status === "ahead" && c.behind_by === 0;
 
 // The live site's own build marker: the commit the Web actually serves.
 const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
-async function readLiveWebMarker() {
-  const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) return null;
-  const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
-  return m ? m[1] : null;
+export async function readLiveWebMarker(attempts = 3, delayMs = 1_000) {
+  // REL-web-marker-retry (23 Dec 2026): a single read is not a measurement. The 05:09Z Deploy Web
+  // re-check could not read the site once, fell through to the run list and refused a legitimate
+  // target as superseded while the site was serving an older commit. Three attempts, short backoff.
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+      if (res.ok) {
+        const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+        if (m) return m[1];
+      }
+    } catch {
+      // A transport failure is retried like a non-200; only a spent attempt count is a null read.
+    }
+    if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, delayMs * (attempt + 1)));
+  }
+  return null;
 }
 
 /** Production already runs a commit newer than sha: the reason, or null. */
@@ -245,7 +257,7 @@ async function supersededBy({ gh, sha, target, runId }) {
   if (target === "api") {
     const marker = await gh.apiRuntimeMarker();
     if (!marker || marker === sha) return null;
-    return descends(await compare(gh, sha, marker)) ? `the API already runs ${marker} (refs/tags/api-runtime), which is newer than ${sha}` : null;
+    return descends(await compare(gh, sha, marker)) ? { kind: "superseded", reason: `the API already runs ${marker} (refs/tags/api-runtime), which is newer than ${sha}` } : null;
   }
   // REL-web-live-marker (23 Dec 2026): a Pages run deploys the commit the live API served when it started
   // (REL-web-follows-api), not its own head_sha, so the run list answers a different question than "what
@@ -257,13 +269,16 @@ async function supersededBy({ gh, sha, target, runId }) {
   const live = await (gh.liveWebMarker ? gh.liveWebMarker() : readLiveWebMarker()).catch(() => null);
   if (live) {
     if (live === sha) return null;
-    return descends(await compare(gh, sha, live)) ? `the Web already serves ${live} (the live site's git-commit tag), which is newer than ${sha}` : null;
+    return descends(await compare(gh, sha, live)) ? { kind: "superseded", reason: `the Web already serves ${live} (measured: the live site's git-commit tag), which is newer than ${sha}` } : null;
   }
   const deployed = (await gh.pagesRuns())
     .filter(r => r.conclusion === "success" && r.head_branch === RELEASE_BRANCH && String(r.id) !== String(runId) && r.head_sha !== sha)
     .map(r => r.head_sha);
+  // The run list answers "which commit did the run carry", not "what does the site serve": a Pages run
+  // deploys the live API's commit (REL-web-follows-api), so this fallback is a guess and says so. It is
+  // reached only when the site could not be read at all, and it must never read as a fact about production.
   for (const other of [...new Set(deployed)].slice(0, 10)) {
-    if (descends(await compare(gh, sha, other))) return `the Web already serves ${other}, which is newer than ${sha}`;
+    if (descends(await compare(gh, sha, other))) return { kind: "unmeasured", reason: `the live site's git-commit tag could not be read after three attempts; the fallback is the last successful Pages run, which ran from ${other} and is newer than ${sha}. That is a run's commit, not what production serves` };
   }
   return null;
 }
@@ -297,7 +312,12 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
     return { state: "green", reason: `${ci.reason}; schema contract identical to ${RELEASE_BRANCH} ${workflowSha}` };
   }
   const newer = await supersededBy({ gh, sha, target, runId });
-  return newer ? { state: "red", reason: `superseded: ${newer}; dispatch this workflow on ${RELEASE_BRANCH} to release the newest commit` } : ci;
+  if (!newer) return ci;
+  // A refusal has to say whether it measured production or fell back to a run's commit: on 23 Dec 2026 the
+  // fallback was printed as "the Web already serves 1101e7f27", a fact it had not established.
+  return newer.kind === "unmeasured"
+    ? { state: "red", reason: `unmeasured: ${newer.reason}; re-dispatch this workflow once the site can be read` }
+    : { state: "red", reason: `superseded: ${newer.reason}; dispatch this workflow on ${RELEASE_BRANCH} to release the newest commit` };
 }
 
 /** Wait for CI (with once, never: only GitHub errors are retried, MAX_API_ERRORS at most) and return { ok, reason }. Only a green verdict is ok. A recovery releases intent.commit. */
