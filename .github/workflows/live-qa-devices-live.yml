@@ -69,7 +69,7 @@ jobs:
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
-        run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json
+        run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json --android-yml browserstack.yml
 
       - name: Mask the demo passwords
         env:
@@ -81,7 +81,7 @@ jobs:
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
 
-      - name: Run both journeys on every device in this tier
+      - name: Run both journeys on the iPhone and iPad devices
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -89,6 +89,18 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+
+      # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
+      # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
+      - name: Run both journeys on the Android device
+        if: ${{ hashFiles('browserstack.yml') != '' }}
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+        run: pnpm exec browserstack-node-sdk playwright test -c e2e/devices/playwright.android.config.ts
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
       - name: Upload the device evidence
@@ -99,6 +111,7 @@ jobs:
           path: |
             e2e/devices/.results
             e2e/devices/devices.json
+            browserstack.yml
           if-no-files-found: ignore
           # Playwright's output directory and the captures are dot-directories; upload-artifact skips hidden files
           # unless this is set, which is why an earlier run's artifact held only the device list.

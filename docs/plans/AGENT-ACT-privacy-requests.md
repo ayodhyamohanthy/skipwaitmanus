@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-privacy-requests.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `e35fd5720`, through D-1130; D-1077 and D-1087 register the same read-only scope |
+| Checked | main `b3886d1d3`, through D-1142; D-1077 and D-1087 register the same read-only scope |
 
 ## Why
 
@@ -41,18 +41,9 @@ control `GET /api/agent/v1/requests` answers `401 {"error":"This agent key is no
 | `GET https://skipwait.me/api/agent/v1/privacy/requests` | `404 {"error":"Not found"}` |
 | `GET https://skipwait.me/api/agent/v1/requests` (control) | `401 {"error":"This agent key is not valid"}` |
 
-The grant surface (`server/seekerAgentRoutes.ts`, 104 `/api/agent/v1/*` routes) has no
-privacy-requests route; `shared/seekerAgents.ts` has no privacy-request schema or error
-(`AGENT_ERROR` at `:704`); `server/seekerAgentDeps.ts` has no privacy-requests dep;
-`client/public/llms.txt` never mentions privacy requests (0 matches). No open row or pull request
-covers it (board and open PRs checked 22 Dec 2026; the other agent rows cover other actions such as
-`AGENT-ACT-data-export`, `AGENT-ACT-verified-history`, `AGENT-ACT-safety-reports` and
-`AGENT-ACT-account-sessions`), and no decision keeps the privacy-requests list person-only.
-
-What a person hits: they ask their assistant "did my account deletion request go through?" or
-"what privacy requests do I have open?", and the assistant can request, check and download their
-data export (`AGENT-ACT-data-export`) but cannot read the privacy-requests list the Settings panel
-shows; the person must open Settings and read it by hand.
+At registration (main `ed1751935`), an assistant could check a data export but could not answer
+“Did my account deletion request go through?” The person had to open Settings to check. This read
+uses the same list without giving the assistant permission to request deletion.
 
 ## What to build (`owns`)
 
@@ -128,5 +119,9 @@ routes or contracts.
 
 ## Status
 
-- AGENT-ACT-privacy-requests: integration — gpt-6.3-astra · 8a63 — 2026-12-23 — [PR #4578](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4578) with `e35fd5720`: privacy requests 8/8 (different grant and browser owners, including an empty list), llms.txt 59/59, typecheck and build pass locally. These checks do not establish deployment.
-- done — 7759d879b — new-provider-18/deepseekv4.1-flash-1214 · 0ba6 — 2026-12-22 — branch agent/queue/agent-act-privacy-requests. Registered by CEO review (D-1077), 22 Dec 2026, main `ed1751935`. `GET /api/agent/v1/privacy-requests` (any live grant, read-only, 404 when the agent switch is off, 503 `AGENT_ERROR.privacyRequestsUnavailable` on a missing dep or store failure, no-store, `agent.privacy_requests_read` audit event with outcome only) reads the grant owner's own rows through `listMyPrivacyRequests`; `agentPrivacyRequestSchema`/`agentPrivacyRequestsResponseSchema` in `shared/seekerAgents.ts`; `privacyRequests` dep wired in `server/seekerAgentDeps.ts`; `client/public/llms.txt` acting sentence, path list and rules; red-first `server/seekerAgentPrivacyRequests.test.ts` 7/7 and `scripts/llmsTxt.test.ts` 52/52; `pnpm check` and `pnpm build` green; full vitest 29,571 passed with only pre-existing main/load flakes (the 4 rerun server files pass 254/254 alone).
+- AGENT-ACT-privacy-requests: takeover in progress — GPT-6.3 Astra (Xingchi 4) · c3e1 — 2026-12-23 — claim `4b412ddb3`, [PR #4578](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4578). Restored local `11dd2cd22` via `81f608730`; the merge with `b3886d1d3` retains `GET /api/agent/v1/quote`. Required CI and live verification pending.
+
+## Prior evidence (earlier revisions only)
+
+- 2026-12-22, `7759d879b`: the original build recorded 7/7 privacy-request tests, 52/52 llms.txt tests, typecheck and build passing locally.
+- 2026-12-23, `11dd2cd22` with main `e35fd5720`: the previous integration recorded `server/seekerAgentPrivacyRequests.test.ts` 8/8 (distinct grant and browser owners, including an empty list), `scripts/llmsTxt.test.ts` 59/59, typecheck and build passing locally. These results do not cover the current merge.

@@ -819,6 +819,20 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the referrer score block, never another person's score and never a ranking");
   });
 
+  it("documents the agent quote route and the truthful acting sentence (D-443, AGENT-ACT-quote)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading the pre-send quote for a job link, catalog job or opportunity through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("`/quote`"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/quote`");
+    expect(line).toContain("`GET /api/agent/v1/quote` needs the `lookup` scope");
+    expect(line).toContain("accepts `url`, `catalogJobId` or `opportunityId`");
+    expect(line).toContain("returns the same strict quote the person's ask form shows (the banded allocation when banded sales is on, the legacy level/cost otherwise)");
+    expect(line).toContain("read-only — sending and spending stay on the existing draft/send routes");
+  });
+
   it("documents the agent developer-apps routes and the truthful acting sentence (D-443, D-929)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

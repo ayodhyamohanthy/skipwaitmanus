@@ -308,7 +308,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectKeyboardFocusOnTabs(page);
 
         // Detail screens: Alerts and Roles get a back arrow that returns to Find in place.
-        await page.locator("header").getByRole("link", { name: "Alerts", exact: true }).click();
+        // Alerts is the navigation's own tab now; the top bar carries no second Alerts control.
+        await tap(page, tab(page, "Alerts"));
         await expect(page).toHaveURL(`${ORIGIN}/alerts`);
         await phoneScreen(page, info, `seeker-alerts-${viewport.width}`, [topBack(page)]);
         await markDocument(page, "alerts");

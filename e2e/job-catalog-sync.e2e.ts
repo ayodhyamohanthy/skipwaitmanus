@@ -1,5 +1,10 @@
 // Actual production factory and MySQL transactions; no application server or live
 // provider. The worker owns a random database, never the URL's existing schema.
+//
+// This fixture builds that schema by hand, from the deploy migrations listed below, and nothing here knows when the
+// app's schema moves past it. So: when a deploy migration adds or changes a column the sync selects, add that file to
+// the list in the fixture. Missing one does not fail a schema check - it fails later, at runtime, as
+// "Unknown column 'x' in 'field list'", which is how 0185 broke this file and catalog-sync-scale.e2e.ts on 23 Dec 2026.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
