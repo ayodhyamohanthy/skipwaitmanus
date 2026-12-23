@@ -18,7 +18,9 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean };
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean;
+  visible?: string[]; afterCapture?: string[]; screenshotError?: boolean; retry?: PageScript;
+};
 type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
 type ReadResponse = { status: () => number; ok: () => boolean; url: () => string; request: () => { method: () => string } };
 
@@ -53,7 +55,14 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
           let savedResponse: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
           const menuChecks = new Map<string, number>(); // BUG-4402: a signed-out first render shows the button after a reload
-          const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
+          let retry: PageScript | undefined, captured = false;
+          const pageScript = () => retry ?? pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
+          const scoped = (key: string) => ({
+            locator: (selector: string) => scoped(`${key} ${selector}`),
+            getByRole: (kind: string, opts?: { name: string; exact: boolean }) => scoped(`${key} ${kind}${opts?.exact ? `:${opts.name}` : ""}`),
+            getByText: (text: string, opts: { exact: boolean }) => scoped(`${key} text:${opts.exact ? text : ""}`),
+            isVisible: async () => ((captured && pageScript().afterCapture) || pageScript().visible || []).includes(key),
+          });
           return {
             setViewportSize: async (v: { width: number }) => { width = v.width; },
             on: (event: string, fn: (arg: unknown) => void) => { handlers[event] = fn; },
@@ -61,7 +70,10 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               calls.push(`GOTO ${url} ${width}`);
               current = new URL(url).pathname;
               savedOpen = false; savedSettled = false;
-              const s = pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
+              captured = false;
+              retry = undefined;
+              if (menuChecks.has(`${role}${current}@${width}`)) retry = pageScript().retry;
+              const s = pageScript();
               if (s.throws) throw new Error(echoPasswordInError ? `${s.throws} ${SEEKER_PW}` : s.throws);
               if (s.pageError) handlers.pageerror?.(new Error(echoPasswordInError ? `${s.pageError} ${SEEKER_PW}` : s.pageError));
               if (s.consoleError) handlers.console?.({ type: () => "error", text: () => s.consoleError });
@@ -85,6 +97,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
             url: () => `${ORIGIN}${current}`,
             evaluate: async () => Boolean(pageScript().sideways || (savedOpen && pageScript().savedSideways)),
             locator: (selector: string) => {
+              if (selector === `main[data-skipwait-screen="${current.slice(1)}"]` && role === "referrer") return scoped("");
               if (selector !== '[data-skipwait-saved-alerts="live"]') throw new Error("unexpected selector");
               const terminal = {
                 or: () => terminal, first: () => terminal,
@@ -140,6 +153,8 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
             keyboard: { press: async (key: string) => { calls.push(`KEY ${key} ${role}${current}@${width}`); menuOpen = false; } },
             screenshot: async (o: ScreenshotOptions) => {
               if (o.path.includes("alerts-saved-") && !savedSettled) throw new Error("saved capture before settled view");
+              if (pageScript().screenshotError) throw new Error("capture failed");
+              captured = true;
               screenshots.push({ ...o }); calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png");
             },
             close: async () => {},
@@ -710,6 +725,83 @@ describe("runLiveQa", () => {
       }
     }
     expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
+  });
+
+  describe("referrer preference captures", () => {
+    const step = " region:Your next step";
+    const progress = ' list:Setup progress li[aria-current="step"]';
+    const saved = [`${step} text:Your referral preferences are saved. You can update them whenever you need.`, `${step} link:Edit referral settings`];
+    const ready = [`${progress} text:Current step: Ready`, `${step} status text:Saved`, `${step} status button:Edit`, `${step} status link:Go to referrer home`];
+    const wizard = [`${progress} text:Current step: Roles`, `${step} heading:Which roles can you judge?`];
+    const queue = `${step} link:Open referral queue`;
+    const waiting = [queue, `${step} text:Review the referral requests waiting for you.`];
+    const referrer = { roles: ["referrer"] };
+
+    it("labels only the saved-idle and Ready screenshots at both widths in JSON and Markdown", async () => {
+      const h = harness({ pages: { "referrer/referrer-home": { visible: saved }, "referrer/referrer-setup": { visible: ready } } });
+      const { code, summary } = await run(h, referrer);
+      const written = JSON.parse(h.files.get("live-qa/summary.json") ?? "{}");
+      expect(written).toEqual(summary);
+      expect(code).toBe(0);
+      expect(bugsFromSummary(written)).toEqual([]);
+      expect(written.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toHaveLength(4);
+      for (const { width } of VIEWPORTS) {
+        for (const [route, preferenceState] of [["/referrer-home", "saved-idle"], ["/referrer-setup", "ready-summary"]]) {
+          expect(written.roles[0].routes).toContainEqual(expect.objectContaining({ route, width, preferenceState, capture: `referrer/${captureName(route, width)}` }));
+          expect(h.summaries[0]).toContain(`| referrer | ${route} | ${width} | 200 | Title ${route} | ok | ${preferenceState} |`);
+        }
+      }
+      expect(h.calls.filter(c => c.startsWith("CLICK ")).every(c => c.startsWith("CLICK Account menu "))).toBe(true);
+    });
+
+    it.each([
+      [waiting, wizard, "waiting", "wizard"],
+      [[queue], [], "unknown", "unknown"],
+      [[queue, `${step} text:We are checking your verified access and referral queue.`], [`${step} text:We are checking your verified work email and saved referral preferences.`], "loading", "loading"],
+      [[queue, `${step} text:You can still open your referral queue while we reconnect.`], [`${step} text:Return to your referrer home while we reconnect.`], "unavailable", "unavailable"],
+      [[`${step} link:Set referral preferences`], ready.slice(1), "setup-prompt", "unknown"],
+      [[`${step} link:Review referral settings`], ready.slice(0, -1), "review-settings", "unknown"],
+      [saved.slice(0, 1), ready.filter(item => !item.endsWith("button:Edit")), "unknown", "unknown"],
+      [[...saved, queue], [...ready, ...wizard], "unknown", "unknown"],
+    ] as const)("describes %s and %s without changing verdicts", async (home, setup, homeState, setupState) => {
+      const h = harness({ pages: { "referrer/referrer-home": { visible: [...home] }, "referrer/referrer-setup": { visible: [...setup] } } });
+      const { code, summary } = await run(h, referrer);
+      expect(summary.roles[0].routes.slice(0, 2)).toMatchObject([{ preferenceState: homeState }, { preferenceState: setupState }]);
+      expect(code).toBe(0);
+      expect(bugsFromSummary(summary)).toEqual([]);
+    });
+
+    it("rejects a changed screen, non-200, redirect or failed locator without recording its error text", async () => {
+      const h = harness({ pages: {
+        "referrer/referrer-home@1280": { visible: saved, afterCapture: waiting },
+        "referrer/referrer-setup@1280": { visible: ready, status: 404 },
+        "referrer/referrer-home@390": { visible: saved, finalPath: "/sign-in" },
+        "referrer/referrer-setup@390": { get visible(): string[] { throw new Error("private preference text"); } },
+      } });
+      const { code, summary } = await run(h, referrer);
+      expect(code).toBe(0);
+      expect(summary.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toMatchObject([
+        { preferenceState: "unknown" }, { preferenceState: "unavailable" }, { preferenceState: "redirected" }, { preferenceState: "unknown" },
+      ]);
+      expect(everything(h)).not.toMatch(/private preference text|saved-idle|ready-summary/);
+    });
+
+    it("replaces rather than reuses evidence on a reload, even if navigation or capture fails", async () => {
+      const reload = (visible: string[], retry: PageScript) => ({ visible, accountMenuButtonAfterRetry: true, retry });
+      const h = harness({ pages: {
+        "referrer/referrer-home@1280": reload(saved, { visible: waiting }),
+        "referrer/referrer-setup@1280": reload(ready, { visible: wizard }),
+        "referrer/referrer-home@390": reload(saved, { throws: "navigation failed" }),
+        "referrer/referrer-setup@390": reload(ready, { visible: ready, screenshotError: true }),
+      } });
+      const { code, summary } = await run(h, referrer);
+      expect(code).toBe(1);
+      expect(summary.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toMatchObject([
+        { preferenceState: "waiting" }, { preferenceState: "wizard" },
+        { preferenceState: "unavailable", capture: null, status: null }, { preferenceState: "unavailable", capture: null },
+      ]);
+      expect(everything(h)).not.toMatch(/saved-idle|ready-summary/);
+    });
   });
 
   it("runs one role on request", async () => {

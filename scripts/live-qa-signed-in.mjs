@@ -139,12 +139,12 @@ const messageOf = error => (error instanceof Error ? error.message : String(erro
 export function markdownOf(summary) {
   const rows = ["## Live QA (signed in)", "", `Origin ${summary.origin} · API \`${short(summary.release.api)}\` · web \`${short(summary.release.web)}\``, ""];
   if (summary.inconclusive) return `${[...rows, "Inconclusive: the live release changed during the run; no route results were recorded and no bugs filed."].join("\n")}\n`;
-  rows.push("| Role | Route | Width | Status | Title | Result |", "|---|---|---|---|---|---|");
+  rows.push("| Role | Route | Width | Status | Title | Result | Preferences (capture) |", "|---|---|---|---|---|---|---|");
   for (const role of summary.roles) {
-    if (!role.signIn?.ok) { rows.push(`| ${role.role} | sign-in | | ${role.signIn?.status ?? ""} | | FAILED: ${cell(role.signIn?.message)} |`); continue; }
+    if (!role.signIn?.ok) { rows.push(`| ${role.role} | sign-in | | ${role.signIn?.status ?? ""} | | FAILED: ${cell(role.signIn?.message)} | |`); continue; }
     for (const r of role.routes) {
       const result = r.fails.length ? `FAIL: ${r.fails.join("; ")}` : r.findings.length ? r.findings.join("; ") : "ok";
-      rows.push(`| ${role.role} | ${r.route} | ${r.width} | ${r.status ?? ""} | ${cell(r.title)} | ${cell(result)} |`);
+      rows.push(`| ${role.role} | ${r.route} | ${r.width} | ${r.status ?? ""} | ${cell(r.title)} | ${cell(result)} | ${cell(r.preferenceState)} |`);
     }
   }
   return `${rows.join("\n")}\n`;
@@ -175,7 +175,55 @@ async function releaseOf(fetchText) {
   return release;
 }
 
+// D-492: describe the screen, not the account. Probe only fixed, scoped markers, without waiting for
+// a particular outcome or returning page text (including Playwright's diagnostics) to the report.
+async function preferenceStateOf(page, { status, route, finalPath }) {
+  try {
+    if (status !== 200) return "unavailable";
+    if (finalPath !== route || pathOf(page.url()) !== route) return "redirected";
+    const screen = page.locator(`main[data-skipwait-screen="${route.slice(1)}"]`);
+    const step = screen.getByRole("region", { name: "Your next step", exact: true });
+    const text = (scope, value) => scope.getByText(value, { exact: true }).isVisible();
+    const control = (scope, role, name) => scope.getByRole(role, { name, exact: true }).isVisible();
+    const home = route === "/referrer-home";
+    const [loading, reconnecting] = await Promise.all([
+      text(step, home ? "We are checking your verified access and referral queue." : "We are checking your verified work email and saved referral preferences."),
+      text(step, home ? "You can still open your referral queue while we reconnect." : "Return to your referrer home while we reconnect."),
+    ]);
+    if (reconnecting) return "unavailable";
+    if (loading) return "loading";
+
+    if (home) {
+      const [saved, edit, prompt, review, queue, waiting] = await Promise.all([
+        text(step, "Your referral preferences are saved. You can update them whenever you need."),
+        control(step, "link", "Edit referral settings"), control(step, "link", "Set referral preferences"),
+        control(step, "link", "Review referral settings"), control(step, "link", "Open referral queue"),
+        text(step, "Review the referral requests waiting for you."),
+      ]);
+      // Pending and failed reads also offer the queue link. Require its waiting reason, not just the link.
+      if (saved !== edit || waiting !== queue || [edit, prompt, review, queue].filter(Boolean).length !== 1) return "unknown";
+      return saved ? "saved-idle" : waiting ? "waiting" : review ? "review-settings" : "setup-prompt";
+    }
+
+    // All four step names appear on desktop. Only the current list item identifies the Ready step.
+    const current = screen.getByRole("list", { name: "Setup progress", exact: true }).locator('li[aria-current="step"]');
+    const summary = step.getByRole("status");
+    const [roles, wizard, ...ready] = await Promise.all([
+      text(current, "Current step: Roles"), control(step, "heading", "Which roles can you judge?"),
+      text(current, "Current step: Ready"), text(summary, "Saved"),
+      control(summary, "button", "Edit"), control(summary, "link", "Go to referrer home"),
+    ]);
+    if (roles || wizard) return roles && wizard && !ready.some(Boolean) ? "wizard" : "unknown";
+    return ready.every(Boolean) ? "ready-summary" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 async function visit(page, role, route, viewport, current, io, redact) {
+  const checkPreferences = role === "referrer" && (route === "/referrer-home" || route === "/referrer-setup");
+  // The account-menu retry reuses this row. A failed revisit must not point to the first capture.
+  if (checkPreferences) Object.assign(current, { status: null, title: null, finalPath: null, capture: null, preferenceState: "unavailable" });
   try {
     const response = await page.goto(`${ORIGIN}${route}`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
     await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
@@ -184,8 +232,10 @@ async function visit(page, role, route, viewport, current, io, redact) {
     current.finalPath = pathOf(page.url());
     if (viewport.width === 390) current.sideways = Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
     const file = path.join(io.outDir, role, captureName(route, viewport.width));
+    const before = checkPreferences && await preferenceStateOf(page, current);
     await page.screenshot({ path: file, fullPage: true });
     current.capture = path.relative(io.outDir, file);
+    if (checkPreferences) current.preferenceState = before === await preferenceStateOf(page, current) ? before : "unknown";
   } catch (error) {
     current.navigationError = redact(messageOf(error));
   }
@@ -313,6 +363,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
               }
             }
             Object.assign(current, judgeRoute(current));
+            if (current.preferenceState && current.fails.length) current.preferenceState = "unavailable";
             result.routes.push(current);
             say(`${role} ${route} @${viewport.width}: ${current.status ?? "-"} ${current.fails.length ? `FAIL ${current.fails.join("; ")}` : current.findings.join("; ") || "ok"}`);
           }
