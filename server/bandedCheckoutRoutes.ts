@@ -104,7 +104,9 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
     try {
       runtime = demo ? resolveBillingRuntimeForAccount(identity?.account) : checkout ? bandedRuntime(checkout) : null;
     } catch {
-      runtime = null;
+      // The demo TEST-site runtime is unavailable (TEST keys not configured). The offer read must not fail
+      // the page: fall back to the normal runtime so the demo seeker still gets a truthful offer.
+      runtime = demo && checkout ? bandedRuntime(checkout) : null;
     }
     if (!checkout || !runtime) return res.status(503).json(notConfigured);
     try {
