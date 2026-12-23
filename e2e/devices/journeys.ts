@@ -132,28 +132,34 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       if (!new URL(page.url()).pathname.startsWith("/explore")) {
         await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       }
-      // A phone's search is a picker, not a list of links: the matches render with a "Find your company" action, so
-      // the journey picks the exact company and submits the picker. The desktop anchor shape is tried first.
+      // The results mount after the search runs client-side, so the journey waits for the app's own link to the company
+      // page before it taps anything. Run 51228874685 proved why: probing immediately found the picker's controls first,
+      // clicked one, and opened the picker instead of the company, while the link it wanted (a[href=/explore/wipro])
+      // was already on its way. Wait for the link, tap the link; the picker stays as the fallback shape.
       const heading = page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true });
-      const candidates = [
-        page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first(),
-        page.getByRole("link", { name: /^Wipro$/ }).first(),
-        page.getByRole("button", { name: /^Wipro$/ }).first(),
-        page.getByText(/^Wipro$/, { exact: true }).first(),
-      ];
-      let opened = false;
+      const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       const tried: string[] = [];
-      for (const [index, candidate] of candidates.entries()) {
-        const visible = await candidate.isVisible().catch(() => false);
-        tried.push(`#${index}:${visible ? "visible" : "absent"}`);
-        if (!visible) continue;
-        await candidate.click({ timeout: STEP_TIMEOUT }).catch(() => {});
-        const find = page.getByRole("button", { name: /^Find your company$/ }).first();
-        const findVisible = await find.isVisible().catch(() => false);
-        tried.push(`find:${findVisible ? "visible" : "absent"}`);
-        if (findVisible) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
-        if (await heading.isVisible({ timeout: 20_000 }).catch(() => false)) { opened = true; break; }
-        tried.push(`after:#${index}=${page.url().split("?")[0]}`);
+      let opened = false;
+      const mounted = await companyLink.waitFor({ state: "visible", timeout: 30_000 }).then(() => true).catch(() => false);
+      tried.push(`anchor:${mounted ? "visible" : "absent"}`);
+      if (mounted) {
+        await companyLink.click({ timeout: STEP_TIMEOUT })
+          .catch(error => { tried.push(`anchor-click:${String((error as Error)?.message ?? error).slice(0, 80)}`); });
+        opened = await heading.isVisible({ timeout: STEP_TIMEOUT }).catch(() => false);
+        tried.push(`after-anchor=${page.url().split("?")[0]}`);
+      }
+      if (!opened) {
+        // The other shape this screen has: a picker. Choose the exact company, then submit the picker.
+        const option = page.getByRole("option", { name: /^Wipro( Enterprises)?\b/ }).first();
+        const optionVisible = await option.isVisible().catch(() => false);
+        tried.push(`option:${optionVisible ? "visible" : "absent"}`);
+        if (optionVisible) {
+          await option.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+          const find = page.getByRole("button", { name: /^Find your company$/ }).first();
+          if (await find.isVisible().catch(() => false)) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+          opened = await heading.isVisible({ timeout: 30_000 }).catch(() => false);
+          tried.push(`after-picker=${page.url().split("?")[0]}`);
+        }
       }
       if (!opened) {
         // Name what the page offers, so the next run does not guess: every control whose text mentions Wipro.
@@ -162,7 +168,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           .slice(0, 8)
           .map(element => `${element.tagName.toLowerCase()}[${element.getAttribute("role") ?? ""}] "${(element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}" href=${element.getAttribute("href") ?? "-"}`)
           .join(" | ")).catch(() => "unreadable");
-        throw new Error(`the Wipro result did not open its company page (tried ${tried.join(", ")}; page offers: ${offers})`);
+        // The headings are here too: the company page may be reached and still carry different words than expected, and
+        // the next run should say which instead of looking like the same failure again.
+        const headings = await page.evaluate(() => [...document.querySelectorAll("h1,h2,h3")]
+          .map(element => (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60))
+          .filter(Boolean).slice(0, 6).join(" | ")).catch(() => "unreadable");
+        throw new Error(`the Wipro result did not open its company page (tried ${tried.join(", ")}; page offers: ${offers}; headings: ${headings})`);
       }
       await expect(heading).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))
