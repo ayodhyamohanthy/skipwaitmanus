@@ -19,12 +19,25 @@ const INTERACTIVE = "a[href], button, input, select, textarea, [role=button], [r
 /** Installs the performance observers a later read needs. Call before the first navigation. */
 export async function watchPerformance(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number };
+    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
     w.__lcp = 0;
     w.__cls = 0;
     try {
       new PerformanceObserver(list => {
-        for (const entry of list.getEntries()) w.__lcp = Math.max(w.__lcp ?? 0, entry.startTime);
+        for (const entry of list.getEntries()) {
+          if (entry.startTime < (w.__lcp ?? 0)) continue;
+          w.__lcp = entry.startTime;
+          // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
+          // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
+          // element, so its absence is recorded as such rather than guessed.
+          const paint = entry as unknown as { element?: Element | null; url?: string };
+          const element = paint.element ?? null;
+          w.__lcpElement = {
+            tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
+            src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
+            text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+          };
+        }
       }).observe({ type: "largest-contentful-paint", buffered: true });
     } catch { /* not supported on this engine */ }
     try {
@@ -46,7 +59,7 @@ export async function watchPerformance(page: Page): Promise<void> {
  */
 export async function performance(page: Page): Promise<Measurement[]> {
   const read = await page.evaluate(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number };
+    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
     const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
     const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const slowest = [...resources].sort((a, b) => b.duration - a.duration);
@@ -56,6 +69,7 @@ export async function performance(page: Page): Promise<Measurement[]> {
     return {
       lcp: w.__lcp ?? null,
       cls: w.__cls ?? null,
+      lcpElement: w.__lcpElement ?? null,
       network: connection
         ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
         : "not reported",
@@ -69,6 +83,9 @@ export async function performance(page: Page): Promise<Measurement[]> {
   return [
     { name: "lcp_ms", value: read.lcp === null ? null : Math.round(read.lcp) },
     { name: "cls", value: read.cls === null ? null : Math.round(read.cls * 1000) / 1000 },
+    { name: "lcp_element", value: read.lcpElement
+      ? `${read.lcpElement.tag}${read.lcpElement.src ? ` ${read.lcpElement.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${read.lcpElement.text ? ` "${read.lcpElement.text}"` : ""}`
+      : "not reported by this engine" },
     { name: "network", value: read.network },
     { name: "slowest_request", value: read.slowest },
     { name: "slowest_api_request", value: read.slowestApi },
