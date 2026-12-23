@@ -5976,7 +5976,7 @@
       "tier": 2,
       "lane": "picker-bug-post-fix-failure",
       "branch": "agent/queue/picker-bug-post-fix-failure",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [],
       "owns": [
