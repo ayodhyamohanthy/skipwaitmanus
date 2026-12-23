@@ -160,14 +160,14 @@ describe("sale state and free-card mirrors (FIRSTVISIT-pricing-consistency, D-21
     expect(BANDED_SALES_ON).toBe(true);
   });
 
-  it("keeps the free-card condition off while FREE_CREDITS_REQUIRE_CARD_VALIDATION is off", async () => {
+  it("requires a verified card for the free allowance, tracking FREE_CREDITS_REQUIRE_CARD_VALIDATION", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } = await import("./planFamily");
     const example = readFileSync(join(__dirname, "..", ".env.example"), "utf8");
     const vars = readFileSync(join(__dirname, "..", "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
-    expect(example).toMatch(/^FREE_CREDITS_REQUIRE_CARD_VALIDATION=false$/m);
+    expect(example).toMatch(/^FREE_CREDITS_REQUIRE_CARD_VALIDATION=true$/m);
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(/"FREE_CREDITS_REQUIRE_CARD_VALIDATION"\s*:\s*"true"/.test(vars));
-    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(false);
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
   });
 });
