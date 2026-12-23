@@ -49,6 +49,20 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
       const request = route.request();
       const url = new URL(request.url());
       const json = (body: object, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // DESIGN-BENCHMARK-AUDIT section 12: client/index.html ships Cloudflare Web Analytics as a
+      // first-party script tag so the owner has real-user LCP and INP, which lab numbers cannot show.
+      // So the browser fetches that script on every page, this loopback one included: it is our own
+      // document asking, not the edge injecting into the page. On the real zone the beacon reports to
+      // skipwait.me itself (connect-src 'self' covers it); on loopback there is no zone, so it reports
+      // to cloudflareinsights.com. Exactly these two URLs are expected, and nothing else: any other
+      // external origin still fails the run, so the assertion keeps its teeth.
+      const CLOUDFLARE_ANALYTICS = new Set([
+        "https://static.cloudflareinsights.com/beacon.min.js",
+        "https://cloudflareinsights.com/cdn-cgi/rum",
+      ]);
+      if (CLOUDFLARE_ANALYTICS.has(`${url.origin}${url.pathname}`)) {
+        return request.method() === "GET" ? route.continue() : route.fulfill({ status: 204, body: "" });
+      }
       if (url.origin !== ORIGIN) {
         unexpected.push(`Blocked external ${request.method()} ${url.origin}${url.pathname}`);
         return route.abort("blockedbyclient");
