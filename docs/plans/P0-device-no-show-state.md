@@ -25,3 +25,7 @@
 4. When on, keep `runSuspendedSignIn` strict: refusal, rule, call time, appeal date and link, no session. The Explore `AskDrawer.tsx` currently lacks the warning mount. Adding it is a separate enabled-release prerequisite. A missing warning must fail; do not switch to another screen or simulate a pass.
 
 **Proof and rollback:** Run the focused suite, typecheck and exact-head CI. Target both runners passing both state contracts in fixtures and 2/2 real quick journeys reaching Send and Accept on the verified release. Record actual build, device session IDs, skips, failures and remaining gaps separately. Enabled-device proof remains open until an authorized enabled environment exists. Keep the existing free-only limits, serial execution, protected evidence and alerts. No new spend, secrets, provisioning, payment, flag flip, product, login or policy change. Roll back the test and workflow changes together; retain failures as unverified coverage.
+
+## Status
+
+- P0-device-no-show-state: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — branch agent/queue/p0-device-no-show-state
