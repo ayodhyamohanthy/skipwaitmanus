@@ -116,17 +116,17 @@ describe("/refer, the referrer's door", () => {
     expect(screen.getByTestId("refer-request-outcome").textContent).toBe(REFER_DOOR.art.passed);
   });
 
-  it("prints the five employer-rules points word for word, each behind a closed mark", () => {
+  it("prints the five employer-rules points word for word, all of them open (owner, 22 Dec 2026)", () => {
     render(<ReferDoor />);
     const facts = screen.getByTestId("refer-facts");
-    const details = Array.from(facts.querySelectorAll("details"));
-    expect(details).toHaveLength(EMPLOYER_RULES_POINTS.length);
+    // Open, not collapsed: a person arriving anxious must not have to click five times for the reassurance.
+    expect(facts.querySelectorAll("details")).toHaveLength(0);
+    const items = Array.from(facts.querySelectorAll("li"));
+    expect(items).toHaveLength(EMPLOYER_RULES_POINTS.length);
     EMPLOYER_RULES_POINTS.forEach((point, index) => {
-      const mark = details[index]!;
-      expect(mark.open).toBe(false);
-      expect(mark.querySelector("summary")?.textContent).toBe(point.title);
-      // The sentence is in the HTML even while the mark is closed (D-443).
-      expect(mark.textContent).toContain(point.body);
+      const item = items[index]!;
+      expect(item.textContent).toContain(point.title);
+      expect(item.textContent).toContain(point.body);
     });
   });
 
@@ -160,5 +160,36 @@ describe("/refer, the referrer's door", () => {
         window.history.replaceState({}, "", "/");
       }
     }
+  });
+});
+
+describe("/refer when a referral-request email sends someone here (REFER-door-arrival)", () => {
+  afterEach(() => { window.history.pushState({}, "", "/refer"); });
+
+  it("names the company in the h1 and draws the request card from the link, with no fetch", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&role=Forward+Deployment+Strategy&location=San+Francisco&employment=Full-time&posted=2+days+ago");
+    render(<ReferDoor />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("A candidate asked for a referral at OpenAI.");
+    const card = screen.getByTestId("refer-request-card");
+    expect(within(card).getByRole("heading", { level: 2 }).textContent).toBe("Forward Deployment Strategy");
+    expect(card.textContent).toContain("San Francisco \u00b7 Full-time \u00b7 Posted 2 days ago");
+    expect(card.textContent).toContain(REFER_DOOR.arrival.closedSlot);
+    expect(card.textContent).toContain(REFER_DOOR.arrival.actionsNote);
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.accept })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.pass })).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("never puts the candidate's note on the page, whatever the link carries", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&role=Designer&note=Six+years+running+forward-deployed+pilots");
+    render(<ReferDoor />);
+    expect(screen.queryByText(/forward-deployed pilots/i)).toBeNull();
+  });
+
+  it("renders today's door with no card when the link carries no company", async () => {
+    window.history.pushState({}, "", "/refer?request=123&role=Designer");
+    render(<ReferDoor />);
+    expect(screen.queryByTestId("refer-request-card")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
   });
 });

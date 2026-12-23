@@ -17,7 +17,7 @@ import {
 } from "./activationFunnel";
 import { registerPrivateReferralRoutes } from "../server/privateReferralRoutes";
 
-const NOW = Date.parse("2026-12-19T00:00:00.000Z");
+const NOW = Date.parse("2026-12-23T00:00:00.000Z");
 const DAY = 86_400_000;
 const at = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
 
@@ -43,6 +43,13 @@ const authEvent = (overrides: Partial<ActivationFunnelAuthEventRow> & { action: 
   createdAt: at(1),
   ...overrides,
 });
+
+const signIn = (actorUserId: number | null, createdAt: Date | string = at(3)) => authEvent({
+  action: "auth.password_sign_in", actorUserId, createdAt,
+  metadata: JSON.stringify({ plane: "seeker", maskedEmail: actorUserId === null ? "m***@example.test" : undefined }),
+});
+const conversion = (signedInAccounts: number, sendingAccounts: number, conversionPct: number | null) =>
+  ({ signedInAccounts, sendingAccounts, conversionPct });
 
 describe("activation funnel contract and builder (D-054)", () => {
   it("returns every step in order and marks visit and ask drafted not measured server-side", () => {
@@ -86,7 +93,8 @@ describe("activation funnel contract and builder (D-054)", () => {
     const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents });
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.sign_in).toMatchObject({ measured: true, count: 5, conversionPct: null });
-    expect(byKey.request_sent).toMatchObject({ measured: true, count: 4, conversionPct: 80 });
+    expect(byKey.request_sent).toMatchObject({ measured: true, count: 4, conversionPct: null });
+    expect(funnel.requestConversion).toEqual(conversion(2, 0, 0));
     expect(byKey.seen_by_referrer).toMatchObject({ measured: true, count: 3, conversionPct: 75 });
     expect(byKey.accepted).toMatchObject({ measured: true, count: 2, conversionPct: 67 });
     expect(byKey.referred).toMatchObject({ measured: true, count: 1, conversionPct: 50 });
@@ -103,7 +111,8 @@ describe("activation funnel contract and builder (D-054)", () => {
       transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
       transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
     ];
-    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, sandboxSeekerId: 77, requests, transitions, authEvents: [] });
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, sandboxSeekerId: 77, requests, transitions, authEvents: [signIn(88)] });
+    expect(funnel.requestConversion).toEqual(conversion(1, 1, 100));
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.request_sent.count).toBe(1);
     expect(byKey.seen_by_referrer.count).toBe(1);
@@ -195,7 +204,8 @@ describe("activation funnel contract and builder (D-054)", () => {
     const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions: [], authEvents });
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.sign_in.count).toBe(10);
-    expect(byKey.request_sent).toMatchObject({ count: 5, conversionPct: 50 });
+    expect(byKey.request_sent).toMatchObject({ count: 5, conversionPct: null });
+    expect(funnel.requestConversion).toEqual(conversion(10, 5, 50));
   });
 
   it("counts legacy no-plane events only when the action is seeker-only by construction (D-644)", () => {
@@ -214,6 +224,118 @@ describe("activation funnel contract and builder (D-054)", () => {
       ],
     });
     expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(3);
+    expect(funnel.requestConversion).toEqual(conversion(2, 0, 0));
+  });
+});
+
+describe("observed account conversion (D-1154)", () => {
+  it.each([
+    { actors: [1], senders: [1, 1], expected: conversion(1, 1, 100) },
+    { actors: [1, 2], senders: [1, 1], expected: conversion(2, 1, 50) },
+    { actors: [1, 2], senders: [3, 4], expected: conversion(2, 0, 0) },
+    { actors: [1, 2], senders: [1, 2], expected: conversion(2, 2, 100) },
+    { actors: [1], senders: [], expected: conversion(1, 0, 0) },
+    { actors: [null], senders: [1], expected: conversion(0, 0, null) },
+  ])("matches $actors to $senders without dividing different units", ({ actors, senders, expected }) => {
+    const afterSend = (hours: number) => new Date(NOW - 2 * DAY + hours * 3_600_000);
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, authEvents: actors.map(id => signIn(id)),
+      visitCounts: [{ day: at(4), step: "landing_link_valid", source: "search", device: "mobile", count: 1 }],
+      requests: senders.map((jobSeekerId, i) => requestRow({
+        id: i + 1, jobSeekerId, companyDomain: `company${i}.test`, createdAt: at(2), coverageVisibleAt: afterSend(1),
+        role: "user", userSuspended: false, personSuspended: false,
+      })),
+      transitions: senders.length ? [
+        transition({ referralRequestId: 1, action: "claim", resultingStatus: "pending", createdAt: afterSend(2) }),
+        transition({ referralRequestId: 1, action: "review", createdAt: afterSend(3) }),
+        transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made", createdAt: afterSend(4) }),
+      ] : [],
+    });
+    expect(activationFunnelSchema.parse(funnel).requestConversion).toEqual(expected);
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.visit.count).toBe(1);
+    expect(byKey.sign_in).toMatchObject({ count: actors.length, conversionPct: null });
+    expect(byKey.request_sent).toMatchObject({ count: senders.length, conversionPct: null });
+    expect(byKey.seen_by_referrer.count).toBe(senders.length);
+    expect(byKey.accepted.count).toBe(senders.length ? 1 : 0);
+    expect(byKey.referred.count).toBe(senders.length ? 1 : 0);
+  });
+
+  it("uses the earliest qualifying sign-in and any later send, regardless of order", () => {
+    const authEvents = [signIn(1, at(1)), signIn(2), signIn(1), signIn(3)];
+    const requests = [
+      requestRow({ id: 1, jobSeekerId: 1, createdAt: at(4) }),
+      requestRow({ id: 2, jobSeekerId: 2, createdAt: at(4) }), // earlier only
+      requestRow({ id: 3, jobSeekerId: 3, createdAt: at(3) }), // tie
+      requestRow({ id: 4, jobSeekerId: 1, createdAt: at(2) }), // between sign-ins
+    ];
+    for (const rows of [{ authEvents, requests }, { authEvents: authEvents.toReversed(), requests: requests.toReversed() }]) {
+      const funnel = buildActivationFunnel({ nowMs: NOW, transitions: [], ...rows });
+      expect(funnel.requestConversion).toEqual(conversion(3, 2, 67));
+    }
+  });
+
+  it("includes both exact window edges but nothing a millisecond beyond them", () => {
+    const before = new Date(NOW - 30 * DAY - 1);
+    const after = new Date(NOW + 1);
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, transitions: [],
+      authEvents: [signIn(1, at(30)), signIn(2, at(0)), signIn(3, before), signIn(4, after), signIn(5)],
+      requests: [at(30), at(0), at(1), before, after].map((createdAt, i) => requestRow({ id: i + 1, jobSeekerId: i + 1, createdAt })),
+    });
+    expect(funnel.requestConversion).toEqual(conversion(3, 2, 67));
+    expect(funnel.steps.find(step => step.key === "request_sent")?.count).toBe(3);
+  });
+
+  it("never links invalid IDs, unlinked metadata, failed attempts or code sends", () => {
+    const invalid = [0, -1, 1.5, NaN];
+    const metadata = JSON.stringify({ plane: "seeker", emailKey: "shared-key", maskedEmail: "m***@example.test" });
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, transitions: [],
+      authEvents: [
+        ...invalid.map(id => signIn(id)), { ...signIn(1), outcome: "failure" },
+        authEvent({ action: "auth.seeker_email_code", actorUserId: 2, metadata: JSON.stringify({ reason: "check_email" }) }),
+        { ...signIn(null), metadata }, { ...signIn(3, at(1)), metadata },
+      ],
+      requests: [...invalid, 1, 2, 3].map((jobSeekerId, i) => requestRow({ id: i + 1, jobSeekerId, createdAt: at(2) })),
+    });
+    expect(funnel.requestConversion).toEqual(conversion(1, 0, 0));
+  });
+
+  it("rounds 29 of 200 up to 15%, multiplying before dividing", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, transitions: [], authEvents: Array.from({ length: 200 }, (_, i) => signIn(i + 1)),
+      requests: Array.from({ length: 29 }, (_, i) => requestRow({ id: i + 1, jobSeekerId: i + 1 })),
+    });
+    expect(activationFunnelSchema.parse(funnel).requestConversion).toEqual(conversion(200, 29, 15));
+    expect(activationFunnelSchema.safeParse({ ...funnel, requestConversion: conversion(200, 29, 14) }).success).toBe(false);
+  });
+});
+
+describe("requestConversion wire contract (D-1154)", () => {
+  const raw = buildActivationFunnel({ nowMs: NOW, authEvents: [signIn(1), signIn(2)], requests: [requestRow({ id: 1, jobSeekerId: 1 })], transitions: [] });
+  const valid = conversion(2, 1, 50);
+
+  it.each([
+    null, {}, { ...valid, actorUserId: 1 }, { ...valid, signedInAccounts: "2" },
+    conversion(-1, 0, 0), conversion(2, -1, -50), conversion(1.5, 1, 67), conversion(2, 0.5, 25),
+    conversion(0, 1, null), conversion(0, 0, 0), conversion(2, 0, null), conversion(2, 1, 49),
+    conversion(2, 1, 50.5), conversion(1, 1, 101), conversion(3, 1, 33), conversion(2, 2, 100),
+  ])("rejects malformed or contradictory aggregate %j", requestConversion => {
+    expect(activationFunnelSchema.safeParse({ ...raw, requestConversion }).success).toBe(false);
+  });
+
+  it.each(["sign_in", "request_sent"])("requires a known %s count even for an empty cohort", key => {
+    for (const steps of [raw.steps.filter(step => step.key !== key), raw.steps.map(step => step.key === key ? { ...step, count: null } : step)]) {
+      expect(activationFunnelSchema.safeParse({ ...raw, steps, requestConversion: conversion(0, 0, null) }).success).toBe(false);
+    }
+  });
+
+  it("preserves a strict aggregate while accepting earlier replies without it", () => {
+    const current = { ...raw, requestConversion: valid };
+    expect(activationFunnelSchema.parse(current)).toEqual(current);
+    const legacy = { windowDays: 30, generatedAt: at(0), steps: raw.steps.map(step => step.key === "sign_in" ? { ...step, conversionPct: 200 } : step) };
+    expect(activationFunnelSchema.parse(legacy)).toEqual(legacy);
   });
 });
 
@@ -244,7 +366,9 @@ describe("activation funnel real-ask scope (D-807)", () => {
       transition({ referralRequestId: 4, action: "approve", resultingStatus: "approved" }),
       transition({ referralRequestId: 5, action: "approve", resultingStatus: "approved" }),
     ];
-    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents: [] });
+    const authEvents = requests.map(row => signIn(row.jobSeekerId));
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents });
+    expect(funnel.requestConversion).toEqual(conversion(5, 1, 20));
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.request_sent.count).toBe(1);
     expect(byKey.seen_by_referrer.count).toBe(1);
@@ -295,7 +419,7 @@ describe("admin flow-health activation funnel route (D-054)", () => {
     nowMs: NOW, windowDays: 30,
     requests: [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) })],
     transitions: [transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" })],
-    authEvents: [authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) })],
+    authEvents: [signIn(101)],
     visitCounts: [{ day: new Date(NOW - DAY).toISOString().slice(0, 10), step: "landing_link_valid", source: "search", device: "mobile", count: 2 }],
   });
 
@@ -317,8 +441,9 @@ describe("admin flow-health activation funnel route (D-054)", () => {
     expect(response.status).toBe(200);
     expect(response.header["cache-control"]).toBe("private, no-store");
     expect(response.body.health.activationFunnel).toEqual(funnel);
+    expect(response.body.health.activationFunnel.requestConversion).toEqual(conversion(1, 1, 100));
     expect(response.body.health.funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
-    expect(JSON.stringify(response.body.health.activationFunnel)).not.toMatch(/userId|actorUserId|email|jobSeekerId|candidateName|personalPitch/);
+    expect(JSON.stringify(response.body.health.activationFunnel)).not.toMatch(/"id"|userId|actorUserId|email|jobSeekerId|candidateName|personalPitch|requestId|requestText|metadata/i);
   });
 
   it("keeps the existing response shape when the funnel is absent", async () => {
@@ -354,7 +479,8 @@ describe("activation funnel visit counts by source and device (D-937)", () => {
     });
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.visit).toMatchObject({ measured: true, count: 7, conversionPct: null, label: "Valid job-link previews" });
-    expect(byKey.sign_in).toMatchObject({ measured: true, count: 1, conversionPct: 14 });
+    expect(byKey.sign_in).toMatchObject({ measured: true, count: 1, conversionPct: null });
+    expect(funnel.requestConversion).toEqual(conversion(1, 0, 0));
     expect(byKey.ask_drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
     expect(funnel.visitCounts).toEqual({
       total: 7,

@@ -326,6 +326,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
+      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
+      for (const weight of [400, 500, 600, 700]) {
+        expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
+      }
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -552,11 +558,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
-    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
-    for (const view of views) {
-      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
-    }
+    // Each view carries its own h1 (A11Y-nojs-h1): the views are exclusive by width, so a visitor gets exactly
+    // one level-one heading whether or not JavaScript runs, at either width.
+    expect(dom.window.document.querySelectorAll("h1").length).toBe(2);
+    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(1);
     expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
@@ -850,6 +855,21 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
       },
     });
   }
+  function bootJobs(fonts?: FontLoader, nowMs?: number) {
+    const html = TEMPLATE
+      .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
+      .replace('<link rel="canonical" href="https://skipwait.me/" />', '<link rel="canonical" href="https://skipwait.me/jobs" />')
+      .replace('<div id="root"></div>', '<div id="root"><main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p></main></div>');
+    return new JSDOM(html, {
+      url: "https://skipwait.me/jobs",
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+      beforeParse(window: Window) {
+        if (fonts) Object.defineProperty(window.document, "fonts", { configurable: true, value: fonts });
+        if (nowMs !== undefined) window.performance.now = () => nowMs;
+      },
+    });
+  }
   const settle = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
   const hidden = (window: Window) => window.document.documentElement.classList.contains("sw-boot");
 
@@ -900,6 +920,15 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
     await settle(700);
     expect(hidden(dom.window)).toBe(true);
     await settle(1300);
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("Refs #4987: caps the /jobs snapshot font wait at the 2.5 s navigation deadline", async () => {
+    // The streamed /jobs snapshot can arrive after a slow stylesheet; its font wait must not run past
+    // 2.5 s navigation time, or the snapshot stays hidden until React mounts and the React H1 is the LCP.
+    const dom = bootJobs({ load: () => new Promise(() => {}) }, 2000);
+    await settle(700);
     expect(hidden(dom.window)).toBe(false);
     dom.window.close();
   });

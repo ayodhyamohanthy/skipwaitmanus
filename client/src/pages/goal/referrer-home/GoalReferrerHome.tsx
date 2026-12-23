@@ -23,6 +23,7 @@ import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/Re
 import { displayJobFunction } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+import { ReferrerRewardBadge } from "@/components/referrer-home/ReferrerRewardBadge";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
@@ -314,6 +315,8 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
             {pause.isError ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{pause.error.message || "We could not update your referral settings. Try again."}</p> : null}
+
+            <ReferrerRewardBadge impact={home.data?.impact ?? null} />
 
             <div className="mt-5 grid gap-2 gdesk:grid-cols-3">
               <CountCard label="Referral requests waiting" value={view.waiting.length} icon={<Inbox className="size-4" aria-hidden="true" />} />

@@ -36,7 +36,8 @@ describe("D-467 referrer conversation allowance", () => {
       const shell = screen.getByTestId("goal-shell");
       expect(within(shell).queryAllByTestId("goal-credits-pill")).toHaveLength(0);
       expect(within(shell).queryByRole("link", { name: /Open plan details/ })).toBeNull();
-      expect(within(shell).getByRole("link", { name: "Alerts" })).toBeTruthy();
+      // One Alerts item per layout (desktop rail, phone bar); jsdom applies no CSS, so both are here.
+      expect(within(shell).getAllByRole("link", { name: "Alerts" })[0]).toBeTruthy();
       if (loading) expect(screen.getByRole("status").textContent).toContain("Opening this private thread");
       else expect(screen.getByRole("button", { name: "Accept & connect" })).toBeTruthy();
       cleanup();

@@ -164,4 +164,5 @@ Growth loop: L4, the existing employee request-inbox journey; no new instrumenta
 
 ## Status
 
+- `REFER-verify-gate-copy`: done — 895587bfc — DeepSeek V4.1 Flash · 91f3 — 2026-12-23 — verification re-sync: PR #4792 merged on green CI; live web target `45c596f6cc605b5aa6e49f6bb937f57ec4a40e65` includes "The seeker's name and resume stay hidden until you accept." in its shipped source and focused gate test; row closed.
 - `REFER-verify-gate-copy`: todo — `new-provider-6/gpt-6.1-sol · a629` — 2026-12-22 — branch `agent/queue/refer-verify-gate-copy-seeker-20261222` (uncreated) — docs-only reopening under D-1022; remaining seeker-subject correction not built; live runtime acceptance unverified.

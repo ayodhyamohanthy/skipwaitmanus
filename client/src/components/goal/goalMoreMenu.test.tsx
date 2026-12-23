@@ -35,9 +35,10 @@ describe("GoalMoreMenu (W0)", () => {
     expect(menu.className).toContain("bottom-full");
     const rows = screen.getAllByRole("menuitem");
     // SCORECARD-nav-shell (owner, 21 Dec 2026, UX verdict 1): on a phone the app shell has no other route
-    // to the price, so Pricing and Plans lead the menu; the four disclosure rows and Give Feedback follow.
-    expect(rows.map(row => row.textContent)).toEqual(["Pricing", "Plans", "Help & safety", "Terms", "Privacy", "Support", "Give Feedback"]);
-    expect(rows.map(row => row.getAttribute("href"))).toEqual(["/pricing", "/plans", "/help", "/terms", "/privacy", "/support", null]);
+    // DAILY-RETURN-alerts-centre: the bar is four nav slots plus More, so Referrals offered leads the
+    // menu as a nav destination; Pricing and Plans follow, then the four disclosure rows and Give Feedback.
+    expect(rows.map(row => row.textContent)).toEqual(["Referrals offered", "Pricing", "Plans", "Help & safety", "Terms", "Privacy", "Support", "Give Feedback"]);
+    expect(rows.map(row => row.getAttribute("href"))).toEqual(["/wall", "/pricing", "/plans", "/help", "/terms", "/privacy", "/support", null]);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -46,7 +47,7 @@ describe("GoalMoreMenu (W0)", () => {
     render(<GoalMoreMenu variant="rail" feedbackEnabled={false} />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     const rows = screen.getAllByRole("menuitem");
-    expect(rows.map(row => row.textContent)).toEqual(["Pricing", "Plans", "Help & safety", "Terms", "Privacy", "Support"]);
+    expect(rows.map(row => row.textContent)).toEqual(["Referrals offered", "Pricing", "Plans", "Help & safety", "Terms", "Privacy", "Support"]);
   });
 
   it("closes on an outside pointer and never on a click inside the card", () => {

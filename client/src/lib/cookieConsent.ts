@@ -4,6 +4,7 @@
 import Clarity from "@microsoft/clarity";
 import { isClarityActive } from "@/lib/clarity";
 import { initMixpanel, optOutMixpanel } from "@/lib/mixpanel";
+import { trackLandingView } from "@/lib/journeyEvents";
 
 const STORAGE_KEY = "skipwait:cookie-consent";
 
@@ -40,8 +41,12 @@ export function saveCookieConsent(choice: CookieConsentChoice): void {
 export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void {
   // D-715: Mixpanel is the journey sink. It initialises only on "Accept all"; "Essential only"
   // and a later withdrawal opt the browser out, and no pre-consent event is queued or replayed.
-  if (choice === "all") initMixpanel();
-  else optOutMixpanel();
+  if (choice === "all") {
+    initMixpanel();
+    // D-715: the arrival is counted at the moment consent exists, not at mount, because the mount
+    // happens while the banner is up and pre-consent events are dropped by design.
+    trackLandingView(typeof window === "undefined" ? "/" : window.location.pathname);
+  } else optOutMixpanel();
   if (!isClarityActive()) return;
   try {
     Clarity.consentV2({ ad_Storage: "denied", analytics_Storage: choice === "all" ? "granted" : "denied" });

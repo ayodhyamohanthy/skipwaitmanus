@@ -5,7 +5,7 @@ import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, storedSourceEtag, type CatalogSourceActivity } from "./catalogSyncStore";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -182,6 +182,29 @@ describe("catalog publication ordering", () => {
     await syncOneSource(expected, store, NOW, async () => fullResponse('"next"', [3, 4]));
     expect(fixture.rows(catalogJobs).filter(job => !job.closedAt).map(job => job.externalId)).toEqual(["3", "4"]);
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: '"next"', lastCount: 2, lastFetchedAt: NOW });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): measured live on Genpact and Salesforce. The reader returned cursor:120, the
+// store ran it through the entity-tag parser, the parser dropped it, and the page then said "complete" over 120 of
+// 2,000 postings while the next sweep started at the top and never accumulated. The bug lived across the boundary
+// between the publication and the stored row, so this is the round trip, not either end of it.
+describe("a resume cursor survives the round trip into the stored row (JOBS-accumulate)", () => {
+  it("keeps our own cursor verbatim instead of dropping it as a non-entity-tag", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const jobs = [{ companyId: 3, sourceId: 7, externalId: "1", title: "Engineer", rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const, department: null, jobFunction: null, level: 5, applyUrl: "https://careers.example.test/jobs/1", snippet: "", publishedAt: null, employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey: null }];
+    await store.applyFetch(source, { notModified: false, jobs, etag: "cursor:120", whole: false }, NOW);
+    expect(fixture.rows(companyJobSources)[0].etag).toBe("cursor:120");
+  });
+
+  it("keeps a real entity-tag and refuses a value that is neither", () => {
+    expect(storedSourceEtag('W/"abc"')).toBe('W/"abc"');
+    expect(storedSourceEtag("cursor:120")).toBe("cursor:120");
+    expect(storedSourceEtag(" cursor:0 ")).toBe("cursor:0");
+    expect(storedSourceEtag("garbage")).toBeNull();
+    expect(storedSourceEtag(null)).toBeNull();
   });
 });
 

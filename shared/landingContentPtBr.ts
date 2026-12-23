@@ -33,6 +33,12 @@ const FAQ_PT_BR: LandingContent["faq"] = [
     { question: "Uma indicação garante entrevista?", answer: "Não. Os funcionários escolhem se ajudam, e uma indicação nunca garante entrevista, oferta ou emprego. Você pode retirar uma solicitação não reclamada a qualquer momento." },
 ];
 
+// 23 Dec 2026 (LANDING-hero-referrer-presence amendment): the English hero now carries the Ashby
+// conversion claim with its attribution in h1Sr. These translations keep their existing hero rather
+// than ship a translated 40%/3% number without a translated attribution and sample, which would be a
+// number without its source. When the copy is translated with the attribution intact, the claim moves
+// here too.
+
 export const LANDING_PT_BR: LandingContent = {
   title: "Consiga uma indicação de um funcionário verificado",
   summary: "Uma indicação pode aumentar suas chances de conseguir uma entrevista. skipwait.me é uma plataforma onde funcionários verificados indicam candidatos.",

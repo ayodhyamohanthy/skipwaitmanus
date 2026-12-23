@@ -84,21 +84,41 @@ export const BANDED_OFFER_TIMEOUT = "The plan check didn’t answer in time. Try
 
 const authHeaders = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
+const OFFER_RETRY_DELAY_MS = 1_500;
+
 export async function fetchBandedOffer(getToken: () => Promise<string | null>): Promise<BandedOfferResponse> {
-  let response: Response;
-  // The timer is ours rather than AbortSignal.timeout so the abandonment also works where that helper is
-  // missing; either way the card stops saying "Checking" and says what happened.
+  const deadline = Date.now() + BANDED_OFFER_TIMEOUT_MS;
   const controller = typeof AbortController === "function" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), BANDED_OFFER_TIMEOUT_MS) : null;
+  // One deadline also bounds work that cannot be aborted, notably the token lookup.
+  const timeoutError = new BandedOfferError(BANDED_OFFER_TIMEOUT);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => { controller?.abort(); reject(timeoutError); }, BANDED_OFFER_TIMEOUT_MS);
+  });
+  const bounded = <T>(work: Promise<T>) => Promise.race([work, timeout]);
+  let response: Response;
+  let payload: unknown;
   try {
-    response = await fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()), ...(controller ? { signal: controller.signal } : {}) });
+    const headers = authHeaders(await bounded(getToken()));
+    const getOffer = () => {
+      // A suspended tab can resume past the deadline before the timeout callback runs.
+      if (Date.now() >= deadline) throw timeoutError;
+      return bounded(fetch(BANDED_OFFER_PATH, { credentials: "include", headers, signal: controller?.signal }));
+    };
+    response = await getOffer();
+    // A cold container can answer 503 while starting. Retry only this read, never checkout.
+    if (response.status === 503 && Date.now() + OFFER_RETRY_DELAY_MS < deadline) {
+      await bounded(new Promise<void>(resolve => setTimeout(resolve, OFFER_RETRY_DELAY_MS)));
+      response = await getOffer();
+    }
+    payload = await bounded(response.json().catch(() => null));
+    if (Date.now() >= deadline) throw timeoutError;
   } catch (error) {
-    const timedOut = controller !== null && controller.signal.aborted;
-    throw new BandedOfferError(timedOut ? BANDED_OFFER_TIMEOUT : BANDED_OFFER_NETWORK);
+    if (error === timeoutError || controller?.signal.aborted || Date.now() >= deadline) throw timeoutError;
+    throw new BandedOfferError(BANDED_OFFER_NETWORK);
   } finally {
-    if (timer !== null) clearTimeout(timer);
+    clearTimeout(timer);
   }
-  const payload: unknown = await response.json().catch(() => null);
   // The route answers 200 {onSale:false} while sales are off; a 409 not_on_sale means the same.
   if (response.status === 409 && typeof payload === "object" && payload !== null && Reflect.get(payload, "code") === BANDED_REFUSALS.notOnSale) return { onSale: false };
   if (!response.ok) throw new BandedOfferError(BANDED_OFFER_ERROR);

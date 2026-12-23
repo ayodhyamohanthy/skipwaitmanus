@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { LANDING_GLOBE_COMPANIES } from "@shared/landingContent";
+import { useLandingWordmarks } from "./HeroLogoSlot";
 import { useLandingContent } from "@/lib/landingLocale";
 import type { LinkPick } from "./linkPick";
 
@@ -13,7 +14,22 @@ const LOGO_PREFIX = "#sw-logo-";
  * is retyped from the art. A card whose company has no directory page stays decoration. Everything
  * else in the drawing stays hidden from screen readers; the links are named "<Company> jobs".
  */
-export function linkGlobeCards(svg: SVGSVGElement, labels: { companies: string; jobsAt: string }, navigate: (href: string) => void): void {
+/**
+ * Names only companies that have a verified employee today (LANDING-hero-referrer-presence, D-592,
+ * widened 23 Dec 2026 to the globe). A card whose company the public presence read does not answer
+ * `present` for is not drawn, so the art never implies a referrer who has not joined yet.
+ */
+export function applyGlobePresence(svg: SVGSVGElement, present: readonly string[]): void {
+  svg.querySelectorAll(".sw-orbit-label").forEach(card => {
+    const symbol = card.querySelector("use")?.getAttribute("href") ?? "";
+    const company = symbol.startsWith(LOGO_PREFIX) ? LANDING_GLOBE_COMPANIES.find(item => item.slug === symbol.slice(LOGO_PREFIX.length)) : undefined;
+    const shown = company !== undefined && present.includes(company.slug);
+    card.setAttribute("aria-hidden", shown ? "false" : "true");
+    (card as SVGElement).style.display = shown ? "" : "none";
+  });
+}
+
+export function linkGlobeCards(svg: SVGSVGElement, labels: { companies: string; jobsAt: string }, navigate: (href: string) => void, present: readonly string[] = LANDING_GLOBE_COMPANIES.map(item => item.slug)): void {
   svg.removeAttribute("aria-hidden");
   svg.setAttribute("role", "group");
   svg.setAttribute("aria-label", labels.companies);
@@ -21,7 +37,7 @@ export function linkGlobeCards(svg: SVGSVGElement, labels: { companies: string; 
   svg.querySelectorAll(".sw-orbit-label").forEach(card => {
     const symbol = card.querySelector("use")?.getAttribute("href") ?? "";
     const company = symbol.startsWith(LOGO_PREFIX) ? LANDING_GLOBE_COMPANIES.find(item => item.slug === symbol.slice(LOGO_PREFIX.length)) : undefined;
-    if (!company) { card.setAttribute("aria-hidden", "true"); return; }
+    if (!company || !present.includes(company.slug)) { card.setAttribute("aria-hidden", "true"); return; }
     if (card.parentElement?.tagName.toLowerCase() === "a") return;
     const href = `/explore/${company.slug}`;
     const link = document.createElementNS(SVG_NS, "a");
@@ -60,6 +76,9 @@ export function LandingGlobe({ className = "", pick = null }: { className?: stri
   const stageRef = useRef<HTMLDivElement>(null);
   const navigate = useRef(setLocation);
   navigate.current = setLocation;
+  const present = useLandingWordmarks();
+  const presentRef = useRef<readonly string[]>(present ?? []);
+  presentRef.current = present ?? [];
   const labels = useRef({ companies: copy.globeCompaniesLabel, jobsAt: copy.globeJobsAt });
   labels.current = { companies: copy.globeCompaniesLabel, jobsAt: copy.globeJobsAt };
   useEffect(() => {
@@ -71,7 +90,10 @@ export function LandingGlobe({ className = "", pick = null }: { className?: stri
           if (cancelled || !markup || !artRef.current || !stageRef.current) return;
           artRef.current.innerHTML = markup;
           const svg = artRef.current.querySelector("svg");
-          if (svg) linkGlobeCards(svg, labels.current, href => navigate.current(href));
+          if (svg) {
+            applyGlobePresence(svg, presentRef.current);
+            linkGlobeCards(svg, labels.current, href => navigate.current(href), presentRef.current);
+          }
           stageRef.current.dataset.art = "true";
         })
         .catch(() => {});
@@ -84,6 +106,14 @@ export function LandingGlobe({ className = "", pick = null }: { className?: stri
     const timer = setTimeout(fill, 1);
     return () => { cancelled = true; clearTimeout(timer); };
   }, []);
+  // The presence read can answer after the art lands: re-apply it so a company that has an employee
+  // today appears and one that does not stays out.
+  useEffect(() => {
+    const svg = artRef.current?.querySelector("svg");
+    if (!svg) return;
+    applyGlobePresence(svg, present ?? []);
+    linkGlobeCards(svg, labels.current, href => navigate.current(href), present ?? []);
+  }, [present]);
   return (
     <div data-testid="landing-globe" data-landing-stage data-pick={pick ? "true" : undefined} ref={stageRef} className={`sw-globe-stage ${className}`}>
       <div className="sw-globe-art" ref={artRef} />

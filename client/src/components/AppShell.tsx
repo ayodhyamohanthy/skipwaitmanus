@@ -96,7 +96,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
-      showAlerts={isLoaded && isSignedIn === true}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >
       <GoalLanguageConsent />
