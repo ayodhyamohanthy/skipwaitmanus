@@ -3680,3 +3680,9 @@ D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-06
 **Cursor · 20 active decisions:** 9/10: D-752, D-761. 8/10: D-742, D-744, D-746, D-749, D-753, D-754, D-756, D-757, D-758, D-759, D-760. 7/10: D-745, D-748, D-750, D-751, D-755. 6/10: D-743, D-747. Two of 37 sweeps were overdue; 23 locations exceeded the limit of 20 and broke remote search. D-753 superseded D-751's initial PR approach. Test incomplete region and city samples against known locations before broadening the rules.
 
 - Cursor: next extant entry **D-762**.
+
+## 23 Dec 2026 · D-515 CEO review db76 · picker re-sync churn
+
+**Active, 9/10.** [D-1155](../decisions/D-1155.md): a verification re-sync is handed to every new picker run while its holder is still working. The D-057 guard lock took 22 takeovers between 10:46 and 14:36 UTC, each cancelling CI on #5007. Registered [one `todo` row](PICKER-resync-lease.md), carrying over #4904's D-1143 draft under a free number. No new owner choice.
+
+- Cursor: unchanged; no wider audit claimed.
