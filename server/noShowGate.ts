@@ -6,9 +6,9 @@
 //
 // Everything that can enforce reads this function and nothing else reads the variable: the routes
 // (server/noShowRoutes.ts registers nothing when this is false), the admin Resolve/Dismiss decision
-// (server/_core/index.ts passes the decision only when this is true) and the lapse job. The client's
-// warning copy mirrors it through VITE_NO_SHOW_BAN, which the release contract keeps in step with
-// this key; a client mirror can never turn the rule on, because the server decides that here.
+// (server/_core/index.ts passes the decision only when this is true) and the lapse job. The warning a
+// person reads travels to the client on the session query (`me` in server/routers.ts), from this same
+// read, so the copy and the rule cannot disagree - and there is no build-time key to keep in step.
 //
 // Absent means off: only the exact string "true" enables it.
 export const noShowBanEnabled = (): boolean => process.env.NO_SHOW_BAN_ENABLED === "true";

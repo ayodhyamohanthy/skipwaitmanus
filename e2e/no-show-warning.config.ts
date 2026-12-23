@@ -1,0 +1,18 @@
+// NO-SHOW-ban (D-1141): the warning proof, on one real server with the switch ON.
+//
+// Every other journey runs against the switch as production ships it (unset), so the warning is
+// correctly absent there. This config starts the same server with NO_SHOW_BAN_ENABLED=true and runs
+// one spec against it: a real page, a real session, the real switch, two widths. One browser, one
+// job, no matrix - the point is the pixels, not coverage.
+import { defineConfig } from "playwright/test";
+import base from "./playwright.config";
+
+const webServer = base.webServer as { env?: Record<string, string> } | undefined;
+
+export default defineConfig({
+  ...base,
+  testMatch: "no-show-warning.e2e.ts",
+  webServer: webServer
+    ? { ...webServer, env: { ...(webServer.env ?? {}), NO_SHOW_BAN_ENABLED: "true" } }
+    : webServer,
+});
