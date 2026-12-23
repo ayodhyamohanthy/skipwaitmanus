@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// EXPLORE-real-device-paint (D-1168, issue #4994): /explore warms the ask drawer's chunk graph after the first
+// EXPLORE-real-device-paint (D-1168, issue 4994): /explore warms the ask drawer's chunk graph after the first
 // paint, so opening a company does not wait for its 43 assets on a slow phone.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

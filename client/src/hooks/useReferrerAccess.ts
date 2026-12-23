@@ -25,7 +25,7 @@ export type ReferrerAccessState =
 export const referrerAccessKey = (userId: string | null) => ["referrer-access", userId] as const;
 
 /**
- * EXPLORE-real-device-paint (D-1168, issue #4994): the referrer verdict is not needed for the first paint.
+ * EXPLORE-real-device-paint (D-1168, issue 4994): the referrer verdict is not needed for the first paint.
  * Returns false on the first render and true after the first paint (an idle callback when the browser has
  * one, else the next frame plus a macrotask), so a page can start the verdict read after its first paint.
  */
