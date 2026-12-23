@@ -46,3 +46,25 @@ Each rule below is written as **What** (the platform's own requirement, in one l
 ## Reporting a deviation
 
 A deviation is a line in the run report, not a note in a thread: **device, OS version, browser, journey step, what was expected, what the device showed, the screenshot, and the session id or build name.** A rule that was not checked on a device class is reported as unverified for that class, never as met.
+
+## Conformance on a real device: the rows, and how each one is measured
+
+Each row names the bar, the measurement behind it, and the reading on the devices we have run. A row with no reading
+says so; a number without a sample size is not a reading either. All readings below are from 23 Dec 2026, production
+https://skipwait.me, on BrowserStack real devices.
+
+| Rule | Bar | Measured by | iOS reading | Android reading |
+| --- | --- | --- | --- | --- |
+| Tap targets | 44pt (HIG) / 48dp (Material) | `measure.ts tapTargets` -> `tap_targets_checked`, `tap_targets_under_<min>`, `tap_targets_worst` | /plans: 15-16 targets checked, 3 under 44: "3 referrals left. Open plan details" 91x36, "Dismiss welcome" 32x32, "How plans work" 118x24 | /plans: 15 targets checked, 10 under 48, including "Account menu" 44x44, "Give a referral" 93x44, "Start with 3 free" 147x44 |
+| Spacing between targets | 8dp between neighbours | `measure.ts tapSpacing` -> `tap_spacing_under_8`, `tap_spacing_worst` | not yet read | not yet read |
+| Safe-area insets | a bar pinned to the bottom clears the home-indicator inset | `measure.ts safeArea` -> `safe_area_inset_px`, `safe_area_bars_ignoring_inset` | not yet read | not yet read |
+| Largest contentful paint | 2.5s | `measure.ts performance` -> `lcp_ms` | /plans: 110ms, 131ms, 187ms, 242ms over four runs; one run reported 0 and is treated as no reading | not yet read (journey stops before a page is measured) |
+| Layout shift | 0.1 | `measure.ts performance` -> `cls` | /plans: 0 on every run | not yet read |
+| Keyboard focus ring and tab order | focus visible on every stop | `measure.ts focusWalk` -> `focus_visible_ring`, `focus_order` | not yet read | not applicable (touch-first, still recorded) |
+| Deep link under an active service worker | the URL asked for is the page rendered | `journeys.ts` sign-in capture: headings, inputs, email-field presence, spinner count, readyState, script list, redirects, broken requests | /reviewer-sign-in intermittently renders the home document: headings were the landing page's, email field absent, no spinner, readyState complete, scripts `sw-prefetch.js`, `beacon.min.js`, `index-CQC6PW3o.js`; no 3xx, no broken requests | same capture available; not yet read |
+| Screen-reader traversal | every control announced in order | not measurable from a Playwright device session - recorded as unverified, never as a pass | unverified | unverified |
+| Bottom sheet and menu patterns | the platform's own pattern for a sheet and a menu | not yet instrumented | unverified | unverified |
+
+The deep-link row is a UX property, not only a bug: a returning visitor whose service worker is active must get the page
+they asked for. It stays in this table after the defect is fixed, and its acceptance test is the capture shape above,
+run three times in a row, because an intermittent failure is not fixed by one green run.
