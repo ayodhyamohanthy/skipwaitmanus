@@ -20,6 +20,9 @@ import { SANDBOX_COMPANY } from "../../scripts/liveQaJourneyContracts.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
+/** NO-SHOW-ban (D-1141): the demo identity that is suspended on purpose. It is not one of the public
+ *  demo accounts the signed-in QA packet lists, so it is named here rather than added to ACCOUNTS. */
+const SUSPENDED_ACCOUNT = (process.env.REVIEWER_SUSPENDED_EMAIL ?? "").trim() || "suspended@reviewer.skipwait.me";
 const STEP_TIMEOUT = 45_000;
 
 function password(role: "seeker" | "referrer" | "suspended"): string {
@@ -125,7 +128,7 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
       });
       // The one price the seeker is shown, before anything is spent.
       await expect(page.getByTestId("goal-ask-cost")).toContainText("Uses 1 from your balance", { timeout: STEP_TIMEOUT });
-      // D-1131: the no-show consequence is on the screen where the seeker commits, on a real device.
+      // D-1141: the no-show consequence is on the screen where the seeker commits, on a real device.
       await expect(page.getByTestId("no-show-consequence-seeker")).toBeVisible({ timeout: STEP_TIMEOUT });
       const sent = page.waitForResponse(
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
@@ -161,7 +164,7 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
       await expect(group).toBeVisible({ timeout: STEP_TIMEOUT });
-      // D-1131: and the same consequence is on the referrer's accept step, because the ladder runs both ways.
+      // D-1141: and the same consequence is on the referrer's accept step, because the ladder runs both ways.
       await expect(group.getByTestId("no-show-consequence-referrer")).toBeVisible({ timeout: STEP_TIMEOUT });
       await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
       await group.getByRole("group", { name: "How do you know this person?" })
@@ -209,7 +212,7 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
   if (failure) throw failure;
 });
 
-// NO-SHOW-ban (D-1131): the third journey. The suspended sign-in screen is the one place where a
+// NO-SHOW-ban (D-1141): the third journey. The suspended sign-in screen is the one place where a
 // person who believes they were banned wrongly is told the rule, the call and the date they can
 // appeal, so it is proved on a real device rather than remembered at the end of a long night.
 //
@@ -228,7 +231,7 @@ test("a suspended account is told the rule, the call and the appeal date", async
       await signOut(page);
       await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
-      await page.getByLabel("Review account email").fill(ACCOUNTS.suspended.email);
+      await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
       await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
 
