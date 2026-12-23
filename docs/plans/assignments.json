@@ -22000,7 +22000,7 @@
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-deploy-reconcile.md",
       "syncedTo": "D-890",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 1,
       "dependsOn": [],
