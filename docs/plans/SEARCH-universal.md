@@ -1,16 +1,24 @@
 # SEARCH-universal: one search box for company name, job title, job link or company website, leading to the careers job page (D-394)
 
-Tier 2 · lane `search-universal` · branch `agent/queue/search-universal-d463` · epic D-174 · depends on `D-174-seeker-journey-build`
+P0 · Tier 2 · lane `search-universal` · branch `agent/queue/search-universal-links` · epic D-174 · no dependencies
 
-## Why
+## Current handoff (D-1142)
 
-Owner, Nov 24 (D-394): "Let users search by job title, url, company name (and then get career job links) let
-users have the freedom to search as they like". D-360 set this direction (Nov 18, "users are never asked for job
-IDs"); today search answers company names only, and "product designer" returns nothing.
+Only `/explore` and `GET /api/search` remain in scope. D-508 moved the homepage to `LANDING-link-first`;
+D-617 now governs its field. PR #2277 (`4a1cb1473`) landed the API verdict; #4800 (`f37f102aa`) recorded verification only.
+
+- Main has the input label “Job title, company or job link” (`1ea61854c`) and next step (`988971d23`), not production proof. Verify both and the placeholder. The form must not be named “Company search” (D-506).
+- Use a plain **Search** button without changing D-802 selection. Test click and Enter: a title follows the job result or runs the search, not a partial company match; an exact company opens that company.
+- Test red first at 200, 201, 300, 2,048 and 2,049 characters, including an actual 300-character paste. Carry valid HTTPS posting links through 2,048 untruncated across the client, query and response; open the company with the role named. Reject longer links and cap ordinary text at 200.
+- Compare `agent/queue/search-universal-d463` through `774c9ff76` with main. Check `SearchJobList.tsx` before carrying forward missing behavior and tests: one notice above the list only for server `locationResult.state === "none"`, never inferred from an empty page or unavailable catalog. Mention alternatives only when shown.
+- Check keyboard and screen-reader use; capture 320, 390 and 1280 px. Record the matching deployed web and API SHAs, live results and BrowserStack device evidence, or name each gap and keep the row open.
 
 ## The build
 
-The one search box on `/explore` (and the home search) accepts anything and decides what it is:
+Owner, Nov 24 (D-394): "Let users search by job title, url, company name (and then get career job links) let
+users have the freedom to search as they like". The company-only results reported then are historical.
+
+The one search box on `/explore` accepts four kinds of input:
 
 1. **A job link** (any `https://` posting URL): the existing job-link preview resolves company and role; the
    result opens that company with the job picked, ready to ask; its role title links to the posting itself
@@ -18,10 +26,10 @@ The one search box on `/explore` (and the home search) accepts anything and deci
 2. **A company website** (`stripe.com`, `https://www.stripe.com`): resolves to that company, directory first,
    then discovery (`SEARCH-work-domain` rules).
 3. **A company name**: today's typeahead (directory, then worldwide discovery).
-4. **Anything else** (a job title, skill or keyword): searches catalog job titles (and locations) across all
-   companies with jobs, newest first, each result showing company, title, location, "Referrers here" or
-   "No referrers yet", the title as the link to the job's `applyUrl`, and "Ask for a referral" as the one action
-   (D-562, Dec 17 2026, replaced the separate "Apply on the careers site" link). For Ashby and Lever jobs the
+4. **Anything else** (a job title, skill or keyword): searches catalog job titles and locations across companies,
+   newest first. Show company, location and “Referrers here” or `Request now · goes to <Company> employees as they join`
+   (D-439). The title links to the original posting (`applyUrl`); “Ask for a referral” is the only action button
+   (D-562). For Ashby and Lever jobs the
    `applyUrl` is the posting page with the full description (`jobUrl`, `hostedUrl`), not the application form
    (issue #3054); the form is stored only when a board gives no posting page.
 
@@ -134,6 +142,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-universal: UNBLOCK — GPT-6.3 Astra · 4c43 — 2026-12-23 — PR #4839, [D-1142](../decisions/D-1142.md): same P0 `todo` on `agent/queue/search-universal-links`; implementation and live acceptance remain open.
 - SEARCH-universal: verification re-sync (D-986) — new-provider-19/deepseekv4.1-flash-1214 · 6be8 — 2026-12-23 — PR #2277 (head `9dd49d0cf`) merged as `4a1cb1473`, both ancestors of main `e7970a98b`; live web `a4f3ebfaa`, live API `8bb870ac8`. Passed live: `/api/search?q=product designer` answers kind `job-title` with 20 jobs (first: Product Designer, Middesk); the Greenhouse job link `https://job-boards.greenhouse.io/verkada/jobs/5326620007` answers kind `job-link` resolving Verkada's "Product Design Mechanical Engineer (Summer Co-op)" with the posting URL; `stripe.com` answers kind `company-website` to Stripe (20 jobs); `Neutrinos` answers kind `company-name` to `go-neutrinos`; `product designer in shillong` with `locationDetails=1` answers `locationResult: { location: "shillong", state: "none", query: "product designer" }`; the /explore placeholder is "Job title, company or job link". Remaining live acceptance NOT met on live `a4f3ebfaa`, so the row stays `todo`: the live /explore input's accessible name is "Search companies" and the next step reads "Search for your company, then request a referral." — the fixes `1ea61854c` (aria-label "Job title, company or job link") and `988971d23` (next step "Search a job title, a company or paste a job link.") are on main `e7970a98b` but not yet deployed to the live web; the commit button still reads "Find a job"/"Find your company" (`client/src/pages/Explore.tsx:469`), not "Search"; a pasted link over 200 characters is refused (`SEARCH_QUERY_MAX = 200` in `shared/search.ts:17`; the client shows "Use 200 characters or fewer to search." at `Explore.tsx:538`) instead of carrying a link up to 2,048 characters to the job-link path; no 320/390/1280 captures for this acceptance exist in `design/goal-ui/captures/`.
 - SEARCH-universal: verification re-sync (D-986) — new-provider-18/deepseekv4.1-flash-1214 · 9753 — 2026-12-23 — live verified on API `a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618` and web `a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618` (PR #2277 merged as `4a1cb1473`, an ancestor of main). Passed live: `/api/search?q=product designer` answers kind `job-title` with 20 jobs; the Greenhouse job link `https://job-boards.greenhouse.io/verkada/jobs/5326620007` answers kind `job-link` resolving Verkada's "Product Design Mechanical Engineer (Summer Co-op)"; `stripe.com` answers kind `company-website` to `stripe`; `Neutrinos` answers kind `company-name` to `go-neutrinos`; `product designer in shillong` with `locationDetails=1` answers `locationResult: { location: "shillong", state: "none" }`; the /explore placeholder is "Job title, company or job link". Remaining live acceptance NOT met on live `a4f3ebfa`, so the row stays `todo`: the /explore commit button reads "Find a job"/"Find your company" (`client/src/pages/Explore.tsx:454`) and the input's accessible name is "Search companies" (`:414`, `:609`), not "Search"; the next step reads "Search for your company, then request a referral." (`:400`), not "Search a job title, a company or paste a job link"; a pasted link over 200 characters is refused by `/api/search` (400 `{"error":"Invalid search"}` at 259 characters; `SEARCH_QUERY_MAX = 200` in `shared/search.ts:17`) and the client shows "Use 200 characters or fewer to search." (`:523`) instead of carrying a link up to 2,048 characters to the job-link path; no 320/390/1280 captures for this acceptance exist in `design/goal-ui/captures/`. Unlanded commits on `agent/queue/search-universal-d463` (`1ea61854c`, `988971d23`) name the accessible-name and next-step fixes but are not on main or live.
 - SEARCH-universal: verification re-sync (D-986) — Claude Code · e9a4 — 2026-12-23 — PR #2277 merged as `4a1cb1473` is on main; live web `470d1f09` and live API `a4f3ebfa` both on main. Passed live: `/explore?q=product designer` shows job-title rows whose titles link to the posting with "Ask for a referral" (1280 and 393); the Greenhouse job link `https://job-boards.greenhouse.io/verkada/jobs/5326620007` resolves Verkada and the role "Product Design Mechanical Engineer (Summer Co-op)" linking to the posting; `stripe.com` opens Stripe's jobs; `Neutrinos` resolves to `/explore/go-neutrinos` (no listed jobs: no careers source); `product designer in shillong` with `locationDetails=1` answers `locationResult: { location: "shillong", state: "none" }` and shows "No matching jobs in shillong right now. Here are jobs in other locations."; the client sends `locationDetails=1`. Remaining live acceptance NOT met on live `470d1f09`, so the row stays `todo`: the /explore commit button reads "Find a job"/"Find your company" and the input's accessible name is "Search companies" (not "Search" and "Job title, company or job link"); the next step reads "Search for your company, then request a referral." (not "Search a job title, a company or paste a job link"); a pasted link over 200 characters is refused by `/api/search` (400 "Invalid search" at 244 and 1,964 characters) and the client shows "Use 200 characters or fewer to search." instead of carrying a link up to 2,048 characters to the job-link path; no 320/390/1280 captures for this acceptance exist in `design/goal-ui/captures/`. Unlanded commits on `agent/queue/search-universal-d463` (`1ea61854c`, `988971d23`) name the accessible-name and next-step fixes but are not on main or live.
@@ -161,15 +170,10 @@ The December 5 scope block and gazetteer wait below are historical, resolved by 
 - SEARCH-universal: in progress — GPT-6.1 Sol · 4dea — 2026-12-07 — branch `agent/queue/search-universal-d463`, main integration `6515c9369`; D-463 opt-in API contract has semantic red evidence and 58/58 focused tests passing; client/viewport/required-CI/canonical acceptance remains unverified. Merged #1583 predates this repair.
 - SEARCH-universal / SEARCH-dual-bar-chips: updated owns to include scripts/prerender-public-pages.tsx, snapshot parity tests, and Search-button e2e/live-qa selectors so D-463 and D-477 Search CTA copy align without pre-JS snapshot flash — Gemini · d477 — 2026-12-06.
 
-## D-506 (Dec 10 2026): P0, restore the universal box on the landing page
+## D-506 history (Dec 10 2026): homepage direction superseded by D-508
 
 The owner said: "no the landing page had url and search".
 
-**What broke:** the Dec 7 landing rebuild (`517f94fab`) changed the phone landing's "Company, job title or job link" box to "Search companies". The live page `e15797f54` shows that on phone and desktop. `/explore` still says "Company, function or industry".
-
-**Fix first, as its own PR if needed.** In `client/src/pages/goal/home/GlobalLandingHero.tsx`, `GoalMobileLanding.tsx`, `shared/landingContent.ts` (plus the es and pt-BR twins) and `client/src/pages/Explore.tsx`:
-- The label and placeholder say "Job title, company or job link".
-- The form is no longer named "Company search".
-- A pasted https link of up to 2,048 characters is sent untruncated to the job-link path. Today the box's `maxLength` of 120 cuts real job links, and the server's 200-character query limit must not refuse a link.
-
-Prove it with captures at 320, 390 and 1280 and a test for a pasted 300-character link.
+The Dec 7 rebuild (`517f94fab`) replaced the landing box with “Search companies” on phone and desktop
+(`e15797f54`). D-506 called for restoring it; D-508 moved that work to `LANDING-link-first`.
+D-506's wording and link-length requirements still apply to `/explore`.
