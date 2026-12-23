@@ -16,7 +16,7 @@ import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
-import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
+import { createDrizzleCatalogSyncStore, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
@@ -304,7 +304,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // D-175 honesty (owner, 21 Dec 2026): a verified source that has written no rows yet is not "complete".
         // Verified plus complete plus jobs: [] told an admin the wiring worked while a seeker saw nothing to ask
         // about; the create records the board's count but the rows only arrive at the next sync.
-        completeness: (source.status === "verified" && all.length > 0 ? "complete" : "partial") as "complete" | "partial",
+        // A board the sweep has only partly read carries a resume cursor: its rows are real and are published, but the
+        // board is not the whole list yet, so it says partial until the cursor clears.
+        completeness: (source.status === "verified" && all.length > 0 && !isPartialBoardCursor(source.etag) ? "complete" : "partial") as "complete" | "partial",
         ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);

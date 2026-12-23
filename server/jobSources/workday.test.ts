@@ -354,14 +354,18 @@ describe("Workday spacing and budget, because the limit is a short window per cl
     expect(slept[0]).toBeLessThanOrEqual(3_000);
   });
 
-  it("stops at its page budget and says the read is not the whole board, rather than returning a truncated list as complete", async () => {
+  it("stops at its page budget, publishing what it read with a cursor rather than a truncated board as complete", async () => {
     let calls = 0;
     const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
       { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
       { fetchImpl, pageBudget: 3, sleep: async () => undefined },
     );
-    expect(result).toEqual({ ok: false, reason: "budget_exhausted" });
+    // Partial, not complete: the rows are published, the cursor says where the next sweep carries on, and the route
+    // labels a board that still carries a cursor "partial" (isPartialBoardCursor).
+    // The stub serves the same 20 rows each page, so the ids dedupe to 20 while the offset still advances three pages.
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 3}`);
     expect(calls).toBe(3);
   });
 
@@ -409,12 +413,15 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
     expect(job).toMatchObject({ rawLocation: "2 Locations", locations: [] });
   });
 
-  it("does not report a read complete when it came back short of the board's total", async () => {
+  it("publishes a read that came back short of the board's total as partial, with a cursor", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     const rows = Array.from({ length: 20 }, (_, n) => posting(n));
     const short = Array.from({ length: 10 }, (_, n) => posting(100 + n));
     const result = await read([{ total: 115, jobPostings: rows }, { total: 115, jobPostings: short }]);
-    expect(result).toEqual({ ok: false, reason: "budget_exhausted" });
+    // The rows surface (the India slice is the point), and the cursor keeps the board marked partial until a sweep
+    // reaches the total the board reports.
+    expect(result.ok && result.jobs).toHaveLength(30);
+    expect(result.ok && result.etag).toMatch(/^cursor:\d+$/);
   });
 
   it("reports complete when the read matches the board's total", async () => {
@@ -424,5 +431,51 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
     const result = await read([{ total: 30, jobPostings: rows }, { total: 30, jobPostings: last }]);
     expect(result.ok).toBe(true);
     expect(result.ok && result.jobs.length).toBe(30);
+  });
+});
+
+// A board larger than the sweep's page budget must still publish what it read, labelled partial, and carry on from
+// where it stopped on the next sweep instead of restarting at the top (owner, 23 Dec 2026).
+describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
+  const page = (total: number, rows: unknown[]) => new Response(JSON.stringify({ total, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
+  const full = (start: number) => Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(start + i));
+
+  it("publishes what it read with a cursor when the budget runs out before the board ends", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const fetchImpl = (async () => page(2000, full(1))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 1, sleep: async () => {} });
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE}`);
+    // The same shape the route reads as "partial" (isPartialBoardCursor in sync.ts).
+    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+$/);
+  });
+
+  it("resumes from the cursor instead of reading the top again", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const bodies: string[] = [];
+    const fetchImpl = (async (_url: string, init: { body?: string }) => {
+      bodies.push(String(init?.body ?? ""));
+      return page(2000, full(21));
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: `cursor:${WORKDAY_PAGE_SIZE}` },
+      { fetchImpl, pageBudget: 1, sleep: async () => {} },
+    );
+    expect(JSON.parse(bodies[0]).offset).toBe(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.jobs[0].externalId).toBe("R0021");
+    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 2}`);
+  });
+
+  it("clears the cursor when the read reaches the board's own total, so the board is complete", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    let call = 0;
+    const fetchImpl = (async () => {
+      call += 1;
+      return call === 1 ? page(30, full(1)) : page(30, Array.from({ length: 10 }, (_, i) => posting(21 + i)));
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 6, sleep: async () => {} });
+    expect(result.ok && result.jobs.length).toBe(30);
+    expect(result.ok && result.etag).toBe(null);
   });
 });
