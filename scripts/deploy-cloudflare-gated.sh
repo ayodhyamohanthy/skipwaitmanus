@@ -91,72 +91,136 @@ poll_product(){
 
 json_field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String((j.versions||[]).map(v=>v.version_id).filter(Boolean)[0]||""))}catch{process.stdout.write("")}})'; }
 
-current=$($WRANGLER deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const vs=j.versions||[];const full=vs.find(v=>Number(v.percentage)===100)||vs[0];process.stdout.write(String(full?.version_id||""))}catch{process.stdout.write("")}})')
+serving_version_id(){ $WRANGLER deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const vs=j.versions||[];const full=vs.find(v=>Number(v.percentage)===100)||vs[0];process.stdout.write(String(full?.version_id||""))}catch{process.stdout.write("")}})'; }
+current=$(serving_version_id)
 [[ -n "$current" ]] || { echo '::error::Could not read the version serving production; refusing to deploy blind'; exit 3; }
 echo "production serves version $current; uploading release $EXPECTED_SHA"
 
-# 1. Upload. This creates a version and serves none of it.
-upload_log="$secrets_dir/upload.log"
-set +e
-$WRANGLER versions upload --secrets-file "$secrets_file" 2>&1 | tee "$upload_log"
-upload_status=${PIPESTATUS[0]}
-set -e
-(( upload_status == 0 )) || { echo '::error::wrangler versions upload failed; production unchanged'; exit "$upload_status"; }
-
-new=$(grep -oE 'Version ID:[[:space:]]*[0-9a-f-]{36}' "$upload_log" | tail -1 | grep -oE '[0-9a-f-]{36}' || true)
-[[ -n "$new" ]] || new=$($WRANGLER versions list --json | json_field)
-[[ -n "$new" ]] || { echo '::error::Could not read the uploaded version id; production unchanged'; exit 3; }
-[[ "$new" != "$current" ]] || { echo '::error::Upload produced the version already serving; refusing to continue'; exit 3; }
-echo "uploaded version $new (serving 0%)"
-
-# 2. Put it in the deployment at 0%: the override can reach it, ordinary traffic cannot.
-$WRANGLER versions deploy "${current}@100%" "${new}@0%" -y
-
-# 3. Warm it through the override. The poll treats an old-version answer as "not ready", which is exactly
-# what an edge location that has not yet received the 0% deployment will send.
-if ! READY_TIMEOUT_SECONDS="$WARM_TIMEOUT_SECONDS" poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA" "Cloudflare-Workers-Version-Overrides: ${WORKER_NAME}=\"${new}\""; then
-  echo "::error::Release $EXPECTED_SHA never answered its own sha on version $new; production stays on $current"
-  $WRANGLER versions deploy "${current}@100%" -y || echo '::warning::Could not re-state the old version at 100%; the 0% version is still serving no traffic'
-  exit 1
-fi
-echo "version $new answered $EXPECTED_SHA at 0% of traffic"
-# The health endpoint is not the product. The new version must also answer a real company-jobs route before it
-# takes a visitor.
-poll_product "https://skipwait.me" "Cloudflare-Workers-Version-Overrides: ${WORKER_NAME}=\"${new}\"" \
-  || { echo "::error::Release $EXPECTED_SHA answered its health endpoint but not a real company-jobs route; production stays on $current"; $WRANGLER versions deploy "${current}@100%" -y || true; exit 1; }
-
-# 4. Promote, keeping the previous version in the deployment at 0% so a rollback is one command.
-$WRANGLER versions deploy "${new}@100%" "${current}@0%" -y
-
-# 4b. Apply triggers (routes, custom domains, crons). `versions deploy` deliberately does not touch them, so a
-# deploy that edits wrangler.jsonc routes would otherwise ship code without its route. The tolerance below is
-# carried over unchanged from the old single-shot script: a zone-scoped token can create the one configured route
-# and then fail while listing all zone routes, and only that exact partial-trigger failure is forgiven - the
-# exact-SHA readiness gate and the direct-origin probe below still have to pass afterwards.
-deploy_triggers(){
-  local log="$secrets_dir/triggers.log" status
-  set +e
-  $WRANGLER triggers deploy 2>&1 | tee "$log"
-  status=${PIPESTATUS[0]}
-  set -e
-  if [[ $status -eq 0 ]]; then return 0; fi
-  if grep -q "Uploaded skipwaitmanus" "$log" \
-    && grep -Eq "SUCCESS.*Modified application skipwaitmanus-api|no changes skipwaitmanus-api" "$log" \
-    && grep -Eq "Applied changes|No changes to be made" "$log" \
-    && grep -q "/workers/routes" "$log" \
-    && grep -q "Authentication error \[code: 10000\]" "$log" \
-    && grep -q '"workers_dev": false' wrangler.jsonc \
-    && grep -q '"pattern": "skipwait.me/api/\*"' wrangler.jsonc; then
-    echo "::warning::Wrangler could not list all zone routes after applying the configured trigger; deferring acceptance to canonical exact-SHA and direct-origin gates"
-    return 0
-  fi
-  return "$status"
+# DEPLOY-container-image-needs-deploy (23 Dec 2026): a versions-based rollout cannot roll a container image.
+# Wrangler says so itself at upload time - "Container configuration changes (such as image, max_instances, etc.)
+# will not be gradually rolled out with versions. These changes will only take effect after running `deploy`" -
+# and the 19:54 run for ee6a703ec proved it: 91 readiness attempts over 1800s, every 200 carrying the OLD sha
+# a4f3ebfaa, every other answer HTTP 500, production left on the old version. The image bakes commit-sha.txt
+# (Dockerfile `COPY commit-sha.txt`), which the workflow writes from the resolve-target output, so a release whose
+# commit differs from the sha production already answers is a release whose image differs. That comparison is the
+# test for which path to take; it reads two facts and guesses at nothing.
+production_sha(){
+  local body
+  body=$(curl -sS --max-time 20 https://skipwait.me/api/health 2>/dev/null || true)
+  node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||""))}catch{process.stdout.write("")}})' <<<"$body"
 }
-deploy_triggers
+
+before_sha=$(production_sha)
+if [[ -n "$before_sha" && "$before_sha" == "$EXPECTED_SHA" ]]; then
+  image_changes=0
+  echo "production already answers $EXPECTED_SHA, so the image is the one that is live; the versions path can carry this release"
+else
+  image_changes=1
+  echo "production answers ${before_sha:-nothing}, not $EXPECTED_SHA, so this release changes the container image; it needs a full deploy"
+fi
+
+# A rollback that is described is not a rollback. This one re-states the version that was serving before the run,
+# then requires production to answer the sha it answered before the run - the old container's own sha - before it
+# calls the rollback done. If the container does not come back, the run says exactly that instead of claiming a
+# recovery it did not get, because a version rollback restores worker code and only `deploy` moves containers.
+rollback_to_current(){
+  local reason="$1"
+  echo "::error::${reason}; rolling production back to version $current"
+  $WRANGLER versions deploy "${current}@100%" -y || echo '::warning::Could not re-state the previous version at 100%'
+  if [[ -z "$before_sha" ]]; then
+    echo '::error::No pre-deploy sha was read, so the rollback cannot be verified; production state is unknown. Re-deploy the previous release with rollback.yml'
+    exit 1
+  fi
+  if READY_TIMEOUT_SECONDS="${ROLLBACK_TIMEOUT_SECONDS:-600}" poll_cloudflare_readiness "$READY_URL" "$before_sha"; then
+    echo "::notice::Rollback verified: production answers $before_sha again on version $current"
+    exit 1
+  fi
+  echo "::error::Rollback to $current was issued but production does not answer $before_sha; the container image may still be the new one. Re-deploy the previous release with rollback.yml"
+  exit 1
+}
+
+# DEPLOY-two-paths: the versions path below is kept for the one release it can carry - a commit production already
+# serves, where the image is byte-identical and nothing needs rolling. Every other release takes the full deploy,
+# because only `deploy` applies a container image change.
+deploy_versions_path(){
+  echo "versions path: this release does not change the container image, so it can be warmed at 0% and promoted"
+  # 1. Upload. This creates a version and serves none of it.
+  upload_log="$secrets_dir/upload.log"
+  set +e
+  $WRANGLER versions upload --secrets-file "$secrets_file" 2>&1 | tee "$upload_log"
+  upload_status=${PIPESTATUS[0]}
+  set -e
+  (( upload_status == 0 )) || { echo '::error::wrangler versions upload failed; production unchanged'; exit "$upload_status"; }
+
+  new=$(grep -oE 'Version ID:[[:space:]]*[0-9a-f-]{36}' "$upload_log" | tail -1 | grep -oE '[0-9a-f-]{36}' || true)
+  [[ -n "$new" ]] || new=$($WRANGLER versions list --json | json_field)
+  [[ -n "$new" ]] || { echo '::error::Could not read the uploaded version id; production unchanged'; exit 3; }
+  [[ "$new" != "$current" ]] || { echo '::error::Upload produced the version already serving; refusing to continue'; exit 3; }
+  echo "uploaded version $new (serving 0%)"
+
+  # 2. Put it in the deployment at 0%: the override can reach it, ordinary traffic cannot.
+  $WRANGLER versions deploy "${current}@100%" "${new}@0%" -y
+
+  # 3. Warm it through the override. The poll treats an old-version answer as "not ready", which is exactly
+  # what an edge location that has not yet received the 0% deployment will send.
+  if ! READY_TIMEOUT_SECONDS="$WARM_TIMEOUT_SECONDS" poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA" "Cloudflare-Workers-Version-Overrides: ${WORKER_NAME}=\"${new}\""; then
+    rollback_to_current "Release $EXPECTED_SHA never answered its own sha on version $new"
+  fi
+  echo "version $new answered $EXPECTED_SHA at 0% of traffic"
+  # The health endpoint is not the product. The new version must also answer a real company-jobs route before it
+  # takes a visitor.
+  poll_product "https://skipwait.me" "Cloudflare-Workers-Version-Overrides: ${WORKER_NAME}=\"${new}\"" \
+    || rollback_to_current "Release $EXPECTED_SHA answered its health endpoint but not a real company-jobs route"
+
+  # 4. Promote, keeping the previous version in the deployment at 0% so a rollback is one command.
+  $WRANGLER versions deploy "${new}@100%" "${current}@0%" -y
+
+  # 4b. Apply triggers (routes, custom domains, crons). `versions deploy` deliberately does not touch them, so a
+  # deploy that edits wrangler.jsonc routes would otherwise ship code without its route. The tolerance below is
+  # carried over unchanged from the old single-shot script: a zone-scoped token can create the one configured route
+  # and then fail while listing all zone routes, and only that exact partial-trigger failure is forgiven - the
+  # exact-SHA readiness gate and the direct-origin probe below still have to pass afterwards.
+  deploy_triggers(){
+    local log="$secrets_dir/triggers.log" status
+    set +e
+    $WRANGLER triggers deploy 2>&1 | tee "$log"
+    status=${PIPESTATUS[0]}
+    set -e
+    if [[ $status -eq 0 ]]; then return 0; fi
+    if grep -q "Uploaded skipwaitmanus" "$log" \
+      && grep -Eq "SUCCESS.*Modified application skipwaitmanus-api|no changes skipwaitmanus-api" "$log" \
+      && grep -Eq "Applied changes|No changes to be made" "$log" \
+      && grep -q "/workers/routes" "$log" \
+      && grep -q "Authentication error \[code: 10000\]" "$log" \
+      && grep -q '"workers_dev": false' wrangler.jsonc \
+      && grep -q '"pattern": "skipwait.me/api/\*"' wrangler.jsonc; then
+      echo "::warning::Wrangler could not list all zone routes after applying the configured trigger; deferring acceptance to canonical exact-SHA and direct-origin gates"
+      return 0
+    fi
+    return "$status"
+  }
+  deploy_triggers
+}
+
+deploy_full_path(){
+  echo "full deploy path: a container image change only takes effect through wrangler deploy, not through a version rollout"
+  # --containers-rollout immediate: the gate below checks the new container's own sha, so the container has to be the
+  # one answering when the poll runs. `deploy` also applies the routes and crons that a version rollout leaves alone,
+  # which is why no separate triggers step runs on this path.
+  $WRANGLER deploy --secrets-file "$secrets_file" --containers-rollout immediate
+  new=$(serving_version_id)
+  echo "full deploy done; production now serves version ${new:-unknown}"
+}
+
+if (( image_changes )); then
+  deploy_full_path
+else
+  deploy_versions_path
+fi
 
 # 5. The acceptance gate on real traffic, unchanged in what it demands.
 set +e
-READY_TIMEOUT_SECONDS=1800 poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA"
+READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-1800}" poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA"
 ready_status=$?
 set -e
 if (( ready_status == 0 )); then
@@ -166,11 +230,9 @@ if (( ready_status == 0 )); then
   page_headers="$secrets_dir/page.h"
   page_code=$(curl -sS -D "$page_headers" -o "$secrets_dir/page.html" -w '%{http_code}' --max-time 25 "https://skipwait.me/explore/${PRODUCT_SLUG:-stripe}" || echo 000)
   if [[ "$page_code" != "200" ]] || grep -qi '^x-skipwait-stale: 1' "$page_headers"; then
-    echo "::error::Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code$([[ -s "$page_headers" ]] && grep -qi '^x-skipwait-stale: 1' "$page_headers" && echo ' as the stale fallback'); rolling production back to $current"
-    $WRANGLER versions deploy "${current}@100%" -y || true
-    exit 1
+    rollback_to_current "Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code$([[ -s "$page_headers" ]] && grep -qi '^x-skipwait-stale: 1' "$page_headers" && echo ' as the stale fallback')"
   fi
-  echo "::notice::Release $EXPECTED_SHA is live on version $new; the previous version $current stays at 0% for rollback"
+  echo "::notice::Release $EXPECTED_SHA is live${new:+ on version $new}; the previous version $current is the rollback target"
   exit 0
 fi
-exit "$ready_status"
+rollback_to_current "Release $EXPECTED_SHA never answered its own sha on the promoted release (readiness gate after deploy)"

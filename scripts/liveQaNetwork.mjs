@@ -3,6 +3,10 @@ import { moneyProblems } from "./liveQaJourneyContracts.mjs";
 export const NETWORK_BUDGET = Object.freeze({ lcpMs: 4000, commitMs: 5000 });
 export const PHONE = Object.freeze({ width: 390, height: 844 });
 
+// The button stays disabled until the visitor types. Time the input they can use first,
+// scoped to the query field so the adjacent location combobox cannot satisfy this check.
+export const EXPLORE_SEARCH_INPUT = '[data-testid="goal-search-input"] input:is([role="combobox"], [type="search"]):enabled:not([readonly], [aria-disabled="true"], [aria-busy="true"])';
+
 export function evaluateBudget({ lcpMs, commitMs } = {}) {
   const fails = [];
   if (!Number.isFinite(lcpMs) || lcpMs <= 0) fails.push("LCP was not measured");

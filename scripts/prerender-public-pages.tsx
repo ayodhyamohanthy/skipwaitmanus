@@ -662,7 +662,10 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     for (const [routePath, pageModule] of Object.entries(ROUTE_PAGE_MODULES)) {
       // PERF-phone-budget-2500 (#2239): /explore renders the goal UI (Instrument Sans), never the landing's
       // SW Instrument Sans headline, so the landing font preloads only compete with the page graph.
-      routeTemplates.set(routePath, withPagePreloads(companyTemplate, pagePreloadFiles(manifest, pageModule, templateAssets)));
+      // Explore waits for Instrument Sans to reveal the page. Queue the same four fonts before
+      // the route imports so they don't sit behind the whole module graph on a slow connection.
+      const shell = routePath === "/explore" ? withBrandFontPreloads(companyTemplate, manifest) : companyTemplate;
+      routeTemplates.set(routePath, withPagePreloads(shell, pagePreloadFiles(manifest, pageModule, templateAssets)));
     }
     for (const [routePath, modules] of Object.entries(ROUTE_PAGE_LEVELS)) {
       // Refs #2880: the /jobs snapshot never renders the landing's SW Instrument Sans headline, so its

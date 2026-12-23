@@ -7,13 +7,13 @@ import { ACCOUNTS, ORIGIN, redactor, signInMessage } from "./live-qa-signed-in.m
 import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerEntries, moneyProblems, trpcJson } from "./liveQaJourneyContracts.mjs";
 import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
-import { PHONE, evaluateBudget, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
+import { EXPLORE_SEARCH_INPUT, PHONE, evaluateBudget, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 
 const TIMEOUT = 30000;
 const ROOT = "live-qa/network";
 const PAGES = [
   ["/", '[data-g-primary="true"], input[role="combobox"], input[type="search"]'],
-  ["/explore", '[data-g-primary="true"], input[aria-label="Search companies"]'],
+  ["/explore", EXPLORE_SEARCH_INPUT],
   ["/explore/wipro", '[data-g-primary="true"]'],
   ["/jobs", 'form[role="search"] button[type="submit"], [data-g-primary="true"]'],
   ["/sign-in", '[data-testid="seeker-sign-in"] button[type="submit"][data-g-primary="true"]'],

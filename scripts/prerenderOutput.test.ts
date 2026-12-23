@@ -333,6 +333,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   it("preloads Explore's static graph only on explore.html while keeping the company graph in app-shell", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-preloads-"));
     try {
+      const fonts = [400, 500, 600, 700].map(weight => `assets/instrument-sans-latin-${weight}-normal-test.woff2`);
       const shell = SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`).replace("</head>", [
         '<script type="module" crossorigin src="/assets/index-123.js"></script>',
         '<link rel="modulepreload" crossorigin href="/assets/shell-shared-123.js" />',
@@ -345,6 +346,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         "index.html": {
           file: "assets/index-123.js", src: "index.html", isEntry: true,
           imports: ["_shell-shared.js"], css: ["assets/index-123.css"],
+          assets: fonts,
           dynamicImports: ["src/pages/Explore.tsx", "src/pages/ExploreCompany.tsx", "src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
         },
         "src/pages/Explore.tsx": {
@@ -382,6 +384,13 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         ...ROUTE_SHELL_MANIFEST,
       }));
       await main(scratch);
+      const explore = readFileSync(path.join(scratch, "explore.html"), "utf8");
+      for (const font of fonts) {
+        expect(explore.split(`href="/${font}"`)).toHaveLength(2);
+        expect(explore.indexOf(font)).toBeLessThan(explore.indexOf("/assets/Explore-123.js"));
+      }
+      const jobs = readFileSync(path.join(scratch, "jobs.html"), "utf8");
+      expect(jobs.indexOf(fonts[0])).toBeGreaterThan(jobs.indexOf("/assets/JobExplorer-123.js"));
       const expectedGraphs = [
         {
           file: "explore.html",

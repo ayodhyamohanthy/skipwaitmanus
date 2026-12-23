@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { describe, expect, it, vi } from "vitest";
-import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
+import { EXPLORE_SEARCH_INPUT, evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 import { NETWORK_RELEASE_ATTEMPTS, NETWORK_RETRY_WAIT_MS, installNetworkGuard, networkAttemptClean, runNetwork, shouldRetryNetwork } from "./live-qa-network.mjs";
 import { bugsFromSummary } from "./qa-file-bugs.mjs";
 
@@ -17,6 +18,26 @@ describe("offline /ask job-link locator", () => {
 });
 
 describe("slow-network budgets", () => {
+  it.each(['role="combobox" type="text"', 'type="search"'])("times the usable /explore query field (%s) before a visitor types", attributes => {
+    const dom = new JSDOM(`<button data-g-primary="true">Sign in</button>
+      <div data-testid="search-dual-bar">
+        <div data-testid="goal-search-input"><input ${attributes} aria-label="Job title, company or job link"></div>
+        <input role="combobox" aria-label="Your location">
+        <button data-g-primary="true" aria-disabled="true">Find your company</button>
+      </div>`, { url: "https://example.test/explore" });
+    const { document } = dom.window;
+    const query = document.querySelector("input");
+    if (!query) throw new Error("Missing search input");
+    expect(document.querySelectorAll(EXPLORE_SEARCH_INPUT)).toHaveLength(1);
+    expect(document.querySelector(EXPLORE_SEARCH_INPUT)).toBe(query);
+    for (const attr of ["disabled", "readonly", "aria-disabled", "aria-busy"]) {
+      query.setAttribute(attr, "true");
+      expect(document.querySelector(EXPLORE_SEARCH_INPUT)).toBeNull();
+      query.removeAttribute(attr);
+    }
+    dom.window.close();
+  });
+
   it("accepts the exact inclusive limits", () => {
     expect(evaluateBudget({ lcpMs: 4000, commitMs: 5000 })).toEqual([]);
   });
