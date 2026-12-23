@@ -5138,7 +5138,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels-contracts"
       ],
