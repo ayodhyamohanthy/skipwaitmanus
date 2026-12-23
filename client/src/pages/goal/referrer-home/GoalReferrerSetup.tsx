@@ -63,7 +63,7 @@ function ChipGroup({ label, options, selected, onToggle }: { label: string; opti
   return (
     <div>
       <h4 className="text-g-label font-semibold text-g-ink">{label}</h4>
-      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
+      <div className="mt-2 flex flex-wrap gap-3 g-focus-inside" role="group" aria-label={label}>
         {options.map(option => (
           <button key={option} type="button" aria-pressed={selected.includes(option)} onClick={() => onToggle(option)} className={`min-h-9 rounded-g-control border px-3 text-g-meta transition-colors ${selected.includes(option) ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{option}</button>
         ))}

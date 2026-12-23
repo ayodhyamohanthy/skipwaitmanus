@@ -66,6 +66,10 @@ iOS Safari, and its artifacts are what a lane attaches instead of hand-taken des
 The how-to, the provider entitlement rules and the remaining minutes live in the device-pass instructions
 owned by the BrowserStack lane; this file does not restate them.
 
+Every width that matters is checked, not just the one the captures happen to use: 320, 360, 390 and
+430 CSS px, portrait, plus landscape on the notched device. 320 is the width where a layout with 8px
+gaps and a 7px focus ring starts to touch, so it is the width that finds this class of defect.
+
 A lane that cannot run the device pass says so and names the reason in its report. Falling back to a
 resized browser window without saying so is the failure this standard exists to stop.
 

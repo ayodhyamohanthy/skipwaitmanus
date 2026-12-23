@@ -144,11 +144,11 @@ export default function GoalOnboarding() {
     1: <section>
       <h2 className="text-g-heading text-g-ink">Which roles are you targeting?</h2>
       <p className="mt-1 text-g-meta text-g-ink-2">Pick up to 3. This tunes who we surface.</p>
-      <div className="mt-4 flex flex-wrap gap-2">{ROLES.map(r => { const on = state.roles.includes(r); return (
+      <div className="mt-4 flex flex-wrap gap-3 g-focus-inside">{ROLES.map(r => { const on = state.roles.includes(r); return (
         <GoalFilterChip key={r} label={r} pressed={on} onPressedChange={() => { if (on || state.roles.length < MAX_ROLES) toggleRole(r); }} />); })}</div>
       <p className="mt-2 text-g-meta text-g-ink-3"><GoalNum>{state.roles.length}</GoalNum>/<GoalNum>{MAX_ROLES}</GoalNum> selected</p>
       <div className="mt-6"><GoalField label="Experience level">
-        <div className="flex flex-wrap gap-2">{LEVELS.map(l => (
+        <div className="flex flex-wrap gap-3 g-focus-inside">{LEVELS.map(l => (
           <GoalFilterChip key={l} label={l} pressed={state.level === l} onPressedChange={() => patch({ level: l })} />))}</div>
       </GoalField></div>
     </section>,
