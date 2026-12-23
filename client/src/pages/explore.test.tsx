@@ -1284,19 +1284,23 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
     return box;
   };
 
-  it("Enter opens the first job's company with its link, not /explore/salesloft", async () => {
+  // SPEC-first-ask A moved this: a job-title answer now answers with the roles themselves. The old
+  // truth here was the first hit's company drawer, which is the misroute the spec corrects - a title
+  // search opened one company instead of showing the jobs it found. Both the key and the button now
+  // carry the same words to /jobs, so these pins assert the new destination, not the old drawer.
+  it("Enter carries a job-title answer to the roles, not to the first hit's company", async () => {
     const box = await typeSales();
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).toHaveBeenCalledWith("/jobs?q=sales");
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
-    const drawer = await screen.findByTestId("goal-drawer");
-    expect((within(drawer).getByLabelText(/Job link/) as HTMLInputElement).value).toBe(salesJob.applyUrl);
   });
 
-  it("Find opens the first job's company with its link, not /explore/salesloft", async () => {
+  it("Find carries a job-title answer to the roles, not to the first hit's company", async () => {
     await typeSales();
     fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).toHaveBeenCalledWith("/jobs?q=sales");
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
   });
 

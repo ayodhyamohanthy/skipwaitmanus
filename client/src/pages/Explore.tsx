@@ -306,8 +306,9 @@ export default function Explore() {
     // A pasted job link keeps its drawer (checked here), and a company name keeps its door below.
     if (jobTitleAnswer && !companySearch.jobLink && commitJobs.length > 0) {
       const place = location.trim();
-      // buildJobsResultsSearch returns the query string only, so the /jobs path is added here.
-      navigate(`/jobs${buildJobsResultsSearch(place ? { q: query.trim(), loc: place } : { q: query.trim() })}`);
+      // buildJobsResultsSearch returns the query string only, so the /jobs path is added here. One object
+      // rather than a union of two, because the filter type wants optional fields, not alternative shapes.
+      navigate(`/jobs${buildJobsResultsSearch({ q: query.trim(), ...(place ? { loc: place } : {}) })}`);
       return;
     }
     if (universalCommit) {
