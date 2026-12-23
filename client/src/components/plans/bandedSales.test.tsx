@@ -108,7 +108,7 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
   });
 
   it("error: the card keeps its action beside a plain error and a retry that loads the live offer", async () => {
-    routes({ [BANDED_OFFER_PATH]: (_init, call) => (call === 1 ? json(503, { error: "Plan checkout is not available right now." }) : json(200, onSale())) });
+    routes({ [BANDED_OFFER_PATH]: (_init, call) => (call === 1 ? json(502, { error: "Plan checkout is not available right now." }) : json(200, onSale())) });
     show();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("We couldn’t check availability just now.");
@@ -131,6 +131,31 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(await within(card("Early to Mid")).findByText(BANDED_REFUSAL_COPY.founding_full)).toBeTruthy();
     expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toHaveLength(1);
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  // P0-plans-cold-start (23 Dec 2026): the 503 this route answers is the API container starting, and the
+  // first visitor after a quiet spell is the one who meets it. One bounded retry means they never see it.
+  it("a 503 is retried once, and a buyer whose retry lands sees the normal page and no banner", async () => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: (_init, call) => (call === 1 ? json(503, { error: "Plan checkout is not available right now. Nothing has been charged." }) : json(200, onSale(null, { early_to_mid: 411 }))) });
+    const gets = () => fetchMock.mock.calls.filter(([url, init]) => String(url) === BANDED_OFFER_PATH && (init?.method ?? "GET") === "GET").length;
+    show();
+    await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid").textContent).toBe("411"), { timeout: 5_000 });
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The 503 was asked again, the retry wrote nothing, and nothing keeps retrying after it lands.
+    expect(gets()).toBeGreaterThanOrEqual(2);
+    expect(posts(fetchMock, BANDED_OFFER_PATH)).toEqual([]);
+    const landed = gets();
+    await new Promise(resolve => setTimeout(resolve, 2_000));
+    expect(gets()).toBe(landed);
+  });
+
+  it("a 503 that repeats stops after one retry and shows the banner with the action still there", async () => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(503, { error: "Plan checkout is not available right now. Nothing has been charged." }) });
+    show();
+    const alert = await screen.findByRole("alert", undefined, { timeout: 5_000 });
+    expect(alert.textContent).toContain("We couldn’t check availability just now.");
+    expect(buyIn("Early to Mid")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url) === BANDED_OFFER_PATH)).toHaveLength(2);
   });
 
   it("network failure: a thrown fetch says so in plain words, keeps the action and offers a retry", async () => {
@@ -408,6 +433,8 @@ describe("an offer read that never answers", () => {
       const failed = expect(read).rejects.toThrow(BANDED_OFFER_TIMEOUT);
       await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS + 10);
       await failed;
+      // A timeout is never retried: a second ten-second wait would be worse than the honest sentence.
+      expect(hanging).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

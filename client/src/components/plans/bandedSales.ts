@@ -84,14 +84,40 @@ export const BANDED_OFFER_TIMEOUT = "The plan check didn’t answer in time. Try
 
 const authHeaders = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
+/**
+ * P0-plans-cold-start (23 Dec 2026): the 503 this route answers is the API container starting, not the
+ * endpoint being down - Cloudflare's gateway refuses in about 1.2-1.9s while it boots, and it recovers in
+ * about two. The first visitor after a quiet spell is exactly the one who meets it, and most people never
+ * press Try again, so the page now waits this long and asks once more before it says anything failed.
+ *
+ * One retry, never a loop, and never after a timeout: a timeout means something different (the answer is
+ * slow, not absent) and a second ten-second wait would be worse than the honest sentence. The retry is only
+ * for 503, which this GET cannot use to change anything: the route reads the founding places and the caller's
+ * membership and answers, it writes nothing, so a repeated read cannot double-claim or double-charge.
+ */
+export const BANDED_OFFER_RETRY_DELAY_MS = 1_500;
+
+const pause = (ms: number, signal: AbortSignal | null): Promise<void> => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+  const onAbort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
+  if (signal?.aborted) onAbort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+});
+
 export async function fetchBandedOffer(getToken: () => Promise<string | null>): Promise<BandedOfferResponse> {
-  let response: Response;
   // The timer is ours rather than AbortSignal.timeout so the abandonment also works where that helper is
   // missing; either way the card stops saying "Checking" and says what happened.
   const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const startedAt = Date.now();
   const timer = controller ? setTimeout(() => controller.abort(), BANDED_OFFER_TIMEOUT_MS) : null;
+  const send = async (): Promise<Response> => fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()), ...(controller ? { signal: controller.signal } : {}) });
+  let response: Response;
   try {
-    response = await fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()), ...(controller ? { signal: controller.signal } : {}) });
+    response = await send();
+    if (response.status === 503 && Date.now() + BANDED_OFFER_RETRY_DELAY_MS < startedAt + BANDED_OFFER_TIMEOUT_MS) {
+      await pause(BANDED_OFFER_RETRY_DELAY_MS, controller?.signal ?? null);
+      response = await send();
+    }
   } catch (error) {
     const timedOut = controller !== null && controller.signal.aborted;
     throw new BandedOfferError(timedOut ? BANDED_OFFER_TIMEOUT : BANDED_OFFER_NETWORK);
