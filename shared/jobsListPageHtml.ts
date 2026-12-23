@@ -2,12 +2,14 @@
 // 50-role page, total count and numbered page links the app shows, as real anchors a plain fetch can follow.
 import { jobPath } from "./jobPath";
 import {
-  buildJobsResultsSearch, jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE, locatedJobsNoMatchSentence,
+  buildJobsResultsSearch, jobsResultsPagination, jobsResultsPageHref, jobsResultsPageOffset, JOBS_RESULTS_PAGE_SIZE, locatedJobsNoMatchSentence,
   type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
 } from "./jobsResults";
 import { searchListUpdatedLabel } from "./search";
 
 const SITE = "https://skipwait.me";
+/** D-925/D-1150: the edge and early app entry share the same maximum wait for a streamed seed. */
+export const JOBS_SEED_WAIT_MS = 2000;
 export const JOBS_LIST_TITLE = "Browse roles worth a referral — skipwait.me";
 export const JOBS_LIST_DESCRIPTION = "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.";
 
@@ -124,29 +126,37 @@ function rewriteJobsListHead(shell: string, page: number): string | null {
 }
 
 /** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
-export function renderJobsListPage(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): string | null {
+export function renderJobsListPage(shell: string, response: JobsResultsResponse | null, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date(), ranked?: JobsPageSeed | null): string | null {
   const rewritten = rewriteJobsListHead(shell, page);
   if (rewritten === null) return null;
-  return rewritten
+  // Only the URL's own answer belongs in the public list and ItemList, never the connection default.
+  const html = response === null ? rewritten : rewritten
     .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page, now)}</div>`)
-    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`)
-    .replace("</body>", () => `${jobsPageSeedScript(response, filters, page)}</body>`);
+    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
+  return html.replace("</body>", () => `${jobsPageSeedScript(response, filters, page, ranked)}</body>`);
 }
 
-/**
- * JOBS-page-seed (23 Dec 2026): the page-1 answer the worker already fetched, so the app paints those rows
- * instead of fetching the same page a second time. `key` is exactly the request the client would make for the
- * same page, so a seeded answer is only ever used when it answers that request; a location default, a typed
- * place or any other difference makes the keys differ and the client fetches as it always did.
- */
-export function jobsPageSeedKey(filters: JobsResultsFilters, page: number): string {
-  const params = new URLSearchParams(buildJobsResultsSearch(filters));
-  params.set("offset", String((Math.max(1, page) - 1) * JOBS_RESULTS_PAGE_SIZE));
+/** D-1150: match fetchJobsResultsPage exactly, including loc after the other filters and before offset. */
+export function jobsPageSeedKey(filters: JobsResultsFilters, page: number, locationDefault = false): string {
+  const { loc, ...rest } = filters;
+  const params = new URLSearchParams(buildJobsResultsSearch(rest));
+  if (loc && !rest.location) {
+    params.set("loc", loc);
+    if (locationDefault) params.set("locDefault", "1");
+  }
+  params.set("offset", String(jobsResultsPageOffset(page)));
   return `/api/jobs/results?${params.toString()}`;
 }
 
-export function jobsPageSeedScript(response: JobsResultsResponse, filters: JobsResultsFilters, page: number): string {
-  return `<script type="application/json" data-skipwait-jobs-seed="1">${safeJson({ key: jobsPageSeedKey(filters, page), response })}</script>`;
+export type JobsPageSeed = { readonly key: string; readonly response: JobsResultsResponse };
+
+function seedTag({ key, response }: JobsPageSeed): string {
+  return `<script type="application/json" data-skipwait-jobs-seed="1">${safeJson({ key, response })}</script>`;
+}
+
+export function jobsPageSeedScript(response: JobsResultsResponse | null, filters: JobsResultsFilters, page: number, ranked?: JobsPageSeed | null): string {
+  const plain = response ? seedTag({ key: jobsPageSeedKey(filters, page), response }) : "";
+  return plain + (ranked ? seedTag(ranked) : "");
 }
 
 export type JobsListShellParts = { readonly head: string; readonly tail: string };
@@ -189,13 +199,16 @@ export function streamEntryStartScript(shell: string): string {
  * Split the rewritten /jobs shell at the empty #root: the head chunk (through the opening root tag)
  * can be sent immediately, and the tail closes the document after the list is injected.
  */
-export function splitJobsListShell(shell: string, page: number): JobsListShellParts | null {
+export function splitJobsListShell(shell: string, page: number, rankedKey?: string | null, plainKey?: string | null): JobsListShellParts | null {
   const rewritten = rewriteJobsListHead(shell, page);
   if (rewritten === null) return null;
   const match = /<div id="root">\s*<\/div>/.exec(rewritten);
   if (!match) return null;
+  const prefix = rewritten.slice(0, match.index);
+  const markers = [rankedKey, plainKey].map(key => key ? `<meta name="skipwait-jobs-stream" content="${escapeHtml(key)}" />` : "").join("");
+  const head = markers ? prefix.replace("</head>", () => `${markers}</head>`) : prefix;
   return {
-    head: `${rewritten.slice(0, match.index)}${streamEntryStartScript(rewritten)}<div id="root">`,
+    head: `${head}${streamEntryStartScript(rewritten)}<div id="root">`,
     tail: rewritten.slice(match.index + match[0].length),
   };
 }
@@ -205,12 +218,16 @@ export function splitJobsListShell(shell: string, page: number): JobsListShellPa
  * root, the ItemList JSON-LD and the shell tail. The cleanup script removes the injected list if the
  * app has already mounted into #root (React replaces it when it mounts later).
  */
-export function renderJobsListStream(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): JobsListStreamParts | null {
-  const parts = splitJobsListShell(shell, page);
+export function renderJobsListStream(shell: string | JobsListShellParts, response: JobsResultsResponse | null, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date(), ranked?: JobsPageSeed | null): JobsListStreamParts | null {
+  const parts = typeof shell === "string"
+    ? splitJobsListShell(shell, page, ranked?.key, ranked && response ? jobsPageSeedKey(filters, page) : null)
+    : shell;
   if (parts === null) return null;
+  const tail = jobsPageSeedScript(response, filters, page, ranked) + parts.tail;
+  if (response === null) return { head: parts.head, body: `</div>${tail}` };
   const cleanup = `<script>(function(){var r=document.getElementById("root");var s=r&&r.querySelector('[data-skipwait-snapshot="jobs"]');if(s&&r.childNodes.length>1)s.remove();})();</script>`;
   return {
     head: parts.head,
-    body: `${jobsListMarkup(response, filters, selectedId, page, now)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${jobsPageSeedScript(response, filters, page)}${parts.tail}`,
+    body: `${jobsListMarkup(response, filters, selectedId, page, now)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${tail}`,
   };
 }

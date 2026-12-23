@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 import { bandedIncludedReferralsForPlan } from "../shared/bandedGrants";
 import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/bandedCatalog";
+import { addMonthsUtc } from "../shared/creditCycles";
 import { PLAN_FAMILY_IDS, REFERRAL_LEVELS, type PlanFamilyId, type ReferralLevel } from "../shared/planFamily";
 import type { GroupPlanAllocationState } from "../shared/groupPlanStates";
 
@@ -48,10 +49,7 @@ export type GroupGrantTerm = { readonly start: Date; readonly end: Date; readonl
  * with no proration. One calendar month later in UTC, clamped to the target month's last day.
  */
 export function groupSeatTermEnd(start: Date): Date {
-  const year = start.getUTCFullYear(), month = start.getUTCMonth(), day = start.getUTCDate();
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month + 1, Math.min(day, lastDay), start.getUTCHours(),
-    start.getUTCMinutes(), start.getUTCSeconds(), start.getUTCMilliseconds()));
+  return addMonthsUtc(start, 1);
 }
 export type GroupGrantAllocationFacts = {
   readonly id: string;
