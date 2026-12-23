@@ -6153,7 +6153,7 @@
       "tier": 1,
       "lane": "push-migration",
       "branch": "agent/queue/push-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "PUSH-contracts"
