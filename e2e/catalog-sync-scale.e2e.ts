@@ -1,12 +1,6 @@
 // JOBS-catalog-sync-scale (D-503 (5)): the production store and run on real MySQL. A publication writes only
 // the jobs that changed, many rows a statement, and a run keeps hundreds of boards fresh inside its budget.
 // No application server and no live provider; the worker owns a random database, never the URL's schema.
-//
-// This fixture builds its schema by hand, from the deploy migrations listed below, and nothing here knows when the
-// app's schema moves past it. So: when a deploy migration adds or changes a column the sync selects, add that file to
-// the list in the fixture. Missing one does not fail a schema check - it fails later, at runtime, as
-// "Unknown column 'x' in 'field list'" with every board in the run counted as failed, which is what 0185 cost the
-// whole e2e lane on 23 Dec 2026 before it was listed here.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
@@ -21,8 +15,6 @@ import {
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
 const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
-// 0185 adds zeroPostingReads and statusReason to companyJobSources, both of which the sync now selects.
-const emptyReadsMigration = readFileSync(new URL("../drizzle/deploy/0185_job_source_empty_reads.sql", import.meta.url), "utf8");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -62,7 +54,6 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
-      await pool.query(emptyReadsMigration);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;
