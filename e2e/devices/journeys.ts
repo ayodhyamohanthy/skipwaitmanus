@@ -21,6 +21,8 @@ import { randomUUID } from "node:crypto";
 import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY } from "../../scripts/liveQaJourneyContracts.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
+import { focusWalk, offlineNavigation, performance, report, tapTargets, watchPerformance } from "./measure";
+import type { Measurement, MeasurementSet } from "./measure";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
@@ -101,11 +103,26 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   let accepted = false;
   let failure: Error | null = null;
   const leftovers: string[] = [];
+  // The numbers the benchmarks lane asked for, per device. A measurement that cannot be taken is recorded as
+  // unverified and never fails the journey.
+  const measured: MeasurementSet = { device: info.project.name, taken: [], unverified: [] };
+  const collect = async (label: string, take: () => Promise<Measurement[]>) => {
+    try {
+      for (const entry of await take()) measured.taken.push({ ...entry, name: `${label}.${entry.name}` });
+    } catch (error) {
+      measured.unverified.push(`${label}: ${(error as Error)?.message ?? error}`);
+    }
+  };
+  // 44 for iOS (HIG points), 48 for Android (Material dp); both against the CSS box the device renders.
+  const minimumTarget = info.project.name.startsWith("ios") || info.project.name === "tablet" ? 44 : 48;
 
   try {
+    await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
     });
+    await collect("plans", () => performance(page));
+    await collect("plans", () => tapTargets(page, minimumTarget));
 
     await step(page, info, "company-search", async () => {
       // The app's own search route (D-508). A fresh signed-in session can land back on /plans from a cold entry, so
@@ -137,6 +154,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))
         .toBeVisible({ timeout: STEP_TIMEOUT });
     });
+    await collect("explore", () => performance(page));
+    await collect("explore", () => tapTargets(page, minimumTarget));
 
     await step(page, info, "send-ask", async () => {
       await page.getByRole("button", { name: "Ask for a referral", exact: true }).click();
@@ -167,6 +186,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await expect(page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true }))
         .toBeVisible({ timeout: STEP_TIMEOUT });
     });
+
+    // The composer's own numbers, taken before the send navigates away from it.
+    await collect("ask", () => tapTargets(page, minimumTarget));
+    await collect("ask", () => focusWalk(page, 10));
 
     await step(page, info, "my-requests", async () => {
       await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
@@ -220,6 +243,17 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       leftovers.push(`request ${requestId ?? "unknown"} may need a manual withdraw: ${(error as Error)?.message ?? error}`);
     }
   }
+
+  // Offline last, because it replaces the page under the journey.
+  if (!failure) await collect("offline", () => offlineNavigation(page, "/requests"));
+  measured.unverified.push("screen reader traversal (VoiceOver/TalkBack) is not measurable from a Playwright device session");
+  const line = report(measured);
+  console.log(`device measurements - ${line}`);
+  await info.attach(`measurements-${info.project.name}.json`, {
+    body: JSON.stringify(measured, null, 2), contentType: "application/json",
+  }).catch(() => {});
+  await mkdir(CAPTURES, { recursive: true }).catch(() => {});
+  await writeFile(path.join(CAPTURES, `measurements-${info.project.name}.json`), JSON.stringify(measured, null, 2)).catch(() => {});
 
   return { failure, leftovers, requestId };
 }
