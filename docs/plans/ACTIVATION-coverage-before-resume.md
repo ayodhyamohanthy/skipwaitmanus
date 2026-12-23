@@ -64,3 +64,9 @@ a public fact the directory already answers at `/api/companies/:slug`.
   the changed files, focused suites green (159 files / 4,221 tests in `shared/` + the touched server/scripts/client
   suites). Whole-project `pnpm check` cannot finish in this sandbox (heap limit, D-225 rule 7), so main CI is the
   typecheck evidence. Landing, deploy and the live 1280/390 check remain.
+- ACTIVATION-coverage-before-resume: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 23 Dec 2026 — branch
+  `agent/queue/activation-coverage-v2`; the implementation is on main (PR #4825, `bc25fb5ff`). Fixed the `www.`
+  coverage-domain canonicalization in `GoalStart.tsx` (`normalizeCoverageDomain`) so a verified `www.` catalog
+  preview reads `/api/company-coverage/<canonical>` once, shows the line before Continue and tracks
+  `step1_coverage_shown.<state>` once; a response for another domain stays hidden and untracked. Red-first tests
+  added in `startGoal.coverage.test.tsx`; focused suites 17/17 pass. Full gate and live 1280/390 check follow.
