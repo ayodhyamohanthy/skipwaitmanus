@@ -293,6 +293,11 @@ describe("Workday does not re-read a board that has nothing new at the top", () 
     );
     expect(calls).toBe(1);
     expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
+    // JOBS-accumulate (owner, 23 Dec 2026): this read stopped at page one because it already held every id on it. The
+    // board is not whole, so it must not close a posting it never read: the result says so even though its etag is
+    // cleared for the next sweep to start at the top.
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+    expect(result.ok && result.etag).toBeNull();
   });
 
   it("walks the whole board when the first page carries an id it has never seen", async () => {

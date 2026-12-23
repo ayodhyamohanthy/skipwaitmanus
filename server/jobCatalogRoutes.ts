@@ -16,7 +16,7 @@ import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
-import { createDrizzleCatalogSyncStore, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
+import { createDrizzleCatalogSyncStore, boardCursorOffset, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
@@ -288,6 +288,8 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       );
       const page = filtered.slice(offset, offset + JOB_CATALOG_PAGE_SIZE);
       const nextCursor = offset + JOB_CATALOG_PAGE_SIZE < filtered.length ? String(offset + JOB_CATALOG_PAGE_SIZE) : null;
+      // The offset a part-read board resumes from, read once so the completeness rule and its coverage cannot disagree.
+      const resumeOffset = boardCursorOffset(source.etag);
       const body = {
         // The public API contract carries only these fields; storage-only catalog columns stay out.
         jobs: page.map((job) => ({
@@ -307,6 +309,10 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // A board the sweep has only partly read carries a resume cursor: its rows are real and are published, but the
         // board is not the whole list yet, so it says partial until the cursor clears.
         completeness: (source.status === "verified" && all.length > 0 && !isPartialBoardCursor(source.etag) ? "complete" : "partial") as "complete" | "partial",
+        // JOBS-accumulate (owner, 23 Dec 2026): "partial" alone left the page saying a board was incomplete without
+        // saying how incomplete. A cursor row now carries how many postings the page holds and where the next sweep
+        // resumes, so the page states the slice it is showing. No board total: Workday caps its own count at 2000.
+        ...(resumeOffset === null ? {} : { boardCoverage: { published: open.length, resumesAt: resumeOffset } }),
         ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);

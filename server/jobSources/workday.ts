@@ -305,7 +305,7 @@ export async function fetchWorkdayJobBoard(
     const readyAt = workdayHostReadyAt(target.host);
     if (readyAt > now) {
       if (pagesRead === 0) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
     }
     // Never back to back: hold the host's minimum interval before each request after the first.
     const last = hostLastRequestAt.get(target.host);
@@ -321,7 +321,7 @@ export async function fetchWorkdayJobBoard(
     // must not be read off it. The flag, not the key, is what distinguishes the two shapes.
     if (read.ok && read.notModified) {
       if (pagesRead === 0) return { ok: false, reason: "http_error", status: 304 };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
     }
     if (!read.ok) {
       // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
@@ -332,13 +332,13 @@ export async function fetchWorkdayJobBoard(
         return { ok: false, reason: "http_error", status: read.status, ...(read.retryAfterMs === undefined ? {} : { retryAfterMs: read.retryAfterMs }) };
       }
       if (pagesRead === 0) return { ok: false, reason: read.reason };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
     }
     bytes += read.bytes;
     const postings = workdayPagePostings(read.payload);
     if (!postings) {
       if (pagesRead === 0) return { ok: false, reason: "invalid_payload" };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
     }
     if (boardTotal === null) boardTotal = workdayPageTotal(read.payload);
     pagesRead += 1;
@@ -363,6 +363,9 @@ export async function fetchWorkdayJobBoard(
   // The rows read are published either way: a board too big for one sweep surfaces the postings it did read, and its
   // cursor tells the next sweep where to carry on. A finished read clears the cursor, so the board reads whole next
   // time. The cursor is also what makes the publication partial rather than complete.
-  if (stoppedOnKnownIds) return { ok: true, notModified: false, jobs, bytes, etag: null };
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}` };
+    // JOBS-accumulate: stopping because the top page is already known reads only that page. The board is NOT whole,
+  // so it must not close a row it never read - the etag is cleared so the next sweep starts at the top, and `whole`
+  // carries the fact the etag alone cannot.
+  if (stoppedOnKnownIds) return { ok: true, notModified: false, jobs, bytes, etag: null, whole: false };
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished };
 }
