@@ -7,12 +7,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Gift } from "lucide-react";
-import { Link, useSearch } from "wouter";
+import { Link } from "wouter";
 import { z } from "zod";
 import { useAuth } from "@/_core/auth";
 import { CardValidationAction, isFreeCardLocked } from "@/components/SeekerCreditsCard";
-import { GoalButton } from "@/components/goal/GoalButton";
-import { GoalFieldError } from "@/components/goal/GoalField";
 import { creditSummarySchema } from "@/components/plans/billingApi";
 import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import {
@@ -73,7 +71,7 @@ const freeCheckError = "We couldn’t check your free referrals.";
 // D-1126: only mount the account check when the card requirement is on.
 function FreePlanAction({ sales }: { sales?: BandedSales }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
-  const isReferrer = new URLSearchParams(useSearch()).get("role") === "referrer";
+  const isReferrer = new URLSearchParams(window.location.search).get("role") === "referrer";
   const offer = sales?.offer;
   const isMember = offer?.status === "ready" && offer.offer.onSale && offer.offer.memberPlan !== null;
   if (!isLoaded || !isSignedIn || !userId || isReferrer || isMember) return <FreePlanLink />;
@@ -100,8 +98,8 @@ function FreePlanCheck({ userId }: { userId: string }) {
   if (check.isPending || check.isFetching) return <p role="status" className="text-g-badge text-g-ink-2">Checking your free referrals…</p>;
   if (check.isError) return (
     <>
-      <GoalFieldError role="alert">{freeCheckError}</GoalFieldError>
-      <GoalButton variant="outline" className="mt-2 min-h-11 w-full focus-visible:shadow-g-focus" onClick={() => void check.refetch()}>Try again</GoalButton>
+      <p role="alert" data-testid="goal-field-error" className="flex items-start gap-2 text-g-meta text-destructive">{freeCheckError}</p>
+      <button type="button" className="mt-2 min-h-11 w-full rounded-g-control border border-g-hairline px-3 text-g-label focus-visible:shadow-g-focus" onClick={() => void check.refetch()}>Try again</button>
     </>
   );
   return check.data ? <CardValidationAction key={userId} variant="outline" getToken={getToken} /> : <FreePlanLink />;
