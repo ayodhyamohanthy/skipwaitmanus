@@ -97,8 +97,18 @@ export async function openDevice(
   const engine: BrowserType = device.engine === "webkit" ? webkit : chromium;
   const capabilities = deviceCapabilities(device, sessionName, env);
   const wsEndpoint = `wss://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(capabilities))}`;
-  // A real device can queue behind other sessions on a small plan, so the connect gets its own generous budget.
-  return engine.connect(wsEndpoint, { timeout: 240_000 });
+  try {
+    // A real device can queue behind other sessions on a small plan, so the connect gets its own generous budget.
+    return await engine.connect(wsEndpoint, { timeout: 240_000 });
+  } catch (error) {
+    // Playwright reports a rejected capability as "Malformed endpoint" and hides the provider's own words. Ask the
+    // same endpoint over https once and carry the provider's answer into the failure, so the next run names the cause
+    // instead of guessing at it.
+    const detail = await fetch(`https://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(capabilities))}`, {
+      signal: AbortSignal.timeout(20_000),
+    }).then(async response => `HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`).catch(() => "no answer");
+    throw new Error(`${(error as Error)?.message ?? error} [provider said: ${detail}]`);
+  }
 }
 
 /**

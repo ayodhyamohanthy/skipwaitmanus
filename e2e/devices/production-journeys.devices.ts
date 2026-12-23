@@ -31,7 +31,9 @@ function password(role: "seeker" | "referrer"): string {
 /** A screenshot of the moment that broke, saved for the workflow artifact and attached to the test. */
 async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
   try {
-    const png = await page.screenshot({ fullPage: true, timeout: 20_000 });
+    // A real device does not always support a full-page capture; the viewport shot is still the break, so take it.
+    const png = await page.screenshot({ fullPage: true, timeout: 20_000 })
+      .catch(() => page.screenshot({ timeout: 20_000 }));
     await mkdir(CAPTURES, { recursive: true });
     const file = path.join(CAPTURES, `${info.project.name}-${name}.png`);
     await writeFile(file, png);
@@ -46,7 +48,12 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     await run();
   } catch (error) {
     await capture(page, info, name);
-    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error}`);
+    // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
+    // actually showed at the break, and where it was.
+    const seen = await page.locator("body").innerText({ timeout: 5_000 })
+      .then(text => `${page.url()} :: ${text.replace(/\s+/g, " ").slice(0, 400)}`)
+      .catch(() => `${page.url()} :: page unreadable`);
+    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`);
   }
 }
 
@@ -64,6 +71,8 @@ async function signOut(page: Page): Promise<void> {
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await signOut(page);
   await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
+  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
   await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
@@ -96,11 +105,31 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
     });
 
     await step(page, info, "company-search", async () => {
-      // The app's own search route (D-508): a phone's /explore has no desktop search box to type into.
+      // The app's own search route (D-508), then whatever search control the phone actually shows: a phone's
+      // /explore may open its field from a button instead of rendering a desktop search box.
+      // A fresh signed-in session can land back on /plans from a cold entry, so the search is entered the way a
+      // person reaches it (home first) and the arrival is asserted rather than assumed.
+      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      const company = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
-      await expect(company).toBeVisible({ timeout: STEP_TIMEOUT });
-      await company.click();
+      if (!new URL(page.url()).pathname.startsWith("/explore")) {
+        await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      }
+      // The result is a card, not always an anchor: on a phone the search route renders "Wipro" as a control that
+      // navigates. Take whichever the page actually offers, preferring the exact company name.
+      const candidates = [
+        page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first(),
+        page.getByRole("link", { name: /^Wipro$/ }).first(),
+        page.getByRole("button", { name: /^Wipro$/ }).first(),
+      ];
+      let opened = false;
+      for (const candidate of candidates) {
+        if (await candidate.isVisible().catch(() => false)) {
+          await candidate.click({ timeout: STEP_TIMEOUT });
+          opened = true;
+          break;
+        }
+      }
+      if (!opened) throw new Error("no Wipro result was offered on the search page");
       await expect(page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true }))
         .toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))

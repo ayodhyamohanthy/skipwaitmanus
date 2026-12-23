@@ -35,7 +35,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [javascript-typescript, python, actions]
+        # CI-codeql-one-language (23 Dec 2026): one analysis, not three. Seven open pull requests each
+        # starting three analyses held 21 of the account's 20 concurrent slots tonight and starved every
+        # CI run on main; javascript-typescript is the language this repo is written in, so the other two
+        # bought runner load rather than findings.
+        language: [javascript-typescript]
     steps:
       - name: Check out
         uses: actions/checkout@v4
