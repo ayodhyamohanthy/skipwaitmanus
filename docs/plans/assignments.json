@@ -2226,7 +2226,7 @@
       "tier": 2,
       "lane": "jobs-sources-readers",
       "branch": "agent/queue/jobs-sources-readers",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-524",
       "dependsOn": [
         "JOBS-sources-review"
@@ -2422,7 +2422,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-501",
       "dependsOn": [],
       "epic": "ROADMAP",
