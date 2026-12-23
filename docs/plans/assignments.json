@@ -29637,7 +29637,7 @@
       "tier": 2,
       "lane": "jobs-inline-place-query",
       "branch": "agent/queue/jobs-inline-place-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-770",
       "dependsOn": [],
       "owns": [
