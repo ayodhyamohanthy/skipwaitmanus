@@ -110,8 +110,15 @@ export function matches(condition: SQL | undefined, joined: Joined): boolean {
     case "<": return compared !== undefined && compared < 0;
     case "<=": return compared !== undefined && compared <= 0;
     case "in": return Array.isArray(right) && right.some(item => equal(left, item));
+    case "like": return typeof left === "string" && typeof right === "string" && likeMatches(left, right);
     default: return fail(`operator ${operator}`);
   }
+}
+
+/** MySQL LIKE under the default case-insensitive collation: `%` is any run, `_` is one character. */
+function likeMatches(value: string, pattern: string): boolean {
+  const body = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
+  return new RegExp(`^${body}$`, "is").test(value);
 }
 
 /** A `set` value: a plain cell, a column copy, or `col + n`. */

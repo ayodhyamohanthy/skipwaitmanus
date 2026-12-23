@@ -129,11 +129,14 @@ jobs:
       # The pinned pair, never a branch name. A failed fetch is not fatal: the
       # classifier then reports an unreadable diff and the full steps run.
       - name: Fetch the pinned base and head
-        if: ${{ github.event_name == 'pull_request' }}
+        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
+        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
+        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.event.after || github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -154,10 +157,17 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # separate names so the pull request pair above stays exactly as the shape tests pin it.
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.event.after }}
           # H1: the event's own counts, evaluated here so `toJSON()` still tells
           # the number 0 from the string "0". The job always starts; this value
           # only lets the classifier fail red when the counts contradict the
           # pinned diff.
+          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
+          # before/after pair above is the only input it is judged on.
+          PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           # M1: only a pull request against the default branch may fast-path.
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
@@ -217,12 +227,17 @@ jobs:
   # with the same fetch, classify and install steps the single job had. The
   # required check name stays on the aggregate job below.
   test-shard:
-    name: unit tests (shard ${{ matrix.shard }}/3)
+    name: unit tests (shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        # CI-main-one-shard (23 Dec 2026): a push to main runs the whole suite in ONE job instead of
+        # three. Three shards per merge is what starved the account's 20 concurrent slots tonight: with
+        # 25 runs waiting, main's own tip never got a runner, so the deploy gate never saw a green
+        # commit and production sat on a build from hours earlier. Pull requests keep the three-way
+        # split, where the parallelism actually helps a person waiting on their own branch.
+        include: ${{ github.event_name == 'push' && fromJSON('[{"shard":1,"total":1}]') || fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -230,11 +245,14 @@ jobs:
         with:
           node-version: 22
       - name: Fetch the pinned base and head
-        if: ${{ github.event_name == 'pull_request' }}
+        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
+        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
+        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.event.after || github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -252,6 +270,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # separate names so the pull request pair above stays exactly as the shape tests pin it.
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.event.after }}
+          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
+          # before/after pair above is the only input it is judged on.
+          PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
@@ -281,9 +306,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            pnpm vitest run --shard=${{ matrix.shard }}/3
+            pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else
-            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/3
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
       # every script test (the decision register, the queue, these workflow
@@ -327,11 +352,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Fetch the pinned base and head
-        if: ${{ github.event_name == 'pull_request' }}
+        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
+        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
+        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.event.after || github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -349,6 +377,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # separate names so the pull request pair above stays exactly as the shape tests pin it.
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.event.after }}
+          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
+          # before/after pair above is the only input it is judged on.
+          PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"

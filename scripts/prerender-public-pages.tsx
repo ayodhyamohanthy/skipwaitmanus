@@ -20,7 +20,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
 import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
@@ -240,12 +240,18 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
   const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="main-content" tabindex="-1"><span id="landing-top"></span>${hero}${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
   if (!mobileLandingEnabled) return `${desktop}${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}`;
-  // The snapshot holds the desktop and the phone landing at once; only the desktop headline stays an h1, so the page has one.
+  // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,
+  // 23 Dec 2026): the two halves are mutually exclusive by width (the desktop one is inside `hidden gdesk:block`,
+  // the phone one inside `gdesk:hidden`), so exactly one h1 is exposed at any width. Demoting the phone headline
+  // to a paragraph left a phone visitor with no level-one heading at all when JavaScript did not run.
   // The phone half drops its copy of the wordmark symbol defs: the desktop half's identical sprite is first in the
   // document, and <use> references resolve to it (the standard hidden-sprite pattern, unaffected by display:none).
   const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
-    .replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, "<p$1>$2</p>")
-    .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "");
+    .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "")
+    // A distinct id per view: the desktop half already carries landing-heading, and two elements with one id
+    // is an accessibility defect of its own.
+    .replaceAll('id="landing-heading"', 'id="landing-heading-mobile"')
+    .replaceAll('aria-labelledby="landing-heading"', 'aria-labelledby="landing-heading-mobile"');
   const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
@@ -348,7 +354,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       // The goal /guidelines page renders through GoalPolicyPage, whose h1 is
       // "Know your rights."; the six sections and the short version are its text.
       route: "/guidelines",
-      markup: `<main data-skipwait-snapshot="guidelines"><h1>Know your rights.</h1><p>The short version: never pay a referrer, and never ask a seeker for money. Ask for one specific role, honestly. Passing is always okay, and pressure is never okay. Report anything that feels off — it's confidential.</p><p>The guidelines cover referrers never being paid, rules for seekers and referrers, respect, scams and impersonation, and what happens if rules are broken. Every decision is reviewed by a person and can be appealed within 14 days.</p><p><a href="/safety">Safety</a> · <a href="/report">Report or block</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="guidelines"><h1>Know your rights.</h1><p>The short version: never pay a referrer, and never ask a seeker for money. Ask for one specific role, honestly. Passing is always okay, and pressure is never okay. Report anything that feels off — it's confidential.</p><h2>01 · Referrers are never paid</h2><p>${escapeHtml(MONEY_SENTENCE)}</p><p>No money, gifts, or favours — before or after. Seekers: if anyone asks for payment, report it. Referrers: a thank-you note is the only acceptable reward.</p><h2>02 · For seekers</h2><p>Link the official job posting. Write a short, specific note. Be truthful about experience and work authorization.</p><p>Don't send identical referral requests in bulk or follow up more than once if there's no reply.</p><h2>03 · For referrers</h2><p>Refer only through your employer's official process and only people you're comfortable recommending.</p><p>Don't promise outcomes, interview slots, or ‘pushing’ a profile. Keep your verification current.</p><h2>04 · Respect</h2><p>No harassment, discrimination, sexual content, or contacting people off-platform without their agreement.</p><h2>05 · Scams and impersonation</h2><p>Fake jobs, requests for fees or ID documents, and pretending to work somewhere lead to immediate removal.</p><h2>06 · What happens if rules are broken</h2><p>Depending on severity: a warning, a temporary restriction, or a ban. Every decision is reviewed by a person and can be appealed within 14 days. The notice we send you includes a private, single-use “Appeal this decision” link; it works even while your account is restricted or suspended, and you get one answer by email.</p><p>The guidelines cover referrers never being paid, rules for seekers and referrers, respect, scams and impersonation, and what happens if rules are broken.</p><p><a href="/safety">Safety</a> · <a href="/report">Report or block</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a></p></main>`,
     },
     {
       // The goal /safety page's h1 and its answers: names and resumes stay

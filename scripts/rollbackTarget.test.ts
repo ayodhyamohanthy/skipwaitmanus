@@ -169,14 +169,18 @@ describe("the web waits for its API", () => {
 
   it("prefers the verified runtime tag as soon as an instance serves it", async () => {
     const readLive = vi.fn().mockResolvedValueOnce(T).mockResolvedValueOnce(NEWER);
-    expect(await webTarget({ ...targetInputs, readLive })).toEqual({ sha: NEWER });
+    const sleep = vi.fn(async () => {});
+    expect(await webTarget({ ...targetInputs, readLive, sleep })).toEqual({ sha: NEWER });
     expect(readLive).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
     readLive.mockClear().mockResolvedValueOnce(NEWER);
-    expect(await webTarget({ ...targetInputs, readLive })).toEqual({ sha: NEWER });
+    sleep.mockClear();
+    expect(await webTarget({ ...targetInputs, readLive, sleep })).toEqual({ sha: NEWER });
     expect(readLive).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 
-  it("keeps the newest comparable ancestor, not the newest response", async () => {
+  it("keeps a proven ancestor when later samples are off the tag's line", async () => {
     const readLive = vi.fn().mockResolvedValueOnce(T).mockResolvedValue(OLDER);
     expect(await webTarget({ ...targetInputs, readLive })).toEqual({ sha: T });
     expect(readLive).toHaveBeenCalledTimes(5);
@@ -185,10 +189,62 @@ describe("the web waits for its API", () => {
   it("refuses unreadable samples, off-line samples, or an unreadable tag", async () => {
     await expect(webTarget({ ...targetInputs, readLive: async () => { throw new Error("HTTP 503"); } })).rejects.toThrow(/HTTP 503/);
     await expect(webTarget({ ...targetInputs, readLive: async () => OLDER })).rejects.toThrow(/diverges from api-runtime/);
-    await expect(webTarget({ ...targetInputs, readLive: async () => "not-a-sha" })).rejects.toThrow(/no full commit SHA/);
+    await expect(webTarget({ ...targetInputs, readLive: async () => "" })).rejects.toThrow(/no full commit SHA/);
     const readLive = vi.fn();
-    await expect(webTarget({ ...targetInputs, readLive, readTag: async () => null })).rejects.toThrow(/tag is unreadable/);
+    for (const invalid of [null, "not-a-sha", T.slice(0, 7), T.toUpperCase(), [T]]) {
+      await expect(webTarget({ ...targetInputs, readLive: async () => invalid, isAncestor: () => true })).rejects.toThrow(/no full commit SHA/);
+      await expect(webTarget({ ...targetInputs, readLive, readTag: async () => invalid })).rejects.toThrow(/tag is unreadable/);
+    }
     expect(readLive).not.toHaveBeenCalled();
+  });
+
+  it("never treats missing ancestry evidence as a target", async () => {
+    for (const check of [() => null, () => { throw new Error("missing commit"); }]) {
+      await expect(webTarget({ ...targetInputs, readLive: async () => T, isAncestor: check })).rejects.toThrow();
+    }
+  });
+
+  it("does not start a request or sleep when reading the tag used the whole minute", async () => {
+    let clock = 0;
+    const readLive = vi.fn(async () => NEWER);
+    const sleep = vi.fn(async () => {});
+    const readTag = async () => { clock = 60_000; return NEWER; };
+    await expect(webTarget({ ...targetInputs, readTag, readLive, sleep, now: () => clock })).rejects.toThrow();
+    expect(readLive).not.toHaveBeenCalled();
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("caps the request at the remaining budget and rejects a late exact match", async () => {
+    let clock = 0;
+    const readTag = async () => { clock = 59_750; return NEWER; };
+    const readLive = vi.fn(async () => { clock = 60_001; return NEWER; });
+    const sleep = vi.fn(async () => {});
+    await expect(webTarget({ ...targetInputs, readTag, readLive, sleep, now: () => clock })).rejects.toThrow();
+    expect(readLive.mock.calls).toEqual([[250]]);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("does not replace a timely ancestor with a late answer", async () => {
+    let clock = 0;
+    const readLive = vi.fn().mockResolvedValueOnce(T).mockImplementationOnce(async () => { clock = 60_001; return NEWER; });
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    expect(await webTarget({ ...targetInputs, readLive, sleep, now: () => clock })).toEqual({ sha: T });
+    expect(readLive).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires the ancestry proof in time and skips a delay that cannot leave another attempt", async () => {
+    for (const finished of [59_999, 60_001]) {
+      let clock = 0;
+      const readLive = vi.fn(async () => T);
+      const sleep = vi.fn(async (ms: number) => { clock += ms; });
+      const check = () => { clock = finished; return true; };
+      const target = webTarget({ ...targetInputs, readLive, isAncestor: check, sleep, now: () => clock });
+      if (finished < 60_000) await expect(target).resolves.toEqual({ sha: T });
+      else await expect(target).rejects.toThrow();
+      expect(readLive).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+    }
   });
 
   it("gives up after the timeout and says the API did not converge", async () => {
@@ -231,10 +287,11 @@ describe("the API wait believes only a ready health answer", () => {
 });
 
 // The real script as a process against a local HTTP stand-in for the live API.
-function serveApi(answer: (n: number) => { status: number; body: unknown }) {
+function serveApi(answer: (n: number, url: string, cache: string) => { status: number; body: unknown; location?: string }) {
   let calls = 0;
-  const server = createServer((_req, res) => {
-    const { status, body } = answer(++calls);
+  const server = createServer((req, res) => {
+    const { status, body, location } = answer(++calls, req.url ?? "", req.headers["cache-control"] ?? "");
+    if (location) res.setHeader("location", location);
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   });
@@ -284,15 +341,22 @@ describe("wait-api as a process", () => {
 
 function targetFixture() {
   const dir = mkdtempSync(path.join(tmpdir(), "web-target-"));
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
-  git("init", "-q");
-  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "runtime", "--allow-empty");
-  git("tag", "api-runtime");
+  const local = { PATH: process.env.PATH ?? "", HOME: dir, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" };
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, env: local, encoding: "utf8" }).trim();
+  git("init", "-q", "--template=");
+  const tree = git("write-tree");
+  const commit = (name: string, parent?: string) => git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+    "commit-tree", tree, "-m", name, ...(parent ? ["-p", parent] : []));
+  const older = commit("older");
+  const newer = commit("newer", older);
+  const sha = commit("runtime", newer);
+  const ahead = commit("ahead", sha);
+  const unrelated = commit("unrelated");
+  git("tag", "api-runtime", sha);
   git("remote", "add", "origin", dir);
-  const sha = git("rev-parse", "HEAD");
   const target = (base: string) => new Promise<{ code: number | null; out: string; written: string }>(resolve => {
     const output = path.join(dir, "output");
-    const env = { PATH: process.env.PATH ?? "", API_BASE_URL: base, GITHUB_OUTPUT: output };
+    const env = { ...local, API_BASE_URL: base, GITHUB_OUTPUT: output };
     const child = spawn(process.execPath, [path.join(root, "scripts/rollbackTarget.mjs"), "web-target"], { cwd: dir, env });
     let text = "";
     child.stdout.on("data", d => { text += d; });
@@ -303,13 +367,16 @@ function targetFixture() {
       resolve({ code, out: text, written });
     });
   });
-  return { target, sha, close: () => rmSync(dir, { recursive: true, force: true }) };
+  return { target, sha, older, newer, ahead, unrelated, deleteTag: () => git("tag", "-d", "api-runtime"),
+    close: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 describe("web-target as a process", () => {
+  const ready = (commitSha: string) => ({ status: 200, body: { ok: true, state: "ready", commitSha } });
+
   it("writes the verified runtime commit to the step output", async () => {
     const fixture = targetFixture();
-    const s = await serveApi(() => ({ status: 200, body: { ok: true, state: "ready", commitSha: fixture.sha } }));
+    const s = await serveApi(() => ready(fixture.sha));
     try {
       const { code, out, written } = await fixture.target(s.base);
       expect(out).toContain(`web deploy target: ${fixture.sha}`);
@@ -318,6 +385,83 @@ describe("web-target as a process", () => {
       expect(s.calls()).toBe(1);
     } finally { s.close(); fixture.close(); }
   });
+
+  it("refuses a deleted runtime tag before reading health", async () => {
+    const fixture = targetFixture();
+    const s = await serveApi(() => ready(fixture.sha));
+    try {
+      fixture.deleteTag();
+      const { code, out, written } = await fixture.target(s.base);
+      expect(out).toContain("WEB TARGET REFUSED");
+      expect(code).toBe(1);
+      expect(written).toBe("");
+      expect(s.calls()).toBe(0);
+    } finally { s.close(); fixture.close(); }
+  });
+
+  it.concurrent("cache-busts each readiness read and stops when the tag follows an ancestor", async () => {
+    const fixture = targetFixture();
+    const urls: string[] = [];
+    const headers: string[] = [];
+    const s = await serveApi((n, url, cache) => {
+      urls.push(url);
+      headers.push(cache);
+      return ready(n === 1 ? fixture.older : fixture.sha);
+    });
+    try {
+      const { code, written } = await fixture.target(s.base);
+      expect(code).toBe(0);
+      expect(written).toBe(`sha=${fixture.sha}\n`);
+      expect(s.calls()).toBe(2);
+      for (const url of urls) expect(url).toMatch(/^\/api\/health\/ready\?cb=\d+$/);
+      expect(urls[0]).not.toBe(urls[1]);
+      expect(headers).toEqual(["no-cache", "no-cache"]);
+    } finally { s.close(); fixture.close(); }
+  }, 15_000);
+
+  it.concurrent.each(["older", "newer"] as const)("selects the newer real ancestor (%s first) despite failed and off-line reads", async first => {
+    const f = targetFixture();
+    const samples = [f[first], f.ahead, null, f.unrelated, first === "older" ? f.newer : f.older];
+    const s = await serveApi(n => {
+      const sample = samples[n - 1];
+      return sample ? ready(sample) : { status: 503, body: { state: "ready", commitSha: f.sha } };
+    });
+    try {
+      const { code, written } = await f.target(s.base);
+      expect(code).toBe(0);
+      expect(written).toBe(`sha=${f.newer}\n`);
+      expect(s.calls()).toBe(5);
+    } finally { s.close(); f.close(); }
+  }, 15_000);
+
+  it.concurrent("never deploys a descendant, unrelated commit or unknown object", async () => {
+    const fixture = targetFixture();
+    const s = await serveApi(n => ready(n === 1 ? fixture.ahead : n === 2 ? fixture.unrelated : T));
+    try {
+      const { code, out, written } = await fixture.target(s.base);
+      expect(code).toBe(1);
+      expect(out).toContain(`served commit ${fixture.unrelated} diverges from api-runtime ${fixture.sha}`);
+      expect(written).toBe("");
+      expect(s.calls()).toBe(5);
+    } finally { s.close(); fixture.close(); }
+  }, 15_000);
+
+  it.concurrent("neither follows a redirect to a ready answer nor logs an untrusted state", async () => {
+    const fixture = targetFixture();
+    const s = await serveApi((n, url) => {
+      if (url === "/redirected") return ready(fixture.sha);
+      if (n === 1) return { status: 302, body: {}, location: "/redirected" };
+      return { status: 200, body: { state: "private-health-body", commitSha: fixture.sha } };
+    });
+    try {
+      const { code, out, written } = await fixture.target(s.base);
+      expect(code).toBe(1);
+      expect(out).toContain("WEB TARGET REFUSED");
+      expect(out).not.toContain("private-health-body");
+      expect(written).toBe("");
+      expect(s.calls()).toBe(5);
+    } finally { s.close(); fixture.close(); }
+  }, 15_000);
 
   it.each([503, 200])("refuses unreadable health (HTTP %s) and writes no target", async status => {
     const fixture = targetFixture();
@@ -332,11 +476,10 @@ describe("web-target as a process", () => {
   }, 15_000);
 });
 
-// deploy-pages.yml: only the checkout and the API wait belong to this row.
-function deployJob() {
+function deployJob(job: "release-gate" | "deploy") {
   const text = readFileSync(path.join(root, ".github/workflows/deploy-pages.yml"), "utf8");
   const lines = text.split("\n");
-  const start = lines.indexOf("  deploy:");
+  const start = lines.indexOf(`  ${job}:`);
   const body: string[] = [];
   for (const line of lines.slice(start + 1)) { if (/^ {2}\S/.test(line) || /^\S/.test(line)) break; body.push(line); }
   const steps: string[][] = [];
@@ -345,8 +488,17 @@ function deployJob() {
 }
 
 describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
-  const steps = deployJob();
+  const steps = deployJob("deploy");
   const at = (re: RegExp) => steps.findIndex(s => re.test(s));
+
+  it.each(["release-gate", "deploy"] as const)("%s checks out full history before web-target", job => {
+    const jobSteps = deployJob(job);
+    const checkout = jobSteps.findIndex(step => /uses: actions\/checkout@v4/.test(step));
+    const target = jobSteps.findIndex(step => /node scripts\/rollbackTarget\.mjs web-target/.test(step));
+    expect(checkout).toBeGreaterThanOrEqual(0);
+    expect(target).toBeGreaterThan(checkout);
+    expect(jobSteps[checkout]).toMatch(/^ {10}fetch-depth: 0(?: +#.*)?$/m);
+  });
 
   it("resolves the API's commit first and checks that commit out with full history", () => {
     // REL-web-follows-api (owner, 21 Dec 2026): the web deploys what the API serves, so the target is resolved

@@ -24,8 +24,9 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     try { return await read(); }
     catch { warn(`next-task: live release ${source} unreadable; light is unknown, not a landing hold`); return null; }
   };
-  const publicText = async (route, allowed = [200]) => {
-    const res = await fetchImpl(`https://skipwait.me${route}`, { redirect: "error", cache: "no-store", signal });
+  const now = Date.now();
+  const publicText = async (route, allowed = [200], headers) => {
+    const res = await fetchImpl(`https://skipwait.me${route}`, { redirect: "error", cache: "no-store", headers, signal });
     if (!allowed.includes(res.status)) throw new Error("public health response unavailable");
     const body = await res.text();
     if (body.length > 1_000_000) throw new Error("public health response too large");
@@ -51,7 +52,13 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
       if (ref.object.type === "commit") return ref.object.sha;
       return z.object({ object: z.object({ type: z.literal("commit"), sha }) }).parse(await get(`/git/tags/${ref.object.sha}`)).object.sha;
     }),
-    safe("API identity", async () => z.object({ commitSha: sha }).parse(JSON.parse(await publicText("/api/health"))).commitSha),
+    safe("API identity", async () => {
+      // D-1064: a cached commit can misidentify the instance during a rollout.
+      const body = await publicText(`/api/health?cb=${now}`, [200], {
+        "cache-control": "no-cache", pragma: "no-cache", accept: "application/json",
+      });
+      return z.object({ commitSha: sha }).parse(JSON.parse(body)).commitSha;
+    }),
     safe("web identity", async () => sha.parse(readGitCommitMeta(await publicText("/")))),
     openIssues("incident", "/issues?state=open&labels=incident", () => true),
     safe("job heartbeats", async () => z.object({ ok: z.boolean() }).parse(JSON.parse(await publicText("/api/health/jobs", [200, 503])))),
@@ -93,13 +100,14 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     return webTargetOf(data.statuses);
   }) : null;
   const [downIssues, verified, governance, webTarget] = await Promise.all([downIssuesRead, verifiedRead, governanceRead, webTargetRead]);
-  let liveApiIsAncestor = null;
-  if (expectedApi && liveApi && liveApi !== expectedApi && typeof tryGit === "function") {
-    // A merge base is readable proof of ancestry or divergence; a failed Git read is neither.
-    const common = tryGit("merge-base", liveApi, expectedApi)?.trim();
-    if (common && sha.safeParse(common).success) liveApiIsAncestor = common === liveApi;
-  }
-  return releaseLights({ mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
+  const liveApiIsAncestor = !expectedApi || !liveApi || liveApi === expectedApi ? null : await safe("API ancestry", () => {
+    if (tryGit("merge-base", "--is-ancestor", liveApi, expectedApi) === "") return true;
+    // tryGit returns null for both a negative predicate and a Git error. A commit
+    // outside the tag proves divergence even when the histories have no common root.
+    const outside = tryGit("rev-list", "-1", `${expectedApi}..${liveApi}`);
+    return sha.safeParse(outside).success ? false : null;
+  });
+  return releaseLights({ now, mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
     expectedApi, expectedWeb: webTarget ?? newestWeb?.head_sha,
     liveApi, liveApiIsAncestor, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
     downIssues: downIssues.issues, downIssuesComplete: downIssues.complete, jobs: jobHealth });
