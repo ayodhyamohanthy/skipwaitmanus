@@ -28188,7 +28188,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-pager-url.md",
       "syncedTo": "D-720",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
