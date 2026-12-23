@@ -37,3 +37,7 @@ Owns: `shared/jobsListPageHtml.ts`, `functions/jobs/index.ts`, `client/src/pages
 - **Failure and empty states:** a missing or mismatched seed still waits on the network; offline and error states unchanged.
 - **Privacy and identity:** same public read, no new data.
 - **Reversible:** the seed key only.
+
+## Status
+
+- JOBS-page-seed-first-load: in progress — GPT-6.3 Astra (Xingchi 10) · 5a9c — 2026-12-23 — branch agent/queue/jobs-page-seed-first-load
