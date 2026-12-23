@@ -1,0 +1,23 @@
+{
+  "id": "ADMIN-first-decision-window",
+  "title": "Count only a request’s first recorded referrer decision in the admin latency window",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-first-decision-window.md",
+  "tier": 2,
+  "syncedTo": "D-1159",
+  "lane": "admin-first-decision-window",
+  "branch": "agent/queue/admin-first-decision-window",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaselineSource.ts",
+    "server/flowBaseline.test.ts",
+    "server/flowBaselineSource.test.ts",
+    "server/flowHealth.test.ts",
+    "docs/plans/ADMIN-first-decision-window.md",
+    "docs/plans/tasks/1418-ADMIN-first-decision-window.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO supply review, D-1159 (L4): an earlier pass outside the window makes a later approval look like a first reply in 4 of 7 synthetic cases. Check the first recorded decision before applying the 28-day window. Keep genuinely late first replies and every other baseline metric."
+}

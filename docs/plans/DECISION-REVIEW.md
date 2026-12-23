@@ -3686,3 +3686,20 @@ D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-06
 **Active, 9/10.** [D-1155](../decisions/D-1155.md): a verification re-sync is handed to every new picker run while its holder is still working. The D-057 guard lock took 22 takeovers between 10:46 and 14:36 UTC, each cancelling CI on #5007. Registered [one `todo` row](PICKER-resync-lease.md), carrying over #4904's D-1143 draft under a free number. No new owner choice.
 
 - Cursor: unchanged; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review a50d · first referrer decision
+
+**D-018, D-064 and [D-1159](../decisions/D-1159.md) · active · 7/10.** A second employee’s approval can make a quick first pass look like a long wait. On `c81901947` the baseline disagreed with the full-history comparison in 4 of 7 synthetic cases in each of 3 runs. With two requests the reported median was 420 hours instead of 24. Discarding older requests would also lose a genuine 816-hour first response. [One repair](ADMIN-first-decision-window.md) covers the distinction. No estimate of production impact or change to routing.
+
+At 15:16 UTC the API readiness check named `51a7c7cfa`. All four public proof measures returned `insufficient`. Public demand cannot establish how many employees can respond. Private supply, funnel and money figures remain unmeasured; no owner action requested.
+
+**First five open rows on the picker board · active:**
+
+- **8/10** · `BUG-4987` (D-409/412/414/548): repeat the same public jobs LCP check against the recorded 4,204 ms and the 4,000 ms limit.
+- **8/10** · `P0-referrer-prefs-prompt` (D-492/153/030/986/1129): #5036 records 16 successful HTTP responses and 0 qualifying screens. Keep #4843 on hold until saved, idle settings are shown on both pages at both widths.
+- **7/10** · `JOBS-index-seed-boards-5` (D-424/570/606/637/739): require proof of board ownership; no new credit use.
+- **8/10** · `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` (D-436/1148/475/481/538/434): reject both contradictory states from D-1148. Prove deletion before the completion notice separately from activation.
+
+**D-206 · 20 active decisions:** 8/10: D-763, D-765, D-767, D-770–773, D-775, D-777, D-783. 7/10: D-762, D-764, D-766, D-768, D-776, D-780, D-781. 6/10: D-769, D-774, D-778. The Dec 19–20 register records 14 locations returning 503 (D-767), 1 versus 333 results for an inline versus explicit city (D-770), and 0 versus 4,708 for remote jobs (D-777). Replay the paired queries on the same catalog; check ambiguous places, grant scope and sign-in returns separately. Historical D-779/D-782: `094a3a66c` has exactly one `PLANS-claim-signin-return` row.
+
+- Cursor: next extant entry **D-784**.
