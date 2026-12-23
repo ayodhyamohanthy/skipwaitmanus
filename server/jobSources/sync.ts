@@ -159,13 +159,7 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
-/**
- * A source row that carries a resume cursor has not been read whole yet: the sweep stopped partway and will carry on
- * next time. Its board publishes the rows it has as partial rather than complete (JOBS-workday, 23 Dec 2026).
- */
-export function isPartialBoardCursor(etag: string | null | undefined): boolean {
-  return /^cursor:\d+$/.test(String(etag ?? "").trim());
-}
+export { boardCursorOffset, isPartialBoardCursor } from "./boardCursor";
 
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
 /** `skipped`: postings left out of a published board because their id or link is longer than its column. */
