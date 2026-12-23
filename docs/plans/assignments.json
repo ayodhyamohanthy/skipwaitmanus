@@ -36461,7 +36461,7 @@
       "tier": 2,
       "lane": "activation-coverage-v2",
       "branch": "agent/queue/activation-coverage-v2",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1125",
       "dependsOn": [],
       "owns": [

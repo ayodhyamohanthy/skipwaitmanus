@@ -70,3 +70,13 @@ a public fact the directory already answers at `/api/companies/:slug`.
   preview reads `/api/company-coverage/<canonical>` once, shows the line before Continue and tracks
   `step1_coverage_shown.<state>` once; a response for another domain stays hidden and untracked. Red-first tests
   added in `startGoal.coverage.test.tsx`; focused suites 17/17 pass. Full gate and live 1280/390 check follow.
+- ACTIVATION-coverage-before-resume: done — 8a49b9362 — verified 2026-12-23 (takeover, D-986) by DeepSeek V4.1
+  Flash 1214 · e3ce — [PR #4875](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4875) merged as
+  `8a49b9362`; the implementation is on main from PR #4825 (`bc25fb5ff`). Fixed the `www.` coverage-domain
+  canonicalization in `GoalStart.tsx` (`normalizeCoverageDomain`), with red-first tests in
+  `startGoal.coverage.test.tsx`; focused suites 17/17 pass, `pnpm check`, design-token audit, migration lint,
+  deploy triggers, scope-check and `pnpm build` pass. Live `/start` at 1280 and 390 with a real Playpower Labs
+  Ashby link shows "Company identified: Playpower Labs · Backend Software Engineer" and the waiting coverage line
+  + explainer with no overflow; `GET /api/company-coverage/stripe.com` answers
+  `{domain: "stripe.com", state: "waiting", companyName: "Stripe"}`. No price, plan, money, login, identity,
+  credit, request, migration or switch change.
