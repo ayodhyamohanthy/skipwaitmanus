@@ -6,7 +6,6 @@ import { getDb } from "../db";
 import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
-import { boardCursorOffset } from "./boardCursor";
 import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";

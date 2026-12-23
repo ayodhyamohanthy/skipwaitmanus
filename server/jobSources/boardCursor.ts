@@ -20,3 +20,12 @@ export function boardCursorOffset(etag: string | null | undefined): number | nul
 export function isPartialBoardCursor(etag: string | null | undefined): boolean {
   return boardCursorOffset(etag) !== null;
 }
+
+/**
+ * Whether a publication may close a posting it did not return. Only a read that reached the end of the board may: a
+ * part-read slice, and a read that stopped because it already held the top page's ids, could not have seen the posting
+ * and so has no evidence against it (JOBS-accumulate, 23 Dec 2026).
+ */
+export function publicationReadWhole(publication: { notModified: boolean; whole?: boolean }): boolean {
+  return publication.notModified || publication.whole !== false;
+}

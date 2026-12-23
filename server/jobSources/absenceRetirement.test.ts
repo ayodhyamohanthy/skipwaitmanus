@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ABSENCE_RETIRE_AFTER_MS, QUIET_SWEEP_MS, shouldRetireUnseen } from "./absenceRetirement";
 import { planCatalogPublication, type StoredCatalogJob } from "./sync";
+import { publicationReadWhole } from "./boardCursor";
 
 // JOBS-accumulate (owner, 23 Dec 2026): a posting is retired on repeated evidence, never because one sweep did not
 // read it. The window is three quiet sweeps at the D-614 three-hour cadence.
@@ -49,5 +50,30 @@ describe("a publication plan closes only what the read could have seen", () => {
 
   it("retires a posting a part-read board has not shown for the whole window", () => {
     expect(planCatalogPublication([row(new Date(now.getTime() - 10 * 60 * 60_000))], [], now, false).closeIds).toEqual([1]);
+  });
+});
+
+// The Workday early stop reads page one and stops because it already holds every id on it. Its etag is cleared so the
+// next sweep starts at the top, which on its own would look like a whole read - and a whole read closes what it did not
+// return. `whole: false` is what keeps that stop from unpublishing postings it never read.
+describe("an early stop closes nothing", () => {
+  const now = new Date("2026-12-23T08:00:00Z");
+  const stored = {
+    id: 1, companyId: 3, sourceId: 7, externalId: "R001", title: "Engineer", rawLocation: "Bengaluru",
+    locations: ["Bengaluru"], workMode: "onsite", department: null, jobFunction: null, level: 2,
+    applyUrl: "https://acme.example/jobs/1", snippet: "", publishedAt: null, closedAt: null,
+    lastSeenAt: new Date(now.getTime() - 60 * 60_000),
+  } as unknown as StoredCatalogJob;
+
+  it("closes nothing when the reader stopped on known ids, even with a cleared etag", () => {
+    const publication = { notModified: false, whole: false, etag: null, jobs: [] };
+    expect(publicationReadWhole(publication)).toBe(false);
+    expect(planCatalogPublication([stored], publication.jobs, now, publicationReadWhole(publication)).closeIds).toEqual([]);
+  });
+
+  it("still closes what a whole read did not return", () => {
+    const publication = { notModified: false, etag: null, jobs: [] };
+    expect(publicationReadWhole(publication)).toBe(true);
+    expect(planCatalogPublication([stored], publication.jobs, now, publicationReadWhole(publication)).closeIds).toEqual([1]);
   });
 });
