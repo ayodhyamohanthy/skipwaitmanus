@@ -36445,7 +36445,7 @@
         "e2e/mobile-app-shell-release.e2e.ts",
         "docs/plans/assignments.json"
       ],
-      "note": "CI run 51184564051 e2e: shard 1 failed because getByLabel('Job link') also matches /explore's 'Job title, company or job link' search box (substring match); shard 2 failed because mobile-v2-release still filled the pre-D-506 label 'Search companies'. Test-only fixes: anchor the composer label at the start and fill the company search by its current name in the visible bar. No product, price, money, login or copy change. Rebuilt on agent/queue/FIX-e2e-job-link-v2 on 23 Dec 2026 to drop unrelated commits the first branch picked up."
+      "note": "CI run 51184564051 e2e: shard 1 failed because getByLabel('Job link') also matches /explore's 'Job title, company or job link' search box (substring match); shard 2 failed because mobile-v2-release still filled the pre-D-506 label 'Search companies'. Test-only fixes: anchor the composer label at the start and fill the company search by its current name in the visible bar. No product, price, money, login or copy change."
     },
     {
       "id": "ACTIVATION-coverage-before-resume",
