@@ -163,6 +163,17 @@ describe("superseded and out-of-line releases", () => {
     expect((await evaluate(fake({ pages: published, webMarker: null, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
   });
 
+  it("refuses a target production left several merges behind, and releases one production is behind", async () => {
+    // Parsing the tag is not the decision: ancestry is. Production seven commits ahead of the target refuses;
+    // production seven commits behind it is a genuine lag and must release, or the Web never catches up.
+    const sevenAhead = { status: "ahead", ahead_by: 7, behind_by: 0 };
+    const sevenBehind = { status: "behind", ahead_by: 0, behind_by: 7 };
+    const stale = await evaluate(fake({ webMarker: NEWER, compares: { [`${T}...${NEWER}`]: sevenAhead } }), "web");
+    expect(stale.state).toBe("red");
+    expect(stale.reason).toContain(NEWER);
+    expect((await evaluate(fake({ webMarker: OLDER, compares: { [`${T}...${OLDER}`]: sevenBehind } }), "web")).state).toBe("green");
+  });
+
   it("never reads superseded state for a commit whose CI is not green", async () => {
     const gh = fake({ runs: [run({ conclusion: "failure" })], marker: NEWER });
     expect((await evaluate(gh)).state).toBe("red");
