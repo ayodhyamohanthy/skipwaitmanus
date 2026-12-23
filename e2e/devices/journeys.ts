@@ -343,6 +343,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     // The referral path is the distribution, and it had never been measured on hardware. This mints the same link the
     // product mints for the ask this run just sent, lands on it cold, and records whether the token survived the landing.
     await step(page, info, "invite-link", async () => {
+      // The send leaves the app mid-navigation (run 51288362779: "Execution context was destroyed, most likely because of
+      // a navigation"), so land on a settled page before minting through the app's own endpoint.
+      await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       const invite = await mintInviteLink(page, requestId as number);
       try {
         await page.goto(invite.url, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
