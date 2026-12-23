@@ -8,6 +8,7 @@ import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 import { requestIp } from "./passwordLimits";
 import { recordAuthEvent } from "../authEvents";
+import { suspensionSignInNotice } from "../suspensionSignInNotice";
 
 /**
  * Reviewer sign-in (founder-approved Oct 22 2026, for the Razorpay website review and our own QA).
@@ -19,12 +20,15 @@ import { recordAuthEvent } from "../authEvents";
  * fixed admin@reviewer.skipwait.me identity, never the founder and never a company authority (D-400).
  */
 export const REVIEWER_DOMAIN = "reviewer.skipwait.me";
-export type ReviewerRole = "seeker" | "referrer" | "employer" | "admin";
+export type ReviewerRole = "seeker" | "referrer" | "employer" | "admin" | "suspended";
 const ACCOUNTS: Record<ReviewerRole, { email: string; hashEnv: string; landing: string }> = {
   seeker: { email: `seeker@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_SEEKER_PASSWORD_HASH", landing: "/plans" },
   referrer: { email: `referrer@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_REFERRER_PASSWORD_HASH", landing: "/referrer-home" },
   employer: { email: `employer@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_EMPLOYER_PASSWORD_HASH", landing: "/employer" },
   admin: { email: `admin@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_ADMIN_PASSWORD_HASH", landing: "/admin" },
+  // NO-SHOW-ban (D-1131): a demo identity that is suspended on purpose and can never hold a session.
+  // Its only job is to let the real-device pass prove the suspension notice is on the sign-in screen.
+  suspended: { email: `suspended@${REVIEWER_DOMAIN}`, hashEnv: "REVIEWER_SUSPENDED_PASSWORD_HASH", landing: "/" },
 };
 
 export function hashReviewerPassword(password: string) {
@@ -51,10 +55,14 @@ function createLimiter(max: number) {
   };
 }
 
-async function provision(role: ReviewerRole, email: string) {
+type Provisioned = { account: { id: number; openId: string; name: string | null } } | { suspendedUserId: number };
+
+async function provision(role: ReviewerRole, email: string): Promise<Provisioned | undefined> {
   const openId = `reviewer_${role}`;
   const account = await db.resolveLoginIdentity({ provider: "reviewer", subject: email, openId, email, emailVerified: true, name: `Demo ${role}`, loginMethod: "reviewer_password" });
-  if (account.suspended) return undefined;
+  // A suspended demo account gets no session, but the door tells it why (D-1131): the password was
+  // already checked, so the reader is the holder of this account, and the notice is the consequence.
+  if (account.suspended) return { suspendedUserId: account.id };
   const handle = await db.getDb(); if (!handle) throw new Error("Database unavailable");
   if (role === "referrer") await db.saveVerifiedWorkEmail(account.id, email).catch(async () => {
     await handle.insert(profiles).values({ userId: account.id, accountType: "referrer", company: REVIEWER_DOMAIN, workEmailDomain: REVIEWER_DOMAIN, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: REVIEWER_DOMAIN, workEmailDomain: REVIEWER_DOMAIN, workEmailVerifiedAt: new Date(), isOnboarded: true } });
@@ -68,7 +76,7 @@ async function provision(role: ReviewerRole, email: string) {
   } else if (role === "admin") {
     await handle.update(users).set({ role: "admin" }).where(and(eq(users.id, account.id), eq(users.openId, account.openId)));
   }
-  return account;
+  return { account };
 }
 
 /** A Group Plan link the reviewer was sent is the only landing followed; every other value keeps the role's own. */
@@ -98,8 +106,14 @@ export function registerReviewerLoginRoutes(app: Express) {
     const ok = verifyReviewerPassword(password, role ? process.env[ACCOUNTS[role].hashEnv] : undefined);
     if (!role || !ok) { console.warn("[ReviewerLogin] rejected sign-in"); event("failure", { reason: "wrong_password" }); return fail(); }
     try {
-      const account = await provision(role, email);
-      if (!account) { event("failure", { reason: "unavailable" }); return fail(); }
+      const provisioned = await provision(role, email);
+      if (!provisioned) { event("failure", { reason: "unavailable" }); return fail(); }
+      if ("suspendedUserId" in provisioned) {
+        event("denied", { reason: "suspended", userId: provisioned.suspendedUserId });
+        const notice = await suspensionSignInNotice(provisioned.suspendedUserId).catch(() => null);
+        return res.status(403).json({ error: notice?.message ?? "We could not sign in." });
+      }
+      const account = provisioned.account;
       // D-057 §0 item 3: the founder-approved demo referrer (off unless REVIEWER_LOGIN_ENABLED) keeps a code-session claim; no other role gets it.
       const token = await sdk.createSessionToken(account.openId, { name: account.name ?? email, ...(role === "referrer" ? { amr: "work_email_otp" as const } : {}) });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });

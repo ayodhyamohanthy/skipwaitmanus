@@ -22,6 +22,9 @@ export const ACCOUNTS = Object.freeze({
   seeker: Object.freeze({ email: "seeker@reviewer.skipwait.me", secret: "REVIEWER_SEEKER_PASSWORD" }),
   referrer: Object.freeze({ email: "referrer@reviewer.skipwait.me", secret: "REVIEWER_REFERRER_PASSWORD" }),
   employer: Object.freeze({ email: "employer@reviewer.skipwait.me", secret: "REVIEWER_EMPLOYER_PASSWORD" }),
+  // NO-SHOW-ban (D-1131): a demo identity suspended on purpose, so the device pass can prove the
+  // suspension notice (rule, call, appeal date) is on the sign-in screen. It can never hold a session.
+  suspended: Object.freeze({ email: "suspended@reviewer.skipwait.me", secret: "REVIEWER_SUSPENDED_PASSWORD" }),
 });
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
