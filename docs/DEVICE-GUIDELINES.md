@@ -100,3 +100,15 @@ Cleanup is automatic: the link is revoked with `POST /api/company-referrals/<id>
 that measures it, and the ask is withdrawn at the end of the journey, which is the existing sandbox restore. A run that
 dies between the mint and the revoke leaves one active link that expires with `ASK_INVITE_TTL_MS`; the journey records
 that as a leftover rather than pretending it did not happen.
+
+### Assert the intended outcome, not a navigation
+
+A tap that does not change the URL is not a failure until you know what the control is meant to do. On a phone, the
+explore result row opens a sheet with "Request a referral" in it; on a wide screen the same row navigates to the company
+page. A journey that asserts the URL therefore fails on a correct product and sends everyone hunting a defect that is not
+there - which is exactly what happened on 23 Dec 2026, and it cost a morning across three lanes.
+
+So a journey asserts the outcome the product intends for that surface - a sheet opening with its action, or a URL - and
+never "a navigation happened" as a stand-in for "the thing worked". When a tap does nothing at all, check the overlays
+first: a cookie bar or a consent sheet that is present until dismissed is the most common thing between a finger and a
+control.

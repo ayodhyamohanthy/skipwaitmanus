@@ -251,41 +251,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       if (!new URL(page.url()).pathname.startsWith("/explore")) {
         await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       }
-      // A phone's search is a picker, not a list of links: the matches render with a "Find your company" action, so
-      // the journey picks the exact company and submits the picker. The desktop anchor shape is tried first.
-      const heading = page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true });
-      const candidates = [
-        page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first(),
-        page.getByRole("link", { name: /^Wipro$/ }).first(),
-        page.getByRole("button", { name: /^Wipro$/ }).first(),
-        page.getByText(/^Wipro$/, { exact: true }).first(),
-      ];
-      let opened = false;
-      const tried: string[] = [];
-      for (const [index, candidate] of candidates.entries()) {
-        const visible = await candidate.isVisible().catch(() => false);
-        tried.push(`#${index}:${visible ? "visible" : "absent"}`);
-        if (!visible) continue;
-        await candidate.click({ timeout: STEP_TIMEOUT }).catch(() => {});
-        const find = page.getByRole("button", { name: /^Find your company$/ }).first();
-        const findVisible = await find.isVisible().catch(() => false);
-        tried.push(`find:${findVisible ? "visible" : "absent"}`);
-        if (findVisible) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
-        if (await heading.isVisible({ timeout: 20_000 }).catch(() => false)) { opened = true; break; }
-        tried.push(`after:#${index}=${page.url().split("?")[0]}`);
-      }
-      if (!opened) {
-        // Name what the page offers, so the next run does not guess: every control whose text mentions Wipro.
-        const offers = await page.evaluate(() => [...document.querySelectorAll("a,button,[role=option],[role=button],[role=link]")]
-          .filter(element => /wipro/i.test(element.textContent ?? ""))
-          .slice(0, 8)
-          .map(element => `${element.tagName.toLowerCase()}[${element.getAttribute("role") ?? ""}] "${(element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}" href=${element.getAttribute("href") ?? "-"}`)
-          .join(" | ")).catch(() => "unreadable");
-        throw new Error(`the Wipro result did not open its company page (tried ${tried.join(", ")}; page offers: ${offers})`);
-      }
-      await expect(heading).toBeVisible({ timeout: STEP_TIMEOUT });
-      await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
+      // On a phone the result row opens a sheet with the referral action in it; on a wide screen it navigates to the
+      // company page. Run 51268396174 proved which: tapping the Wipro row left the URL on /explore and opened a sheet
+      // reading "Request a referral - Wipro - Only verified Wipro employees can see it". So follow what the app does
+      // rather than what the desktop does.
+      const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
+      await expect(companyLink).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      await companyLink.click({ timeout: STEP_TIMEOUT });
+      const sheetAction = page.getByRole("button", { name: /request a referral/i }).first();
+      const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
+      // Either the row opened a sheet with "Request a referral", or it navigated to the company page with its own button.
+      await expect(sheetAction.or(askForReferral).first()).toBeVisible({ timeout: 30_000 });
+      if (await sheetAction.isVisible().catch(() => false)) await sheetAction.click({ timeout: STEP_TIMEOUT });
+      await expect(page.getByLabel("Job link", { exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
     await collect("explore", () => performance(page));
     await collect("explore", () => tapTargets(page, minimumTarget));
