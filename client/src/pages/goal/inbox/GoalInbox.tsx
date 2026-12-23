@@ -210,7 +210,7 @@ export default function GoalInbox() {
         <>
           {access.status === "code_required" ? null : <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />}
           {activeThreads.length > 0 ? (
-            <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 gdesk:mx-5">
+            <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 g-focus-inside gdesk:mx-5">
               <GoalFilterChip label="All" pressed={side === "all"} onPressedChange={pressed => { if (pressed) setSide("all"); }} count={activeThreads.length} />
               <GoalFilterChip label="My requests" pressed={side === "asking"} onPressedChange={pressed => { if (pressed) setSide("asking"); }} count={activeThreads.filter(thread => thread.side === "asking").length} />
               {isReferrer ? <GoalFilterChip label="Referring" pressed={side === "referring"} onPressedChange={pressed => { if (pressed) setSide("referring"); }} count={activeThreads.filter(thread => thread.side === "referring").length} /> : null}

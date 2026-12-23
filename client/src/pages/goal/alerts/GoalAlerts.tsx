@@ -148,7 +148,7 @@ export default function GoalAlerts() {
         {loadError ? <button type="button" className="text-g-ink underline underline-offset-[3px]" onClick={() => { void notifications.refetch(); }}>Try again</button> : null}</p>
     </header>
 
-    <div className="mt-4 flex flex-wrap items-center gap-2 px-4 gdesk:px-5" role="group" aria-label="Alerts view">
+    <div className="mt-4 flex flex-wrap items-center gap-3 g-focus-inside px-4 gdesk:px-5" role="group" aria-label="Alerts view">
       <GoalFilterChip label="Notifications" pressed={view === "notifications"} onPressedChange={() => setView("notifications")} count={unreadItems.length || undefined} />
       <GoalFilterChip label="Saved alerts" pressed={view === "saved"} onPressedChange={() => setView("saved")} />
     </div>

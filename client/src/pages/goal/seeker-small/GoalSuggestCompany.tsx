@@ -96,7 +96,7 @@ export default function GoalSuggestCompany() {
           <GoalTextInput value={website} inputMode="url" maxLength={500} onChange={event => { setWebsite(event.target.value); setError(""); }} placeholder="freshworks.com" />
         </GoalField>
         <GoalField label="You are">
-          <div className="flex flex-wrap gap-2">{ROLE_OPTIONS.map(([value, label]) => (
+          <div className="flex flex-wrap gap-3 g-focus-inside">{ROLE_OPTIONS.map(([value, label]) => (
             <GoalFilterChip key={value} label={label} pressed={role === value} onPressedChange={() => setRole(value)} />))}</div>
         </GoalField>
         {error ? <p role="alert" className="text-g-meta text-g-crimson">{error}</p> : null}
