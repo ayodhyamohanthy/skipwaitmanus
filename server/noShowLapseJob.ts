@@ -4,6 +4,7 @@
 // busy. The job is idempotent: it restores accounts whose hold time has passed and does nothing
 // otherwise, so a repeated tick cannot double-restore or re-suspend anyone.
 import { lapseUnreviewedHolds } from "./noShowService";
+import { noShowBanEnabled } from "./noShowGate";
 import { createNoShowStore } from "./noShowStore";
 import type { JobRunOutput } from "./scheduledJobRunner";
 
@@ -12,6 +13,9 @@ export function createNoShowLapseJob(
   storeFactory: typeof createNoShowStore = createNoShowStore,
 ): () => Promise<JobRunOutput> {
   return async () => {
+    // D-1141: with the switch off no hold can exist, so the tick reports nothing rather than
+    // reaching the store. The job stays registered so turning the switch on needs no code change.
+    if (!noShowBanEnabled()) return { processed: 0, failed: 0 };
     try {
       const store = await storeFactory();
       const result = await run({ store });

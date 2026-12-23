@@ -7,6 +7,7 @@
 
 import express, { type Express, type Request } from "express";
 import { decideNoShowReport, fileNoShow, lapseUnreviewedHolds, proposeCall, recordAttendance, respondToCall, type NoShowStore } from "./noShowService";
+import { noShowBanEnabled } from "./noShowGate";
 
 type Account = { id: number; openId: string; role?: "user" | "admin" };
 type Identity = { account: Account };
@@ -22,6 +23,9 @@ export type NoShowRouteDeps = {
 const statusFor = (message: string) => (/could not be found/i.test(message) ? 404 : /administrator/i.test(message) ? 403 : 400);
 
 export function registerNoShowRoutes(app: Express, deps: NoShowRouteDeps) {
+  // D-1141: while the switch is off nothing is registered, so no crafted call can start the ladder.
+  // The test (server/noShowRoutes.test.ts) proves every path answers 404 in that state.
+  if (!noShowBanEnabled()) return;
   const record = (input: Parameters<NonNullable<typeof deps.recordActivity>>[0]) => { void deps.recordActivity?.(input); };
   const requireUser = async (req: Request, res: express.Response) => {
     const identity = await deps.resolveIdentity(req);

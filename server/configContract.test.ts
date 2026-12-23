@@ -663,3 +663,39 @@ describe("company registry config contract (JOBS-company-registries-wire, D-609)
     expect(workerPassthroughKeys()).toContain("COMPANIES_HOUSE_API_KEY");
   });
 });
+
+// NO-SHOW-ban (D-1141): the ladder is dark until it has run against a real account on a real device.
+// This is the contract that keeps it dark in production: both readers default off locally, and no
+// release path (wrangler vars, the Pages build) turns it on. Turning it on is a reviewed release
+// change made after the device pass, and it is the only way this test can be made to pass with the
+// switches on.
+describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
+  it("defaults both readers off in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^NO_SHOW_BAN_ENABLED=false$/m);
+    expect(example).toMatch(/^VITE_NO_SHOW_BAN=false$/m);
+  });
+
+  it("leaves production dark: no release path turns it on", () => {
+    const vars = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(vars).not.toMatch(/"NO_SHOW_BAN_ENABLED"/);
+    const pages = readFileSync(join(ROOT, ".github", "workflows", "deploy-pages.yml"), "utf8");
+    expect(pages).not.toMatch(/VITE_NO_SHOW_BAN\s*:/);
+  });
+
+  it("forwards the server key to the container and never the build key", () => {
+    const keys = workerPassthroughKeys();
+    expect(keys).toContain("NO_SHOW_BAN_ENABLED");
+    expect(keys).not.toContain("VITE_NO_SHOW_BAN");
+  });
+
+  it("reads the switch in one module, and only that module reads the variable", () => {
+    const gate = readFileSync(join(ROOT, "server", "noShowGate.ts"), "utf8");
+    expect(gate).toMatch(/process\.env\.NO_SHOW_BAN_ENABLED === "true"/);
+    for (const file of ["server/noShowRoutes.ts", "server/noShowLapseJob.ts", "server/_core/index.ts"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      expect(text, file).not.toMatch(/process\.env\.NO_SHOW_BAN_ENABLED/);
+      expect(text, file).toMatch(/noShowBanEnabled/);
+    }
+  });
+});

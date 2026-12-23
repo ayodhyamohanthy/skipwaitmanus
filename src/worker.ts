@@ -9,6 +9,7 @@ const CONTAINER_ENV_KEYS = [
   // the banned identities table never holds an address in the clear. Rotating it invalidates every
   // stored ban hash, so it is a container secret, not a switch.
   "NO_SHOW_BAN_PEPPER",
+  "NO_SHOW_BAN_ENABLED",
   "COMPANY_CLAIM_ENABLED",
   "GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED",
   // RELEASE-nine-switches (owner, 23 Dec 2026): each of these reverses alone from its own Worker var.
