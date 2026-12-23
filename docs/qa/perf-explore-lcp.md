@@ -108,18 +108,40 @@ Three Chromium 151 visits on web `586a30bb0` under the same conditions recorded 
 and search ready at 4265/4032/4636 ms. Both Live QA runs below used PR #4889 head `47ad624a3` against
 web `ae88c1517` / API `b0c1d9476`.
 
-- [Network 51254138394](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51254138394):
+- [Network 51254138394](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51254138394) (artifact `17629344628`):
   `network-public:/explore` at 390 px on slow 4G returned HTTP 200, LCP 2800 ms, search ready at 4043 ms,
   `fails: []`. QA [closed #2566](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2566#issuecomment-7980470386)
   on this pass after it reopened for the stale selector. The run failed only on `/jobs` (4092 ms, #4817).
-- [Accessibility 51255130426](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51255130426)
+- [Accessibility 51255130426](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51255130426) (artifact `17628819855`)
   passed. Public and signed-in seeker `/explore` returned HTTP 200 at 1280 and 390 px with zero violations
   or failures. The seeker used the keyboard to select Wipro, open the composer and reach Send without
   submitting. Cleanup left zero demo requests.
 
-## Acceptance remains open
+At 390 and 1280 px, a local keyboard fixture covered selecting and clearing a location, Try chips, the
+directory, drawer focus and Escape with values preserved; it did not test screen readers or real devices.
+
+## Separate real-device follow-up
 
 [BrowserStack build `skipwait-devices-51228874685`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51228874685)
 failed at iOS search. [Build `skipwait-devices-51255750130`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51255750130)
-failed at iOS seeker sign-in and Android company search after entering Wipro. Real-device journeys and
-PR #4889 landing remain unverified.
+failed at iOS seeker sign-in and Android company search after entering Wipro.
+
+## Public cold loads, 23 Dec 2026 · 08:42 UTC
+
+Web and API stayed on `5dc0ee5f6`. Four cold, read-only Chromium 151 visits to `https://skipwait.me/explore`
+used the same slow-4G and 4× CPU settings with caching disabled. Only same-origin GET/HEAD requests were
+allowed. All visits returned HTTP 200 with zero horizontal overflow. Times are ms from navigation, in visit order.
+
+| Viewport | LCP | Search ready |
+| --- | ---: | ---: |
+| 390 × 844 | 2948 / 2924 / 3276 | 4248 / 4040 / 4828 |
+| 1280 × 900 | 4132 | 4126 |
+
+Search was ready when the editable combobox named “Job title, company or job link” (D-506) could
+receive a tap. The probe did not time the disabled button or submit a search. [PR #4956](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4956)
+also corrected the network check's label. #4889 targets the input in both network and keyboard QA;
+neither changes the product or the 390 px budgets (4000 ms LCP, 5000 ms usable).
+
+The QA filer's #2566 closure above verifies the shipped #2877 fix under D-521. The 1280 px sample is
+for comparison only. [#4913](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4913) still needs
+its own matching Live QA pass.

@@ -11,7 +11,7 @@ import { PHONE, evaluateBudget, runOfflineJourney, throttleSlow4G } from "./live
 
 const TIMEOUT = 30000;
 const ROOT = "live-qa/network";
-const PAGES = [
+export const PAGES = [
   ["/", '[data-g-primary="true"], input[role="combobox"], input[type="search"]'],
   ["/explore", EXPLORE_SEARCH_INPUT],
   ["/explore/wipro", '[data-g-primary="true"]'],

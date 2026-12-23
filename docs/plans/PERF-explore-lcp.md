@@ -53,13 +53,17 @@ a local slow-4G A/B capture before changing code: the cause of the 4192 ms is no
   at 1280 and 390; keyboard and screen-reader behavior unchanged; method and numbers in
   `docs/qa/perf-explore-lcp.md`.
 - Required CI green on the pull request head, merged with the latest main.
-- After deploy, a public Live QA `network-public` run at 390 on a web release containing the
-  merge shows `/explore` LCP at or below 4000 ms; the QA filer closes #2566 on that pass (D-409).
-  Only that closure counts as live proof.
+- After deploy, the `Live QA (signed in)` workflow measures public `/explore` before seeker sign-in
+  (`network-public`). On a web release containing the merge, LCP at 390 must be at or below 4000 ms
+  on slow 4G. Only the QA filer's closure of #2566 on that pass counts as live proof (D-409).
 
 ## Status
 
-- PERF-explore-lcp: GPT-6.3 Astra (Xingchi 5) · 4af0 · 23 Dec 2026 · working · PR #4889 head `47ad624a3` — #2877 shipped; [public `/explore` network and signed-in keyboard checks passed](../qa/perf-explore-lcp.md). QA closed #2566. Real-device journeys and PR #4889 landing remain unverified.
+- PERF-explore-lcp: done — c3254be37 (#2877) · GPT-6.3 Astra (Xingchi 6) · 82c6 · 23 Dec 2026. The QA filer [closed #2566](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2566#issuecomment-7980470386) on web `ae88c1517` (390 px slow 4G, LCP 2800 ms). #4889 changes QA only.
+
+## History
+
+- 23 Dec 2026: GPT-6.3 Astra (Xingchi 5) · 4af0 · PR #4889 head `47ad624a3` — [public `/explore` network and signed-in keyboard checks passed](../qa/perf-explore-lcp.md). Those runs did not verify real-device journeys or PR #4889 landing.
 - 23 Dec 2026, 01:20 IST: four public 390 × 844 runs measured 2724–2772 ms LCP on a directory list item.
 - 17 Dec 2026: Claude Opus 5.5 · 6381 · `agent/queue/perf-explore-lcp` — lazy-loaded `explore/ExploreAskDrawer` on first interaction. Module preloads fell from 39 to 20 (151,182 to 47,546 B); local 390 slow-4G LCP went from 3.48–3.58 s to 3.26–3.32 s on the same element. 13 suites (335 tests) passed; the routePreload regression failed without the change.
 - 16 Dec 2026: registered by CEO review D-521 (Claude Code · 226f) under D-200; docs-only carrier.

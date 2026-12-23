@@ -1186,19 +1186,23 @@ describe("SEARCH-job-title-word-company (D-802): a job-title answer commits to i
     return box;
   };
 
-  it("Enter opens the first job's company with that job's link, never /explore/salesloft", async () => {
+  // SPEC-first-ask A: a job-title answer answers with the roles, so both commit paths carry the words
+  // to /jobs. The old pins asserted the first hit's company drawer, which is the misroute being fixed.
+  it("Enter carries a job-title answer to the roles, never /explore/salesloft", async () => {
     const box = await renderSales();
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).toHaveBeenCalledWith("/jobs?q=sales");
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
-    const drawer = await screen.findByTestId("goal-drawer");
-    expect((within(drawer).getByLabelText(/Job link/) as HTMLInputElement).value).toBe(jobHit.applyUrl);
   });
 
-  it("Find opens the first job's company with that job's link, never /explore/salesloft", async () => {
+  it("Find carries a job-title answer to the roles, never /explore/salesloft", async () => {
     await renderSales();
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    // The label follows the destination: a title answer goes to /jobs even with a company suggestion
+    // beside it, so the button says "Find a job" here too.
+    fireEvent.click(screen.getByRole("button", { name: "Find a job" }));
+    expect(go).toHaveBeenCalledWith("/jobs?q=sales");
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
   });
 

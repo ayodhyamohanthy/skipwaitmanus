@@ -15,7 +15,7 @@ import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets
 const TIMEOUT = 30_000;
 export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
 export const SIGNED_IN = { seeker: ["/requests", "/ask", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"], referrer: ["/referrer-home", "/inbox", "/queue"] };
-const SEARCH = `${EXPLORE_SEARCH_INPUT}[role="combobox"][aria-label="Job title, company or job link"]`;
+export const SEARCH = `${EXPLORE_SEARCH_INPUT}[role="combobox"]`;
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 
 /** Page traffic cannot mutate business state. The one demo sign-in uses context.request separately. */
