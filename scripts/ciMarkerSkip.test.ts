@@ -528,6 +528,16 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
 
+  it("never lets a docs-only tip skip the journeys the deploy gate requires", () => {
+    // GATE-e2e-shippable-tip (23 Dec 2026): Deploy API runs 51253145503 and 51253794288 refused 58bb86566
+    // because a docs-only push to main exited the e2e shard green without running a journey, and the deploy
+    // gate ships only a commit whose own CI ran the journeys. Main and the merge queue must always run them.
+    const step = stepNamed(E2E_SHARD_JOB, "Docs-only change exits green");
+    expect(step).toContain("FULL_SUITE");
+    expect(step).toContain('if [ "${FULL_SUITE}" = "true" ]');
+    expect(step).toContain('echo "docs_only=false" >> "$GITHUB_OUTPUT"');
+  });
+
   it("typecheck never reads docs_only: it runs in full on a docs-only change", () => {
     expect(runnableOf(jobBlock("typecheck"))).not.toContain("docs_only");
   });
