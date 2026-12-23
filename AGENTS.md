@@ -81,15 +81,37 @@ The owner's end goal: "all global jobs to be able to be fetched freely be it by 
 
 The owner: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No row waits for a calendar date, a number of days, a watch period, a pilot window, the go-live gate or a second release word. A release row flips its switch as soon as its own proof passes on the exact commit, and is done when the flip is verified live. The 24-hour Sentry watch follows the flip as monitoring and keeps nothing open; the rollback is the switch. Required CI, each row's proof, the money, privacy and identity rules and the owner's reserved list (D-434 (3)) are unchanged.
 
-## Real devices for every session (owner, 23 Dec 2026)
+## BrowserStack by default, and phones held to app standards (owner, 23 Dec 2026)
 
-Device testing goes through the BrowserStack leg, not container Chrome alone. The owner: "every session to use BrowserStack for testing, not just this leg", and "multiple devices, not one of each".
+Two standing rules, one instruction file, so nobody reads one without the other.
 
-- **What runs there.** The two journeys that matter, on real devices against `https://skipwait.me`: a seeker searching a company and sending a referral ask, then a referrer opening the queue and accepting it. They are the repo's own Playwright tests (`e2e/devices/production-journeys.devices.ts`, config `playwright.devices.config.ts`); BrowserStack Automate is only the browser (`e2e/devices/deviceCloud.ts`), so there is no second driver to keep in step.
-- **How to trigger it.** `.github/workflows/live-qa-devices-live.yml` runs itself after every successful Deploy Web on `main` (the `quick` tier: one large iPhone and one large Android phone), nightly at 01:17 IST (the `full` tier: small and large iPhone, small and large Android, and a tablet), and by hand from Actions with `tier=quick` or `tier=full`. Devices are resolved from the provider's own list on every run (`scripts/browserstack-devices.mjs resolve`), so a plan that renames a device never leaves the config guessing.
-- **Never per pull request.** There is no `push` or `pull_request` trigger: the plan's minutes are for production and a device pass would slow merges. A pull request's evidence stays the CI suite; a journey is called verified on devices only once this leg has run on it.
-- **No money.** `scripts/browserstack-devices.mjs` reads the plan before any session exists and refuses the run without a free parallel slot and enough minutes for that tier's sessions; sessions run one at a time, so a run needs one slot and one wave per device. Missing or rejected credentials fail closed with a plain message (D-428). No top-up, no paid plan, no extra parallel slot (D-065).
-- **What stays manual.** The share sheet, paste and the native passkey prompt need a native context and stay in the manual dispatch (`live-qa-devices.yml`).
+### 1. Use BrowserStack by default
+
+**The owner's words:** "Tell all agents to use browser stack for testing", then "Use browser stack by default", then "Push to repo". This is a rule about what counts as verified, not advice about tooling.
+
+- **Real-device proof on BrowserStack is the default for every user-facing check.** Not only the last check before something counts as done. A journey is not called verified on container Chrome and a resized window when a real device could have run it. Mobile is where most of what breaks on this site has broken.
+- **If a check cannot run on a device, say why.** A lane that falls back to a browser resize names the reason in its report. Quietly downgrading the proof is the failure this rule exists to stop.
+- **What a lane runs.** `.github/workflows/live-qa-devices-live.yml`, which drives the repo's own Playwright journeys in `e2e/devices/` on real devices against production: the seeker asks for a referral, the referrer accepts it. Dispatch it with `tier=quick` (one large iPhone, one large Android phone) for the check in front of you; the `full` matrix (small and large iPhone, small and large Android, and a tablet) is the nightly. Never add a `push` or `pull_request` trigger: it runs on `main` against production, which is the only place a device pass means anything.
+- **What it costs.** The account is the free student plan: one parallel slot, no minute balance the provider reports, and no billing path, so there is nothing to buy and no overage to fear. Sessions run one at a time and cost roughly ten minutes of allowance each: a `quick` run is two sessions, about twenty minutes; a `full` run is five, about fifty. By default this now runs far more often than a finish-line-only pass would, so the allowance will move.
+- **When the allowance runs low, say the number.** The lane that notices reports the remaining minutes plainly, so the choice between topping up and narrowing the matrix belongs to the owner. Nothing degrades silently into browser-resize checks. The guard (`scripts/browserstack-devices.mjs`) refuses the run rather than buying capacity.
+- **Reading a run, and proving it.** The job summary carries the BrowserStack build name and one line per session: status, device, session id and the dashboard link. The artifact carries the screenshot of the first break.
+- **Every UI report names the session id it was checked in.** A claim that a screen was proven on a device carries the BrowserStack session id (or the build name when the whole run is the proof), so the owner can open the session himself. A report that says "tested on mobile" without a session id is not proof and is treated as unverified. Where to find it: the run's job summary line for the device, or Automate dashboard > the build named `skipwait-devices-<github run id>` > the session.
+- A device failure is a finding to report, not something to re-run until it goes green.
+- **Android is not there yet.** BrowserStack's Playwright endpoint answers Android real devices with HTTP 404 Invalid Command: Android Chrome needs the provider's Node SDK (`browserstack-node-sdk`) rather than the CDP route the iOS WebKit path uses. Until that lands, "default" is true for iOS only, and a lane that needs Android proof says so instead of implying coverage it does not have.
+
+### 2. Mobile screens are held to app standards
+
+**The owner's words:** "We need to follow mobile app design principles pwa principles and everything". Every mobile screen is judged as an app, not as a website that happens to fit a phone:
+
+- thumb-sized tap targets, and the primary action inside the thumb zone rather than at the top of the screen;
+- safe-area insets respected on a notch and a home bar;
+- nothing that depends on hover to be discovered or used;
+- the on-screen keyboard never covering the field being typed into;
+- the back gesture and hardware back behaving like an app, not a browser history jump;
+- an installable PWA that opens offline with a real shell instead of a browser error;
+- no layout shift on load, and no double-tap zoom firing on a control.
+
+Where these disagree with the frozen goal-focused design rules (D-477 and the `--g-*` tokens), the goal-focused rule wins and the lane reports where it happened. The device pass is what proves this list, which is why the two rules sit together.
 
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
