@@ -609,7 +609,11 @@ function workflow(file: string) {
   return { text, jobs, needs, steps };
 }
 const has = (step: Step, pattern: RegExp) => step.body.some(l => pattern.test(l));
-const PRODUCTION = /wrangler|deploy-cloudflare-gated|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime/;
+// A production write is a wrangler COMMAND, not any mention of the word: the "Build web app" step carries a
+// comment saying the server half of a switch "lives in wrangler.jsonc", and matching that called the build a
+// production step and failed "no production step before the re-check" on a workflow that was correct. A comment
+// is not a write.
+const PRODUCTION = /npx wrangler|wrangler deploy|wrangler pages deploy|deploy-cloudflare-gated|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime/;
 const RECHECK = (target: string) => new RegExp(`node scripts/require-green-release\\.mjs --target ${target} --once`);
 
 describe.each([
