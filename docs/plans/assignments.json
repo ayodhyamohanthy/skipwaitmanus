@@ -1740,7 +1740,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-503",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-link-company",
       "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
