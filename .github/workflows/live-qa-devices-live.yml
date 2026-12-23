@@ -114,10 +114,12 @@ jobs:
         timeout-minutes: 20
         # `timeout` inside the step, not only the step limit: a cancelled job took its log with it (run 51230082899's
         # log answers 404), while a process killed by this line still leaves everything it printed in the step.
+        # From this directory, with no `-c`: the SDK resolves its own config file, and passing one it cannot parse is
+        # what made run 51241873623 throw and then hang. e2e/devices/playwright.config.ts re-exports the Android config.
+        working-directory: e2e/devices
         run: |
           set +e
-          timeout --signal=SIGINT --kill-after=30 900 pnpm exec browserstack-node-sdk playwright test \
-            -c e2e/devices/playwright.android.config.ts < /dev/null
+          timeout --signal=SIGINT --kill-after=30 900 pnpm exec browserstack-node-sdk playwright test < /dev/null
           code=$?
           echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
           exit $code
