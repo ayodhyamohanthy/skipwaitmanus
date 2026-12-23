@@ -20,7 +20,7 @@ import type { AskJobSelection } from "./askJobSelection";
 import type { PublicCompany } from "@shared/companies";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
-import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_CHARGE_SENTENCE, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
+import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_CHARGE_SENTENCE, ASK_TRUST_LINE, type AskCostLine } from "@shared/moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
@@ -183,7 +183,10 @@ export function AskDrawer(props: AskDrawerProps) {
         </p>
       ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
-      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
+      {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
+          so only the trust fact stays. It is the one a nervous person needs - whether this is a scam - and it
+          keeps the block above Send shorter than it was. */}
+      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{ASK_TRUST_LINE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
         <div data-testid="ask-send-guidance" className="mt-2">
