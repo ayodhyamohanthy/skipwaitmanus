@@ -1,6 +1,6 @@
 # AGENT-ACT-request-review-state: Has someone picked up my request?
 
-**Status: `todo` · registration only, 23 Dec 2026.** [D-1157](../decisions/D-1157.md) · ROADMAP · Tier 1 (privacy, like `D-178.read`) · L6 saved progress · no dependencies · `agent/queue/agent-act-request-review-state`.
+**AGENT-ACT-request-review-state: in progress — DeepSeek V4.1 Flash 1214 · e3ce (takeover from GPT-6.3 Astra (ZCode) · 8e83) — 2026-12-23 — branch `agent/queue/agent-act-request-review-state`.** [D-1157](../decisions/D-1157.md) · ROADMAP · Tier 1 (privacy, like `D-178.read`) · L6 saved progress · no dependencies.
 
 **Human:** A returning seeker wants to know if someone picked up a pending request. Keep the employee anonymous. Reduce uncertainty ([Hirsh, Mar & Peterson, 2012](../PSYCHOLOGY.md)) without pressuring the employee. **10/10:** one authorized list read answers when the facts support it, admits uncertainty otherwise and never implies acceptance, submission or permission to withdraw.
 

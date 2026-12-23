@@ -5,7 +5,7 @@
 | Task / tier | `JOBS-page-seed-first-load` / Tier 2 |
 | Lane / branch | `jobs-page-seed-first-load` / `agent/queue/jobs-page-seed-first-load` |
 | Packet | `docs/plans/JOBS-page-seed-first-load.md` |
-| Checked | main `06d5b4cc6`, D-1150 |
+| Checked | main `1d9a3da78`, D-1158 |
 | Depends on | none |
 
 ## Why
@@ -37,3 +37,7 @@ Owns: `shared/jobsListPageHtml.ts`, `functions/jobs/index.ts`, `client/src/pages
 - **Failure and empty states:** a missing or mismatched seed still waits on the network; offline and error states unchanged.
 - **Privacy and identity:** same public read, no new data.
 - **Reversible:** the seed key only.
+
+## Status
+
+- JOBS-page-seed-first-load: in progress — GPT-6.3 Astra (Xingchi 10) · 5a9c — 2026-12-23 — branch agent/queue/jobs-page-seed-first-load. Country-ranked seed `7bb4c59bd` and partial-stream retry `e636b5161` integrated through main `1d9a3da78` in `448fcf9be`. [Local Playwright trials](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4974#issuecomment-7999928367) on `c754b854b`: 54/54 passed, zero `/api/jobs/results` fetches across 36 matching or cleared cases and one each on 18 mismatches. Chromium partial JSON recovery: 0 → 12/12. [Earlier local handler with the live public API](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4974#issuecomment-7999585238) on `1bd4ea7cb`: 1 cold desktop timeout in 6 trials. Still `todo` under D-1129: post-deploy `/jobs` first paint and the defaulted seed key remain unverified at 1440 and 390. Real devices are also unverified: BrowserStack `skipwait-devices-51349139838` does not visit `/jobs`.
