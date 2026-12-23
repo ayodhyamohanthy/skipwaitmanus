@@ -1,6 +1,7 @@
 import type { SearchJobHit } from "@shared/search";
 import { searchListUpdatedLabel } from "@shared/search";
 import { locatedJobsNoMatchSentence } from "@shared/jobsResults";
+import { postalAddress } from "@shared/jobPostingPlace";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
@@ -40,7 +41,8 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
 /** D-463: the search supplies the verdict. The visible list can contradict it, never infer it. */
 export function cityEmptyNotice(message: string | undefined, jobs: SearchJobHit[], locationTotal = 0) {
   if (!message || locationTotal > 0 || jobs.some(job => job.locationMatch)) return null;
-  return <p data-testid="universal-search-no-location-jobs" role="status" className="mt-4 break-words text-g-meta text-g-ink-2">{message}{jobs.length > 0 ? " Showing other cities." : ""}</p>;
+  const showsCity = jobs.some(job => job.locations.some(location => postalAddress(location)?.addressLocality));
+  return <p data-testid="universal-search-no-location-jobs" role="status" className="mt-4 break-words text-g-meta text-g-ink-2">{message}{showsCity ? " Showing other cities." : ""}</p>;
 }
 
 /** D-441: keep local jobs first. A positive total can explain a later page without local rows. */

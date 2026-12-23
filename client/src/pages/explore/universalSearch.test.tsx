@@ -900,6 +900,21 @@ describe("D-441 location first", () => {
     expect(screen.queryByText(/^No .*jobs in /)).toBeNull();
   });
 
+  it.each([
+    { locations: ["Remote"] },
+    { locations: ["Remote, India"] },
+    { locations: [] },
+    { locations: ["   "] },
+  ])("keeps the confirmed notice without promising other cities for $locations", ({ locations }) => {
+    const jobs = [job({ locations, locationMatch: false })];
+    const state = readyState({ locationState: "none", rankedLocation: "Tokyo", jobs });
+    renderResults(<UniversalSearchResults state={state} onOpenJobLink={vi.fn()} />);
+    const notice = screen.getByTestId("universal-search-no-location-jobs");
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(notice.textContent).toBe("No designer jobs in Tokyo yet.");
+    expect(screen.getByText("Product Designer")).toBeTruthy();
+  });
+
   it("shows the typed title and a readable city without promising absent alternatives", () => {
     const state = readyState({ locationState: "none", rankedLocation: "new york" });
     renderResults(<UniversalSearchResults state={state} onOpenJobLink={vi.fn()} />);
