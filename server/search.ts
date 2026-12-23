@@ -15,7 +15,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, MAX_JOB_TITLE_GROUPS, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
@@ -672,6 +672,27 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
   if (isBareRemotePhrase(splitQuery) || isRemoteJobsQuery(splitQuery)) return { query: "" };
   const leading = splitLeadingRemote(splitQuery);
   return leading ? { query: leading.query } : null;
+}
+
+/** D-597: remove only a leading description frame. Keep the subject verbatim (including C++/.NET)
+ * so the usual title reader still requires every term, rather than guessing which word to drop. */
+function descriptionTitleQuery(text: string, companies: readonly AdminCompany[]): string | null {
+  const compact = text.trim().replace(/\s+/g, " ");
+  const clause = compact.replace(/^(?:i want to|i(?: would|['’]d) like to|(?:i(?: am|['’]m) )?looking (?:to|for)|(?:where )?i can) /i, "");
+  const subject = clause.replace(/^(?:build(?:ing)?|creat(?:e|ing)|improv(?:e|ing)|maintain(?:ing)?|scal(?:e|ing)|manag(?:e|ing)|develop(?:ing)?|automat(?:e|ing)|work(?:ing)? (?:on|with)) /i, "");
+  if (subject === compact || /(?:^| )(?:at|for)(?: |$)/i.test(subject)) return null;
+  const words = tokenizeJobTitleWords(subject);
+  if (!words.length || words.length > MAX_JOB_TITLE_GROUPS) return null;
+
+  // A verb may actually name the employer ("Scale AI engineer"). Never strip that name or alias.
+  const phrase = `${normalizeCompanyName(clause)} `;
+  const remaining = normalizeCompanyName(subject);
+  const namesCompany = (name: string) => {
+    const company = normalizeCompanyName(name);
+    return company.length > 0 && (phrase.startsWith(`${company} `) || remaining === company);
+  };
+  if (companies.some(company => namesCompany(company.name) || COMPANY_NAME_ALIASES[company.slug]?.some(namesCompany))) return null;
+  return subject;
 }
 
 /**
@@ -1384,12 +1405,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const validator = createCatalogRowValidator();
   const offsetRequested = offset !== undefined;
   const pageOffset = offset ?? 0;
-  const readJobs = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
+  const readJobs = async (text: string, own: readonly number[] = [], pass: "primary" | "description" = "primary"): Promise<CatalogJobRow[]> => {
     if (catalogState === "unavailable") return [];
     try {
       return await rankedSearchJobs(deps, text, effectiveLocation, own, validator, remoteJobsLocation || remotePlaceLocation ? "remote" : workModePhrase ? workModePhrase.mode : splitPlaceOnly || splitBareJobQuery ? "place" : undefined, splitEmploymentType, splitLevel);
     } catch (error) {
-      catalogState = "unavailable";
+      if (pass === "primary") catalogState = "unavailable";
       if (!(error instanceof SearchRecoveryError && error.reported)) {
         reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
       }
@@ -1399,7 +1420,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   let pageTotal = 0;
   let pageLocalTotal: number | undefined;
   let pageUpdatedAt: string | undefined;
-  const readJobsPage = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
+  const readJobsPage = async (text: string, own: readonly number[] = [], pass: "primary" | "description" = "primary"): Promise<CatalogJobRow[]> => {
     if (catalogState === "unavailable") return [];
     try {
       const page = await rankedSearchPage(deps, text, pageOffset, effectiveLocation, own, validator, remoteJobsLocation || remotePlaceLocation ? "remote" : workModePhrase ? workModePhrase.mode : splitPlaceOnly || splitBareJobQuery ? "place" : undefined, splitEmploymentType, splitLevel);
@@ -1408,7 +1429,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       pageUpdatedAt = page.updatedAt;
       return page.jobs;
     } catch (error) {
-      catalogState = "unavailable";
+      if (pass === "primary") catalogState = "unavailable";
       if (!(error instanceof SearchRecoveryError && error.reported)) {
         reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
       }
@@ -1469,13 +1490,6 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   const companies = matched.map(company => companyHit(company, snapshot.presentIds));
-  // A job-title search (D-500) never waits on worldwide company discovery: the title vocabulary already
-  // keeps loose Wikidata hits out of company-name classification, and a live Wikidata/Wikipedia round can
-  // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
-  // <= 300 ms). Company-name searches keep discovery exactly as before.
-  const titleSearch = remotePlaceLocation !== undefined || remoteJobsLocation !== undefined || workModePhrase !== undefined || splitPlaceOnly || splitBareJobQuery !== undefined || splitEmploymentType !== undefined || splitLevel !== undefined || queryHasJobTitleWords(searchText);
-  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
-  const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
   let rankedJobs: CatalogJobRow[];
@@ -1490,6 +1504,22 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   } else {
     rankedJobs = uncorrectedJobs ?? await readJobs(searchText, own);
   }
+  // D-597: a genuine zero, not a later empty page or a failed catalog. One optional read through
+  // the same filters and ranking; failure is reported but leaves the successful empty answer intact.
+  const description = shape === "text" && !exact && catalogState === "ok" && !rankedJobs.length && pageTotal === 0
+    && !matched.length && !typedDiscovery && !typo.correctedQuery && !typo.suggestions
+    ? descriptionTitleQuery(searchText, snapshot.companies) : null;
+  if (description) {
+    const read = offsetRequested ? readJobsPage : readJobs;
+    rankedJobs = await read(description, own, "description");
+  }
+  // A job-title search (D-500) never waits on worldwide company discovery: the title vocabulary already
+  // keeps loose Wikidata hits out of company-name classification, and a live Wikidata/Wikipedia round can
+  // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
+  // <= 300 ms). Company-name searches keep discovery exactly as before.
+  const titleSearch = description !== null || remotePlaceLocation !== undefined || remoteJobsLocation !== undefined || workModePhrase !== undefined || splitPlaceOnly || splitBareJobQuery !== undefined || splitEmploymentType !== undefined || splitLevel !== undefined || queryHasJobTitleWords(searchText);
+  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
+  const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails || remoteJobsLocation !== undefined || remotePlaceLocation !== undefined || workModePhrase?.location !== undefined));
   const remoteMode = remoteJobsLocation !== undefined || remotePlaceLocation !== undefined;
   const locationMatched = remoteMode || workModePhrase?.location !== undefined

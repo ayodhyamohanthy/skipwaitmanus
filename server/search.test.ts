@@ -3542,6 +3542,117 @@ describe("SEARCH-job-link-location: a pasted job link carries the location verdi
   });
 });
 
+describe("SEARCH-description-words (D-597): a description can find the open jobs its words match", () => {
+  const catalog = [
+    job({ id: 1, title: "Payments Infrastructure" }),
+    job({ id: 2, title: "Payments Analyst" }),
+    job({ id: 3, title: "Infrastructure Engineer" }),
+    job({ id: 4, title: "Product Designer" }),
+    job({ id: 5, title: "Senior Product Designer" }),
+    job({ id: 6, title: "AI Engineer" }),
+    job({ id: 7, title: "Staff AI Engineer" }),
+    job({ id: 8, title: "Cloud Security Engineer" }),
+    job({ id: 9, title: "Accountant", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+    job({ id: 10, title: "Build Payments Infrastructure", closedAt: "2026-12-01T00:00:00.000Z" }),
+    job({ id: 11, title: "Senior Payments Infrastructure Engineer" }),
+  ];
+
+  function fromCatalog(rows = catalog) {
+    const ranked = (q: string, own?: readonly number[]) => searchCatalogJobs(rows, q, rows.length, new Set(own));
+    const searchJobs = vi.fn(async (q: string, limit: number, location?: string, own?: readonly number[]) =>
+      ranked(q, own).filter(row => !location || row.locations.includes(location)).slice(0, limit));
+    const searchJobsPage = vi.fn(async (q: string, limit: number, offset: number, location?: string, own?: readonly number[]) => {
+      const hits = ranked(q, own);
+      const local = (row: CatalogJobRow) => location !== undefined && row.locations.includes(location);
+      const nearby = hits.filter(local);
+      const ordered = [...nearby, ...hits.filter(row => !local(row))];
+      return { jobs: ordered.slice(offset, offset + limit), total: hits.length, ...(location ? { localTotal: nearby.length } : {}) };
+    });
+    const discover = vi.fn<UniversalSearchDeps["discover"]>(async () => ({ companies: [], degraded: false }));
+    return { ...deps(), searchJobs, searchJobsPage, discover };
+  }
+
+  function api(source: UniversalSearchDeps) {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, ...args) => runUniversalSearch(q, source, ...args) });
+    return request(app).get("/api/search");
+  }
+
+  it.each([
+    ["build payments infrastructure", "Payments Infrastructure", [1, 2, 3, 11]],
+    ["build payments", "Payments", [1, 2, 11]],
+    ["improve cloud security", "Cloud Security", [8]],
+  ] as const)("%j leads with the strongest match without discovering a different phrase", async (query, strongest, eligible) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result).toMatchObject({ query, kind: "job-title", catalogState: "ok", companies: [], discovered: [], jobLink: null });
+    expect(result.jobs).not.toEqual([]);
+    expect(result.jobs[0]?.title).toContain(strongest);
+    for (const hit of result.jobs) expect(eligible).toContain(hit.id);
+    expect(source.discover.mock.calls.length).toBeLessThanOrEqual(1);
+    for (const [text] of source.discover.mock.calls) expect(text).toBe(query);
+    expect(source.searchJobs.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobs.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT * 5);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["payments infrastructure", [1, 11]],
+    ["payments", [2, 1, 11]],
+    ["infrastructure", [3, 11, 1]],
+    ["product design", [4, 5]],
+    ["ai engineer", [6, 7]],
+    ["satellites", []],
+  ] as const)("%j keeps the original order and needs no extra read", async (query, ids) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["build satellites", "improve cloud security at Stripe"])("keeps %j empty rather than dropping a required employer or inventing a match", async query => {
+    expect(await runUniversalSearch(query, fromCatalog())).toMatchObject({ query, jobs: [], catalogState: "ok" });
+  });
+
+  it("keeps exact=1 literal on the public route", async () => {
+    const source = fromCatalog();
+    const query = "build payments";
+    const response = await api(source).query({ q: query, exact: "1" }).expect(200);
+    expect(searchResponseSchema.parse(response.body)).toMatchObject({ query, jobs: [], catalogState: "ok" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not treat a catalog outage as a zero-match search", async () => {
+    const source = fromCatalog();
+    source.searchJobs.mockRejectedValue(new Error("catalog unavailable"));
+    expect(await runUniversalSearch("build payments", source)).toMatchObject({ jobs: [], catalogState: "unavailable" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not broaden an empty page past the last strict match", async () => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch("payments infrastructure", source, undefined, undefined, false, false, false, 2);
+    expect(result).toMatchObject({ jobs: [], total: 2, nextOffset: null });
+    expect(source.searchJobsPage).toHaveBeenCalledTimes(1);
+    expect(source.searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("pages the recovered jobs in place-first order with the full counts and the original query", async () => {
+    const source = fromCatalog(Array.from({ length: 45 }, (_, index) => job({
+      id: index + 1, title: "Payments Engineer", locations: [index < 22 ? "Bengaluru" : "London"],
+    })));
+    const query = "build payments";
+    const response = await api(source).query({ q: query, loc: "Bengaluru", locationDetails: "1", offset: 20 }).expect(200);
+    const result = searchResponseSchema.parse(response.body);
+    expect(result).toMatchObject({ query, total: 45, locationTotal: 22, nextOffset: 40, locationResult: { location: "Bengaluru", state: "matched" } });
+    expect(result.jobs.map(hit => hit.id)).toEqual([2, 1, ...Array.from({ length: 18 }, (_, i) => 45 - i)]);
+    expect(source.searchJobsPage.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobsPage.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT);
+    expect(source.searchJobs).not.toHaveBeenCalled();
+  });
+});
+
 describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/search", () => {
   // 45 open jobs that all match "engineer", newest first by id (45 … 1).
   const catalog: CatalogJobRow[] = Array.from({ length: 45 }, (_, index) => job({
