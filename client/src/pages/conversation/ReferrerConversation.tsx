@@ -41,6 +41,7 @@ import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -284,6 +285,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <div id="conversation-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
                 <p className="text-g-label text-g-ink">Accept this request?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
+                {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
+                <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
                 <VouchChoice name={`conversation-vouch-${request.id}`} value={vouch} onChange={setVouch} />
                 <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
                   <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1 size-4" />

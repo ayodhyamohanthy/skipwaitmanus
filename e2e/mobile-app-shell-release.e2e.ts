@@ -68,6 +68,13 @@ const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
 
+/** The Alerts door: the bottom-bar tab when the shell offers one, else the header control. */
+async function alertsControl(page: Page): Promise<Locator> {
+  const barTab = tab(page, "Alerts");
+  if ((await barTab.count()) > 0) return barTab.first();
+  return page.locator("header").getByRole("link", { name: "Alerts", exact: true }).first();
+}
+
 /** A finger tap at the control's centre: unlike a scripted click, it never scrolls the page first. */
 async function tap(page: Page, target: Locator) {
   await expect(target).toBeVisible();
@@ -308,8 +315,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectKeyboardFocusOnTabs(page);
 
         // Detail screens: Alerts and Roles get a back arrow that returns to Find in place.
-        // Alerts is the navigation's own tab now; the top bar carries no second Alerts control.
-        await tap(page, tab(page, "Alerts"));
+        // The journey asserts the back arrow, not which chrome carries the Alerts door: the newer shell
+        // makes it a bottom-bar tab, this branch's shell keeps it as the header control.
+        await tap(page, await alertsControl(page));
         await expect(page).toHaveURL(`${ORIGIN}/alerts`);
         await phoneScreen(page, info, `seeker-alerts-${viewport.width}`, [topBack(page)]);
         await markDocument(page, "alerts");

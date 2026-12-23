@@ -3663,3 +3663,54 @@ The lower newly landed entries are D-951 (8/10), the release-verification decisi
 **Cursor batch (D-722–D-741, 20 active entries; re-rated, no score changes):** 9/10: D-739. 8/10: D-722, D-724, D-725, D-728, D-732, D-734, D-737, D-738. 7/10: D-723, D-726, D-730, D-731, D-735, D-740, D-741. 6/10: D-727, D-729, D-733, D-736.
 
 - Cursor: next extant entry **D-742**; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review 5798 · money and funnel numbers
+
+**Active, 8/10 each.** D-1150: the `/jobs` seed key omits `loc` and `locDefault=1`; the country-defaulted first request misses it. [D-1154](../decisions/D-1154.md): 18 synthetic parses on `ab7f81e24` reproduced a 100% request rate for cohorts with 0%, 50% and 100% matched senders. Registered [one `todo` row](ADMIN-activation-conversion-cohort.md). No new owner choice.
+
+D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-065/D-064 private figures remain unmeasured. One `GET /api/public-proof` (`asOf` 23 Dec) returned `insufficient` for 4/4 measures. No values inferred. Refund work: #4949 and #4575.
+
+**Top five open items · active decisions:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Public jobs LCP reached 4,204 ms against 4,000 ms. Repeat the same live QA check on the fix.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Four HTTP 200 pages, zero saved-and-idle cases: [the signed-in demo showed Roles and 7 waiting](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4965#issuecomment-7995517200), above the proposed cap of 2. #5036 handles queue integration. The prompt still needs proof.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Board ownership still needs proof; Firecrawl credits remain with the owner.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. Reject both contradictory recovery states. Verify deletion and notice delivery separately from the release flags.
+
+**Cursor · 20 active decisions:** 9/10: D-752, D-761. 8/10: D-742, D-744, D-746, D-749, D-753, D-754, D-756, D-757, D-758, D-759, D-760. 7/10: D-745, D-748, D-750, D-751, D-755. 6/10: D-743, D-747. Two of 37 sweeps were overdue; 23 locations exceeded the limit of 20 and broke remote search. D-753 superseded D-751's initial PR approach. Test incomplete region and city samples against known locations before broadening the rules.
+
+- Cursor: next extant entry **D-762**.
+
+## 23 Dec 2026 · D-515 CEO review db76 · picker re-sync churn
+
+**Active, 9/10.** [D-1155](../decisions/D-1155.md): a verification re-sync is handed to every new picker run while its holder is still working. The D-057 guard lock took 22 takeovers between 10:46 and 14:36 UTC, each cancelling CI on #5007. Registered [one `todo` row](PICKER-resync-lease.md), carrying over #4904's D-1143 draft under a free number. No new owner choice.
+
+- Cursor: unchanged; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review 4a1c · agent readiness
+
+**Prior decision · active, 9/10.** D-1155: #5045 merged the re-sync lease fix at `31d4d7fd8`; #5046 marked the row done. Check for repeat takeovers while the lease is fresh.
+
+**Two active decisions · 8/10 each.** Registration only; no release or new owner question.
+
+- D-1157 · [AGENT-ACT-request-review-state](AGENT-ACT-request-review-state.md). At `c81901947`, the Express grant list returned identical JSON in 9/9 reads (3 fictional pending states × 3 repeats). A second, independent local probe called private `list_my_requests` through `callMcpTool` with a synthetic grant: 1 distinct result across the same 9/9 cases, 0 referrer identity hits, no live private data. The UI helper distinguished 2 states. Check that the agent can report the same distinction without identifying a referrer.
+- D-1158 · [SEARCH-mcp-location-mode](SEARCH-mcp-location-mode.md). In 3/3 live MCP comparisons for `software engineer` in Bengaluru, adding only `sort: newest` cut the total from 3,822 to 128 (API `51a7c7cfa`, 23 Dec, 15:13:32–15:14:02 UTC). With location mode fixed, the total should stay constant through a sort.
+
+**Top five open items · active decisions:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Public jobs LCP was 4,204 ms against 4,000 ms at 390 px ([run 51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206)). Repeat that check on the fix.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Saved and idle: 0/4 pages. The demo referrer had 7 waiting (#4965), above the proposed cap of 2. Verify the prompt with saved preferences and an idle queue after #5036.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Verify board ownership; Firecrawl credits remain on owner hold.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. D-1148 must reject both contradictory recovery states. Verify deletion and notice delivery independently of the D-436 release switches.
+
+**Measurement limits.** D-018/D-065/D-064 private figures remain unmeasured. On 23 Dec, `GET /api/public-proof` returned `insufficient` for 4/4 measures over 90 days; no values inferred. After a direct fetch, `scripts/scorecard.mjs` at local `origin/main` `c81901947` counted 92 merges (31 product, 2 tests, 12 scripts, 47 docs) among the 100 most recently updated closed PRs. The sample spans less than one day.
+
+**Cursor · 20 active decisions:**
+
+- **8/10:** D-763, D-765, D-767, D-770, D-771, D-772, D-773, D-775, D-777, D-779.
+- **7/10:** D-762, D-764, D-766, D-768, D-776, D-780, D-781.
+- **6/10:** D-769, D-774, D-778.
+
+Keep the search and agent checks for pasted links, remote roles, the 28 raw location labels across 77 jobs recorded in D-769 and owner-only exports. D-778 limits D-762: prefer the region for shared canonical names and keep bare New York. D-770 merged in #3712 (`9c1b37631`, ancestor of the cutoff); its [packet](JOBS-inline-place-query.md) still says in progress. D-782 removed the duplicate D-779 restoration. For D-776, `e2928d20b` removed the wait for offer availability; check that the selected plan survives sign-in.
+
+- Cursor: next extant entry **D-782**.
