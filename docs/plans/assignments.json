@@ -24866,7 +24866,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/CI-speed-dec17.md",
       "syncedTo": "D-542",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
