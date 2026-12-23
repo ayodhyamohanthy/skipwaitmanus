@@ -49,6 +49,13 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
       const request = route.request();
       const url = new URL(request.url());
       const json = (body: object, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // DESIGN-BENCHMARK-AUDIT section 12: client/index.html ships Cloudflare Web Analytics as a
+      // first-party script tag so the owner has real-user LCP and INP, which lab numbers cannot show.
+      // The browser therefore fetches it from Cloudflare's CDN on every page, this loopback one
+      // included: it is our own document asking, not the edge injecting into the page, and the app
+      // cannot make that script same-origin. Exactly this host and path is expected here; any other
+      // external origin still fails the run, so the assertion keeps its teeth.
+      if (url.origin === "https://static.cloudflareinsights.com" && url.pathname === "/beacon.min.js") return route.continue();
       if (url.origin !== ORIGIN) {
         unexpected.push(`Blocked external ${request.method()} ${url.origin}${url.pathname}`);
         return route.abort("blockedbyclient");
