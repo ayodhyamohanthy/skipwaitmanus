@@ -28,17 +28,6 @@ on:
         required: false
         type: boolean
         default: false
-      # VAULT-owns-referrer-password (owner, 23 Dec 2026): the reset upload is the only thing that writes
-      # these bindings - every other deploy omits them and the upload is additive - so a value supplied
-      # here persists until the next reset. That makes the vault the source of truth when the repo secret
-      # and the live binding disagree, without reading either. Absent means the secret, exactly as before.
-      # A workflow_dispatch input is recorded in the run's metadata, so the value is masked in the logs and
-      # the run is deleted after it is used; it is a demo reviewer account's password.
-      referrer_password:
-        description: "One-shot referrer reviewer password (16+ chars). Masked in logs; falls back to REVIEWER_REFERRER_PASSWORD."
-        required: false
-        type: string
-        default: ""
 
 concurrency:
   group: deploy-api
@@ -239,7 +228,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
-          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && (inputs.referrer_password != '' && inputs.referrer_password || secrets.REVIEWER_REFERRER_PASSWORD) || '' }}
+          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
@@ -312,7 +301,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
-          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && (inputs.referrer_password != '' && inputs.referrer_password || secrets.REVIEWER_REFERRER_PASSWORD) || '' }}
+          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
@@ -401,7 +390,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
-          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && (inputs.referrer_password != '' && inputs.referrer_password || secrets.REVIEWER_REFERRER_PASSWORD) || '' }}
+          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
@@ -450,7 +439,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
-          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && (inputs.referrer_password != '' && inputs.referrer_password || secrets.REVIEWER_REFERRER_PASSWORD) || '' }}
+          REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
           EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
