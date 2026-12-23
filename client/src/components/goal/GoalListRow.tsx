@@ -53,7 +53,7 @@ export function GoalListRow({ id, href, onSelect, selected = false, selectable =
   return (
     <li id={id} data-testid="goal-list-row">
       {href !== undefined ? (
-        <Link href={href} aria-current={selected && selectable ? "true" : undefined} onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined} className={className}>{body}</Link>
+        <Link href={href} aria-current={selected && selectable ? "true" : undefined} onClick={onSelect ? event => enhancedRowClick(event, onSelect) : undefined} className={className}>{body}</Link>
       ) : (
         <button type="button" aria-current={selected && selectable ? "true" : undefined} onClick={onSelect} className={className}>{body}</button>
       )}
@@ -73,6 +73,31 @@ export function GoalListRow({ id, href, onSelect, selected = false, selectable =
  * (WCAG 2.5.3): an aria-label of the name alone failed axe's
  * label-content-name-mismatch against the functions line (issue 1948).
  */
+/**
+ * DEAD-TAP (owner, 23 Dec 2026): a row's link is progressively enhanced into the drawer, so a plain
+ * click is prevented and handed to onSelect. If that handler does not navigate, the default is already
+ * cancelled and the tap does nothing: a person taps a company and the page sits there. The enhancement
+ * is kept, but it is only allowed to swallow the click when it actually moved the page; otherwise the
+ * link navigates, as it would have without the enhancement.
+ */
+export function enhancedRowClick(
+  event: { preventDefault(): void; currentTarget: { getAttribute(name: string): string | null }; button?: number; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean },
+  onSelect: (() => void) | undefined,
+  options: { location?: { pathname: string; search: string }; assign?: (href: string) => void } = {},
+): void {
+  if (!onSelect) return;
+  if ((event.button ?? 0) !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const href = event.currentTarget.getAttribute("href");
+  const location = options.location ?? window.location;
+  const before = `${location.pathname}${location.search}`;
+  event.preventDefault();
+  try { onSelect(); } catch { /* the enhancement failed; the link below is the fallback */ }
+  if (!href) return;
+  const after = `${location.pathname}${location.search}`;
+  if (after !== before) return;
+  (options.assign ?? ((target: string) => window.location.assign(target)))(href);
+}
+
 export function GoalCompanyRow({ name, initials, functions, selected = false, onSelect, href, testId }: {
   name: string;
   initials: string;
@@ -104,7 +129,7 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
         <Link
           href={href}
           aria-current={selected ? "true" : undefined}
-          onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined}
+          onClick={onSelect ? event => enhancedRowClick(event, onSelect) : undefined}
           className={className}
         >
           {body}
