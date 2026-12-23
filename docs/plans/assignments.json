@@ -31751,7 +31751,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-mode-place-query.md",
       "syncedTo": "D-857",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
