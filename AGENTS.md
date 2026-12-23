@@ -150,11 +150,15 @@ Additional domains for the measurement rule (owner, 23 Dec 2026): distribution, 
 
 ### Be as quantitative and measurable as possible, against named competitors (owner, 23 Dec 2026)
 
-**The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGCXQT7RVCAZH8PJTE8XV0E`): "Be as quantitative, be as measurable as possible. Make this as a rule. And compare with top competitors in web and mobile app stores." This sharpens the measurement rule into a writing rule and a comparison rule.
+**The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGCXQT7RVCAZH8PJTE8XV0E`: "Be as quantitative, be as measurable as possible. Make this as a rule. And compare with top competitors in web and mobile app stores"; `phonemsg-01MAGD5ATY9G7NA6ZDA81BEHNG`: have the scores and benchmarks of us versus the top, then match and exceed them, then push that rule). This sharpens the measurement rule into a writing rule, a comparison rule, a target rule and a closing rule.
 
 1. **Every claim carries a number.** The metric, our value, the comparable's value, the source, the date and the sample, with a stated zero where the number is zero. A statement that cannot be expressed that way does not go into a report, a page or a deck. This extends the measurement rule from performance to everything: work, code, marketing, sales, distribution, price and store presence alike. "Faster", "cleaner", "more loved" and "better designed" are not claims until the six fields sit beside them.
 2. **The comparison set is named, not ad hoc.** On the web: the top three in the category by traffic and the top three by product quality. In the app stores: the category leaders by rating count, by rating average and by rank. The peer set is written down with the figure it came from, so a later reader can tell whether the set moved.
 3. **Store listings are read the way a user reads them.** Screenshots and their sequence, subtitle and keyword use, preview video, update frequency, download size, and the rating breakdown by star. A store comparison that quotes only the star average is not a comparison, it is a headline.
+
+4. **Every row has a target, and the target is the best measured value in that zone** - not a round number we chose. Where we are behind, the row names the gap and the work that closes it. Where we are ahead, the row names the instrument and the date, so the lead is checkable rather than claimed. A row with no target is an unfinished row.
+
+**A gap is closed only when the same instrument produces a new number and both the before and the after are recorded.** Work that cannot move a row does not get prioritised over work that can.
 
 **This is internal benchmarking and reporting.** It authorises no public comparison page: the separate standing decision that we publish no competitor comparison pages still holds, and nothing in this rule opens a public versus page, an ad claim about a competitor, or a sourced comparison on a marketing surface.
 
