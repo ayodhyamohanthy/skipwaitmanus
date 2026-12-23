@@ -124,6 +124,8 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
       });
       // The one price the seeker is shown, before anything is spent.
       await expect(page.getByTestId("goal-ask-cost")).toContainText("Uses 1 from your balance", { timeout: STEP_TIMEOUT });
+      // D-1131: the no-show consequence is on the screen where the seeker commits, on a real device.
+      await expect(page.getByTestId("no-show-consequence-seeker")).toBeVisible({ timeout: STEP_TIMEOUT });
       const sent = page.waitForResponse(
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
         { timeout: STEP_TIMEOUT },
@@ -158,6 +160,8 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
       await expect(group).toBeVisible({ timeout: STEP_TIMEOUT });
+      // D-1131: and the same consequence is on the referrer's accept step, because the ladder runs both ways.
+      await expect(group.getByTestId("no-show-consequence-referrer")).toBeVisible({ timeout: STEP_TIMEOUT });
       await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
       await group.getByRole("group", { name: "How do you know this person?" })
         .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
