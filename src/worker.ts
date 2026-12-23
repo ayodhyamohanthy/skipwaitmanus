@@ -5,6 +5,10 @@ import { Container, getContainer } from "@cloudflare/containers";
 const CONTAINER_ENV_KEYS = [
   // READY-exercises-product: the readiness probe latency budget rides the release.
   "READY_PRODUCT_BUDGET_MS",
+  // NO-SHOW-ban (D-1141): the pepper a permanent ban's email and mobile hashes are salted with, so
+  // the banned identities table never holds an address in the clear. Rotating it invalidates every
+  // stored ban hash, so it is a container secret, not a switch.
+  "NO_SHOW_BAN_PEPPER",
   "COMPANY_CLAIM_ENABLED",
   "GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED",
   // RELEASE-nine-switches (owner, 23 Dec 2026): each of these reverses alone from its own Worker var.
