@@ -123,7 +123,8 @@ describe("CookieConsent inline phone notice (BUG-2382)", () => {
     expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
     for (const button of within(notice).getAllByRole("button")) {
       const classes = button.className.split(/\s+/);
-      expect(classes).toContain("h-8");
+      // MOBILE-PWA-STANDARD item 1: the box itself is 44px (min-h-11), not the 32px the old pin held.
+      expect(classes).toContain("min-h-11");
       // index.css .g-hit widens the tap area to --g-touch (44px) without growing the notice.
       expect(classes).toContain("g-hit");
     }
