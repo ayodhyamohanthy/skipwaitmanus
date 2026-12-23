@@ -1,8 +1,8 @@
 // GATE-release-captures (D-346 (6), docs/plans/D-344-unblock.md row 4): the
 // route resolution behind CI's release captures. The route table lives in
 // scripts/release-captures.mjs (moved there when the goal surface flag module
-// was removed, D-332), and these tests resolve every open release row on the
-// queue against it.
+// was removed, D-332). Like the planner, these tests resolve every registered
+// release row, even after the queue marks it done.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,8 +23,9 @@ import {
 } from "./release-captures.mjs";
 
 const root = join(__dirname, "..");
-const assignments = JSON.parse(readFileSync(join(root, "docs/plans/assignments.json"), "utf8")) as { tasks: Array<{ id: string; status: string; branch?: string }> };
+const assignments = JSON.parse(readFileSync(join(root, "docs/plans/assignments.json"), "utf8")) as { tasks: Array<{ id: string; branch?: string }> };
 const tasks = assignments.tasks;
+const releaseRows = tasks.filter(task => /^D-048-R-/.test(task.id));
 const surfaces = SURFACE_ROUTES;
 
 describe("the surface route table", () => {
@@ -38,18 +39,16 @@ describe("the surface route table", () => {
   });
 });
 
-describe("every open release row resolves to routes CI can capture", () => {
-  const open = tasks.filter(task => /^D-048-R-/.test(task.id) && task.status !== "done");
-
-  it("finds the open release rows on the queue", () => {
-    expect(open.length).toBeGreaterThan(0);
+describe("every registered release row resolves to routes CI can capture", () => {
+  it("finds at least one registered release row", () => {
+    expect(releaseRows.length).toBeGreaterThan(0);
   });
 
-  for (const task of open) {
+  for (const task of releaseRows) {
     it(`${task.id} resolves to a declared surface with concrete paths`, () => {
       const id = releaseIdOfTask(task.id, surfaces);
       expect(id, `${task.id} names no declared surface`).not.toBeNull();
-      const routes = routesOf(id as string, surfaces);
+      const routes = routesOf(id, surfaces);
       expect(routes.length).toBeGreaterThan(0);
       for (const route of routes) {
         expect(route.path.startsWith("/"), route.path).toBe(true);
@@ -147,12 +146,11 @@ describe("which surfaces a pull request captures", () => {
   });
 });
 
-describe("each open release id resolves to a full capture plan", () => {
-  const open = tasks.filter(task => /^D-048-R-/.test(task.id) && task.status !== "done");
-
-  for (const task of open) {
+describe("each registered release id resolves to a full capture plan", () => {
+  for (const task of releaseRows) {
     it(`${task.id} plans one uniquely named shot per route, as one persona`, () => {
-      const id = releaseIdOfTask(task.id, surfaces) as string;
+      const id = releaseIdOfTask(task.id, surfaces);
+      expect(id, `${task.id} names no declared surface`).not.toBeNull();
       const shots = capturePlan([id], surfaces);
       expect(shots.map(shot => shot.pattern)).toEqual(routesOf(id, surfaces).map(route => route.pattern));
       expect(new Set(shots.map(shot => shot.persona))).toEqual(new Set([personaOf(id, surfaces)]));
@@ -179,13 +177,11 @@ describe("the CI planner command", () => {
     return out.split("\n");
   };
 
-  it("plans the release row's surface for its branch", () => {
-    const task = tasks.find(t => /^D-048-R-/.test(t.id) && t.status !== "done" && t.branch)!;
-    const id = releaseIdOfTask(task.id, surfaces) as string;
-    const lines = run(task.branch!);
+  it("plans the signed-in home alias for its registered release branch", () => {
+    const lines = run("agent/queue/d048-r-home-signed-in");
     expect(lines).toContain("capture=true");
-    expect(lines).toContain(`ids=${id}`);
-    expect(lines).toContain(`matrix=${JSON.stringify([id])}`);
+    expect(lines).toContain("ids=home-signed-in");
+    expect(lines).toContain('matrix=["home-signed-in"]');
   });
 
   it("plans nothing for a branch that is not a release row", () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { BandedAskQuote } from "./acceptedAskCost";
+import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
@@ -146,29 +146,64 @@ export type AgentSendRequestView = {
 };
 
 /**
+ * D-1157 (AGENT-ACT-request-review-state): whether a pending request is waiting
+ * or picked up for review. `under_review` needs a current, unexpired D-038 claim
+ * by the current assignee; `null` means non-pending, legacy or unproven. It never
+ * names the employee and promises neither acceptance nor a referral (D-153).
+ */
+export const agentReviewStateSchema = z.enum(["waiting", "under_review"]);
+export type AgentReviewState = z.infer<typeof agentReviewStateSchema>;
+
+/**
  * D-178.read (D-290 R9 parity): what an agent may know about the seeker's own
  * referral requests. These are the fields the seeker's own /requests page
  * shows, minus every referrer identity field (D-019(e)): no referrer id, name
  * or title, before or after acceptance. Another account's request is never
  * listed, and the route only ever reads the token owner's own rows.
+ * D-1157 adds the optional reviewState; old payloads without it still validate.
  */
-export type AgentRequestView = {
-  id: number;
-  title: string | null;
-  targetRoleUrl: string | null;
-  companyDomain: string;
-  compensation: string | null;
-  status: string;
-  queueStatus: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null;
-  waitingForCoverage: boolean;
+export const agentRequestViewSchema = z.strictObject({
+  id: z.number().int().nonnegative(),
+  title: z.string().max(200).nullable(),
+  targetRoleUrl: z.string().max(2048).nullable(),
+  companyDomain: z.string().max(255),
+  compensation: z.string().max(200).nullable(),
+  status: z.string().max(40),
+  queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullable(),
+  waitingForCoverage: z.boolean(),
   /** D-443 (2), D-627: the request waits for its owner's one-tap reconfirm (D-193/D-411); boolean only, no identity. */
-  awaitingReconfirm: boolean;
-  referrerMessage: string | null;
-  unreadMessageCount: number;
-  attachmentCount: number;
-  createdAt: string;
-  updatedAt: string;
-};
+  awaitingReconfirm: z.boolean(),
+  referrerMessage: z.string().max(2000).nullable(),
+  unreadMessageCount: z.number().int().nonnegative(),
+  attachmentCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  reviewState: agentReviewStateSchema.nullable().optional(),
+});
+export type AgentRequestView = z.infer<typeof agentRequestViewSchema>;
+export const agentRequestsResponseSchema = z.strictObject({ requests: z.array(agentRequestViewSchema) });
+export type AgentRequestsResponse = z.infer<typeof agentRequestsResponseSchema>;
+
+/**
+ * D-1157: the private MCP `list_my_requests` projection for a grant-backed call.
+ * Same whitelisted fields as before plus the optional reviewState; legacy `sw_`
+ * payloads without it still validate.
+ */
+export const agentMcpRequestSchema = z.strictObject({
+  id: z.number().int().positive().nullable(),
+  jobTitle: z.string().max(200).nullable(),
+  company: z.string().max(200).nullable(),
+  status: z.string().max(40).nullable(),
+  createdAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+  reviewState: agentReviewStateSchema.nullable().optional(),
+});
+export type AgentMcpRequest = z.infer<typeof agentMcpRequestSchema>;
+export const agentMcpRequestsResponseSchema = z.strictObject({
+  requests: z.array(agentMcpRequestSchema),
+  truncated: z.boolean(),
+});
+export type AgentMcpRequestsResponse = z.infer<typeof agentMcpRequestsResponseSchema>;
 
 /**
  * D-443 (2), D-620: what `POST /api/agent/v1/requests/<id>/withdraw` answers. A
@@ -715,6 +750,38 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-privacy-requests: the grant owner's own privacy requests as the agent route
+ * lists them — the same rows the person's GET /api/privacy/requests answers (dates ISO strings),
+ * never another account's request, requester name, email or reviewer id.
+ */
+export const agentPrivacyRequestSchema = z.strictObject({
+  id: z.number().int().positive(),
+  kind: z.literal("erasure"),
+  status: z.enum(["requested", "in_review", "completed", "declined"]),
+  resolution: z.string().max(500).nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type AgentPrivacyRequest = z.infer<typeof agentPrivacyRequestSchema>;
+export const agentPrivacyRequestsResponseSchema = z.strictObject({ requests: z.array(agentPrivacyRequestSchema) });
+export type AgentPrivacyRequestsResponse = z.infer<typeof agentPrivacyRequestsResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-quote: the pre-send quote an agent reads for a job link, catalog job or
+ * opportunity — the same strict `bandedAskQuoteSchema` the person's ask form shows when banded
+ * sales is on, and the legacy `{ level, cost, totalAvailable, shortfall }` shape otherwise.
+ */
+export const agentLegacyAskQuoteSchema = z.strictObject({
+  level: z.number().int().min(1).max(10),
+  cost: z.number().int().min(1),
+  totalAvailable: z.number().int().min(0).nullable(),
+  shortfall: z.number().int().min(0).nullable(),
+});
+export type AgentLegacyAskQuote = z.infer<typeof agentLegacyAskQuoteSchema>;
+export const agentAskQuoteResponseSchema = z.union([bandedAskQuoteSchema, agentLegacyAskQuoteSchema]);
+export type AgentAskQuoteResponse = z.infer<typeof agentAskQuoteResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score block as the agent
  * route answers it — the same `seekerSignalResultSchema` the person's own `/api/trust/score-summary`
  * carries, with `enabled`; never the referrer block.
@@ -962,6 +1029,12 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), AGENT-ACT-privacy-requests: the privacy-requests store is unavailable right now. */
+  privacyRequestsUnavailable: "Your privacy requests are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-quote: the quote needs a job link, a catalog job or an opportunity. */
+  quoteTarget: "Give a job link, a catalog job or an opportunity to quote",
+  /** D-443 (2), AGENT-ACT-quote: the same retryable sentence the person's quote route answers. */
+  quoteUnavailable: "We could not price this referral request just now. Try again in a moment.",
   /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): cancelling the plan renewal needs the `send` scope. */
   subscriptionCancelScope: "This agent cannot cancel your plan",
   /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */

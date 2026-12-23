@@ -1,0 +1,22 @@
+{
+  "id": "START-fresh-link-wins",
+  "title": "A fresh /start Continue is ignored when an older saved ask prefill exists, so /ask shows the earlier job instead of the link the seeker just pasted",
+  "row": "ROADMAP",
+  "packet": "docs/plans/START-fresh-link-wins.md",
+  "tier": 2,
+  "syncedTo": "D-1146",
+  "lane": "start-fresh-link-wins",
+  "branch": "agent/queue/start-fresh-link-wins",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/start/GoalStart.tsx",
+    "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+    "client/src/pages/startGoal.test.tsx",
+    "client/src/pages/ask.startHandoff.test.tsx",
+    "design/goal-ui/captures/start-fresh-link-wins/",
+    "docs/plans/START-fresh-link-wins.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-437, D-434, D-200, D-085): live 23 Dec 2026 (web/API 4235a9ec7), signed out at 390: /jobs -> Details on Senior Corporate Security Engineer (Airwallex) -> Request a referral opens /ask?jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Fairwallex%2F089c7a41-f382-4312-a24c-b98121cc132d and saves skipwait-ask-prefill {companySlug:null, targetRoleUrl:airwallex link, note:\"\", savedAt:1798008068983}; then /jobs -> Paste a job link -> /start (empty input) -> paste https://stripe.com/jobs/search?gh_jid=8447237 -> Continue -> /ask shows 'Get referred at Airwallex.' with the Airwallex link in the Job link field while skipwait-pwa-referral-draft holds the Stripe link (updatedAt:1798008109922) and is ignored. Cause: GoalStart.begin (client/src/pages/goal/start/GoalStart.tsx:136) writes the referral draft and confirmation binding but not skipwait-ask-prefill; useAskComposer reads the saved prefill first (useAskComposer.tsx:565-566) and the /start handoff fills only the still-empty link (useAskComposer.tsx:572-579); readStartHandoff (useAskComposer.tsx:174-190) returns only { targetUrl }. No board row or open PR covers it. Fix per packet docs/plans/START-fresh-link-wins.md: GoalStart.begin writes the ask prefill for the confirmed link (companySlug null, note kept only when the normalized link is unchanged, resume reference kept), replacing an older prefill so /ask fills the new link and resolves the company from it; the sign-in return (prefill newer than the draft) still wins; stale/mismatched handoffs still never apply. Red-first tests in goalStart.prefill.test.tsx/startGoal.test.tsx and ask.startHandoff.test.tsx. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/START-fresh-link-wins.md."
+}

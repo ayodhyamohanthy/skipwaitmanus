@@ -56,6 +56,7 @@ export default function CompanyAskDrawer({ company, open, request, onOpenChange 
       open={open}
       onOpenChange={handleOpenChange}
       company={company}
+      presence={company.referrerPresence ?? null}
       isPostSelected={Boolean(composer.postSelection)}
       postRules={composer.postRules}
       postRuleAnswers={composer.postRuleAnswers}

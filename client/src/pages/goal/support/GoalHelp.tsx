@@ -70,6 +70,19 @@ export default function GoalHelp() {
         })}
       </ul>
 
+      {/* SPEC-first-ask C: the destination for the composer's "How charging works" link. It states the
+          three things the one sentence above Send leaves out, and without it that link is a dead anchor
+          (D-153), which is why the copy and this section land together. */}
+      <section id="charging" aria-labelledby="charging-heading" className="mt-6 scroll-mt-20 border-t border-g-hairline pt-5">
+        <h2 id="charging-heading" className="text-g-label text-g-ink">How charging works</h2>
+        <ul className="mt-2 grid gap-1 text-g-body text-g-ink-2">
+          <li>You are charged when a verified employee can see your request.</li>
+          <li>You get it back if you withdraw before anyone picks it up.</li>
+          <li>An ask a referrer picked up and acted on is not refunded.</li>
+        </ul>
+        <p className="mt-2"><Link href="/refunds" className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-4">Refund policy</Link></p>
+      </section>
+
       <nav aria-label="Rules & policies" className="mt-6">
         <h2 className="text-g-label text-g-ink">Rules &amp; policies</h2>
         {/* Review 6563729015: one 44px block target per link, stacked with no

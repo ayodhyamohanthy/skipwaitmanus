@@ -98,10 +98,21 @@
     "CHARGEBEE_LIVE_DOMAIN": "skipwait.me",
     "CHARGEBEE_LIVE_SITE": "skipwait",
     "BANDED_SALES_ENABLED": "true",
-    // D-826: switched back off until the owner's one-line yes to the exact Group sales and consent
-    // wording (D-434 (3), D-542 (3)) and GROUP-qa passing on the exact commit with the nine gaps in
-    // docs/qa/group-plan-acceptance.md closed. Release: set "true" here and VITE_GROUP_PLAN in deploy-pages.yml.
+    // D-826 + RELEASE-group-plan-off (owner, 23 Dec 2026): off, together with VITE_GROUP_PLAN in
+    // deploy-pages.yml. Turning the server on alone lets a person pay for seats and then fail to claim them,
+    // because groupPlanClaim only claims a paid row and only a provider payment creates one; the paid-to-claimed
+    // path has not been exercised end to end. Release both halves together after a test-only paid fixture proves it.
     "GROUP_PLAN_ENABLED": "false",
+    // RELEASE-nine-switches (owner, 23 Dec 2026): every switch below reverses on its own by setting
+    // this variable to "false" here (or on the Worker) without a rebuild of the other eight.
+    "ERASURE_COMPLETION_ENABLED": "true",
+    "AGENT_PAYMENT_GRANTS_ENABLED": "true",
+    "WEB_PUSH_ENABLED": "true",
+    "REASONS_COACH_ENABLED": "true",
+    "REFERRER_CONTINUITY_ENABLED": "true",
+    "REFERRER_EMPLOYMENT_CHANGE_ENABLED": "true",
+    "DEMO_TEST_BILLING_ENABLED": "true",
+    "FREE_CREDITS_REQUIRE_CARD_VALIDATION": "true",
     "BYOR_LINK_ENABLED": "true",
     "SHARE_IMPACT_CARD_ENABLED": "true",
     "COMPANY_CLAIM_ENABLED": "true",

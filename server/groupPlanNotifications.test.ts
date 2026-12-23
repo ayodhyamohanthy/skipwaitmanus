@@ -103,20 +103,31 @@ function createMemoryStore(initial: { allocations?: GroupActivationAllocationFac
         return { status: "preferences" };
       }
       const dayStart = Date.parse(input.dayStart);
-      // D-060: a row that may already have reached the provider today reserves the recipient's day, this row's own
-      // earlier attempt included; a `failed` attempt sent nothing and may retry today.
+      // D-060: another obligation of the same recipient attempted today reserves the day conservatively; this
+      // row's own earlier attempt reserves it only when it may have reached the provider (`unknown`, `accepted`,
+      // or `review` after attempts). A `pending` row with attempts > 0 is a claim that died before the provider
+      // call (nothing sent); a `failed` attempt was refused by the provider. Neither reserves the day.
       const conflicting = rows.some(row => row.destination === current.destination
         && row.attempts > 0 && Date.parse(row.updatedAt) >= dayStart
-        && (row.id !== current.id || row.providerState === "unknown" || row.providerState === "accepted"));
+        && (row.id !== current.id || row.providerState === "unknown" || row.providerState === "accepted" || row.providerState === "review"));
       if (conflicting) {
         replace(current.id, { nextAttemptAt: input.dayEnd, updatedAt: input.now });
         return { status: "day_capped", nextAttemptAt: input.dayEnd };
       }
+      // The claim writes the pre-send state (`pending` with attempts > 0); markProviderCall writes `unknown`
+      // immediately before the provider call.
       const updated = replace(current.id, {
-        attempts: current.attempts + 1, providerState: "unknown", leaseUntil: input.leaseUntil,
+        attempts: current.attempts + 1, providerState: "pending", leaseUntil: input.leaseUntil,
         tokenHash: input.tokenHash, tokenExpiresAt: input.tokenExpiresAt, failureCode: null, updatedAt: input.now,
       })!;
       return { status: "claimed", row: updated, attempt: updated.attempts, leaseUntil: input.leaseUntil };
+    },
+    async markProviderCall(input) {
+      const current = rows.find(row => row.id === input.id);
+      if (!current || current.attempts !== input.attempt || current.providerState !== "pending"
+        || current.leaseUntil !== input.leaseUntil) return false;
+      replace(input.id, { providerState: "unknown", updatedAt: input.now });
+      return true;
     },
     async completeAttempt(input) {
       const current = rows.find(row => row.id === input.id);
@@ -285,10 +296,10 @@ describe("retry, backoff, crash and response loss", () => {
     expect(sent).toHaveLength(GROUP_ACTIVATION_MAX_ATTEMPTS);
   });
 
-  it("leaves a crash before send as unknown with an expired lease, and retries after the lease", async () => {
+  it("leaves a crash before the provider call as pending with attempts > 0, and retries inside the same UTC day", async () => {
     const { notifier, memory, sent } = setup();
     await notifier.enqueuePaidActivation(ID);
-    // Simulate a worker that claimed the row and died before the provider call completed.
+    // Simulate a worker that claimed the row and died before the provider-call state was written.
     const claimed = await memory.store.claimForSend({
       id: memory.rows[0]!.id, expectedAttempts: 0, now: NOW.toISOString(),
       leaseUntil: new Date(NOW.getTime() + GROUP_ACTIVATION_LEASE_MS).toISOString(),
@@ -296,18 +307,72 @@ describe("retry, backoff, crash and response loss", () => {
       tokenHash: "a".repeat(64), tokenExpiresAt: new Date(NOW.getTime() + 60_000).toISOString(), allowed: true,
     });
     expect(claimed.status).toBe("claimed");
-    expect(memory.rows[0]).toMatchObject({ attempts: 1, providerState: "unknown" });
+    // The claim writes the pre-send state, not `unknown`: nothing was sent, so the day is not reserved.
+    expect(memory.rows[0]).toMatchObject({ attempts: 1, providerState: "pending" });
     // While the lease is live, another run cannot pick or double-send it.
     expect(await notifier.runDue()).toMatchObject({ claimed: 0, sent: 0 });
     expect(sent).toHaveLength(0);
-    // D-060: a claimed attempt may already have reached the provider, so the recipient's UTC day is spent.
-    // After the lease expires the same obligation waits for the next UTC day, then settles accepted once.
+    // After the lease expires the same obligation retries inside the same UTC day and settles accepted once.
     memory.setNow(new Date(NOW.getTime() + GROUP_ACTIVATION_LEASE_MS + 60_000));
-    expect(await notifier.runDue()).toMatchObject({ claimed: 0, deferred: 1, sent: 0 });
+    expect(await notifier.runDue()).toMatchObject({ claimed: 1, sent: 1, deferred: 0 });
+    expect(sent).toHaveLength(1);
+    expect(memory.rows[0]).toMatchObject({ attempts: 2, providerState: "accepted" });
+  });
+
+  it("writes the provider-call state before the provider call and refuses a stale mark", async () => {
+    const { notifier, memory, sent } = setup();
+    await notifier.enqueuePaidActivation(ID);
+    const leaseUntil = new Date(NOW.getTime() + GROUP_ACTIVATION_LEASE_MS).toISOString();
+    const claimed = await memory.store.claimForSend({
+      id: memory.rows[0]!.id, expectedAttempts: 0, now: NOW.toISOString(), leaseUntil,
+      dayStart: utcDayStart(NOW).toISOString(), dayEnd: new Date(utcDayStart(NOW).getTime() + 24 * 60 * 60_000).toISOString(),
+      tokenHash: "a".repeat(64), tokenExpiresAt: new Date(NOW.getTime() + 60_000).toISOString(), allowed: true,
+    });
+    expect(claimed.status).toBe("claimed");
+    // A stale mark (wrong attempt or lease) is refused and leaves the pre-send state untouched.
+    expect(await memory.store.markProviderCall({ id: memory.rows[0]!.id, attempt: 2, leaseUntil, now: NOW.toISOString() })).toBe(false);
+    expect(await memory.store.markProviderCall({ id: memory.rows[0]!.id, attempt: 1, leaseUntil: "1970-01-01T00:00:00.000Z", now: NOW.toISOString() })).toBe(false);
+    expect(memory.rows[0]!.providerState).toBe("pending");
+    // The real mark moves the row to `unknown` before the provider call.
+    expect(await memory.store.markProviderCall({ id: memory.rows[0]!.id, attempt: 1, leaseUntil, now: NOW.toISOString() })).toBe(true);
+    expect(memory.rows[0]!.providerState).toBe("unknown");
+    // A run whose mark is refused counts the row stale and sends nothing.
+    const second = setup();
+    await second.notifier.enqueuePaidActivation(ID);
+    const staleStore = { ...second.memory.store, markProviderCall: async () => false };
+    const staleNotifier = createGroupActivationNotifier({
+      store: staleStore, origin: () => ORIGIN, now: second.memory.now,
+      mintToken: () => "gpc_test_token_stale", send: async () => ({ sent: true, reason: "sent", requestId: "req_stale" }),
+    });
+    expect(await staleNotifier.runDue()).toMatchObject({ claimed: 1, stale: 1, sent: 0 });
+    expect(second.sent).toHaveLength(0);
     expect(sent).toHaveLength(0);
+  });
+
+  it("a lost acknowledgement still cannot produce two accepted sends in one UTC day", async () => {
+    let calls = 0;
+    const { notifier, memory, sent } = setup({ allocations: [allocation()] }, {
+      send: async () => {
+        calls += 1;
+        // The provider accepts the first call, then the acknowledgement is lost (the sender throws).
+        if (calls === 1) throw new Error("connection reset after the provider accepted");
+        return { sent: true, reason: "sent", requestId: `req_${calls}` };
+      },
+    });
+    await notifier.enqueuePaidActivation(ID);
+    expect(await notifier.runDue()).toMatchObject({ claimed: 1, unknown: 1, sent: 0 });
+    expect(memory.rows[0]).toMatchObject({ attempts: 1, providerState: "unknown" });
+    expect(sent).toHaveLength(1);
+    // The retry is due a minute later, but the recipient's day is spent: no second accepted send today.
+    memory.setNow(new Date(NOW.getTime() + 120_000));
+    memory.rows[0]!.nextAttemptAt = new Date(NOW.getTime() + 60_000).toISOString();
+    expect(await notifier.runDue()).toMatchObject({ claimed: 0, deferred: 1, sent: 0 });
+    expect(sent).toHaveLength(1);
+    expect(memory.rows[0]!.attempts).toBe(1);
+    // Next UTC day the retry proceeds and settles accepted once.
     memory.setNow(new Date("2026-12-17T00:05:00.000Z"));
     expect(await notifier.runDue()).toMatchObject({ claimed: 1, sent: 1 });
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
     expect(memory.rows[0]).toMatchObject({ attempts: 2, providerState: "accepted" });
   });
 

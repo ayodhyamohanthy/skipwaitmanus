@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { isAskedYouDirectly } from "@/components/referrer-home/referrerData";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 
 type QueueItem = {
   id: number;
@@ -575,6 +576,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
             <div id="queue-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
               <p className="text-g-label text-g-ink">Accept this request?</p>
               <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
+              {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
+              <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
               <VouchChoice name={`queue-vouch-${item.id}`} value={vouch} onChange={onVouch} />
               <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
                 <input ref={attestRef} type="checkbox" checked={attested} onChange={event => onAttest(event.target.checked)} className="mt-1 size-4" />
