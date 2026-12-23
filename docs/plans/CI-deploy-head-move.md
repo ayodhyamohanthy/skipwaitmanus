@@ -1,44 +1,19 @@
-# CI-deploy-head-move — docs-only pushes stop costing a cycle, and a deploy that cannot move production says so
+# CI-deploy-head-move — fail Deploy API when CI returns no readable green main SHA
 
-Row `CI-deploy-head-move`, lane `ci-deploy-head-move`, branch `agent/queue/ci-deploy-head-move`, decision D-1130.
+`todo` · Tier 2 · lane `ci-deploy-head-move` · branch `agent/queue/ci-deploy-no-green-target` · [D-1130 §3](../decisions/D-1130.md) · checked through D-1158.
 
-## Why
+The classifier and decision helper [landed](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/359e9bf32a46d31b90d3d043c9f96cf97c83ee93) via [batch c4d56ca41](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c4d56ca41ac7abda81c0f3f2937863f913e0608c). The [original proof](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/094a3a66c8389ea338dfc27566dde1b35aef7fed/docs/plans/CI-deploy-head-move.md#proof) records 334 passing tests, but never ran the workflow step with a missing target. [a8037eb0e](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/a8037eb0e8b3774ce380bca4722900b498221c83) set `in-review` while verification was unfinished.
 
-Two nights, one shape. On 20 Dec 2026 production served one commit for over two hours while merges piled up behind it. On 22-23 Dec 2026 a docs-only commit restarted the whole CI matrix on a new head and pushed the deploy target one cycle further out, twice. Both are the same defect class: a workflow that looks green while production does not move, or that spends a full cycle on a commit that changes no runtime code.
+**Status · 23 Dec 2026 · GPT-6.3 Astra (ZCode) · 8300:** No holder or open PR on `agent/queue/ci-deploy-head-move`. The picker returned `NOT ELIGIBLE` (exit 6, “being landed by its reviewer”). Reopen the same row on a fresh branch for the resolver only (D-921, D-373 (6)); the fix is not yet built.
 
-## What changes
+## Evidence · 23 Dec 2026
 
-**1. `scripts/classifyCiChange.mjs` + `.github/workflows/ci.yml` — a push to main is classified like a pull request.**
-A push to main now carries its own `before`/`after` pair (`PUSH_BASE_SHA`, `PUSH_HEAD_SHA`) and `PUSH_IS_MAIN`, and the classifier answers `docs_only=true` for it under exactly the rules a docs-only pull request must satisfy: a pinned pair, a real merge-base read, two agreeing diff reads, and every changed path on the documentation allow-list. Everything else runs the full steps: another branch, a dispatch, a re-run, an unpinned pair, an all-zero `before`, an unreadable read, or one path outside the allow-list. The pull request pair keeps its own names and literals, so that read is untouched.
+**Docs-only pushes to main, by first-parent diff:** [51364535871 · c81901947](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51364535871), [51362069423 · 1eeaedb76](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51362069423), [51360219524 · 51a7c7cfa](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51360219524). Full typecheck and docs tests ran 3/3; production-build Build steps and full Vitest skipped 3/3. Journeys **ran 12/12**, unlike the original [PR run 51152084611 · 189c462cb](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51152084611), where all four skipped.
 
-The effect on a docs-only push to main is the same one a docs-only pull request already gets: the build job and shards 2 and 3 skip their heavy steps, and shard 1 runs the script tests plus every test that reads a doc. Every required job still starts and still classifies, which is what keeps H1's guarantee intact.
+**Offline resolver only:** 8 inputs × 3 executions of the [actual `tip` step at c81901947](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c8190194735d489ab728cc742f317fd9956a2996/.github/workflows/deploy-api.yml#L80-L177), unchanged at `094a3a66c`. With live behind main, the workflow substituted queued `HEAD_SHA` for an empty or malformed CI reply. When HEAD equalled live, 6/6 falsely succeeded as no-ops; with empty results and newer HEAD, 3/3 returned `ship`. Valid targets gave the expected decisions 12/12. Separately, with both live and target unreadable, 3/3 returned `ship`: the [helper](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c8190194735d489ab728cc742f317fd9956a2996/scripts/deployTargetDecision.mjs#L38-L43) checks live first. This does not show a release-gate bypass or a deployment. A real blocked production run remains unverified.
 
-**2. `scripts/deployTargetDecision.mjs` + `.github/workflows/deploy-api.yml` — the deploy decision is tested and loud.**
-`resolve-target` already re-resolves at execution, so a head that moves while a deploy is queued is carried. The decision it makes from that answer is now a pure function with three answers: `ship`, `nothing-owed` (a real no-op: production already serves the newest green main commit), and `blocked` (diverged histories, or no readable green commit while production is behind). `blocked` fails the job with `::error::` and the reason, so the run is red instead of green-with-nothing-deployed. Production being ahead of the newest green commit stays a notice, because production is newer than anything the run could build.
+## Remaining acceptance — red first
 
-`is_tip` keeps its name and the two pinned `if:` lines in `release-gate` and `deploy` are unchanged, so the existing shape tests keep their grip.
-
-## What does not change
-
-- No `paths:` or `paths-ignore:` is added to any workflow. A workflow-level filter would silence the `CI` completion event that both deploy catch-ups listen to, and `require-green-release.mjs` refuses a commit with no green run of its own, so a docs-only head would strand deploys behind it.
-- No required job is skipped. The classifier remains the only skip rule, and it fails closed.
-- Typecheck still runs in full on a docs-only change. `scripts/ciMarkerSkip.test.ts` pins that rule and this row does not overturn it.
-- No runtime, schema, migration, switch, price, money, login, identity, privacy, legal or ranking behaviour changes.
-
-## Open question for the owner (recommended, not taken)
-
-Typecheck is now the largest single cost a docs-only commit still pays, and a verified documentation-only diff cannot change a type. Skipping the `tsc` step when `docs_only=true` would cut most of what is left, using the same fail-closed classifier answer that already lets the build and two shards skip. It is not taken here because four assertions in `scripts/ciMarkerSkip.test.ts` pin the opposite ("typecheck never reads docs_only"), and a pinned guarantee is the owner's to change, not a lane's. One word from him and it is a three-line change plus the pin updates.
-
-## Proof
-
-- `scripts/classifyCiChange.test.ts` (with the new push-to-main matrix), `scripts/deployTargetDecision.test.ts`, and every deploy/CI shape suite: `requireGreenRelease`, `deployResolveAnchor`, `deployApiCatchUp`, `deployReconcile`, `assertDeployShipped`, `deploySupersedeQueued`, `ciMarkerSkip` — 9 files, 334 tests, all pass.
-- `node scripts/check-deploy-triggers.mjs` passes: no workflow path filter stops matching a build input.
-- `node scripts/queueJsonCanonical.mjs --check` passes.
-- **A real docs-only run**, CI run [51152084611](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51152084611) on branch `docs/ci-deploy-head-move-proof` head `189c462cb` (draft PR #4786, one added file under `docs/evidence/`), created 19:41:52Z and completed 19:46:19Z in 4.5 minutes, conclusion **success**. What each job did on that docs-only diff:
-  - `typecheck` — **success, no step skipped**: the full `tsc` run happened, so the pinned "typecheck runs in full" rule still holds and this branch does not touch the pull request path.
-  - `production build` — success with `Install dependencies`, `Build` and `Build with all goal surfaces on` **skipped**: the docs-light answer, unchanged from before this branch.
-  - `unit tests (shard 2/3)` and `(shard 3/3)` — success with `Install dependencies`, `Vitest` and the docs-only script-test step **skipped**.
-  - `unit tests (shard 1/3)` — success: `Careers-site audit harness` and the full `Vitest` run skipped, and the "Script tests and the tests that read docs (docs-only change)" step **ran**, which is what the light path is for.
-  - `unit + component + route tests` aggregate — success; `e2e journeys` aggregate — success with all four shard jobs' install/build/journey steps skipped; `queue gate` — success.
-  - For scale: the same matrix on a substantive commit is the 20-plus minute run the freeze was about; this one finished in 4.5.
-- Not run, and named plainly: a real **docs-only push to main** (only observable after this lands, because the branch's own CI cannot exercise the push path), and a real **blocked deploy run** (it would need production forced into a diverged state, which this lane will not do). The push-to-main classification is covered by the new test matrix in `scripts/classifyCiChange.test.ts` (pinned pair, docs-only answer, non-main push, dispatch, re-run, unreadable, all-zero parent, one non-doc path), and the blocked deploy by `scripts/deployTargetDecision.test.ts` plus the workflow shape assertions that the job exits 1 with `::error::`.
+1. Replace the `target=$HEAD_SHA` pin in `scripts/deployResolveAnchor.test.ts:50` with failing behavior tests. Parse `.github/workflows/deploy-api.yml`, select `jobs.resolve-target` step `id: tip` and execute its `run` in Bash with stub `git` and `curl`, temporary `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY`, and the real `scripts/deployTargetDecision.mjs`. No network, credentials or production fault injection. Cover both missing inputs together in `scripts/deployTargetDecision.test.ts` too.
+2. Require a readable green main SHA **before** handling unreadable live. Empty, failed or malformed CI reads and missing or invalid SHAs must never fall back to queued HEAD. Assert a failed job (exit 1), actionable `::error::`, `is_tip=false`, a `BLOCKED` summary and no deployable target. Repeat the matrix and record before/after counts and SHAs: all 12 missing-target cases must block.
+3. Keep the 12 valid controls: live behind → `ship` the resolved SHA, equal → no-op, ahead → notice without rollback, divergent → block. Also keep unreadable live + valid green → `ship`. Preserve the execution-time `origin/main` fetch and newest-green lookup, both `is_tip` conditions, exact-SHA release gates and triggers. No changes to the classifier, typecheck, Journeys or required checks. Run both focused suites and link exact-head CI; link a real blocked run only if observed naturally.

@@ -36417,26 +36417,25 @@
     },
     {
       "id": "CI-deploy-head-move",
-      "title": "CI and deploy: a docs-only push to main stops costing a full cycle, and a deploy that cannot move production fails loudly instead of reporting success",
+      "title": "Deploy API: fail resolve-target when CI returns no readable green main SHA instead of substituting queued HEAD",
       "row": "CI",
       "packet": "docs/plans/CI-deploy-head-move.md",
       "tier": 2,
       "lane": "ci-deploy-head-move",
-      "branch": "agent/queue/ci-deploy-head-move",
-      "status": "in-review",
-      "syncedTo": "D-1130",
+      "branch": "agent/queue/ci-deploy-no-green-target",
+      "status": "todo",
+      "syncedTo": "D-1158",
       "dependsOn": [],
       "epic": "CI",
       "owns": [
-        ".github/workflows/ci.yml",
         ".github/workflows/deploy-api.yml",
-        "scripts/classifyCiChange.mjs",
-        "scripts/classifyCiChange.test.ts",
         "scripts/deployTargetDecision.mjs",
         "scripts/deployTargetDecision.test.ts",
-        "docs/plans/CI-deploy-head-move.md"
+        "scripts/deployResolveAnchor.test.ts",
+        "docs/plans/CI-deploy-head-move.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+      "note": "D-1130 §3 follow-through (D-921, D-373 (6)). 359e9bf32 landed via batch c4d56ca41; a8037eb0e left verification open. Docs-only main pushes checked 3/3. Offline tip step at c81901947: 6/6 false no-ops and 3/3 ship decisions without a green target, plus 3/3 ship when live was also unreadable. Require target evidence before the live check and fail loudly without it. Preserve valid targets and all release gates. Real blocked production run unverified."
     },
     {
       "id": "FIX-e2e-job-link-locator",
