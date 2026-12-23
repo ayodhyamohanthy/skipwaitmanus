@@ -156,7 +156,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       const companyBox = page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
       await expect(companyBox).toBeVisible({ timeout: 20_000 });
       await companyBox.fill(companyName);
-      const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
+      const find = page.getByRole("button", { name: "Find your company", exact: true });
       await expect(find).not.toHaveAttribute("aria-disabled", "true");
       await find.click();
       await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);

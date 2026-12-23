@@ -169,14 +169,14 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   // the value was lost, and prove the field holds it before waiting on the button.
   if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
   await expect(companyInput).toHaveValue(companyName);
-  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
+  const find = page.getByRole("button", { name: "Find your company", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
   try {
     await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => {
-      const button = Array.from(document.querySelectorAll('[data-testid="search-dual-bar"] button')).find(element => (element.textContent ?? "").trim() === "Search");
+      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
       const describedBy = button?.getAttribute("aria-describedby") ?? "";
       const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
       const input = document.querySelector<HTMLInputElement>('input[aria-label="Job title, company or job link"]');
