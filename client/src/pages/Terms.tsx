@@ -1,3 +1,4 @@
+import { POLICY_UPDATED_AT } from "@shared/policyUpdated";
 import { Link } from "wouter";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 import { CREDIT_RULE, EXTRA_REFERRALS_SALE_LINE, ON_SALE_SENTENCE } from "@shared/moneyCopy";
@@ -15,7 +16,7 @@ export default function Terms() {
     eyebrow="TERMS OF SERVICE"
     title="Terms"
     intro="Plain terms for a private referral handoff. These terms explain what skipwait.me does, what you agree to when you use it, and what we will never promise. They are written to be read, not skimmed past. By creating an account or using skipwait.me, you agree to these terms."
-    updated="16 Nov 2026"
+    updated={POLICY_UPDATED_AT.terms}
     status="published"
     summary={[
       "A request uses your referral balance only when a verified employee can see it. Any payment covers the service, never an employee's decision or a hiring outcome.",
