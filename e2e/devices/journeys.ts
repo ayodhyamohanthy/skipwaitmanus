@@ -273,6 +273,23 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // company page. Run 51268396174 proved which: tapping the Wipro row left the URL on /explore and opened a sheet
       // reading "Request a referral - Wipro - Only verified Wipro employees can see it". So follow what the app does
       // rather than what the desktop does.
+      // Run 51295190412 landed on /explore with an empty search field and no results: the query in the URL did not
+      // survive the page's own render, and the journey then waited 30 seconds for a row that was never going to mount.
+      // So the search is typed the way a person types it, and the field is read back before the result is expected.
+      const searchField = page.getByPlaceholder(/job title, a company/i).or(page.getByRole("searchbox"))
+        .or(page.locator('input[type="search"]')).first();
+      const fieldUp = await searchField.isVisible({ timeout: 15_000 }).catch(() => false);
+      measured.taken.push({ name: "search.field", value: fieldUp ? "visible" : "absent" });
+      for (const attempt of fieldUp ? [1, 2] : []) {
+        await searchField.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        await searchField.fill("").catch(() => {});
+        await searchField.pressSequentially("Wipro", { delay: 40 }).catch(() => {});
+        await page.waitForTimeout(1_500);
+        const held = await searchField.inputValue().catch(() => "");
+        const query = new URL(page.url()).searchParams.get("q");
+        measured.taken.push({ name: `search.attempt_${attempt}`, value: `field=${held || "empty"} url_q=${query ?? "none"}` });
+        if (held.trim() || query) break;
+      }
       const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
