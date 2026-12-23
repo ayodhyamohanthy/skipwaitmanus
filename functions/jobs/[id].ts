@@ -7,6 +7,7 @@ import { demandHelpLine } from "../../shared/companyDemand";
 import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
 import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { jobPostingValidThrough } from "../../shared/jobPostingValidity";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
 import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
 import { z } from "zod";
@@ -138,6 +139,12 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
   if (posted) posting.datePosted = posted;
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
+  // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
+  // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
+  // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
+  const validThrough = jobPostingValidThrough(job.lastSeenAt, posted);
+  if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
     posting.applicantLocationRequirements = applicantCountries(addresses);
