@@ -24,6 +24,7 @@ import { createTwoSidedScoringService } from "./twoSidedScoringService";
 import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
 import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnblockUser, getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
+import { applyAgentRequestReviewState } from "./agentRequestReviewState";
 import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
 import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
 import { getDataExportFile, getLatestDataExport, requestDataExport } from "./dataExport";
@@ -391,8 +392,14 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * D-178.read: the same rows the seeker's /requests page lists, scoped to the
      * seeker (`jobSeekerId = userId`). The route whitelists fields and drops
      * every referrer identity field (D-019(e)).
+     * D-1157: attach the shared reviewState and omit foreign/blocked rows; REST
+     * stays uncapped.
      */
-    listRequests: async (userId: number) => listJobSeekerCompanyReferrals(userId),
+    listRequests: async (userId: number) => applyAgentRequestReviewState({
+      ownerUserId: userId,
+      rows: await listJobSeekerCompanyReferrals(userId),
+      nowMs: Date.now(),
+    }),
     /** D-443 (2), D-620: the same person-owned withdraw transaction the seeker's own route calls. */
     withdrawRequest: (userId: number, requestId: number) => withdrawCompanyReferralRequest(userId, requestId),
     /** D-443 (2), D-635 (AGENT-ACT-progress): the same person-owned progress transaction the conversation route calls. */
