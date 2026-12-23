@@ -141,7 +141,9 @@ export function androidYaml(devices, { buildName = "skipwait-devices" } = {}) {
     "projectName: skipwait-live-devices",
     `buildName: ${buildName}`,
     "debug: false",
-    "consoleLogs: disabled",
+    // The SDK accepts disable | errors | warnings | info | verbose - "disabled" made every session die at connect with
+    // "browserstack.console must be 'disable', 'errors', 'warnings', 'info' or 'verbose'" (run 51246342049).
+    "consoleLogs: disable",
     "networkLogs: false",
     "video: false",
     // The journeys are against the public production URL, so nothing needs a local tunnel, and Test Observability is
