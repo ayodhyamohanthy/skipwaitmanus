@@ -8,6 +8,14 @@
 //
 // With the fix absent this fails twice over: no purchase control renders, and
 // the timeout sentence appears. That is the negative the spec is built to catch.
+// What this does NOT cover, written down so a pass is never read as more than it is:
+// - no real Chargebee call: the offer answer is the test server's own, never the provider's;
+// - the stall is simulated at the network layer (the route answer is held), not by the server
+//   actually being slow, so a server-side timeout or a pool exhaustion is out of scope;
+// - the assertion is that a purchase control is visible and enabled while the check is
+//   outstanding, not that a cart completes or that money moves.
+// A green run means "the page still offers a route to a cart when the answer is late".
+// It does not mean "the payment path works under load".
 import { devSignIn, expect, test } from "./fixtures";
 import { holdRoutes, offerStillPending, heldRoutesFromEnv, DEFAULT_SLOW_ROUTE_DELAY_MS } from "./support/slowRoutes";
 

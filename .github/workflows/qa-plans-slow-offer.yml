@@ -1,0 +1,138 @@
+name: QA plans slow offer (harness proof)
+
+# #4769 harness proof. The spec holds /api/chargebee/banded/offer for 20 s and asserts a
+# purchase control is still present. A pass on the fixed build only means something if the
+# same spec fails on the build without the fix, so this workflow runs both and requires the
+# pre-fix job to fail.
+#
+# Scoped on purpose: it runs only when dispatched, or when this branch is pushed. It never
+# runs on main, pull_request or the merge queue, so it cannot add load to the queue that
+# every landing waits on.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - agent/bug/4769-plans-slow-offer
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-plans-slow-offer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+  VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
+  VITE_COMPANY_TYPEAHEAD: "true"
+  E2E_SLOW_ROUTE_DELAY_MS: "20000"
+
+jobs:
+  fixed-build:
+    name: spec passes on the fixed build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: e2e
+          MYSQL_DATABASE: skipwait
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build
+        run: pnpm build
+      - name: Prepare the e2e database
+        run: node scripts/e2e-server.mjs prepare
+      - name: Run the slow-offer journey
+        run: pnpm exec playwright test -c e2e/playwright.config.ts plans-slow-offer
+
+  pre-fix-build:
+    name: spec fails on the pre-fix build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: e2e
+          MYSQL_DATABASE: skipwait
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      # f113eeb0e is the merge commit of the fix for #4769; its first parent is the build
+      # that still showed "The plan check didn't answer in time" with no Claim button.
+      PREFIX_MERGE_SHA: f113eeb0e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check out the build before the fix
+        run: |
+          git cat-file -e "${PREFIX_MERGE_SHA}^{commit}"
+          git checkout "$(git rev-parse "${PREFIX_MERGE_SHA}^")"
+          echo "on $(git rev-parse --short HEAD) (parent of ${PREFIX_MERGE_SHA})"
+      - name: Take only the harness from the branch under test
+        run: git checkout "${GITHUB_SHA}" -- e2e/support/slowRoutes.ts e2e/plans-slow-offer.e2e.ts
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build the pre-fix app
+        run: pnpm build
+      - name: Prepare the e2e database
+        run: node scripts/e2e-server.mjs prepare
+      - name: The harness must catch the bug
+        run: |
+          set +e
+          pnpm exec playwright test -c e2e/playwright.config.ts plans-slow-offer
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
+            echo "::error::The spec passed on the pre-fix build, so it does not catch #4769."
+            exit 1
+          fi
+          echo "Spec failed on the pre-fix build as it must (exit $code). The harness catches the bug."
+      - name: Upload the pre-fix failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: prefix-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          path: e2e/.results
