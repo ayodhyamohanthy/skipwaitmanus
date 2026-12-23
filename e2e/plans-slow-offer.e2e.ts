@@ -26,7 +26,7 @@ const TIMEOUT_SENTENCE = /didn.t answer in time|plan check didn.t answer/i;
 // upgrade action. Any one of them is a route to a cart.
 const PURCHASE_ACTION = /^(Claim|Apply|Buy|Upgrade|Start with)/i;
 
-async function purchaseActions(page: import("playwright/test").Page) {
+function purchaseActions(page: import("playwright/test").Page) {
   return page.getByRole("button", { name: PURCHASE_ACTION }).or(page.getByRole("link", { name: PURCHASE_ACTION }));
 }
 
