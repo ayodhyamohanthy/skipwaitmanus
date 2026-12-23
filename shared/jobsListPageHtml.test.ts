@@ -125,6 +125,48 @@ describe("streamed /jobs page (D-744)", () => {
     expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
   });
 
+  it("Refs #4987: puts the page seed after the early-reveal script so the snapshot is not held behind the seed JSON", () => {
+    const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+    const streamed = renderJobsListStream(shell, page(), { q: "Engineer" }, null, 1);
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    const reveal = html.indexOf("__swSnapshotEarly");
+    const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+    expect(reveal).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(reveal);
+    expect(html.indexOf("</body>")).toBeGreaterThan(seed);
+  });
+
+  it("Refs #4987: keeps the static snapshot when the API answer is missing so the page paints before React mounts", () => {
+    const streamed = renderJobsListStream(SHELL, null, { q: "" }, null, 1);
+    expect(streamed).not.toBeNull();
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).toContain("Search published roles, save the ones you like, and request a private referral from a verified employee at the company.");
+    expect(html).toContain("childNodes.length>1");
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
+  });
+
+  it("Refs #4987: keeps the static snapshot in the full render when the API answer is missing", () => {
+    const html = renderJobsListPage(SHELL, null, { q: "" }, null, 1);
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).not.toContain('data-skipwait-jsonld="jobs-list"');
+  });
+
+  it("Refs #4987: puts a ranked-only seed after the early-reveal script when the plain answer is missing", () => {
+    const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+    const ranked = { key: "/api/jobs/results?loc=India&locDefault=1&offset=0", response: page() };
+    const streamed = renderJobsListStream(shell, null, { q: "" }, null, 1, new Date(), ranked);
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    const reveal = html.indexOf("__swSnapshotEarly");
+    const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(reveal).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(reveal);
+  });
+
   it("D-925: starts the app entry module in the first chunk before the root so a slow API cannot hold module execution", () => {
     const parts = splitJobsListShell(MODULE_SHELL, 1);
     expect(parts).not.toBeNull();
