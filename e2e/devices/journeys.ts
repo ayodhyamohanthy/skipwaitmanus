@@ -260,6 +260,52 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         page.getByRole("button", { name: /^Wipro$/ }).first(),
         page.getByText(/^Wipro$/, { exact: true }).first(),
       ];
+      // THROWAWAY probe: five readings at the instant of the tap on the company result, then stop with all of it.
+      {
+        const link = candidates[0];
+        const visible = await link.waitFor({ state: "visible", timeout: 30_000 }).then(() => true).catch(() => false);
+        if (!visible) throw new Error("TAP FORENSICS: the company link never became visible");
+        await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+        await page.waitForTimeout(2_000);
+        const box = await link.boundingBox();
+        const aim = box ? { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) } : null;
+        const at = aim ? await page.evaluate(({ x, y }) => {
+          const hit = document.elementFromPoint(x, y) as HTMLElement | null;
+          if (!hit) return { element: "nothing at that point" };
+          const rect = hit.getBoundingClientRect();
+          const ancestors: string[] = [];
+          let node: HTMLElement | null = hit;
+          while (node && node !== document.body) {
+            const style = getComputedStyle(node);
+            if (style.transform !== "none" || style.position === "fixed" || /(auto|scroll)/.test(`${style.overflowY}${style.overflowX}`)) {
+              ancestors.push(`${node.tagName.toLowerCase()}#${node.id || "-"} transform=${style.transform.slice(0, 40)} position=${style.position} overflow=${style.overflowY}`);
+            }
+            node = node.parentElement;
+          }
+          return {
+            element: `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ""} "${(hit.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`,
+            box: { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) },
+            pointerEvents: getComputedStyle(hit).pointerEvents,
+            ancestors: ancestors.slice(0, 5),
+            ownTransform: getComputedStyle(hit).transform.slice(0, 40),
+          };
+        }, aim).catch(error => ({ element: `unreadable: ${String((error as Error)?.message ?? error)}` })) : { element: "no box for the link" };
+        const pending = [...inFlight.entries()].slice(0, 8).map(([url, type]) => `${type} ${new URL(url).pathname}`);
+        const before = page.url();
+        await link.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        await page.waitForTimeout(1_500);
+        const after = page.url();
+        throw new Error(`TAP FORENSICS ${JSON.stringify({
+          link: { box: box ? { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) } : null, aim },
+          atAim: at,
+          navigated: before !== after,
+          urlBefore: before.split("?")[0],
+          urlAfter: after.split("?")[0],
+          pendingAtTap: pending,
+          failedRequests: netFailed.slice(0, 8),
+          console: consoleLines.slice(-25),
+        })}`);
+      }
       let opened = false;
       const tried: string[] = [];
       for (const [index, candidate] of candidates.entries()) {
