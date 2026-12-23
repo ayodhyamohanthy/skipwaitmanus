@@ -172,6 +172,16 @@ This applies to every domain above: performance, accessibility, code quality, ma
 
 Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
 
+## Build flags are read so the bundler can see them (owner, 23 Dec 2026)
+
+**A build flag must be a plain property access on `import.meta.env`, written out literally.** Optional chaining (`import.meta.env?.VITE_X`), a computed key (`import.meta.env[`VITE_${name}`]`) and destructuring are not substituted by Vite's inliner. They compile, they resolve to `undefined`, and the flag falls to its default - which is off. The feature then vanishes without an error anywhere: the config says on, the code is present, and the module is not in the bundle a user downloads.
+
+- **The signal:** a switch reported as on in `/build-info.json` whose surface cannot be found in the shipped JavaScript. Grep the deployed chunk graph for the surface's own string, never the flag: a config value is not evidence that a module shipped.
+- **The failure mode:** silent default-off. There is no thrown error and no failing test, because the code is valid TypeScript and the default is a legal value. Two switches were dead this way in one day, one through a computed key and one through optional chaining, and both looked like configuration being off.
+- **The test that catches it:** `shared/runtimeFlag.test.ts` fails if a `runtimeFlag` call has no entry in `BUILD_FLAG_VALUES`, so a seventh flag cannot be added into the same hole; and the build itself is the second test - with the entry written as plain property access, the gated module's own string appears in the built chunk, and it appears whether the flag is on or off, because the value is no longer folded to a constant.
+
+**The property that follows is worth keeping on purpose:** a gated module always ships and the switch decides at runtime. The cost is a few kilobytes in the bundle; the benefit is that a flag can never silently remove a feature from the build, which is a worse failure than shipping code that is turned off.
+
 ## The pull is being found, not asking (owner, 23 Dec 2026)
 
 **The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGB6C5050MG3TRNPES8TH59`: "There should be a strong pull, like a LinkedIn profile, for us too"; `phonemsg-01MAGBGQTRDHM8HKVND7BPWA4C`: "Need a stronger pull"; `phonemsg-01MAGBWTVNWW2MFBTYR2H0CEJB`: "Push to repo"). His purpose, stated with it: the product must have a pull of its own, the way a LinkedIn profile pulls recruiters, instead of every flow depending on the seeker acting first.
