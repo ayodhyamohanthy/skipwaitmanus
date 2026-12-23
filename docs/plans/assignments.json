@@ -31176,7 +31176,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-saved-roles.md",
       "syncedTo": "D-836",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
