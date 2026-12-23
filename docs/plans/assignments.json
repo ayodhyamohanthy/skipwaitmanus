@@ -3089,7 +3089,7 @@
       "tier": 2,
       "lane": "audit-first-minute-polish",
       "branch": "agent/queue/audit-first-minute-polish",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
@@ -19991,7 +19991,7 @@
       "tier": 1,
       "lane": "group-notifications-presend-state",
       "branch": "agent/queue/group-notifications-presend-state",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1128",
       "dependsOn": [
         "GROUP-notifications"
@@ -35675,7 +35675,7 @@
       "tier": 2,
       "lane": "agent-act-quote",
       "branch": "agent/queue/agent-act-quote",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1080",
       "dependsOn": [],
       "epic": "ROADMAP",
