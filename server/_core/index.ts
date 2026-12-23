@@ -133,6 +133,8 @@ import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
+import { registerNoShowRoutes } from "../noShowRoutes";
+import { createNoShowStore, listReferralCalls } from "../noShowStore";
 import { issueModerationDecisionAndNotify, listModerationAppealQueue, mergeApprovalQueue, registerAppealRoutes, resolveModerationAppeal } from "../appeals";
 import { registerBlocksRoutes } from "../blocksRoutes";
 import { createCardValidationPageForUser, reconcileCardValidationFromProvider } from "../cardValidation";
@@ -608,6 +610,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerProfileRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, getMyProfile: db.getMyProfile, updateMyProfile: db.updateMyProfile, listMyWorkItems: db.listMyWorkItems, createWorkItem: db.createWorkItem, updateWorkItem: db.updateWorkItem, deleteWorkItem: db.deleteWorkItem, getPublicProfileByHandle: db.getPublicProfileByHandle });
   // Safety reports and company suggestions intake.
   registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  registerNoShowRoutes(app, { resolveIdentity, store: createNoShowStore, recordActivity: db.recordOperationalActivity, listCalls: listReferralCalls });
   // Self-serve user blocks: block by member or by referral conversation.
   registerBlocksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
 
