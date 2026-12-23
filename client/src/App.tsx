@@ -4,6 +4,8 @@ import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
+import { isMixpanelActive } from "@/lib/mixpanel";
+import { trackLandingView } from "@/lib/journeyEvents";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
 import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -173,6 +175,9 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
 function Router() {
   const [path] = useLocation();
+  // D-715: every later page counts too, not just the landing. Guarded so nothing fires before consent
+  // and nothing fires after a withdrawal; the route is normalised to a closed allow-list inside.
+  useEffect(() => { if (isMixpanelActive()) trackLandingView(path); }, [path]);
   // PERF-phone-budget-2500 (issue 2239): the company SEO skeleton is only for the company routes; every
   // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
   const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);
