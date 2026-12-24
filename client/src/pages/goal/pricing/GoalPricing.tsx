@@ -31,7 +31,7 @@ import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ALLOWANCE_LINE, ON_SALE_SENTENCE, 
 export const GOAL_PAGE = { goalLine: "Know what a referral request costs." } as const;
 
 const PATH = "/pricing";
-const LINK = "font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+const LINK = "g-hit font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 function Plans() {
   return (

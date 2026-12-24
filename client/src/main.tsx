@@ -243,4 +243,7 @@ function revealAfterFirstCommit() {
   const observer = new MutationObserver(() => { observer.disconnect(); revealWhenFontsReady(); });
   observer.observe(rootEl, { childList: true });
 }
-void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000)});
+// PERF-hero-static-island: the prerendered hero painted before this bundle parsed, and React never renders
+// it, so its interactive pieces (globe art, wordmark rotation, motion control) attach to it in place.
+import { mountHeroIslandWidgets } from "./pages/goal/home/heroIslandWidgets";
+void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000);mountHeroIslandWidgets()});

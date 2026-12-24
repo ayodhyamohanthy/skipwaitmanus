@@ -174,6 +174,49 @@ export function workdayTargetAdmitted(target: { host: string; site: string | nul
   const wanted = `${target.host}/${target.site}`.toLowerCase();
   return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted);
 }
+/**
+ * JOBS-careers-page-provider (D-1211, 24 Dec 2026): employer sites we do not read at all, by their own terms or by the
+ * bot protection they put in front of our client. Admission elsewhere in this file says what may be read; this list
+ * says what may not, whatever provider or token names it. An entry covers the host and every host under it
+ * (`hcltech.com` covers `careers.hcltech.com`), because the terms are the company's, not one host's. Each entry names
+ * the page it was measured on, so the refusal is checked and withdrawn when that page changes, never grandfathered.
+ */
+export type RefusedCareerHost = {
+  host: string;
+  kind: "terms" | "bot_challenge";
+  reason: string;
+  evidenceUrl: string;
+  measured: string;
+};
+export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  {
+    host: "hcltech.com",
+    kind: "terms",
+    reason: "HCLTech's terms of use, linked from every careers.hcltech.com page: \"Any use in any manner of manual or automated software, devices, techniques or other processes/procedures to 'crawl' or 'spider' any web pages contained in this Website is strictly prohibited\" and \"not to ... copy web pages or the content of this Website\"",
+    evidenceUrl: "https://www.hcltech.com/terms-use",
+    measured: "2026-12-24",
+  },
+  {
+    host: "wipro.com",
+    kind: "terms",
+    reason: "Wipro's disclaimer, linked from every careers.wipro.com page: \"No material from this site may be copied, modified, reproduced, republished, uploaded, transmitted, posted or distributed in any form without prior written permission from Wipro\"",
+    evidenceUrl: "https://www.wipro.com/disclaimer/",
+    measured: "2026-12-24",
+  },
+  {
+    host: "jobs.sap.com",
+    kind: "bot_challenge",
+    reason: "every posting page answers our client 403 with a Cloudflare \"Just a moment...\" challenge, so a posting can never be read or checked; we do not defeat bot protection (owner, 22 Dec 2026), and D-524 already records SAP's terms against SuccessFactors reads",
+    evidenceUrl: "https://jobs.sap.com/en/jobs/sitemap.xml",
+    measured: "2026-12-24",
+  },
+];
+/** The refusal that covers a host (the entry itself or any host under it), or null. Never a suffix-of-label match. */
+export function refusedCareerHost(host: string): RefusedCareerHost | null {
+  const wanted = String(host ?? "").trim().toLowerCase().replace(/\.$/, "");
+  if (!wanted) return null;
+  return REFUSED_CAREER_HOSTS.find(entry => wanted === entry.host || wanted.endsWith(`.${entry.host}`)) ?? null;
+}
 export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */

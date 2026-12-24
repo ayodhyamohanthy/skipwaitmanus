@@ -59,6 +59,39 @@ describe("D-212 release lights are evidence, never guesses", () => {
     expect(core.releaseLandingHold(result)?.lights ?? []).toEqual(state === "red" ? [5] : []);
   });
 
+  // PICKER-release-ahead-grace (D-1210, #5368): Deploy API serves its target before acceptance moves the marker.
+  const ahead = { liveApi: OLD, liveApiIsAncestor: false, liveApiAheadInDeploy: true, now: NOW };
+  const runningAgo = (ms: number) => ({ ...deployedAgo(ms), status: "in_progress", conclusion: null });
+
+  it.each([
+    [12 * 60_000, "unknown", "rolling out, 12 min"],
+    [3_599_999, "unknown", "rolling out, 59 min"],
+    [3_600_000, "red", "rollout stalled, 60 min"],
+  ] as const)("a live API ahead of the marker while Deploy API runs, at %i ms, is %s", (elapsed, state, reason) => {
+    const result = lights({ ...ahead, deployApi: runningAgo(elapsed) });
+    expect(result.lights[4]).toMatchObject({ state, detail: expect.stringContaining(`${reason} into a 60 min window`) });
+    expect(result.lights[4].detail).toContain(`API serves ${OLD}, ahead of api-runtime ${API} while Deploy API is still running`);
+    expect(core.releaseLandingHold(result)?.lights ?? []).toEqual(state === "red" ? [5] : []);
+  });
+
+  it.each([
+    ["the deploy has finished", { ...ahead, deployApi: deployedAgo(12 * 60_000) }],
+    ["the deploy failed", { ...ahead, deployApi: { ...deployedAgo(12 * 60_000), conclusion: "failure" } }],
+    ["no Deploy API run is known", { ...ahead, deployApi: undefined }],
+    ["it is not proven inside the running deploy", { ...ahead, liveApiAheadInDeploy: false, deployApi: runningAgo(12 * 60_000) }],
+    ["the proof is unreadable", { ...ahead, liveApiAheadInDeploy: undefined, deployApi: runningAgo(12 * 60_000) }],
+  ])("a live API the marker does not contain stays red at once when %s", (_why, extra) => {
+    const result = lights(extra);
+    expect(result.lights[4]).toMatchObject({ state: "red", detail: expect.stringContaining(`API serves ${OLD}, which api-runtime ${API} does not contain`) });
+    expect(core.releaseLandingHold(result)?.lights).toContain(5);
+  });
+
+  it("an ahead rollout with no readable age is unknown, never green", () => {
+    const result = lights({ ...ahead, deployApi: { ...runningAgo(0), created_at: "invalid" } });
+    expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining("rollout age is unknown") });
+    expect(core.releaseLandingHold(result)).toBeNull();
+  });
+
   it.each([undefined, "invalid", new Date(NOW + 1).toISOString()])("does not infer a rollout age from %s", created_at => {
     const result = lights({ ...rollout, deployApi: { ...run(), created_at } });
     expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining("rollout age is unknown") });

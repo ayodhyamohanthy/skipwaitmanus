@@ -69,6 +69,7 @@ import { fetchUniversalSearch } from "./universalSearch";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 const MIN_WORDS = 10;
 
@@ -936,7 +937,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         credentials: "include",
         headers: { "Content-Type": "application/json", "Idempotency-Key": askIdempotencyKey(session()), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(30_000),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, "We could not send this referral request");
       const capped = parseSlotCapReached(response.status, payload);
