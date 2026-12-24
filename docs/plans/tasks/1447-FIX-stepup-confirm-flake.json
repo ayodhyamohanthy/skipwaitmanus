@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "fix-stepup-confirm-flake",
   "branch": "agent/queue/fix-stepup-confirm-flake",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1216",
   "dependsOn": [],
   "epic": "ROADMAP",
