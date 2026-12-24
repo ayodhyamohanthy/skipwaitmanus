@@ -9262,7 +9262,7 @@
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
-      "branch": "agent/queue/seeker-wait-ui",
+      "branch": "agent/queue/seeker-wait-ui-20261224",
       "dependsOn": [
         "SEEKER-wait-backend"
       ],
