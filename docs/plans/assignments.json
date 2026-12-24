@@ -21395,10 +21395,12 @@
       "packet": "docs/plans/GROWTH-playbook.md",
       "tier": 2,
       "lane": "growth-perf-budget",
-      "branch": "agent/queue/growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
       "syncedTo": "D-478",
-      "dependsOn": [],
+      "dependsOn": [
+        "PERF-phone-budget-2500-next"
+      ],
       "owns": [
         "e2e/perfBudget.e2e.ts",
         "scripts/perf-budget.mjs",
@@ -24226,7 +24228,7 @@
       "row": "EXPLORE-slug-leftovers",
       "packet": "docs/plans/EXPLORE-slug-leftovers.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-slug-leftovers",
       "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
@@ -28337,7 +28339,7 @@
       "tier": 2,
       "lane": "fix-red-main-0175-deploy-owned",
       "branch": "agent/queue/fix-main-899c764f",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-722",
       "dependsOn": [],
       "owns": [
@@ -34487,7 +34489,9 @@
         "docs/plans/JOBS-engine.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md."
+      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md.",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The only remaining acceptance leg is the live readback after deploy: the admin company import preview (POST /api/admin/companies/import) shows a registry match for a known company and Companies House stays no_key until the owner's key is set. It needs a signed-in administrator session on production; the route calls requireAdmin, the owner holds the admin login and secrets, no live QA mode calls it, and the admin demo password is a repository secret no session holds (D-373 (3))."
     },
     {
       "id": "REFER-coverage-invite-signed-in",
@@ -35479,10 +35483,12 @@
       "packet": "docs/plans/REFER-otp-landing-repeat.md",
       "tier": 2,
       "lane": "refer-otp-landing-repeat",
-      "branch": "agent/queue/refer-otp-landing-repeat",
+      "branch": "agent/queue/refer-otp-landing-repeat-live-20261224",
       "status": "todo",
       "syncedTo": "D-1144",
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-test-inbox-signin"
+      ],
       "epic": "ROADMAP",
       "owns": [
         "client/src/pages/goal/referrer/GoalReferrer.tsx",
@@ -37169,6 +37175,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (main 35010f472, live web 83e303ed2), Playwright on https://skipwait.me/referrer signed out: a[href='/refer?returnTo=%2Freferrer-setup'] wraps button[data-testid='goal-button'] Sign in (1280x840: 72x36 button inside 72x36 anchor; 390x844 and 320x568: 72x44 button inside 72x20 anchor; a[href] button matches 2 controls), and the Tab order hits a:Sign in then button:Sign in at 1280, 390 and 320. Same nested control in the DOM on /referrer, /referrer/impact, /referrer-home, /verify, /referrer-setup and /settings (6 of the 25 AppShell routes in client/src/App.tsx). Code read main 35010f472: client/src/components/AppShell.tsx:68-72 renders Link > GoalButton, GoalButton renders a native button unless asChild (client/src/components/goal/GoalButton.tsx:39-45), and auth.tsx:237-239 already records nested interactive elements as invalid HTML and unreachable axe nested-interactive failures. No open row or PR covers the nesting (REFER-appshell-door fixed only the href; REFER-workspace-nav-touch-targets fixed only nav hit areas; UI-messages-signin-button was messages only). Fix per packet docs/plans/REFER-appshell-signin-nesting.md: render the signed-out Sign in as one interactive element (GoalButton asChild with Link, or a styled Link), keeping href, label, 44px phone target, desktop size and focus style unchanged; red-first assertions in appShell.test.tsx and 1280/390/320 captures + Tab-order run. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/REFER-appshell-signin-nesting.md."
+    },
+    {
+      "id": "PICKER-verify-carrier",
+      "title": "A D-986 verification that leaves its row open moves the row to a fresh carrier, so the same verification is not handed out again",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-verify-carrier.md",
+      "tier": 2,
+      "lane": "picker-verify-carrier",
+      "branch": "agent/queue/picker-verify-carrier",
+      "status": "done",
+      "syncedTo": "D-1209",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/decisions/D-1209.md",
+        "docs/plans/PICKER-verify-carrier.md",
+        "docs/plans/tasks/1441-PICKER-verify-carrier.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1209 (issue #5357): D-986 re-issued the same verification whenever it rightly left the row open (GROUP-buyer-ui 5x, GROWTH-perf-budget 3x on 24 Dec). The printed verification steps now tell the verifier to move an open row to <branch>-<yyyymmdd>, add any row owning the remaining leg to dependsOn, and note owner-held legs, as #5184, #5330, #5356, #5360 and #5320 did. Pick logic unchanged."
     }
   ]
 }

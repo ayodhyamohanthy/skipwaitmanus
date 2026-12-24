@@ -101,3 +101,23 @@ main and keeps both changes.
   only `verified`/`failing`, so an operator must create a company and a verified source (or add a
   seed row) after deploy; the company-page-with-no-request proof does not exist because of the
   conflict.
+- `JOBS-official-feeds-wire`: **todo — verification re-sync (D-986)** — DeepSeek V4.1 · f544 — 2026-12-24 —
+  against main `8ca5678f5` and live web/API `21c4f7e71`, both containing PR #4323 (merge `5cc37260a`).
+  **Passed:** PR #4323's wiring is on main and live — `jobtech` is in `jobCatalogProviderSchema`
+  (`shared/jobCatalog.ts:39`), `sourceAdmission` admits only JobTech through `D452_CLEARED_SOURCES`
+  (`server/jobSources/sourceAdmission.ts:189-196`), `fetchJobBoard` dispatches `jobtech` to
+  `fetchJobTechJobs` (`server/jobSources/greenhouse.ts:241`), `boardUrlsFor` uses the public
+  `arbetsformedlingen.se/platsbanken/annonser` path (`server/companySeoSources.ts:87`), and the reader
+  keeps only hits naming the requested employer (`server/jobSources/officialFeeds.ts:112-131`).
+  **Not passed:** the live JobTech readback — no Swedish-agency company or `jobtech` source is live:
+  `GET https://skipwait.me/api/companies/search?q=arbetsformedlingen` (and `q=skatteverket`) returns no
+  companies, the 875-company `/api/companies` list has no Swedish public agency,
+  `/api/companies/arbetsformedlingen/jobs` answers 404 `Unknown company`, and
+  `/api/jobs/results?q=Arbetsf%C3%B6rmedlingen` returns `total: 0` (the 269 live `location=Sweden` jobs all
+  belong to 32 hosted-board companies, none from JobTech). Per the build status above, an operator must
+  create a company and a verified `jobtech` source (or seed a row) after deploy. The
+  company-page-with-no-referral-request leg also remains unproved: PR #4323 kept the existing request door
+  because D-439, D-501 (1) and D-363 require it for a company with no verified employee (live
+  `/explore/legora` shows "Request now · goes to Legora employees as they join"), so §3.17's "no referral
+  request where no referrer can exist" still needs the owner's ruling. Row stays `todo`;
+  `docs/plans/assignments.json` unchanged.
