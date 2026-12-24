@@ -1,0 +1,46 @@
+# A11Y-job-page-name-mismatch: the job page is the only surface with a failing accessibility audit
+
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1226](../decisions/D-1226.md) · `agent/queue/a11y-job-page-name-mismatch` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** A screen-reader user on the job page hears a control whose accessible name does not contain its visible text (WCAG 2.5.3); it is the only failing accessibility audit on the site and the quality bar is zero failing audits.
+
+## Evidence (23-24 Dec 2026)
+
+Issue [#5055](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5055): measured on production sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`, mobile Lighthouse 12.8.2, 390 px, three runs:
+
+- `label-content-name-mismatch` on the job page fails in all three mobile runs and not at desktop.
+- It is non-critical and does not move the accessibility score, which is 100.
+- Every other surface (landing, /jobs, sign-in, ask, plans, billing) scores 100 at 390 and desktop with zero failing audits.
+
+Code read main `d1a2bdb0f`: the job page renders in `client/src/pages/jobs/JobsResultsDetail.tsx` and `JobsResultsPage.tsx`; the audit names the job page only, not desktop.
+
+No row or open PR covers it (board and open PRs checked 24 Dec 2026).
+
+## What to build (`owns`)
+
+- Find the control the audit names on the job page at 390 and make its visible text and accessible name agree without changing what it does (WCAG 2.5.3).
+- Red-first test pinning the accessible name; re-run Lighthouse accessibility at 390 and desktop and record zero failing audits.
+
+Not in scope: every other accessibility audit (all pass), the job page's performance (#5049), any copy, design, price, money, login, identity, privacy, legal or ranking-order change.
+
+## 10/10 precheck (D-437)
+
+- **Any seeker, screen reader and keyboard:** the control's accessible name contains its visible text; its action is unchanged.
+- **Truth (D-153):** the visible label stays the same; only the accessible name is aligned.
+
+## Acceptance
+
+- Red-first test fails before the change and passes after; affected job-page suites pass.
+- Lighthouse accessibility at 390 and desktop: zero failing audits, score 100.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build` and the full test run on the branch merged with latest main pass; required CI green on the exact head (D-082).
+- No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
+
+## Sources
+
+- Issue [#5055](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5055) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
+- `docs/DESIGN-BENCHMARK-AUDIT.md` §5; `docs/DESIGN-BENCHMARKS.md`.
+- D-1226, D-437, D-153, D-434, D-200, D-085.
+
+## Status
+
+- A11Y-job-page-name-mismatch: todo — registered by the D-1226 CEO review (docs only); no build yet.
