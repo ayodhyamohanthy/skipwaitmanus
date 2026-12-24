@@ -151,13 +151,28 @@ export async function fetchGuardedPhenomWidgets(
     return { ok: false, reason: "refused_host" };
   }
   const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });
-  if (!res.ok) return res;
-  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
-  try {
-    return { ok: true, notModified: false, payload: JSON.parse(res.body.toString("utf8")), bytes: res.bytes, etag: null };
-  } catch {
-    return { ok: false, reason: "invalid_json" };
+  if (!res.ok) {
+    // JOBS-phenom-evidence (owner, 24 Dec 2026): an admin read "http_error" with no number in it while Adobe's own
+    // board answered every other client. The status is the board's answer, so it travels in the sentence.
+    if (res.reason !== "http_error" || res.detail || res.status === undefined) return res;
+    return { ...res, detail: `the board answered HTTP ${res.status}` };
   }
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304, detail: "the board answered 304 to a read that sends no validator" };
+  const text = res.body.toString("utf8");
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(text), bytes: res.bytes, etag: null };
+  } catch {
+    return { ok: false, reason: "invalid_json", detail: `the board answered ${res.bytes} bytes that are not JSON: ${phenomBodySnippet(text)}` };
+  }
+}
+
+/**
+ * The first 200 characters of a body a reader could not parse, with runs of whitespace collapsed, so the sentence an
+ * admin reads can tell a challenge page from a JSON error document and from a list that was cut off mid-array.
+ */
+export function phenomBodySnippet(text: string, limit = 200): string {
+  const collapsed = text.replace(/\s+/g, " ").trim();
+  return collapsed.length > limit ? `${collapsed.slice(0, limit)}...` : collapsed;
 }
 
 export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {
