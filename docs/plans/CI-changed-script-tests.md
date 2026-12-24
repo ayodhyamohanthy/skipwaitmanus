@@ -36,4 +36,25 @@ A branch push runs `pnpm vitest run --changed="$BASE_SHA"` (`.github/workflows/c
 
 ## Status
 
+- CI-changed-script-tests: in review — Claude Code · db76 — 2026-12-24 — branch agent/queue/ci-changed-script-tests.
+  - **What changed.**
+    - `scripts/ciChangedScriptTests.mjs --base <commit>` lists the vitest test files that run a changed script as a process:
+      - the test, or a helper module it imports, names a script under `scripts/` and starts a process (`spawnSync`, `execFileSync`, `spawn`, `exec`, `fork`, a worker; a shell script always counts);
+      - the change can also sit in what that script itself imports or starts.
+    - A test whose own import graph already holds the change is left out, so `--changed` never runs it twice.
+    - A script named only in a comment, or by a module that starts no process, adds nothing.
+    - An unreadable base exits non-zero.
+    - The PR unit job's `--changed` branch in `.github/workflows/ci.yml` runs that list in the same shard after `--changed`, and a failed selection fails the step under `set -e`.
+    - Unchanged: the full suite on main, the merge queue and an unreadable base; no path filter; `classifyCiChange.mjs`.
+    - `scripts/ciMarkerSkip.test.ts` pins the one added vitest line, and is added to `owns`.
+  - **Proof (#5329's own diff).**
+    - In a worktree at `ff067867b` (PR #5329's merge), `node scripts/ciChangedScriptTests.mjs --base ff067867b^1` prints `scripts/migrationGateCleanup.test.ts` and nothing else.
+    - That test then fails there exactly as main did (`[DB-2] deploy-owned tables drop after the primary push and before both migrations and drift reads`).
+    - So that pull request's unit job would have gone red instead of green.
+  - **Cost.** About 0.5 s for the selection.
+    - Counts below leave out this task's own test, which names these scripts.
+    - `scripts/e2e-server.mjs` selects 1 test (`scripts/migrationGateCleanup.test.ts`), `scripts/classify-api-changes.sh` 4, `scripts/nextTaskCore.mjs` 10 beyond `--changed`.
+    - `scripts/next-task.mjs` selects 34, the picker tests that run the picker as a process. Before this, a picker change ran none of them.
+    - `client/src/App.tsx` selects 0.
+  - **Tests.** `scripts/ciChangedScriptTests.test.ts` has 19 tests: red first on the missing module, then 2 more red on comment-only mentions before the spawn gate. It passes with `scripts/ciMarkerSkip.test.ts`, and all 26 test files that read `ci.yml` pass (903 tests).
 - CI-changed-script-tests: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1225) on 24 Dec 2026 from issue #5350; `todo`.
