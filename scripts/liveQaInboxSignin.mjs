@@ -59,13 +59,16 @@ export const FIXED_ACCOUNTS = Object.freeze({
 });
 
 /**
- * The four sign-in cells per role at 1280 and 390. Only the first cell performs the extra resend send, so each role
- * uses five successful sends (within the five-per-ten-minute per-email and per-IP limits) and waits out the 30 s
- * resend cooldown between sends. Every cell checks replay refusal; the first also proves an older live code works.
+ * The four sign-in cells per role at 1280 and 390. Two cells per role (the desktop code cell and the phone link
+ * cell) perform the extra resend send, so each role uses six successful sends and waits out the 30 s resend cooldown
+ * between sends; a sixth send inside one ten-minute window may answer 429 and the runner waits out the server's
+ * Retry-After before retrying once. Those two cells prove an older live code or link still works after a resend and
+ * that replay of both the spent and the still-live code or link is refused; the other two cells prove a single send
+ * and sign-in.
  */
 export const JOURNEY_PLAN = Object.freeze([
   Object.freeze({ viewport: 1280, label: "desktop", path: "code", needsResend: true }),
-  Object.freeze({ viewport: 390, label: "phone", path: "link", needsResend: false }),
+  Object.freeze({ viewport: 390, label: "phone", path: "link", needsResend: true }),
   Object.freeze({ viewport: 390, label: "phone", path: "code", needsResend: false }),
   Object.freeze({ viewport: 1280, label: "desktop", path: "link", needsResend: false }),
 ]);
@@ -449,13 +452,13 @@ export function redactSummary(summary = {}) {
           at: safeIso(step?.at),
           reason: safeCode(step?.reason),
         })),
-        clocks: {
-          requestStartedAt: safeIso(journey?.clocks?.requestStartedAt),
-          requestEndedAt: safeIso(journey?.clocks?.requestEndedAt),
-          inboxReceivedAt: safeIso(journey?.clocks?.inboxReceivedAt),
-          completedAt: safeIso(journey?.clocks?.completedAt),
-          providerLatencyMs: safeNumber(journey?.clocks?.providerLatencyMs),
-        },
+        clocks: (Array.isArray(journey?.clocks) ? journey.clocks : []).map(clock => ({
+          requestStartedAt: safeIso(clock?.requestStartedAt),
+          requestEndedAt: safeIso(clock?.requestEndedAt),
+          inboxReceivedAt: safeIso(clock?.inboxReceivedAt),
+          completedAt: safeIso(clock?.completedAt),
+          providerLatencyMs: safeNumber(clock?.providerLatencyMs),
+        })),
         counts: {
           sends: safeNumber(journey?.counts?.sends),
           inbox: safeNumber(journey?.counts?.inbox),

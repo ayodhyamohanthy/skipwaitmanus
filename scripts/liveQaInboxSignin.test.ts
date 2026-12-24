@@ -445,12 +445,14 @@ describe("bounded inbox polling", () => {
 });
 
 describe("journey plan and redaction", () => {
-  it("covers both roles, both viewports and both code and link paths within five sends per role", () => {
+  it("covers both roles, both viewports and both code and link paths with a resend in one code and one link cell per role", () => {
     expect(ROLES).toEqual(["seeker", "referrer"]);
     expect(VIEWPORTS.map(viewport => viewport.width)).toEqual([1280, 390]);
     expect(JOURNEY_PLAN).toHaveLength(4);
     expect(new Set(JOURNEY_PLAN.map(cell => `${cell.viewport}-${cell.path}`))).toEqual(new Set(["1280-code", "1280-link", "390-code", "390-link"]));
-    expect(JOURNEY_PLAN.filter(cell => cell.needsResend)).toHaveLength(1);
+    expect(JOURNEY_PLAN.filter(cell => cell.needsResend)).toHaveLength(2);
+    expect(JOURNEY_PLAN.filter(cell => cell.needsResend && cell.path === "code")).toHaveLength(1);
+    expect(JOURNEY_PLAN.filter(cell => cell.needsResend && cell.path === "link")).toHaveLength(1);
     expect(JOURNEY_PLAN.filter(cell => cell.path === "code")).toHaveLength(2);
     expect(JOURNEY_PLAN.filter(cell => cell.path === "link")).toHaveLength(2);
   });
@@ -490,14 +492,24 @@ describe("journey plan and redaction", () => {
             link: sensitiveLink,
             raw: `secret ${SECRET}`,
           }],
-          clocks: {
-            requestStartedAt: new Date(NOW).toISOString(),
-            requestEndedAt: new Date(NOW + 1000).toISOString(),
-            inboxReceivedAt: new Date(NOW + 1500).toISOString(),
-            completedAt: new Date(NOW + 1900).toISOString(),
-            providerLatencyMs: null,
-            raw: `latency from ${sensitiveSink}`,
-          },
+          clocks: [
+            {
+              requestStartedAt: new Date(NOW).toISOString(),
+              requestEndedAt: new Date(NOW + 1000).toISOString(),
+              inboxReceivedAt: new Date(NOW + 1500).toISOString(),
+              completedAt: new Date(NOW + 1900).toISOString(),
+              providerLatencyMs: null,
+              raw: `latency from ${sensitiveSink}`,
+            },
+            {
+              requestStartedAt: new Date(NOW + 30_000).toISOString(),
+              requestEndedAt: new Date(NOW + 31_000).toISOString(),
+              inboxReceivedAt: new Date(NOW + 31_500).toISOString(),
+              completedAt: null,
+              providerLatencyMs: 467,
+              raw: `second send ${sensitiveSink}`,
+            },
+          ],
           counts: { sends: 2, inbox: 2, replays: 1, negative: 3, raw: sensitiveSink },
           problems: ["older_code_refused", `bad ${code}`],
           body: bodyFor("seeker", code),
@@ -516,6 +528,22 @@ describe("journey plan and redaction", () => {
     });
     expect(json).toContain("desktop-code-1280.png");
     expect(json).toContain("older_code_refused");
+    expect(summary.roles[0].journeys[0].clocks).toEqual([
+      {
+        requestStartedAt: new Date(NOW).toISOString(),
+        requestEndedAt: new Date(NOW + 1000).toISOString(),
+        inboxReceivedAt: new Date(NOW + 1500).toISOString(),
+        completedAt: new Date(NOW + 1900).toISOString(),
+        providerLatencyMs: null,
+      },
+      {
+        requestStartedAt: new Date(NOW + 30_000).toISOString(),
+        requestEndedAt: new Date(NOW + 31_000).toISOString(),
+        inboxReceivedAt: new Date(NOW + 31_500).toISOString(),
+        completedAt: null,
+        providerLatencyMs: 467,
+      },
+    ]);
     for (const forbidden of [SECRET, NAMESPACE, code, sensitiveEmail, sensitiveLink, sensitiveSink, "body", "email-link", "providerLatencyMs\":\""]) {
       if (forbidden === "providerLatencyMs\":\"") expect(json).not.toContain(forbidden);
       else expect(json).not.toContain(forbidden);
