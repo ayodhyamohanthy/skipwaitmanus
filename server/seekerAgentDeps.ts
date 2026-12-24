@@ -6,6 +6,8 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb, getOwnedResumeAttachmentForPitch, getUserSubscription, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity } from "./db";
 import { draftSmartReferralPitch } from "./ai";
+import { createReasonsCoachService } from "./reasonsCoachProvider";
+import type { CoachDatabase } from "./reasonsCoachBudgetAuthority";
 import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
@@ -265,7 +267,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "smartPitch" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "smartPitch" | "reasonsCoach" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -319,6 +321,12 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
   // the same `createVerifiedHistoryStore` and `shared/verifiedHistory.ts` contracts the person's
   // `/api/verified-history/*` routes use.
   const verifiedHistoryStore = createVerifiedHistoryStore();
+  // D-443 (2), AGENT-ACT-reasons-coach: the same reasons-coach service the person's
+  // /api/ask/reasons-coach route builds (server/_core/index.ts): the durable free-only budget,
+  // caps, HMAC'd replay keys and switch live in the database and REASONS_COACH_ENABLED, so this
+  // instance spends the same budget. Admit and call stay on this one instance, which mints and
+  // redeems its own one-shot capability. Construction reads nothing.
+  const reasonsCoachService = createReasonsCoachService({ database: async () => (await getDb()) as unknown as CoachDatabase | null });
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -625,6 +633,15 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         resumeMimeType: attachment.mimeType,
       });
       return { draft, pdfUsed: Boolean(resumeUrl) };
+    },
+    /**
+     * D-443 (2), AGENT-ACT-reasons-coach: the person's own reasons coach; the route passes the
+     * grant owner's account id to both calls.
+     */
+    reasonsCoach: {
+      ready: () => reasonsCoachService.ready(),
+      admit: attempt => reasonsCoachService.admit(attempt),
+      call: request => reasonsCoachService.call(request),
     },
     /**
      * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
