@@ -40,7 +40,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]> } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[] } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -56,6 +56,8 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async liveWebMarker() { gate("webMarker"); return webMarker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
     async contents(p: string, ref: string) { gate(`contents ${p}@${ref}`); return `${p}@${ref}` in schema ? schema[`${p}@${ref}`] : sameSchema(p); },
+    // Diagnostics only: the newest main runs whatever their conclusion. Tests name the run a refusal should carry.
+    async recentMainRuns(limit: number) { gate(`recent ${limit}`); return recentRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", ...r })); },
   };
 }
 const verdict = (runs: Run[], jobsOf: Record<number, Job[]> = { 1: jobs() }) => ciVerdict({ sha: T, runs, jobsByRun: new Map(Object.entries(jobsOf).map(([k, v]) => [Number(k), v])) });
@@ -1139,7 +1141,44 @@ describe("the unit suite has to have run", () => {
       jobsOf: { 9: jobs({}, OLDER) },
       files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md", "client/src/App.tsx"] },
     });
-    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+    expect((await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).state).toBe("none");
+  });
+
+  // Owner decision, 24 Dec 2026: the refusal has to name what it is waiting on. At 07:37 on 24 Dec the gate refused
+  // 0fcc077eb because the newest code commit's CI was still queued, and the message said only "none of the last 25
+  // green main runs qualifies", which reads like a broken search and cost twenty minutes to reconstruct by hand.
+  it("names the non-documentation path and the run the refusal is waiting on", async () => {
+    const gh = fake({
+      greenRuns: [{ id: 9, head_sha: OLDER }],
+      compares: { [`${OLDER}...${T}`]: "ahead" },
+      jobsOf: { 9: jobs({}, OLDER) },
+      files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md", "server/db.ts", "server/db.test.ts"] },
+      recentRuns: [{ id: 22751, head_sha: "c0de", status: "in_progress", conclusion: null }],
+    });
+    const evidence = await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() });
+    expect(evidence.state).toBe("none");
+    expect(evidence.detail).toContain(OLDER);
+    expect(evidence.detail).toContain("server/db.ts");
+    expect(evidence.detail).toContain("and 1 more non-documentation path");
+    expect(evidence.detail).toContain("c0de");
+    expect(evidence.detail).toContain("22751");
+    expect(evidence.detail).toContain("in_progress");
+  });
+
+  it("carries that detail into the refusal the gate prints", async () => {
+    const gh = fake({
+      runs: [run({ head_sha: T })],
+      jobsOf: { 1: jobs({ unitStep: { conclusion: "skipped" } }), 9: jobs({}, OLDER) },
+      greenRuns: [{ id: 9, head_sha: OLDER }],
+      compares: { [`${OLDER}...${T}`]: "ahead", [`${T}...main`]: "identical" },
+      files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md", "server/db.ts"] },
+      recentRuns: [{ id: 22751, head_sha: "c0de", status: "in_progress", conclusion: null }],
+    });
+    const verdict = await evaluateRelease({ gh, sha: T, target: "api", runId: "1" });
+    expect(verdict.state).toBe("red");
+    expect(verdict.reason).toContain("unmeasured:");
+    expect(verdict.reason).toContain("server/db.ts");
+    expect(verdict.reason).toContain(OLDER);
   });
 
   // Owner decision, 24 Dec 2026: the ancestor search looks twenty-five green main runs back. A night of
@@ -1172,7 +1211,7 @@ describe("the unit suite has to have run", () => {
       jobsOf: { ...docsJobs(docs), 60: jobs({}, OLDER) },
       files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md", "client/src/pages/Explore.tsx"] },
     });
-    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+    expect((await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).state).toBe("none");
   });
 
   it("refuses once the qualifying ancestor sits outside the window, so the search stays bounded", async () => {
@@ -1183,7 +1222,7 @@ describe("the unit suite has to have run", () => {
       jobsOf: { ...docsJobs(docs), 60: jobs({}, OLDER) },
       files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md"] },
     });
-    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+    expect((await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).state).toBe("none");
   });
 
   it("refuses an ancestor whose own run skipped the suite too", async () => {
@@ -1193,7 +1232,7 @@ describe("the unit suite has to have run", () => {
       jobsOf: { 9: jobs({ unitStep: { conclusion: "skipped" } }, OLDER) },
       files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md"] },
     });
-    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+    expect((await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).state).toBe("none");
   });
 
   it("refuses a commit that is not an ancestor of the target", async () => {
@@ -1203,7 +1242,7 @@ describe("the unit suite has to have run", () => {
       jobsOf: { 9: jobs({}, OLDER) },
       files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md"] },
     });
-    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+    expect((await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).state).toBe("none");
   });
 
   it("releases a lightened commit on the ancestor's evidence, and says which commit that is", async () => {
