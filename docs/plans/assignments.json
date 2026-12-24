@@ -11665,7 +11665,7 @@
       "packet": "docs/plans/D-048-dark-mode.md",
       "tier": 2,
       "lane": "design-theme",
-      "branch": "agent/queue/d048-dark-mode",
+      "branch": "agent/queue/d048-dark-mode-20261224",
       "status": "todo",
       "syncedTo": "D-413",
       "dependsOn": [
@@ -21206,7 +21206,7 @@
       "tier": 1,
       "lane": "trust-scoring-contracts",
       "branch": "agent/queue/trust-scoring-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
