@@ -25,3 +25,7 @@ A returning referrer should see their saved choices and know how to edit them. B
 Start red in `scripts/liveQaReferrerPrefs.test.ts` and `scripts/liveQaWorkflows.test.ts`. Cover dispatch isolation, guards, missing secrets, identity drift, denied reads, cap, mixed records, prior saves and areas, no-op, new arrivals, misleading labels, release drift, lost responses, cancellation, conflicts and cleanup failure. Exercise the real routes against local MySQL with fictional accounts and prove restoration on success and injected failure. Run focused Vitest, `pnpm check` and required CI.
 
 After the child's own protected merge, dispatch once on main. Link the run, four sanitized captures, web and API SHAs and restoration result for the P0 builder to inspect. Use route/width filenames and counts only; exclude raw IDs, personal data, credentials, sessions, request bodies and journals from logs and artifacts. Record BrowserStack evidence separately: normal device journeys do not cover both routes. Report any failure or missing evidence as `review` with the gap. Keep the P0 open until its builder verifies item 7.
+
+## Status
+
+- QA-referrer-prefs-fixture: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/qa-referrer-prefs-fixture
