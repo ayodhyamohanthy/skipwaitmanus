@@ -28,6 +28,7 @@ import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import type { SendProblemField } from "./sendProblemField";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import type { LinkHint } from "./findModel";
@@ -122,7 +123,7 @@ export type AskDrawerProps = {
   /** A press on a blocked Send (button or keyboard): marks the attempt so the reason shows as an error. */
   onBlockedSend?: () => void;
   /** The first field to fix before Send can go; a press moves focus there. */
-  sendProblemField?: "link" | "resume" | "reasons" | null;
+  sendProblemField?: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked?: boolean;
   onSaveDraft: (() => void) | null;
