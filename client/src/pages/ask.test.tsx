@@ -525,13 +525,13 @@ describe("Ask keyboard clearance (issue #5219)", () => {
       expect(document.querySelector("[data-goal-bottom-bar]")).not.toBeNull();
       act(() => {
         viewport.height = 382;
-        for (const listener of listeners.get("resize") ?? []) listener();
+        for (const listener of Array.from(listeners.get("resize") ?? [])) listener();
       });
       expect(document.querySelector("[data-goal-bottom-bar]")).toBeNull();
       expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy();
       act(() => {
         viewport.height = 692;
-        for (const listener of listeners.get("resize") ?? []) listener();
+        for (const listener of Array.from(listeners.get("resize") ?? [])) listener();
       });
       expect(document.querySelector("[data-goal-bottom-bar]")).not.toBeNull();
     } finally {

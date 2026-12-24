@@ -161,7 +161,7 @@ const PHONE_KEYBOARD_QUERY = "(max-width: 640px)";
 const KEYBOARD_MIN_SHRINK_PX = 120;
 
 /**
- * ASK-keyboard-send-clearance (issue #5219): on Android the soft keyboard shrinks the visual viewport
+ * ASK-keyboard-send-clearance (issue 5219): on Android the soft keyboard shrinks the visual viewport
  * while the layout viewport keeps its height, so the sticky bottom bar stays at the layout bottom and
  * covers the composer's Send button. True only on a phone while the visual viewport is much shorter
  * than the layout viewport; an unknown viewport or a closed keyboard keeps the bar.
@@ -234,7 +234,7 @@ export function GoalShell({
   const balanceError = visibleCredits?.state === "error";
   // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
   const app = useMobileAppShell();
-  // ASK-keyboard-send-clearance (issue #5219): the phone bottom bar never covers a keyboard-open action.
+  // ASK-keyboard-send-clearance (issue 5219): the phone bottom bar never covers a keyboard-open action.
   const keyboardOpen = usePhoneKeyboardOpen();
   const bottomBarHidden = hideBottomBar || keyboardOpen;
   const sidebarLinkClass = (isCurrent: boolean) => cn(

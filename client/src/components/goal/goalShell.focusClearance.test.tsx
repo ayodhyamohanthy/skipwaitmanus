@@ -127,7 +127,7 @@ function stubPhoneKeyboard(layoutHeight = 692): KeyboardStub {
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true, media: "(max-width: 640px)", addEventListener: () => {}, removeEventListener: () => {} }) });
   const setHeight = (height: number) => {
     viewport.height = height;
-    for (const listener of listeners.get("resize") ?? []) listener();
+    for (const listener of Array.from(listeners.get("resize") ?? [])) listener();
   };
   return {
     open: (height = 382) => setHeight(height),
