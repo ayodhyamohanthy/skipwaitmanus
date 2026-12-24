@@ -24181,7 +24181,7 @@
     {
       "row": "EXPLORE-big-employers",
       "packet": "docs/plans/EXPLORE-big-employers.md",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-big-employers",
       "title": "/explore/google, /explore/amazon and /explore/microsoft serve real company pages instead of the homepage fallback",
@@ -24195,7 +24195,7 @@
         "drizzle/deploy/0150_explore_big_employers.sql"
       ],
       "note": "SEO: the three big employers are absent from the companies table, so /explore/google serves the homepage canonical.",
-      "syncedTo": "D-513"
+      "syncedTo": "D-1207"
     },
     {
       "row": "EXPLORE-alias-redirect",
