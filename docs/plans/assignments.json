@@ -36510,7 +36510,7 @@
       "packet": "docs/plans/SHARE-unfurl-company.md",
       "tier": 2,
       "lane": "share-unfurl-company",
-      "branch": "agent/queue/share-unfurl-company",
+      "branch": "agent/queue/share-unfurl-company-20261224",
       "status": "todo",
       "syncedTo": "D-1125",
       "dependsOn": [],
