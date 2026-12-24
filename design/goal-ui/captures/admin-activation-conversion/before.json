@@ -1,0 +1,86 @@
+{
+  "synthetic": true,
+  "phase": "before",
+  "samples": [
+    {
+      "scenario": "matched",
+      "width": 1280,
+      "height": 900,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "200%"
+      ],
+      "requestSent": [
+        "2",
+        "100%"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "matched",
+      "width": 390,
+      "height": 844,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "200%"
+      ],
+      "requestSent": [
+        "2",
+        "100%"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 196,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "matched",
+      "width": 360,
+      "height": 780,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "200%"
+      ],
+      "requestSent": [
+        "2",
+        "100%"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 226,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "matched",
+      "width": 320,
+      "height": 700,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "200%"
+      ],
+      "requestSent": [
+        "2",
+        "100%"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 266,
+      "clippedText": 0,
+      "errors": 0
+    }
+  ]
+}

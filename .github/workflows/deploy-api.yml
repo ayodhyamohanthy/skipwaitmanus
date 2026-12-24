@@ -1,27 +1,26 @@
 name: Deploy API (Cloudflare Containers)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "server/**"
-      - "shared/**"
-      - "drizzle/**"
-      - "scripts/apply-deploy-migrations.sh"
-      - "scripts/lint-deploy-migrations.sh"
-      - "src/worker.ts"
-      - "Dockerfile"
-      - ".dockerignore"
-      - "wrangler.jsonc"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "patches/**"
-      - "tsconfig.json"
-      - "vite.config.ts"
-      - ".github/workflows/deploy-api.yml"
-      - "scripts/classify-api-changes.sh"
-      - "scripts/verify-cloudflare-container-release.sh"
-      - "scripts/assert-api-workflow-selection.sh"
+  # DEPLOY-on-ci-completion: a push trigger runs the deploy the moment a commit lands, which is
+  # always before that commit's own CI has finished - so the release gate resolves the target
+  # backwards to a commit that is already live, ships nothing, and no later event re-runs it when
+  # CI finally goes green. On 20 Dec 2026 runs 1247, 1248 and 1249 all succeeded and production
+  # stayed on 4834fab2 through three merges. This trigger starts the run at the moment its commit
+  # is actually green, so the run resolves to its own commit and ships it.
+  #
+  # The push trigger was removed on 20 Dec 2026, once the workflow_run path was seen firing. A push
+  # deploy always started before its own commit's CI had finished, resolved backwards to a commit
+  # already live and shipped nothing; each extra run also queued behind a saturated runner pool, so a
+  # waiting deploy was cancelled by the next run entering the group. What the push path filters did
+  # (deploy only for a runtime change) is still enforced inside the workflow by
+  # scripts/classify-api-changes.sh against the last deployed commit, so a docs-only merge still
+  # resolves to classification=skip and touches nothing.
+  # DEPLOY-one-dispatch-guard (D-890): the CI-completion trigger was removed on 20 Dec 2026. It queued a deploy
+  # unconditionally, so it could not ask the shared guard whether one was already pending, and GitHub replaces a
+  # pending run in a concurrency group rather than queueing behind it: 34 runs on main that evening, 22 cancelled
+  # with zero jobs, production stuck for over two hours. Every automatic deploy now comes from a path that decides
+  # first - deploy-api-catch-up.yml and deploy-reconcile.yml, both on CI completion, both through
+  # scripts/deployDispatchGuard.mjs - and a person can still dispatch by hand.
   workflow_dispatch:
     inputs:
       reset_reviewer_passwords:
@@ -43,17 +42,162 @@ concurrency:
 permissions:
   contents: write
   issues: write
-  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748).
-  actions: read
+  # The release gate reads the CI runs of the commit being released (P1-deploy-green-gate, #748), and resolve-target
+  # cancels the Deploy API runs waiting behind it (DEPLOY-supersede-queued).
+  actions: write
 
 jobs:
+  # DEPLOY-tip-only: a push to main starts one run per commit, and this workflow
+  # runs serially (concurrency: deploy-api, cancel-in-progress: false), so with
+  # several merges a minute every queued run did a full typecheck, build,
+  # gated Cloudflare deploy and release verification of its own older commit
+  # while production trailed main by about half an hour (19 Dec 2026: /api/health
+  # on 9f66257c0, main on b4454422).
+  #
+  # This job stops a run whose commit is no longer the tip before it does any
+  # work, so the run for the current tip deploys and every stale run exits in
+  # seconds. It decides nothing about what is deployed: the run that proceeds
+  # still deploys, verifies and tags exactly the commit its own CI passed on, and
+  # records that commit. cancel-in-progress stays false on purpose - migrate-db
+  # and source-retirement must never be cancelled mid-flight. A manual dispatch
+  # is never skipped.
+  resolve-target:
+    # A CI run that concluded anything but success must never start a deploy.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tip: ${{ steps.tip.outputs.tip }}
+      live: ${{ steps.tip.outputs.live }}
+      is_tip: ${{ steps.tip.outputs.is_tip }}
+      target: ${{ steps.tip.outputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: tip
+        env:
+          # On the workflow_run path this run is triggered by CI finishing, and github.sha is the
+          # default branch's tip at that moment, which may already be a newer commit. The commit to
+          # deploy is the one CI just passed on.
+          HEAD_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          tip=$(git rev-parse origin/main)
+          # DEPLOY-health-cache-busted (22 Dec 2026): /api/health can answer a stale copy around a container swap,
+          # so this read is cache-busted too - it decides is_tip and the "production before this run" line.
+          live=$(curl -sS --max-time 15 -H 'cache-control: no-cache' -H 'pragma: no-cache' "https://skipwait.me/api/health?cb=$(date +%s%N)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
+
+          # DEPLOY-newest-tested: deploy the newest commit on main whose own CI is green, not the commit this
+          # run was queued for. Merges outrun deploys, so a queued run's commit is often older than the tip by
+          # the time it starts, and production then trails main for as long as that lasts. Taking the newest
+          # commit CI itself reports as passed keeps the guarantee exactly as it is — the commit deployed has
+          # passed its own CI — and makes production converge on main instead of trailing.
+          # DEPLOY-resolve-once-at-execution: the walk starts at the LIVE TIP, not at the commit this run was
+          # queued for. A dispatched run waits for a runner and main moves while it waits, so anchoring on its
+          # own sha shipped whatever was newest when it was dispatched: run 50682440121 deployed 9b410c914
+          # while main was already bc9625c8a, and production trailed main by the dispatch wait plus CI latency
+          # (measured 21 Dec 2026: the newest green commit sat 14 first-parent merges behind the tip).
+          # Anchoring on the tip ships the newest commit whose own CI is green at the moment this job runs: the
+          # same guarantee (nothing untested ships) with production converging on main instead of trailing it.
+          # DEPLOY-newest-tested-at-execution (21 Dec 2026): ask CI which main commit it last passed, instead
+          # of walking back from the tip. The walk stopped at 60 commits, and merges arrive faster than CI
+          # finishes, so the newest green commit sat deeper than that: the walk found nothing, fell back to
+          # this run's own sha, and the release gate then spent its whole 45 minutes waiting on a CI run that
+          # never started (run 50705848703, target 0de747971, its CI run 50705064284 queued for 2705 s).
+          # The guarantee is unchanged — the commit deployed is one whose own CI concluded green — and this
+          # costs one API read instead of one per candidate. The anchor is still the live tip of main.
+          start=$(git rev-parse origin/main)
+          target=$(curl -sS --max-time 20 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=(JSON.parse(s).workflow_runs||[])[0];process.stdout.write(r?String(r.head_sha):"")}catch{process.stdout.write("")}})')
+          if [ -z "$target" ]; then
+            echo "::warning::CI reports no successful run on main yet; falling back to this run's commit"
+            target=$HEAD_SHA
+          fi
+          echo "deploy target: $target"
+          # Deploy when production does not carry this commit yet. Comparing against the tip alone starved
+          # deploys: with merges arriving faster than CI finishes, every commit stopped being the tip before its
+          # CI went green, so every run skipped and production sat on an old commit for forty minutes (19 Dec
+          # 2026, /api/health stuck on 7a3c6408 through six successful-looking deploy runs).
+          #
+          # Deploy only when production is strictly behind this commit, so this run is a catch-up and never a
+          # rollback. `git merge-base --is-ancestor <live> <this run>` exits 0 exactly when every commit
+          # production carries is already in this run.
+          #
+          #   live == HEAD_SHA                  skip, deploying would change nothing
+          #   live is an ancestor of HEAD_SHA   deploy, production is behind and this catches it up
+          #   HEAD_SHA is an ancestor of live   skip, production is ahead; deploying would roll it back
+          #   histories diverged                skip, deploying would drop commits production already carries
+          #
+          # The output keeps the name `is_tip` because the release-gate shape test pins it; it now means
+          # "production does not carry this commit yet".
+          # DEPLOY-head-move-is-loud (23 Dec 2026): the decision is scripts/deployTargetDecision.mjs, so it is
+          # tested rather than only read here. The target above is re-resolved at execution, so a head that
+          # moved while this run waited is carried. What changes is the other answer: when production cannot
+          # take the resolved target at all, this job now FAILS with the reason instead of setting is_tip=false
+          # and letting every later job skip to a green run that deployed nothing. That green-nothing shape is
+          # what hid a stale API for hours on 20 Dec 2026 and again tonight.
+          live_ancestor=false
+          target_ancestor=false
+          if [ "$live" != "unknown" ]; then
+            if git merge-base --is-ancestor "$live" "$target" 2>/dev/null; then live_ancestor=true; fi
+            if git merge-base --is-ancestor "$target" "$live" 2>/dev/null; then target_ancestor=true; fi
+          fi
+          decision=$(node scripts/deployTargetDecision.mjs \
+            --live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA" \
+            --live-ancestor-of-target "$live_ancestor" --target-ancestor-of-live "$target_ancestor")
+          is_tip=$(printf '%s\n' "$decision" | sed -n 's/^is_tip=//p')
+          blocked=$(printf '%s\n' "$decision" | sed -n 's/^blocked=//p')
+          why=$(printf '%s\n' "$decision" | sed -n 's/^reason=//p')
+          {
+            echo "tip=$tip"
+            echo "live=$live"
+            echo "is_tip=$is_tip"
+            echo "target=$target"
+          } >> "$GITHUB_OUTPUT"
+          echo "this run: $HEAD_SHA; main tip: $tip; production: $live"
+          echo "decision: is_tip=$is_tip ($why)"
+          if [ "$blocked" = "true" ]; then
+            # Loud on purpose: a red run is the only thing a person or the catch-up cannot mistake for a deploy.
+            echo "::error::Deploy API cannot move production: $why. main tip: $tip; resolved target: $target; production: $live. Re-dispatch once main's CI is green, or decide the divergence by hand."
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              printf '### Deploy API (Cloudflare Containers)\n- result: **BLOCKED** - %s\n- production: `%s`\n- resolved target: `%s`\n- main tip: `%s`\n' \
+                "$why" "$live" "$target" "$tip" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 1
+          fi
+          if [ "$is_tip" != "true" ]; then
+            echo "::notice::Skipping this run: $why."
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              printf '### Deploy API (Cloudflare Containers)\n- result: **nothing deployed** - %s\n- production: `%s`\n- resolved target: `%s`\n' \
+                "$why" "$live" "$target" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [ "$tip" != "$HEAD_SHA" ]; then
+            echo "::notice::Main has moved on to $tip, but production $live does not carry $target yet, so this run deploys it."
+          fi
+
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
-  # passed on this exact commit. Every job needs this one, directly or through
+  # passed on the commit being released. Every job needs this one, directly or through
   # migrate-db; it waits for CI and refuses on red, cancelled, skipped, missing,
   # still running at the timeout, a GitHub error, or a commit production has
   # already moved past. Manual recovery: dispatch this workflow on main once
   # main's CI is green (dispatch CI on main first if the tip skipped CI).
   release-gate:
+    needs: resolve-target
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept `github.event_name == 'workflow_dispatch'`
+    # as well, and every automatic deploy came from a dispatch, so the resolve-target decision was always
+    # discarded and a run that owed nothing deployed the commit production already served. A dispatched run asks
+    # the same question as any other and obeys the same answer.
+    if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -64,6 +208,8 @@ jobs:
       - name: Require green CI on this exact commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # DEPLOY-newest-tested: the gate judges the commit this run will actually ship.
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api
 
   reviewer-reset-preflight:
@@ -84,25 +230,45 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
   source-retirement:
-    needs: release-gate
+    needs: [release-gate, resolve-target]
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       mode: ${{ steps.retirement.outputs.mode }}
+      # DEPLOY-gate-target-sha: publish the resolved target for migrate-db, which already needs this job.
+      target: ${{ steps.before.outputs.target }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The classifier reads a main commit's delta. A workflow_run trigger carries no `before`, so this
+      # step names the same delta the push would have: the deployed target against its first parent,
+      # which is the previous commit on main. It runs before the classifier so that the classifier's
+      # own invocation stays the single line the release guards read.
+      - id: before
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+        run: |
+          set -euo pipefail
+          echo "target=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          if printf '%s' "$PUSH_BEFORE" | grep -Eq '^[a-f0-9]{40}$'; then
+            echo "BEFORE_SHA=$PUSH_BEFORE" >> "$GITHUB_ENV"
+          else
+            before=$(git rev-parse "$HEAD_SHA^")
+            echo "BEFORE_SHA=$before" >> "$GITHUB_ENV"
+            echo "no push before-sha on this event; classifying $before..$HEAD_SHA"
+          fi
       - id: retirement
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name == 'workflow_run' && 'push' || github.event_name }}
+          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"
 
   # Migration-first gate: pending drizzle/deploy/*.sql must apply to production
@@ -126,6 +292,8 @@ jobs:
       - name: Re-check green CI before migrating
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # DEPLOY-gate-target-sha: source-retirement already needs resolve-target and publishes its target.
+          RELEASE_TARGET_SHA: ${{ needs.source-retirement.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
       - name: Re-check reviewer reset before migrating
         env:
@@ -135,6 +303,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
       - name: Apply pending production migrations
         env:
@@ -146,19 +315,24 @@ jobs:
         run: bash scripts/apply-deploy-migrations.sh
 
   deploy:
-    needs: migrate-db
+    needs: [migrate-db, resolve-target]
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this job carried no condition, so it deployed whenever its needs
+    # completed - including on a dispatched run whose resolve-target had already decided production was current.
+    if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # DEPLOY-newest-tested: build the commit this run resolved, not the one it was queued for.
+          ref: ${{ needs.resolve-target.outputs.target }}
 
       - name: Classify pushed changes
         id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
         run: |
           last=$(git rev-parse --verify refs/tags/api-runtime^{commit} 2>/dev/null || true)
           result=$(LAST_DEPLOYED_SHA="$last" bash scripts/classify-api-changes.sh)
@@ -179,7 +353,7 @@ jobs:
 
       - name: Record commit SHA
         if: steps.changes.outputs.classification == 'runtime'
-        run: echo "${{ github.sha }}" > commit-sha.txt
+        run: echo "${{ needs.resolve-target.outputs.target }}" > commit-sha.txt
 
       - name: Install dependencies
         if: steps.changes.outputs.classification != 'skip'
@@ -189,10 +363,13 @@ jobs:
         if: steps.changes.outputs.classification != 'skip'
         run: bash scripts/assert-api-workflow-selection.sh
 
-      - name: Typecheck
-        if: steps.changes.outputs.classification == 'runtime'
-        run: npx tsc --noEmit
-
+      # No typecheck here (owner, 22 Dec 2026). The deploy only ever targets a commit whose own ci.yml run concluded
+      # success - resolve-target reads ci.yml runs?branch=main&status=success, and "Re-check green CI before deploying"
+      # re-asks immediately before the first production write - so a typecheck in this job is a third opinion on a fact
+      # already established twice, and it cost 59s of a 15-minute deploy. Every verification step below is kept: the
+      # bundle build, the smoke secret, the admin gate, the container release check and the served-commit assertion.
+      # Measured before removing: the deploy job's Typecheck step succeeded in all 23 deploy runs from 17:50Z to 23:57Z
+      # on 21 Dec (the two runs that skipped it never ran the deploy job at all), so it has not caught anything there.
       - name: Build bundle
         if: steps.changes.outputs.classification == 'runtime'
         run: pnpm build
@@ -203,6 +380,7 @@ jobs:
         if: steps.changes.outputs.classification == 'runtime'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
 
       - name: Re-check reviewer reset before deploying
@@ -214,6 +392,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
       - name: Ensure admin smoke signing secret exists
@@ -243,25 +422,32 @@ jobs:
       - name: Stamp release identity into Cloudflare configuration
         if: steps.changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
         run: |
           node -e 'const fs=require("fs");const p="wrangler.jsonc";let s=fs.readFileSync(p,"utf8");s=s.replace(/"API_RELEASE":\s*"[^"]+"/, `"API_RELEASE": "${process.env.EXPECTED_SHA}"`);fs.writeFileSync(p,s)'
 
       - name: Deploy container image + worker
         id: deploy
         if: steps.changes.outputs.classification == 'runtime'
-        run: bash scripts/deploy-cloudflare-two-phase.sh
+        run: bash scripts/deploy-cloudflare-gated.sh
         env:
           NEWDB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
           NEWDB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
           NEWDB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
+          TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
+          # PUSH-vapid-transport: the pair and the endpoint encryption key ride the version upload; unset
+          # keeps the existing Worker binding, so push stays exactly as it is.
+          PUSH_VAPID_PUBLIC_KEY: ${{ secrets.PUSH_VAPID_PUBLIC_KEY }}
+          PUSH_VAPID_PRIVATE_KEY: ${{ secrets.PUSH_VAPID_PRIVATE_KEY }}
+          PUSH_ENDPOINT_ENCRYPTION_KEY: ${{ secrets.PUSH_ENDPOINT_ENCRYPTION_KEY }}
           REVIEWER_RESET: ${{ inputs.reset_reviewer_passwords == true }}
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
-          EXPECTED_SHA: ${{ github.sha }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -281,10 +467,29 @@ jobs:
         # commit SHA, and ready state for this release.
         if: steps.changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/verify-cloudflare-container-release.sh
+      - name: Assert production serves the commit this run deployed
+        # DEPLOY-green-means-live (21 Dec 2026): the release gate above proves the release it built is active, which
+        # is also true when it built the release production was already serving. This asserts that the run shipped
+        # something and that what it shipped is what production answers with, so a no-op fails instead of reporting
+        # success, and the summary says which clause stopped it in words a person reads.
+        #
+        # The script is read from the workflow's own commit, not from the target: the job checks out the resolved
+        # target, which can predate this step (run 50858719220 failed on "Cannot find module ...assertDeployShipped.mjs"
+        # because it built c2f662f68 while the workflow file came from main). A second checkout of github.sha keeps one
+        # implementation, tested once, instead of inlining a copy that can drift.
+        if: steps.changes.outputs.classification == 'runtime'
+        env:
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git worktree add --detach .deploy-assertion "$GITHUB_SHA"
+          node .deploy-assertion/scripts/assertDeployShipped.mjs
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts
@@ -295,15 +500,16 @@ jobs:
 
       - name: Update deployed runtime marker
         if: steps.changes.outputs.classification == 'runtime'
-        run: |
-          git tag -f api-runtime "${{ github.sha }}"
-          git push -f origin refs/tags/api-runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true
 
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
         run: |
-          printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          printf '### %s\n- commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
+            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" \
+            "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always() && steps.changes.outputs.classification != 'skip'
@@ -321,12 +527,19 @@ jobs:
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             try {
               const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'incident', per_page: 100 });
-              const existing = open.find(issue => issue.title === title && !issue.pull_request);
+              // A person may retitle the incident to name the bug (#2509 was): it is still this workflow's
+              // incident while its body opens with this workflow's marker, so the next success still closes it.
+              const marker = `— workflow: ${{ github.workflow }}, commit: `;
+              const ours = issue => !issue.pull_request && (issue.title === title
+                || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
+              // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
+              // open (#3846 and #3847); a success closes every one of them, not only the first.
+              const matching = open.filter(ours);
               if (status === 'success') {
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
-                  await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });
-                  console.log('Closed #' + existing.number);
+                for (const issue of matching) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed #' + issue.number);
                 }
               } else {
                 try {
@@ -335,9 +548,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
-                  console.log('Updated #' + existing.number);
+                if (matching.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
+                  console.log('Updated #' + matching[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);
@@ -346,3 +559,14 @@ jobs:
             } catch (err) {
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  behind-check:
+    needs: release-gate
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

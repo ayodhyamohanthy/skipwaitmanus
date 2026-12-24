@@ -83,6 +83,26 @@ describe("goal /admin (D-048-p3-admin)", () => {
     expect(screen.getByText("1 company suggestion waiting")).toBeTruthy();
   });
 
+  it("keeps sandbox reports and suggestions out of waiting counts, urgent and the oldest case", async () => {
+    stub({
+      reports: reply({ reports: [
+        { ...REPORTS[0], id: 90, reason: "QA sandbox report", urgent: true, sandbox: true, createdAt: "2026-07-01T08:00:00.000Z" },
+        REPORTS[0],
+      ] }),
+      suggestions: reply({ suggestions: [
+        { ...SUGGESTIONS[0], id: 6, companyName: "QA Sandbox Co", sandbox: true, createdAt: "2026-06-01T08:00:00.000Z" },
+        SUGGESTIONS[0],
+      ] }),
+    });
+    renderPage(<GoalAdminOverview />);
+    expect(await screen.findByText("1 open report · 1 urgent")).toBeTruthy();
+    expect(screen.getByText("1 company suggestion waiting")).toBeTruthy();
+    const step = nextStep();
+    expect(step.textContent).toMatch(/Oldest open case: New company: Acme Corp/);
+    expect(step.textContent).not.toMatch(/QA Sandbox/);
+    expect(within(step).getByRole("link", { name: "Open the oldest case" }).getAttribute("href")).toBe("/admin-review?tab=companies");
+  });
+
   it("says so honestly when nothing needs a decision", async () => {
     stub({ reports: reply({ reports: [REPORTS[1]] }), suggestions: reply({ suggestions: [] }), queue: reply({ items: [] }) });
     renderPage(<GoalAdminOverview />);
@@ -184,6 +204,20 @@ describe("goal /admin-review (D-048-p3-admin)", () => {
     expect(await screen.findByText("Decision: Resolved")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Audit trail" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Record decision" })).toBeNull();
+  });
+
+  it("keeps sandbox rows in the review queue with a plain QA / sandbox marker and still lets the administrator decide them", async () => {
+    const sandboxReport = { ...REPORTS[0], id: 90, reason: "QA sandbox report", urgent: true, sandbox: true };
+    const fetchMock = stub({ reports: reply({ reports: [sandboxReport, REPORTS[0]] }), suggestions: reply({ suggestions: [] }), queue: reply({ items: [] }) });
+    search.value = "tab=reports";
+    renderPage(<GoalAdminReview />);
+    expect(await screen.findByRole("heading", { level: 2, name: "QA sandbox report" })).toBeTruthy();
+    expect(screen.getByText("QA / sandbox")).toBeTruthy();
+    expect(screen.queryByText(/reviewer\.skipwait\.me/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Dismiss, no violation/ }));
+    fireEvent.change(screen.getByLabelText(/Reviewer note/), { target: { value: "QA sandbox report dismissed." } });
+    fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
+    await waitFor(() => expect(decisionCall(fetchMock)).toEqual({ url: "/api/admin/safety-reports/90/decision", method: "POST", body: { status: "dismissed", note: "QA sandbox report dismissed." } }));
   });
 
   it("shows an honest empty queue", async () => {

@@ -1,0 +1,75 @@
+# JOBS-company-registries-wire: the built company-registry lookup never runs
+
+| Field | Value |
+|---|---|
+| Task / tier | `JOBS-company-registries-wire` / Tier 2 |
+| Lane / branch | `jobs-company-registries-wire` / `agent/queue/jobs-company-registries-wire` |
+| Packet | `docs/plans/JOBS-company-registries-wire.md` |
+| Checked | main `8cbd28744`, D-999 |
+| Depends on | none (`JOBS-company-registries` is done) |
+
+## Why
+
+`JOBS-company-registries` (D-609, PR merged 2026-12-19, row `done`) built the open company-registry
+lookup — GLEIF LEI (CC0), SEC EDGAR and UK Companies House — "as sources of legal names, countries
+and official domains for directory companies and discovery candidates; never a source of jobs"
+(`docs/plans/JOBS-engine.md` §3.18). The lookup is never called and its key is not wired:
+
+- **Nothing calls the lookup.** `server/companyRegistries.ts:24` exports
+  `REGISTRY_SOURCES = ["gleif", "sec-edgar", "companies-house"]`, `:286` `rankRegistryCompanies` and
+  `:329` `lookupCompanyRegistries`, but `grep -rn "lookupCompanyRegistries|rankRegistryCompanies|companyRegistries"`
+  matches only the module and `server/companyRegistries.test.ts`. No directory, discovery, admin
+  import or sync path calls it.
+- **The Companies House key is not declared or forwarded.** The packet §3.18 names the runtime
+  secret `COMPANIES_HOUSE_API_KEY` ("declared and forwarded like `USAJOBS_API_KEY`"), but
+  `.env.example`, `src/worker.ts` and `server/configContract.test.ts` do not mention
+  `COMPANIES_HOUSE_API_KEY` (nor `USAJOBS_API_KEY`); the owner's key on the cloud environment
+  cannot reach the container.
+- **The packet's own status records no wiring.** `docs/plans/JOBS-engine.md:321` reports the
+  module, its tests and a live probe only; no row or pull request has picked up the wiring.
+
+No open row or pull request covers it: `JOBS-company-registries` is done, `JOBS-official-feeds-wire`
+(D-999) is the separate JobTech feed wiring, `COMPANY-directory-create-path` (D-573) is the admin
+bulk import, and open PRs checked 21 Dec 2026 have no registry wiring.
+
+## What to build (`owns`)
+
+- **`server/companyRegistries.ts`** (only if a contract fix is needed) and its caller: wire
+  `lookupCompanyRegistries` / `rankRegistryCompanies` into the company directory/discovery path the
+  packet §3.18 names — a company-name lookup that returns legal name, country, official domain,
+  status and record URL for directory companies and discovery candidates, never jobs. Use the
+  existing `COMPANIES_HOUSE_API_KEY` env name and `REGISTRY_USER_AGENT`; keep the 5-second timeout,
+  Zod validation, per-source failure isolation and `no_key` behaviour.
+- **`.env.example`, `src/worker.ts`, `server/configContract.test.ts`**: declare
+  `COMPANIES_HOUSE_API_KEY` (blank, secret, server-only) and forward it in the container
+  allowlist, pinned by the config-contract test; add `USAJOBS_API_KEY`/`USAJOBS_USER_AGENT` only if
+  the same change needs them (they stay unused while USAJOBS is not cleared).
+- **The caller surface**: the admin company import (`server/companyDirectoryImport.ts`) or the
+  company discovery/directory read that the packet names — show the registry match beside the
+  typed name/domain so an admin or the discovery sweep can confirm the legal name, country and
+  official domain before a company is created; never auto-create a company from a registry answer
+  alone.
+- **Red-first tests**: `server/companyRegistries.test.ts` (existing), the caller's test (a lookup
+  returns the ranked registry companies and the caller uses them; a failed source degrades; no key
+  makes Companies House `no_key`), `server/configContract.test.ts` (the key is declared and
+  forwarded), and the admin/discovery surface test.
+- **Docs**: update `docs/plans/JOBS-engine.md` §3.18 Status (wiring done) and this packet's Status.
+- **Proof**: focused Vitest files, `pnpm check`, design-token audit, migration lint, deploy-trigger
+  check, `pnpm build`, and a live readback after deploy (the caller shows a registry match for a
+  known company; Companies House stays `no_key` until the owner's key is set).
+
+## Never
+
+- Read a job board from a registry (the registries are never a source of jobs).
+- Auto-create or overwrite a company from a registry answer alone; keep the D-573 import rules
+  (unresolvable domain rejected, taken domain/slug skipped).
+- Add a schema, migration, switch, dependency, price, money, login, identity, privacy, legal or
+  ranking-order change.
+
+Shares `server/companyDirectoryImport.ts`, `server/companyDirectoryRoutes.ts` and
+`server/companyDiscovery.ts` with the open company rows; whoever lands second merges current main
+and keeps both changes.
+
+## Status
+
+- `JOBS-company-registries-wire`: in progress — new-provider-19/deepseekv4.1-flash-1214 · d964 — 2026-12-21 — branch agent/queue/jobs-company-registries-wire — [PR #4324](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4324) open at `eba26d29f` (merged origin/main): `server/companyDirectoryImport.ts` asks `lookupCompanyRegistries` for each row the plan would add and carries `registryMatches` (ranked legal name, country, official domain, status, record URL), `registryDegraded` and `registrySources` beside the typed name and domain; a failed source or a missing key degrades honestly, a lookup that throws never changes the decision, and a registry answer never creates a company. `COMPANIES_HOUSE_API_KEY` is declared blank in `.env.example`, forwarded in `src/worker.ts` and pinned in `server/configContract.test.ts`. Focused tests 81/81 (9 red first), `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` clean; PR required CI green. Landing is held by the red live release (D-212/D-520 (5), incident #4262); deploy and live readback pending release.

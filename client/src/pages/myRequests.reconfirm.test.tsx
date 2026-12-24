@@ -3,7 +3,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 
 const flags = vi.hoisted(() => ({ enabled: true }));
 vi.mock("@shared/askReconfirm", async importOriginal => ({
@@ -51,7 +51,7 @@ function setup(options: { awaiting?: boolean; fail?: boolean; malformed?: boolea
   });
   vi.stubGlobal("fetch", fetch);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
   return fetch;
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); flags.enabled = true; });
@@ -60,7 +60,8 @@ describe("My Requests confirmation", () => {
   it("shows a Confirm control only for an awaiting request and refreshes after success", async () => {
     const fetch = setup();
     await screen.findByText("Platform Engineer");
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    // PERF-phone-budget-2500-next: the reconfirm control loads on demand, so wait for its chunk.
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull());
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/reconfirm"))).toHaveLength(1);
     expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === "/conversation/501")).toBe(true);
@@ -83,7 +84,7 @@ describe("My Requests confirmation", () => {
   it.each([{ fail: true }, { network: true }, { malformed: true }])("explains a failed confirmation and preserves a retry (%o)", async failure => {
     setup(failure);
     await screen.findByText("Platform Engineer");
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
     expect((await screen.findByRole("alert")).textContent).toContain("We couldn’t confirm this referral request.");
     expect(screen.getByRole("button", { name: "Confirm" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByText("Still want this referral request sent? Confirm to send it.")).toBeTruthy();

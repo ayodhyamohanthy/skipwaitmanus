@@ -10,6 +10,7 @@ import type { DiscoveredCompanyRef } from "../shared/discoveredJobs";
 import type { BoardIo } from "./discoveredJobBoards";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { careerJob, careerLinkSchema } from "./jobSources/careerJson";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, type CatalogEmploymentType, type CatalogSalaryFields } from "./jobSources/greenhouse";
 import { permittedCareerRead } from "./jobSources/careerRead";
 import { isJobPageUrl, isOfficialUrl } from "./careersSiteDetect";
 
@@ -36,14 +37,22 @@ export function jobPageCandidates(urls: string[], domain: string): string[] {
 }
 
 const text = z.string().max(20_000);
+// JOBS-careers-page-per-org (D-1127, 24 Dec 2026): a posting description is not a title. Deel's pages run past
+// 20,000 characters on a handful of roles, and the shared 20k cap made zod reject the whole block, which threw that
+// page away and (by the harvest's own rule) refused the whole board. The long form is kept in full; nothing is
+// truncated, and every other field keeps the tight cap.
+const longText = z.string().max(200_000);
 const link = z.string().max(2_000);
 const organizationSchema = z.object({ name: text.optional(), sameAs: z.union([link, z.array(link)]).optional(), url: link.optional() });
 const placeSchema = z.object({ address: z.union([z.string().max(500), z.object({ addressLocality: text.optional(), addressRegion: text.optional(), addressCountry: z.union([text, z.object({ name: text.optional() })]).optional() })]).optional() });
 const postingSchema = z.object({
-  title: z.string().trim().min(1).max(300), url: link.optional(), description: text.optional(), datePosted: z.string().max(40).optional(),
+  title: z.string().trim().min(1).max(300), url: link.optional(), description: longText.optional(), datePosted: z.string().max(40).optional(),
   validThrough: z.string().max(40).optional(), hiringOrganization: z.union([organizationSchema, z.string().max(300)]).optional(),
-  jobLocationType: z.union([z.string().max(40), z.array(z.string().max(40))]).optional(), jobLocation: z.union([placeSchema, z.array(placeSchema).max(50)]).optional(),
+  jobLocationType: z.union([z.string().max(40), z.array(z.string().max(40))]).optional(), // D-1127: a remote posting can name a place for every country it hires in. 50 was a sample-size guess, and a
+  // Deel role listing 60 countries threw the whole posting away. 250 is still a cap, not an invitation.
+  jobLocation: z.union([placeSchema, z.array(placeSchema).max(250)]).optional(),
   employmentType: z.unknown().optional(),
+  baseSalary: z.unknown().optional(),
 });
 const jsonSchema = z.json();
 type JsonValue = z.infer<typeof jsonSchema>;
@@ -69,6 +78,46 @@ const placeText = (place: z.infer<typeof placeSchema>): string => {
   return [address.addressLocality, address.addressRegion, country].map(part => part?.trim()).filter(Boolean).join(", ");
 };
 
+// JOBS-search-scale (section 4.4): only the posting's own structured JobPosting fields are read. A posting
+// without them, or with a shape the schema.org vocabulary does not define, leaves them null (never guessed).
+const baseSalaryAmountSchema = z.object({
+  value: z.union([
+    z.number(),
+    z.object({
+      value: z.number().optional(), minValue: z.number().optional(), maxValue: z.number().optional(),
+      unitText: z.string().max(20).optional(),
+    }).passthrough(),
+  ]).optional(),
+  minValue: z.number().optional(), maxValue: z.number().optional(), unitText: z.string().max(20).optional(),
+  currency: z.string().max(8).optional(),
+}).passthrough();
+
+function jsonLdEmploymentType(value: unknown): CatalogEmploymentType | undefined {
+  for (const item of Array.isArray(value) ? value : [value]) {
+    if (typeof item !== "string") continue;
+    const mapped = catalogEmploymentTypeFromSource(item);
+    if (mapped) return mapped;
+  }
+  return undefined;
+}
+
+function jsonLdSalary(value: unknown): CatalogSalaryFields | undefined {
+  for (const item of Array.isArray(value) ? value : [value]) {
+    const parsed = baseSalaryAmountSchema.safeParse(item);
+    if (!parsed.success) continue;
+    const { value: amount, minValue, maxValue, unitText, currency } = parsed.data;
+    const nested = typeof amount === "number" ? undefined : amount;
+    const fields = catalogSalaryFields({
+      min: nested?.minValue ?? nested?.value ?? minValue ?? (typeof amount === "number" ? amount : undefined),
+      max: nested?.maxValue ?? nested?.value ?? maxValue ?? (typeof amount === "number" ? amount : undefined),
+      currency,
+      period: nested?.unitText ?? unitText,
+    });
+    if (fields.salaryMin !== null || fields.salaryMax !== null) return fields;
+  }
+  return undefined;
+}
+
 /** The company's open JobPostings on one of its own job pages; throws on malformed JSON-LD. */
 export function parseJobPage(html: string, pageUrl: string, nowMs: number, company: DiscoveredCompanyRef): NormalizedCatalogJob[] {
   const jobs: NormalizedCatalogJob[] = [];
@@ -87,11 +136,18 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
       }
       const url = careerLinkSchema.safeParse(posting.url ? new URL(posting.url, pageUrl).href : pageUrl);
       const places = posting.jobLocation ? (Array.isArray(posting.jobLocation) ? posting.jobLocation : [posting.jobLocation]) : [];
+      // D-1127: the first place is the posting's headline location. Without it a board that names places only in
+      // jobLocation publishes every job as "Not specified" (server/db.ts:2823 reads rawLocation).
+      const placeTexts = Array.from(new Set(places.map(placeText).filter(Boolean)));
       const modes = Array.isArray(posting.jobLocationType) ? posting.jobLocationType : [posting.jobLocationType ?? ""];
+      const employmentType = jsonLdEmploymentType(posting.employmentType);
+      const salary = jsonLdSalary(posting.baseSalary);
       jobs.push(careerJob({
         id: jobs.length ? `${pageUrl}#${jobs.length + 1}` : pageUrl, title: posting.title, url: url.success ? url.data : pageUrl,
-        locations: Array.from(new Set(places.map(placeText).filter(Boolean))), mode: modes.includes("TELECOMMUTE") ? "remote" : null,
+        locations: placeTexts, location: placeTexts[0] ?? null, mode: modes.includes("TELECOMMUTE") ? "remote" : null,
         description: posting.description, date: posting.datePosted,
+        ...(employmentType ? { employmentType } : {}),
+        ...(salary ? { salary: { min: salary.salaryMin, max: salary.salaryMax, currency: salary.salaryCurrency, period: salary.salaryPeriod } } : {}),
       }));
       return;
     }
@@ -99,16 +155,32 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
   };
   for (const script of Array.from(html.matchAll(/<script\b([^>]{0,2000})>([\s\S]*?)<\/script\b[^>]*>/gi))) {
     if (!/\btype\s*=\s*["']application\/ld\+json["']/i.test(script[1])) continue;
-    visit(jsonSchema.parse(JSON.parse(script[2])), 0);
+    const parsed = JSON.parse(script[2]);
+    // D-1127: a block that is not an object or an array (a bare null or a scalar) cannot hold a posting, so it is
+    // skipped rather than throwing the page away. Deel has pages with exactly that as a second block, and one bad
+    // block used to discard the whole page - and with it, by the harvest's rule, the whole board. Malformed JSON
+    // still throws: that is a page we cannot read honestly.
+    if (parsed === null || typeof parsed !== "object") continue;
+    visit(jsonSchema.parse(parsed), 0);
   }
   return jobs;
 }
 
-export type JsonLdOptions = { nowMs: number; deadlineAt: number; max?: number };
+export type JsonLdOptions = {
+  nowMs: number;
+  deadlineAt: number;
+  max?: number;
+  /**
+   * JOBS-careers-page-per-org (D-1127): the caller has already established that every page is a job page on the
+   * board's own host, as a per-org sitemap does, so the /jobs/-shaped path filter is skipped. Off by default, so
+   * every existing caller keeps the filter that stops a sitemap's blog pages being read as postings.
+   */
+  pagesAreJobPages?: boolean;
+};
 
 /** Every job page read in full, or no list at all. */
 export async function readJsonLdJobs(io: BoardIo, pages: string[], company: DiscoveredCompanyRef, opts: JsonLdOptions): Promise<JsonLdHarvest> {
-  const targets = jobPageCandidates(pages, company.domain);
+  const targets = opts.pagesAreJobPages ? Array.from(new Set(pages)) : jobPageCandidates(pages, company.domain);
   if (!targets.length) return { status: "none" };
   if (targets.length > (opts.max ?? JOB_PAGES_MAX)) return { status: "too_many", pages: targets.length };
   const jobs = new Map<string, NormalizedCatalogJob>();

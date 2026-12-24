@@ -57,6 +57,8 @@ Make the linking, current-employer, gap and recovery contracts executable before
 
 Every exported object schema has a corresponding inferred domain type. Requests are route-selected v1; response and internal envelopes require literal `version: 1`. Unknown fields/versions fail closed. Changing a version requires a coordinated producer, persisted-receipt and consumer migration with compatibility proof. No public email-display field is provided in v1. The source revocation snapshot is exact UTC milliseconds, not a rounded second; services still check actual scoped/global session revocation and active source identity.
 
+`.routes` (2026-12-17) adds only route-addressing and start-response exports to the same module without changing any v1 field: `REFERRER_CONTINUITY_BASE_PATH`, `REFERRER_CONTINUITY_PATHS`, `referrerContinuityOperationPath(operationId)` and `personalLoginStartResponseSchema` / `PersonalLoginStartResponse` (`{ response, authorizationUrl: string | null }`). Both creation switches remain off.
+
 The parent §3 contract/blueprint handoff binds each column to these schemas. Migration, real row-lock races, provider attestation, mounted routes and production acceptance remain the respective child rows' work. Both creation switches remain off.
 
 ## Persistence blueprint handoff

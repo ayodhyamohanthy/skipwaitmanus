@@ -47,7 +47,8 @@ async function openContext(browser, spec, origin, fixture, snapshot) {
   const { deviceScaleFactor, isMobile, hasTouch, ...viewport } = spec;
   const context = await browser.newContext({ viewport, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: "block",
     reducedMotion: "reduce", colorScheme: "light", locale: "en-US", timezoneId: "Asia/Kolkata" });
-  await context.addInitScript(entries => { for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value)); }, fixture.localStorage);
+  // Opaque-origin documents that appear during the run deny localStorage; the consent/language marks only matter on the app document.
+  await context.addInitScript(entries => { try { for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value)); } catch { /* opaque-origin document */ } }, fixture.localStorage);
   const api = await installNetwork(context, origin, fixture, snapshot.hashes);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -74,7 +75,7 @@ async function main() {
   const receipt = { version: 1, task: "D-048-K-kit-saved-alerts", primary: "GPT-6.1 Sol · 9543", route: "/alerts", stage: "local-fictional-browser-proof",
     startedAt: new Date().toISOString(), head, branch, node: process.version, sourceSha256, build: { sha256: snapshot.sha256, fileCount: snapshot.fileCount, inspected: snapshot.inspected },
     isolation: { freshContexts: true, serviceWorkers: "blocked", externalRequests: "refused and fail run", publicApi: "fixture-only", alertApi: "deferred fixture replies", realProviderCalls: false },
-    consoleAllowlist: [{ exact: AUTH_WARNING, reason: "SDK-free local server-session fixture" }, { exact: HTTP_500, reason: "Only a recorded intentional 500 on the exact SavedAlerts path" }],
+    consoleAllowlist: [{ exact: AUTH_WARNING, reason: "SDK-free local server-session fixture" }, { exact: HTTP_500, reason: "Only a recorded intentional 500 on the exact SavedAlerts path" }, { prefix: "[API Query Error] Error: We could not load your saved alerts", reason: "Global query-error logger for the same planned initial 500" }],
     offlineCopy: options["--offline-copy"], viewports: [], passed: false, canonicalSignedInAcceptance: "not performed by this local harness" };
   let server;
   let browser;

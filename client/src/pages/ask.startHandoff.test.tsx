@@ -11,7 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
+import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
 import Ask from "./Ask";
+import GoalStart from "./goal/start/GoalStart";
+
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => null }));
 
 const { go, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -84,6 +88,19 @@ describe("the /start hand-off into the real ask form", () => {
     await waitFor(() => expect(linkInput().value).toBe(LINK));
   });
 
+  it("shows the link a fresh /start Continue confirmed, not an older saved prefill's job or reasons (D-1146)", async () => {
+    localStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "https://jobs.ashbyhq.com/airwallex/089c7a41-f382-4312-a24c-b98121cc132d", note: "I led the payments launch at my last company.", savedAt: Date.now() - 60_000 }));
+    window.history.replaceState({}, "", "/start");
+    const startView = render(<GoalStart />);
+    fireEvent.change(screen.getByLabelText("Target Role URL"), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    startView.unmount();
+    window.history.replaceState({}, "", "/ask");
+    renderPage();
+    await waitFor(() => expect(linkInput().value).toBe(LINK));
+    expect((screen.getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("keeps the session prefill ahead of the start draft", async () => {
     writeHandoff(Date.now());
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "https://jobs.infosys.com/role/42", note: "", savedAt: Date.now() }));
@@ -130,10 +147,30 @@ describe("extension links into the real ask composer", () => {
     const page = renderPage();
     await waitFor(() => expect(linkInput().value).toBe(LINK));
     expect(await screen.findByText(/From the posting: Product designer at Wipro/)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK }) }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK, source: "direct", step: "ask_link_valid" }) }));
     fireEvent.change(linkInput(), { target: { value: "https://careers.wipro.com/jobs/edited" } });
     page.rerender(<QueryClientProvider client={new QueryClient()}><Ask /></QueryClientProvider>);
     expect(linkInput().value).toBe("https://careers.wipro.com/jobs/edited");
+  });
+
+  it("blocks Send for an extension link on an unreadable host and keeps the reasons for choosing a company (D-781)", async () => {
+    authState.isSignedIn = false;
+    enter("https://www.linkedin.com/jobs/view/1234567890/");
+    stubFetch();
+    renderPage();
+    await waitFor(() => expect(linkInput().value).toBe("https://linkedin.com/jobs/view/1234567890"));
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Sign in and send" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a redesign that reduced checkout failures for customers." } });
+    fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
+    expect(go).toHaveBeenCalledWith("/explore");
+    expect(signIn).not.toHaveBeenCalled();
+    expect(JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null")).toMatchObject({
+      companySlug: null,
+      targetRoleUrl: "",
+      note: "Led a redesign that reduced checkout failures for customers.",
+    });
   });
 
   it("preserves a saved session prefill over the incoming extension URL", async () => {

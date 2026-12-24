@@ -3,8 +3,8 @@ import { Link } from "wouter";
 import { GoalButton, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
 import { applySeo } from "@/lib/seo";
 import { tokenReturnPath } from "@/lib/tokens";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
+import { referDoorHref } from "@/lib/referrerSignIn";
+import { MONEY_SENTENCE_SHORT, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, PREMIUM_PAGE_DESCRIPTION } from "@shared/moneyCopy";
 import { REFERRERS_NEVER_PAY } from "@shared/referrerPurchases";
 import { useLocationSearch } from "../sign-in/useLocationSearch";
 import { usePremiumPayment } from "./usePremiumPayment";
@@ -29,14 +29,16 @@ function PremiumFlow({ search }: { search: string }) {
   useEffect(() => {
     applySeo({
       title: "Get more referral requests",
-      description: "Extra referral requests are paused. Existing balances still work. Get help with a recent payment.",
+      description: PREMIUM_PAGE_DESCRIPTION,
       path: "/premium",
     });
   }, []);
 
-  let label = "Extra referral requests are paused.";
-  let reason = "We are not selling extra referral requests right now. Referral requests already in your account still work.";
-  let action = <GoalButton variant="primary" asChild className="mt-4"><Link href={back}>Back to my referral request</Link></GoalButton>;
+  // Legacy packs stay paused; while banded sales are on, extra referrals are bought with a plan
+  // on /plans, from the one shared source (FIRSTVISIT-pricing-consistency, D-219, D-370 (6)).
+  let label = PREMIUM_EXTRAS_LABEL;
+  let reason = PREMIUM_EXTRAS_REASON;
+  let action = <GoalButton variant="primary" asChild className="mt-4"><Link href={PREMIUM_NEXT_HREF}>{PREMIUM_NEXT_LABEL}</Link></GoalButton>;
 
   if (pending) {
     label = !auth.isLoaded
@@ -66,7 +68,7 @@ function PremiumFlow({ search }: { search: string }) {
       ? <GoalButton variant="primary" className="mt-4" disabledReason="Checking sign-in…">Checking sign-in…</GoalButton>
       : !auth.isSignedIn
         ? role === "referrer"
-          ? <GoalButton variant="primary" asChild className="mt-4"><Link href={referrerSignInHref(`/premium${search}`)}>Sign in to confirm payment</Link></GoalButton>
+          ? <GoalButton variant="primary" asChild className="mt-4"><Link href={referDoorHref(`/premium${search}`)}>Sign in to confirm payment</Link></GoalButton>
           : <GoalButton variant="primary" className="mt-4" onClick={() => auth.openSignIn({ returnTo: `/premium${search}` })}>Sign in to confirm payment</GoalButton>
         : <GoalButton variant="primary" asChild className="mt-4"><Link href={needsHelp ? "/support" : back}>{needsHelp ? "Get help with this payment" : recovery.state === "credited" ? "Use my referral requests" : "Continue"}</Link></GoalButton>;
   } else if (referrerOff) {

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // ADMIN-support-view (D-393) goal /admin/users/:id/support: the page opens "Fix one person's problem.",
-// shows one person's identity, wallet, requests and activity, states the plain-words cause and fix, keeps
-// the sandbox control off until QA-sandbox-requests lands, and never renders another account. Fixtures are
-// synthetic; no real account, email or request is used.
+// shows one person's identity, wallet, requests and activity, states the plain-words cause and fix, offers
+// the sandbox handoff when the request has a job link (ADMIN-sandbox-ask-release, D-801), and never renders
+// another account. Fixtures are synthetic; no real account, email or request is used.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import { assertGoalPage } from "@/test/goalPageContract";
 import GoalAdminSupport, { GOAL_PAGE } from "./GoalAdminSupport";
 
@@ -39,7 +40,7 @@ const VIEW = {
     createdAt: "2026-11-20T10:00:00.000Z", updatedAt: "2026-11-21T10:00:00.000Z",
     state: { label: "Privately routed", reason: "It remains private while a verified employee decides whether to claim it." },
     timeline: [{ id: 410, action: "created", fromStatus: "none", resultingStatus: "pending", role: "seeker", createdAt: "2026-11-20T10:00:00.000Z" }],
-    sandbox: { available: false, companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" },
+    sandbox: { available: true, companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" },
   }],
   activity: [{ id: 501, action: "company_referral.company_cap_reached", outcome: "denied", metadata: null, createdAt: "2026-11-24T09:00:00.000Z" }],
   newestFailures: [{
@@ -74,6 +75,23 @@ describe("goal /admin/users/:id/support", () => {
     assertGoalPage(container, GOAL_PAGE);
   });
 
+  // A11Y-admin-ops-scroll-region: the wallet ledger and activity tables scroll sideways on a phone
+  // with no focusable child, so each scroll wrapper must be a reachable, named region
+  // (axe scrollable-region-focusable).
+  it("makes the wallet ledger and activity table scroll wrappers keyboard-reachable and named", async () => {
+    stub();
+    renderPage();
+    await screen.findByText("Person Seven");
+    for (const [regionName, tableName] of [["Wallet and referral ledger table", "Wallet and referral ledger"], ["Recent activity table", "Last 90 days activity"]]) {
+      const region = screen.getByRole("region", { name: regionName });
+      expect(region.getAttribute("tabindex")).toBe("0");
+      expect(region.className).toContain("overflow-x-auto");
+      expect(region.className).toContain("focus-visible:shadow-g-focus");
+      const table = within(region).getByRole("table", { name: tableName });
+      expect(table.getAttribute("aria-label")).toBe(tableName);
+    }
+  });
+
   it("shows the person's identity, wallet, request and activity", async () => {
     stub();
     renderPage();
@@ -82,7 +100,8 @@ describe("goal /admin/users/:id/support", () => {
     expect(screen.getByText("Backend engineer")).toBeTruthy();
     expect(screen.getByText(/Privately routed/)).toBeTruthy();
     expect(screen.getByText("spend")).toBeTruthy();
-    expect(screen.getByText("company_referral.company_cap_reached")).toBeTruthy();
+    // The action appears twice: in the failure summary line and in the last-90-days activity table.
+    expect(screen.getAllByText("company_referral.company_cap_reached")).toHaveLength(2);
   });
 
   it("states the plain-words cause and the existing admin action that fixes it", async () => {
@@ -93,12 +112,31 @@ describe("goal /admin/users/:id/support", () => {
     expect(screen.getAllByRole("link", { name: "Open the activity log" }).length).toBeGreaterThan(0);
   });
 
-  it("keeps the sandbox control off with the plain reason until QA-sandbox-requests lands", async () => {
+  it("enables the sandbox control when the request has a job link and opens /ask with the prefill", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    sessionStorage.clear();
     stub();
     renderPage();
     const control = await screen.findByRole("button", { name: "Try this in the sandbox" });
+    expect(control.getAttribute("aria-disabled")).not.toBe("true");
+    expect(screen.queryByText(/Sandbox requests arrive with QA-sandbox-requests/)).toBeNull();
+    fireEvent.click(control);
+    expect(assign).toHaveBeenCalledWith("/ask");
+    expect(JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null")).toMatchObject({ companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1", note: "" });
+  });
+
+  it("keeps the sandbox control off with a truthful reason when the request has no job link", async () => {
+    const noLink = {
+      ...VIEW,
+      requests: [{ ...VIEW.requests[0], targetRoleUrl: null, sandbox: { available: false, companySlug: "example.test", targetRoleUrl: null } }],
+    };
+    stub(noLink);
+    renderPage();
+    const control = await screen.findByRole("button", { name: "Try this in the sandbox" });
     expect(control.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText(/Sandbox requests arrive with QA-sandbox-requests/)).toBeTruthy();
+    expect(screen.getByText("This request has no job link to open.")).toBeTruthy();
+    expect(screen.queryByText(/Sandbox requests arrive with QA-sandbox-requests/)).toBeNull();
   });
 
   it("asks for sign-in instead of showing a person when signed out", async () => {

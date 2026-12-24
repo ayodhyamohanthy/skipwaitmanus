@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG_PLANS, FREE_PLAN } from "@shared/planCatalog";
-import { activePaidPlan, creditFrom, fairnessRules, planCards, planFaqs, planLimits } from "./planCatalog";
+import { activePaidPlan, creditFrom, fairnessRules, hasActivePaidPlan, planCards, planFaqs, planLimits } from "./planCatalog";
 
 // D-012 item 3: messages with a referrer open only after that referrer accepts,
 // on every plan, so no plan copy may sell messaging referrers or faster answers.
@@ -83,6 +83,25 @@ describe("plan catalog copy after D-012 item 3 and D-067", () => {
     }
     const held = { plan: "start", subscriptionStatus: "non_renewing", subscriptionCurrentTermEnd: "2026-11-06T00:00:00.000Z" } as never;
     expect(activePaidPlan(held)?.id).toBe("start");
+  });
+
+  // D-968: the banded plans on sale are paid plans too, while retired and unknown ids stay Free.
+  it("reads an active banded plan as a paid plan while retired and unknown ids stay Free", () => {
+    for (const plan of ["early_to_mid", "mid_to_senior", "senior_to_executive"]) {
+      for (const subscriptionStatus of ["active", "non_renewing"]) {
+        const summary = { plan, subscriptionStatus, subscriptionCurrentTermEnd: "2027-01-20T00:00:00.000Z" } as never;
+        expect(hasActivePaidPlan(summary)).toBe(true);
+        // The catalog-only helper still returns null for a banded plan (Plans.tsx keeps its types).
+        expect(activePaidPlan(summary)).toBeNull();
+      }
+      expect(hasActivePaidPlan({ plan, subscriptionStatus: "canceled", subscriptionCurrentTermEnd: "2027-01-20T00:00:00.000Z" } as never)).toBe(false);
+      expect(hasActivePaidPlan({ plan, subscriptionStatus: null, subscriptionCurrentTermEnd: null } as never)).toBe(false);
+    }
+    for (const plan of ["pro", "max", "land_100", "unknown"]) {
+      expect(hasActivePaidPlan({ plan, subscriptionStatus: "active", subscriptionCurrentTermEnd: "2026-11-06T00:00:00.000Z" } as never)).toBe(false);
+    }
+    expect(hasActivePaidPlan({ plan: "start", subscriptionStatus: "active", subscriptionCurrentTermEnd: "2026-11-06T00:00:00.000Z" } as never)).toBe(true);
+    expect(hasActivePaidPlan(null)).toBe(false);
   });
 });
 

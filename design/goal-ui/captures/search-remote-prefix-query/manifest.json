@@ -1,0 +1,131 @@
+{
+  "kind": "synthetic-search-remote-prefix-query-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T19:20:56.861Z",
+  "sourceCommit": "dc93466288956a45d6d24ec08070646af8011f57",
+  "component": "client/src/pages/Explore.tsx, client/src/pages/jobs/JobsResultsPage.tsx, server/search.ts, server/jobExplorerStore.ts",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false,
+    "typeaheadForcedForFixture": true
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-remote-data-analyst",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-data-analyst",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=remote+data+analyst"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "jobs-remote-data-analyst",
+      "status": "passed",
+      "states": [
+        {
+          "state": "jobs-remote-data-analyst",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/jobs?q=data+analyst&workMode=remote"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-remote-data-analyst",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-data-analyst",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=remote+data+analyst"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "jobs-remote-data-analyst",
+      "status": "passed",
+      "states": [
+        {
+          "state": "jobs-remote-data-analyst",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/jobs?q=data+analyst&workMode=remote"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/search-remote-prefix-query/explore-remote-data-analyst-1280.png",
+    "design/goal-ui/captures/search-remote-prefix-query/jobs-remote-data-analyst-1280.png",
+    "design/goal-ui/captures/search-remote-prefix-query/explore-remote-data-analyst-390.png",
+    "design/goal-ui/captures/search-remote-prefix-query/jobs-remote-data-analyst-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/search/catalog data",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T19:21:02.716Z"
+}

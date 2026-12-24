@@ -1,0 +1,24 @@
+{
+  "id": "REL-api-sample-truth",
+  "title": "One /api/health answer names a container instance, not the release: the web deploy target reads until it sees the commit refs/tags/api-runtime names, and a served API that is an ancestor of that tag is a rollout in flight for a bounded window (light 5 not-green, not red) instead of holding every landing",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REL-api-sample-truth.md",
+  "tier": 2,
+  "lane": "rel-api-sample-truth",
+  "branch": "agent/queue/rel-api-sample-truth",
+  "status": "todo",
+  "syncedTo": "D-1119",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/rollbackTarget.mjs",
+    "scripts/nextTaskReleaseCore.mjs",
+    "scripts/nextTaskReleaseRead.mjs",
+    "scripts/rollbackTarget.test.ts",
+    "scripts/nextTaskRelease.test.ts",
+    "docs/plans/REL-api-sample-truth.md",
+    "docs/plans/tasks/1383-REL-api-sample-truth.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-434, D-437, D-153, D-200; D-1119, D-1113, D-1106, D-212, D-520 (5)): measured 22 Dec 2026 UTC — refs/tags/api-runtime named a1ab409da (target dated 13:07:45Z) while Deploy Web run #1724 (head 4653cc59e) recorded release/web-target b61c9ccf at 13:37:11Z from a single /api/health/ready sample taken at ~13:28Z, and the live web has carried b61c9ccf since; the same endpoint answered a1ab409da state=ready at 13:44:24Z. Two answers naming different commits nine minutes apart means more than one container version answers during a rollout, so one sample names an instance, not the release (scripts/rollbackTarget.mjs web-target is one fetch; liveApiCommit accepts any 200 ready). Between those reads the picker printed 'live release b61c9ccf is red on light 5; only a registered release fix or a documentation-only pull request lands', and the green PRs #4354 and #4424 reported themselves held by that light. A red light 5 bounds every non-docs landing (D-212/D-520 (5)), so a reader that calls a proceeding rollout breakage stops the queue's output while builds stay green. Fix per packet docs/plans/REL-api-sample-truth.md: web-target samples up to 5 times over 60s and takes the newest answer that is equal to or an ancestor of the api-runtime tag (never a commit off the tag's line, still fail-closed when unreadable); in nextTaskReleaseCore.mjs the API half of light 5 is green when served equals the tag, unknown when served is an ancestor and the newest Deploy API run is younger than 60 minutes, red when off the tag's line or when the ancestor outlives the window; ancestry decided with local git merge-base --is-ancestor so no GitHub read is added (D-1113); red-first tests in the existing scripts/rollbackTarget.test.ts and scripts/nextTaskRelease.test.ts. Web identity, release/verified, releaseLandingHold and the docs-only path are unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REL-api-sample-truth.md."
+}

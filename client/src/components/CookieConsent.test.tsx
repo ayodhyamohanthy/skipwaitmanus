@@ -153,3 +153,45 @@ describe("CookieConsent inline phone notice (BUG-2382)", () => {
     expect(consentV2).toHaveBeenLastCalledWith({ ad_Storage: "denied", analytics_Storage: "granted" });
   });
 });
+
+// D-490 A5: with no analytics project id built in, the banner says essential cookies only
+// and offers an acknowledgement instead of a choice the site could not honour.
+describe("CookieConsent without an analytics project id (D-490 A5)", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("shows the essential-cookies line and one acknowledgement, never an analytics choice", () => {
+    vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
+    render(<CookieConsent />);
+    const notice = screen.getByRole("dialog", { name: "Cookie notice" });
+    expect(notice.textContent).toContain("Cookies, honestly.");
+    expect(notice.textContent).toContain("Essential cookies only: they keep you signed in and the site working.");
+    expect(notice.textContent).not.toContain("Optional analytics help us improve");
+    expect(within(notice).getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+    expect(screen.queryByRole("button", { name: "Accept all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Essential only" })).toBeNull();
+    expect(consentV2).not.toHaveBeenCalled();
+  });
+
+  it("does not return for a visitor who already made a stored choice", () => {
+    vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
+    render(<CookieConsent />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+  });
+
+  it("stores essential and hides on Got it in every variant", () => {
+    vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
+    for (const variant of ["card", "bar", "inline"] as const) {
+      render(<CookieConsent variant={variant} />);
+      const notice = screen.getByRole("dialog", { name: "Cookie notice" });
+      expect(within(notice).getByRole("button", { name: "Got it" })).toBeTruthy();
+      fireEvent.click(within(notice).getByRole("button", { name: "Got it" }));
+      expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
+      expect(screen.queryByRole("dialog", { name: "Cookie notice" })).toBeNull();
+      cleanup();
+      window.localStorage.removeItem("skipwait:cookie-consent");
+    }
+  });
+});

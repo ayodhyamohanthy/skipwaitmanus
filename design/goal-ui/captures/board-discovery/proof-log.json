@@ -1,0 +1,58 @@
+[
+  {
+    "name": "1280 signed-in title search",
+    "detail": "4 discovered roles across Acorn/Birch/Cedar Labs, first results 916ms, signed-in chrome visible, overflow=0"
+  },
+  {
+    "name": "1280 detail and request",
+    "detail": "Apply href https://cedar-fixture.dev/careers/2 (new tab, noopener); Request a referral focused and saved draft -> /start"
+  },
+  {
+    "name": "1280 company page",
+    "detail": "acorn-labs lists Senior Software Engineer and Product Designer with Apply links"
+  },
+  {
+    "name": "1280 states",
+    "detail": "empty, error alert, offline notice and slow-loading status captured; overflow checks and axe scans passed"
+  },
+  {
+    "name": "keyboard",
+    "detail": "Tab order reached Search jobs, typed designer and Enter filtered to Product Designer; focused sequence: skipwait.me home > Explore companies > Roles > Openings > My referrals > Search jobs"
+  },
+  {
+    "name": "390 signed-in title search",
+    "detail": "4 discovered roles across Acorn/Birch/Cedar Labs, first results 909ms, signed-in chrome visible, overflow=0"
+  },
+  {
+    "name": "390 detail and request",
+    "detail": "Apply href https://cedar-fixture.dev/careers/2 (new tab, noopener); Request a referral focused and saved draft -> /start"
+  },
+  {
+    "name": "390 company page",
+    "detail": "acorn-labs lists Senior Software Engineer and Product Designer with Apply links"
+  },
+  {
+    "name": "390 states",
+    "detail": "empty, error alert, offline notice and slow-loading status captured; overflow checks and axe scans passed"
+  },
+  {
+    "name": "320 signed-in title search",
+    "detail": "4 discovered roles across Acorn/Birch/Cedar Labs, first results 903ms, signed-in chrome visible, overflow=0"
+  },
+  {
+    "name": "320 detail and request",
+    "detail": "Apply href https://cedar-fixture.dev/careers/2 (new tab, noopener); Request a referral focused and saved draft -> /start"
+  },
+  {
+    "name": "320 company page",
+    "detail": "acorn-labs lists Senior Software Engineer and Product Designer with Apply links"
+  },
+  {
+    "name": "320 states",
+    "detail": "empty, error alert, offline notice and slow-loading status captured; overflow checks and axe scans passed"
+  },
+  {
+    "name": "supported language",
+    "detail": "reviewed visible language es set locally: document lang=\"en\", jobs results render with no errors; this surface's search labels remain English-only today"
+  }
+]

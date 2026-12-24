@@ -1,0 +1,77 @@
+{
+  "results": [
+    {
+      "name": "desktop /for-companies claim link",
+      "detail": "visible"
+    },
+    {
+      "name": "desktop signed-out /company/claim",
+      "detail": "heading + generic seeker sign-in visible, no referrer funnel"
+    },
+    {
+      "name": "desktop account sign-in",
+      "detail": "account 21 ops@skipwait.me role=user"
+    },
+    {
+      "name": "desktop claim link requested",
+      "detail": "status shown; work email sent via captured mailbox"
+    },
+    {
+      "name": "captured mailbox link",
+      "detail": "to=ops@skipwait.me subject=\"Verify company aggregate access on skipwait.me\" token=14be5292…(64 hex) canonical origin=https://skipwait.me/company/claim#token=…"
+    },
+    {
+      "name": "same-account binding",
+      "detail": "different signed-in account refused (400 \"This verification link is invalid or expired\")"
+    },
+    {
+      "name": "unclaimed account dashboard denial",
+      "detail": "403 \"Verify a work email for this company first\""
+    },
+    {
+      "name": "confirm state",
+      "detail": "explicit confirm button shown; token removed from URL on mount"
+    },
+    {
+      "name": "desktop dashboard",
+      "detail": "redirected to /company/dashboard/skipwait, below-threshold state shown"
+    },
+    {
+      "name": "dashboard payload (below threshold)",
+      "detail": "{\"company\":{\"name\":\"skipwait.me\",\"slug\":\"skipwait\",\"domain\":\"skipwait.me\",\"openToReferrals\":true},\"signal\":{\"state\":\"insufficient\"}}"
+    },
+    {
+      "name": "single-use link",
+      "detail": "replay 400 \"This verification link is invalid or expired\"; GET confirm 404 (POST only)"
+    },
+    {
+      "name": "no per-person data",
+      "detail": "payload keys=company,signal; DOM+payload contain no referrer/seeker names, emails or ids"
+    },
+    {
+      "name": "mobile /for-companies + /company/claim",
+      "detail": "390 width rendered, horizontal overflow=0"
+    },
+    {
+      "name": "phone full journey",
+      "detail": "claim link → mailbox link → confirm → dashboard insufficient at 390; horizontal overflow=0"
+    },
+    {
+      "name": "desktop dashboard above threshold",
+      "detail": "signal={\"state\":\"shown\",\"usualFirstReplyDays\":2,\"answeredThisMonth\":5,\"referrersInside\":3} keys=company,signal; no per-person data in payload or DOM"
+    },
+    {
+      "name": "phone dashboard above threshold",
+      "detail": "shown state captured at 390"
+    },
+    {
+      "name": "answered-asks floor",
+      "detail": "3 referrers + 2 answered asks → signal insufficient, all figures hidden"
+    },
+    {
+      "name": "no account/profile mutation",
+      "detail": "claimant user role unchanged (user), no profile row created by confirm"
+    }
+  ],
+  "captures": "/tmp/cdcf-captures"
+}

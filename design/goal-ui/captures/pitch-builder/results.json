@@ -1,0 +1,44 @@
+{
+  "note": "Fictional local fixtures; build has PITCH_BUILDER_ENABLED = true.",
+  "cases": [
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "statusRoles": 0,
+      "builderVisible": true,
+      "readiness": "3/3",
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "ask-pitch-builder-1280.png"
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "statusRoles": 0,
+      "builderVisible": true,
+      "readiness": "3/3",
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "ask-pitch-builder-390.png"
+    },
+    {
+      "label": "320",
+      "width": 320,
+      "height": 640,
+      "overflow": 0,
+      "statusRoles": 0,
+      "builderVisible": true,
+      "readiness": "3/3",
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "ask-pitch-builder-320.png"
+    }
+  ]
+}

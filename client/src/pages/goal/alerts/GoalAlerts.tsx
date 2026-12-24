@@ -1,15 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalFilterChip, GoalListSection, GoalNum } from "@/components/goal";
 import { LoadingNote } from "@/components/app-states/SystemStates";
 import { SavedAlerts } from "@/components/alerts/SavedAlerts";
+import { SavedJobAlerts } from "@/components/alerts/SavedJobAlerts";
+import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
 import { notificationListSchema, orderNotifications, timeAgo, type NotificationItem } from "@/components/alerts/notifications";
+import { readAlertsLastSeen, writeAlertsLastSeen } from "@/components/alerts/lastSeen";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const LOAD_ERROR = "We could not load your alerts";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
@@ -32,6 +36,7 @@ function AlertRow({ item, busy, onOpen }: { item: NotificationItem; busy: boolea
 }
 
 export default function GoalAlerts() {
+  useGoalPageTitle("alerts");
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
@@ -40,8 +45,17 @@ export default function GoalAlerts() {
   const [filter, setFilter] = useState<"All" | "Unread">("All");
   const [openingId, setOpeningId] = useState<number | null>(null);
   const [actionNotice, setActionNotice] = useState("");
+  const [withdrawnNotice, setWithdrawnNotice] = useState<NotificationItem | null>(null);
   const queryKey = ["alerts", "notifications", userId ?? "session"] as const;
-
+  // The visit marker is captured once, before this visit overwrites it, so the divider and the
+  // "New" section describe the previous visit rather than collapsing to nothing on render.
+  const [seenBefore, setSeenBefore] = useState<string | null>(null);
+  const [markerCaptured, setMarkerCaptured] = useState(false);
+  useEffect(() => {
+    if (markerCaptured || !userId) return;
+    setSeenBefore(readAlertsLastSeen(userId));
+    setMarkerCaptured(true);
+  }, [markerCaptured, userId]);
   const notifications = useQuery({
     queryKey,
     enabled: isSignedIn,
@@ -59,6 +73,12 @@ export default function GoalAlerts() {
       return parsed.data.notifications;
     },
   });
+
+  // Mark the visit only once the list has actually arrived, so a failed load does not clear the badge.
+  useEffect(() => {
+    if (!userId || !notifications.data) return;
+    writeAlertsLastSeen(userId, new Date().toISOString());
+  }, [userId, notifications.data]);
 
   // Same routing rule as the kit: the server's verified-referrer verdict decides
   // whether referral/message alerts open /inbox or the seeker's /requests.
@@ -83,8 +103,11 @@ export default function GoalAlerts() {
   const openNotification = async (item: NotificationItem) => {
     if (openingId !== null) return;
     setOpeningId(item.id);
+    setWithdrawnNotice(null);
     try {
       if (!item.readAt && await postRead(item)) stampRead([item.id]);
+      // FIRSTVISIT-inbox-alerts: a stale alert for a withdrawn request opens a plain state, never an empty page.
+      if (item.requestWithdrawn === true) { setWithdrawnNotice(item); return; }
       go(destinationFor(item));
     } finally { setOpeningId(null); }
   };
@@ -106,7 +129,11 @@ export default function GoalAlerts() {
   const shown = filter === "All" ? ordered : ordered.filter(item => !item.readAt);
   const unreadItems = ordered.filter(item => !item.readAt);
   const earlier = shown.filter(item => item.readAt);
-  const needsYou = shown.filter(item => !item.readAt);
+  const unreadShown = shown.filter(item => !item.readAt);
+  const since = seenBefore ? Date.parse(seenBefore) : Number.NaN;
+  const isFresh = (item: NotificationItem) => Number.isFinite(since) && Date.parse(item.createdAt) > since;
+  const fresh = unreadShown.filter(isFresh);
+  const needsYou = unreadShown.filter(item => !isFresh(item));
   const markAllIdle = !unreadItems.length || openingId !== null;
   const loading = isSignedIn && notifications.isFetching && !notifications.data;
   const loadError = notifications.isError && !notifications.isFetching ? notifications.error.message : "";
@@ -145,7 +172,17 @@ export default function GoalAlerts() {
       <GoalFilterChip label="Saved alerts" pressed={view === "saved"} onPressedChange={() => setView("saved")} />
     </div>
 
-    {view === "saved" ? <div className="mt-4 px-4 gdesk:px-5"><SavedAlerts userId={userId} getToken={fetchToken} /></div> : <>
+    {view === "saved" ? <div className="mt-4 px-4 gdesk:px-5">
+      {/* ALERTS-ui: saved job searches above the watched companies; nothing extra while the digest switch is off. */}
+      <SavedJobAlerts userId={userId} getToken={fetchToken} />
+      {ALERTS_DIGEST_ENABLED ? <h2 className="px-3 pt-6 text-g-meta text-g-ink-3">Watched companies</h2> : null}
+      <SavedAlerts userId={userId} getToken={fetchToken} />
+    </div> : <>
+      {withdrawnNotice ? <section role="status" aria-label="This request was withdrawn" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
+        <h2 className="text-g-heading text-g-ink">This request was withdrawn</h2>
+        <p className="mt-2 text-g-meta text-g-ink-2">The seeker withdrew this referral request, so there is nothing left to review. It no longer appears in your inbox.</p>
+        <button type="button" className="mt-3 text-g-label text-g-ink underline underline-offset-[3px]" onClick={() => setWithdrawnNotice(null)}>Back to alerts</button>
+      </section> : null}
       {next ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-label text-g-ink">{next.title}</p>
@@ -164,12 +201,15 @@ export default function GoalAlerts() {
         <GoalFilterChip label="Unread" pressed={filter === "Unread"} onPressedChange={() => setFilter("Unread")} count={unreadItems.length || undefined} />
       </div>
 
-      {notifications.data && !next ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
+      {notifications.data && !next && !withdrawnNotice ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">{ordered.length > 0 ? "You are all caught up." : "No notifications yet."}</h2>
-        <p className="mt-2 text-g-meta text-g-ink-2">When a referrer replies or a new one opens at your alert companies, it lands here.</p>
+        <p className="mt-2 text-g-meta text-g-ink-2">This is only for things that need you: a referrer replying to one of your requests, a request changing state, or a message. Nothing is sent to bring you back on a quiet day.</p>
         <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/explore">Explore companies</Link></GoalButton></div>
       </section> : null}
 
+      {fresh.length ? <div className="mx-4 gdesk:mx-5"><GoalListSection label="New since you last looked" count={fresh.length}>
+        <ul>{fresh.map(item => <AlertRow key={item.id} item={item} busy={openingId !== null} onOpen={() => { void openNotification(item); }} />)}</ul>
+      </GoalListSection></div> : null}
       {needsYou.length ? <div className="mx-4 gdesk:mx-5"><GoalListSection label="Needs you" count={needsYou.length}>
         <ul>{needsYou.map(item => <AlertRow key={item.id} item={item} busy={openingId !== null} onOpen={() => { void openNotification(item); }} />)}</ul>
       </GoalListSection></div> : null}

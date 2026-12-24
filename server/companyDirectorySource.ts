@@ -35,7 +35,7 @@ export function drizzleCompanySource(db: Db): CompanyDirectorySource {
     loadDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary }).from(companyDomains).orderBy(asc(companyDomains.id)),
     async loadReferrerCandidates(domains) {
       if (domains.length === 0) return [];
-      return db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+      return db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
         .from(profiles)
         .innerJoin(users, eq(users.id, profiles.userId))
         .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))

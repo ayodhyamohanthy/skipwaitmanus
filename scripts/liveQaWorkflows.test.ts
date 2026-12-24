@@ -11,6 +11,36 @@ const RESET = readFileSync(path.join(root, ".github/workflows/reviewer-qa-passwo
 const LIVE_QA = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), "utf8");
 const at = (needle: string) => RESET.indexOf(needle);
 
+/**
+ * Credential material may reach a step only through an `env:` mapping: GitHub masks those values, they are not
+ * arguments, and they are not inputs. Anywhere else is the defect this guard exists for - a `with:` input, a
+ * `run:` interpolation that lands in a log, a `workflow_dispatch` input, or a command argument.
+ *
+ * OPS-reviewer-drift (owner, 23 Dec 2026): the guard used to refuse any `secrets.` at all in this workflow, which
+ * failed the file that does the right thing - the step that proves a reset took effect, by signing in with the same
+ * plaintext the release derived the hash from. That step found a real referrer/employer mismatch today. The rule is
+ * about where credential material goes, so the guard now tests that and no longer a proxy for it.
+ */
+function secretReferencesOutsideEnv(yaml: string): { line: number; text: string; block: string }[] {
+  const lines = yaml.split("\n");
+  const offenders: { line: number; text: string; block: string }[] = [];
+  lines.forEach((text, index) => {
+    if (!/secrets\./.test(text)) return;
+    const indent = text.length - text.trimStart().length;
+    let block = "";
+    for (let up = index - 1; up >= 0; up -= 1) {
+      const candidate = lines[up];
+      if (!candidate.trim() || candidate.trimStart().startsWith("#")) continue;
+      const candidateIndent = candidate.length - candidate.trimStart().length;
+      if (candidateIndent >= indent) continue;
+      block = candidate.trim().replace(/^-\s*/, "").split(":")[0].trim();
+      break;
+    }
+    if (block !== "env") offenders.push({ line: index + 1, text: text.trim(), block: block || "<top level>" });
+  });
+  return offenders;
+}
+
 describe("reviewer password reset workflow", () => {
   it("still refuses without the typed confirmation, before any dispatch", () => {
     expect(at("confirm must equal reset")).toBeGreaterThan(0);
@@ -36,9 +66,23 @@ describe("reviewer password reset workflow", () => {
     expect(RESET).toMatch(/permissions:\n\s+contents: read\n\s+actions: write/);
   });
 
-  it("never passes credential material in inputs, arguments or logs", () => {
-    expect(RESET).not.toMatch(/secrets\./);
+  it("hands credential material only to an env: block, never to an input, an argument or a log", () => {
+    expect(secretReferencesOutsideEnv(RESET)).toEqual([]);
     expect(RESET).not.toMatch(/-f (?!reset_reviewer_passwords=true|roles=both)\w+=/);
+  });
+
+  it("still fails a secret that reaches a with: input, a run: line, a dispatch input or an argument", () => {
+    const step = (body: string) => `jobs:\n  reset:\n    steps:\n      - name: x\n${body}`;
+    expect(secretReferencesOutsideEnv(step("        with:\n          token: ${{ secrets.A }}\n"))).toEqual([
+      { line: 6, text: "token: ${{ secrets.A }}", block: "with" },
+    ]);
+    expect(secretReferencesOutsideEnv(step("        run: |\n          echo ${{ secrets.A }}\n"))).toEqual([
+      { line: 6, text: "echo ${{ secrets.A }}", block: "run" },
+    ]);
+    expect(secretReferencesOutsideEnv("on:\n  workflow_dispatch:\n    inputs:\n      p:\n        default: ${{ secrets.A }}\n")).toEqual([
+      { line: 5, text: "default: ${{ secrets.A }}", block: "p" },
+    ]);
+    expect(secretReferencesOutsideEnv(step("        env:\n          SEEKER: ${{ secrets.A }}\n"))).toEqual([]);
   });
 });
 
@@ -105,10 +149,10 @@ describe.each(["referrer", "seeker"])("live QA %s journey mode", audience => {
 
 describe("live QA Meanwhile mode", () => {
   const start = LIVE_QA.indexOf("\n  meanwhile:\n");
-  const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
+  const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # PUSH-qa", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile\]/);
+    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
     expect(LIVE_QA).toContain("inputs.mode != 'meanwhile'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'");
     expect(job).toContain("ref: ${{ github.ref }}");
@@ -124,6 +168,35 @@ describe("live QA Meanwhile mode", () => {
     expect(job).not.toMatch(/REVIEWER_(REFERRER|EMPLOYER)_PASSWORD/);
     expect(job).toContain("always() && hashFiles('live-qa/meanwhile/summary.json') != ''");
     expect(job).toContain("path: live-qa/meanwhile/");
+    expect(job).toContain("pnpm install --frozen-lockfile");
+    expect(job).toContain("pnpm exec playwright install --with-deps chromium");
+  });
+});
+
+describe("live QA push mode", () => {
+  const start = LIVE_QA.indexOf("\n  push-qa:\n");
+  const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
+
+  it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
+    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
+    expect(LIVE_QA).toContain("inputs.mode != 'push'");
+    expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'");
+    expect(job).toContain("ref: ${{ github.ref }}");
+    expect(job).toMatch(/permissions:\n      contents: read\n    timeout-minutes:/);
+    expect(job).not.toMatch(/issues: write|qa-file-bugs|GH_TOKEN|schedule|workflow_run/);
+  });
+
+  it("masks both demo passwords, runs the push mode and always retains sanitized attempted-run evidence", () => {
+    const command = "pnpm exec tsx scripts/live-qa-push.mjs";
+    expect(job.indexOf("::add-mask::$SEEKER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$SEEKER")).toBeLessThan(job.indexOf(command));
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf(command));
+    expect(job).toContain("REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}");
+    expect(job).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job).not.toMatch(/REVIEWER_EMPLOYER_PASSWORD/);
+    expect(job).toContain("always() && hashFiles('live-qa/push/summary.json') != ''");
+    expect(job).toContain("path: live-qa/push/");
     expect(job).toContain("pnpm install --frozen-lockfile");
     expect(job).toContain("pnpm exec playwright install --with-deps chromium");
   });

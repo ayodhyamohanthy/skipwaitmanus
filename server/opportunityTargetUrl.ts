@@ -32,12 +32,22 @@ async function requirePublicHost(url: URL) {
   const addresses = ipaddr.isValid(hostname) ? [hostname] : await resolveAddresses(hostname);
   if (!addresses.length || addresses.some(address => !isPublicAddress(address))) throw new Error("Opportunity links must use a public internet host");
 }
-export function isLegacyOpportunityUrlSafe(input: string, companyDomain: string) {
+function expectedCompanyDomains(input: string | readonly string[]) {
+  const domains = typeof input === "string" ? [input] : input;
+  return new Set(domains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
+}
+
+function matchesCompanyHost(url: URL, expected: ReadonlySet<string>) {
+  const domain = getDomain(url.hostname, { allowPrivateDomains: false, detectIp: true });
+  return domain !== null && expected.has(domain);
+}
+
+export function isLegacyOpportunityUrlSafe(input: string, companyDomain: string | readonly string[]) {
   try {
     const url = canonical(input);
     if (ipaddr.isValid(bracketless(url.hostname))) return false;
     if (isHostedJobPlatform(url.hostname)) return true;
-    return getDomain(url.hostname, { allowPrivateDomains: false, detectIp: true }) === companyDomain.trim().toLowerCase();
+    return matchesCompanyHost(url, expectedCompanyDomains(companyDomain));
   } catch { return false; }
 }
 /**
@@ -49,20 +59,20 @@ export function isLegacyOpportunityUrlSafe(input: string, companyDomain: string)
 function completedOpportunityInput(input: string) {
   return completeTargetRoleUrl(input).trim();
 }
-export async function validateOpportunityTargetUrl(input: string, companyDomain: string, resolveEmployer: (url: string) => Promise<string | undefined>, fetcher = fetchPublicJobLink) {
-  const expected = companyDomain.trim().toLowerCase();
+export async function validateOpportunityTargetUrl(input: string, companyDomain: string | readonly string[], resolveEmployer: (url: string) => Promise<string | undefined>, fetcher = fetchPublicJobLink) {
+  const expected = expectedCompanyDomains(companyDomain);
   if (!input || input.length > MAX_URL_LENGTH) throw new Error("Use a public HTTPS job link under 2,048 characters");
   let url = canonical(completedOpportunityInput(input));
   await requirePublicHost(url);
   const hosted = isHostedJobPlatform(url.hostname);
   if (!hosted) {
-    if (getDomain(url.hostname, { allowPrivateDomains: false, detectIp: true }) !== expected) throw new Error("The job link must belong to your verified company");
+    if (!matchesCompanyHost(url, expected)) throw new Error("The job link must belong to your verified company");
     const fetched = await fetcher(url.toString());
     url = canonical(fetched.canonicalUrl);
     await requirePublicHost(url);
-    if (getDomain(url.hostname, { allowPrivateDomains: false, detectIp: true }) !== expected) throw new Error("The job link redirected outside your verified company");
+    if (!matchesCompanyHost(url, expected)) throw new Error("The job link redirected outside your verified company");
   }
   const resolved = await resolveEmployer(url.toString());
-  if (resolved?.trim().toLowerCase() !== expected) throw new Error(hosted ? "This hosted job link could not be matched exactly to your verified company" : "The job link must belong to your verified company");
+  if (!resolved || !expected.has(resolved.trim().toLowerCase())) throw new Error(hosted ? "This hosted job link could not be matched exactly to your verified company" : "The job link must belong to your verified company");
   return url.toString();
 }

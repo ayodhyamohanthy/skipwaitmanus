@@ -1,0 +1,82 @@
+{
+  "origin": "http://127.0.0.1:63837",
+  "scope": "Synthetic fixture rows only; real MySQL SQL, live sign-in and canonical release proof are separate",
+  "viewports": [
+    {
+      "width": 1280,
+      "pageErrors": [],
+      "overflow": false,
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "filters",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": []
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "pageErrors": [],
+      "overflow": false,
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "filters",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": []
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "pageErrors": [],
+      "overflow": false,
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "filters",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": []
+        }
+      ]
+    }
+  ],
+  "api": {
+    "status": 200,
+    "total": 2,
+    "jobs": [
+      "Platform Engineer",
+      "Data Analyst"
+    ]
+  },
+  "requests": 17,
+  "checkedAt": "2026-12-17T09:27:48.329Z"
+}

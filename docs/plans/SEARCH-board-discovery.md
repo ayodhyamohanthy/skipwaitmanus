@@ -3,7 +3,7 @@
 Read `docs/BRIEF.md` first. December 4, 2026 technical ruling under D-200/D-223;
 checked through D-468 on main `4599c22e06813e189537a74f67b97b30b9a513ed`.
 This packet registers work, not implemented storage, source ingestion or release.
-`BOARD_DISCOVERY_ENABLED` stays false; no harvest, SQL application or spending here.
+`BOARD_DISCOVERY_ENABLED` is released (`true` since `SEARCH-board-discovery-release`, December 17 2026; `false` is the one-line rollback); Wikidata enumeration stays refused.
 
 ## 1. Person, outcome and 10/10 precheck
 
@@ -105,6 +105,7 @@ No tight loops, parallel IPs, proxies, paid Athena/compute or credit spend.
 |---|---|
 | `SEARCH-board-discovery-migration` / `search-board-discovery-migration`, Tier 1 | None. SQL/e2e blueprint below; production apply/checksum/schema proof before schema-dependent original landing. #2112 contracts are evidence, not a dependency/cycle. |
 | `SEARCH-board-discovery` / `search-board-discovery`, Tier 2, retained | Migration. Original contracts/parser, transport, durable store, Drizzle/SELECT-only readiness and orchestration. Not contracts-only, done or release. |
+| `SEARCH-board-discovery-runtime` / `search-board-discovery-runtime`, Tier 2 (D-504) | Migration. The original's remaining output after PR #2170: SQL store (`server/boardDiscoveryStore.ts`), concurrency/replay proof, transport composition and readiness, under the original's owns. Integration and release depend on it; providers do not. |
 | `SEARCH-board-discovery-providers` / `search-board-discovery-providers`, Tier 2 | Original + `SEARCH-jobs-more-sources`. Typed seven-provider proof/catalog support through existing readers. |
 | `SEARCH-board-discovery-integration` / `search-board-discovery-integration`, Tier 2 | Original + providers + `SEARCH-jobs-index` + `SEARCH-careers-site-detect`. Scheduler, candidate ordering and existing transactional admission. |
 | `SEARCH-board-discovery-release` / `search-board-discovery-release`, Tier 2 | Original + providers + integration; migration transitive. Composed proof, switch-only activation and scoped watch. |
@@ -330,6 +331,9 @@ Record source counts/limits and unavailable sources in `docs/qa/board-discovery.
 captures and exact run links; watch source failures, budget, duplicate admissions
 and Sentry for 24 hours. Roll back to false on policy/budget/proof drift, preserving
 candidates, monthly cursors, consumed budget and cooldown; never blind-retry sends.
+
+**Release evidence (Dec 17 2026).** `SEARCH-board-discovery-release` sets `BOARD_DISCOVERY_ENABLED = true` in `shared/boardDiscovery.ts`; `false` is the rollback. Rollback-default and released-default pins are updated across `shared/boardDiscovery.test.ts`, `server/boardDiscovery*.test.ts`, `server/jobsIndex.test.ts` and `server/scheduledJobRegistry.test.ts` (10 files / 314 tests pass). Composed real-MySQL proof (`e2e/board-discovery-release.e2e.ts` + `e2e/board-discovery.e2e.ts`, 4 passed on MySQL 8.0.46 with fictional fixtures): harvest → claim → proof → `admitIndexedSource` → catalog sync → title search finds 4 roles at 3 proven companies; no-proof and unavailable boards are recorded honestly and admit nothing; a second same-month run adds nothing; switch off does zero discovery work. Local signed-in browser proof at 1280/390/320: `/jobs?q=software%20engineer` shows the discovered roles, "Apply on the careers site" carries the employer careers URL, "Request a referral" saves the draft and lands on `/start`, the company page lists both jobs, and empty/error/offline/slow states, keyboard order and axe WCAG A/AA scans pass; captures in `design/goal-ui/captures/board-discovery/`. Source counts, limits, explicit unavailable Wikidata enumeration, honest Gauge 7/8 and Agent 3/4 scores and what follows the deploy are in `docs/qa/board-discovery.md`. The 24 h Sentry watch follows the flip as monitoring (D-497).
+
 Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 2026 — [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116), main `4ab03d536` integrated in `d4846699b`, source-policy disposition independently checked; exact-head CI/landing, runtime, migration and release remain unverified; switch off.
 
 ## Continuation read receipt — 2026-12-06
@@ -377,9 +381,76 @@ checksum and canonical readiness, satisfying §5's prerequisite. They do not cla
 a post-create comparison or absence of subsequent drift; no new production read
 or circular requirement for this checkpoint to be live first is introduced.
 
+## Provider continuation receipt — 2026-12-09
+
+Cline GPT-6 · 21c0 took official carrier `b5302e4d3`, preserving contracts
+`0ff6b4e74` and reader `368ad08f6`. Read starting `instructions.md`, current
+BRIEF/PRD/AGENTS, continuity/collaboration/delegation, build/gate, this packet,
+prior source checkpoints and D-465–D-480. Initial main was `2241271122`; newer
+feedback/description rulings on `3bda1dc6c` do not change this row. No prior
+provider PR existed. The isolated worktree immediately linked the owner's
+existing node_modules; no install, dependency, schema, price or flag change.
+
+The seeker moment and §1's 10/10 bar apply: a board must prove its employer,
+retain its observed region and supply a complete valid list before publication.
+`discoveryBoardTargetSchema`, `readDiscoveryBoard` and `fetchDiscoveryJobBoard`
+bind canonical provider/token/root, reuse permitted readers and retain observed
+evidence. `createBoardProof` accepts an exact target after independent company
+resolution; ordinary lookups keep the three-provider order before the four new
+readers. The real `fetchJobBoard` entry point uses stored marked evidence for
+new providers. Catalog contracts/unique IDs, host serialization, one-hour
+403/429 backoff and deadline guards preserve truthful failure. Existing
+admission/cap transactions and classifiers remain authoritative.
+
+Observed verification: the pre-fix real dispatcher returned
+`{ok:false,reason:"invalid_input"}` with zero calls for proven Workable; repaired
+source reads the complete fixture. A TypeScript-transpiled Node run of actual
+source passed 49 deterministic assertions across Workable, Personio .de/.com,
+Teamtailor and Recruitee, trusted/untrusted proof, existing admission, invalid
+roots, robots denial, duplicate IDs, failed pagination and repeat throttling.
+No live job/feed requests. Syntax checks, token audit, migration lint, deployment
+path coverage and pure scope validation pass. Normal scope/queue CLIs hit known
+#2240 ENOBUFS; their zero exit is not counted as scope proof. `pnpm check`,
+`pnpm build` and Vitest cannot start: shared .bin files return macOS EPERM;
+direct native root tsc also reports unavailable packages; a subsequent root run
+was stopped after over 11 minutes without output. The adapter and its transitive
+dependencies pass strict native TypeScript with zero diagnostics. Full tests/build
+and exact required CI remain unverified; this host condition does not block the task.
+
+December 9 read-only robots checks allow Workable/both Personio regions;
+Teamtailor restricts app/private paths. The sampled Recruitee URL redirects to
+marketing HTML and supplies no permission proof; the old Teamtailor RSS docs
+URL answers 404. Exact feed terms/robots, composed MySQL/sandbox proof,
+canonical journeys and activation remain separate gates. Both switches stay off.
+
+Initial [CI 48197836924](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48197836924)
+on `ae24ba6e8` passed production build and the focused Vitest files: adapter
+17/17, jobs-index 28/28, raw reader 12/12, Greenhouse 41/41 and shared index
+17/17. It exposed an ES5 Map-iteration error in the adapter; `Array.from`
+repairs it, with strict native ES5 dependency typecheck zero diagnostics and
+49/49 actual-source fixture assertions repeated green. E2E failed before
+journeys at unchanged `0137_board_discovery.sql:313`, MySQL 3141 (`BUG-2366`).
+Unit shard 2 reported the unrelated scope-tool fixture in `scripts/nextTask.test.ts`
+(5,314 passed). No picker/migration repair is mixed into this task; new-head
+required CI must decide its final result.
+
+
+
 ## Status
+
+SEARCH-board-discovery-runtime: done — e04f4ccec — DeepSeek V4.1 Flash · 2b82 (taking over GPT-6.1 Sol · 74f6) — 2026-12-16 — branch agent/queue/search-board-discovery-runtime. Material: `server/boardDiscoveryStore.ts` (durable SQL store: read progress, enqueue with sticky identity_conflict, fenced reserve/commit/failure, due-candidate claim once per UTC month, proof-intent persistence without admission and never overwritable, fresh-clock expiry rollback); `harvestBoardDiscoveryStep` transport composition in `server/boardDiscovery.ts` (metadata → count → page through one injected transport and the existing bounded parsers; no retry of a consumed request); `e2e/board-discovery-runtime.e2e.ts` real-MySQL proof (parallel reservation race, budget once, month rollover, claim once per month, proof-intent replay, lease-expiry rollback, 429 cooldown across rollover). Evidence: 251/251 focused board-discovery tests (12 new store + 5 new harvest tests), schemaReconcile 121/121, `pnpm check` 0, token audit OK, migration lint OK, deploy triggers OK, `pnpm build` 0; full vitest 18,746 pass with 3 unrelated macOS path/parallel flakes (one passes alone); MySQL e2e executes in required CI. Switch `BOARD_DISCOVERY_ENABLED` remains false; integration still owns scheduler mounting and release proof is separate.
+
+D-504 unblock ruling — Claude Code · db76 — 2026-12-10: PR #2170 closed the original row at its model/readiness and row/store-contract checkpoint; the store runtime moves to `SEARCH-board-discovery-runtime`. Providers (#2378) consume only `shared/boardDiscovery.ts` and may land on green required CI after restoring every original `shared/jobCatalog.test.ts` assertion and keeping the live sweep (`JOBS_INDEX_ENABLED` true since `56b55fa1c`) on Greenhouse/Ashby/Lever unless a discovery target is explicit or `BOARD_DISCOVERY_ENABLED` is on, pinned by a focused test.
 
 SEARCH-board-discovery: GPT-6.1 Sol · 4b51 — 2026-12-07 — 0137 model/readiness + strict Rows/StoreContracts checkpoint: 209/209 focused parser/contract tests, 153/153 schema/regressions, scoped ES5 TypeScript and whitespace checks passed. SQL runtime/concurrency, transport composition/latest edge-fix validation, full gate, required CI and release remain unverified; switch off.
 
 SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. December 7 primary audit above verifies successful guarded production schema application, matching checksum and canonical readiness. Generated-id safe-integer enforcement remains for strict store reads; runtime and activation proof remain separate.
 
+SEARCH-board-discovery-providers: done — `e350f8fc3` — Claude Code · db76 (make-green takeover from GPT-6.1 Sol · acf1) — 2026-12-10 — merged main (D-500 careerBoards rules kept inside the readCareerBoard split); D-504: the live jobs-index sweep stays on Greenhouse/Ashby/Lever, the four permitted readers join only for an explicit discovery target or while `BOARD_DISCOVERY_ENABLED` is on (pinned both ways); catalog reads of a stored, proven board take an empty feed as an empty list while an unproven read of it stays absent (pinned); every original `shared/jobCatalog.test.ts` assertion restored; typecheck and 860/860 focused search tests pass. Switches unchanged. Also fixes the e2e migration base after #2371 (every runtime PR's e2e refused 0138): `scripts/e2e-server.mjs` reads the base revision's value-imported `shared/` with `git archive` so the base push resolves `../shared/reasonsCoachBudget` again, and the five 0138 tables join `DEPLOY_OWNED_TABLES` (BUG-2366 pattern), pinned by `scripts/e2eServerBase.test.ts` (red on the old script); local `e2e-server prepare` on base 2dd96c9e8 now applies 0138 then skips it.
+SEARCH-board-discovery-integration: in progress — new-provider-5/deepseek-v4.1-flash-1214-free · e65b — 2026-12-16 — branch agent/queue/search-board-discovery-integration.
+
+SEARCH-board-discovery-release: done — a4d4bc691 — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf — 2026-12-17 — branch agent/queue/search-board-discovery-release. Released `BOARD_DISCOVERY_ENABLED = true` (false is the rollback), updated the pinned release/rollback tests, added the composed MySQL release e2e and ran it on guarded MySQL 8.0.46 (4 passed; harvest → proof → admission → catalog → title search; no-proof/unavailable boards admitted nothing; switch off inert), proved the signed-in seeker journey at 1280/390/320 with captures in `design/goal-ui/captures/board-discovery/`, and recorded sources, limits, unavailable Wikidata enumeration and honest scores in `docs/qa/board-discovery.md`. Local gate: `pnpm check`, token audit, migration lint, deploy triggers and build pass; focused 10 files / 314 tests; full vitest with only 3 known macOS `/private/var` script flakes and 2 load-sensitive server suites that pass alone. Canonical exact-SHA live verification and the 24 h Sentry monitoring follow the deploy; no global/full D-465 coverage is claimed.
+
+SEARCH-board-discovery-release (make-green takeover): ZCode · fc25 — 2026-12-17 — PR #2747's red unit shard was the time-expired `server/pushNotificationEndpoint.test.ts` VAPID token check that main already fixed in `c0227f35f`; merged latest `origin/main` (`7f87d5bd2`, 26 commits behind) into the branch, no source/test weakened, focused 8 files / 272 tests and `pnpm check`/token audit/migration lint/deploy triggers/build pass; exact-head CI and landing remain unverified.
+
+SEARCH-board-discovery-release (make-green takeover): DeepSeek V4.1 Flash · 1f72 — 2026-12-17 — resolved the `docs/BRIEF.md` conflict with main and trimmed its release line to keep the brief at 10,239 bytes (`scripts/briefContract.test.ts` 56/56), merged latest `origin/main` (`4b3a919cd`) with no conflicts, focused 10 files / 349 tests pass, `pnpm check`, token audit, migration lint, deploy triggers and build pass; exact-head CI, landing and canonical live check remain unverified.

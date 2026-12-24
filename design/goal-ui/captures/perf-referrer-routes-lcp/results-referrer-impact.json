@@ -1,0 +1,5482 @@
+{
+  "route": "/referrer/impact",
+  "source": {
+    "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+  "shellSource": "synthesized",
+  "synthetic": true,
+  "budgets": {
+    "lcpMs": 4000,
+    "commitMs": 5000
+  },
+  "summary": {
+    "390": {
+      "landing": {
+        "samples": 3,
+        "green": 0,
+        "lcpMs": [
+          4700,
+          4440,
+          4724
+        ],
+        "meanLcpMs": 4621,
+        "headingMs": [
+          4703,
+          4437,
+          4759
+        ],
+        "meanHeadingMs": 4633
+      },
+      "shell": {
+        "samples": 3,
+        "green": 3,
+        "lcpMs": [
+          3804,
+          3884,
+          3924
+        ],
+        "meanLcpMs": 3871,
+        "headingMs": [
+          3799,
+          3876,
+          3920
+        ],
+        "meanHeadingMs": 3865
+      }
+    },
+    "1280": {
+      "landing": {
+        "samples": 2,
+        "green": 0,
+        "lcpMs": [
+          4572,
+          4452
+        ],
+        "meanLcpMs": 4512,
+        "headingMs": [
+          4603,
+          4488
+        ],
+        "meanHeadingMs": 4546
+      },
+      "shell": {
+        "samples": 2,
+        "green": 2,
+        "lcpMs": [
+          3712,
+          3964
+        ],
+        "meanLcpMs": 3838,
+        "headingMs": [
+          3705,
+          3965
+        ],
+        "meanHeadingMs": 3835
+      }
+    }
+  },
+  "results": [
+    {
+      "route": "/referrer/impact",
+      "sample": 1,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4700 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4700,
+      "headingMs": 4703,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/landing-390-1/referrer-impact-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 190,
+          "endMs": 781,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 192,
+          "endMs": 788,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 2611,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 209,
+          "endMs": 1186,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 211,
+          "endMs": 436,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 489,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 243,
+          "endMs": 774,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 243,
+          "endMs": 797,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1219,
+          "endMs": 1673,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1291,
+          "endMs": 1486,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1328,
+          "endMs": 1928,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1330,
+          "endMs": 1989,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1331,
+          "endMs": 1944,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2938,
+          "endMs": 3195,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 3136,
+          "endMs": 3302,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3245,
+          "endMs": 3968,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 3325,
+          "endMs": 3578,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 3328,
+          "endMs": 3548,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 3329,
+          "endMs": 3557,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 3331,
+          "endMs": 3645,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 3332,
+          "endMs": 3684,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 3333,
+          "endMs": 3706,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 3335,
+          "endMs": 3714,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 3335,
+          "endMs": 3736,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 3336,
+          "endMs": 3803,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 3336,
+          "endMs": 3841,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 3338,
+          "endMs": 3863,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 3339,
+          "endMs": 3871,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 3341,
+          "endMs": 3900,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 3342,
+          "endMs": 3961,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 3343,
+          "endMs": 3998,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 3344,
+          "endMs": 4021,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 3344,
+          "endMs": 4028,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 3344,
+          "endMs": 4059,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 3345,
+          "endMs": 4118,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 3346,
+          "endMs": 4126,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 3347,
+          "endMs": 4156,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 3347,
+          "endMs": 4178,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 3347,
+          "endMs": 4186,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 3348,
+          "endMs": 4215,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 3349,
+          "endMs": 4283,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 3351,
+          "endMs": 4290,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 3352,
+          "endMs": 4313,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 3353,
+          "endMs": 4343,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 3354,
+          "endMs": 4352,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 3355,
+          "endMs": 4382,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 3355,
+          "endMs": 4441,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 3356,
+          "endMs": 4448,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 3357,
+          "endMs": 4471,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 3359,
+          "endMs": 4501,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 3360,
+          "endMs": 4509,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 3362,
+          "endMs": 4538,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 3363,
+          "endMs": 4598,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 3364,
+          "endMs": 4606,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 3364,
+          "endMs": 4628,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4054,
+          "endMs": 5206,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4057,
+          "endMs": 5213,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4057,
+          "endMs": 5253,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4058,
+          "endMs": 5311,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4060,
+          "endMs": 5319,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5286,
+          "endMs": 5993,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/referrer/record",
+          "initiatorType": "fetch",
+          "startMs": 6001,
+          "endMs": 6720,
+          "transferBytes": 302
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571425151,
+          "finishedAt": 1797571425853,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571426389,
+          "finishedAt": 1797571427091,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571426397,
+          "finishedAt": 1797571427097,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571426428,
+          "finishedAt": 1797571427129,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571426492,
+          "finishedAt": 1797571427193,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571426494,
+          "finishedAt": 1797571427194,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571427176,
+          "finishedAt": 1797571427878,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571427905,
+          "finishedAt": 1797571428607,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 1,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3804,
+      "headingMs": 3799,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/shell-390-1/referrer-impact-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 194,
+          "endMs": 765,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 195,
+          "endMs": 773,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 195,
+          "endMs": 1319,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 195,
+          "endMs": 3053,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "other",
+          "startMs": 196,
+          "endMs": 414,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "other",
+          "startMs": 196,
+          "endMs": 562,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "other",
+          "startMs": 196,
+          "endMs": 601,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "other",
+          "startMs": 196,
+          "endMs": 744,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "other",
+          "startMs": 197,
+          "endMs": 879,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "other",
+          "startMs": 197,
+          "endMs": 947,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "other",
+          "startMs": 197,
+          "endMs": 1118,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 960,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 1058,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 1125,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 1148,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 1231,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 1282,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "other",
+          "startMs": 198,
+          "endMs": 1335,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "other",
+          "startMs": 199,
+          "endMs": 1328,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "other",
+          "startMs": 199,
+          "endMs": 1396,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "other",
+          "startMs": 199,
+          "endMs": 1448,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "other",
+          "startMs": 199,
+          "endMs": 1478,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "other",
+          "startMs": 200,
+          "endMs": 1494,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "other",
+          "startMs": 200,
+          "endMs": 1508,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "other",
+          "startMs": 200,
+          "endMs": 1560,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "other",
+          "startMs": 201,
+          "endMs": 1650,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "other",
+          "startMs": 201,
+          "endMs": 1673,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "other",
+          "startMs": 201,
+          "endMs": 1688,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "other",
+          "startMs": 201,
+          "endMs": 1882,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "other",
+          "startMs": 202,
+          "endMs": 2063,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "other",
+          "startMs": 202,
+          "endMs": 2071,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "other",
+          "startMs": 202,
+          "endMs": 2235,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "other",
+          "startMs": 203,
+          "endMs": 2265,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "other",
+          "startMs": 203,
+          "endMs": 2250,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "other",
+          "startMs": 204,
+          "endMs": 2371,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "other",
+          "startMs": 205,
+          "endMs": 2387,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "other",
+          "startMs": 205,
+          "endMs": 2400,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "other",
+          "startMs": 206,
+          "endMs": 2415,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "other",
+          "startMs": 206,
+          "endMs": 2430,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "other",
+          "startMs": 206,
+          "endMs": 2536,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "other",
+          "startMs": 207,
+          "endMs": 2551,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "other",
+          "startMs": 207,
+          "endMs": 2566,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "other",
+          "startMs": 207,
+          "endMs": 2580,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "other",
+          "startMs": 208,
+          "endMs": 2597,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 236,
+          "endMs": 2715,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 240,
+          "endMs": 2745,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 240,
+          "endMs": 2828,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 241,
+          "endMs": 2798,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1355,
+          "endMs": 1845,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1473,
+          "endMs": 2077,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1474,
+          "endMs": 2221,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1474,
+          "endMs": 2191,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 3347,
+          "endMs": 3600,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3539,
+          "endMs": 4245,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4292,
+          "endMs": 5003,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4293,
+          "endMs": 5010,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4293,
+          "endMs": 5018,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4293,
+          "endMs": 5025,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4294,
+          "endMs": 5032,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5036,
+          "endMs": 5746,
+          "transferBytes": 464
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571433258,
+          "finishedAt": 1797571433960,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571434014,
+          "finishedAt": 1797571434715,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571434015,
+          "finishedAt": 1797571434715,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571434015,
+          "finishedAt": 1797571434715,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571434016,
+          "finishedAt": 1797571434717,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571434016,
+          "finishedAt": 1797571434717,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571434755,
+          "finishedAt": 1797571435456,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571435488,
+          "finishedAt": 1797571456467,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 2,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4440 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4440,
+      "headingMs": 4437,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/landing-390-2/referrer-impact-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 171,
+          "endMs": 751,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 171,
+          "endMs": 774,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 2589,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 186,
+          "endMs": 1157,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 187,
+          "endMs": 414,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 220,
+          "endMs": 474,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 229,
+          "endMs": 766,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 229,
+          "endMs": 759,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1180,
+          "endMs": 1696,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1240,
+          "endMs": 1435,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1260,
+          "endMs": 1862,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1261,
+          "endMs": 1922,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1262,
+          "endMs": 1877,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2829,
+          "endMs": 3084,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 2964,
+          "endMs": 3130,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3029,
+          "endMs": 3745,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 3141,
+          "endMs": 3400,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 3141,
+          "endMs": 3325,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 3141,
+          "endMs": 3332,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 3142,
+          "endMs": 3421,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 3142,
+          "endMs": 3460,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 3142,
+          "endMs": 3482,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 3142,
+          "endMs": 3490,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 3143,
+          "endMs": 3556,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 3143,
+          "endMs": 3579,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 3143,
+          "endMs": 3616,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 3143,
+          "endMs": 3639,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 3144,
+          "endMs": 3647,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 3144,
+          "endMs": 3722,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 3144,
+          "endMs": 3737,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 3145,
+          "endMs": 3774,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 3145,
+          "endMs": 3797,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 3146,
+          "endMs": 3804,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 3146,
+          "endMs": 3879,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3895,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3902,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3932,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3954,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 3148,
+          "endMs": 3963,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 3148,
+          "endMs": 4037,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 3148,
+          "endMs": 4059,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 3148,
+          "endMs": 4067,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 3148,
+          "endMs": 4090,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 3149,
+          "endMs": 4119,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 3149,
+          "endMs": 4126,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 3149,
+          "endMs": 4202,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 3149,
+          "endMs": 4217,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 4225,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 4246,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 3151,
+          "endMs": 4277,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 3151,
+          "endMs": 4284,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 3152,
+          "endMs": 4360,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 3152,
+          "endMs": 4375,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 3152,
+          "endMs": 4382,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 3152,
+          "endMs": 4404,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3798,
+          "endMs": 4982,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3799,
+          "endMs": 4989,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 3800,
+          "endMs": 5064,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 3801,
+          "endMs": 5079,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3802,
+          "endMs": 5086,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5083,
+          "endMs": 5792,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/referrer/record",
+          "initiatorType": "fetch",
+          "startMs": 5819,
+          "endMs": 6527,
+          "transferBytes": 302
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571459821,
+          "finishedAt": 1797571460521,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571461063,
+          "finishedAt": 1797571461765,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571461071,
+          "finishedAt": 1797571461771,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571461147,
+          "finishedAt": 1797571461848,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571461162,
+          "finishedAt": 1797571461863,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571461169,
+          "finishedAt": 1797571461872,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571461876,
+          "finishedAt": 1797571462576,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571462608,
+          "finishedAt": 1797571463309,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 2,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3884,
+      "headingMs": 3876,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/shell-390-2/referrer-impact-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 193,
+          "endMs": 706,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 194,
+          "endMs": 727,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 3031,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 413,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 570,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 208,
+          "endMs": 1321,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 600,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 751,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 862,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 1095,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 908,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 931,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 1037,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1088,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1119,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1209,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1261,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1292,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1298,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1373,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1426,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1456,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1471,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1486,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1539,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1629,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1644,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 1666,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 1711,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 1935,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 1974,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2124,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2190,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2288,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2310,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2333,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2350,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2408,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 215,
+          "endMs": 2446,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 215,
+          "endMs": 2476,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 215,
+          "endMs": 2498,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2514,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2566,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2611,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 221,
+          "endMs": 2656,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 249,
+          "endMs": 2693,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 249,
+          "endMs": 2768,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 249,
+          "endMs": 2784,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1350,
+          "endMs": 1779,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1469,
+          "endMs": 2130,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1470,
+          "endMs": 2168,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1471,
+          "endMs": 2243,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 3376,
+          "endMs": 3645,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3644,
+          "endMs": 4350,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4396,
+          "endMs": 5108,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4397,
+          "endMs": 5115,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4398,
+          "endMs": 5123,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4398,
+          "endMs": 5130,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4399,
+          "endMs": 5139,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5140,
+          "endMs": 5851,
+          "transferBytes": 464
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571467965,
+          "finishedAt": 1797571468665,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571468720,
+          "finishedAt": 1797571469422,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571468721,
+          "finishedAt": 1797571469422,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571468721,
+          "finishedAt": 1797571469422,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571468722,
+          "finishedAt": 1797571469422,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571468722,
+          "finishedAt": 1797571469424,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571469463,
+          "finishedAt": 1797571470164,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571470193,
+          "finishedAt": 1797571485111,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 3,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4724 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4724,
+      "headingMs": 4759,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/landing-390-3/referrer-impact-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 766,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 180,
+          "endMs": 772,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 2596,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 197,
+          "endMs": 1162,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 199,
+          "endMs": 421,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 226,
+          "endMs": 473,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 780,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 758,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1194,
+          "endMs": 1590,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1303,
+          "endMs": 1516,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1354,
+          "endMs": 2018,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1356,
+          "endMs": 1965,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1356,
+          "endMs": 1972,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2997,
+          "endMs": 3255,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 3224,
+          "endMs": 3383,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3309,
+          "endMs": 4021,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 3401,
+          "endMs": 3675,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 3402,
+          "endMs": 3600,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 3404,
+          "endMs": 3608,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 3404,
+          "endMs": 3697,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 3404,
+          "endMs": 3735,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 3405,
+          "endMs": 3757,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 3405,
+          "endMs": 3766,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 3406,
+          "endMs": 3832,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 3407,
+          "endMs": 3855,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 3407,
+          "endMs": 3892,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 3408,
+          "endMs": 3916,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 3408,
+          "endMs": 3923,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 3409,
+          "endMs": 3998,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 3409,
+          "endMs": 4013,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 3409,
+          "endMs": 4050,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 3410,
+          "endMs": 4073,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 3410,
+          "endMs": 4080,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 3410,
+          "endMs": 4156,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 3411,
+          "endMs": 4171,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 3411,
+          "endMs": 4178,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 3412,
+          "endMs": 4208,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 3412,
+          "endMs": 4230,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 3412,
+          "endMs": 4238,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 3412,
+          "endMs": 4313,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 3413,
+          "endMs": 4335,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 3413,
+          "endMs": 4343,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 3413,
+          "endMs": 4366,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 3414,
+          "endMs": 4396,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 3415,
+          "endMs": 4403,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 3416,
+          "endMs": 4478,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 3417,
+          "endMs": 4493,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 3418,
+          "endMs": 4501,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 3419,
+          "endMs": 4523,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 3420,
+          "endMs": 4553,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 3420,
+          "endMs": 4561,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 3421,
+          "endMs": 4636,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 3421,
+          "endMs": 4650,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 3422,
+          "endMs": 4659,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 3422,
+          "endMs": 4680,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4105,
+          "endMs": 5258,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4107,
+          "endMs": 5265,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4109,
+          "endMs": 5348,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4109,
+          "endMs": 5355,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4112,
+          "endMs": 5371,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5376,
+          "endMs": 6091,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/referrer/record",
+          "initiatorType": "fetch",
+          "startMs": 6119,
+          "endMs": 6825,
+          "transferBytes": 302
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571488843,
+          "finishedAt": 1797571489544,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571490085,
+          "finishedAt": 1797571490785,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571490093,
+          "finishedAt": 1797571490792,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571490170,
+          "finishedAt": 1797571490871,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571490182,
+          "finishedAt": 1797571490882,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571490192,
+          "finishedAt": 1797571490893,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571490914,
+          "finishedAt": 1797571491614,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571491654,
+          "finishedAt": 1797571492354,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 3,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3924,
+      "headingMs": 3920,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/shell-390-3/referrer-impact-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 693,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 715,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 195,
+          "endMs": 3018,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 196,
+          "endMs": 1301,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 401,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 558,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 596,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 739,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 198,
+          "endMs": 857,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 199,
+          "endMs": 1084,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 199,
+          "endMs": 889,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 199,
+          "endMs": 919,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 199,
+          "endMs": 1032,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 1068,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 1098,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 1204,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 201,
+          "endMs": 1241,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 201,
+          "endMs": 1293,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 1278,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 1369,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 1407,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 1444,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 1458,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 1474,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 1578,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 1616,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 204,
+          "endMs": 1631,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 204,
+          "endMs": 1654,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 205,
+          "endMs": 1841,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 206,
+          "endMs": 1953,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 206,
+          "endMs": 2028,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 207,
+          "endMs": 2142,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 207,
+          "endMs": 2208,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 207,
+          "endMs": 2306,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 2343,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 2336,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 2351,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 2373,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 2472,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 2501,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 2517,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 2523,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 2539,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 2636,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 218,
+          "endMs": 2680,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 2719,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 2764,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 2793,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1332,
+          "endMs": 1729,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1414,
+          "endMs": 2164,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1414,
+          "endMs": 2155,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1414,
+          "endMs": 2178,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 3400,
+          "endMs": 3664,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3665,
+          "endMs": 4376,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4443,
+          "endMs": 5163,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4445,
+          "endMs": 5170,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4446,
+          "endMs": 5179,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4447,
+          "endMs": 5186,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4448,
+          "endMs": 5193,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5215,
+          "endMs": 5929,
+          "transferBytes": 464
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571497231,
+          "finishedAt": 1797571497931,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571498023,
+          "finishedAt": 1797571498725,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571498023,
+          "finishedAt": 1797571498725,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571498023,
+          "finishedAt": 1797571498725,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571498023,
+          "finishedAt": 1797571498725,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571498023,
+          "finishedAt": 1797571498725,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571498780,
+          "finishedAt": 1797571499482,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571499522,
+          "finishedAt": 1797571500264,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 1,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4572 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4572,
+      "headingMs": 4603,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/landing-1280-1/referrer-impact-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 734,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 772,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 194,
+          "endMs": 2505,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 195,
+          "endMs": 1163,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 196,
+          "endMs": 427,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 226,
+          "endMs": 480,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 780,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 757,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1202,
+          "endMs": 1567,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1319,
+          "endMs": 1919,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1458,
+          "endMs": 1664,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1484,
+          "endMs": 1927,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2873,
+          "endMs": 3209,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2874,
+          "endMs": 3217,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 3046,
+          "endMs": 3224,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3135,
+          "endMs": 3847,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 3245,
+          "endMs": 3487,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 3246,
+          "endMs": 3434,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 3247,
+          "endMs": 3443,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 3247,
+          "endMs": 3525,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 3247,
+          "endMs": 3562,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 3247,
+          "endMs": 3592,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 3248,
+          "endMs": 3599,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 3248,
+          "endMs": 3644,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 3248,
+          "endMs": 3682,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 3248,
+          "endMs": 3719,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 3249,
+          "endMs": 3750,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 3249,
+          "endMs": 3757,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 3250,
+          "endMs": 3809,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 3250,
+          "endMs": 3839,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 3251,
+          "endMs": 3877,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 3251,
+          "endMs": 3907,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 3251,
+          "endMs": 3914,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 3251,
+          "endMs": 3967,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 3251,
+          "endMs": 3997,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 3252,
+          "endMs": 4005,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 3252,
+          "endMs": 4034,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 3253,
+          "endMs": 4065,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 3253,
+          "endMs": 4072,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 3253,
+          "endMs": 4124,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 3253,
+          "endMs": 4162,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 3254,
+          "endMs": 4169,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 3254,
+          "endMs": 4192,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 3254,
+          "endMs": 4230,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 3254,
+          "endMs": 4236,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 3254,
+          "endMs": 4289,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 3255,
+          "endMs": 4319,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 3255,
+          "endMs": 4328,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 3255,
+          "endMs": 4349,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 3255,
+          "endMs": 4387,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 3255,
+          "endMs": 4394,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 3255,
+          "endMs": 4447,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 3257,
+          "endMs": 4477,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 3257,
+          "endMs": 4484,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 3257,
+          "endMs": 4507,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3903,
+          "endMs": 5092,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3905,
+          "endMs": 5100,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 3905,
+          "endMs": 5160,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 3905,
+          "endMs": 5182,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3906,
+          "endMs": 5189,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5185,
+          "endMs": 5894,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/referrer/record",
+          "initiatorType": "fetch",
+          "startMs": 5924,
+          "endMs": 6637,
+          "transferBytes": 302
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571503790,
+          "finishedAt": 1797571504491,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571505040,
+          "finishedAt": 1797571505741,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571505046,
+          "finishedAt": 1797571505746,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571505099,
+          "finishedAt": 1797571505802,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571505129,
+          "finishedAt": 1797571505829,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571505137,
+          "finishedAt": 1797571505838,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571505841,
+          "finishedAt": 1797571506542,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571506581,
+          "finishedAt": 1797571507281,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 1,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3712,
+      "headingMs": 3705,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/shell-1280-1/referrer-impact-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 186,
+          "endMs": 724,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 186,
+          "endMs": 739,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 204,
+          "endMs": 2943,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 204,
+          "endMs": 1324,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 205,
+          "endMs": 408,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 205,
+          "endMs": 558,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 205,
+          "endMs": 596,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 205,
+          "endMs": 747,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 206,
+          "endMs": 860,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 207,
+          "endMs": 1099,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 918,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 933,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 1039,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 1092,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 208,
+          "endMs": 1121,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 1211,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 1263,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 209,
+          "endMs": 1310,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 1294,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 1368,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 1430,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 210,
+          "endMs": 1451,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1474,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1489,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1535,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 1625,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1670,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1714,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1805,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 1924,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1983,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 2037,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 2119,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 2142,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 214,
+          "endMs": 2202,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 215,
+          "endMs": 2209,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 215,
+          "endMs": 2269,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2284,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2306,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2367,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2382,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2426,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 216,
+          "endMs": 2442,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 217,
+          "endMs": 2464,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 223,
+          "endMs": 2547,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 238,
+          "endMs": 2569,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 238,
+          "endMs": 2673,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 239,
+          "endMs": 2659,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1353,
+          "endMs": 1863,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1417,
+          "endMs": 2021,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1608,
+          "endMs": 2111,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 3243,
+          "endMs": 3582,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 3244,
+          "endMs": 3588,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3444,
+          "endMs": 4151,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4227,
+          "endMs": 4938,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4228,
+          "endMs": 4946,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4229,
+          "endMs": 4955,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4230,
+          "endMs": 4961,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4231,
+          "endMs": 4969,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 4980,
+          "endMs": 5689,
+          "transferBytes": 464
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571523244,
+          "finishedAt": 1797571523945,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571524033,
+          "finishedAt": 1797571524734,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571524033,
+          "finishedAt": 1797571524735,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571524033,
+          "finishedAt": 1797571524735,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571524034,
+          "finishedAt": 1797571524736,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571524034,
+          "finishedAt": 1797571524736,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571524781,
+          "finishedAt": 1797571525482,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571525516,
+          "finishedAt": 1797571526269,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 2,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4452 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4452,
+      "headingMs": 4488,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/landing-1280-2/referrer-impact-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 194,
+          "endMs": 773,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 194,
+          "endMs": 788,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 2520,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 211,
+          "endMs": 1186,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 212,
+          "endMs": 435,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 240,
+          "endMs": 495,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 250,
+          "endMs": 796,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 250,
+          "endMs": 780,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1211,
+          "endMs": 1643,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1275,
+          "endMs": 1830,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1378,
+          "endMs": 1589,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1399,
+          "endMs": 1853,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2821,
+          "endMs": 3165,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2822,
+          "endMs": 3172,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 2962,
+          "endMs": 3135,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3031,
+          "endMs": 3750,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3397,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3331,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 3147,
+          "endMs": 3337,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 3148,
+          "endMs": 3428,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 3149,
+          "endMs": 3466,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 3149,
+          "endMs": 3488,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 3496,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 3555,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 3585,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 3622,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 3150,
+          "endMs": 3645,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 3151,
+          "endMs": 3653,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 3151,
+          "endMs": 3720,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 3151,
+          "endMs": 3743,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 3152,
+          "endMs": 3780,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 3152,
+          "endMs": 3803,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 3153,
+          "endMs": 3810,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 3153,
+          "endMs": 3877,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 3153,
+          "endMs": 3900,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 3154,
+          "endMs": 3907,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 3154,
+          "endMs": 3938,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 3154,
+          "endMs": 3960,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 3154,
+          "endMs": 3969,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 3154,
+          "endMs": 4035,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4065,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4073,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4096,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4124,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4133,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4200,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 3155,
+          "endMs": 4222,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 3156,
+          "endMs": 4231,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 3156,
+          "endMs": 4252,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 3156,
+          "endMs": 4283,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 3156,
+          "endMs": 4290,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 3156,
+          "endMs": 4357,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 3156,
+          "endMs": 4380,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 3157,
+          "endMs": 4388,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 3157,
+          "endMs": 4410,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3803,
+          "endMs": 4988,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3803,
+          "endMs": 4995,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 3804,
+          "endMs": 5063,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 3804,
+          "endMs": 5085,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3805,
+          "endMs": 5092,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5103,
+          "endMs": 5812,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/referrer/record",
+          "initiatorType": "fetch",
+          "startMs": 5842,
+          "endMs": 6556,
+          "transferBytes": 302
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571529601,
+          "finishedAt": 1797571530303,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571530850,
+          "finishedAt": 1797571531551,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571530858,
+          "finishedAt": 1797571531558,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571530925,
+          "finishedAt": 1797571531627,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571530948,
+          "finishedAt": 1797571531650,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571530956,
+          "finishedAt": 1797571531658,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571531676,
+          "finishedAt": 1797571532378,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571532413,
+          "finishedAt": 1797571533114,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/referrer/impact",
+      "sample": 2,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "553ba274e7fce9cd882d31d196c401b1fa0b3785",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "138e7bfe9cd44a5e93f1ca0710c443f2415ca5be509ee18e20beecf4bed14b5f",
+      "shellSource": "synthesized",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET"
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3964,
+      "headingMs": 3965,
+      "heading": "Getting referral requests in your DMs? Send them your SkipWait link.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-ab/referrer-impact/shell-1280-2/referrer-impact-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 172,
+          "endMs": 706,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 173,
+          "endMs": 712,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DjP0g2PP.js",
+          "initiatorType": "script",
+          "startMs": 191,
+          "endMs": 2926,
+          "transferBytes": 260500
+        },
+        {
+          "path": "/assets/ReferrerImpact-BUQu1Z-T.js",
+          "initiatorType": "script",
+          "startMs": 192,
+          "endMs": 390,
+          "transferBytes": 1225
+        },
+        {
+          "path": "/assets/GoalReferrerImpact-CAq4G1GZ.js",
+          "initiatorType": "script",
+          "startMs": 192,
+          "endMs": 548,
+          "transferBytes": 5137
+        },
+        {
+          "path": "/assets/index-q68Qbs8x.css",
+          "initiatorType": "link",
+          "startMs": 192,
+          "endMs": 1298,
+          "transferBytes": 54784
+        },
+        {
+          "path": "/assets/GoalIconButton-DvxD3haQ.js",
+          "initiatorType": "script",
+          "startMs": 192,
+          "endMs": 578,
+          "transferBytes": 713
+        },
+        {
+          "path": "/assets/GoalStates-DXBAb1dw.js",
+          "initiatorType": "script",
+          "startMs": 192,
+          "endMs": 736,
+          "transferBytes": 813
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-ojBAw8bQ.js",
+          "initiatorType": "script",
+          "startMs": 193,
+          "endMs": 849,
+          "transferBytes": 7295
+        },
+        {
+          "path": "/assets/GoalReferrer-DvE75v57.js",
+          "initiatorType": "script",
+          "startMs": 193,
+          "endMs": 1089,
+          "transferBytes": 13002
+        },
+        {
+          "path": "/assets/GoalNextStep-CFd2BW-f.js",
+          "initiatorType": "script",
+          "startMs": 194,
+          "endMs": 886,
+          "transferBytes": 531
+        },
+        {
+          "path": "/assets/CoverageInviteBanner-DUeKNgdN.js",
+          "initiatorType": "script",
+          "startMs": 194,
+          "endMs": 916,
+          "transferBytes": 1386
+        },
+        {
+          "path": "/assets/twitter-CoHlcj1Y.js",
+          "initiatorType": "script",
+          "startMs": 195,
+          "endMs": 1028,
+          "transferBytes": 701
+        },
+        {
+          "path": "/assets/mail-CTvvhFS1.js",
+          "initiatorType": "script",
+          "startMs": 195,
+          "endMs": 1066,
+          "transferBytes": 467
+        },
+        {
+          "path": "/assets/button-D9OqefzU.js",
+          "initiatorType": "script",
+          "startMs": 196,
+          "endMs": 1095,
+          "transferBytes": 872
+        },
+        {
+          "path": "/assets/index-Z61WSwgN.js",
+          "initiatorType": "script",
+          "startMs": 196,
+          "endMs": 1201,
+          "transferBytes": 699
+        },
+        {
+          "path": "/assets/vouchAcceptance-Dv8hoeqi.js",
+          "initiatorType": "script",
+          "startMs": 196,
+          "endMs": 1239,
+          "transferBytes": 1214
+        },
+        {
+          "path": "/assets/referralPacket-BFIUoHVi.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 1291,
+          "transferBytes": 1951
+        },
+        {
+          "path": "/assets/check-DVx8P7E4.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 1276,
+          "transferBytes": 411
+        },
+        {
+          "path": "/assets/arrow-right-3o90vNHG.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 1366,
+          "transferBytes": 432
+        },
+        {
+          "path": "/assets/external-link-BO32Putq.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 1403,
+          "transferBytes": 472
+        },
+        {
+          "path": "/assets/download-CLjwgRmj.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 1441,
+          "transferBytes": 487
+        },
+        {
+          "path": "/assets/referDoorContent-BZd9ybCX.js",
+          "initiatorType": "script",
+          "startMs": 197,
+          "endMs": 1456,
+          "transferBytes": 955
+        },
+        {
+          "path": "/assets/GoalField-MaI49uGl.js",
+          "initiatorType": "script",
+          "startMs": 198,
+          "endMs": 1471,
+          "transferBytes": 934
+        },
+        {
+          "path": "/assets/ReferrerFears-APPAZLuC.js",
+          "initiatorType": "script",
+          "startMs": 198,
+          "endMs": 1530,
+          "transferBytes": 1551
+        },
+        {
+          "path": "/assets/business-DnAMiQBB.js",
+          "initiatorType": "script",
+          "startMs": 198,
+          "endMs": 1613,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/clock-3-Dr_L1r_l.js",
+          "initiatorType": "script",
+          "startMs": 198,
+          "endMs": 1636,
+          "transferBytes": 449
+        },
+        {
+          "path": "/assets/refresh-cw-CO84TB5q.js",
+          "initiatorType": "script",
+          "startMs": 199,
+          "endMs": 1650,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/employerRulesCopy-DBezmtD-.js",
+          "initiatorType": "script",
+          "startMs": 199,
+          "endMs": 1703,
+          "transferBytes": 897
+        },
+        {
+          "path": "/assets/emailSignIn-DmQXGXbx.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 1830,
+          "transferBytes": 823
+        },
+        {
+          "path": "/assets/ReferrerPasswordForm-C74SeLQL.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 1838,
+          "transferBytes": 2351
+        },
+        {
+          "path": "/assets/passwordAuth-BTrvh4sK.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 1936,
+          "transferBytes": 1365
+        },
+        {
+          "path": "/assets/referDoorTelemetry-DSqqc4nN.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 2018,
+          "transferBytes": 506
+        },
+        {
+          "path": "/assets/ReferrerPasskeySignIn-CwtGNYTn.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 2049,
+          "transferBytes": 2622
+        },
+        {
+          "path": "/assets/GoalWorkEmailStepUp-AvdveP2v.js",
+          "initiatorType": "script",
+          "startMs": 200,
+          "endMs": 2145,
+          "transferBytes": 2269
+        },
+        {
+          "path": "/assets/badge-check-KuuqzGPy.js",
+          "initiatorType": "script",
+          "startMs": 201,
+          "endMs": 2183,
+          "transferBytes": 486
+        },
+        {
+          "path": "/assets/shield-check-VSgLh2iR.js",
+          "initiatorType": "script",
+          "startMs": 201,
+          "endMs": 2213,
+          "transferBytes": 523
+        },
+        {
+          "path": "/assets/eye-off-CN1VhWTZ.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 2281,
+          "transferBytes": 548
+        },
+        {
+          "path": "/assets/chevron-down-Cej6EfAb.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 2303,
+          "transferBytes": 417
+        },
+        {
+          "path": "/assets/pause-C6Rl316d.js",
+          "initiatorType": "script",
+          "startMs": 202,
+          "endMs": 2327,
+          "transferBytes": 439
+        },
+        {
+          "path": "/assets/GoalStatus-Cu7NHAwR.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 2349,
+          "transferBytes": 909
+        },
+        {
+          "path": "/assets/referralBonus-CAEMygcg.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 2378,
+          "transferBytes": 1389
+        },
+        {
+          "path": "/assets/referralOutcomes-Cin3Da-e.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 2446,
+          "transferBytes": 1371
+        },
+        {
+          "path": "/assets/pageTitle-CIH1Ueg5.js",
+          "initiatorType": "script",
+          "startMs": 203,
+          "endMs": 2469,
+          "transferBytes": 1148
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 210,
+          "endMs": 2505,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 227,
+          "endMs": 2535,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 227,
+          "endMs": 2611,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 227,
+          "endMs": 2648,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1335,
+          "endMs": 1756,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1457,
+          "endMs": 2122,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1640,
+          "endMs": 2161,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 3373,
+          "endMs": 3720,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 3375,
+          "endMs": 3728,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 3725,
+          "endMs": 4432,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4523,
+          "endMs": 5235,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 4525,
+          "endMs": 5243,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "initiatorType": "fetch",
+          "startMs": 4526,
+          "endMs": 5251,
+          "transferBytes": 475
+        },
+        {
+          "path": "/api/credits/summary",
+          "initiatorType": "fetch",
+          "startMs": 4527,
+          "endMs": 5257,
+          "transferBytes": 332
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 4529,
+          "endMs": 5266,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "initiatorType": "fetch",
+          "startMs": 5277,
+          "endMs": 5985,
+          "transferBytes": 464
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797571548536,
+          "finishedAt": 1797571549238,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571549339,
+          "finishedAt": 1797571550039,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797571549339,
+          "finishedAt": 1797571550040,
+          "status": 200
+        },
+        {
+          "path": "/api/company-referrals/access",
+          "method": "GET",
+          "startedAt": 1797571549340,
+          "finishedAt": 1797571550041,
+          "status": 200
+        },
+        {
+          "path": "/api/credits/summary?role=job_seeker",
+          "method": "GET",
+          "startedAt": 1797571549340,
+          "finishedAt": 1797571550041,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797571549340,
+          "finishedAt": 1797571550041,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/impact-summary",
+          "method": "GET",
+          "startedAt": 1797571550088,
+          "finishedAt": 1797571550789,
+          "status": 200
+        },
+        {
+          "path": "/api/referrer/record",
+          "method": "GET",
+          "startedAt": 1797571550835,
+          "finishedAt": 1797571551660,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    }
+  ]
+}

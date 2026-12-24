@@ -7,8 +7,8 @@ import {
 import { demandLine, toPublicDemand } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
-import { referrerSignInHref } from "../client/src/lib/referrerSignIn";
-import { renderCompanySeoHtml } from "./companySeoHtml";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { renderCompanySeoHeadHtml, renderCompanySeoHtml } from "./companySeoHtml";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const CHECKED = "2026-12-06T11:50:00.000Z";
@@ -48,7 +48,7 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.querySelector('time[datetime="2026-12-05T09:00:00.000Z"]')?.textContent).toBe("2026-12-05");
     expect(dom.body.textContent).toContain("checked sources");
     expect(JSON.parse(rendered.bootstrapJson)).toEqual(input);
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+    expect(COMPANY_SEO_ENABLED).toBe(true);
   });
 
   it("has one primary next step, the existing drawer link and one subordinate work-email invitation", () => {
@@ -64,9 +64,8 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.querySelectorAll("[data-company-seo-invitation]")).toHaveLength(1);
     expect(invite?.closest("aside")).not.toBeNull();
     expect(invite?.classList.contains("bg-g-ink")).toBe(false);
-    expect(invite?.getAttribute("href")).toBe(referrerSignInHref());
-    const signIn = new URL(invite?.getAttribute("href") ?? "", "https://skipwait.me");
-    expect(signIn.searchParams.get("intent")).toBe("referrer");
+    expect(invite?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(invite?.getAttribute("href")).toBe("/refer");
     expect(dom.body.textContent).toContain(LANDING_REFERRAL_COST.stepBody);
     expect(dom.body.textContent).toContain(LANDING_REFERRAL_COST.waitBody);
     expect(dom.body.textContent).toContain(REFERRER_MONEY_SENTENCE);
@@ -87,7 +86,7 @@ describe("renderCompanySeoHtml", () => {
     expect(nextStep?.textContent).not.toContain(LANDING_REFERRAL_COST.waitBody);
     expect(dom.querySelector('a[href="/ask"]')).toBeNull();
     expect(dom.querySelector('a[href="/companies/cedarworks.com?open=1"]')).toBeNull();
-    expect(dom.querySelector("[data-company-seo-invitation]")?.getAttribute("href")).toBe(referrerSignInHref());
+    expect(dom.querySelector("[data-company-seo-invitation]")?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
   });
 
   it("escapes hostile plain text and URL attributes and safely serializes both JSON script payloads", () => {
@@ -116,7 +115,8 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(rendered.rootHtml);
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.robots).toBe("noindex,follow");
-    expect(dom.body.textContent).toContain("No jobs were returned by this successful careers check.");
+    expect(dom.body.textContent).toContain("We can’t read Cedarworks’ job list yet. Its jobs may be on its own careers site.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
     expect(dom.querySelector('[role="alert"]')).toBeNull();
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
     expect(dom.querySelector('a[href="https://cedarworks.com/"]')?.textContent).toContain("official website");
@@ -132,10 +132,20 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(rendered.rootHtml);
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.robots).toBe("noindex,follow");
-    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
+    expect(dom.body.textContent).not.toContain("Check your connection");
     expect(dom.querySelector('a[href="/explore/cedarworks"]')?.textContent).toBe("Try again");
+    expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
+    expect(dom.querySelector('a[href="https://cedarworks.com/"]')?.textContent).toContain("official website");
     expect(dom.querySelector("time, [aria-label='Careers-site jobs'], [data-company-seo-presence]")).toBeNull();
     expect(dom.body.textContent).not.toMatch(/No jobs|0 jobs|No referrers|Referrers here/);
+  });
+
+  it("keeps the checked-sources wording when an empty check read a careers source", () => {
+    const input = ready({ state: "empty", jobs: [], total: 0, truncated: false, indexable: false, presence: "none" });
+    const dom = parse(renderCompanySeoHtml(input, NOW).rootHtml);
+    expect(dom.body.textContent).toContain("No jobs were returned by these checked careers sources.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
   });
 
   it("renders not-found with no company facts or canonical and a working search alternative", () => {
@@ -160,6 +170,31 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
     expect(dom.body.textContent).toContain("This list is partial.");
     expect(dom.body.textContent).toContain("not every company opening");
+  });
+
+  it("D-872: links a truncated directory page see-all line to the complete /jobs company list", () => {
+    const dom = parse(renderCompanySeoHtml(ready({ total: 74, truncated: true }), NOW).rootHtml);
+    const link = dom.querySelector("[data-company-seo-see-all]");
+    expect(link?.textContent).toBe("See all 74 jobs at Cedarworks");
+    expect(link?.getAttribute("href")).toBe("/jobs?company=cedarworks");
+    expect(dom.querySelectorAll('a[href="/jobs?company=cedarworks"]')).toHaveLength(1);
+    expect(dom.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
+    expect(dom.body.textContent).toContain("This list is partial.");
+    expect(dom.querySelector('a[href="#company-seo-source-1"]')?.textContent).toBe("Source 1");
+  });
+
+  it("D-872: omits the see-all link for an untruncated directory page and for a worldwide identity", () => {
+    const untruncated = parse(renderCompanySeoHtml(ready(), NOW).rootHtml);
+    expect(untruncated.querySelector("[data-company-seo-see-all]")).toBeNull();
+    expect(untruncated.querySelector('a[href^="/jobs?company="]')).toBeNull();
+    const worldwide = parse(renderCompanySeoHtml(ready({
+      identity: { kind: "worldwide", domain: "cedarworks.com" }, canonicalPath: "/companies/cedarworks.com",
+      total: 74, truncated: true,
+    }), NOW).rootHtml);
+    expect(worldwide.querySelector("[data-company-seo-see-all]")).toBeNull();
+    expect(worldwide.querySelector('a[href^="/jobs?company="]')).toBeNull();
+    expect(worldwide.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
+    expect(worldwide.body.textContent).toContain("This list is partial.");
   });
 
   it.each(["present", "none", "unknown"] as const)("renders only the known %s presence assertion", presence => {
@@ -214,5 +249,27 @@ describe("renderCompanySeoHtml", () => {
       { ...base, identity: { kind: "worldwide" as const, domain: "cedarworks.com" }, canonicalPath: "/companies/cedarworks.com", demand: toPublicDemand(3) },
     ];
     for (const invalid of invalidDocuments) expect(() => renderCompanySeoHtml(invalid, NOW)).toThrow();
+  });
+
+  it("renders one escaped head metadata set plus the non-executable bootstrap and JSON-LD", () => {
+    const hostile = 'Cedar </script><img src=x onerror="alert(1)"> & \'q\'';
+    const rendered = renderCompanySeoHtml(ready({ name: hostile }), NOW);
+    const head = renderCompanySeoHeadHtml(rendered);
+    const dom = parse(`<html><head>${head}</head><body></body></html>`);
+    expect(dom.querySelectorAll("title")).toHaveLength(1);
+    expect(dom.querySelector("title")?.textContent).toBe(rendered.metadata.title);
+    expect(dom.querySelectorAll('meta[name="description"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[property="og:title"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[property="og:description"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[property="og:url"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[name="twitter:title"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[name="twitter:description"]')).toHaveLength(1);
+    expect(dom.querySelectorAll("img")).toHaveLength(0);
+    expect(JSON.parse(dom.querySelector("script#skipwait-company-seo-data")?.textContent ?? "")).toEqual(JSON.parse(rendered.bootstrapJson));
+    expect(dom.querySelector("script#skipwait-company-seo-data")?.getAttribute("type")).toBe("application/json");
+    expect(dom.querySelectorAll("script[data-skipwait-jsonld]")).toHaveLength(1);
+    expect(head).not.toContain("</script><img");
   });
 });

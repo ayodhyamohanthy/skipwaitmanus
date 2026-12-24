@@ -1,44 +1,35 @@
-import { jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsFilters, type JobsResultsQuery } from "@shared/jobsResults";
+import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { readApiJson } from "@/lib/apiResponse";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
 export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
-const URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const FILTER_KEYS = ["location", "workMode", "level", "function", "posted"] as const;
+// URL state is shared with the server-rendered /jobs HTML (JOBS-numbered-pages, D-612).
+export { buildJobsResultsSearch, readJobsResultsUrl };
 
-export function readJobsResultsUrl(search: string): { filters: JobsResultsFilters; selectedId: number | null; error: string | null } {
-  const params = new URLSearchParams(search);
-  const q = params.get("q") ?? params.get("query") ?? "";
-  const parsed = jobsResultsQuerySchema.safeParse({ q, ...Object.fromEntries(FILTER_KEYS.filter(key => params.has(key)).map(key => [key, params.get(key)])) });
-  const rawId = params.get("job");
-  const selectedId = rawId === null ? null : Number(rawId);
-  const invalidId = rawId !== null && (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(selectedId));
-  const repeated = ["q", "query", "job", ...FILTER_KEYS].some(key => params.getAll(key).length > 1);
-  if (!parsed.success || invalidId || repeated) return { filters: { q, location: undefined }, selectedId: null, error: URL_ERROR };
-  const { offset: _offset, ...filters } = parsed.data;
-  return { filters, selectedId, error: null };
+/**
+ * One job by id. A shared or crawled link carries an id that is not in the page already loaded, so the page asks for
+ * that role directly; a closed, unlisted or unverified role answers 404 and the page keeps its "not in these results"
+ * message instead of inventing a job.
+ */
+export async function fetchJobById(id: number, signal: AbortSignal): Promise<JobsResultsJob | null> {
+  const response = await fetch(`/api/jobs/${id}`, { signal, headers: { accept: "application/json" } });
+  if (response.status === 404) return null;
+  const payload = await readApiJson<{ job?: unknown }>(response, JOBS_RESULTS_LOAD_ERROR);
+  const parsed = jobsResultsJobSchema.safeParse(payload.job);
+  if (!parsed.success) throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  return parsed.data;
 }
 
-export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: number | null = null): string {
-  const parsed = jobsResultsQuerySchema.parse(filters);
-  const params = new URLSearchParams();
-  if (parsed.q) params.set("q", parsed.q);
-  for (const key of FILTER_KEYS) {
-    const value = parsed[key];
-    if (value !== undefined) params.set(key, String(value));
-  }
-  if (selectedId !== null) {
-    if (!Number.isSafeInteger(selectedId) || selectedId <= 0) throw new Error(URL_ERROR);
-    params.set("job", String(selectedId));
-  }
-  return params.size ? `?${params.toString()}` : "";
-}
-
-export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: AbortSignal) {
+export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: AbortSignal, locationDefault = false) {
   const parsed = jobsResultsQuerySchema.parse(query);
-  const { offset, ...filters } = parsed;
+  const { offset, loc, ...filters } = parsed;
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
+  if (loc) params.set("loc", loc);
+  // D-514/D-1122: a ranked place (loc) that is only the connection's country default is marked locDefault=1,
+  // so the server still reads no place as chosen and a typed place in the words splits and wins over it.
+  if (locationDefault) params.set("locDefault", "1");
   params.set("offset", String(offset));
   const response = await fetch(`/api/jobs/results?${params}`, { signal });
   const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
@@ -48,6 +39,11 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
     throw new Error(JOBS_RESULTS_LOAD_ERROR);
   }
   return page.data;
+}
+
+/** /jobs → /ask: the selected role opens the ask composer directly with its link carried, never the /jobs query. */
+export function jobsResultsAskHref(roleUrl: string): string {
+  return `/ask?${new URLSearchParams({ jobUrl: normalizeTargetRoleUrl(roleUrl) }).toString()}`;
 }
 
 /** Same existing composer handoff as GoalJobs; catalog IDs never reach savedRoles. */
@@ -69,6 +65,9 @@ export function prepareJobsResultsReferral(roleUrl: string): void {
     if (saved?.targetUrl !== targetUrl || saved.name !== name) throw new Error("Draft not stored");
     localStorage.setItem("bridge-target-url", targetUrl);
     localStorage.removeItem("skipwait-job-source");
+    // The direct /ask target is the same composer handoff a company door saves: replace any older
+    // tab-scoped prefill so the job the seeker picked on /jobs is the one that fills the form.
+    if (!saveAskPrefill({ companySlug: null, targetRoleUrl: targetUrl, note: "" })) throw new Error("Prefill not stored");
   } catch {
     throw new Error("We could not save this job link on your device. Copy the listing URL and paste it to continue.");
   }

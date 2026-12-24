@@ -5,7 +5,7 @@
 // (D-193: catalog rows stay out of /api/jobs); GoalJobs publishes JSON-LD for the
 // posted list only. A failed search is said as a failure, never as "no match".
 import { GoalEmptyState, GoalErrorState } from "@/components/goal";
-import { UniversalSearchResults } from "@/pages/explore/UniversalSearchResults";
+import { AliasCaption, UniversalSearchResults } from "@/pages/explore/UniversalSearchResults";
 import { fetchUniversalSearch, isUniversalSearchInvalid, type UniversalSearchState } from "@/pages/explore/universalSearch";
 import type { SearchJobHit, SearchResponse } from "@shared/search";
 
@@ -40,7 +40,7 @@ interface JobsCatalogAnswerProps {
   location: string;
   answer: CatalogAnswer;
   onRetry(): void;
-  onAsk(applyUrl: string): void;
+  onAsk(companySlug: string, applyUrl: string): void;
 }
 
 export function JobsCatalogAnswer({ query, location, answer, onRetry, onAsk }: JobsCatalogAnswerProps) {
@@ -53,18 +53,26 @@ export function JobsCatalogAnswer({ query, location, answer, onRetry, onAsk }: J
   if (answer.status === "ready") {
     const { response } = answer;
     const jobs = inLocation(response.jobs, location);
+    const aliasFor = response.aliasFor ?? null;
     if (jobs.length > 0 || response.jobLink) {
       const state: UniversalSearchState = {
         status: "ready", query: response.query, kind: response.kind, suggestions: response.companies, discovered: response.discovered,
-        discoveryState: response.discoveryState, jobLink: response.jobLink, jobs, catalogState: response.catalogState, noMatch: false, retry: onRetry,
+        discoveryState: response.discoveryState, jobLink: response.jobLink, jobs, catalogState: response.catalogState, updatedAt: response.updatedAt, aliasFor, noMatch: false, retry: onRetry,
       };
       return (
         <div>
           <p className="text-g-meta text-g-ink-2">Open roles on company careers sites.</p>
-          <UniversalSearchResults state={state} onOpenJobLink={(_slug, url) => onAsk(url)} />
+          <UniversalSearchResults state={state} onOpenJobLink={onAsk} />
         </div>
       );
     }
+    const empty = <GoalEmptyState className="px-0 max-gdesk:px-0" title="No jobs match. Try a broader search." body={emptyBody(location)} />;
+    return aliasFor ? (
+      <div>
+        <AliasCaption aliasFor={aliasFor} className="mb-3" />
+        {empty}
+      </div>
+    ) : empty;
   }
   return <GoalEmptyState className="px-0 max-gdesk:px-0" title="No jobs match. Try a broader search." body={emptyBody(location)} />;
 }

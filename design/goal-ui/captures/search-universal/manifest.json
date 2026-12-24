@@ -1,0 +1,36 @@
+{
+  "capturedAt": "2026-12-24T04:13:00+05:30",
+  "site": "https://skipwait.me",
+  "webSha": "18cfdca99f5da4d9fddf1b51b14af740098e2581",
+  "apiSha": "18cfdca99f5da4d9fddf1b51b14af740098e2581",
+  "signedIn": false,
+  "browser": "Playwright Chromium 151 (headless)",
+  "viewports": [
+    { "width": 320, "height": 568 },
+    { "width": 390, "height": 844 },
+    { "width": 1280, "height": 900 }
+  ],
+  "files": [
+    "explore-empty-320.png",
+    "explore-empty-390.png",
+    "explore-empty-1280.png",
+    "explore-title-320.png",
+    "explore-title-390.png",
+    "explore-title-1280.png"
+  ],
+  "measured": {
+    "ariaLabel": "Job title, company or job link",
+    "placeholder": "Job title, company or job link",
+    "button": "Search",
+    "nextStep": "Search a job title, a company or paste a job link.",
+    "companySearchName": false,
+    "titleQueryUrl": "https://skipwait.me/explore?location=India&q=product+designer",
+    "titleResults": "17 in India · 348 across all locations; job rows link to the original postings",
+    "titleEnterUrl": "https://skipwait.me/jobs?q=product+designer&loc=India",
+    "companyEnterUrl": "https://skipwait.me/explore/wipro",
+    "companyClickUrl": "https://skipwait.me/explore?location=India&q=Wipro&company=wipro",
+    "websiteClickUrl": "https://skipwait.me/explore?location=India&q=stripe.com&company=stripe",
+    "link300ClickUrl": "https://skipwait.me/explore?location=India&q=<300-char Greenhouse link>&company=verkada"
+  },
+  "deviceEvidence": "not captured: BrowserStack runs 51454689095 (0f0b240d6) and 51455567550 (96cf7cf92) failed at the Android/iOS step; no device pass exists for this acceptance"
+}

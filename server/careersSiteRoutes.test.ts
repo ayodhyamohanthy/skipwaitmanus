@@ -14,11 +14,20 @@ const appWith = (deps: CareersSiteRouteDeps) => { const app = express(); registe
 const get = (app: express.Express, query: Record<string, string> = { name: "Example", domain: "example.com" }) => request(app).get("/api/careers-site").query(query);
 
 describe("GET /api/careers-site", () => {
-  it("is off until SEARCH-careers-site-release: 404, nothing checked", async () => {
-    expect(CAREERS_SITE_ENABLED).toBe(false);
+  it("is on since SEARCH-careers-site-release: the default route answers once a company is checked", async () => {
+    expect(CAREERS_SITE_ENABLED).toBe(true);
     const find = vi.fn(async () => site());
     const app = express();
     registerCareersSiteRoutes(app, { find });
+    const res = await get(app);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ careersUrl: "https://example.com/careers" });
+    expect(find).toHaveBeenCalledWith({ name: "Example", domain: "example.com" });
+  });
+  it("is the one-line rollback: false answers 404, nothing checked", async () => {
+    const find = vi.fn(async () => site());
+    const app = express();
+    registerCareersSiteRoutes(app, { enabled: false, find });
     const res = await get(app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("no-store");

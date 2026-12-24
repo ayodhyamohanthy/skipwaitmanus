@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  classifyPath, isRevert, tier1Status, kindOf, liveLine, median, mergedInWindow, reportCounts, sampleSpan, scorecardLines,
+  classifyMerge, classifyPath, isRevert, kindOf, liveLine, median, mergedInWindow, reportCounts, sampleSpan, scorecardLines,
 } from "./scorecard.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -96,33 +96,103 @@ describe("PROCESS-scorecard: numbers", () => {
   });
 });
 
-describe("PROCESS-scorecard: Tier 1 review on a merged head (the review gate's rule)", () => {
-  const HEAD = "a".repeat(40);
-  const task = { id: "T1", tier: 1, branch: "agent/queue/t1" };
-  const built = [{ verb: "Claim", id: "T1", who: "Builder · 0001" }];
-  const verdict = (verdictValue: string, who: string, reviewed: string | null) => ({ verb: "Verdict", id: "T1", verdict: verdictValue, who, reviewed });
-  const status = (lock: object[], extra: Record<string, unknown> = {}) =>
-    tier1Status({ task, kind: "product", head: HEAD, workMarkers: built, lockMarkers: lock, nonMergeCommitsSince: () => [], ...extra });
+describe("PROCESS-scorecard: product merges after D-370", () => {
+  const task = {
+    id: "GROUP-provider", tier: 1, branch: "agent/queue/group-provider",
+    owns: ["server/group/", "shared/group*.ts"],
+  };
+  const files = ["server/group/provider.ts", "shared/groupPlan.ts"];
+  const current = { tasks: [task], files, loadBaseTasks: () => [] };
+  const pr = (number: number, ref = task.branch, body = "private-body") => ({
+    number, head: { ref }, merge_commit_sha: number.toString(16).padStart(40, "0"),
+    created_at: "2026-12-17T08:00:00Z", merged_at: "2026-12-17T10:00:00Z",
+    body, title: "private-title", user: { login: "private-author" },
+  });
+  const render = (...merged: ReturnType<typeof classifyMerge>[]) => scorecardLines({
+    days: 7, sample: { days: 7, truncated: false }, merged,
+    reports: { total: 0, byStatus: {}, blockedByTask: [] }, live: [],
+  });
+  const noneMissing = "Product-code merges with no queue row: 0";
 
-  it("a Tier 2 row, or a docs-only merge, is not counted", () => {
-    expect(status([], { task: { ...task, tier: 2 } })).toBe("n/a");
-    expect(status([], { kind: "docs" })).toBe("n/a");
-    expect(status([], { task: null })).toBe("n/a");
+  it.each(["Refs #99", "Fixes #99"])("counts a numbered bug branch with %s without claiming eligibility", body => {
+    const lines = render(classifyMerge({ ...current, pr: pr(2824, "agent/bug/99-fix", body) }));
+    expect(lines).toContain(noneMissing);
+    expect(lines).toContain("Bug-fix branches (eligibility not verified): 1 (#2824)");
+    expect(lines.join("\n")).not.toMatch(/private-|Refs #99|Fixes #99/);
   });
 
-  it("an independent pass naming the head is a pass", () => {
-    expect(status([verdict("pass", "Reviewer · 0002", HEAD)])).toBe("pass");
+  it("reports a nonstandard bug branch separately even with a reference", () => {
+    const lines = render(classifyMerge({ ...current, pr: pr(2832, "agent/bug/legacy-name", "Refs #99") }));
+    expect(lines).toContain(noneMissing);
+    expect(lines).toContain("Nonstandard bug branches: 1 (#2832)");
+    expect(lines.join("\n")).not.toMatch(/Bug-fix branches.*#2832|Refs #99/);
   });
 
-  it("an independent pass recorded before verdicts named their head is counted apart, not as unreviewed", () => {
-    expect(status([verdict("pass", "Reviewer · 0002", null)])).toBe("unpinned");
+  it("needs neither a review nor a history read for a registered Tier 1 merge on Dec 17", () => {
+    const loadBaseTasks = vi.fn(() => null);
+    const lines = render(classifyMerge({ ...current, pr: pr(11), loadBaseTasks }));
+    expect(loadBaseTasks).not.toHaveBeenCalled();
+    expect(lines).toContain(noneMissing);
+    expect(lines).toContain("Open-to-merge: median 2.0 h, longest 2.0 h (#11)");
+    expect(lines.join("\n")).not.toMatch(/Tier 1|independent pass|outside declared owns|private-/i);
   });
 
-  it("no review, findings last, or a pass by the builder's own session is no independent pass (D-344 (1))", () => {
-    expect(status([])).toBe("none");
-    expect(status([verdict("findings", "Reviewer · 0002", HEAD)])).toBe("none");
-    expect(status([verdict("pass", "Builder · 0001", null)])).toBe("none");
-    expect(status([verdict("pass", "Builder · 0001", HEAD)])).toBe("none");
+  it("notices assignments.json outside declared owns, not folder or glob matches or a gate failure", () => {
+    const changed = [...files, "docs/plans/assignments.json"];
+    const lines = render(classifyMerge({ ...current, pr: pr(2748), files: changed }));
+    expect(lines).toContain(noneMissing);
+    expect(lines.filter(line => /outside declared owns/i.test(line))).toEqual([
+      "Outside declared owns (notice): #2748 GROUP-provider: docs/plans/assignments.json",
+    ]);
+    expect(lines.join("\n")).not.toMatch(/failed|violation|private-/i);
+  });
+
+  it("uses the first parent's row and owns when today's row points to another branch", () => {
+    const original = pr(41);
+    const tasks = [{ ...task, branch: "agent/queue/group-provider-v2", owns: ["shared/other.ts"] }];
+    const loadBaseTasks = vi.fn(() => [task]);
+    const lines = render(classifyMerge({ pr: original, tasks, files: [...files, "shared/other.ts"], loadBaseTasks }));
+    expect(loadBaseTasks).toHaveBeenCalledWith(original.merge_commit_sha);
+    expect(lines).toContain(noneMissing);
+    expect(lines).toContain("Outside declared owns (notice): #41 GROUP-provider: shared/other.ts");
+    expect(lines.join("\n")).not.toMatch(/queue row unknown.*#41/i);
+  });
+
+  it("counts only a branch missing from both registries, not an unreadable base", () => {
+    const lines = render(
+      classifyMerge({ ...current, pr: pr(42, "outside/unregistered") }),
+      classifyMerge({ ...current, pr: pr(43, "agent/queue/old"), loadBaseTasks: () => null }),
+    );
+    expect(lines).toContain("Product-code merges with no queue row: 1 (#42)");
+    expect(lines).toContain("Queue row unknown (base registry unreadable): 1 (#43)");
+    expect(lines.join("\n")).not.toContain("private-");
+  });
+
+  it("respects owner-direct and dependabot exemptions without loading history", () => {
+    const loadBaseTasks = vi.fn(() => null);
+    const direct = { ...pr(51, "outside/patch"), labels: [{ name: "owner-direct" }] };
+    const lines = render(
+      classifyMerge({ ...current, pr: direct, loadBaseTasks }),
+      classifyMerge({ ...current, pr: pr(52, "dependabot/npm_and_yarn/update"), loadBaseTasks }),
+    );
+    expect(loadBaseTasks).not.toHaveBeenCalled();
+    expect(lines).toContain(noneMissing);
+    expect(lines.join("\n")).not.toMatch(/queue row unknown.*#5[12]/i);
+  });
+
+  it("limits queue and scope notices to product merges and keeps unreadable diffs unknown", () => {
+    const loadBaseTasks = vi.fn(() => null);
+    const cases = [
+      { pr: pr(61), files: ["docs/BRIEF.md"] },
+      { pr: pr(62, "agent/bug/99-fix"), files: ["server/db.test.ts"] },
+      { pr: pr(63, "outside/tool"), files: ["scripts/scorecard.mjs"] },
+      { pr: pr(64, "outside/unknown"), files: null },
+    ];
+    const lines = render(...cases.map(input => classifyMerge({ ...input, tasks: [task], loadBaseTasks })));
+    expect(loadBaseTasks).not.toHaveBeenCalled();
+    expect(lines).toContain("Merged PRs: 4 (product code 0, tests only 1, scripts 1, docs only 1, unknown 1)");
+    expect(lines).toContain(noneMissing);
+    expect(lines.join("\n")).not.toMatch(/(bug.*branches|outside declared owns|queue row unknown).*#6[1-4]/i);
   });
 });
 
@@ -145,9 +215,6 @@ describe("PROCESS-scorecard: output", () => {
   it("prints one number per line, in plain text", () => {
     expect(card).toContain("Merged PRs: 6 (product code 3, tests only 1, scripts 1, docs only 1, unknown 0)");
     expect(card).toContain("Product-code merges with no queue row: 1 (#10)");
-    expect(card).toContain("Tier 1 code merges without an independent pass: 1 (#11)");
-    expect(card).toContain("Tier 1 code merges whose pass predates head-pinned verdicts: 1 (#14)");
-    expect(card).toContain("Tier 1 merges whose review could not be read: 1 (#13)");
     expect(card).toContain("Open-to-merge: median 2.5 h, longest 5.0 h (#11)");
     expect(card).toContain("Reverts: 1 (#12)");
     expect(card).toContain("Board reports: 2 (blocked 1, landed 1)");
@@ -156,12 +223,16 @@ describe("PROCESS-scorecard: output", () => {
     expect(card[0]).toMatch(/^Scorecard: last 7 days; the PR sample covers 12 days$/);
   });
 
+  it("omits the retired Tier 1 metrics even when old rows carry review data", () => {
+    expect(card.filter(line => /Tier 1|independent pass|head-pinned verdicts/i.test(line))).toEqual([]);
+  });
+
   it("says plainly when the sample is shorter than the window", () => {
     const short = scorecardLines({ days: 7, sample: { days: 3, truncated: true }, merged: [], reports: { total: 0, byStatus: {}, blockedByTask: [] }, live: [] });
     expect(short[0]).toBe("Scorecard: last 7 days; the PR sample covers only 3 days (100-item page), so the counts below are a floor");
     expect(short).toContain("Open-to-merge: none merged");
     expect(short).toContain("Blocked reports per task: none");
-    expect(short).toContain("Tier 1 code merges whose pass predates head-pinned verdicts: 0");
-    expect(short.some(line => line.startsWith("Tier 1 merges whose review could not be read"))).toBe(false);
+    expect(short).toContain("Product-code merges with no queue row: 0");
+    expect(short.filter(line => /Tier 1|independent pass|head-pinned verdicts/i.test(line))).toEqual([]);
   });
 });

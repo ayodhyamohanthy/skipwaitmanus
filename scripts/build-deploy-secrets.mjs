@@ -62,6 +62,12 @@ if (reset === "true" && plaintextGiven.length === 2) {
 if (reset === "true" && env.REVIEWER_EMPLOYER_PASSWORD) {
   secrets.REVIEWER_EMPLOYER_PASSWORD_HASH = hashOf("REVIEWER_EMPLOYER_PASSWORD");
 }
+// D-542 (owner, Dec 17 2026): the production admin QA demo (option 1) is limited to the fixed
+// admin@reviewer.skipwait.me identity. A protected reset derives its hash from the owner's
+// REVIEWER_ADMIN_PASSWORD secret; without that secret the existing binding stays and the demo refuses.
+if (reset === "true" && env.REVIEWER_ADMIN_PASSWORD) {
+  secrets.REVIEWER_ADMIN_PASSWORD_HASH = hashOf("REVIEWER_ADMIN_PASSWORD");
+}
 
 // A workflow preflight runs before migration/deploy jobs, without database or Cloudflare credentials.
 if (out === "--validate-reviewer-reset") {
@@ -76,6 +82,26 @@ if (db.some(Boolean)) {
     process.exit(4);
   }
   secrets.DATABASE_URL = `mysql://${env.NEWDB_USER}:${encodeURIComponent(env.NEWDB_PASSWORD)}@${env.NEWDB_HOST}:3306/skipwait`;
+}
+
+// QA-sandbox-email-transport (D-516/D-482): the protected Testmail routing namespace only. Blank keeps the
+// existing binding; TESTMAIL_API_KEY is Actions-only and is never uploaded with the Worker.
+const namespace = env.TESTMAIL_NAMESPACE ?? "";
+if (namespace !== "") {
+  if (!/^[a-z0-9]{3,48}$/.test(namespace)) {
+    console.error("build-deploy-secrets: TESTMAIL_NAMESPACE must be 3-48 lowercase letters or digits");
+    process.exit(3);
+  }
+  secrets.TESTMAIL_NAMESPACE = namespace;
+}
+
+// PUSH-vapid-transport: the VAPID pair and the endpoint encryption key ride the release with the
+// Worker version, the same way the reviewer hashes do. They are not switches and not secrets an
+// operator edits by hand: blank keeps the existing binding, so a deploy that does not carry them
+// leaves push exactly as it was.
+for (const name of ["PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY"]) {
+  const value = (env[name] ?? "").trim();
+  if (value !== "") secrets[name] = value;
 }
 
 writeFileSync(out, JSON.stringify(secrets), { mode: 0o600 });

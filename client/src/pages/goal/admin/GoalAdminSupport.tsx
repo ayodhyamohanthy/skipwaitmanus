@@ -17,6 +17,7 @@ import { saveAskPrefill } from "@/lib/askPrefill";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { activityHref, loadSupportView, supportStamp, supportStatusOf } from "./adminSupportData";
 import type { SupportActivityRow, SupportRequest, SupportView } from "@shared/adminSupport";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Fix one person's problem." } as const;
 const BODY = "Everything this account has done, what went wrong in plain words, and the existing admin action that fixes it. Read-only: nothing here signs in as them or edits their data.";
@@ -91,8 +92,9 @@ function Wallet({ view }: { view: SupportView }) {
         {`Plan ${wallet.plan}${wallet.subscriptionStatus ? ` · ${wallet.subscriptionStatus}` : ""}${wallet.subscriptionCurrentTermEnd ? ` · term ends ${supportStamp(wallet.subscriptionCurrentTermEnd)}` : ""}${wallet.cardValidated ? " · card validated" : ""}${wallet.freeCreditsLocked ? " · free referrals locked until a card is validated" : ""}`}
       </p>
       {wallet.ledger.length ? (
-        <div className="overflow-x-auto border-t border-g-hairline">
-          <table className="w-full min-w-[520px] text-left">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Wallet and referral ledger table" tabIndex={0} className="overflow-x-auto border-t border-g-hairline focus-visible:shadow-g-focus focus-visible:outline-none">
+          <table aria-label="Wallet and referral ledger" className="w-full min-w-[520px] text-left">
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Kind</th>
@@ -125,7 +127,7 @@ function SandboxControl({ request }: { request: SupportRequest }) {
   };
   return (
     <div className="mt-2">
-      <GoalButton variant="outline" onClick={open} disabledReason={ready ? undefined : "Sandbox requests arrive with QA-sandbox-requests; until then a demo send would reach a real company."}>
+      <GoalButton variant="outline" onClick={open} disabledReason={ready ? undefined : "This request has no job link to open."}>
         Try this in the sandbox
       </GoalButton>
       <p className="mt-1 text-g-meta text-g-ink-3">Opens the same company and job link for the demo seeker. Use it in the demo seeker's own session; this page never signs in as anyone.</p>
@@ -172,8 +174,9 @@ function Activity({ view }: { view: SupportView }) {
   return (
     <Section title="Last 90 days">
       {view.activity.length === 0 ? <GoalEmptyState title="No activity recorded yet." body="Sign-ins, sends and billing events appear here." /> : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Recent activity table" tabIndex={0} className="overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none">
+          <table aria-label="Last 90 days activity" className="w-full min-w-[560px] text-left">
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Event</th>
@@ -203,7 +206,7 @@ function Failures({ view }: { view: SupportView }) {
         <ul>
           {rows.map(row => (
             <li key={row.id} className="border-b border-g-hairline px-4 py-3 last:border-b-0">
-              <p className="g-num text-g-meta text-g-ink-3">{supportStamp(row.createdAt)} · {row.action} · {row.outcome}</p>
+              <p className="text-g-meta text-g-ink-3"><span className="g-num">{supportStamp(row.createdAt)}</span> · <span className="font-g-mono [overflow-wrap:anywhere]">{row.action}</span> · {row.outcome}</p>
               {row.cause ? (
                 <>
                   <p className="mt-1 text-g-body text-g-ink">{row.cause.cause}</p>
@@ -220,6 +223,7 @@ function Failures({ view }: { view: SupportView }) {
 }
 
 export default function GoalAdminSupport() {
+  useGoalPageTitle("adminSupport");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const [, params] = useRoute("/admin/users/:id/support");

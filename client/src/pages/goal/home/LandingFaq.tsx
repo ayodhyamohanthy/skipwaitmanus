@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { LANDING_FAQ } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
 
@@ -5,8 +6,11 @@ import { useLandingContent } from "@/lib/landingLocale";
 export const HOME_FAQ = LANDING_FAQ.filter(item => item.question !== "What does it cost?");
 
 /**
- * Visible questions on the landing. The same HOME_FAQ entries are also written as FAQPage
- * structured data by the prerender, so the markup only ever describes text a visitor can read.
+ * The landing's questions, closed until asked (LANDING-link-first, D-508 (4): the page is told in
+ * pictures, and the FAQ stays under the band so every answer is still there for people and agents,
+ * D-443). Each is a native <details>: the answer is in the HTML, opens without the bundle and with a
+ * keyboard. The same HOME_FAQ entries are also written as FAQPage structured data by the prerender,
+ * so the markup only ever describes text a visitor can read.
  */
 export function LandingFaq() {
   const content = useLandingContent();
@@ -19,10 +23,13 @@ export function LandingFaq() {
         <h2 className="mt-4 text-[26px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{content.faqHeading}</h2>
         <div className="mt-8 gdesk:mt-10">
           {content.homeFaq.map(item => (
-            <div key={item.question} className="border-t border-g-hairline py-5">
-              <h3 className="text-[17px] font-semibold gdesk:text-[20px]">{item.question}</h3>
-              <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">{item.answer}</p>
-            </div>
+            <details key={item.question} className="sw-faq-item group border-t border-g-hairline" data-testid="landing-faq-item">
+              <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 py-5 [&::-webkit-details-marker]:hidden">
+                <h3 className="text-[17px] font-semibold gdesk:text-[20px]">{item.question}</h3>
+                <Plus aria-hidden="true" focusable="false" width={18} height={18} strokeWidth={1.75} className="shrink-0 text-g-ink-3 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none" />
+              </summary>
+              <p className="pb-5 text-g-body leading-[1.6] text-g-ink-2">{item.answer}</p>
+            </details>
           ))}
         </div>
       </div>

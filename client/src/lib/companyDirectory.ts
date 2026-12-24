@@ -2,8 +2,9 @@
 // (GET /api/companies, /api/companies/:slug); every payload is parsed with
 // the shared Zod contract here, and screens read it through React Query.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { companyDetailResponseSchema, companyDirectoryResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "@shared/companies";
+import { companyDetailResponseSchema, companyDirectoryResponseSchema, companySlugFromDomain, type CompanyDirectoryResponse, type PublicCompany } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
+import { takePrefetchedExplore } from "@/lib/explorePrefetch";
 
 export type { PublicCompany } from "@shared/companies";
 
@@ -18,9 +19,11 @@ export const companyDirectoryKeys = {
   one: (slug: string) => ["company-directory", "company", slug] as const,
 };
 
-async function getJson(path: string, fallback: string): Promise<{ status: number; payload: Record<string, unknown> }> {
-  let response: Response;
-  try { response = await fetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
+async function getJson(path: string, fallback: string, prefetched?: Promise<Response | null> | null): Promise<{ status: number; payload: Record<string, unknown> }> {
+  let response: Response | null = prefetched ? await prefetched : null;
+  if (!response) {
+    try { response = await fetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
+  }
   if (response.status === 404) return { status: 404, payload: {} };
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
@@ -28,7 +31,7 @@ async function getJson(path: string, fallback: string): Promise<{ status: number
 }
 
 export async function fetchCompanyDirectory(): Promise<CompanyDirectoryResponse> {
-  const { status, payload } = await getJson("/api/companies", COMPANY_DIRECTORY_ERROR);
+  const { status, payload } = await getJson("/api/companies", COMPANY_DIRECTORY_ERROR, takePrefetchedExplore("companies"));
   const parsed = companyDirectoryResponseSchema.safeParse(payload);
   if (status === 404 || !parsed.success) throw new Error(COMPANY_DIRECTORY_ERROR);
   return parsed.data;
@@ -61,15 +64,45 @@ function companyFromHtml(slug: string): PublicCompany | undefined {
 }
 
 /** One door. Prefer the cached directory, then matching public HTML, while the detail confirms it. */
-export function useCompany(slug: string) {
+export function useCompany(slug: string, options: { enabled?: boolean } = {}) {
   const client = useQueryClient();
   return useQuery({
     queryKey: companyDirectoryKeys.one(slug),
     queryFn: () => fetchCompany(slug),
     staleTime: 60_000,
     retry: retryTransient,
+    enabled: options.enabled ?? true,
     placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug) ?? companyFromHtml(slug),
   });
+}
+
+/**
+ * D-536: an opening-only company page's factual shape: its name is the posting domain
+ * itself and every directory-only field is empty. Listed companies keep their own name
+ * and directory facts (and a listed company with missing optional facts is not misread).
+ */
+export function isOpeningOnlyCompany(company: Pick<PublicCompany, "name" | "domains" | "industry" | "location" | "functions" | "blurb">): boolean {
+  const domain = company.domains[0]?.trim().toLowerCase() ?? "";
+  return domain !== "" && company.name.trim().toLowerCase() === domain
+    && company.industry.trim() === "" && company.location.trim() === "" && company.functions.length === 0 && company.blurb.trim() === "";
+}
+
+export type OpeningCompanyPageLink = { href: string } | { unavailable: string };
+
+/**
+ * D-536: the real public company page for an employee-posted role's domain.
+ * A listed company's slug always wins; a listed-slug collision means no page for
+ * this domain (never another company's page), so callers explain instead of linking.
+ */
+export function openingCompanyPageLink(companies: readonly PublicCompany[] | undefined, domain: string): OpeningCompanyPageLink {
+  const wanted = domain.trim().toLowerCase();
+  const slug = companySlugFromDomain(wanted);
+  if (!wanted || !slug) return { unavailable: "This role appears on the Opportunity Wall only." };
+  const listed = companies?.find(company => company.domains.includes(wanted));
+  if (listed) return { href: `/explore/${listed.slug}` };
+  const collision = companies?.find(company => company.slug === slug);
+  if (collision) return { unavailable: "Another company uses this page address, so this role appears on the Opportunity Wall only." };
+  return { href: `/explore/${slug}` };
 }
 
 /** The listed company that owns a work-email or job domain, if any. */

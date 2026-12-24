@@ -3,6 +3,9 @@ import { z } from "zod";
 import { jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliveries, users } from "../drizzle/schema";
 import { JOB_RUN_MAX_ATTEMPTS, jobWindowKeySchema } from "../shared/scheduledJobs";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
+import type { JobsCoverageReport } from "../shared/jobsCoverage";
+import { formatJobsCoverageEmail } from "./jobsCoverageEmail";
+import { readJobsCoverage } from "./jobsCoverageStore";
 import { getDb } from "./db";
 import { sendTransactionalEmail } from "./emailDelivery";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
@@ -30,6 +33,7 @@ export type DailyOpsCheckDeps = {
   requests: () => Promise<{ last24Hours: number; last7Days: number }>;
   exhaustedJobs: (now: Date) => Promise<FindingSample>;
   purgeCounts: (since: Date, now: Date) => Promise<PurgeCounts>;
+  jobsCoverage: (now: Date, weekAnchor: Date) => Promise<JobsCoverageReport>;
   sendEmail: (input: { subject: string; text: string }) => Promise<boolean>;
 };
 
@@ -127,6 +131,7 @@ const defaultDeps: DailyOpsCheckDeps = {
   requests: readRequests,
   exhaustedJobs: readExhaustedJobs,
   purgeCounts: readPurgeCounts,
+  jobsCoverage: readJobsCoverage,
   sendEmail: sendOpsEmail,
 };
 
@@ -153,8 +158,14 @@ export function createDailyOpsCheck(overrides: Partial<DailyOpsCheckDeps> = {}) 
       ? { subject: `skipwait.me daily ops check · ${findings.length} finding${findings.length === 1 ? "" : "s"}`, text: findings.join("\n") }
       : windowStart.getUTCDay() === 1 ? ALL_CLEAR_EMAIL : null;
     if (!email) return { processed: 4, failed: 0 };
+    let text = email.text;
+    if (windowStart.getUTCDay() === 1) {
+      let coverage: JobsCoverageReport | undefined;
+      try { coverage = await deps.jobsCoverage(now, windowStart); } catch { /* The email reports unavailable, never the underlying records/error. */ }
+      text += `\n\n${formatJobsCoverageEmail(coverage)}`;
+    }
     try {
-      if (await deps.sendEmail(email)) return { processed: 4, failed: 0 };
+      if (await deps.sendEmail({ ...email, text })) return { processed: 4, failed: 0 };
     } catch (error) {
       return { processed: 4, failed: 1, firstError: error };
     }

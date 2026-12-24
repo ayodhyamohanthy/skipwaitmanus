@@ -3,6 +3,8 @@ import { sha256 } from "./journey-preview.mjs";
 
 export const AUTH_WARNING = "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth";
 export const HTTP_500 = "Failed to load resource: the server responded with a status of 500 (Internal Server Error)";
+// main.tsx logs every React Query error; only the deliberately planned initial 500 may produce this line.
+export const PLANNED_QUERY_ERROR_LOG = "[API Query Error] Error: We could not load your saved alerts";
 
 function deferred() {
   let resolve;
@@ -57,6 +59,9 @@ export async function installNetwork(context, origin, fixture, buildFiles) {
         try { const url = new URL(message.location().url); if (url.origin === origin) pathname = url.pathname; } catch {}
         const planned = report.requests.some(record => record.path === pathname && record.status === 500);
         (planned ? report.allowedConsole : report.consoleErrors).push({ code: "deliberate-http-500", path: pathname });
+      } else if (message.text().startsWith(PLANNED_QUERY_ERROR_LOG) && report.requests.some(record => record.path === "/api/seeker-alerts" && record.status === 500)) {
+        // The app's global query-error logger (main.tsx) reports the same planned 500 the browser logs above.
+        report.allowedConsole.push({ code: "planned-query-load-error", path: "/api/seeker-alerts" });
       } else report.consoleErrors.push({ code: "unexpected-console-error", text: message.text().replace(/https?:\/\/\S+/g, "<url>").slice(0, 160) });
     });
   });

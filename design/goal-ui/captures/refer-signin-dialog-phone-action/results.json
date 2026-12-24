@@ -1,0 +1,272 @@
+[
+  {
+    "viewport": "320x568",
+    "top": {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dialog": {
+        "top": 20,
+        "bottom": 548,
+        "left": 20,
+        "right": 300,
+        "width": 280,
+        "height": 528,
+        "clientHeight": 526,
+        "scrollHeight": 982,
+        "scrollTop": 0
+      },
+      "field": {
+        "top": 349,
+        "bottom": 397,
+        "left": 45,
+        "right": 275,
+        "width": 230,
+        "height": 48
+      },
+      "fears": {
+        "top": 413,
+        "bottom": 825,
+        "left": 45,
+        "right": 275,
+        "width": 230,
+        "height": 412
+      },
+      "footer": {
+        "top": 405,
+        "bottom": 523,
+        "left": 21,
+        "right": 299,
+        "width": 278,
+        "height": 118
+      },
+      "button": {
+        "top": 422,
+        "bottom": 466,
+        "left": 45,
+        "right": 169,
+        "width": 124,
+        "height": 44
+      },
+      "password": {
+        "top": 478,
+        "bottom": 498,
+        "left": 45,
+        "right": 229,
+        "width": 184,
+        "height": 20
+      },
+      "buttonFullyInsideDialog": true,
+      "buttonClippedPx": 0,
+      "footerSticky": "sticky",
+      "footerClasses": "sticky bottom-0 z-10 -mx-6 -mb-6 mt-4 border-t border-g-hairline bg-g-surface px-6 pb-6 pt-4 gdesk:static gdesk:z-auto gdesk:mx-0 gdesk:mb-0 gdesk:mt-0 gdesk:border-t-0 gdesk:bg-transparent gdesk:p-0"
+    },
+    "scrolled": {
+      "scrollTop": 456,
+      "lastTrustRow": {
+        "top": 331,
+        "bottom": 369
+      },
+      "footer": {
+        "top": 405,
+        "bottom": 523
+      },
+      "dialogBottom": 548,
+      "lastRowAboveFooter": true
+    },
+    "errorState": {
+      "alertText": "We could not send the code. Try again shortly.",
+      "alertInsideFooter": true,
+      "alertRect": {
+        "top": 336,
+        "bottom": 410
+      },
+      "dialog": {
+        "top": 20,
+        "bottom": 548
+      },
+      "alertVisibleWithoutScroll": true
+    }
+  },
+  {
+    "viewport": "390x844",
+    "top": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dialog": {
+        "top": 20,
+        "bottom": 824,
+        "left": 20,
+        "right": 370,
+        "width": 350,
+        "height": 804,
+        "clientHeight": 802,
+        "scrollHeight": 895,
+        "scrollTop": 0
+      },
+      "field": {
+        "top": 324,
+        "bottom": 372,
+        "left": 45,
+        "right": 345,
+        "width": 300,
+        "height": 48
+      },
+      "fears": {
+        "top": 388,
+        "bottom": 738,
+        "left": 45,
+        "right": 345,
+        "width": 300,
+        "height": 350
+      },
+      "footer": {
+        "top": 681,
+        "bottom": 799,
+        "left": 21,
+        "right": 369,
+        "width": 348,
+        "height": 118
+      },
+      "button": {
+        "top": 698,
+        "bottom": 742,
+        "left": 45,
+        "right": 169,
+        "width": 124,
+        "height": 44
+      },
+      "password": {
+        "top": 754,
+        "bottom": 774,
+        "left": 45,
+        "right": 229,
+        "width": 184,
+        "height": 20
+      },
+      "buttonFullyInsideDialog": true,
+      "buttonClippedPx": 0,
+      "footerSticky": "sticky",
+      "footerClasses": "sticky bottom-0 z-10 -mx-6 -mb-6 mt-4 border-t border-g-hairline bg-g-surface px-6 pb-6 pt-4 gdesk:static gdesk:z-auto gdesk:mx-0 gdesk:mb-0 gdesk:mt-0 gdesk:border-t-0 gdesk:bg-transparent gdesk:p-0"
+    },
+    "scrolled": {
+      "scrollTop": 93,
+      "lastTrustRow": {
+        "top": 607,
+        "bottom": 645
+      },
+      "footer": {
+        "top": 681,
+        "bottom": 799
+      },
+      "dialogBottom": 824,
+      "lastRowAboveFooter": true
+    },
+    "errorState": {
+      "alertText": "We could not send the code. Try again shortly.",
+      "alertInsideFooter": true,
+      "alertRect": {
+        "top": 612,
+        "bottom": 686
+      },
+      "dialog": {
+        "top": 20,
+        "bottom": 824
+      },
+      "alertVisibleWithoutScroll": true
+    }
+  },
+  {
+    "viewport": "1280x900",
+    "top": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "dialog": {
+        "top": 44,
+        "bottom": 856,
+        "left": 420,
+        "right": 860,
+        "width": 440,
+        "height": 812,
+        "clientHeight": 810,
+        "scrollHeight": 810,
+        "scrollTop": 0
+      },
+      "field": {
+        "top": 328,
+        "bottom": 368,
+        "left": 453,
+        "right": 827,
+        "width": 374,
+        "height": 40
+      },
+      "fears": {
+        "top": 384,
+        "bottom": 694,
+        "left": 453,
+        "right": 827,
+        "width": 374,
+        "height": 309
+      },
+      "footer": {
+        "top": 750,
+        "bottom": 823,
+        "left": 453,
+        "right": 827,
+        "width": 374,
+        "height": 73
+      },
+      "button": {
+        "top": 750,
+        "bottom": 790,
+        "left": 453,
+        "right": 577,
+        "width": 124,
+        "height": 40
+      },
+      "password": {
+        "top": 802,
+        "bottom": 822,
+        "left": 453,
+        "right": 637,
+        "width": 184,
+        "height": 20
+      },
+      "buttonFullyInsideDialog": true,
+      "buttonClippedPx": 0,
+      "footerSticky": "static",
+      "footerClasses": "sticky bottom-0 z-10 -mx-6 -mb-6 mt-4 border-t border-g-hairline bg-g-surface px-6 pb-6 pt-4 gdesk:static gdesk:z-auto gdesk:mx-0 gdesk:mb-0 gdesk:mt-0 gdesk:border-t-0 gdesk:bg-transparent gdesk:p-0"
+    },
+    "scrolled": {
+      "scrollTop": 0,
+      "lastTrustRow": {
+        "top": 656,
+        "bottom": 694
+      },
+      "footer": {
+        "top": 750,
+        "bottom": 823
+      },
+      "dialogBottom": 856,
+      "lastRowAboveFooter": true
+    },
+    "errorState": {
+      "alertText": "We could not send the code. Try again shortly.",
+      "alertInsideFooter": true,
+      "alertRect": {
+        "top": 722,
+        "bottom": 772
+      },
+      "dialog": {
+        "top": 20,
+        "bottom": 880
+      },
+      "alertVisibleWithoutScroll": true
+    }
+  }
+]

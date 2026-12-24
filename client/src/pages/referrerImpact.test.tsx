@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import ReferrerImpact from "./ReferrerImpact";
 // Warm the real chunk; assertions still exercise the lazy route entrypoint.
 import "./goal/referrer/GoalReferrerImpact";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 
 const authState = vi.hoisted(() => ({ isSignedIn: false }));
 vi.mock("@/_core/auth", () => ({
@@ -34,7 +34,7 @@ describe("ReferrerImpact dashboard", () => {
   it("asks unauthenticated visitors to sign in with their work email before showing any impact", async () => {
     renderImpact();
     expect(await screen.findByText("Sign in with your work email to see your referral impact.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe(referrerSignInHref("/referrer/impact"));
+    expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe(referDoorHref("/referrer/impact"));
     expect(document.querySelector('[data-skipwait-screen="referrer-impact-sign-in"]')).toBeTruthy();
     // The released sign-in door uses a direct goal link, not nested buttons.
     expect(document.querySelector("button button")).toBeNull();
@@ -46,7 +46,9 @@ describe("ReferrerImpact dashboard", () => {
     renderImpact();
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Set up as a referrer/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Add work email" }).getAttribute("href")).toBe(referrerSignInHref("/referrer/impact"));
+    const addWorkEmail = screen.getByRole("link", { name: "Add work email" });
+    expect(addWorkEmail.getAttribute("href")).toBe("/verify");
+    expect(addWorkEmail.getAttribute("href")).not.toContain("/sign-in");
     expect(screen.queryByText(/Accepted referrals/)).toBeNull();
   });
 

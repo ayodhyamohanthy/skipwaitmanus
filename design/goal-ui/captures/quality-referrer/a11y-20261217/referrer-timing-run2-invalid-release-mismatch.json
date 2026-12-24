@@ -1,0 +1,418 @@
+{
+  "release": {
+    "api": "a35d33a3b6b3ba457d515e4ef4f88c66bb10c715",
+    "web": "f7f552a722039b1a66c7a5e1f7916143a4af42c6"
+  },
+  "timing": [
+    {
+      "route": "/referrer-home",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 3888,
+      "headingMs": 3886,
+      "fails": []
+    },
+    {
+      "route": "/referrer-home",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4240,
+      "headingMs": 4231,
+      "fails": []
+    },
+    {
+      "route": "/inbox",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 3772,
+      "headingMs": 3765,
+      "fails": []
+    },
+    {
+      "route": "/inbox",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 3800,
+      "headingMs": 3801,
+      "fails": []
+    },
+    {
+      "route": "/queue",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4292,
+      "headingMs": 4285,
+      "fails": []
+    },
+    {
+      "route": "/queue",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 5620,
+      "headingMs": 5609,
+      "fails": []
+    },
+    {
+      "route": "/referrer-setup",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4104,
+      "headingMs": 4094,
+      "fails": []
+    },
+    {
+      "route": "/referrer-setup",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4116,
+      "headingMs": 4103,
+      "fails": []
+    },
+    {
+      "route": "/referrer/impact",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 5892,
+      "headingMs": 4662,
+      "fails": []
+    },
+    {
+      "route": "/referrer/impact",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 6372,
+      "headingMs": 5104,
+      "fails": []
+    },
+    {
+      "route": "/invite",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4380,
+      "headingMs": 4370,
+      "fails": []
+    },
+    {
+      "route": "/invite",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4116,
+      "headingMs": 4102,
+      "fails": []
+    },
+    {
+      "route": "/profile",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4240,
+      "headingMs": 4232,
+      "fails": []
+    },
+    {
+      "route": "/profile",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4060,
+      "headingMs": 4050,
+      "fails": []
+    },
+    {
+      "route": "/settings",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4468,
+      "headingMs": 4459,
+      "fails": []
+    },
+    {
+      "route": "/settings",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4300,
+      "headingMs": 4285,
+      "fails": []
+    },
+    {
+      "route": "/referrer",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 2512,
+      "headingMs": 4286,
+      "fails": []
+    },
+    {
+      "route": "/referrer",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 2508,
+      "headingMs": 4459,
+      "fails": []
+    },
+    {
+      "route": "/verify",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4244,
+      "headingMs": 4231,
+      "fails": []
+    },
+    {
+      "route": "/verify",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4152,
+      "headingMs": 4141,
+      "fails": []
+    },
+    {
+      "route": "/thread",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4288,
+      "headingMs": 4284,
+      "fails": []
+    },
+    {
+      "route": "/thread",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4168,
+      "headingMs": 4161,
+      "fails": []
+    },
+    {
+      "route": "/email-review/qa-invalid-token",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 3996,
+      "headingMs": 3990,
+      "fails": []
+    },
+    {
+      "route": "/email-review/qa-invalid-token",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4048,
+      "headingMs": 4062,
+      "fails": []
+    }
+  ],
+  "analysis": [
+    {
+      "route": "/referrer-home",
+      "width": 390,
+      "lcpMs": 3888,
+      "headingMs": 3886,
+      "lcpWithinBudget": true,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer-home",
+      "width": 1280,
+      "lcpMs": 4240,
+      "headingMs": 4231,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/inbox",
+      "width": 390,
+      "lcpMs": 3772,
+      "headingMs": 3765,
+      "lcpWithinBudget": true,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/inbox",
+      "width": 1280,
+      "lcpMs": 3800,
+      "headingMs": 3801,
+      "lcpWithinBudget": true,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/queue",
+      "width": 390,
+      "lcpMs": 4292,
+      "headingMs": 4285,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/queue",
+      "width": 1280,
+      "lcpMs": 5620,
+      "headingMs": 5609,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer-setup",
+      "width": 390,
+      "lcpMs": 4104,
+      "headingMs": 4094,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer-setup",
+      "width": 1280,
+      "lcpMs": 4116,
+      "headingMs": 4103,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer/impact",
+      "width": 390,
+      "lcpMs": 5892,
+      "headingMs": 4662,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer/impact",
+      "width": 1280,
+      "lcpMs": 6372,
+      "headingMs": 5104,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/invite",
+      "width": 390,
+      "lcpMs": 4380,
+      "headingMs": 4370,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/invite",
+      "width": 1280,
+      "lcpMs": 4116,
+      "headingMs": 4102,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/profile",
+      "width": 390,
+      "lcpMs": 4240,
+      "headingMs": 4232,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/profile",
+      "width": 1280,
+      "lcpMs": 4060,
+      "headingMs": 4050,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/settings",
+      "width": 390,
+      "lcpMs": 4468,
+      "headingMs": 4459,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/settings",
+      "width": 1280,
+      "lcpMs": 4300,
+      "headingMs": 4285,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer",
+      "width": 390,
+      "lcpMs": 2512,
+      "headingMs": 4286,
+      "lcpWithinBudget": true,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/referrer",
+      "width": 1280,
+      "lcpMs": 2508,
+      "headingMs": 4459,
+      "lcpWithinBudget": true,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/verify",
+      "width": 390,
+      "lcpMs": 4244,
+      "headingMs": 4231,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/verify",
+      "width": 1280,
+      "lcpMs": 4152,
+      "headingMs": 4141,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/thread",
+      "width": 390,
+      "lcpMs": 4288,
+      "headingMs": 4284,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/thread",
+      "width": 1280,
+      "lcpMs": 4168,
+      "headingMs": 4161,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/email-review/qa-invalid-token",
+      "width": 390,
+      "lcpMs": 3996,
+      "headingMs": 3990,
+      "lcpWithinBudget": true,
+      "headingWithin2500": false,
+      "fails": []
+    },
+    {
+      "route": "/email-review/qa-invalid-token",
+      "width": 1280,
+      "lcpMs": 4048,
+      "headingMs": 4062,
+      "lcpWithinBudget": false,
+      "headingWithin2500": false,
+      "fails": []
+    }
+  ]
+}

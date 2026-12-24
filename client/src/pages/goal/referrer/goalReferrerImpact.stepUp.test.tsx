@@ -5,6 +5,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import Page from "./GoalReferrerImpact";
 
 vi.mock("@/hooks/useReferrerAccess", () => ({
@@ -35,6 +36,7 @@ describe("goal /referrer/impact in a personal-login session", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Page /></QueryClientProvider>);
     expect(await screen.findByText("Confirm you still work at Acme with a code to your work email.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
     expect(document.querySelector('a[href*="/api/auth/otp"]')).toBeNull();
   });
 });

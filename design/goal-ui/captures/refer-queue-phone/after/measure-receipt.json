@@ -1,0 +1,114 @@
+{
+  "route": "/queue?request=7",
+  "fixture": "design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json",
+  "viewports": {
+    "320": {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentHeightPx": 2290,
+      "horizontalOverflowPx": 0,
+      "decisionBeforeEvidence": true,
+      "decision": {
+        "top": 433.5,
+        "bottom": 975.5
+      },
+      "lockedPanel": {
+        "top": 486.5,
+        "bottom": 636.5
+      },
+      "pass": {
+        "top": 760.5,
+        "bottom": 804.5
+      },
+      "accept": {
+        "top": 810.5,
+        "bottom": 854.5
+      },
+      "evidence": {
+        "top": 1063.5,
+        "bottom": 1083.5
+      },
+      "lockedPanelVisible": false,
+      "passInsideFirstScreen": false,
+      "acceptInsideFirstScreen": false,
+      "primaryActions": 1,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "documentHeightPx": 2000,
+      "horizontalOverflowPx": 0,
+      "decisionBeforeEvidence": true,
+      "decision": {
+        "top": 413.5,
+        "bottom": 825.5
+      },
+      "lockedPanel": {
+        "top": 466.5,
+        "bottom": 556.5
+      },
+      "pass": {
+        "top": 680.5,
+        "bottom": 724.5
+      },
+      "accept": {
+        "top": 680.5,
+        "bottom": 724.5
+      },
+      "evidence": {
+        "top": 893.5,
+        "bottom": 913.5
+      },
+      "lockedPanelVisible": true,
+      "passInsideFirstScreen": true,
+      "acceptInsideFirstScreen": true,
+      "primaryActions": 1,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "documentHeightPx": 1550,
+      "horizontalOverflowPx": 0,
+      "decisionBeforeEvidence": true,
+      "decision": {
+        "top": 325.5,
+        "bottom": 613.5
+      },
+      "lockedPanel": {
+        "top": 378.5,
+        "bottom": 428.5
+      },
+      "pass": {
+        "top": 512.5,
+        "bottom": 552.5
+      },
+      "accept": {
+        "top": 512.5,
+        "bottom": 552.5
+      },
+      "evidence": {
+        "top": 681.5,
+        "bottom": 701.5
+      },
+      "lockedPanelVisible": true,
+      "passInsideFirstScreen": true,
+      "acceptInsideFirstScreen": true,
+      "primaryActions": 1,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    }
+  }
+}

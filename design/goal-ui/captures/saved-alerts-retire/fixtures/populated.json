@@ -14,7 +14,9 @@
     { "method": "GET", "path": "/api/companies", "match": "exact", "status": 200, "body": { "companies": [
       { "slug": "quillmint-labs", "name": "Quillmint Labs", "initials": "QL", "industry": "", "location": "", "functions": [], "blurb": "", "domains": ["quillmint.example.com"] },
       { "slug": "lunar-field", "name": "Lunar Field", "initials": "LF", "industry": "", "location": "", "functions": [], "blurb": "", "domains": ["lunar-field.example.com"] }
-    ] } }
+    ] } },
+    { "method": "GET", "path": "/api/seeker-job-alerts", "match": "exact", "status": 200, "body": { "alerts": [] } },
+    { "method": "GET", "path": "/api/chargebee/banded/offer", "match": "exact", "status": 200, "body": { "onSale": false } }
   ],
   "actions": [
     { "waitFor": "[data-testid='goal-alerts']" },

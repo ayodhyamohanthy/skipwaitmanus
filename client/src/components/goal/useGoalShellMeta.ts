@@ -25,6 +25,7 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/help/, "Help and safety"],
   [/^\/referrer-home/, "Refer"],
   // LAUNCH-qa-fixes (D-371): routes that fell back to "skipwait.me" in live QA.
+  [/^\/referrer\/find-candidates/, "Find candidates"],
   [/^\/referrer\/impact/, "Your impact"],
   [/^\/invite/, "Invite"],
   [/^\/messages/, "Messages"],

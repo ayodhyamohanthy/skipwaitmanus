@@ -6,7 +6,7 @@ import {
 import { demandHelpLine } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
-import { referrerSignInHref } from "../client/src/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 
 export interface CompanySeoHtml {
   readonly metadata: ReturnType<typeof companySeoMetadata>;
@@ -25,6 +25,7 @@ const JSON_ESCAPES: Readonly<Record<string, string>> = {
   "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029",
 };
 const html = (value: string): string => value.replace(/[&<>"']/g, character => HTML_ESCAPES[character] ?? character);
+const possessive = (name: string): string => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
 const safeJson = (value: object): string => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, character => JSON_ESCAPES[character] ?? character);
 const TEXT_LINK = "inline-flex min-h-11 items-center text-g-ink-2 underline underline-offset-[3px]";
 const MAIN = "mx-auto max-w-[696px] break-words px-4 py-6 text-g-body text-g-ink gdesk:px-8 gdesk:py-10";
@@ -43,7 +44,7 @@ function nextStep(href: string, label: string, showCost: boolean): string {
 function employeeInvitation(name?: string): string {
   const label = name ? demandHelpLine(name) : "Verify your work email to help with referral requests.";
   return `<aside aria-label="For employees" class="mt-6 border-t border-g-hairline pt-4 text-g-meta">`
-    + `<a data-company-seo-invitation href="${html(referrerSignInHref())}" class="${TEXT_LINK}">${html(label)}</a>`
+    + `<a data-company-seo-invitation href="${html(REFER_DOOR_ROUTE)}" class="${TEXT_LINK}">${html(label)}</a>`
     + `<p>${html(REFERRER_MONEY_SENTENCE)} You decide whether to refer, following your employer’s process.</p></aside>`;
 }
 
@@ -57,12 +58,15 @@ function jobsMarkup(document: IdentifiedDocument): string {
   const heading = `<h2 id="company-seo-jobs" class="text-g-heading">Jobs at ${html(document.name)}</h2>`;
   let body: string;
   if (document.state === "unavailable") {
-    body = `<div role="alert" class="mt-3"><p>We couldn’t load jobs from the careers sources. Check your connection and try again, or search for this company.</p>`
+    body = `<div role="alert" class="mt-3"><p>We couldn’t reach ${html(document.name)}’s careers board just now, so we can’t say yet which jobs it lists.</p>`
       + `<a href="${html(document.canonicalPath)}" class="${TEXT_LINK}">Try again</a></div>`;
   } else if (document.state === "empty") {
-    body = `<p class="mt-3">${document.sources.length ? "No jobs were returned by these checked careers sources." : "No jobs were returned by this successful careers check."}</p>`;
+    body = `<p class="mt-3">${document.sources.length ? "No jobs were returned by these checked careers sources." : `We can’t read ${html(possessive(document.name))} job list yet. Its jobs may be on its own careers site.`}</p>`;
   } else {
+    const seeAllHref = document.identity.kind === "directory" && document.truncated
+      ? `/jobs?company=${encodeURIComponent(document.identity.slug)}` : null;
     body = `<p class="mt-2 text-g-meta">Showing ${document.jobs.length} of ${document.total} jobs from these checked sources.</p>`
+      + (seeAllHref ? `<p class="mt-1"><a data-company-seo-see-all href="${html(seeAllHref)}" class="${TEXT_LINK}">See all ${document.total} jobs at ${html(document.name)}</a></p>` : "")
       + `<ul aria-label="Careers-site jobs" class="mt-3 divide-y divide-g-hairline border-t border-g-hairline">`
       + document.jobs.map(job => {
         const sourceNumber = document.sources.findIndex(source => source.key === job.sourceKey) + 1;
@@ -133,4 +137,31 @@ export function renderCompanySeoHtml(document: CompanySeoDocument, nowMs: number
     + `<p class="mt-4 text-g-meta text-g-ink-2">Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with ${name}.</p>`
     + employeeInvitation(current.name) + `</main>`;
   return { metadata, rootHtml, bootstrapJson, jsonLdJson };
+}
+
+/** One complete, escaped head metadata set for the edge's native HTMLRewriter
+ * injection: title, description, robots, canonical, share tags and the
+ * non-executable bootstrap/JSON-LD scripts. Replaces the generic shell tags. */
+export function renderCompanySeoHeadHtml(rendered: CompanySeoHtml): string {
+  const { metadata } = rendered;
+  const tags = [
+    `<title>${html(metadata.title)}</title>`,
+    `<meta name="description" content="${html(metadata.description)}">`,
+    `<meta name="robots" content="${html(metadata.robots)}">`,
+    `<meta property="og:title" content="${html(metadata.title)}">`,
+    `<meta property="og:description" content="${html(metadata.description)}">`,
+    `<meta name="twitter:title" content="${html(metadata.title)}">`,
+    `<meta name="twitter:description" content="${html(metadata.description)}">`,
+  ];
+  if (metadata.canonicalUrl !== null) {
+    tags.push(
+      `<link rel="canonical" href="${html(metadata.canonicalUrl)}">`,
+      `<meta property="og:url" content="${html(metadata.canonicalUrl)}">`,
+    );
+  }
+  tags.push(`<script id="skipwait-company-seo-data" type="application/json">${rendered.bootstrapJson}</script>`);
+  if (rendered.jsonLdJson !== null) {
+    tags.push(`<script type="application/ld+json" data-skipwait-jsonld="company-seo">${rendered.jsonLdJson}</script>`);
+  }
+  return tags.join("");
 }

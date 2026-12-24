@@ -10,6 +10,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
 // no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
   ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
   ASK_NO_EXPIRY_ENABLED: false,
@@ -25,7 +30,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
-import { CREDIT_ENDED_CAVEAT, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ASK_TRUST_LINE, CREDIT_ENDED_CAVEAT } from "@shared/moneyCopy";
 import { COMPANY_CAP_REACHED, companyCapCopy, SLOT_CAP_REACHED } from "@shared/openAskSlots";
 import { OWN_EMPLOYER, OWN_EMPLOYER_ACTION, ownEmployerMessage } from "@shared/ownEmployer";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
@@ -150,10 +155,10 @@ describe("ask drawer", () => {
     const drawer = await openWipro();
     expect(within(drawer).getByRole("heading", { name: "Request a referral" })).toBeTruthy();
     expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
-    expect(within(drawer).getByText("Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")).toBeTruthy();
+    expect(within(drawer).getByText("Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.")).toBeTruthy();
     await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
     // The cost is stated in one shared sentence pair (D-063): no retyped price.
-    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(MONEY_SENTENCE);
+    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(ASK_TRUST_LINE);
     expect(within(drawer).getByText("ada-resume.pdf")).toBeTruthy();
     expect(within(drawer).getByText("Shared after a referrer accepts")).toBeTruthy();
     expect(within(drawer).getByRole("group", { name: "Why me" })).toBeTruthy();
@@ -162,7 +167,7 @@ describe("ask drawer", () => {
     expect(within(drawer).getByRole("button", { name: "Send referral request" })).toBeTruthy();
   });
 
-  it("reads the job link honestly: another employer is an error, Wipro's own site passes, a job board is confirmed on send", async () => {
+  it("reads the job link honestly: another employer is an error, Wipro's own site passes, and hosted-board ownership is checked before request creation", async () => {
     stub();
     const drawer = await openWipro();
     fillLink(drawer, "https://careers.acme.com/jobs/senior-designer");
@@ -172,7 +177,7 @@ describe("ask drawer", () => {
     expect(within(drawer).getByText("Matches Wipro’s careers site")).toBeTruthy();
     expect(within(drawer).getByText("Wipro · Product Designer")).toBeTruthy();
     fillLink(drawer, "https://www.linkedin.com/jobs/view/4446365088");
-    expect(within(drawer).getByText("We’ll confirm it’s a Wipro role when you send.")).toBeTruthy();
+    expect(within(drawer).getByText("We’ll check whether this job link belongs to a Wipro role before creating your request.")).toBeTruthy();
   });
 
   it("sends the live ask contract and reports the sent ask truthfully", async () => {
@@ -539,66 +544,56 @@ describe("ask drawer answer-time context (D-438, switch off)", () => {
     expect(reads()).toEqual([]);
   });
 
-  it("on: one read for the company, shown as one quiet paragraph after the cost and before the money sentence", async () => {
+  // SPEC-first-ask C removed the answer-time hedge from the send block: a hedge at the moment of
+  // commitment is not honesty. The four tests that pinned it here (one read, a failed read, a retry,
+  // a signed-out neutral line) asserted a component the composer no longer renders, so they are
+  // replaced by the assertion that it is gone and that nothing is read even with the switch on.
+  it("on: the send block carries no answer-time line and makes no answer-time read", async () => {
     waitTime.on = true;
     const fetchMock = stub();
     const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
     const drawer = await openWipro();
-    const line = await within(drawer).findByTestId("answer-time");
-    await waitFor(() => expect(line.isConnected && within(drawer).getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
-    const shown = within(drawer).getByTestId("answer-time");
-    expect(shown.textContent).toBe("Over the last 90 days, the median first answer at Wipro was 5 hours after a request reached verified employees. An answer may be an acceptance or a decline; this is not a deadline.");
-    const cost = within(drawer).getByTestId("goal-ask-cost");
-    const money = within(drawer).getByTestId("goal-money-sentence");
-    expect(cost.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(shown.compareDocumentPosition(money) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(reads()).toEqual(["/api/company-response-time?companySlug=wipro"]);
-    // Still exactly one commit, with its own label.
-    expect(within(drawer).getAllByRole("button", { name: "Send referral request" })).toHaveLength(1);
-  });
-
-  it("on: a failed answer-time read never changes the cost, the send or its idempotency", async () => {
-    waitTime.on = true;
-    const fetchMock = stub();
-    const reads = answerTime(fetchMock, () => ANSWER_DOWN);
-    const drawer = await openWipro();
-    expect((await within(drawer).findByRole("status")).textContent).toBe(ANSWER_UNAVAILABLE);
-    expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it");
-    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(MONEY_SENTENCE);
-    const init = await sendFromDrawer(fetchMock, drawer);
-    expect(JSON.parse(String(init.body))).toEqual(WIPRO_BODY);
-    expect(init.headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) });
-    expect(posts(fetchMock)).toHaveLength(1);
-    expect(reads()).toEqual(["/api/company-response-time?companySlug=wipro"]);
-  });
-
-  it("on: retrying the answer-time read keeps the link, the reasons and the resume in place", async () => {
-    waitTime.on = true;
-    let down = true;
-    const fetchMock = stub();
-    const reads = answerTime(fetchMock, () => (down ? ANSWER_DOWN : ANSWER_SHOWN));
-    const drawer = await openWipro();
-    await within(drawer).findByTestId("answer-time-unavailable");
-    fillLink(drawer);
-    fillReasons(drawer);
-    down = false;
-    fireEvent.click(within(within(drawer).getByTestId("answer-time-unavailable")).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(within(drawer).getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
-    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
-    expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off 18%.");
-    expect(within(drawer).getByText("ada-resume.pdf")).toBeTruthy();
-    expect(reads()).toHaveLength(2);
-    expect(posts(fetchMock)).toHaveLength(0);
-  });
-
-  it("on: a signed-out visitor gets the neutral line and no answer-time read", async () => {
-    waitTime.on = true;
-    authState.isSignedIn = false;
-    const fetchMock = stub();
-    const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
-    const drawer = await openWipro();
-    expect((await within(drawer).findByTestId("answer-time")).textContent).toBe(ANSWER_SPARSE);
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toMatch(/^Uses 1/));
+    expect(within(drawer).queryByTestId("answer-time")).toBeNull();
+    expect(within(drawer).queryByTestId("answer-time-unavailable")).toBeNull();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(reads()).toEqual([]);
+    // The money sentence and the one commit are still there: only the hedge went.
+    expect(within(drawer).getByTestId("goal-money-sentence").textContent).toBe(ASK_TRUST_LINE);
+    expect(within(drawer).getAllByRole("button", { name: "Send referral request" })).toHaveLength(1);
+  });
+});
+
+describe("ask drawer presence (D-832)", () => {
+  const openDoorDrawer = async (presence?: "present" | "none") => {
+    routeState.isDoor = true;
+    routeState.path = "/explore/wipro";
+    routeState.slug = "wipro";
+    window.history.replaceState({}, "", "/explore/wipro");
+    stub({ company: { ...company("wipro"), ...(presence ? { referrerPresence: presence } : {}) } });
+    renderCompanyDoor();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    return screen.findByTestId("goal-drawer");
+  };
+
+  it("shows the as-they-join line and explainer when no verified referrer has joined", async () => {
+    const drawer = await openDoorDrawer("none");
+    expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(within(drawer).getByText("Request now · goes to Wipro employees as they join")).toBeTruthy();
+    expect(within(drawer).getByTestId("ask-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.");
+  });
+
+  it("keeps the mark only when referrers are present", async () => {
+    const drawer = await openDoorDrawer("present");
+    expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(within(drawer).queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(within(drawer).queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the mark only when presence is unknown", async () => {
+    const drawer = await openDoorDrawer();
+    expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(within(drawer).queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(within(drawer).queryByTestId("ask-waiting-explainer")).toBeNull();
   });
 });

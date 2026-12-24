@@ -2,7 +2,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import type { DiscoveryOutcome } from "./companyDiscovery";
-import { runUniversalSearch, type UniversalSearchDeps } from "./search";
+import { runUniversalSearch, type CatalogJobRow, type UniversalSearchDeps } from "./search";
 
 const zalando: DiscoveredCompany = { name: "Zalando", domain: "zalando.de", source: "wikidata" };
 const candidate = (domain: string): DiscoveredCompany => ({ name: domain, domain, source: "wikidata" });
@@ -75,5 +75,51 @@ describe("company website brand matching", () => {
     expect(result.discovered).toEqual([]);
     expect(result.companies).toEqual([]);
     expect(result.jobLink).toBeNull();
+  });
+});
+
+describe("SEARCH-tech-skill-queries (D-775): dotted skill searches fall back to the text answer", () => {
+  const row = (id: number, title: string): CatalogJobRow => ({
+    id, companyId: 1, companySlug: "acme", companyName: "Acme", title, locations: ["Remote"],
+    applyUrl: `https://acme.example/jobs/${id}`, publishedAt: "2026-11-20T00:00:00.000Z", level: 5, closedAt: null,
+  });
+
+  it.each([
+    ["Node.js", "Fullstack Developer - AI Product (Node.JS, Python, React)"],
+    ["Next.js", "NextJS Senior Engineer"],
+    ["React.js", "React JS Developer"],
+    ["Vue.js", "VueJS Developer"],
+  ])("answers %s as a job-title search with its catalog jobs, not an empty company website", async (query, title) => {
+    const searchJobs = vi.fn(async () => [row(1, title)]);
+    const deps = { ...websiteDeps([]), searchJobs };
+    const result = await runUniversalSearch(query, deps, "browser");
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.discovered).toEqual([]);
+    expect(result.jobLink).toBeNull();
+    expect(result.jobs.map(hit => hit.id)).toEqual([1]);
+    expect(searchJobs).toHaveBeenCalledWith(query, expect.any(Number));
+  });
+
+  it("matches nodejs and Node JS to the same titles", async () => {
+    const searchJobs = vi.fn(async () => [row(1, "Node JS Developer"), row(2, "Node.js Developer"), row(3, "Node Developer")]);
+    const result = await runUniversalSearch("nodejs", { ...websiteDeps([]), searchJobs });
+    expect(result.kind).toBe("job-title");
+    expect(result.jobs.map(hit => hit.id).sort()).toEqual([1, 2]);
+  });
+
+  it("keeps an unresolved non-skill company domain as a company-website answer without searching jobs", async () => {
+    const result = await runUniversalSearch("salesforce.com", websiteDeps([]));
+    expect(result.kind).toBe("company-website");
+    expect(result.jobs).toEqual([]);
+    expect(result.companies).toEqual([]);
+  });
+
+  it("keeps discovery results for a dotted skill when a company matches the host", async () => {
+    const match: DiscoveredCompany = { name: "Node", domain: "node.js", source: "wikidata" };
+    const deps = { ...websiteDeps([match]), searchJobs: async () => { throw new Error("must not fall back when discovery matched"); } };
+    const result = await runUniversalSearch("node.js", deps);
+    expect(result.kind).toBe("company-website");
+    expect(result.discovered).toEqual([match]);
   });
 });

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GoalButton, GoalNextStep } from "@/components/goal";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See every message skipwait.me sends." } as const;
 
@@ -36,6 +37,7 @@ const TEMPLATES: readonly Template[] = [
 const SENDER = "skipwait.me <noreply@skipwait.me>";
 
 export default function GoalEmails() {
+  useGoalPageTitle("emailPreviews");
   const [selected, setSelected] = useState<string>(TEMPLATES[0].name);
   const template: Template = TEMPLATES.find(item => item.name === selected) ?? TEMPLATES[0];
   const emailed = template.channel !== "In-app";

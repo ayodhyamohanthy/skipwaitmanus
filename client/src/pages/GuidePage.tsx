@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { applySeo, faqJsonLd } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
-import { guideFor } from "@/content/guides";
+import { guideFor, guideInlinePlainText } from "@/content/guides";
 import { hindiGuideFor } from "@/content/guidesHi";
 import { spanishGuideFor } from "@/content/guidesEs";
 import { ptBrGuideFor } from "@/content/guidesPtBr";
@@ -27,7 +27,7 @@ export default function GuidePage() {
 
   useEffect(() => {
     if (!guide || !route) return;
-    applySeo({ title: route.title, fullTitle: route.seoTitle, description: route.description, path: route.route, jsonLd: faqJsonLd(guide.faq) });
+    applySeo({ title: route.title, fullTitle: route.seoTitle, description: route.description, path: route.route, jsonLd: faqJsonLd(guide.faq.map(entry => ({ ...entry, answer: guideInlinePlainText(entry.answer) }))) });
   }, [guide, route]);
 
   if (!guide || !route) return null;

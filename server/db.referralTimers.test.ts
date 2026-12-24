@@ -98,7 +98,7 @@ describe("D-038-B: referred deadline (5 days)", () => {
     // Seeker notice
     expect(noticesFor(SEEKER).some(n => n.title === `Update on your referral request — acme.com` && n.body.includes("didn't confirm the referral within the deadline"))).toBe(true);
     // Referrer notice
-    expect(noticesFor(REFERRER).some(n => n.title === "An accepted ask went back to your colleagues")).toBe(true);
+    expect(noticesFor(REFERRER).some(n => n.title === "An accepted referral request went back to your colleagues")).toBe(true);
   });
 
   it("a referred lapse moves no money; the credit comes back only when the reopened ask expires", async () => {

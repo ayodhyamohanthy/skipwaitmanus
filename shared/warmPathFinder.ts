@@ -3,8 +3,8 @@ import type { PublicCompany } from "./companies";
 import { COMPANY_NAME_ALIASES } from "./companyNameAliases";
 import { isSameEmployerDomain } from "./ownEmployer";
 
-/** D-475: creation/UI remain dark until the separate browser/privacy release. */
-export const WARM_PATH_FINDER_ENABLED = false;
+/** D-475/D-477: on since WARM-path-finder (D-497); false is the rollback. The route, /share link and own-employer read follow it. */
+export { WARM_PATH_FINDER_ENABLED } from "./clientRouteFlags";
 export const WARM_CSV_MAX_BYTES = 5_000_000;
 export const WARM_CSV_MAX_ROWS = 25_000;
 const MAX_FIELD_CHARACTERS = 4096;

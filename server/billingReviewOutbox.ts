@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, lte, or, isNull, isNotNull, count } from "drizzle-orm";
+import { and, asc, desc, eq, lte, or, isNull, isNotNull, count } from "drizzle-orm";
 import { z } from "zod";
 import { billingReviewOutbox } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -8,13 +8,13 @@ import type { RetiredPlanAlertInput } from "./errorAlerting";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-const inputSchema = z.object({ reason: z.enum(["plan_retired", "unsupported_plan", "gift_claimed", "gift_claim_refused"]), eventId: z.string().min(1).max(255).optional(), eventType: z.string().min(1).max(100).optional(), subscriptionId: z.string().min(1).max(255).optional(), giftId: z.string().min(1).max(255).optional(), itemPriceId: z.string().min(1).max(255).optional() }).strict();
+const inputSchema = z.object({ reason: z.enum(["plan_retired", "unsupported_plan", "gift_claimed", "gift_claim_refused", "unknown_subscription", "unapplied_event"]), detail: z.string().min(1).max(80).optional(), eventId: z.string().min(1).max(255).optional(), eventType: z.string().min(1).max(100).optional(), subscriptionId: z.string().min(1).max(255).optional(), giftId: z.string().min(1).max(255).optional(), itemPriceId: z.string().min(1).max(255).optional() }).strict();
 const envelopeSchema = z.object({ from: z.string().email().max(320), to: z.union([z.tuple([z.literal("ayodhya@skipwait.me"), z.literal("admin@skipwait.me")]), z.tuple([z.literal("ayodhya@skipwait.me")])]), subject: z.string().max(512), text: z.string().max(8192) }).strict();
-const payloadSchema = z.object({ version: z.literal(1), classification: z.enum(["retired", "unsupported"]), trigger: z.enum(["subscription", "gift"]), evidence: inputSchema }).strict();
+const payloadSchema = z.object({ version: z.literal(1), classification: z.enum(["retired", "unsupported", "unapplied"]), trigger: z.enum(["subscription", "gift"]), evidence: inputSchema }).strict();
 const frozenEnvelopeSchema = z.object({ version: z.literal(1), bytes: z.string().max(16384) }).strict();
 export const reviewStateSchema = z.object({
   obligationKey: z.string().regex(/^[0-9a-f]{64}$/),
-  status: z.enum(["pending", "accepted", "unknown"]),
+  status: z.enum(["pending", "accepted", "unknown", "resolved"]),
   submissionState: z.enum(["never_submitted", "known_rejected", "ambiguous"]),
   attempts: z.number().int().nonnegative(),
   leaseOwner: z.string().min(1).max(64).nullable(), leaseUntil: z.date().nullable(),
@@ -51,7 +51,11 @@ export function billingReviewKey(input: RetiredPlanAlertInput) {
 }
 export async function enqueueBillingReviewTx(tx: Tx, value: RetiredPlanAlertInput) {
   const input = inputSchema.parse(value);
-  const payload = payloadSchema.parse({ version: 1, classification: input.reason === "unsupported_plan" ? "unsupported" : "retired", trigger: input.giftId ? "gift" : "subscription", evidence: input });
+  // PAY-webhook-never-silent (owner, 22 Dec 2026): a provider event we could not apply is parked here rather than
+  // recorded and forgotten - unknown_subscription when no wallet or checkout intent names it, unapplied_event for
+  // every other early return. It reaches the same queue a human already reads.
+  const classification = input.reason === "unsupported_plan" ? "unsupported" : input.reason === "unknown_subscription" || input.reason === "unapplied_event" ? "unapplied" : "retired";
+  const payload = payloadSchema.parse({ version: 1, classification, trigger: input.giftId ? "gift" : "subscription", evidence: input });
   const serialized = JSON.stringify(payload);
   const conflictDigest = createHash("sha256").update(JSON.stringify(["review-conflict-v1", payload.classification, input.itemPriceId ?? null, input.subscriptionId ?? null, input.giftId ? null : input.eventType ?? null])).digest("hex");
   if (Buffer.byteLength(serialized) > 4096) throw new Error("Review payload too large");
@@ -72,8 +76,55 @@ export async function enqueueBillingReviewTx(tx: Tx, value: RetiredPlanAlertInpu
 }
 export function reviewEnvelope(input: RetiredPlanAlertInput, sender: string) {
   const unsupported = input.reason === "unsupported_plan";
-  return { from: sender, to: ["ayodhya@skipwait.me", "admin@skipwait.me"], subject: `SkipWait billing review ${input.giftId ?? input.eventId}`, text: JSON.stringify(input) + "\n" + (unsupported ? "Unrecognised item price. Review the subscription; do not cancel or refund until classified." : "Retired plan. In Chargebee, cancel the subscription and refund any payment taken.") };
+  const unapplied = input.reason === "unknown_subscription" || input.reason === "unapplied_event";
+  return { from: sender, to: ["ayodhya@skipwait.me", "admin@skipwait.me"], subject: `SkipWait billing review ${input.giftId ?? input.eventId}`, text: JSON.stringify(input) + "\n" + (unapplied
+    ? "A Chargebee event could not be applied to any subscription we hold. Check the subscription in Chargebee and apply the change by hand; do not cancel or refund until it is classified."
+    : unsupported ? "Unrecognised item price. Review the subscription; do not cancel or refund until classified." : "Retired plan. In Chargebee, cancel the subscription and refund any payment taken.") };
 }
+/**
+ * PAY-invoice-queued (owner, 22 Dec 2026): the webhook's unmatched-payment branch runs outside a transaction, so it
+ * needs the same enqueue without one. Same schema, same key, same conflict rules as the transactional form.
+ */
+export async function enqueueBillingReview(value: RetiredPlanAlertInput, database?: Db): Promise<void> {
+  const db = database ?? await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.transaction(async tx => enqueueBillingReviewTx(tx, value));
+}
+
+/**
+ * PAY-billing-review-outbox-read (D-1090): the newest outbox rows for the admin read. Only the fields an
+ * operator needs to tell a never-attempted row from a failed one are selected; payload, envelope, conflict
+ * digest, obligation key and lease fields are never read here, so no subject, body or recipient can leave
+ * through this path. Returns undefined when the database is unavailable.
+ */
+export type BillingReviewOutboxRow = {
+  id: number;
+  status: string;
+  attemptCount: number;
+  lastError: string | null;
+  nextAttemptAt: Date;
+  providerMessageId: string | null;
+  submissionState: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export async function listBillingReviewOutboxRows(limit: number, database?: Db): Promise<BillingReviewOutboxRow[] | undefined> {
+  const db = database ?? await getDb();
+  if (!db) return undefined;
+  return db.select({
+    id: billingReviewOutbox.id,
+    status: billingReviewOutbox.status,
+    attemptCount: billingReviewOutbox.attempts,
+    lastError: billingReviewOutbox.lastError,
+    nextAttemptAt: billingReviewOutbox.nextAttemptAt,
+    providerMessageId: billingReviewOutbox.providerMessageId,
+    submissionState: billingReviewOutbox.submissionState,
+    createdAt: billingReviewOutbox.createdAt,
+    updatedAt: billingReviewOutbox.updatedAt,
+  }).from(billingReviewOutbox).orderBy(desc(billingReviewOutbox.createdAt), desc(billingReviewOutbox.id)).limit(limit);
+}
+
 export async function runBillingReviewOutbox(options: { now?: () => Date; fetchImpl?: typeof fetch; database?: Db } = {}) {
   const db = options.database ?? await getDb();
   if (!db) throw new Error("Database unavailable");
