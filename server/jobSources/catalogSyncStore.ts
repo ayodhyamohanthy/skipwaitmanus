@@ -31,7 +31,7 @@ export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
 import { shouldRetireUnseen } from "./absenceRetirement";
-import { boardCursorOffset, publicationReadWhole } from "./boardCursor";
+import { boardCursorOffset, boardPassOf, formatBoardPass, publicationReadWhole } from "./boardCursor";
 
 export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
   return status === "failing" ? "verified" : status;
@@ -166,14 +166,34 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  */
 /**
  * The value written to `companyJobSources.etag`. Two different things live in that column: a provider's HTTP validator,
- * which must be a real entity-tag, and our own `cursor:<offset>` resume marker, which is not an entity-tag at all.
- * Running the cursor through the validator parser silently dropped it - the row stored null, the page read that as a
- * whole board and said "complete" while holding 120 of 2,000 postings, and the next sweep started at the top again so
- * the board never accumulated. A cursor is kept verbatim; anything else must parse as an entity-tag or is not stored.
+ * which must be a real entity-tag, and our own pass state - the cursor a pass in flight resumes from, and whether a
+ * whole pass has ever landed. Running the cursor through the validator parser silently dropped it once, which published
+ * "complete" over 120 of 2,000 postings; the pass state is therefore written by formatBoardPass and never parsed as an
+ * entity-tag. A real validator still goes through the parser, and a value that is neither is dropped rather than stored.
+ *
+ * Keeping the two facts apart is what makes the label honest: a board that has been read whole once keeps saying so
+ * while the next pass runs, instead of alternating complete and partial every time a pass starts.
  */
-export function storedSourceEtag(value: string | null | undefined): string | null {
-  const raw = String(value ?? "").trim();
-  return boardCursorOffset(raw) === null ? parseJobSourceEtag(raw) : raw;
+export function nextStoredEtag(
+  previous: string | null | undefined,
+  publication: { notModified: boolean; etag?: string | null; passComplete?: boolean },
+  now: Date,
+): string | null {
+  if (publication.notModified) return previous ?? null;
+  const raw = String(publication.etag ?? "").trim();
+  const resumesAt = boardCursorOffset(raw);
+  const pass = boardPassOf(previous);
+  // Only a board that actually accumulates uses this column for pass state. Every other provider's column holds its
+  // HTTP validator and nothing else, so their reads stay exactly as they were: a response without a validator clears
+  // the tag and the next read is unconditional.
+  const usesPassState = resumesAt !== null || publication.passComplete === true || pass.wholePassAt !== null;
+  if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
+  return formatBoardPass({
+    resumesAt,
+    // A whole read IS a pass over the board; a resumed read records one only when the reader says the pass reached its
+    // end. That is the difference between "the board has been read in full once" and "this slice is the whole board".
+    wholePassAt: publication.passComplete || publicationReadWhole(publication) ? now.getTime() : pass.wholePassAt,
+  });
 }
 
 export function planCatalogPublication(
@@ -493,7 +513,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
         const count = publication.notModified ? locked.lastCount ?? null : new Set(publication.jobs.map(job => job.externalId)).size;
-        const etag = publication.notModified ? locked.etag ?? null : storedSourceEtag(publication.etag);
+        const etag = nextStoredEtag(locked.etag, publication, now);
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),
