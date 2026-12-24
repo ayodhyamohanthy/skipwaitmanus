@@ -37329,7 +37329,7 @@
       "tier": 2,
       "lane": "admin-supply-reading-email",
       "branch": "agent/queue/admin-supply-reading-email",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1219",
       "dependsOn": [],
       "owns": [
