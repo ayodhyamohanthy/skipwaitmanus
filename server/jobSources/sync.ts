@@ -87,7 +87,7 @@ export type CatalogJobUpsert = {
 
 export type CatalogFetchPublication =
   | { notModified: true }
-  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean };
+  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean; passComplete?: boolean };
 
 export type CatalogFetchOutcome =
   | { applied: true; closed: number; count: number }
@@ -170,7 +170,7 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
 import { isPerOrgCatalogProvider } from "./cadence";
 import { boardCursorOffset } from "./boardCursor";
 
-export { boardCursorOffset, isPartialBoardCursor } from "./boardCursor";
+export { boardCursorOffset, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
 
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult;
   /** How long the board's HTTP read and normalization actually took, when the reader measured it (D-1127). */
@@ -218,6 +218,7 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
       jobs: storable.map(job => toUpsert(expected, job)),
       etag: result.etag,
       ...(result.whole ?? boardCursorOffset(result.etag) === null ? {} : { whole: false }),
+      ...(result.passComplete ? { passComplete: true } : {}),
     };
   const outcome = await store.applyFetch(expected, publication, now);
   // Superseded responses persisted nothing, including their downloaded count.

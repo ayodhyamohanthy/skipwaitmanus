@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-smart-pitch",
+  "title": "An agent acting for a seeker cannot generate the resume-based starting draft: POST /api/smart-pitch is session-only and the agent API has no smart-pitch route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-smart-pitch.md",
+  "tier": 2,
+  "lane": "agent-act-smart-pitch",
+  "branch": "agent/queue/agent-act-smart-pitch",
+  "status": "todo",
+  "syncedTo": "D-1201",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/seekerAgents.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/seekerAgentSmartPitch.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-smart-pitch.md",
+    "docs/plans/tasks/1436-AGENT-ACT-smart-pitch.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 24 Dec 2026 (main ab2873d13, live web 83e303ed2, live API 83e303ed2) with a well-formed unknown swa_ grant bearer: POST /api/smart-pitch 401 Sign in to create a private starting draft (session-only route ignores the grant bearer); POST /api/agent/v1/smart-pitch 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid; GET /api/agent/v1/resumes 401 This agent key is not valid (agent resumes route exists). The ask composer's live Generate a starting draft button (client/src/pages/ReferralRequest.tsx:245-257,307) calls POST /api/smart-pitch with the person's own resume attachment id and job link; the person route (server/privateReferralRoutes.ts:1518-1536) is session-only: resolveIdentity answers 401 Sign in to create a private starting draft, validates attachmentId and targetRoleUrl, reads the caller's own attachment through getOwnedResumeAttachmentForPitch (server/db.ts:5498, ownerId = userId), signs a URL for a PDF, calls draftSmartReferralPitch (server/ai.ts:19-20: deterministic smartPitchFallback when no PDF or no Forge config, admitAiProviderAttempt durable cap, 30 s timeout, 360 max tokens, 85-140 word validation, fallback on any failure), answers 200 { draft } no-store, maps private resume unavailable to 403 and other failures to 500. The grant surface (server/seekerAgentRoutes.ts, 120 /api/agent/v1/* routes) has POST /api/agent/v1/drafts (:3102, draft scope, agentDraftInputSchema at shared/seekerAgents.ts:95-100 requires companySlug, targetRoleUrl, note?), GET /api/agent/v1/drafts (:3140), POST /api/agent/v1/drafts/:id/send-request (:3156) and GET/POST/DELETE /api/agent/v1/resumes (:3646, :3661, :3703, list/upload/clear only, never the resume content) but no smart-pitch route; shared/seekerAgents.ts:896 AGENT_ERROR has no smart-pitch sentence (resumeScope :961, resumeClearScope :963, resumeClearUnavailable :965); server/seekerAgentDeps.ts:267 createSeekerAgentSourceDeps has listResumes (:377) and uploadResume (:587) and no smart-pitch dep; server/mcpServer.ts:38-62 has five tools and no smart-pitch tool; client/public/llms.txt:51,66 describe acting and the grant REST surface without smart pitch; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): open PR #4319 registers resume autofill, open PR #4568 registers employer tools, open PR #5293 registers billing receipts, and closed PR #4178 (D-976) never merged; none covers smart pitch. Fix per packet docs/plans/AGENT-ACT-smart-pitch.md: add POST /api/agent/v1/smart-pitch on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a route-level limiter, needing the existing draft scope (403 AGENT_ERROR.smartPitchScope without it), strict agentSmartPitchInputSchema (attachmentId positive int, targetRoleUrl 1..2048, optional companyDomain), the same person-owned attachment check, PDF signed URL, canonicalPersonId and draftSmartReferralPitch call the person's route makes, 200 no-store agentSmartPitchResultSchema.parse({ draft }), 403 Your private resume is unavailable for a missing/other-person attachment, 503 AGENT_ERROR.smartPitchUnavailable on missing dep or other failure, audit event agent.smart_pitch with only the attachment id and pdfUsed; add agentSmartPitchInputSchema, agentSmartPitchResultSchema and AGENT_ERROR.smartPitchScope/smartPitchUnavailable in shared/seekerAgents.ts; wire smartPitch in server/seekerAgentDeps.ts using the same storage signed-URL selection as server/_core/index.ts:44-52; red-first tests in server/seekerAgentSmartPitch.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/smart-pitch route, draftSmartReferralPitch, the AI caps, the deterministic fallback, resume upload/clear and MCP tools stay unchanged. Packet docs/plans/AGENT-ACT-smart-pitch.md."
+}

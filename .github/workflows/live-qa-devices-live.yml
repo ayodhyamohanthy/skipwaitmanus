@@ -61,9 +61,10 @@ jobs:
     env:
       TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
       # P0-device-no-show-state (D-1165): one explicit expectation for the preflight and both runners. The
-      # ladder ships dark, so the current selection is off; set this to "on" in the same change that points
-      # the workflow at a preview with NO_SHOW_BAN_ENABLED=true.
-      NO_SHOW_EXPECTED: "off"
+      # ladder is ON in production since the reviewed release change of 24 Dec 2026 (wrangler.jsonc,
+      # NO_SHOW_BAN_ENABLED), so the selection here is on and the preflight proves the switch and the
+      # endpoints before any device is allocated. Both change together.
+      NO_SHOW_EXPECTED: "on"
     steps:
       - uses: actions/checkout@v4
         with:

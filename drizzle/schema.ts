@@ -2666,7 +2666,9 @@ export const billingReviewOutbox = mysqlTable("billingReviewOutbox", {
   firstAttemptAt: timestamp("firstAttemptAt", { fsp: 3 }),
   acceptedAt: timestamp("acceptedAt", { fsp: 3 }),
   providerMessageId: varchar("providerMessageId", { length: 255 }),
-  lastError: varchar("lastError", { length: 80 }),
+  // PAY-invoice-reconcile (owner, 24 Dec 2026): the reconciler writes "<reason>: <sentence>" here, so 80 cut every
+  // verdict mid-word ("the provider a"). 255 holds the composed line whole; migration 0186 widens the column.
+  lastError: varchar("lastError", { length: 255 }),
   // PAY-invoice-reconcile (owner, 22 Dec 2026): what closed a parked row, or why it is still parked. A row closed
   // without its evidence is the same silence in a different place, so the note names the record and the field.
   resolution: varchar("resolution", { length: 200 }),

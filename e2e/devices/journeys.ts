@@ -20,6 +20,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY, trpcJson } from "../../scripts/liveQaJourneyContracts.mjs";
+import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyCleanup.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 import { focusWalk, offlineNavigation, pageAudit, performance, report, tapTargets, watchPerformance } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
@@ -27,6 +28,22 @@ import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, typ
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
+
+/**
+ * DEVICE-driver (owner, 24 Dec 2026): an HTTP call the journey makes as the signed-in browser must not run inside
+ * the device. On BrowserStack's WebKit the driver answers an async script that fetches with Selenium status 13
+ * UnknownError, while the device is demonstrably signed in - /plans, "Welcome, Demo. You're signed in." - and
+ * every iOS and tablet run died there for eight hours without reaching a product step. The context's own request
+ * carries that same context's cookie jar, so the session under test is the same session; only the executor changes.
+ */
+async function asSignedIn(page: Page, pathname: string, init: { method?: string } = {}): Promise<{ status: number; body: unknown }> {
+  const response = await page.context().request.fetch(`${ORIGIN}${pathname}`, {
+    method: init.method ?? "GET",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    failOnStatusCode: false,
+  });
+  return { status: response.status(), body: await response.json().catch(() => null) };
+}
 
 export function password(role: "seeker" | "referrer" | "suspended"): string {
   const env = role === "seeker" ? "REVIEWER_SEEKER_PASSWORD" : role === "referrer" ? "REVIEWER_REFERRER_PASSWORD" : "REVIEWER_SUSPENDED_PASSWORD";
@@ -42,12 +59,7 @@ export function password(role: "seeker" | "referrer" | "suspended"): string {
  * say whether the token survived the landing.
  */
 async function mintInviteLink(page: Page, requestId: number): Promise<{ url: string; token: string }> {
-  const answer = await page.evaluate(async id => {
-    const response = await fetch(`/api/company-referrals/${id}/invite-link`, {
-      method: "POST", credentials: "include", headers: { "content-type": "application/json" },
-    });
-    return { status: response.status, body: await response.json().catch(() => null) };
-  }, requestId);
+  const answer = await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link`, { method: "POST" });
   const body = answer.body as { url?: string; token?: string; error?: string } | null;
   if (answer.status !== 201 || !body?.url || !body?.token) {
     throw new Error(`the invite link was not minted: HTTP ${answer.status} ${body?.error ?? "no reason given"}`);
@@ -57,9 +69,7 @@ async function mintInviteLink(page: Page, requestId: number): Promise<{ url: str
 
 /** Revokes the link this run minted, so the table holds nothing after the run that it did not hold before. */
 async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
-  await page.evaluate(async id => {
-    await fetch(`/api/company-referrals/${id}/invite-link/revoke`, { method: "POST", credentials: "include" });
-  }, requestId).catch(() => {});
+  await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link/revoke`, { method: "POST" }).catch(() => {});
 }
 
 /** What the screen holds that would mean the row's handler ran: a sheet, its text, the path, the drawer copy. */
@@ -207,9 +217,20 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
-  await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+  // A real Android device keeps the soft keyboard open after the password is filled, and the click's hit test then
+  // lands on the page behind the button: on the S23 Ultra <main>, the next-step <section> and the lead paragraph
+  // each "intercepted pointer events" for 30 s while the button itself was visible, enabled and stable. Enter
+  // submits through the form's own onSubmit and needs no hit test. The click stays as the fallback, after the
+  // keyboard is put away, so a device whose Enter does not submit is still driven the way a person would.
   const home = role === "seeker" ? "/plans" : "/referrer-home";
-  await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+  const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
+    .then(() => true).catch(() => false);
+  await page.getByLabel("Password", { exact: true }).press("Enter");
+  if (!(await arrived(8_000))) {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+    await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+    await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+  }
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
 }
 
@@ -219,10 +240,7 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
  * and the rule come from the same server read.
  */
 async function verifyRoleIdentity(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation): Promise<void> {
-  const answer = await page.evaluate(async () => {
-    const response = await fetch("/api/trpc/auth.me", { credentials: "include", cache: "no-store" });
-    return { status: response.status, body: await response.json().catch(() => null) };
-  });
+  const answer = await asSignedIn(page, "/api/trpc/auth.me");
   if (answer.status !== 200) throw new Error(`the ${role} auth.me readback answered ${answer.status}`);
   verifyNoShowIdentity(expectation, trpcJson(answer.body), ACCOUNTS[role].email);
 }
@@ -247,14 +265,17 @@ export type JourneyResult = { failure: Error | null; leftovers: string[]; reques
  */
 export async function runAskAndAccept(page: Page, info: TestInfo): Promise<JourneyResult> {
   const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
+  // BUG-5226: the first reason starts with this run's own marker, so cleanup can find the request without its id.
+  const marker = deviceRunMarker(randomUUID());
   const reasons = [
-    `QA device ${randomUUID()} I build and operate reliable services, and I test their recovery paths.`,
+    `${marker} I build and operate reliable services, and I test their recovery paths.`,
     "I explain technical decisions clearly and review changes carefully.",
     "This synthetic demo request is withdrawn by its own QA run.",
   ];
   const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
   let requestId: number | null = null;
   let accepted = false;
+  let sendTapped = false;
   let failure: Error | null = null;
   const leftovers: string[] = [];
   // The numbers the benchmarks lane asked for, per device. A measurement that cannot be taken is recorded as
@@ -377,6 +398,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
         { timeout: STEP_TIMEOUT },
       );
+      sendTapped = true;
       await page.getByRole("button", { name: "Send referral request", exact: true }).click();
       const response = await sent;
       const body = await response.json().catch(() => null);
@@ -456,6 +478,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   } finally {
     // Leave the sandbox as it was found: release the acceptance, then withdraw and refund the ask. Best effort, and it
     // never turns a passed journey into a failed one - a leftover is reported instead.
+    let screenFailure: string | null = null;
+    let screenCleaned = false;
     try {
       if (requestId !== null) {
         if (accepted) {
@@ -471,9 +495,29 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         const confirm = page.getByRole("group", { name: "Withdraw this request" });
         await confirm.getByRole("button", { name: "Withdraw", exact: true }).click({ timeout: STEP_TIMEOUT });
         await expect(page.getByText("Withdrawn", { exact: true }).first()).toBeVisible({ timeout: STEP_TIMEOUT });
+        screenCleaned = true;
       }
     } catch (error) {
-      leftovers.push(`request ${requestId ?? "unknown"} may need a manual withdraw: ${(error as Error)?.message ?? error}`);
+      screenFailure = (error as Error)?.message ?? String(error);
+    }
+    // BUG-5226: then prove it from the demo seeker's own list, by this run's marker, through the routes those buttons
+    // call. This also undoes a request whose send answer never reached the device (no id) and an Accept that went
+    // through unseen (the seeker cannot withdraw it until the referrer steps back).
+    if (sendTapped) {
+      const swept = await sweepDeviceRun({
+        marker,
+        as: role => signIn(page, role),
+        get: path => asSignedIn(page, path),
+        post: path => asSignedIn(page, path, { method: "POST" }),
+        signedInAs: screenCleaned ? "seeker" : null,
+        nowMs: Date.now(),
+      });
+      if (swept.earlier) console.log(`device run: also withdrew ${swept.earlier} earlier device-run leftover(s) older than two hours`);
+      if (swept.problems.length) {
+        leftovers.push(`request ${requestId ?? "unknown"} may need a manual withdraw: ${[screenFailure, ...swept.problems].filter(Boolean).join("; ")}`);
+      } else if (screenFailure) {
+        console.warn(`device run: the on-screen cleanup failed (${screenFailure}); request ${swept.undone.join(", ") || "none"} undone through the same routes`);
+      }
     }
   }
 
