@@ -5,7 +5,8 @@
  * (read from drizzle/schema.ts) and upserts are evaluated against plain rows
  * instead of canned answers. It understands the operators the referral store
  * uses (eq, ne, and, or, gt/gte/lt/lte, isNull, isNotNull, inArray, `col + n`),
- * GROUP BY columns with count(col)/count(*) fields, and throws on anything else,
+ * GROUP BY columns with count(col)/count(*), sum(col) and min(col) fields, aliased tables (alias(users,
+ * "x") reads the users rows under the name x), and throws on anything else,
  * so an unsupported query fails loudly rather than passing by accident. Rows
  * come back in insertion order (ORDER BY is ignored), which is what makes a
  * query that relies on row order observable in a test.
@@ -13,7 +14,7 @@
 import { Column, DrizzleQueryError, Param, SQL, StringChunk, Table, getTableColumns, getTableName, is, type SQLChunk } from "drizzle-orm";
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core";
 
-export type Cell = string | number | boolean | Date | null;
+export type Cell = string | number | bigint | boolean | Date | null;
 export type Row = { [column: string]: Cell };
 type Joined = Map<string, Row | null>;
 /** A selected row: cells, or a whole table's row for `select({ request: referralRequests, ... })`. */
@@ -26,12 +27,20 @@ const textOf = (chunk: SQLChunk): string | undefined => (is(chunk, StringChunk) 
 
 function toCell(value: unknown): Cell {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint" || typeof value === "boolean" || value instanceof Date) return value;
   return fail("value");
 }
 
+/** The table an alias reads its rows from (drizzle's OriginalName); a plain table is its own source. */
+function sourceOf(table: Table): string {
+  const original: unknown = Reflect.get(table, Symbol.for("drizzle:OriginalName"));
+  return typeof original === "string" ? original : getTableName(table);
+}
+
 function keyOf(column: Column): { table: string; key: string } {
-  const entry = Object.entries(getTableColumns(column.table)).find(([, candidate]) => candidate === column);
+  // An aliased table hands out a fresh column proxy on every read, so its columns match by name.
+  const columns = Object.entries(getTableColumns(column.table));
+  const entry = columns.find(([, candidate]) => candidate === column) ?? columns.find(([, candidate]) => candidate.name === column.name);
   return entry ? { table: getTableName(column.table), key: entry[0] } : fail(`column ${column.name}`);
 }
 
@@ -45,10 +54,19 @@ function operandOf(chunk: SQLChunk, joined: Joined): Operand {
   if (is(chunk, Column)) return cellOf(chunk, joined);
   if (is(chunk, Param)) return Array.isArray(chunk.value) ? chunk.value.map(item => toCell(item)) : toCell(chunk.value);
   if (Array.isArray(chunk)) return chunk.map(item => { const value = operandOf(item, joined); return Array.isArray(value) ? fail("nested list") : value; });
+  if (is(chunk, SQL)) {
+    const [open, value, close, ...rest] = significant(chunk);
+    if (textOf(open)?.trim().toUpperCase() === "CAST(" && value !== undefined && textOf(close)?.trim().toUpperCase() === "AS CHAR)" && rest.length === 0) {
+      const cell = operandOf(value, joined);
+      if (Array.isArray(cell)) return fail("CAST list");
+      return cell === null ? null : String(cell);
+    }
+  }
   return fail("operand");
 }
 
-const comparable = (value: Cell) => (value instanceof Date ? value.getTime() : value);
+const comparable = (value: Cell) => (value instanceof Date ? value.getTime()
+  : typeof value === "bigint" ? (value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : value) : value);
 function equal(left: Operand, right: Operand) {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return false;
   return comparable(left) === comparable(right);
@@ -56,7 +74,7 @@ function equal(left: Operand, right: Operand) {
 function order(left: Operand, right: Operand): number | undefined {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return undefined;
   const a = comparable(left), b = comparable(right);
-  if (typeof a === "number" && typeof b === "number") return a - b;
+  if ((typeof a === "number" || typeof a === "bigint") && (typeof b === "number" || typeof b === "bigint")) return a < b ? -1 : a > b ? 1 : 0;
   if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
   return undefined;
 }
@@ -92,8 +110,15 @@ export function matches(condition: SQL | undefined, joined: Joined): boolean {
     case "<": return compared !== undefined && compared < 0;
     case "<=": return compared !== undefined && compared <= 0;
     case "in": return Array.isArray(right) && right.some(item => equal(left, item));
+    case "like": return typeof left === "string" && typeof right === "string" && likeMatches(left, right);
     default: return fail(`operator ${operator}`);
   }
+}
+
+/** MySQL LIKE under the default case-insensitive collation: `%` is any run, `_` is one character. */
+function likeMatches(value: string, pattern: string): boolean {
+  const body = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
+  return new RegExp(`^${body}$`, "is").test(value);
 }
 
 /** A `set` value: a plain cell, a column copy, or `col + n`. */
@@ -109,6 +134,13 @@ function setValue(value: Cell | Column | SQL, row: Row, table: string): Cell {
   const sum = /^\s*(-?\d+)\s*\+\s*(-?\d+)\s*$/.exec(expression);
   if (sum) return Number(sum[1]) + Number(sum[2]);
   return /^\s*-?\d+\s*$/.test(expression) ? Number(expression) : fail(`set expression ${expression}`);
+}
+
+/** The column of a MySQL `values(col)` reference in an upsert's SET clause; undefined for any other value. */
+function incomingColumn(value: Cell | Column | SQL): Column | undefined {
+  if (!is(value, SQL)) return undefined;
+  const [open, column, close, ...rest] = significant(value);
+  return textOf(open)?.trim().toLowerCase() === "values(" && is(column, Column) && textOf(close)?.trim() === ")" && rest.length === 0 ? column : undefined;
 }
 
 /** The target of a `count(col)` or `count(*)` field as drizzle renders it; undefined for any other SQL. */
@@ -128,6 +160,26 @@ function minTarget(field: SQL): Column | undefined {
   return is(target, Column) ? target : undefined;
 }
 
+/** The target of a `sum(col)` field as drizzle renders it; undefined for any other SQL. */
+function sumTarget(field: SQL): Column | undefined {
+  const chunks = significant(field);
+  const [open, target, close] = chunks;
+  if (chunks.length !== 3 || textOf(open) !== "sum(" || textOf(close) !== ")") return undefined;
+  return is(target, Column) ? target : undefined;
+}
+
+/** Scalar COALESCE(NULLIF(TRIM(column), ''), fallback), with MySQL's space-only TRIM. */
+function textProjection(field: SQL, joined: Joined): Cell {
+  const chunks = significant(field);
+  const [open, valueColumn, middle, fallbackColumn, close] = chunks;
+  if (chunks.length !== 5 || textOf(open)?.toLowerCase() !== "coalesce(nullif(trim("
+    || textOf(middle) !== "), ''), " || textOf(close) !== ")"
+    || !is(valueColumn, Column) || !is(fallbackColumn, Column)) return fail("scalar projection");
+  const value = cellOf(valueColumn, joined);
+  if (value !== null && typeof value !== "string") return fail("TRIM of non-text column");
+  return value?.replace(/^ +| +$/g, "") || cellOf(fallbackColumn, joined);
+}
+
 /** One output row per GROUP BY group (one group over every row for a bare count, as MySQL does). */
 function aggregate(projection: Projection, groups: readonly Column[] | undefined, kept: readonly Joined[]): Selected[] {
   const fields = Object.entries(projection);
@@ -142,9 +194,12 @@ function aggregate(projection: Projection, groups: readonly Column[] | undefined
     for (const [key, field] of fields) {
       const target = is(field, SQL) ? countTarget(field) : undefined;
       const minColumn = is(field, SQL) ? minTarget(field) : undefined;
+      const sumColumn = is(field, SQL) ? sumTarget(field) : undefined;
       if (target) out[key] = target === "*" ? members.length : members.filter((member: Joined) => cellOf(target, member) !== null).length;
       else if (minColumn) { const values = members.map((member: Joined) => cellOf(minColumn, member)).filter((value): value is NonNullable<Cell> => value !== null); if (values.length === 0) out[key] = null; else { let lowest = values[0]; for (const value of values) { const a = comparable(value); const b = comparable(lowest); if (a !== null && b !== null && a < b) lowest = value; } out[key] = lowest; } }
+      else if (sumColumn) out[key] = members.reduce((total: number, member: Joined) => total + (Number(cellOf(sumColumn, member)) || 0), 0);
       else if (is(field, Column)) out[key] = members[0] ? structuredClone(cellOf(field, members[0])) : null;
+      else if (is(field, SQL)) out[key] = members[0] ? textProjection(field, members[0]) : null;
       else return fail(`computed projection ${key}`);
     }
     return out;
@@ -177,15 +232,15 @@ export function createInMemoryDrizzle(seed: Seed = []) {
     const run = (): Selected[] => {
       if (!source) return fail("select without from");
       const from = getTableName(source);
-      for (const name of [from, ...joins.map(join => getTableName(join.table))]) {
+      for (const name of [sourceOf(source), ...joins.map(join => sourceOf(join.table))]) {
         if (unreadable.has(name)) throw Object.assign(new Error(`Table '${name}' doesn't exist`), { code: "ER_NO_SUCH_TABLE", errno: 1146 });
       }
-      let joined: Joined[] = rowsOf(from).map((row): Joined => new Map([[from, row]]));
+      let joined: Joined[] = rowsOf(sourceOf(source)).map((row): Joined => new Map([[from, row]]));
       for (const join of joins) {
         const name = getTableName(join.table);
         const extend = (base: Joined, row: Row | null): Joined => { const next: Joined = new Map(base); next.set(name, row); return next; };
         joined = joined.flatMap(base => {
-          const hits = rowsOf(name).map(row => extend(base, row)).filter(candidate => matches(join.on, candidate));
+          const hits = rowsOf(sourceOf(join.table)).map(row => extend(base, row)).filter(candidate => matches(join.on, candidate));
           return hits.length ? hits : join.inner ? [] : [extend(base, null)];
         });
       }
@@ -198,6 +253,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
         for (const [key, field] of Object.entries(projection)) {
           if (is(field, Column)) out[key] = structuredClone(cellOf(field, candidate));
           else if (is(field, Table)) out[key] = structuredClone(candidate.get(getTableName(field)) ?? null);
+          else if (is(field, SQL)) out[key] = textProjection(field, candidate);
           else return fail(`computed projection ${key}`);
         }
         return out;
@@ -213,6 +269,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
       limit: (limit: number) => { max = limit; return query; },
       for: async () => run(),
       then: <A, B = never>(resolve: (rows: Selected[]) => A | PromiseLike<A>, reject?: (error: Error) => B | PromiseLike<B>) => Promise.resolve().then(run).then(resolve, reject),
+      catch: <A = never>(reject?: (error: Error) => A | PromiseLike<A>) => Promise.resolve().then(run).then(undefined, reject),
     };
     return query;
   }
@@ -232,7 +289,11 @@ export function createInMemoryDrizzle(seed: Seed = []) {
           const driverError = Object.assign(new Error(`Duplicate entry for ${name}`), { code: "ER_DUP_ENTRY", errno: 1062, sqlState: "23000" });
           throw new DrizzleQueryError(`insert into \`${name}\``, [], driverError);
         }
-        if (duplicate && set) { for (const [key, cell] of Object.entries(set)) duplicate[key] = setValue(cell, duplicate, name); affectedRows += 2; continue; }
+        if (duplicate && set) {
+          // `values(col)` reads the row this statement tried to insert, so one multi-row upsert updates each duplicate to its own values.
+          for (const [key, cell] of Object.entries(set)) { const from = incomingColumn(cell); duplicate[key] = from ? row[keyOf(from).key] ?? null : setValue(cell, duplicate, name); }
+          affectedRows += 2; continue;
+        }
         rows.push(row); insertId = id; affectedRows += 1;
       }
       return [{ insertId, affectedRows }];

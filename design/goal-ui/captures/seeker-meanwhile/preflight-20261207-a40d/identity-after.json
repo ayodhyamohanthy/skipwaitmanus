@@ -1,0 +1,11 @@
+{
+  "origin": "https://skipwait.me",
+  "path": "/",
+  "startedAt": "2026-12-07T10:19:46.366Z",
+  "endedAt": "2026-12-07T10:19:48.693Z",
+  "status": 200,
+  "date": "Mon, 07 Dec 2026 10:19:48 GMT",
+  "cacheControl": "public, max-age=0, must-revalidate",
+  "webSha": "e03c21628b828605ff3f708091f2fdfd148ff330",
+  "scope": "Public initial-HTML identity read after visitor baseline screenshots; no stable-release journey claim"
+}

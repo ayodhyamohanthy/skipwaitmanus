@@ -1,22 +1,21 @@
 // @vitest-environment jsdom
-// Goal /start (D-048-p3-start, dark): job-link preview, invalid/foreign link,
-// draft continuity, clear-and-start-new, fast-track handoff, flags-off kit
-// control. Behavior contract copied from the kit Onboarding page: same preview
-// call, same domain-confirmation rule, same bridge keys, same /request target.
+// Goal /start (D-048-p3-start): job-link preview, invalid/foreign link,
+// draft continuity, clear-and-start-new and fast-track handoff. The goal page
+// preserves the existing preview call, domain-confirmation rule, bridge keys
+// and /request target.
 import React from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Onboarding from "./Onboarding";
 import { saveReferralDraft, clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
-import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { normalizeTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 
-const { authState, flags, go } = vi.hoisted(() => ({
+const { authState, go } = vi.hoisted(() => ({
   authState: { isSignedIn: true },
-  flags: { start: true },
   go: vi.fn(),
 }));
-
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => (flags as Record<string, boolean>)[id] === true }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
   useUser: () => ({ user: { id: "u1" } }),
@@ -44,7 +43,7 @@ function typeUrl(value: string) {
 }
 
 beforeEach(() => {
-  authState.isSignedIn = true; flags.start = true; go.mockClear();
+  authState.isSignedIn = true; go.mockClear();
   window.history.replaceState({}, "", "/start");
   clearReferralDraft();
   localStorage.removeItem("bridge-target-url");
@@ -52,6 +51,30 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("goal start", () => {
+  it("keeps Onboarding as a goal-only entry without a kit import or surface switch", () => {
+    const source = readFileSync(resolve(process.cwd(), "client/src/pages/Onboarding.tsx"), "utf8");
+    expect(source).not.toMatch(/goalSurfaceOn|@\/components\/kit/);
+  });
+
+  it("completes a link without https:// instead of showing an error (owner, Nov 19 2026)", async () => {
+    stubFetch(() => ({}));
+    render(<Onboarding />);
+    const input = await screen.findByLabelText(/Target Role URL/i) as HTMLInputElement;
+    typeUrl("careers.acme.com/jobs/123");
+    expect(screen.queryByText(TARGET_ROLE_URL_ERROR)).toBeNull();
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
+    fireEvent.blur(input);
+    expect(input.value).toBe("https://careers.acme.com/jobs/123");
+    typeUrl("");
+    fireEvent.change(input, { target: { value: "Apply here: www.linkedin.com/jobs/view/4446365088" } });
+    fireEvent.blur(input);
+    expect(input.value).toBe("https://www.linkedin.com/jobs/view/4446365088");
+    fireEvent.change(input, { target: { value: "<https://acme.com/jobs/9>" } });
+    fireEvent.blur(input);
+    expect(input.value).toBe("https://acme.com/jobs/9");
+    expect(screen.queryByText(TARGET_ROLE_URL_ERROR)).toBeNull();
+  });
+
   it("opens on the goal with one commit and rejects an invalid link inline", async () => {
     stubFetch(() => ({}));
     render(<Onboarding />);
@@ -65,7 +88,7 @@ describe("goal start", () => {
 
   it("previews a valid link and identifies the company as dot+text, not a banner", async () => {
     const fetchMock = stubFetch((url, init) => {
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "ok" };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
       return {};
     });
     render(<Onboarding />);
@@ -77,7 +100,7 @@ describe("goal start", () => {
 
   it("asks for the company domain when the preview is ambiguous, then hands off to /request", async () => {
     stubFetch((url) => {
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: null, employerConfidence: "ambiguous", status: "ok", reason: "Several companies match", recoveryAction: "Confirm the company domain." };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, employerConfidence: "ambiguous", status: "fresh", reason: "Several companies match", recoveryAction: "Confirm the company domain." };
       return {};
     });
     render(<Onboarding />);
@@ -91,6 +114,30 @@ describe("goal start", () => {
     expect(localStorage.getItem("bridge-target-url")).toBe(VALID_URL);
     expect(readReferralDraft()?.targetUrl).toBe(VALID_URL);
     expect(JSON.parse(localStorage.getItem("bridge-company-confirmation") || "{}")).toEqual({ canonicalUrl: VALID_URL, confirmedDomain: "quillmint.com" });
+    expect(go).toHaveBeenCalledWith("/request");
+  });
+
+  it("offers a hosted link's tenant as a prefilled suggestion and confirms it in one tap (BUG-3329)", async () => {
+    const workday = "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Senior-Engineer_JR1";
+    const canonical = normalizeTargetRoleUrl(workday);
+    stubFetch((url) => {
+      if (url.includes("/api/job-link/preview")) return {
+        canonicalUrl: canonical, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+        reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+        companySuggestion: { name: "NVIDIA", domain: "nvidia.com" },
+      };
+      return {};
+    });
+    render(<Onboarding />);
+    typeUrl(workday);
+    expect(await screen.findByText(/We couldn't read this link\. Is this NVIDIA\?/)).toBeTruthy();
+    const domain = screen.getByLabelText(/Company domain/i) as HTMLInputElement;
+    expect(domain.value).toBe("nvidia.com");
+    expect(screen.getByText(/Suggested from the company named in the link\. Change it if this isn't NVIDIA\./)).toBeTruthy();
+    const commit = screen.getByRole("button", { name: /Continue/ });
+    await waitFor(() => expect(commit.getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(commit);
+    expect(JSON.parse(localStorage.getItem("bridge-company-confirmation") || "{}")).toEqual({ canonicalUrl: canonical, confirmedDomain: "nvidia.com" });
     expect(go).toHaveBeenCalledWith("/request");
   });
 
@@ -112,7 +159,7 @@ describe("goal start", () => {
     saveReferralDraft({ name: "Asha", targetUrl: VALID_URL });
     const fetchMock = stubFetch((url, init) => {
       if (url.includes("/api/documents/draft")) return {};
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "ok" };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
       return {};
     });
     render(<Onboarding />);
@@ -126,7 +173,7 @@ describe("goal start", () => {
   it("keeps the private referral path intact through the fast-track handoff", async () => {
     window.history.replaceState({}, "", "/start?fast=FAST123");
     stubFetch((url) => {
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "ok" };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
       return {};
     });
     render(<Onboarding />);
@@ -138,11 +185,32 @@ describe("goal start", () => {
     expect(go).toHaveBeenCalledWith("/request?fast=FAST123");
   });
 
-  it("renders the kit page untouched while the surface is off (release control)", async () => {
-    flags.start = false;
+  it("renders the released goal page without any surface switch", async () => {
     stubFetch(() => ({}));
     render(<Onboarding />);
-    expect(await screen.findByText("Paste the job link.")).toBeTruthy();
-    expect(screen.queryByTestId("goal-start")).toBeNull();
+    expect(await screen.findByTestId("goal-start")).toBeTruthy();
+  });
+});
+
+describe("goal start preview visit labels (D-937)", () => {
+  it("sends the closed source label and landing_link_valid step, never the raw referrer", async () => {
+    Object.defineProperty(document, "referrer", { configurable: true, get: () => "https://www.google.com/search?q=designer" });
+    try {
+      let body: Record<string, unknown> | null = null;
+      stubFetch((url, init) => {
+        if (url.includes("/api/job-link/preview")) {
+          body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
+        }
+        return {};
+      });
+      render(<Onboarding />);
+      typeUrl(VALID_URL);
+      await waitFor(() => expect(body).not.toBeNull());
+      expect(body).toEqual({ url: VALID_URL, source: "search", step: "landing_link_valid" });
+      expect(JSON.stringify(body)).not.toContain("google.com");
+    } finally {
+      Reflect.deleteProperty(document, "referrer");
+    }
   });
 });

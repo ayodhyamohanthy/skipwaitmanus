@@ -1,6 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { pdfFixture } from "./fixtures/documents/pdf";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 
 describe("raw private-document upload route", () => {
@@ -17,7 +18,7 @@ describe("raw private-document upload route", () => {
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
     });
 
-    const pdf = Buffer.from("%PDF-1.4\n% safe test\n");
+    const pdf = pdfFixture();
     expect((await request(app).post("/api/documents/raw").set("Content-Type", "application/pdf").set("X-Resume-Filename", "resume.pdf").send(pdf)).status).toBe(401);
     const uploaded = await request(app).post("/api/documents/raw").set("x-test-user", "seeker").set("Content-Type", "application/pdf").set("X-Resume-Filename", encodeURIComponent("resume.pdf")).send(pdf);
     expect(uploaded.status).toBe(201); expect(uploaded.body).toMatchObject({ id: 44, fileName: "resume.pdf", mimeType: "application/pdf", url: "/api/documents/44" });

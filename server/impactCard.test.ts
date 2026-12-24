@@ -98,6 +98,27 @@ describe("loadImpactCard: the gates", () => {
     expect(await loadImpactCard(REFERRER, NOW)).toMatchObject({ state: "ready", screenName: "QuietFalcon" });
   });
 
+  const family = () => [companyDomain(), full(companyDomains, { id: 2, companyId: 5, domain: "acme.io", isPrimary: false })];
+
+  it.each([["acme.com", "ACME.io"], ["acme.io", "acme.com"]])("verifies the link at %s against a listed sibling %s without changing either domain", async (companyDomain, workEmailDomain) => {
+    seed({ ...threeAnswers(), domains: family(), links: [link({ companyDomain })], profiles: [profile({ workEmailDomain })] });
+    expect(await loadImpactCard(REFERRER, NOW)).toMatchObject({ state: "ready", linkPath: "/refer/acme/quietfalcon", stats: { acceptRatePct: 67, medianFirstReplyHours: 4 } });
+    expect(store.rows(referrerFastTrackLinks)[0]?.companyDomain).toBe(companyDomain);
+    expect(store.rows(profiles)[0]?.workEmailDomain).toBe(workEmailDomain);
+  });
+
+  it.each(["staff.acme.io", "acme.com.example", "oldco.com"])("refuses a verified domain outside the exact family: %s", async workEmailDomain => {
+    seed({ ...threeAnswers(), domains: family(), profiles: [profile({ workEmailDomain })] });
+    expect(await loadImpactCard(REFERRER, NOW)).toEqual({ state: "insufficient" });
+  });
+
+  it("keeps the three-answer floor for a sibling link when one answer belongs to another company", async () => {
+    const { asks, events } = threeAnswers();
+    const scoped = { domains: family(), links: [link({ companyDomain: "acme.io" })], jobs: [job(11, "acme.com"), job(12, "oldco.com")] };
+    seed({ ...scoped, asks: asks.map(row => row.id === 603 ? { ...row, jobId: 12 } : row), events });
+    expect(await loadImpactCard(REFERRER, NOW)).toEqual({ state: "insufficient" });
+  });
+
   it("insufficient when the company is not listed", async () => {
     const { asks, events } = threeAnswers();
     seed({ companies: [company("hidden")], asks, events });

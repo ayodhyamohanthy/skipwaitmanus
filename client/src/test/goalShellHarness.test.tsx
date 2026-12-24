@@ -21,19 +21,37 @@ describe("goal shell harness", () => {
     expect(within(shell).getByText("Surface body")).toBeTruthy();
   });
 
-  it("shows the persona's credit count to a seeker", async () => {
+  it("shows the persona's remaining-referral count to a seeker", async () => {
     await renderGoalSurface(<p>Body</p>, { signedIn: true, credits: 7 });
     expect(goalHarnessFetch).not.toHaveBeenCalled();
-    // The pill renders once in the rail and once in the bar; both carry the count.
+    // The pill renders once in the rail and once in the bar; both carry the count,
+    // as referrals left, never credits (D-344).
     for (const pill of screen.getAllByTestId("goal-credits-pill")) {
-      expect(pill.getAttribute("aria-label")).toContain("7 credits");
+      expect(pill.getAttribute("aria-label")).toContain("7 referrals left");
+      expect(pill.getAttribute("aria-label")).not.toMatch(/credit/i);
     }
   });
 
-  it("shows no credits pill to a verified referrer (D-055)", async () => {
-    await renderGoalSurface(<p>Body</p>, { signedIn: true, referrer: "verified", credits: 7 });
+  it("shows no seeker allowance while a verified referrer reviews the queue (D-467)", async () => {
+    await renderGoalSurface(<p>Body</p>, { signedIn: true, referrer: "verified", credits: 7, active: "queue", path: "/queue" });
     expect(goalHarnessFetch).not.toHaveBeenCalled();
     expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+  });
+
+  it.each(["/referrer-home", "/referrer/impact", "/queue"])("hides every allowance state on %s", async path => {
+    for (const credits of [5, "loading", "error"] as const) {
+      await renderGoalSurface(<p>Review requests</p>, { signedIn: true, referrer: "verified", credits, path, active: path === "/queue" ? "queue" : "find" });
+      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+      expect(screen.getByRole("banner").className).not.toContain("88px");
+      expect(goalHarnessFetch).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it.each([5, "loading", "error"] as const)("keeps a two-role person's %s allowance on their seeker requests", async credits => {
+    await renderGoalSurface(<p>My requests</p>, { signedIn: true, referrer: "verified", credits, active: "asks", path: "/requests" });
+    expect(screen.getAllByTestId("goal-credits-pill")).toHaveLength(2);
+    expect(goalHarnessFetch).not.toHaveBeenCalled();
   });
 
   it("surfaces a balance error that says so and never shows 0", async () => {

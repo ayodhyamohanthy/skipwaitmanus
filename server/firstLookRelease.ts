@@ -1,7 +1,7 @@
-// Scheduled job "first-look-release": the poster's 48-hour head start no
+// Scheduled job "first-look-release": the poster's 24-hour head start no
 // longer waits for anyone to read.
 //
-// D-022: an ask written from a post goes to the poster alone for 48 hours.
+// D-022/D-220: an ask written from a post goes to the poster alone for 24 hours.
 // When that window lapses without a decision, this job finds the lapsed asks
 // (pending, unclaimed, with an expired first look) in bounded oldest-first
 // batches and hands each to releaseFirstLookForRequest, which re-checks every
@@ -9,8 +9,9 @@
 // notifies the rest of the company in-app exactly once per colleague. A
 // repeated sweep, a concurrent claim or a decision can never release twice.
 // Anything left over is picked up by the next window.
-import { and, asc, eq, gt, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lte, type SQL } from "drizzle-orm";
 import { referralRequests } from "../drizzle/schema";
+import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { ASK_TTL_MS } from "../shared/referral";
 import { getDb, releaseFirstLookForRequest } from "./db";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
@@ -20,10 +21,29 @@ export const FIRST_LOOK_RELEASE_BATCH = 200;
 
 export type LapsedFirstLook = { id: number };
 
+/**
+ * D-517 (4): a request written through a post with rules stays with that post's
+ * poster and is never released to colleagues. The request stores the rules
+ * version the seeker answered; the post stores its rules version. Either mark
+ * makes the request poster-only, so the sweep skips it.
+ */
+export function isRulesRequest(askRulesVersion?: string | null): boolean {
+  return typeof askRulesVersion === "string" && askRulesVersion.trim().length > 0;
+}
+
 export type FirstLookReleaseDeps = {
   listLapsed: (now: Date, limit: number) => Promise<LapsedFirstLook[]>;
   release: (requestId: number, nowMs: number) => Promise<{ released: boolean }>;
 };
+
+/**
+ * D-174: the shelf-life bound only keeps this sweep off asks the expiry job owns. With the ask clocks
+ * off nothing owns them, so an old ask's lapsed first look still releases — otherwise it would stay
+ * with a poster who never answered and never reach the rest of the company (D-220).
+ */
+export function firstLookShelfLifeCondition(now: Date, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): SQL[] {
+  return noExpiry ? [] : [gt(referralRequests.createdAt, new Date(now.getTime() - ASK_TTL_MS))];
+}
 
 export async function listLapsedFirstLooks(now: Date, limit: number): Promise<LapsedFirstLook[]> {
   const db = await getDb();
@@ -37,7 +57,9 @@ export async function listLapsedFirstLooks(now: Date, limit: number): Promise<La
       isNull(referralRequests.referrerId),
       isNotNull(referralRequests.firstLookReferrerId),
       lte(referralRequests.firstLookUntil, now),
-      gt(referralRequests.createdAt, new Date(now.getTime() - ASK_TTL_MS)),
+      // D-517 (4): a request that answered a post's rules stays with the poster and is never released to colleagues.
+      isNull(referralRequests.askRulesVersion),
+      ...firstLookShelfLifeCondition(now),
     ))
     .orderBy(asc(referralRequests.firstLookUntil), asc(referralRequests.id))
     .limit(limit);

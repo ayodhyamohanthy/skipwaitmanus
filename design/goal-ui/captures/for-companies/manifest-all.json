@@ -1,0 +1,38 @@
+{
+  "source": "30a41473c7a7673a090f933743be6507ebacbcf7",
+  "route": "/for-companies",
+  "command": "node design/goal-ui/captures/for-companies/capture.mjs",
+  "synthetic": true,
+  "results": [
+    {
+      "file": "default-1280.png",
+      "scenario": "default",
+      "route": "/for-companies",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "horizontalOverflowPx": 0,
+      "sampleBrandsShown": [],
+      "errors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "warnings": []
+    },
+    {
+      "file": "default-390.png",
+      "scenario": "default",
+      "route": "/for-companies",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "horizontalOverflowPx": 0,
+      "sampleBrandsShown": [],
+      "errors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "warnings": []
+    }
+  ]
+}

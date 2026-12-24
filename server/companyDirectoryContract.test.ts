@@ -8,6 +8,8 @@ import {
   companyDirectoryResponseSchema,
   companyDomainSchema,
   companyIdentityOf,
+  companySearchResponseSchema,
+  adminCompanySchema,
   companySlugSchema,
   deriveCompanyInitials,
   deriveCompanySlug,
@@ -15,6 +17,7 @@ import {
   type PublicCompany,
 } from "../shared/companies";
 import { LAUNCH_COMPANY_SEED, type CompanySeed } from "../shared/companyDirectorySeed";
+import { isCorporateEmailDomain } from "../shared/const";
 
 const migration = readFileSync(join(__dirname, "..", "drizzle", "deploy", "0076_company_directory.sql"), "utf8");
 const renameMigration = readFileSync(join(__dirname, "..", "drizzle", "deploy", "0097_brand_rename_skipwait_me.sql"), "utf8");
@@ -65,12 +68,41 @@ describe("company directory seed", () => {
 describe("company directory contract", () => {
   const entry = toPublic(LAUNCH_COMPANY_SEED[1]!, true);
 
-  it("accepts a directory whose openCount matches its open companies and rejects a mismatch", () => {
-    const companies = [entry, toPublic(LAUNCH_COMPANY_SEED[0]!, false)];
-    expect(companyDirectoryResponseSchema.safeParse({ companies, openCount: 1 }).success).toBe(true);
-    expect(companyDirectoryResponseSchema.safeParse({ companies, openCount: 2 }).success).toBe(false);
-    expect(companyDirectoryResponseSchema.safeParse({ companies: [], openCount: 0 }).success).toBe(true);
+  it("accepts a directory without openToReferrals or openCount (D-174 public-payload; optional for one release)", () => {
+    const { openToReferrals: _open, ...bare } = entry;
+    const companies = [bare, { ...bare, slug: "tcs", name: "TCS" }];
+    expect(companyDirectoryResponseSchema.parse({ companies })).toEqual({ companies });
+    expect(companyDirectoryResponseSchema.safeParse({ companies: [] }).success).toBe(true);
+    // Expand-then-contract: an older payload that still carries the keys parses, and the count is no longer tied to them.
+    expect(companyDirectoryResponseSchema.safeParse({ companies: [entry, toPublic(LAUNCH_COMPANY_SEED[0]!, false)], openCount: 1 }).success).toBe(true);
+    expect(companyDirectoryResponseSchema.safeParse({ companies: [entry], openCount: -1 }).success).toBe(false);
     expect(companyDetailResponseSchema.parse({ company: entry }).company.slug).toBe("wipro");
+    expect(companyDetailResponseSchema.parse({ company: bare }).company).toEqual(bare);
+  });
+
+  it.each(["present", "none"] as const)("a detail payload carries referrerPresence %s and nothing else about referrers", presence => {
+    const { openToReferrals: _open, ...bare } = entry;
+    const parsed = companyDetailResponseSchema.parse({ company: { ...bare, referrerPresence: presence, referrerCount: 3, referrerNames: ["A"] } });
+    expect(parsed.company.referrerPresence).toBe(presence);
+    expect(Object.keys(parsed.company).sort()).toEqual(["blurb", "domains", "functions", "industry", "initials", "location", "name", "referrerPresence", "slug"]);
+  });
+
+  it.each([["yes"], [true], [1], ["available"], ["unknown"], [null]])("rejects referrerPresence %j", value => {
+    expect(publicCompanySchema.safeParse({ ...entry, referrerPresence: value }).success).toBe(false);
+  });
+
+  it("search results reject a company carrying openToReferrals or referrerPresence", () => {
+    const { openToReferrals: _open, ...bare } = entry;
+    expect(companySearchResponseSchema.safeParse({ companies: [bare] }).success).toBe(true);
+    expect(companySearchResponseSchema.safeParse({ companies: [{ ...bare, openToReferrals: true }] }).success).toBe(false);
+    expect(companySearchResponseSchema.safeParse({ companies: [{ ...bare, referrerPresence: "present" }] }).success).toBe(false);
+  });
+
+  it("the admin view still requires availability", () => {
+    const { openToReferrals: _open, ...bare } = entry;
+    const admin = { ...bare, id: 2, status: "listed", sortOrder: 20, primaryDomain: "wipro.com", updatedAt: "2026-10-01T00:00:00.000Z" };
+    expect(adminCompanySchema.safeParse(admin).success).toBe(false);
+    expect(adminCompanySchema.parse({ ...admin, openToReferrals: false }).openToReferrals).toBe(false);
   });
 
   it("strips fields a public reader must never see", () => {
@@ -82,15 +114,30 @@ describe("company directory contract", () => {
     ["uppercase slug", { slug: "Wipro" }],
     ["slug longer than 48", { slug: "a".repeat(49) }],
     ["initials longer than 4", { initials: "ABCDE" }],
-    ["empty functions", { functions: [] }],
     ["duplicate functions", { functions: ["Data", "data"] }],
     ["no domains", { domains: [] }],
     ["a personal-mail domain", { domains: ["gmail.com"] }],
     ["a domain without a TLD", { domains: ["localhost"] }],
     ["a non-boolean availability", { openToReferrals: "yes" }],
-    ["an empty blurb", { blurb: "  " }],
   ])("rejects %s", (_label, patch) => {
     expect(publicCompanySchema.safeParse({ ...entry, ...patch }).success).toBe(false);
+  });
+
+  it("keeps undisclosed discovery metadata empty instead of inventing company facts", () => {
+    const discovered = { ...entry, industry: "", location: "", functions: [], blurb: "" };
+    expect(publicCompanySchema.parse(discovered)).toEqual(discovered);
+    expect(adminCompanyCreateSchema.safeParse({ name: entry.name, primaryDomain: entry.domains[0], industry: "", location: "", functions: [], blurb: "" }).success).toBe(false);
+  });
+
+  it("reads an official dual-use company domain without authorizing that host for work-email verification", () => {
+    // Owner, 21 Dec 2026: the company question and the work-email question are separate lists. zoho.com is a
+    // company's own site and a mailbox provider at the same time, so the company schemas accept it while the
+    // work-email rule still refuses it. The old assertions here pinned zoho.com as unusable for a company, which
+    // was the per-company exception the owner removed.
+    expect(publicCompanySchema.parse({ ...entry, domains: ["zoho.com"] }).domains).toEqual(["zoho.com"]);
+    expect(companyDomainSchema.safeParse("zoho.com").success).toBe(true);
+    expect(adminCompanyCreateSchema.safeParse({ name: "Zoho", industry: "Software", location: "Global", functions: ["Engineering"], blurb: "Software company", primaryDomain: "zoho.com" }).success).toBe(true);
+    expect(isCorporateEmailDomain("zoho.com")).toBe(false);
   });
 
   it("normalizes domains to lowercase and validates slugs", () => {
@@ -115,6 +162,19 @@ describe("company directory contract", () => {
     expect(adminCompanyUpdateSchema.safeParse({ status: "hidden" }).success).toBe(true);
     expect(adminCompanyUpdateSchema.safeParse({ slug: "renamed" }).success).toBe(false);
     expect(adminCompanyUpdateSchema.safeParse({ addDomains: ["wipro.co.in"], removeDomains: ["wipro.in"] }).success).toBe(true);
+  });
+
+  it("a pathological name cannot make the slug regexes do polynomial work (CodeQL js/polynomial-redos)", () => {
+    // The real failure mode, not a theoretical one: a name that is a long run of separators. Before the input was
+    // bounded this took long enough to pin a request thread; now the worst case is a 256-character scan.
+    const startedAt = Date.now();
+    expect(deriveCompanySlug("-".repeat(5_000))).toBe("");
+    expect(deriveCompanySlug("_".repeat(5_000))).toBe("");
+    expect(deriveCompanySlug(" -".repeat(4_000))).toBe("");
+    expect(deriveCompanySlug(`${"-".repeat(3_000)}Acme Corp`)).toBe("acme-corp");
+    expect(deriveCompanySlug(`Acme Corp${"-".repeat(3_000)}`)).toBe("acme-corp");
+    expect(deriveCompanySlug("a".repeat(5_000))).toBe("a".repeat(48));
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
   });
 
   it("derives slugs and initials for admin-created companies", () => {

@@ -1,0 +1,605 @@
+{
+ "note": "local production build, no proxy, scripts/liveQaNetwork.mjs slow-4G at 390x844; A = home shell, B = own HTML",
+ "results": [
+  {
+   "route": "/help",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8392,
+   "fcpMs": 3908,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Get help.",
+   "title": "Help · skipwait.me"
+  },
+  {
+   "route": "/help",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3364,
+   "fcpMs": 3364,
+   "h1AtFcp": "Get help.",
+   "h1": "Get help.",
+   "title": "Help · skipwait.me"
+  },
+  {
+   "route": "/help",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8440,
+   "fcpMs": 3920,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Get help.",
+   "title": "Help · skipwait.me"
+  },
+  {
+   "route": "/help",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3368,
+   "fcpMs": 3368,
+   "h1AtFcp": "Get help.",
+   "h1": "Get help.",
+   "title": "Help · skipwait.me"
+  },
+  {
+   "route": "/guidelines",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8140,
+   "fcpMs": 3916,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Know your rights.",
+   "title": "Guidelines · skipwait.me"
+  },
+  {
+   "route": "/guidelines",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3372,
+   "fcpMs": 3372,
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Guidelines · skipwait.me"
+  },
+  {
+   "route": "/guidelines",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8164,
+   "fcpMs": 3912,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Know your rights.",
+   "title": "Guidelines · skipwait.me"
+  },
+  {
+   "route": "/guidelines",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3360,
+   "fcpMs": 3360,
+   "h1AtFcp": "Know your rights.",
+   "h1": "Know your rights.",
+   "title": "Guidelines · skipwait.me"
+  },
+  {
+   "route": "/safety",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8268,
+   "fcpMs": 3864,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Stay safe on SkipWait.",
+   "title": "Safety · skipwait.me"
+  },
+  {
+   "route": "/safety",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3340,
+   "fcpMs": 3340,
+   "h1AtFcp": "Stay safe on SkipWait.",
+   "h1": "Stay safe on SkipWait.",
+   "title": "Safety · skipwait.me"
+  },
+  {
+   "route": "/safety",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8296,
+   "fcpMs": 3848,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Stay safe on SkipWait.",
+   "title": "Safety · skipwait.me"
+  },
+  {
+   "route": "/safety",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3372,
+   "fcpMs": 3372,
+   "h1AtFcp": "Stay safe on SkipWait.",
+   "h1": "Stay safe on SkipWait.",
+   "title": "Safety · skipwait.me"
+  },
+  {
+   "route": "/report",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8400,
+   "fcpMs": 3900,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Report a problem.",
+   "title": "Report or block · skipwait.me"
+  },
+  {
+   "route": "/report",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3348,
+   "fcpMs": 3348,
+   "h1AtFcp": "Report a problem.",
+   "h1": "Report a problem.",
+   "title": "Report or block · skipwait.me"
+  },
+  {
+   "route": "/report",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8432,
+   "fcpMs": 3940,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Report a problem.",
+   "title": "Report or block · skipwait.me"
+  },
+  {
+   "route": "/report",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3384,
+   "fcpMs": 3384,
+   "h1AtFcp": "Report a problem.",
+   "h1": "Report a problem.",
+   "title": "Report or block · skipwait.me"
+  },
+  {
+   "route": "/suggest-company",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8252,
+   "fcpMs": 3860,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Bring a company onto skipwait.",
+   "title": "Suggest a company · skipwait.me"
+  },
+  {
+   "route": "/suggest-company",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3348,
+   "fcpMs": 3348,
+   "h1AtFcp": "Bring a company onto skipwait.",
+   "h1": "Bring a company onto skipwait.",
+   "title": "Suggest a company · skipwait.me"
+  },
+  {
+   "route": "/suggest-company",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8352,
+   "fcpMs": 3860,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Bring a company onto skipwait.",
+   "title": "Suggest a company · skipwait.me"
+  },
+  {
+   "route": "/suggest-company",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3356,
+   "fcpMs": 3356,
+   "h1AtFcp": "Bring a company onto skipwait.",
+   "h1": "Bring a company onto skipwait.",
+   "title": "Suggest a company · skipwait.me"
+  },
+  {
+   "route": "/for-companies",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8404,
+   "fcpMs": 3868,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Hire through people who know the work.",
+   "title": "For companies · skipwait.me"
+  },
+  {
+   "route": "/for-companies",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3352,
+   "fcpMs": 3352,
+   "h1AtFcp": "Hire through people who know the work.",
+   "h1": "Hire through people who know the work.",
+   "title": "For companies · skipwait.me"
+  },
+  {
+   "route": "/for-companies",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8468,
+   "fcpMs": 3848,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Hire through people who know the work.",
+   "title": "For companies · skipwait.me"
+  },
+  {
+   "route": "/for-companies",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3352,
+   "fcpMs": 3352,
+   "h1AtFcp": "Hire through people who know the work.",
+   "h1": "Hire through people who know the work.",
+   "title": "For companies · skipwait.me"
+  },
+  {
+   "route": "/developers",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8280,
+   "fcpMs": 3876,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Connect your assistant or build your app.",
+   "title": "Developers · skipwait.me"
+  },
+  {
+   "route": "/developers",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3364,
+   "fcpMs": 3364,
+   "h1AtFcp": "Connect your assistant or build your app.",
+   "h1": "Connect your assistant or build your app.",
+   "title": "Developers · skipwait.me"
+  },
+  {
+   "route": "/developers",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8304,
+   "fcpMs": 3840,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Connect your assistant or build your app.",
+   "title": "Developers · skipwait.me"
+  },
+  {
+   "route": "/developers",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3348,
+   "fcpMs": 3348,
+   "h1AtFcp": "Connect your assistant or build your app.",
+   "h1": "Connect your assistant or build your app.",
+   "title": "Developers · skipwait.me"
+  },
+  {
+   "route": "/app-states",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8332,
+   "fcpMs": 3880,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "See how skipwait.me behaves when things go wrong.",
+   "title": "App states · skipwait.me"
+  },
+  {
+   "route": "/app-states",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3356,
+   "fcpMs": 3356,
+   "h1AtFcp": "See how skipwait.me behaves when things go wrong.",
+   "h1": "See how skipwait.me behaves when things go wrong.",
+   "title": "App states · skipwait.me"
+  },
+  {
+   "route": "/app-states",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8388,
+   "fcpMs": 3944,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "See how skipwait.me behaves when things go wrong.",
+   "title": "App states · skipwait.me"
+  },
+  {
+   "route": "/app-states",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3392,
+   "fcpMs": 3392,
+   "h1AtFcp": "See how skipwait.me behaves when things go wrong.",
+   "h1": "See how skipwait.me behaves when things go wrong.",
+   "title": "App states · skipwait.me"
+  },
+  {
+   "route": "/emails",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8392,
+   "fcpMs": 3896,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "See every message skipwait.me sends.",
+   "title": "Email previews · skipwait.me"
+  },
+  {
+   "route": "/emails",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3376,
+   "fcpMs": 3376,
+   "h1AtFcp": "See every message skipwait.me sends.",
+   "h1": "See every message skipwait.me sends.",
+   "title": "Email previews · skipwait.me"
+  },
+  {
+   "route": "/emails",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8324,
+   "fcpMs": 3960,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "See every message skipwait.me sends.",
+   "title": "Email previews · skipwait.me"
+  },
+  {
+   "route": "/emails",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3344,
+   "fcpMs": 3344,
+   "h1AtFcp": "See every message skipwait.me sends.",
+   "h1": "See every message skipwait.me sends.",
+   "title": "Email previews · skipwait.me"
+  },
+  {
+   "route": "/sign-in",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8900,
+   "fcpMs": 3864,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "What brings you here?",
+   "title": "Sign in · skipwait.me"
+  },
+  {
+   "route": "/sign-in",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 4120,
+   "fcpMs": 4120,
+   "h1AtFcp": "Sign in to find or give a referral.",
+   "h1": "What brings you here?",
+   "title": "Sign in · skipwait.me"
+  },
+  {
+   "route": "/sign-in",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8836,
+   "fcpMs": 3916,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "What brings you here?",
+   "title": "Sign in · skipwait.me"
+  },
+  {
+   "route": "/sign-in",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 4076,
+   "fcpMs": 4076,
+   "h1AtFcp": "Sign in to find or give a referral.",
+   "h1": "What brings you here?",
+   "title": "Sign in · skipwait.me"
+  },
+  {
+   "route": "/offline",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8272,
+   "fcpMs": 3860,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "You're offline.",
+   "title": "Offline · skipwait.me"
+  },
+  {
+   "route": "/offline",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3336,
+   "fcpMs": 3336,
+   "h1AtFcp": "You're offline.",
+   "h1": "You're offline.",
+   "title": "Offline · skipwait.me"
+  },
+  {
+   "route": "/offline",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8340,
+   "fcpMs": 3848,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "You're offline.",
+   "title": "Offline · skipwait.me"
+  },
+  {
+   "route": "/offline",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3356,
+   "fcpMs": 3356,
+   "h1AtFcp": "You're offline.",
+   "h1": "You're offline.",
+   "title": "Offline · skipwait.me"
+  },
+  {
+   "route": "/verify",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8652,
+   "fcpMs": 3864,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Refer someone at your company.",
+   "title": "Verify your work email · skipwait.me"
+  },
+  {
+   "route": "/verify",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3376,
+   "fcpMs": 3376,
+   "h1AtFcp": "Refer someone at your company.",
+   "h1": "Refer someone at your company.",
+   "title": "Verify your work email · skipwait.me"
+  },
+  {
+   "route": "/verify",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8640,
+   "fcpMs": 3860,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Refer someone at your company.",
+   "title": "Verify your work email · skipwait.me"
+  },
+  {
+   "route": "/verify",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3400,
+   "fcpMs": 3400,
+   "h1AtFcp": "Refer someone at your company.",
+   "h1": "Refer someone at your company.",
+   "title": "Verify your work email · skipwait.me"
+  },
+  {
+   "route": "/reviewer-sign-in",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8152,
+   "fcpMs": 3932,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Review SkipWait with a demo account.",
+   "title": "Reviewer sign in · skipwait.me"
+  },
+  {
+   "route": "/reviewer-sign-in",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3356,
+   "fcpMs": 3356,
+   "h1AtFcp": "Review SkipWait with a demo account.",
+   "h1": "Review SkipWait with a demo account.",
+   "title": "Reviewer sign in · skipwait.me"
+  },
+  {
+   "route": "/reviewer-sign-in",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8108,
+   "fcpMs": 3840,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Review SkipWait with a demo account.",
+   "title": "Reviewer sign in · skipwait.me"
+  },
+  {
+   "route": "/reviewer-sign-in",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3360,
+   "fcpMs": 3360,
+   "h1AtFcp": "Review SkipWait with a demo account.",
+   "h1": "Review SkipWait with a demo account.",
+   "title": "Reviewer sign in · skipwait.me"
+  },
+  {
+   "route": "/forgot-password",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8096,
+   "fcpMs": 3864,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Get back into your account.",
+   "title": "Forgot password · skipwait.me"
+  },
+  {
+   "route": "/forgot-password",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3364,
+   "fcpMs": 3364,
+   "h1AtFcp": "Get back into your account.",
+   "h1": "Get back into your account.",
+   "title": "Forgot password · skipwait.me"
+  },
+  {
+   "route": "/forgot-password",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8080,
+   "fcpMs": 3872,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Get back into your account.",
+   "title": "Forgot password · skipwait.me"
+  },
+  {
+   "route": "/forgot-password",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3344,
+   "fcpMs": 3344,
+   "h1AtFcp": "Get back into your account.",
+   "h1": "Get back into your account.",
+   "title": "Forgot password · skipwait.me"
+  },
+  {
+   "route": "/reset-password",
+   "mode": "A",
+   "run": 1,
+   "lcpMs": 8084,
+   "fcpMs": 3852,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Set a new password and get back in.",
+   "title": "Reset password · skipwait.me"
+  },
+  {
+   "route": "/reset-password",
+   "mode": "B",
+   "run": 1,
+   "lcpMs": 3352,
+   "fcpMs": 3352,
+   "h1AtFcp": "Set a new password and get back in.",
+   "h1": "Set a new password and get back in.",
+   "title": "Reset password · skipwait.me"
+  },
+  {
+   "route": "/reset-password",
+   "mode": "A",
+   "run": 2,
+   "lcpMs": 8136,
+   "fcpMs": 3868,
+   "h1AtFcp": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+   "h1": "Set a new password and get back in.",
+   "title": "Reset password · skipwait.me"
+  },
+  {
+   "route": "/reset-password",
+   "mode": "B",
+   "run": 2,
+   "lcpMs": 3364,
+   "fcpMs": 3364,
+   "h1AtFcp": "Set a new password and get back in.",
+   "h1": "Set a new password and get back in.",
+   "title": "Reset password · skipwait.me"
+  }
+ ]
+}

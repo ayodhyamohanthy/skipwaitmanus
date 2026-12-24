@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // W0 (D-048 phase 3): the app frame renders inside GoalShell - one navigation
-// (Find, My asks, Inbox, + Referral queue for a verified referrer), the credits
-// pill on seeker pages only (D-055), the account menu carried over unchanged.
+// (Find, My referrals, Inbox, + Referral queue for a verified referrer), the seeker
+// allowance on seeker surfaces (D-467), the account menu carried over unchanged.
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -11,7 +11,7 @@ const { state } = vi.hoisted(() => ({
   state: {
     path: "/requests",
     signedIn: true,
-    referrer: "unverified" as "unverified" | "verified" | "checking",
+    referrer: "unverified" as "unverified" | "verified" | "code_required" | "checking",
     credits: { state: "ready", count: 9 } as { state: "ready"; count: number } | { state: "error"; onRetry: () => void } | { state: "loading" } | null,
   },
 }));
@@ -21,7 +21,7 @@ vi.mock("@/_core/auth", () => ({
   useUser: () => ({ user: state.signedIn ? { fullName: "Ada Lovelace", firstName: "Ada", primaryEmailAddress: { emailAddress: "ada@example.com" } } : null }),
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
-  useReferrerAccess: () => ({ status: state.referrer, access: { verified: state.referrer === "verified" } }),
+  useReferrerAccess: () => ({ status: state.referrer, access: { verified: state.referrer === "verified" || state.referrer === "code_required" } }),
 }));
 // AppShell no longer queries inline (F-credits): the one balance query is the
 // hook; the mock honours its enabled contract (disabled -> null, no fetch).
@@ -37,57 +37,77 @@ vi.mock("wouter", () => ({
 describe("AppShell on GoalShell (W0)", () => {
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
 
-  it("renders the one navigation for a seeker: Find, My asks, Inbox - no Queue", () => {
+  it("renders the 240px labeled desktop sidebar for a seeker: Find, Ask, Refer, My referrals, Inbox - no Queue", () => {
     render(<AppShell><p>page</p></AppShell>);
     const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
-    for (const [name, href] of [["Find", "/explore"], ["My asks", "/requests"], ["Inbox", "/inbox"]]) {
+    for (const [name, href] of [["Find", "/explore"], ["Ask", "/ask"], ["My referrals", "/requests"], ["Inbox", "/inbox"]]) {
       expect(within(rail).getByRole("link", { name }).getAttribute("href")).toBe(href);
     }
+    expect(within(rail).getByRole("link", { name: "Refer" }).getAttribute("href")).toBe("/refer");
     expect(within(rail).queryByRole("link", { name: /Queue/ })).toBeNull();
-    // A non-referrer gets the quiet Give a referral link (D-070).
-    expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toContain("intent=referrer");
-    // Owner (Oct 21, #402): the beta badge survives in the top bar; the 104px
-    // rail cannot hold wordmark + badge without clipping the wordmark.
-    expect(within(rail).queryByTestId("beta-badge")).toBeNull();
-    expect(within(screen.getByRole("banner")).getAllByTestId("beta-badge").length).toBe(1);
+    // A non-referrer gets the quiet Refer / Give a referral door (D-070, D-477, D-948).
+    expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toBe("/refer");
+    // D-477: the 240px desktop sidebar hosts wordmark + Beta badge at the top-left (no clipping).
+    expect(within(rail).getAllByTestId("beta-badge").length).toBe(1);
+    expect(within(screen.getByRole("banner")).queryByTestId("beta-badge")).toBeNull();
   });
 
-  it("adds Referral queue and drops Give a referral for a verified referrer", () => {
-    state.referrer = "verified";
-    render(<AppShell><p>page</p></AppShell>);
-    const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
-    expect(within(rail).getByRole("link", { name: "Queue" }).getAttribute("href")).toBe("/queue");
-    expect(screen.queryByTestId("goal-give-referral")).toBeNull();
+  it("keeps Queue, the seeker count and no Give a referral for verified and code-required sessions on My referrals", () => {
+    for (const referrer of ["verified", "code_required"] as const) {
+      state.path = "/requests"; state.referrer = referrer;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
+      expect(within(rail).getByRole("link", { name: "Queue" }).getAttribute("href")).toBe("/queue");
+      expect(screen.queryByTestId("goal-give-referral")).toBeNull();
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills[0].textContent).toBe("9 referrals left");
+      expect(pills.every(pill => pill.tagName === "A")).toBe(true);
+      unmount();
+    }
   });
 
   it("marks the current route active with aria-current", () => {
     render(<AppShell><p>page</p></AppShell>);
     const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
-    expect(within(rail).getByRole("link", { name: "My asks" }).getAttribute("aria-current")).toBe("page");
+    expect(within(rail).getByRole("link", { name: "My referrals" }).getAttribute("aria-current")).toBe("page");
     expect(within(rail).getByRole("link", { name: "Find" }).getAttribute("aria-current")).toBeNull();
   });
 
-  it("shows the live credits count on seeker pages and never 0 on a failed load", () => {
+  it("shows the live referrals-left count on seeker pages and never 0 on a failed load", () => {
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toContain("9 credits");
+    expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toContain("9 referrals left");
     cleanup();
     state.credits = { state: "error", onRetry: vi.fn() };
     render(<AppShell><p>page</p></AppShell>);
     expect(screen.getAllByText("Balance didn't load").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\b0 referrals?\b/)).toBeNull();
     expect(screen.queryByText(/0 credits/)).toBeNull();
   });
 
-  it("shows no credits pill on referrer surfaces (D-055)", () => {
-    state.path = "/queue"; state.referrer = "verified";
-    render(<AppShell><p>page</p></AppShell>);
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
-  });
-
-  it("shows no credits pill on the four referrer routes the old pattern missed (F-credits)", () => {
-    for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"]) {
-      state.path = route;
+  it.each(["/referrer-home", "/queue", "/referrer/impact", "/drives/new", "/verified-history"])("hides the seeker allowance on %s for every verification state", path => {
+    for (const referrer of ["verified", "code_required", "checking", "unverified"] as const) {
+      state.path = path; state.referrer = referrer;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+      // One Alerts item per layout: the desktop rail and the phone bar. jsdom applies no CSS, so both
+      // layouts are in the DOM and the first one is the rail.
+      expect(screen.getAllByRole("link", { name: "Alerts" })[0]).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("hides the count on referrer surfaces (D-467)", () => {
+    state.path = "/queue"; state.referrer = "verified";
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+    expect(screen.queryByRole("link", { name: /Open plan details/ })).toBeNull();
+  });
+
+  it("hides the count on referrer setup routes and preserves it on a seeker route (D-467)", () => {
+    for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
+      state.path = route;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
       unmount();
     }
     // And the pill still shows on a seeker route.
@@ -103,6 +123,44 @@ describe("AppShell on GoalShell (W0)", () => {
     state.signedIn = false;
     render(<AppShell><p>page</p></AppShell>);
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("signed out, referrer routes link Sign in to the employer-policy door and seeker routes keep /sign-in (D-030, D-508 (5), D-721)", () => {
+    state.signedIn = false;
+    for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
+      state.path = route;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length, route).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href"), route).toBe("/refer?returnTo=%2Freferrer-setup");
+      unmount();
+    }
+    state.path = "/requests";
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("signed out, renders Sign in as one interactive element - no button nested in the link and no link nested in a button", () => {
+    state.signedIn = false;
+    for (const route of ["/referrer", "/referrer-home", "/referrer-setup", "/referrer/impact", "/verify", "/settings"]) {
+      state.path = route;
+      const { container, unmount } = render(<AppShell><p>page</p></AppShell>);
+      // The production bug: <Link><GoalButton>Sign in</GoalButton></Link> renders a
+      // <button> inside an <a href> - invalid HTML and two Tab stops for one action.
+      expect(container.querySelectorAll("a[href] button"), route).toHaveLength(0);
+      expect(container.querySelectorAll("button a[href]"), route).toHaveLength(0);
+      const signInLinks = screen.getAllByRole("link", { name: "Sign in" });
+      expect(signInLinks.length, route).toBeGreaterThan(0);
+      for (const link of signInLinks) {
+        expect(link.querySelector("button, a"), route).toBeNull();
+        expect(link.querySelectorAll("[tabindex], input, select, textarea"), route).toHaveLength(0);
+        expect(link.getAttribute("data-testid"), route).toBe("goal-button");
+        expect(link.tabIndex, route).toBe(0);
+      }
+      // One focusable control per layout: no separate Sign in button remains.
+      expect(screen.queryAllByRole("button", { name: "Sign in" }), route).toHaveLength(0);
+      unmount();
+    }
   });
 
   it("pins the phone bottom bar sticky in view, and drops bar plus track on an opened request", () => {
@@ -131,26 +189,166 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
-  it("shows the alerts bell only when signed in (signed-out /alerts is a dead end)", () => {
+  // DAILY-RETURN-alerts-centre (23 Dec 2026) supersedes the old pin here: Alerts is a nav tab for everyone,
+  // so a signed-out person sees it and lands on the sign-in door. What must never come back is a second
+  // Alerts control in the top bar next to the tab: on a phone that was two bells, one above the other.
+  it("keeps exactly one Alerts control per layout, signed in or out", () => {
     state.path = "/requests"; state.signedIn = true;
-    render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
-    cleanup();
+    const signedIn = render(<AppShell><p>page</p></AppShell>);
+    const signedInAlerts = screen.getAllByRole("link", { name: "Alerts" });
+    // One per layout (desktop rail, phone bar); jsdom applies no CSS, so both layouts are in the DOM.
+    expect(signedInAlerts.length).toBe(2);
+    expect(signedInAlerts.every(link => link.getAttribute("href") === "/alerts")).toBe(true);
+    expect(screen.getByRole("banner").querySelector('a[aria-label="Alerts"]')).toBeNull();
+    for (const nav of screen.getAllByRole("navigation")) {
+      expect(nav.querySelectorAll('a[href="/alerts"]').length).toBeLessThanOrEqual(1);
+    }
+    signedIn.unmount();
     state.signedIn = false;
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("banner").querySelector('a[aria-label="Alerts"]')).toBeNull();
   });
 
-  it("sets only the credits numeral in mono, the word credits in sans", () => {
+  it("sets only the count numeral in mono, the referral unit in sans", () => {
     state.path = "/requests"; state.signedIn = true;
     state.credits = { state: "ready", count: 9 };
     render(<AppShell><p>page</p></AppShell>);
     const pills = screen.getAllByTestId("goal-credits-pill");
     for (const pill of pills) {
       expect(pill.className).toContain("g-hit");
-      // Only the numeral is mono; "credits" stays sans (comp: button.credits).
+      // Only the numeral is mono; the unit stays sans (comp: button.credits).
       expect(pill.querySelector(".g-num")?.textContent).toBe("9");
     }
-    expect(pills.map(pill => pill.textContent)).toEqual(expect.arrayContaining(["9 credits", "9"]));
+    expect(pills.map(pill => pill.textContent)).toEqual(expect.arrayContaining(["9 referrals left", "9 referrals"]));
+    // The phone pill keeps its unit: never a bare number (D-344).
+    expect(pills.map(pill => pill.textContent)).not.toContain("9");
+  });
+});
+
+// D-467: allowance is a seeker-surface fact, not referrer capacity. The same
+// account keeps truthful ready/loading/error states while acting as a seeker.
+describe("D-467: the person's allowance follows the surface", () => {
+  const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"];
+  afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
+  it("on every referrer route the allowance and its purchase affordance are absent", () => {
+    state.referrer = "verified";
+    for (const route of REFERRER_ROUTES) {
+      state.path = route;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryAllByTestId("goal-credits-pill"), route).toHaveLength(0);
+      expect(screen.queryByRole("link", { name: /Open plan details/ }), route).toBeNull();
+      expect(screen.queryByText("9 referrals left"), route).toBeNull();
+      expect(screen.queryByRole("button", { name: "Retry" }), route).toBeNull();
+      expect(screen.getByRole("banner").textContent, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
+      expect(screen.getAllByRole("link", { name: "Alerts" })[0].getAttribute("href"), route).toBe("/alerts");
+      unmount();
+    }
+  });
+  it("a pending verification does not flash the allowance on a referrer route", () => {
+    for (const referrer of ["checking", "unverified"] as const) {
+      state.referrer = referrer; state.path = "/verify";
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+      expect(screen.queryByText("9 referrals left")).toBeNull();
+      unmount();
+    }
+  });
+  it("the phone form keeps its unit and accessible text for a two-role seeker", () => {
+    state.referrer = "verified"; state.path = "/requests";
+    render(<AppShell><p>page</p></AppShell>);
+    const plain = screen.getAllByTestId("goal-credits-pill");
+    // Desktop and phone pills: both read the full words to assistive tech.
+    expect(plain.map(pill => pill.textContent)).toEqual(["9 referrals left", "9 referrals"]);
+    const compactVisible = plain[1].querySelector("[aria-hidden='true']");
+    expect(compactVisible).toBeNull();
+    expect(plain[1].getAttribute("aria-label")).toBe("9 referrals left. Open plan details");
+    cleanup();
+    state.referrer = "unverified"; state.path = "/requests";
+    render(<AppShell><p>page</p></AppShell>);
+    const linked = screen.getAllByTestId("goal-credits-pill");
+    for (const pill of linked) expect(pill.getAttribute("aria-label")).toBe("9 referrals left. Open plan details");
+  });
+
+  it("says 1 referral left in the singular on seeker surfaces", () => {
+    state.credits = { state: "ready", count: 1 };
+    for (const path of ["/requests", "/explore"]) {
+      state.path = path; state.referrer = "verified";
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("1 referral left");
+      unmount();
+    }
+  });
+
+  it("shows an honest 0 referrals left on seeker routes for either role, never a bare numeral", () => {
+    state.credits = { state: "ready", count: 0 };
+    for (const path of ["/requests", "/explore"]) {
+      state.path = path; state.referrer = "verified";
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills[0].textContent, path).toBe("0 referrals left");
+      for (const pill of pills) expect(pill.textContent, path).not.toBe("0");
+      unmount();
+    }
+  });
+
+  it("shows Balance didn't load with Retry on a seeker route, never a false zero", () => {
+    const onRetry = vi.fn();
+    state.credits = { state: "error", onRetry };
+    state.path = "/requests"; state.referrer = "verified";
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.getAllByText("Balance didn't load").length).toBeGreaterThan(0);
+    screen.getAllByRole("button", { name: "Retry" })[0].click();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/\b0 referrals?\b/)).toBeNull();
+  });
+
+  it("shows loading as a busy placeholder with no numeral on seeker routes for either role", () => {
+    state.credits = { state: "loading" };
+    for (const path of ["/requests", "/explore"]) {
+      state.path = path; state.referrer = "verified";
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      for (const pill of pills) {
+        expect(pill.getAttribute("aria-busy"), path).toBe("true");
+        expect(pill.textContent, path).not.toMatch(/\d/);
+      }
+      unmount();
+    }
+  });
+
+  it("renders no count signed out, on a seeker or a referrer route", () => {
+    state.signedIn = false;
+    for (const path of ["/requests", "/queue", "/verify"]) {
+      state.path = path;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryByTestId("goal-credits-pill"), path).toBeNull();
+      unmount();
+    }
+  });
+
+  it("keeps the count's header pinned at the top while the page scrolls", () => {
+    state.credits = { state: "error", onRetry: vi.fn() };
+    render(<AppShell><p>page</p></AppShell>);
+    const header = screen.getByRole("banner");
+    for (const token of ["sticky", "top-0", "self-start", "max-gdesk:h-[88px]"]) expect(header.className).toContain(token);
+  });
+
+  it("never says credit and carries no icon or money glyph, in any state, on either route kind", () => {
+    const states = [{ state: "ready", count: 9 }, { state: "ready", count: 0 }, { state: "loading" }, { state: "error", onRetry: vi.fn() }] as const;
+    for (const credits of states) {
+      for (const path of ["/requests", "/queue"]) {
+        state.credits = credits; state.path = path; state.referrer = path === "/queue" ? "verified" : "unverified";
+        const { unmount } = render(<AppShell><p>page</p></AppShell>);
+        const pills = screen.queryAllByTestId("goal-credits-pill");
+        expect(pills).toHaveLength(path === "/queue" ? 0 : 2);
+        for (const pill of pills) {
+          expect(`${pill.textContent} ${pill.getAttribute("aria-label") ?? ""}`, `${credits.state} ${path}`).not.toMatch(/credit/i);
+          expect(pill.querySelector("svg"), `${credits.state} ${path}`).toBeNull();
+          expect(pill.textContent ?? "", `${credits.state} ${path}`).not.toMatch(/[$₹€£¥]/);
+        }
+        unmount();
+      }
+    }
   });
 });

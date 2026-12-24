@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { resolvePlanItemPrice } from "../shared/billingCatalog";
 import { ChargebeeApiError, chargebeeRequest, idPath, providerDate, toProviderSeconds, type ChargebeeCredentials } from "./chargebeeApi";
+import { publicCheckoutUrl } from "./chargebeeCheckoutHost";
 
 const hostedPageSchema = z.object({
   hosted_page: z.object({ id: z.string().min(1).max(80), url: z.string().url() }),
@@ -22,6 +23,14 @@ export const providerSubscriptionSchema = z.object({
 const subscriptionResponseSchema = z.object({ subscription: providerSubscriptionSchema });
 export type ProviderSubscription = z.infer<typeof providerSubscriptionSchema>;
 
+/**
+ * Budget for one catalog item price probe. Sits below the probe round backstop
+ * (PROBE_DEADLINE_MS, server/billingAvailability.ts) and above the slowest
+ * healthy cold resolve seen in live traffic (~7.6s): a slow provider must read
+ * as slow, never as an outage that 503s the public Prices page.
+ */
+export const ITEM_PRICE_LOOKUP_TIMEOUT_MS = 12_000;
+
 export type CheckoutCustomer = { customerId?: string; email?: string; firstName?: string; lastName?: string; billingCountry?: "IN" | "INTL" };
 export type HostedPageResult = { checkoutUrl: string; hostedPageId: string };
 type ReturnUrls = { redirectUrl: string; cancelUrl: string };
@@ -38,7 +47,8 @@ function setCustomer(form: URLSearchParams, customer: CheckoutCustomer) {
 async function hostedPage(credentials: ChargebeeCredentials, path: string, form: URLSearchParams): Promise<HostedPageResult> {
   // Hosted one-time pages are slower than subscription pages in live traffic (server/chargebee.ts).
   const body = await chargebeeRequest(credentials, { method: "POST", path, form, timeoutMs: 25_000 }, hostedPageSchema);
-  return { checkoutUrl: body.hosted_page.url, hostedPageId: body.hosted_page.id };
+  // BILLING-checkout-host: the browser must land on our billing domain, never the raw provider origin.
+  return { checkoutUrl: publicCheckoutUrl(body.hosted_page.url), hostedPageId: body.hosted_page.id };
 }
 
 /** A new subscription to one catalog item price (kit plan, monthly or yearly). */
@@ -142,7 +152,7 @@ export type ProviderItemPrice = z.infer<typeof itemPriceSchema>["item_price"];
 /** The item price as configured on the site, or null when it does not exist there. */
 export async function retrieveItemPrice(credentials: ChargebeeCredentials, itemPriceId: string): Promise<ProviderItemPrice | null> {
   try {
-    const body = await chargebeeRequest(credentials, { method: "GET", path: `/item_prices/${idPath(itemPriceId)}`, timeoutMs: 8_000 }, itemPriceSchema);
+    const body = await chargebeeRequest(credentials, { method: "GET", path: `/item_prices/${idPath(itemPriceId)}`, timeoutMs: ITEM_PRICE_LOOKUP_TIMEOUT_MS }, itemPriceSchema);
     return body.item_price.id === itemPriceId ? body.item_price : null;
   } catch (error) {
     if (error instanceof ChargebeeApiError && error.status === 404) return null;

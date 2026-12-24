@@ -15,6 +15,23 @@ History: the owner froze a bundled D-132 model on Oct 21 (three plans with in-pl
 ## D-048 phase 3 in parallel (D-134)
 Every screen, landing to admin, is redesigned to the goal doctrine, UI and UX, never the old layout recoloured (D-150). The rollout runs as one foundation chain (lane `design-core`) and then up to 13 cluster lanes at once, every page landing dark behind its own flag or, for a doctrine redesign, in place with a parity check and a review before landing (D-149): [`D-048-phase-3-split.md`](D-048-phase-3-split.md) (76 rows, owned paths, landing steps, bug controls). The picker changes that make it safer are in [`PICKER-PARALLEL.md`](PICKER-PARALLEL.md).
 
+## Enterprise pipeline (D-212)
+Every enterprise role is a picker stage or a machine check, and a release counts as shipped only when all seven lights are green ([`ENTERPRISE-PIPELINE.md`](ENTERPRISE-PIPELINE.md)). It builds on D-166's gates ([`PROCESS-gates.md`](PROCESS-gates.md)) and keeps D-200's pace: no second approval, nothing waits for one session. Its rows sit right after the D-166 rows. Runnable side by side now, in separate lanes: REL-watchdog, REL-release-verify and GATE-test-integrity (Tier 2), and REL-webhook-auth-alarm (Tier 1). Three wait for built work that edits the same files: GATE-e2e-journeys follows CI-architect-real-checks, which now owns `.github/workflows/ci.yml` (handed over from PRICING-banded-oct25, #666), and REL-5xx-capture and REL-heartbeats follow D-090-BYOR (#632, `server/_core/index.ts`). D-100.provider-recon follows REL-webhook-auth-alarm (`server/dailyMoneyCheck.ts`). REL-review-email-retry and REL-ops-invariants follow D-174-job-catalog (#650, which registers a job in the same files); REL-heartbeats, REL-rollback-skew and REL-self-heal follow the watchdog and release verify; REL-client-capture follows FIX-device-signin; GATE-tier-floor follows PROCESS-review-gate. PICKER-fullstack-lights, PICKER-qa-stage, REL-synthetic-journeys and GATE-migration-apply sit below the D-174/D-175 launch rows; PICKER-fullstack-lights also follows PICKER-avoid-land and PICKER-avoid-unblock (`scripts/nextTaskCore.mjs`). Packets: [`REL-production-watch.md`](REL-production-watch.md) and [`GATE-delivery.md`](GATE-delivery.md). OPS-github-settings waits for the owner's word.
+
+**Since D-314 (Nov 10, implementing D-309), shared files no longer need an edge:** `validateAssignments` accepts overlapping `owns` and a shared file holds no build. D-314 removed 20 cross-family serialization edges; the ones below and the Tier 1 `server/`/`shared/` and deploy-workflow overlaps were kept deliberately. A new row adds `dependsOn` only for an output it needs.
+
+**Edge kinds (D-223 (1)).** `dependsOn` names only the rows whose output is needed, so the shared-file edges above are labelled where they are read. GATE-e2e-journeys → CI-architect-real-checks (`.github/workflows/ci.yml`), REL-5xx-capture → D-090-BYOR and REL-heartbeats → D-090-BYOR (`server/_core/index.ts`, and BYOR owns `server/errorAlerting.ts` outright), and PICKER-fullstack-lights → PICKER-decision-sync and BRANCH-HYGIENE-2 (the same four picker files) are **serialization**, not output: both rows own the file, so `validateAssignments` and `filesBusy` (PICKER-owns-scope) refuse to run them together, which D-223 (1) itself mandates. REL-heartbeats → REL-watchdog is an **output** edge (this row reads the watchdog's probe contract). A serialization edge gives way only to a narrower `owns` plus a declared handoff point (D-200 (2)) that both packets name; BYOR's packet claims `server/errorAlerting.ts` outright today, so the two REL rows wait rather than run beside it, and the picker rows' edge clears the same way.
+
+## v1.1 private outcome reporting (December 1)
+
+[OUTCOME-tracking](OUTCOME-tracking.md) defines six file-owned contracts, migration,
+storage, API, UI and QA children before the retained v1.1 release parent. Reports
+are independent/private/correctable after proven referral; only seeker-consented
+company buckets meeting both three-person floors are public. Request lifecycle,
+ledger, documents, sign-in and notifications remain unchanged. Migration proof
+precedes schema code; the shared switch starts off. Registration is not runtime,
+activation or live acceptance. Unrelated FIFO order and holders are preserved.
+
 ## Rules for this page
 - A row may be delegated only when its packet below is **ready**. "Architect" means any agent writes or refreshes the packet first (D-109); Claude Code makes the rulings.
 - Nobody picks or claims a row by hand: every agent runs `node scripts/next-task.mjs --claim "<your model name>"` and does only what it prints (D-083, D-085). It walks [`assignments.json`](assignments.json) top down: red `main`, then your own unfinished work (pending work ranked above it with nobody on it first), then pending work nobody is on, then new work whose packet is ready, whose dependencies are done and whose lane is free. A red or blocked priority holds its own lane and the tasks that depend on it; red `main` holds everything (D-109).
@@ -42,7 +59,7 @@ Every screen, landing to admin, is redesigned to the goal doctrine, UI and UX, n
 | 2.1 | 1 (go-live slice: `/plans` packs and passes, coverage before payment, no accidental renewal) | [GO-LIVE-1-plans-purchase.md](GO-LIVE-1-plans-purchase.md) | 1 | M | done — #351; passes switched off by the D-084 P0 and kept off by D-146 | 1.1 live, 1.3 built | 3.1 |
 | 2.1b | 1 (pass slice: a paid pass always activates, then passes go back on sale; D-084) | [GO-LIVE-1b-pass-activation.md](GO-LIVE-1b-pass-activation.md) | 1 | M | landed — PR #359 (merge of `agent/queue/go-live-passes`); passes stay off (D-146) | 2.1 live | 3.1 |
 | 2.2 | D-065-daily-money-check | live (`eed80e5f`, PR #317); follow-up [D-065-B-slice-checks.md](D-065-B-slice-checks.md) | 2 | S | done — `dc8d0bf3` (PR #333) | — | everything |
-| 2.3 | Owner: read the D-069 dry run, apply, fix `billing_cycles` mismatches in Chargebee, add the pass-refund wording to `/refunds`, then the one live ₹99 UPI buy-and-refund (D-065) | plan §6 | — | — | owner action | 1.3, 2.1 | — |
+| 2.3 | Owner: the D-069 catalog sync (dry run, then apply), the `billing_cycles` fixes and the pass-refund wording were written for the legacy pack and pass catalog, which D-219 (6) paused (provider items archived Oct 25, D-214 (3)); the sync compares the site against `shared/planCatalog.ts`, which changes with PR #666 (`PRICING-banded-oct25`), and any activation needs the owner's word (D-123). The one live ₹99 UPI buy-and-refund (D-065) stays owner-only with his explicit approval; the pack it would buy is paused | plan §6 | — | — | owner action | 1.3, 2.1 | — |
 
 ## Stage 3 — the money rules (one at a time; same functions in `server/db.ts`)
 | Order | §3b row | Packet | Tier | Size | Packet state | Depends on |
@@ -68,11 +85,21 @@ Every screen, landing to admin, is redesigned to the goal doctrine, UI and UX, n
 |---|---|
 | D-054-analytics (server funnel counts) | After the owner switches on Cloudflare Web Analytics (0.2) |
 | D-060-pending-action-emails | Needs task 21 (notification kinds and preferences); D-038's reminders ship in-app first |
-| D-057-referrer-continuity | After the session gate (1.2b) |
+| [D-057-referrer-continuity](D-057-referrer-continuity.md) | Planning split: eleven file-owned contract/storage/build/QA/release children at the FIFO tail. Personal continuity releases independently; employer/gap activation waits on the exact old-work policy. Runtime remains unimplemented/unverified. |
 | P2 (D-028 link previews and company pages) | After stage 1; parallel-safe with stage 3 |
 | D-048 phase 3 (parallel split) | Runs as the 76-row split in [D-048-phase-3-split.md](D-048-phase-3-split.md) (D-134; the rollout map, #358, yields to it): W0, the signed-out landing, `/requests` and `/explore` are live; the foundation and lane packets come next. Open questions are decided there under D-123. |
 | Tasks 12, 13, 20 | Owned by opencode and Qoder (open PRs #308, #310, #311, #314) |
 | The rest of §3b | D-053 order; parked rows stay parked (29, 30, 31, lite mode, 40) |
+
+## Referrer continuity planning (D-057)
+
+[`D-057-referrer-continuity`](D-057-referrer-continuity.md) is a docs-only execution split,
+not feature delivery. Its eleven [packet-backed children](D-057-referrer-continuity.md#4-runnable-child-rows-append-in-this-exact-order)
+lock proof/storage contracts, verify the migration before models, then build source-bound personal linking,
+employment/history, the existing-flow cutover, goal UI, the deferred Find nudge and composed QA.
+All new creation starts off. Personal linking/private record/Find have their own release;
+only employer/gap release starts at `owner` for the exact old-company work/document/notice disposition.
+Existing queue order/holders remain, no runtime claim is created, and D-421 mobile acceptance is unchanged.
 
 ## Why lanes can or cannot run side by side
 - **P0 (0.1) and D-067 (1.1):** both edit `server/db.ts`, but different functions: the referral expiry and withdraw region versus DMs, wallet normalization and gifts. Git merges them; whoever lands second re-runs the gate.
@@ -94,3 +121,92 @@ Scoped Oct 23 founder exception for one manual claim only: see docs/DECISIONS.md
 
 ## Private access reliability registration (Oct28)
 [`PRIVATE-referral-access-availability.md`](PRIVATE-referral-access-availability.md) preserves existing access rules under unavailable authorization. Tier1; shared route waits for BYOR pending actual limited handoff, later route owners stay serialized. No implementation, consent change or activation is claimed.
+
+## Group Plan execution split (Nov25)
+
+[`GROUP-plan-split.md`](GROUP-plan-split.md) decomposes the October 31 owner direction into contracts,
+migration-first storage, quote/checkout, verified-payment allocations, candidate claim/grants, email/recovery,
+candidate-approved delegation/send, API integration, buyer/candidate UI, QA and release. New rows append at
+the FIFO tail; `GROUP-recipients` retains its row and holder. `GROUP-terms` holds only the commercial answer
+batch; other slices build disabled against explicit policy fixtures. Registration is not implementation,
+sales activation or a migration/payment/email action. Required CI remains the landing gate (D-370).
+
+## November 28 automated-menu findings and claim cost
+
+[Account-menu repair packet](P0-account-menu-pages.md): `P0-messages-account-menu`
+and `P0-support-account-menu` are disjoint Tier 1 repairs for live automated
+issues #1708/#1709. D-019 broken-basic priority places them after the original
+shell P0, preserving all prior rows' relative order and holders. Reuse the
+existing shell/menu; preserve signed-out Support, policy text and DM privacy.
+Each needs behavioral tests and a passing exact-release 1280/390 Live QA run.
+
+[PICKER-claim-cost](PICKER-claim-cost.md) appends FIFO as Tier 2 technical
+follow-through on D-321/D-324/D-412. Measure the repeated state-read cost before
+repair; never trade authoritative freshness or first-push-wins for speed.
+Registration is not implementation, issue closure, speedup or release proof.
+Status lines for all three rows live in their packets; D-370 required CI applies.
+
+## D-099 migration-first split (November 30)
+
+[`D-099-bonus-migration.md`](D-099-bonus-migration.md) supplies the existing bonus
+task's exact 0127 migration and production checksum acceptance before its
+schema-dependent code lands. The child sits immediately before its parent;
+all other rows retain their order and claims. This registers no source claim,
+public bonus page, feature activation or completed migration.
+
+
+## v1 public request-sharing execution (December 1)
+
+[`SHARE-waiting-request`](SHARE-waiting-request.md) supplies six file-owned
+contract/migration/storage/API/UI/QA children, immediately before its retained
+release parent at the existing v1 position. Public company/role links do not
+reserve a referrer or grant private access; canonical-owner lifecycle and
+normal verification/queue/privacy/charging remain authoritative. Every build
+starts off. Registration is not implementation, migration or live acceptance;
+D-430's first-experience and founder-outreach boundary remain in force.
+
+
+## December 1 landing referral-cost wording
+
+[`COPY-landing-referral-cost`](COPY-landing-referral-cost.md) appends FIFO as
+the bounded residual repair for the canonical landing's retired ask/credit
+explanation. One current marketing-copy source must reach both the mounted
+goal page and prerendered HTML, with 1280/390 proof. Existing legal strings,
+prices, billing, recovery and release switches remain unchanged. The row
+does not reopen completed D-180/pricing work or create a source claim.
+
+## December 1 Base reach measurement
+
+[`REACH-dashboard.md`](REACH-dashboard.md) is the executable D-429/D-430 packet:
+contracts, migration-first storage, one backend integration owner, existing-flow
+search/admin UI, then the retained parent release. The four children sit directly
+before their parent at its Base position; unrelated queue order and claims remain.
+No runtime, SQL, counter collection, production switch or acceptance is delivered
+by planning. Founder pitching still waits for D-430's first-experience bar.
+
+## December 1 v1 company SEO execution
+
+[`SEO-company-pages.md`](SEO-company-pages.md) defines five file-owned children:
+contracts, additive public-cache migration, one backend integration owner, edge
+prerender/sitemap and existing-flow web integration, then the retained parent release.
+They sit immediately before that parent in v1 order; every unrelated row/holder remains.
+Source-proven public jobs, current directory visibility and a shared eligibility
+predicate govern initial HTML, client metadata and both sitemap surfaces. No private
+target, employee count or raw demand is published. New collection/delivery starts off;
+planning supplies no migration, runtime, activation or feature-acceptance proof.
+
+## December 2 v1 optional browser-push execution
+
+[`PUSH-notifications.md`](PUSH-notifications.md) defines six file-owned contracts,
+migration, backend, lifecycle-integration, web and QA children before its retained
+release parent. Explicit device consent, rolling canonical-person caps, quiet
+hours and a safe authenticated preview use the existing worker; email remains
+unchanged. The separate per-device session output is a real integration dependency.
+New behaviour starts off; registration provides no runtime, SQL allocation,
+secret, legal approval, device-delivery proof or activation. Unrelated order and
+holders remain unchanged.
+
+## December 4 v1.1 referrer impact-card release
+
+[`SHARE-impact-card-release`](SHARE-impact-card-release.md) registers a route-failure safety child and the missing goal-home UI child before the retained release at its current D-450/D-461 queue position. The safety child uses existing scrubbed telemetry; the UI child mounts the aggregate-only card with account-scoped recovery and the shared requests noun. The parent owns the two production flags, config pins, local-only fictional MySQL/browser ready proof, canonical demo suppression, 1280/390/320 captures, exact identities and a scoped 24-hour watch. The distinct-three floor, sandbox exclusion, private no-store response and no-payment/no-payout rules remain. No production fixtures or new QA accounts; both switches stay off. Registration is not source repair or activation proof.
+

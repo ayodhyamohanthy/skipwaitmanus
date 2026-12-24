@@ -1,0 +1,134 @@
+{
+  "baseURL": "http://127.0.0.1:62053",
+  "synthetic": true,
+  "scenarios": [
+    {
+      "scenario": "both",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "flow-health-both-390.png",
+      "heading": "Plan and credit-pack payments",
+      "subheadings": [
+        "Banded plans and extra referrals",
+        "Legacy credit-pack payments"
+      ],
+      "metrics": [
+        "INR plan purchases",
+        "USD plan purchases",
+        "INR extra-referral purchases",
+        "USD extra-referral purchases",
+        "INR settled",
+        "USD settled"
+      ],
+      "regions": [
+        "Baseline by UTC week",
+        "Verified coverage by company",
+        "Waiting demand by company",
+        "Banded plan purchases by plan",
+        "Credit-pack payments by provider",
+        "Company coverage gaps"
+      ],
+      "hasLegacyRefundLine": true,
+      "hasEmptyNote": false,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    },
+    {
+      "scenario": "both",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "flow-health-both-1280.png",
+      "heading": "Plan and credit-pack payments",
+      "subheadings": [
+        "Banded plans and extra referrals",
+        "Legacy credit-pack payments"
+      ],
+      "metrics": [
+        "INR plan purchases",
+        "USD plan purchases",
+        "INR extra-referral purchases",
+        "USD extra-referral purchases",
+        "INR settled",
+        "USD settled"
+      ],
+      "regions": [
+        "Baseline by UTC week",
+        "Verified coverage by company",
+        "Waiting demand by company",
+        "Banded plan purchases by plan",
+        "Credit-pack payments by provider",
+        "Company coverage gaps"
+      ],
+      "hasLegacyRefundLine": true,
+      "hasEmptyNote": false,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    },
+    {
+      "scenario": "empty",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "flow-health-empty-390.png",
+      "heading": "Plan and credit-pack payments",
+      "subheadings": [],
+      "metrics": [],
+      "regions": [
+        "Baseline by UTC week",
+        "Verified coverage by company",
+        "Waiting demand by company",
+        "Company coverage gaps"
+      ],
+      "hasLegacyRefundLine": false,
+      "hasEmptyNote": true,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    },
+    {
+      "scenario": "empty",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "flow-health-empty-1280.png",
+      "heading": "Plan and credit-pack payments",
+      "subheadings": [],
+      "metrics": [],
+      "regions": [
+        "Baseline by UTC week",
+        "Verified coverage by company",
+        "Waiting demand by company",
+        "Company coverage gaps"
+      ],
+      "hasLegacyRefundLine": false,
+      "hasEmptyNote": true,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    }
+  ]
+}

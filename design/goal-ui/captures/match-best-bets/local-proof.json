@@ -1,0 +1,129 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; BEST_BETS_ENABLED = true; no account, provider or production write.",
+  "sourceCommit": "4b9be35f2ffba2c073eba0cae8088baf94fcc3ca",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "zeroProfile": false,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "zeroProfile": true,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "zeroProfile": false,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "zeroProfile": true,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "label": "320",
+      "width": 320,
+      "height": 640,
+      "zeroProfile": false,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "label": "320",
+      "width": 320,
+      "height": 640,
+      "zeroProfile": true,
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "name": "best-bets-1280.png",
+      "width": 1280,
+      "height": 1803,
+      "horizontalOverflow": 0,
+      "sha256": "7842c8865d3199a3e35dfc65eca2c29e7a55af3ca75c406dbc52841564d0f428"
+    },
+    {
+      "name": "zero-profile-1280.png",
+      "width": 1280,
+      "height": 1381,
+      "horizontalOverflow": 0,
+      "sha256": "9fc5fd20e99bafa8d2b3fa3ad4ae579e26ab616fb6d40e69cb4bc7dda68705a4"
+    },
+    {
+      "name": "best-bets-390.png",
+      "width": 390,
+      "height": 1672,
+      "horizontalOverflow": 0,
+      "sha256": "2577c4a2c17a23692847786f4076934ee5da9a4c943a1c38ca3c6a89ef43bfba"
+    },
+    {
+      "name": "zero-profile-390.png",
+      "width": 390,
+      "height": 1098,
+      "horizontalOverflow": 0,
+      "sha256": "4401d9ade2283dac140e87a7c70f52891bb2c3c46cee8ac4dbdd60aec7e30f3f"
+    },
+    {
+      "name": "best-bets-320.png",
+      "width": 320,
+      "height": 1752,
+      "horizontalOverflow": 0,
+      "sha256": "948dd987c6000f03681b37d1fd89499b1c5040fdec3934742724daa5f561f656"
+    },
+    {
+      "name": "zero-profile-320.png",
+      "width": 320,
+      "height": 1138,
+      "horizontalOverflow": 0,
+      "sha256": "a50be84ddf3f5ac0f87c85dfa89aaffe5fec3a8e26b9220004bc28a26866dace"
+    }
+  ]
+}

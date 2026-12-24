@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Goal-UI composite pins (packet §6b). Behaviour only; pixel checks are §6c.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { Router } from "wouter";
@@ -15,7 +15,7 @@ import { GoalDrawer } from "./GoalDrawer";
 import { GoalSheet } from "./GoalSheet";
 import { GoalButton } from "./GoalButton";
 import { GoalErrorState, GoalSkeletonRows } from "./GoalStates";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 
 afterEach(cleanup);
@@ -36,7 +36,7 @@ function stubMatchMedia(desktop: boolean) {
 beforeEach(() => stubMatchMedia(true));
 
 const SHELL_PROPS = {
-  active: "queue" as const,
+  active: "find" as const,
   pageTitle: "Referral queue",
   credits: null,
   account: { initials: "AB" },
@@ -52,7 +52,7 @@ function renderInRouter(ui: ReactElement) {
 
 describe("GoalShell", () => {
   it("links every nav item to its route, with aria-current on the active one", () => {
-    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
+    renderInRouter(<GoalShell {...SHELL_PROPS} active="queue" verifiedReferrer><p>content</p></GoalShell>);
     const primaryNavs = screen.getAllByRole("navigation", { name: /primary/i });
     expect(primaryNavs.length).toBeGreaterThan(0);
     const current = screen.getAllByRole("link", { current: "page" });
@@ -67,7 +67,8 @@ describe("GoalShell", () => {
     const hrefs = navs.flatMap(nav => Array.from(nav.querySelectorAll("a")).map(a => a.getAttribute("href")));
     expect(hrefs).not.toContain("/queue");
     for (const link of screen.getAllByTestId("goal-give-referral")) {
-      expect(link.getAttribute("href")).toBe(referrerSignInHref());
+      expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+      expect(link.getAttribute("href")).toBe("/refer");
     }
   });
 
@@ -85,17 +86,74 @@ describe("GoalShell", () => {
     expect(bottomBar?.className).toContain("max-gdesk:row-start-2");
   });
 
+  it("constrains the phone grid and keeps decorative beta metadata out of its crowded header", () => {
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} credits={{ state: "ready", count: 3 }}><p>content</p></GoalShell>);
+    expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-cols-[minmax(0,1fr)]");
+    expect(screen.getByTestId("beta-badge").parentElement?.className).toContain("max-gdesk:hidden");
+    expect(screen.getAllByTestId("goal-give-referral").length).toBe(2);
+    // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+  });
+
+  it("allows the phone balance failure to wrap while keeping Retry fully reachable", () => {
+    const retry = vi.fn();
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} credits={{ state: "error", onRetry: retry }}><p>content</p></GoalShell>);
+    expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-rows-[88px_");
+    const compact = screen.getAllByTestId("goal-credits-pill")[1];
+    expect(compact.className).toContain("max-w-24");
+    expect(compact.className).not.toContain("whitespace-nowrap");
+    const retryButton = compact.querySelector("button");
+    expect(retryButton).not.toBeNull();
+    if (retryButton) fireEvent.click(retryButton);
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it.each(["ready", "loading", "error"] as const)("hides the %s seeker allowance on referrer surfaces without expanding the phone header", state => {
+    const credits = state === "ready" ? { state, count: 3 } : state === "loading" ? { state } : { state, onRetry: vi.fn() };
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer credits={credits} referralCountLinked={false}><p>content</p></GoalShell>);
+    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByTestId("goal-shell").className).not.toContain("88px");
+    expect(screen.getByRole("banner").className).not.toContain("88px");
+    // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+  });
+
   it("renders no credits pill when credits is null", () => {
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
     expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
   });
 
-  it("a ready credit balance is a real link to the credit details, never a dead number", () => {
+  it("a ready balance is a real link to the plan details that counts referrals left, never a dead number", () => {
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer credits={{ state: "ready", count: 4 }}><p>content</p></GoalShell>);
     const pills = screen.getAllByTestId("goal-credits-pill");
-    expect(pills[0].textContent).toBe("4 credits");
+    expect(pills[0].textContent).toBe("4 referrals left");
     expect(pills[0].getAttribute("href")).toBe("/plans");
-    expect(pills[0].getAttribute("aria-label")).toBe("4 credits available. Open credit details");
+    expect(pills[0].getAttribute("aria-label")).toBe("4 referrals left. Open plan details");
+  });
+
+  it("the phone pill keeps a unit and one referral reads in the singular (D-344)", () => {
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer credits={{ state: "ready", count: 1 }}><p>content</p></GoalShell>);
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    // Desktop pill first, compact (phone) pill second; the phone pill is never a bare number.
+    expect(pills.map(pill => pill.textContent)).toEqual(["1 referral left", "1 referral"]);
+    for (const pill of pills) expect(pill.getAttribute("aria-label")).toBe("1 referral left. Open plan details");
+    cleanup();
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer credits={{ state: "ready", count: 7 }}><p>content</p></GoalShell>);
+    expect(screen.getAllByTestId("goal-credits-pill").map(pill => pill.textContent)).toEqual(["7 referrals left", "7 referrals"]);
+  });
+
+  it("no shell text or label says credit, in any balance state (D-173, D-180, D-344)", () => {
+    const states = [{ state: "ready", count: 3 }, { state: "loading" }, { state: "error", onRetry: () => {} }] as const;
+    for (const credits of states) {
+      renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} credits={credits}><p>content</p></GoalShell>);
+      const shell = screen.getByTestId("goal-shell");
+      expect(shell.textContent ?? "").not.toMatch(/credit/i);
+      for (const labelled of Array.from(shell.querySelectorAll("[aria-label]"))) {
+        expect(labelled.getAttribute("aria-label") ?? "").not.toMatch(/credit/i);
+      }
+      cleanup();
+    }
   });
 
   it("the account slot prefers the adapter's menu (sign-in when signed out) and otherwise shows the account-menu button", () => {
@@ -120,6 +178,45 @@ describe("GoalShell", () => {
   it("root carries g-scope", () => {
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
     expect(screen.getByTestId("goal-shell").className).toContain("g-scope");
+  });
+
+  it("D-477: shows Ask, gated Warm Paths/Agents only when enabled, and suppresses Claim offer on referrer surfaces (D-055/D-153)", () => {
+    renderInRouter(
+      <GoalShell
+        {...SHELL_PROPS}
+        active="find"
+        verifiedReferrer={false}
+        currentPath="/ask"
+        claimOfferSlot={<a href="/plans">Claim offer</a>}
+        feedbackSlot={<button type="button">Give Feedback</button>}
+      >
+        <p>content</p>
+      </GoalShell>,
+    );
+    const nav = screen.getAllByRole("navigation", { name: /primary/i })[0];
+    expect(within(nav).getByRole("link", { name: "Ask" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).queryByRole("link", { name: "Warm Paths" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Agents" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Claim offer" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Give Feedback" })).toBeTruthy();
+    cleanup();
+
+    renderInRouter(
+      <GoalShell
+        {...SHELL_PROPS}
+        active="queue"
+        verifiedReferrer
+        warmPathsHref="/warm-paths"
+        agentsHref="/agents"
+        claimOfferSlot={<a href="/plans">Claim offer</a>}
+      >
+        <p>content</p>
+      </GoalShell>,
+    );
+    const refNav = screen.getAllByRole("navigation", { name: /primary/i })[0];
+    expect(within(refNav).getByRole("link", { name: "Warm Paths" }).getAttribute("href")).toBe("/warm-paths");
+    expect(within(refNav).getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
+    expect(within(refNav).queryByRole("link", { name: "Claim offer" })).toBeNull();
   });
 });
 
@@ -184,12 +281,47 @@ describe("GoalPassReasons", () => {
     expect(pass.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("starts clean after Cancel and reopen: no reason checked and Pass aria-disabled until a fresh pick", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><GoalPassReasons {...props} /></div>);
+    fireEvent.click(screen.getAllByRole("radio")[2]);
+    expect(screen.getAllByRole("radio")[2].getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBeNull();
+    rerender(<div className="relative"><GoalPassReasons {...closed} /></div>);
+    rerender(<div className="relative"><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("key 3 checks the third reason without confirming", () => {
     render(<div className="relative"><GoalPassReasons {...props} /></div>);
     fireEvent.keyDown(window, { key: "3" });
     const radios = screen.getAllByRole("radio");
     expect(radios[2].getAttribute("aria-checked")).toBe("true");
     expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("ignores digits typed in a textarea while closed and preselects nothing", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><textarea aria-label="question" /><GoalPassReasons {...closed} /></div>);
+    const textarea = screen.getByLabelText("question");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    rerender(<div className="relative"><textarea aria-label="question" /><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
+
+  it("ignores a digit typed in an input while open", () => {
+    render(<div className="relative"><input aria-label="note" /><GoalPassReasons {...props} /></div>);
+    const input = screen.getByLabelText("note");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
   });
 });
 
@@ -209,13 +341,29 @@ describe("GoalDrawer and GoalSheet", () => {
     expect(screen.getByRole("dialog", { name: /pass on this ask/i })).toBeTruthy();
     expect(screen.getByTestId("goal-sheet").className).toContain("g-scope");
   });
+
+  it("stays inside the viewport and scrolls its body so a tall rules sheet keeps its title and actions reachable (D-517)", () => {
+    render(<GoalSheet open onOpenChange={() => {}} title="Pass privately"><p>body</p></GoalSheet>);
+    const sheet = screen.getByTestId("goal-sheet");
+    expect(sheet.className).toContain("max-h-[calc(100dvh-");
+    expect(sheet.className).toContain("flex-col");
+    expect(sheet.className).toContain("bottom-0");
+    expect(sheet.className).toContain("animate-g-sheet-in");
+    const handle = sheet.querySelector('[aria-hidden="true"]');
+    expect(handle?.className).toContain("shrink-0");
+    const body = screen.getByTestId("goal-sheet-body");
+    expect(body.className).toContain("min-h-0");
+    expect(body.className).toContain("overflow-y-auto");
+    expect(body.textContent).toBe("body");
+    expect(screen.getByRole("dialog", { name: /pass privately/i })).toBeTruthy();
+  });
 });
 
 describe("GoalCompanyRow", () => {
   it("is a 52px selectable row named by company, with no availability framing (D-176), never a fake link", async () => {
     const onSelect = vi.fn();
     render(<GoalCompanyRow name="Wipro" initials="W" functions={["Engineering", "Data"]} onSelect={onSelect} />);
-    const row = screen.getByRole("button", { name: "Wipro" });
+    const row = screen.getByRole("button", { name: /^Wipro / });
     expect(row.className).toContain("h-[52px]");
     expect(row.getAttribute("href")).toBeNull();
     expect(screen.queryByTestId("goal-availability")).toBeNull();
@@ -226,15 +374,26 @@ describe("GoalCompanyRow", () => {
   it("with href is a real anchor to the company page; a plain click is enhanced into the drawer", async () => {
     const onSelect = vi.fn();
     render(<GoalCompanyRow name="Wipro" initials="W" functions={["Engineering"]} href="/explore/wipro" onSelect={onSelect} />);
-    const row = screen.getByRole("link", { name: "Wipro" });
+    const row = screen.getByRole("link", { name: /^Wipro / });
     expect(row.getAttribute("href")).toBe("/explore/wipro");
     await userEvent.click(row);
     expect(onSelect).toHaveBeenCalled();
   });
 
+  // #1948 (axe label-content-name-mismatch, WCAG 2.5.3): an aria-label of the name alone hid the visible
+  // functions line from the accessible name, so the row's name is its visible text, company first.
+  it.each([
+    ["button", undefined],
+    ["link", "/explore/wipro"],
+  ] as const)("as a %s, is named by its visible text: company, then functions, with no aria-label", (role, href) => {
+    render(<GoalCompanyRow name="Wipro" initials="W" functions={["Engineering", "Data"]} href={href} onSelect={() => {}} />);
+    const row = screen.getByRole(role, { name: "Wipro Engineering · Data" });
+    expect(row.hasAttribute("aria-label")).toBe(false);
+  });
+
   it("marks the selected row with the ink bar and aria-current", () => {
     render(<GoalCompanyRow name="Merkle" initials="M" functions={["Design"]} selected />);
-    const row = screen.getByRole("button", { name: "Merkle" });
+    const row = screen.getByRole("button", { name: /^Merkle / });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(row.className).toContain("bg-g-surface-selected");
   });

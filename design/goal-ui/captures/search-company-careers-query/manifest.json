@@ -1,0 +1,131 @@
+{
+  "kind": "synthetic-search-company-careers-query-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T18:06:42.925Z",
+  "sourceCommit": "2344dca62f2dfd512b1097ae98a143e2ce6fb3cb",
+  "component": "client/src/pages/Explore.tsx, server/search.ts",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false,
+    "typeaheadForcedForFixture": true
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-stripe-careers",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-stripe-careers",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=stripe+careers"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-unknown-careers",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-unknown-careers",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=unknownco+careers"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-stripe-careers",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-stripe-careers",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=stripe+careers"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-unknown-careers",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-unknown-careers",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=unknownco+careers"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/search-company-careers-query/explore-stripe-careers-1280.png",
+    "design/goal-ui/captures/search-company-careers-query/explore-unknown-careers-1280.png",
+    "design/goal-ui/captures/search-company-careers-query/explore-stripe-careers-390.png",
+    "design/goal-ui/captures/search-company-careers-query/explore-unknown-careers-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/search/catalog data",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T18:06:49.134Z"
+}

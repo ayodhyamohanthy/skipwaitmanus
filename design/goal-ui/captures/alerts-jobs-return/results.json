@@ -1,0 +1,73 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; ALERTS_DIGEST_ENABLED = true; no account, provider or production write.",
+  "sourceCommit": "0f29445ad9834714f5a1773ac516c07fd8d84726",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "arrivalAddress": "?q=engineer&location=India&saveAlert=1",
+      "loadingAddress": "?q=engineer&location=India",
+      "posts": 1,
+      "alertGets": 2,
+      "postAddress": "?q=engineer&location=India",
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language",
+        "POST /api/seeker-job-alerts"
+      ]
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "arrivalAddress": "?q=engineer&location=India&saveAlert=1",
+      "loadingAddress": "?q=engineer&location=India",
+      "posts": 1,
+      "alertGets": 2,
+      "postAddress": "?q=engineer&location=India",
+      "overflow": 0,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": [
+        "POST /api/account/signup-language",
+        "POST /api/seeker-job-alerts"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "name": "saved-1280.png",
+      "width": 1280,
+      "height": 1460,
+      "horizontalOverflow": 0,
+      "sha256": "b6d4ee2987d36bcdfc499d0960aeb543b9ba8defb52476cd89c820fab29dfa27"
+    },
+    {
+      "name": "already-saved-1280.png",
+      "width": 1280,
+      "height": 1460,
+      "horizontalOverflow": 0,
+      "sha256": "b0ebc66e049c55354f5f31217824a1dcd910df71adacd8e19fbffb73e0544747"
+    },
+    {
+      "name": "saved-390.png",
+      "width": 390,
+      "height": 986,
+      "horizontalOverflow": 0,
+      "sha256": "38fe71771ec22a3b63fa640105d980233f1d2bf52036ccb7e08546d1be82d936"
+    },
+    {
+      "name": "already-saved-390.png",
+      "width": 390,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "sha256": "14ab109f875890d2bf4d4b4b7972bbec90dfb9acf5f0246e2829c4dfc203fc17"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Refer me on SkipWait",
+  "short_name": "Refer me",
+  "version": "1.1.0",
+  "description": "Open the job you are reading in SkipWait with the link filled in. Reads this tab's posting only when you click.",
+  "permissions": ["activeTab", "scripting"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Refer me on SkipWait",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      }
+    }
+  }
+}

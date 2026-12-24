@@ -1,0 +1,98 @@
+[
+  {
+    "width": 1280,
+    "error": {
+      "quoteCalls": 3,
+      "line": "We could not price this ask",
+      "liveRegion": "polite",
+      "tryAgainVisible": true,
+      "sendDisabled": "true",
+      "mentionsEditLink": false,
+      "mentionsBalance": false,
+      "keepsReasons": true,
+      "horizontalOverflow": false
+    },
+    "keyboard": {
+      "ok": true,
+      "reason": null,
+      "tabs": 2
+    },
+    "retrying": {
+      "busy": "true",
+      "line": "Pricing this ask…",
+      "focusKept": true
+    },
+    "recovered": {
+      "quoteCalls": 4,
+      "line": "Uses 1 from your balance when a verified employee can see it",
+      "tryAgainGone": true,
+      "sendDisabled": null
+    },
+    "writes": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "error": {
+      "quoteCalls": 3,
+      "line": "We could not price this ask",
+      "liveRegion": "polite",
+      "tryAgainVisible": true,
+      "sendDisabled": "true",
+      "mentionsEditLink": false,
+      "mentionsBalance": false,
+      "keepsReasons": true,
+      "horizontalOverflow": false
+    },
+    "keyboard": {
+      "ok": true,
+      "reason": null,
+      "tabs": 2
+    },
+    "retrying": {
+      "busy": "true",
+      "line": "Pricing this ask…",
+      "focusKept": true
+    },
+    "recovered": {
+      "quoteCalls": 4,
+      "line": "Uses 1 from your balance when a verified employee can see it",
+      "tryAgainGone": true,
+      "sendDisabled": null
+    },
+    "writes": [],
+    "pageErrors": []
+  },
+  {
+    "width": 320,
+    "error": {
+      "quoteCalls": 3,
+      "line": "We could not price this ask",
+      "liveRegion": "polite",
+      "tryAgainVisible": true,
+      "sendDisabled": "true",
+      "mentionsEditLink": false,
+      "mentionsBalance": false,
+      "keepsReasons": true,
+      "horizontalOverflow": false
+    },
+    "keyboard": {
+      "ok": true,
+      "reason": null,
+      "tabs": 2
+    },
+    "retrying": {
+      "busy": "true",
+      "line": "Pricing this ask…",
+      "focusKept": true
+    },
+    "recovered": {
+      "quoteCalls": 4,
+      "line": "Uses 1 from your balance when a verified employee can see it",
+      "tryAgainGone": true,
+      "sendDisabled": null
+    },
+    "writes": [],
+    "pageErrors": []
+  }
+]

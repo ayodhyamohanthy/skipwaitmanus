@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { CATALOG_PLAN_IDS } from "../shared/planCatalog";
 import { COMPANY_CAP_REACHED, companyCapCopy, companyCapReachedSchema, nextSlotPlan, nextSlotPlanAmong, openAskSlots, openAskSlotsSchema, slotCapNudgeCopy, slotCapReachedSchema, slotsFullCopy } from "../shared/openAskSlots";
@@ -59,6 +65,16 @@ describe("open-ask slots contract", () => {
   it("a running reverse trial meters 15 slots and nudges past Momentum", () => {
     const trial = resolvePlanEntitlements({ plan: "free", subscriptionStatus: null, subscriptionCurrentTermEnd: null, trialEndsAt: new Date(NOW.getTime() + 864e5) }, NOW);
     expect(slotsOnSale(trial, 4)).toMatchObject({ plan: "free", planLabel: "Momentum trial", cap: 15, full: false, nextPlan: { id: "land_focus", openRequests: 30 } });
+  });
+
+  it("a banded plan wallet holds its banded cap, not Free's three (D-968, GROUP-qa gap 7)", () => {
+    expect(slotsOnSale(ent("early_to_mid"), 7)).toMatchObject({ plan: "early_to_mid", planLabel: "Early to Mid", cap: 8, full: false });
+    expect(slotsOnSale(ent("early_to_mid"), 8).full).toBe(true);
+    expect(slotsOnSale(ent("mid_to_senior"), 14)).toMatchObject({ cap: 15, full: false });
+    expect(slotsOnSale(ent("senior_to_executive"), 29)).toMatchObject({ cap: 30, full: false });
+    for (const plan of ["early_to_mid", "mid_to_senior", "senior_to_executive"]) {
+      expect(openAskSlotsSchema.safeParse(openAskSlots(ent(plan), 1)).success).toBe(true);
+    }
   });
 
   it("the 409 body is a strict, typed contract", () => {

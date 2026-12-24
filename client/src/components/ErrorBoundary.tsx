@@ -1,6 +1,17 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { captureClientError } from "@/lib/sentry";
-import { ErrorScreen, needsReload } from "@/components/app-states/SystemStates";
+import { needsReload } from "@/components/app-states/SystemStates";
+// The goal fallback lives with the goal primitives (D-048-F-app-wrapper); with
+// the kit layer gone (D-332) every route renders it.
+import { GoalErrorFallback } from "./goal/wrapper/GoalErrorFallback";
+
+/**
+ * Error fallback for both boundaries. The `legacy` prop is kept for the route
+ * boundary caller and ignored: the goal fallback is the one fallback now.
+ */
+export function ErrorFallbackSwitch({ screen, onRetry }: { screen: string; onRetry: () => void; legacy?: ReactNode }) {
+  return <GoalErrorFallback screen={screen} onRetry={onRetry} />;
+}
 
 interface Props {
   children: ReactNode;
@@ -10,7 +21,7 @@ interface State {
   error: Error | null;
 }
 
-/** App-wide last resort. Renders the kit error screen; Try again resets the boundary. */
+/** App-wide last resort. Renders the goal error screen; Try again resets the boundary. */
 class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 
@@ -28,7 +39,7 @@ class ErrorBoundary extends Component<Props, State> {
   };
 
   render() {
-    if (this.state.error) return <ErrorScreen screen="app-error" onRetry={this.retry} />;
+    if (this.state.error) return <ErrorFallbackSwitch screen="app-error" onRetry={this.retry} />;
     return this.props.children;
   }
 }

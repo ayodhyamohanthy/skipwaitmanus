@@ -1,8 +1,78 @@
 # Deploying skipwait.me
 
-> Production: every push to `main` deploys through GitHub Actions (`deploy-api.yml` → Cloudflare Containers, `deploy-pages.yml` → Pages) on Azure MySQL, with the gates in `AGENTS.md` ("Deploy", "Deployment and runtime rules"; D-003, D-019). Path A and the Aiven/Hyperdrive notes below are not the production path.
+> Production uses Cloudflare Pages, the Worker/container API and Azure MySQL. The owning GitHub workflows are `.github/workflows/deploy-pages.yml` and `deploy-api.yml`. This procedure describes the checked-in gates at `e8e161a06` (November 20, 2026); it is not evidence of a deployment or permission to change production. D-370 requires green required CI at every tier, with protected merge commits and no independent-review dependency. Issue #748 acceptance is tracked separately.
 
-Two supported paths, both wired in this repo:
+## Production release gates
+
+Main pushes start only the workflows whose path filters match. Both also accept `workflow_dispatch` on `main`; a dispatch selects that ref's current tip, not an arbitrary commit. A docs-only push may start neither deploy. A workflow starting or completing successfully does not establish that its rollout steps ran.
+
+Before production effects, `scripts/require-green-release.mjs` checks the full target SHA is on `main` and reads that SHA's own `ci.yml` runs from main push/dispatch events. PR and merge-group CI do not substitute for main CI. At least one matching run must exist, and every matching run returned by GitHub must have succeeded in its latest attempt, with `typecheck`, `unit + component + route tests` and `production build` successful on that exact SHA. A separate green run does not clear another failed or cancelled run of the same SHA. The journeys must also have run: the `e2e journeys` shards have to exist, conclude success on that SHA, and carry a completed, successful `Journeys` step. A shard's own conclusion is not enough, because a docs-only diff sends it down "Docs-only change exits green" with every later step skipped and the job still reports success (23 Dec 2026: 586a30bb0 was called green that way while two e2e files could not even load, and three tips that night were green without a journey having executed). The same rule applies to a run borrowed from an identical tree. A consequence to know: a tip whose whole diff is `docs/**` or `*.md` never runs the journeys, so the gate refuses it until a commit that does reaches main.
+
+The gate waits for pending CI for up to 45 minutes and missing CI for up to 10 minutes, polling every 30 seconds by default. Failed, cancelled or skipped CI refuses release; five consecutive GitHub errors also refuse it. The `--once` recheck before a production step never waits for CI, though it still retries GitHub read errors. Normal releases refuse a strict descendant already recorded by `api-runtime` or, for the Web, by the live site's `git-commit` meta tag; recent successful Pages runs are read only when the site cannot be read, because a Pages run deploys the commit the live API served when it started, not its own `head_sha` (23 Dec 2026: run 51221598425 had `head_sha` `b3788409` and published `3bc8ea1c0`, and judging by the head refused every web deploy for 34 minutes). These records are not live-health probes.
+
+- **API:** release gate, source-retirement classification and reviewer-reset preflight, then `migrate-db`. The preflight validates any requested reset's complete protected-secret pair before production writes; the migration and deployment jobs repeat that validation for individual-job reruns. The migration job also rechecks CI before applying pending SQL. Normal runs reach this job before runtime/pipeline/skip classification, so a pipeline-only run can still access the database. The verified source-retirement-only path skips migration and rollout. Runtime deployment then typechecks/builds, rechecks the gate before publication, deploys the Worker/container and verifies administrator sign-in and the canonical release. `api-runtime` moves only after acceptance.
+- **Web (D-1119):** `release-gate` and `deploy` independently run `scripts/rollbackTarget.mjs web-target`. Each call takes up to five cache-busted `/api/health/ready` samples within one 60-second budget. It stops on an exact match to `refs/tags/api-runtime`; otherwise it selects the newest sampled commit proven to be an ancestor of that tag. An unreadable tag or no proven target stops the run. `release-gate` checks its target's CI. `deploy` builds its own target, runs `wait-api` (up to 12 minutes for a ready API at that SHA or a descendant), then rechecks CI on that exact SHA before publishing. Only the preview-tested output goes to production.
+- **Concurrency:** normal API and Pages runs use `deploy-api` and `deploy-pages`, respectively, with `cancel-in-progress: false`. In-progress work is retained, but pending runs can be replaced; this is not a promise that every queued SHA deploys. Inspect the run that actually executed.
+
+**Web target status (REL-web-target-verify, D-212):** after the live `git-commit` matches the deployed target, `deploy-pages.yml` records `release/web-target` on the run's `head_sha` (state success, description = target SHA). The picker and release verification use the newest successful Pages run's recorded target as the expected web SHA, falling back to the run head if absent. `release/verified` remains a separate status on the deployed target.
+
+**API half of light 5 (D-1119):** `/api/health` names one instance. An exact `api-runtime` match is green. A proven ancestor is `unknown` for the first 60 minutes from the newest Deploy API run's `created_at` on `main`, then red if still behind. **D-1210:** Deploy API serves its target before acceptance moves the tag, so a live API that descends from the tag and is inside the newest Deploy API run's head gets the same window, but only while that run is still running. After the run finishes, or outside its head, it is red at once. Any other proven divergence is red immediately; missing evidence is `unknown`. This grace period does not change web identity, `release/verified` or landing holds.
+
+### Retry a normal release
+
+Inspect the intended SHA, CI run IDs, failed step and current live identities first. Correct the source or environment through its authorized route; do not weaken a check or retry around a payment-path failure. These are procedure examples, not actions executed by this documentation task:
+
+```bash
+# Repair each failed or cancelled matching CI run; a new run does not erase it.
+gh run rerun "$CI_RUN_ID"
+
+# If the current main tip has no eligible CI run:
+gh workflow run ci.yml --ref main
+
+# After the intended current tip's main CI passes, dispatch the affected surface:
+gh workflow run deploy-api.yml --ref main
+gh workflow run deploy-pages.yml --ref main
+```
+
+Re-running an existing workflow retains its original SHA; a new `--ref main` dispatch selects the current tip. Pages has no dispatch inputs. API exposes only the optional boolean `reset_reviewer_passwords` (default false), not credential values, a target SHA or a bypass. For an authorized reset, the provisioning owner must first supply both `REVIEWER_SEEKER_PASSWORD_HASH` and `REVIEWER_REFERRER_PASSWORD_HASH` through protected repository secrets. Then dispatch Deploy API on main with `reset_reviewer_passwords=true`, or `reviewer-qa-passwords.yml` with `confirm=reset`, which dispatches the same gated release. Ordinary deploys omit reviewer material and retain current bindings. Never put passwords or hashes in workflow inputs, command arguments, logs or artifacts. Implementation is merged, but a dispatch is only a request: follow the actual release through its gates and exact readiness, then record both demo sign-ins on that release. Live reset acceptance remains unverified until that evidence exists. Existing approved demo sessions may continue only their bounded no-money QA.
+
+**Reviewer seeker hash, 21 Dec 2026 - read this before "fixing" a gap that is not one.** (1) The live `REVIEWER_SEEKER_PASSWORD_HASH` is set in the Cloudflare Worker's environment (skipwaitmanus, account 71102e7a2d820fb4ca21119099163dfc), rotated there because the stored credential was being rejected at `/reviewer-sign-in`. (2) Only an explicit `reset_reviewer_passwords=true` dispatch rewrites it: `scripts/build-deploy-secrets.mjs` emits the reviewer hashes solely under `REVIEWER_RESET === "true"`, and that input defaults to false and is empty on every automatic `workflow_run` release, so an ordinary release keeps the current binding - verified on the real system, not only in the script (hash rotated 04:49:45Z, Deploy API run 50733364507 completed 05:32:03Z, reviewer sign-in still succeeded at 05:56:53Z). (3) The plaintext repository secret `REVIEWER_SEEKER_PASSWORD` must match that hash: the signed-in QA runner signs in with the plaintext, so while the two disagree the runner cannot sign in as the seeker. As of 21 Dec 2026 they disagree - the hash was rotated and the secret was not, and updating it needs repository Secrets write. Never work around this by hardcoding a password in a workflow, a script or a test.
+
+**Web catch-up (DEPLOY-web-catch-up, D-388):** after every CI run on `main` completes, `deploy-web-catch-up.yml` runs `scripts/deployWebCatchUp.mjs`. When that CI was a green push to `main`, its head is still `main`'s tip, the live web's `git-commit` is an ancestor of it, no Deploy Web run for it is already queued or running, and a commit since the live one touches Deploy Web's own push paths, it dispatches `deploy-pages.yml` on `main`. That is the manual recovery above, run for you; every Deploy Web gate still applies in the dispatched run. A refused web deploy therefore ships once `main` is green again. It skips with a warning when the live commit cannot be read or is not an ancestor. It relies on ancestry alone, and every `rollback.yml` target is a commit on `main`, so it cannot see a web rollback to an older `main` commit: the next green main CI with a web-path change since that target redeploys over it (D-541 (4); the API twin below reads the rollback history instead). Manual dispatch remains the fallback.
+
+**API catch-up (DEPLOY-api-catch-up, D-541):** after every CI run on `main` completes, `deploy-api-catch-up.yml` runs `scripts/deployApiCatchUp.mjs`. It dispatches `deploy-api.yml` on `main`, with no inputs, only when every check holds, in this order: that CI was a green push to `main` and its head is still `main`'s tip; the live API commit (`/api/health` `commitSha`) is readable, differs from the head and is its ancestor; a commit since the live one touches Deploy API's own push paths; no `rollback.yml` run is queued or running, and none whose `recover-api` job ran was created after the live commit's newest successful Deploy API run; no Deploy API run is queued or running; and the newest finished Deploy API run did not fail after its release gate passed. Every Deploy API gate still applies in the dispatched run (green CI on that exact commit, the superseded refusal, the `deploy-api` queue, migration-first, the `--once` rechecks, canonical exact-SHA verification). So a Deploy API run refused because its CI was red or cancelled, or replaced in the `deploy-api` queue, ships once a later `main` CI is green, even when the newer commits touch no API path (since #2804, CI on `main` is no longer cancelled by a later push; a red CI still refuses). A rollback in force or under way, a real deploy failure, and an unreadable or non-ancestor live commit each skip with a warning in the run's annotations and summary; a GitHub read error turns the catch-up run red and dispatches nothing. Manual dispatch remains the fallback, and it is how a person ends an API rollback. A dispatched run always classifies as `runtime`, so after a pipeline-only change the catch-up makes a full runtime release of unchanged code, as a manual dispatch would. Do not treat an earlier candidate as verified because the previous release stayed healthy.
+
+**Release verify catch-up (REL-release-verify-settle, D-551; D-951):** `release-verify.yml` verifies the live release after every deploy completion, but its planner supersedes an automatic verification while any deploy run is active (never smoke a moving site, D-240), so a busy `main` could leave the live release unverified with every "Release not verified" incident still open. After every Deploy API, Deploy Web or CI run on `main` completes, `release-verify-catch-up.yml` runs `scripts/releaseVerifyCatchUp.mjs`. It skips while a Release verify run is already queued or running (one verification at a time), and it skips while any Deploy API or Deploy Web run is queued or running unless the live `git-commit` matches the newest successful Deploy Web target on `main` (run head if unavailable) and `/api/health` `commitSha` matches `api-runtime` (D-951): then the live release is settled and a verification may run without smoking a moving site. Otherwise, when the live web SHA or the `api-runtime` commit has no green `release/verified` status, it dispatches `release-verify.yml` on `main` with that SHA as `sha`. A dispatched run is also superseded (`action=superseded`, no status, no incident) if a deploy run starts before its plan step, and a skipped or superseded run never sets a status or closes an incident; the next deploy or CI completion decides again. After the smoke, `scripts/release-smoke.mjs` re-reads the live web `git-commit` meta and `/api/health` `commitSha`; if either differs from the expected SHA (a deploy switched the live release mid-run), the run exits inconclusive (exit 3): no `release/verified` status, no incident and no incident comment, and the next completion decides again. Before the smoke, the run refuses to measure a moving document when the served web SHA changes over 20 seconds or cannot be read (REL-verify-race); a refused run is inconclusive too: no `release/verified` status and no incident. No `pending` status is written before the smoke, because GitHub commit statuses are append-only and an inconclusive or refused run must leave none (D-951). A real smoke failure with unchanged SHAs keeps the existing `Release not verified` incident path. A passing dispatched verification sets `release/verified` on the exact live SHA and closes every open "Release not verified" incident (D-409). The catch-up workflow never smokes, marks or closes anything itself. Rollback: set `VERIFY_SETTLED_LIVE = false` in `scripts/releaseSmokeCore.mjs` to restore the previous all-supersede guard (a verification never runs while a deploy is queued or running); the post-smoke re-read stays and only turns a mid-run switch into an inconclusive exit instead of a false failure. The pre-smoke refusal and the no-status-before-smoke rule are one commit to revert (REL-verify-race / D-951).
+
+### Deliberate older-target recovery
+
+Use `rollback.yml` from `main` only when recovery is authorized. Its `target` is `api` (default), `web` or `all`. Supply a full lowercase 40-character SHA on main as both `commit` and `confirm`, plus a nonblank reason of at most 500 characters after trimming:
+
+```bash
+gh workflow run rollback.yml --ref main \
+  -f target=all -f commit="$SHA" -f confirm="$SHA" \
+  -f reason='Why this known-green release is needed'
+```
+
+The trusted workflow code and target artifact are separate checkouts. Both recovery legs require the target's own green main CI and recheck before publishing. API recovery additionally requires `drizzle/deploy`, `drizzle/schema.ts` and `server/schemaReconcile.ts` to match the trusted workflow SHA. This compares source contracts, not the live database; recovery runs no deploy migrations or schema downgrade. A schema mismatch refuses recovery and needs a compatible target or an authorized forward fix.
+
+No actor input exists. The gates record the GitHub actor, target SHA, workflow SHA, reason and run/attempt; the API gate also records the triggering actor on retries. This audit trail does not grant authorization. Recovery shares `deploy-api` even for `target=web`; its web job also shares `deploy-pages`. For `all`, Web must verify before API starts. The two publishes are not atomic, and a failed post-publish check does not undo either publish.
+
+### Verify the surface that changed
+
+Record the workflow run/attempt and actual rolled-out SHA separately from the PR head, merge SHA and current main. Path filters can leave web and API at different compatible commits.
+
+```bash
+EXPECTED_SHA="$API_SHA" bash scripts/verify-cloudflare-container-release.sh
+```
+
+API acceptance requires canonical `https://skipwait.me/api/health/ready` to return HTTP 200 JSON with `service=skipwait-api`, `state=ready` and the exact baked SHA. The direct public Worker readiness URL must return 404. The script prints `RUNTIME CONVERGED`; `api-runtime` is the accepted API marker. This script does not query the active Cloudflare version, image digest or every container instance. Where active-revision or capacity evidence is required by the incident/packet, obtain that control-plane evidence separately through the authorized route; do not claim it from a health response.
+
+For a normal Web release, check the canonical homepage's exact `git-commit` meta tag against the intended Pages SHA. Web recovery additionally verifies Cloudflare Pages' canonical production-deployment commit and the live meta tag both equal the target. `Release verify` runs separately and does not automatically trigger on rollback. A green smoke run against an earlier healthy release does not verify a failed candidate. Run the applicable no-money basics and changed-flow checks from `docs/BUGFREE_GATE.md`, with 1280/390 captures for changed UI. Never send an OTP to an inbox you cannot read or create a payment as a health check.
+
+## Historical alternative-environment notes
+
+The Render/Aiven/Hyperdrive setup notes below are not the production release or recovery procedure. They do not authorize a new service, paid plan, settings change or bypass of the gates above. Verify configuration and free-only eligibility before any separately approved environment work.
 
 ## Path A — Render (fastest, free plan to start)
 
@@ -31,52 +101,73 @@ Two supported paths, both wired in this repo:
 - Hyperdrive: create a MySQL Hyperdrive binding against the Aiven URI for
   pooled connections from Containers.
 
-## Workers Builds integration: DISABLED Oct 27 (do not re-enable)
+## Workers Builds is not the production release gate
 
-Cloudflare's Git-connected "Workers Builds" for the `skipwaitmanus` Worker is
-**disabled** (Workers & Pages -> skipwaitmanus -> Settings -> Builds ->
-"Disable builds", saved Oct 27 IST; the repo connection itself is intact, so
-re-enabling is one toggle). The founder confirmed the keep-OFF decision on
-Oct 27 (affirmative reaction to the keep-OFF question,
-phonemsg-01M5XS9JAG9MY933AWVWJVG8MN). Do not re-enable it.
+The October 27 record described production builds being disabled and the owner's
+keep-off instruction. That dated record does not verify the current Cloudflare
+setting. D-369 (November 20) records a later branch-preview/version interaction
+that prevented post-deploy secret edits, and retains the request to disconnect
+the repository integration. Do not claim the duplicate-writer/version risk is
+eliminated from an old status note or a green preview check.
 
-Verified post-disable behavior (build history, Oct 27): pushes to `main`
-produce **no** build entry at all; branch/PR-preview builds still fire as
-green 0-second skips. Neither is deploy evidence: a green "Workers Builds"
-check on a PR branch is a skip, never a build or deploy, and the required
-merge gates never included it (the rulesets require only typecheck, the
-unit/component/route tests, and the production build, so disabling stranded
-no required check).
-
-Why disabled: every code-carrying push to main made the integration run its own
-`npx wrangler deploy`, which failed deterministically - the actual build log
-(build 83bf990c, Oct 27) shows `The Docker CLI is needed to build the
-configured image before deploying but could not be launched` at the deploy
-step, because the managed builds environment has no Docker and the worker's
-container needs one. It never reached the image build, so the earlier note
-about a `COPY commit-sha.txt` failure was the wrong mechanism. The duplicate
-deploy also risked racing the gated Deploy API workflow; disabling removes the
-race entirely.
-
-Truth for a deploy is unchanged: the **Deploy API GitHub workflow**
-(`deploy-api.yml`, Docker-capable runner, migration-first gate, container
-release acceptance gate) plus `/api/health` `commitSha`, cross-checked with the
-`api-runtime` tag. Deploys, rollbacks (`rollback.yml`) and the container config
-are untouched by the toggle.
-
-This section previously said the red check was "Founder-approved to leave as
-is (Oct 17)": that approval claim is **unverified** - no user-channel original
-recovered. The Oct 27 disable was executed by the coordinator under the
-standing cofounder mandate (free, reversible, no money, no outbound messages)
-and is now the **confirmed owner decision** (keep OFF, Oct 27). Re-enabling
-needs a fresh founder instruction, not the unverified Oct-17 note.
+D-182 still applies: Workers Builds is neither required CI nor proof that a
+production release ran. The gated GitHub workflows and canonical identities
+above are the release evidence. Do not re-enable production builds or change
+Cloudflare integration settings through this docs task; settings remain the
+owner's. No current dashboard inspection or configuration change is claimed.
 
 ## Database migrations
 
-Production: never apply schema changes by hand (AGENTS.md §4 and the deploy
-gates). Pending `drizzle/deploy/*.sql` files are applied by the Deploy API
-workflow's `migrate-db` job (`scripts/apply-deploy-migrations.sh`) before any
-API image ships; each file runs once and must be idempotent.
+Production: never apply schema changes by hand. After its exact-SHA CI recheck,
+`migrate-db` runs `scripts/apply-deploy-migrations.sh`: lint, connect to the
+configured MySQL target, then apply pending `drizzle/deploy/*.sql` in filename
+order. `schemaDeployMigrations` records each filename, checksum and commit.
+A changed checksum or failed SQL blocks code deployment. Earlier statements or
+files may already have applied; the gate does not undo them. Inspect the actual
+target, ledger and partial state before an authorized forward fix. Keep applied
+files immutable and new migrations idempotent; never bypass the ledger.
+
+### Company SEO snapshot storage (0133)
+
+`0133_company_seo_snapshots.sql` adds only the domain-keyed public cache described
+in `docs/plans/SEO-company-pages.md`. It creates no company, source, job or
+historical snapshot, and does not enable SEO collection or delivery. The nullable
+company foreign key uses `SET NULL`, retaining the cache and refresh counter on
+company deletion; runtime must still recheck current identity/visibility.
+
+The SQL refuses an incompatible existing column, engine, key or foreign key.
+Missing later secondary indexes/FK resume through independent guards; no existing
+definition is modified. A refusal remains a failed migration, with no checksum
+receipt. Inspect the actual target and repair forward through a new reviewed
+migration, never force the ledger or rewrite this file after application.
+
+Acceptance requires the exact SQL checksum in the normal runner's receipt,
+successful apply/replay and drift journeys on real MySQL, and the production
+migration/readiness run. Keep the table and its data on rollback; the SEO backend
+must not land schema-dependent code before that production proof. A source
+reservation or green PR alone does not establish application or activation.
+
+### Company SEO edge delivery and sitemap consumers (SEO-company-edge, D-430)
+
+`wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
+to the API Worker; the Worker guard admits them only on `https://skipwait.me`.
+`COMPANY_SEO_ENABLED` is `true` (SEO-company-pages, D-430/D-497); setting it
+`false` is the rollback: `src/companySeoEdge.ts` then passes directory traffic to
+Pages unchanged and `/api/*`, `/sitemap.xml` and skipwait.tech routes behave as
+before. While on, the Worker reads the strict public document from the container
+binding (`/api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain`),
+rewrites the current Pages shell metadata and `#root` through native HTMLRewriter
+while keeping CSP/security headers and asset URLs, bounds shared-cache lifetime to
+60 s and the document's validity, and serves explicit 308/404/503/HEAD/ETag
+semantics with credentials stripped. Both sitemaps use the typed publication
+predicate: the container reads `companySeoSnapshots` directly with current
+directory visibility and reports omissions; the Pages fallback reads
+`GET /api/company-seo/publications` (optionally `?cursor=<nextCursor>`) under an
+8 s deadline and strict validation with visible degraded live notes. Local smoke:
+`pnpm exec tsx server/companySeoEdge.smoke.ts`; composed server/browser proof:
+`e2e/company-seo.e2e.ts`; Cloudflare route-to-origin delivery remains a deployed
+verification.
+
 
 A new non-production environment only, once after its first deploy:
 
@@ -86,9 +177,9 @@ DATABASE_URL=<uri> pnpm db:push
 
 ## Post-deploy verification checklist
 
-- `EXPECTED_SHA=<pushed sha> scripts/verify-live-release.sh` reports CONVERGED, then the live basics checks in `docs/BUGFREE_GATE.md` pass (D-019)
-- GET / → 200 with skipwait.me title
-- GET /api/auth/workos/sign-in → 302 to api.workos.com authorize
-- GET /api/auth/workos/admin?email=<admin> → 302; other emails → 403
-- POST /api/work-email/otp/send with a session → 200/429/400 per state
-- Sign in end-to-end in a browser; verify /start renders the signed-in state
+- Record the actual API/Pages target SHA, run and attempt; confirm the relevant rollout steps executed.
+- For API, run the exact-release script above and check canonical readiness, `api-runtime` and the closed direct origin. Record any additional active-revision evidence required by the packet separately.
+- For Web, verify the canonical homepage's exact `git-commit` meta tag; an HTTP 200/title alone is insufficient.
+- GET /api/auth/workos/sign-in → 302 to `/sign-in` (no provider: seekers never see the hosted WorkOS page, D-030/D-049); GET /api/auth/workos/sign-in?provider=google → 302 to api.workos.com authorize.
+- Run only the authorized no-money basics and changed-flow checks from `docs/BUGFREE_GATE.md`. Existing session/access limits still apply; no OTP, sign-in, notification or account mutation is authorized merely by this checklist.
+- A failed/skipped/cancelled deployment and a healthy earlier release are separate outcomes. Record the candidate as unverified until its own acceptance passes.

@@ -5,8 +5,6 @@ import { OfflineNotice, PwaUpdatePrompt, SW_UPDATE_EVENT, SlowConnectionNotice, 
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
 
-const KIT_BANNER = "bg-muted px-6 py-2 text-sm";
-
 describe("PWA status", () => {
   it("only calls 2G-class links slow", () => {
     expect(isSlowConnection({ effectiveType: "2g" })).toBe(true);
@@ -17,24 +15,22 @@ describe("PWA status", () => {
     render(<SlowConnectionNotice />);
     expect(screen.queryByRole("status")).toBeNull();
   });
-  it("shows the kit slow-connection banner, left-aligned, with its honest copy", () => {
+  it("shows the goal slow-connection notice with its honest copy", () => {
     vi.stubGlobal("navigator", { onLine: true, connection: { effectiveType: "2g" } });
     render(<SlowConnectionNotice />);
     const banner = screen.getByRole("status");
     expect(banner.textContent).toBe("Slow connection. Pages may take a moment to load.");
-    expect(banner.className).toContain(KIT_BANNER);
-    expect(banner.className).not.toContain("justify-center");
+    expect(banner.getAttribute("data-goal-wrapper")).toBe("notice");
     expect(banner.querySelector("svg")?.getAttribute("class")).toContain("size-4");
   });
-  it("shows the kit offline banner only while offline, and not on the offline screen", () => {
+  it("shows the goal offline notice only while offline, and not on the offline screen", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
     render(<OfflineNotice />);
     expect(screen.queryByRole("status")).toBeNull();
     act(() => { window.dispatchEvent(new Event("offline")); });
     const banner = screen.getByRole("status");
-    expect(banner.textContent).toBe("You're offline. Showing saved info.");
-    expect(banner.className).toContain(KIT_BANNER);
-    expect(banner.className).not.toContain("text-center");
+    expect(banner.textContent).toBe("You're offline.");
+    expect(banner.getAttribute("data-goal-wrapper")).toBe("notice");
     expect(banner.querySelector("svg")?.getAttribute("class")).toContain("size-4");
     act(() => { window.dispatchEvent(new Event("online")); });
     expect(screen.queryByRole("status")).toBeNull();

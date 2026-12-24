@@ -8,9 +8,9 @@
 // routing hint, not a money decision (Chargebee itself refuses an unknown item
 // price, and every paid state still comes only from a verified webhook).
 //
-// Every probe is bounded twice: the Chargebee call stops at 8s
-// (server/chargebeeSubscriptionApi.ts) and the whole probe stops here at
-// PROBE_DEADLINE_MS whatever the network does. A probe that never answers is
+// Every probe is bounded twice: the Chargebee call stops at
+// ITEM_PRICE_LOOKUP_TIMEOUT_MS (server/chargebeeSubscriptionApi.ts) and the
+// whole probe stops here at PROBE_DEADLINE_MS whatever the network does. A probe that never answers is
 // reported as "unknown", never as "not on sale": the caller decides what to say,
 // and a stuck probe can neither hang a request nor leave an in-flight entry that
 // blocks every later caller.
@@ -30,7 +30,7 @@ const ERROR_TTL_MS = 30 * 1000;
 /**
  * The budget for one probe, however slow the provider or the network is.
  *
- * It sits above the provider layer's own 8s abort on purpose: a live cold
+ * It sits above the provider layer's own 12s abort on purpose: a live cold
  * resolve of the whole catalog measured 7.0-7.6s (warm, cached: 0.5-1.5s), so a
  * tighter budget would report a working provider as "unknown" and make the
  * catalog answer 503 while the prices were readable. This is the backstop for
@@ -76,6 +76,11 @@ export function itemPriceMatches(price: ProviderItemPrice | null, expected: Cata
   return periodMatches(price, expected.interval);
 }
 
+/** A price the provider has retired. It can never be sold, so it is not a disagreement. */
+export function itemPriceIsRetired(price: ProviderItemPrice | null): boolean {
+  return Boolean(price && price.status !== "active");
+}
+
 export type AvailabilityDeps = { credentials: ChargebeeCredentials | null; lookup?: ItemPriceLookup; now?: () => number; /** Test override for the probe budget. */ probeTimeoutMs?: number };
 
 /** What one catalog price is right now: sellable, not created yet, or unanswerable. */
@@ -95,7 +100,14 @@ export async function itemPriceAvailability(expected: CatalogPrice, deps: Availa
     .then((price): PriceAvailability => {
       if (!price) return "missing";
       const matched = itemPriceMatches(price, expected);
-      if (!matched) console.warn("[Billing] item price does not match the catalog", { itemPriceId: expected.itemPriceId });
+      // An archived item price is retired, not a disagreement: it can never be
+      // sold, so warning on it only teaches us to ignore the warning. A live id
+      // whose price genuinely disagrees is still loud, and now carries both sides.
+      if (!matched && !itemPriceIsRetired(price)) console.warn("[Billing] item price does not match the catalog", {
+        itemPriceId: expected.itemPriceId,
+        expected: { currency: expected.currency, amount: expected.amount },
+        actual: { currency: price.currency_code, price: price.price, status: price.status },
+      });
       return matched ? "available" : "missing";
     })
     // A provider error is not proof the price is absent: say we do not know.

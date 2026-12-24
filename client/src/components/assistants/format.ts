@@ -1,5 +1,6 @@
 // Display helpers for the assistant screens (/assistants, /approve).
 // Pure functions: every label is derived from real server rows, never sample data.
+import type { SpendSource } from "@shared/planFamily";
 
 export type AssistantConnection = {
   id: number;
@@ -37,9 +38,31 @@ export type AssistantApproval = {
   note: string | null;
   creditCount: number | null;
   slotCount: number | null;
+  /** SKIPPY-6: the job link, the agent's name and the grant, for the approval card. */
+  targetRoleUrl?: string | null;
+  attachmentIds?: number[];
+  grantId?: number | null;
+  agentName?: string | null;
+  /** D-178.screen (D-290 R4): which allowance this referral would come from, when known. */
+  costSource?: SpendSource;
   createdAt: string;
   expiresAt: string;
 };
+
+/**
+ * D-178.screen (D-290 R4): the frozen spending order's own words (D-219/D-221),
+ * matching server/skippieSeekerCost.ts so the same bucket never reads two ways.
+ */
+const COST_SOURCE_LABEL: Readonly<Record<SpendSource, string>> = {
+  included: "your included allowance",
+  free: "your monthly free allowance",
+  supply_reward: "your supply rewards",
+  purchased: "your purchased referrals",
+};
+
+export function costSourceLabel(source: SpendSource | undefined): string | null {
+  return source ? COST_SOURCE_LABEL[source] : null;
+}
 
 const PROVIDER_LABEL: Readonly<Record<string, string>> = { chatgpt: "ChatGPT", claude: "Claude", custom: "Assistant", assistant: "Your assistant" };
 
@@ -117,11 +140,11 @@ const TOOL_SUMMARY: Readonly<Record<string, string>> = {
   list_my_requests: "Read your open requests",
   list_my_alerts: "Read your alerts",
   list_my_resumes: "Read your resume list",
-  propose_ask: "Drafted an ask",
+  propose_ask: "Drafted a referral request",
 };
 
 function approvalSummary(kind: unknown): string {
-  if (kind === "ask_send") return "Drafted an ask";
+  if (kind === "ask_send") return "Drafted a referral request";
   if (kind === "credit_spend") return "Asked to use credits";
   return "Asked you to approve an action";
 }

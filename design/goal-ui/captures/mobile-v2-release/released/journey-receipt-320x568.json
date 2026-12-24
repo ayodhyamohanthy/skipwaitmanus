@@ -1,0 +1,69 @@
+{
+  "viewport": {
+    "width": 320,
+    "height": 568
+  },
+  "mode": "production",
+  "source": "released switches on disk, no transform",
+  "releasedFlags": [
+    {
+      "file": "shared/landingContent.ts",
+      "sourceSHA256": "061cec346727c1dcf2199c2c1baecb749ed5c3b90c9fa9904620dbf77e920eeb",
+      "declaration": "export const MOBILE_LANDING_V2 = true;"
+    },
+    {
+      "file": "client/src/pages/Home.tsx",
+      "sourceSHA256": "e4f59f74a96e360b9aee5bfdde35d4169afdd6625b733c768243744bc1fe0c1a",
+      "declaration": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />"
+    },
+    {
+      "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+      "sourceSHA256": "b8a46de52a2fb5b91e5ebff39bbf188ecab18753f3969acdeeac1c9723938e1e",
+      "declaration": "export const MOBILE_SIGNIN_V2 = true;"
+    },
+    {
+      "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+      "sourceSHA256": "b8a46de52a2fb5b91e5ebff39bbf188ecab18753f3969acdeeac1c9723938e1e",
+      "declaration": "mobileSignInEnabled = MOBILE_SIGNIN_V2"
+    }
+  ],
+  "diskSourceUnchanged": true,
+  "sessionVerified": true,
+  "referrerSignedIn": true,
+  "requestCreated": true,
+  "withdrawn": true,
+  "ownRequestSelected": true,
+  "accepted": true,
+  "steppedBack": true,
+  "realBoundaries": [
+    "local dev-auth session",
+    "directory",
+    "access",
+    "quote",
+    "resume upload",
+    "request creation",
+    "locked preview/document denial",
+    "acceptance/document access",
+    "referrer step-back",
+    "owner withdrawal",
+    "MySQL E2E harness"
+  ],
+  "realAllowedAuthPosts": [
+    "/api/auth/passkey/login/options"
+  ],
+  "simulated": [
+    "seeker email-code send",
+    "seeker email-code verify provider boundary",
+    "referrer work-email code send",
+    "referrer work-email code verify provider boundary",
+    "job-link preview"
+  ],
+  "gaps": [
+    "real email/provider login",
+    "desktop",
+    "physical device/AT/languages",
+    "offline/slow network",
+    "canonical-live release"
+  ],
+  "activationProof": false
+}

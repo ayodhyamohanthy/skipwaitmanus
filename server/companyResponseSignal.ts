@@ -2,6 +2,7 @@
 // text or ids leave this file. Maths and the min-3 rule live in shared/companyResponseSignal.ts.
 import { and, eq, inArray, isNotNull, min } from "drizzle-orm";
 import { jobs, profiles, referralRequests, referralTransitionEvents } from "../drizzle/schema";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { computeResponseSignal, type CompanyResponseSignal } from "../shared/companyResponseSignal";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { getDb } from "./db";
@@ -16,10 +17,10 @@ export async function loadCompanyResponseSignal(domains: readonly string[], now:
   if (owned.length === 0) return { state: "insufficient" };
   const [referrers, asks] = await Promise.all([
     db.select({ userId: profiles.userId }).from(profiles).where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt), inArray(profiles.workEmailDomain, owned))),
-    // First decision (approve or pass) per ask; the ask clock starts when a referrer could first see it.
+    // First decision (approve, review or pass) per ask; the ask clock starts when a referrer could first see it.
     db.select({ requestId: referralRequests.id, createdAt: referralRequests.createdAt, visibleAt: referralRequests.coverageVisibleAt, firstDecisionAt: min(referralTransitionEvents.createdAt) })
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id))
-      .leftJoin(referralTransitionEvents, and(eq(referralTransitionEvents.referralRequestId, referralRequests.id), inArray(referralTransitionEvents.action, ["approve", "pass"])))
+      .leftJoin(referralTransitionEvents, and(eq(referralTransitionEvents.referralRequestId, referralRequests.id), inArray(referralTransitionEvents.action, [...REFERRAL_DECISION_ACTIONS])))
       .where(inArray(jobs.company, owned)).groupBy(referralRequests.id, referralRequests.createdAt, referralRequests.coverageVisibleAt),
   ]);
   return computeResponseSignal(asks.map(row => ({ askedAt: row.visibleAt ?? row.createdAt, firstDecisionAt: row.firstDecisionAt ? new Date(row.firstDecisionAt) : null })), referrers.length, now);

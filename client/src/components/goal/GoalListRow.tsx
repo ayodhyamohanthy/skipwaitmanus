@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { GoalNum } from "./GoalNum";
 
 export type GoalListRowProps = {
+  id?: string;
   href?: string;
   onSelect?(): void;
   selected?: boolean;
@@ -20,7 +21,7 @@ export type GoalListRowProps = {
   footer?: ReactNode;
 };
 
-export function GoalListRow({ href, onSelect, selected = false, selectable = true, density, leading, title, trailing, meta, metaTrailing, footer }: GoalListRowProps) {
+export function GoalListRow({ id, href, onSelect, selected = false, selectable = true, density, leading, title, trailing, meta, metaTrailing, footer }: GoalListRowProps) {
   const interactive = selectable && (href !== undefined || onSelect !== undefined);
   const body = (
     <>
@@ -49,8 +50,11 @@ export function GoalListRow({ href, onSelect, selected = false, selectable = tru
     interactive && "hover:bg-g-surface-hover",
     selected && selectable && "bg-g-surface-selected",
   );
+  // A row's onSelect may open a sheet instead of navigating: the inbox queue and the accept flow both
+  // keep the URL where it is and put the next step in a sheet over the list. So a URL that does not
+  // move after this handler is a correct outcome, never evidence that the tap was lost.
   return (
-    <li data-testid="goal-list-row">
+    <li id={id} data-testid="goal-list-row">
       {href !== undefined ? (
         <Link href={href} aria-current={selected && selectable ? "true" : undefined} onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined} className={className}>{body}</Link>
       ) : (
@@ -68,7 +72,9 @@ export function GoalListRow({ href, onSelect, selected = false, selectable = tru
  * When href is given the row is a real anchor to the company page (crawlable,
  * openable in a new tab); a plain click is intercepted and progressively
  * enhanced into the ask drawer via onSelect. Without href it stays a button,
- * never a fake link.
+ * never a fake link. Its accessible name is its visible text, company first
+ * (WCAG 2.5.3): an aria-label of the name alone failed axe's
+ * label-content-name-mismatch against the functions line (issue 1948).
  */
 export function GoalCompanyRow({ name, initials, functions, selected = false, onSelect, href, testId }: {
   name: string;
@@ -90,6 +96,8 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
       {selected ? <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 w-0.5 rounded-r-[2px] bg-g-ink" /> : null}
       <span className="[grid-area:mark] inline-flex"><GoalCompanyMark initials={initials} /></span>
       <span className="[grid-area:name] truncate text-g-label text-g-ink">{name}</span>
+      {/* The space keeps "Wipro Engineering" apart in the accessible name; a grid drops it from layout. */}
+      {" "}
       <span className="[grid-area:fn] truncate text-g-meta text-g-ink-3">{functions.join(" · ")}</span>
     </>
   );
@@ -99,7 +107,6 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
         <Link
           href={href}
           aria-current={selected ? "true" : undefined}
-          aria-label={name}
           onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined}
           className={className}
         >
@@ -109,7 +116,6 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
         <button
           type="button"
           aria-current={selected ? "true" : undefined}
-          aria-label={name}
           onClick={onSelect}
           className={className}
         >

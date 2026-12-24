@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Signal, WifiOff } from "lucide-react";
-import { StatusBanner } from "@/components/app-states/SystemStates";
+// The goal wrapper variants live with the goal primitives (D-048-F-app-wrapper);
+// with the kit layer gone (D-332) every route renders the goal variant.
+import { GoalNotice } from "./goal/wrapper/GoalNotice";
 
 export const SW_UPDATE_EVENT = "skipwait:sw-update";
 
@@ -21,7 +23,7 @@ type NetworkInformation = { effectiveType?: string; saveData?: boolean; addEvent
 const connection = (): NetworkInformation | undefined => (typeof navigator === "undefined" ? undefined : (navigator as unknown as { connection?: NetworkInformation }).connection);
 export const isSlowConnection = (c: NetworkInformation | undefined) => Boolean(c && (c.effectiveType === "slow-2g" || c.effectiveType === "2g"));
 
-/** Kit "Slow connection" state. Only claims what is true: the device reports a 2G-class link. */
+/** Slow-connection state. Only claims what is true: the device reports a 2G-class link. */
 export function SlowConnectionNotice() {
   const [slow, setSlow] = useState(() => isSlowConnection(connection()));
   useEffect(() => {
@@ -32,10 +34,10 @@ export function SlowConnectionNotice() {
     return () => c.removeEventListener?.("change", update);
   }, []);
   if (!slow || (typeof navigator !== "undefined" && !navigator.onLine)) return null;
-  return <StatusBanner icon={<Signal className="size-4 shrink-0" aria-hidden="true" />}>Slow connection. Pages may take a moment to load.</StatusBanner>;
+  return <GoalNotice icon={<Signal className="size-4 shrink-0" aria-hidden="true" />}>Slow connection. Pages may take a moment to load.</GoalNotice>;
 }
 
-/** Kit "Offline" banner. Hidden on /offline, which carries the same banner itself. */
+/** Offline banner. Hidden on /offline, which carries the same banner itself. */
 export function OfflineNotice() {
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   useEffect(() => {
@@ -46,5 +48,6 @@ export function OfflineNotice() {
     return () => { window.removeEventListener("online", restore); window.removeEventListener("offline", lose); };
   }, []);
   if (online || (typeof window !== "undefined" && window.location.pathname === "/offline")) return null;
-  return <StatusBanner icon={<WifiOff className="size-4 shrink-0" aria-hidden="true" />}>You&apos;re offline. Showing saved info.</StatusBanner>;
+  // Copy claims only what navigator reports: offline is not proof that saved data exists (PR 877 review).
+  return <GoalNotice icon={<WifiOff className="size-4 shrink-0" aria-hidden="true" />}>You&apos;re offline.</GoalNotice>;
 }
