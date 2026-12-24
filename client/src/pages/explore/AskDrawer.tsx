@@ -28,6 +28,7 @@ import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import type { SendProblemField } from "./sendProblemField";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import type { LinkHint } from "./findModel";
@@ -122,7 +123,7 @@ export type AskDrawerProps = {
   /** A press on a blocked Send (button or keyboard): marks the attempt so the reason shows as an error. */
   onBlockedSend?: () => void;
   /** The first field to fix before Send can go; a press moves focus there. */
-  sendProblemField?: "link" | "resume" | "reasons" | null;
+  sendProblemField?: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked?: boolean;
   onSaveDraft: (() => void) | null;
@@ -321,6 +322,7 @@ export function AskDrawer(props: AskDrawerProps) {
                 <div className="flex items-center gap-2">
                   <GoalTextInput
                     id={linkId}
+                    data-ask-send-field="link"
                     readOnly
                     aria-readonly="true"
                     type="url"
@@ -342,6 +344,7 @@ export function AskDrawer(props: AskDrawerProps) {
               ) : (<>
                 <GoalTextInput
                   id={linkId}
+                  data-ask-send-field="link"
                   autoFocus
                   type="url"
                   inputMode="url"
@@ -372,7 +375,7 @@ export function AskDrawer(props: AskDrawerProps) {
             {!props.signedIn ? (
               <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
             ) : props.resume ? (
-              <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
+              <div data-ask-send-field="resume" className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
                 <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
                 <span title={props.resume.name} className="min-w-0 truncate text-g-body text-g-ink">{props.resume.name}</span>
                 <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
@@ -381,7 +384,7 @@ export function AskDrawer(props: AskDrawerProps) {
                 </label>
               </div>
             ) : (
-              <label className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
+              <label data-ask-send-field="resume" className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
                 <FileText aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Add your resume
                 <input id={resumeId} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" onChange={event => { props.onPickResume(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
@@ -389,7 +392,7 @@ export function AskDrawer(props: AskDrawerProps) {
             )}
           </GoalField>
 
-          <fieldset ref={reasonsRef} className="grid gap-2">
+          <fieldset ref={reasonsRef} data-ask-send-field="reasons" className="grid gap-2">
             <legend className="text-g-label text-g-ink">Why me</legend>
             <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
             {props.reasons.map((reason, index) => (

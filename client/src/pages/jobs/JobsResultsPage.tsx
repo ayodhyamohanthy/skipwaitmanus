@@ -16,6 +16,7 @@ import { JobsResultsList } from "./JobsResultsList";
 import { JobsResultsPagination } from "./JobsResultsPagination";
 import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, jobsResultsAskHref, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
+import { readJobPagePreload } from "./jobPagePreload";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import BestBets from "@/components/home/BestBets";
@@ -313,6 +314,10 @@ export default function JobsResultsPage() {
   // visitor (or a crawler) the job is not here. 404 keeps the existing "not in these results" message.
   const listedJob = nav.selectedId === null ? undefined : jobs.find(job => job.id === nav.selectedId);
   const missingId = nav.selectedId !== null && listedJob === undefined ? nav.selectedId : null;
+  // PERF-job-page-description-lcp (D-1214): the served job page preloads this role, so the detail panel
+  // paints on the first commit instead of waiting for the list or the direct read.
+  const preloadedJob = readJobPagePreload().job;
+  const preloadedSelected = preloadedJob && preloadedJob.id === missingId ? preloadedJob : undefined;
   const directJob = useQuery({
     queryKey: ["job-by-id", missingId],
     queryFn: ({ signal }) => fetchJobById(missingId as number, signal),
@@ -320,8 +325,10 @@ export default function JobsResultsPage() {
     retry: false,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
+    initialData: preloadedSelected,
+    initialDataUpdatedAt: preloadedSelected ? Date.now() : undefined,
   });
-  const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? undefined);
+  const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? (preloadedJob && preloadedJob.id === nav.selectedId ? preloadedJob : undefined));
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
     try {
@@ -392,6 +399,12 @@ export default function JobsResultsPage() {
       {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
         {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
         {!paused && (results.isPending || awaitingDefault) ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
+        {/* PERF-job-page-description-lcp (D-1214): the served job page preloads this role, so its detail paints
+            before the list read answers instead of waiting for the whole results page. */}
+        {!first && selected ? <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="min-w-0 gdesk:pr-3" />
+          <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} />
+        </div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">

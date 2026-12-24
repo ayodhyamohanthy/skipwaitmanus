@@ -488,6 +488,8 @@ const parseRun = r => ({
   id: typeof r?.id === "number" ? r.id : bad("run id"), head_sha: text(r.head_sha, "run head_sha"), head_branch: textOrNull(r.head_branch, "run head_branch"),
   path: text(r.path, "run path"), event: text(r.event, "run event"), status: text(r.status, "run status"), conclusion: textOrNull(r.conclusion, "run conclusion"),
   run_attempt: typeof r.run_attempt === "number" ? r.run_attempt : bad("run_attempt"),
+  // Optional: only the dispatch guard reads it, and a run without one is simply never inside the window.
+  created_at: typeof r?.created_at === "string" ? r.created_at : null,
 });
 const parseJob = j => ({
   name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha"),
@@ -507,11 +509,10 @@ const READ_BACKOFF_MS = [250, 1_000];
 const retryable = status => status === undefined || status === 429 || status >= 500;
 
 export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+  const url = path => `${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`;
+  const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) };
   const once = async (path, missingOk) => {
-    const res = await fetchImpl(`${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`, {
-      headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      signal: AbortSignal.timeout(20_000),
-    });
+    const res = await fetchImpl(url(path), { headers, signal: AbortSignal.timeout(20_000) });
     if (missingOk && res.status === 404) return null;
     if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
     return res.json();
@@ -576,6 +577,48 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
       if (c?.type === "file") return { kind: "file", sha: text(c.sha, "file sha") };
       return bad(`contents of ${path}`);
     },
+    // GATE-dispatch (24 Dec 2026): a workflow_dispatch run is not in the classifier's lightening condition - that
+    // step only lightens pushes and pull requests - so asking for one is how the gate gets a measurement it can
+    // trust. It is not a waiver: the gate still refuses until that suite has actually run and passed.
+    async mainTip() {
+      return text((await get(`/commits/${RELEASE_BRANCH}`))?.sha, "main tip sha");
+    },
+    // The dispatches this workflow already asked for, newest first. The guard reads these to refuse a second
+    // dispatch inside the window instead of silently doing nothing.
+    async ciDispatches() {
+      return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&event=workflow_dispatch&per_page=20`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
+    // One attempt, never retried: a retried dispatch could start two runs, and the guard reads the runs, not this call.
+    async dispatchCi() {
+      const res = await fetchImpl(url(`/actions/workflows/ci.yml/dispatches`), {
+        method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ ref: RELEASE_BRANCH }), signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} dispatching ci.yml on ${RELEASE_BRANCH}`), { status: res.status });
+    },
+  };
+}
+
+// A refused `unmeasured` verdict means no run inside the window executed the suites. The gate asks for the
+// measurement itself rather than waiting for someone to press a button: it dispatches ci.yml on main, which the
+// classifier cannot lighten. What it cannot do is measure an older sha - a dispatch runs the ref's head - so the
+// line says that, and the deploy releases the tip once the suite has run. The guard fails closed: a dispatch
+// inside the window is refused with the earlier run named, because a repeat means commits keep lightening.
+export const MEASURE_WINDOW_MS = 30 * 60_000;
+
+export async function requestMeasurement({ gh, recovery = false, now = Date.now }) {
+  if (recovery) return { dispatched: false, line: "" };
+  const tip = await gh.mainTip();
+  const previous = (await gh.ciDispatches()).find(r => r.created_at && now() - Date.parse(r.created_at) < MEASURE_WINDOW_MS);
+  if (previous) {
+    return {
+      dispatched: false,
+      line: `a measurement of ${RELEASE_BRANCH} was already dispatched at ${previous.created_at} (run ${previous.id}, head ${previous.head_sha}), less than ${MEASURE_WINDOW_MS / 60_000} minutes ago; a second dispatch inside that window means commits are repeatedly lightening the suites, so the gate refused instead of dispatching again`,
+    };
+  }
+  await gh.dispatchCi();
+  return {
+    dispatched: true,
+    line: `the gate dispatched a measurement of ${RELEASE_BRANCH}'s current tip ${tip} (a workflow_dispatch of ci.yml, which the classifier cannot lighten, so the suites will run); the gate cannot measure an older sha because a dispatch runs the ref's head, so the next catch-up releases ${tip} once that suite has run`,
   };
 }
 
@@ -594,8 +637,9 @@ async function main() {
   const intent = recovery ? { system: env.RECOVERY_SYSTEM, commit: env.RECOVERY_COMMIT, confirm: env.RECOVERY_CONFIRM, reason: env.RECOVERY_REASON } : null;
   const releaseTarget = env.RELEASE_TARGET_SHA ?? "";
   const sha = (recovery ? env.RECOVERY_COMMIT : (FULL_SHA.test(releaseTarget) ? releaseTarget : env.GITHUB_SHA)) || "";
+  const gh = gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN });
   const result = await runGate({
-    gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN }),
+    gh,
     sha, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "", target, runId: env.GITHUB_RUN_ID ?? "", once,
     recovery, intent, workflowSha: env.GITHUB_SHA ?? "",
     timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 45) * 60_000,
@@ -604,7 +648,19 @@ async function main() {
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     log: line => console.log(line),
   });
-  const verdict = `RELEASE GATE ${result.ok ? "PASS" : "REFUSED"} (${recovery ? `${target} recovery` : target}): ${plain(sha) || "<no commit>"} — ${result.reason}`;
+  // GATE-dispatch (24 Dec 2026): the gate starved because the classifier lightened every commit in its window, so
+  // it asks for a measurement instead of waiting for a person. Only the waiting gate asks - a --once re-check runs
+  // mid-deploy, where starting a run cannot help this deploy - and a recovery names its own commit.
+  let reason = result.reason;
+  if (!result.ok && !recovery && !once && /^unmeasured:/.test(reason)) {
+    try {
+      const asked = await requestMeasurement({ gh });
+      if (asked.line) reason = `${reason}. ${asked.line}`;
+    } catch (error) {
+      reason = `${reason}. The gate could not ask for a measurement: ${error instanceof Error ? error.message : String(error)}; dispatch CI on ${RELEASE_BRANCH} by hand`;
+    }
+  }
+  const verdict = `RELEASE GATE ${result.ok ? "PASS" : "REFUSED"} (${recovery ? `${target} recovery` : target}): ${plain(sha) || "<no commit>"} — ${reason}`;
   const record = recovery
     ? `Recovery requested by ${plain(env.GITHUB_ACTOR)} (this attempt by ${plain(env.GITHUB_TRIGGERING_ACTOR || env.GITHUB_ACTOR)}), run ${plain(env.GITHUB_RUN_ID)} attempt ${plain(env.GITHUB_RUN_ATTEMPT)}: target ${plain(env.RECOVERY_COMMIT)}, workflow commit ${plain(env.GITHUB_SHA)}, reason: ${plain(env.RECOVERY_REASON)}`
     : null;
