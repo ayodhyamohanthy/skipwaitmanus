@@ -67,9 +67,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       return {
         initials: "·",
         menu: (
-          <Link href={onReferrerSurface ? referDoorHref() : "/sign-in"}>
-            <GoalButton variant="ghost" size="sm">Sign in</GoalButton>
-          </Link>
+          <GoalButton asChild variant="ghost" size="sm">
+            <Link href={onReferrerSurface ? referDoorHref() : "/sign-in"}>Sign in</Link>
+          </GoalButton>
         ),
       };
     }
