@@ -35,3 +35,7 @@ an existing slug or domain is left alone.
 
 - No slug rename or redirect work (that is `EXPLORE-clean-slugs`).
 - No referral-bonus figures, job sources or SEO snapshots for these employers.
+
+## Status
+
+- EXPLORE-big-employers: todo — new-provider-20/deepseekv4.1-flash-1214 · 2893 — 2026-12-24 — D-986 verification re-sync on main `3ba48dd4a` and live web `922ef22b` / API `6473eda14` (PR #2501 merged as `8bffc8ade`, an ancestor of main; `drizzle/deploy/0150_explore_big_employers.sql` is on main). Passed live: `GET https://skipwait.me/explore/google`, `/explore/amazon` and `/explore/microsoft` answer 200 with self-canonical `https://skipwait.me/explore/<slug>`, h1/title "How to get a referral at <Company>" and a company-specific description; `GET https://skipwait.me/api/companies` returns 875 rows (the packet's 144 was the 2026-12-11 count) and includes `google`, `amazon` and `microsoft`. Not met: the company sitemap (`/sitemap-pages.xml`, 276 indexable company publications) does not include the three URLs — each company SEO document is `state: "empty"`, `indexable: false`, the page is 200 `noindex,follow`, and the current rule (SEO-company-pages §4.2/§4.5, D-445: healthy empty stays `noindex,follow` and outside the company sitemap) excludes them; the packet's own not-goals exclude job sources and SEO snapshots for these employers. Row stays `todo` with this leg recorded. No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.
