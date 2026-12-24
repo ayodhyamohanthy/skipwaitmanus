@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { deviceRunCleanup, deviceRunMarker, sweepDeviceRun } from "./deviceJourneyCleanup.mjs";
 
@@ -134,5 +136,17 @@ describe("the sweep after the on-screen cleanup", () => {
       "POST /api/company-referrals/95/withdraw as seeker",
       "GET /api/company-referrals/mine as seeker",
     ]);
+  });
+});
+
+describe("the device journey wiring", () => {
+  const journeys = readFileSync(path.join(__dirname, "..", "e2e/devices/journeys.ts"), "utf8");
+
+  it("starts the note with the run's marker and sweeps after every tapped send", () => {
+    expect(journeys).toContain("const marker = deviceRunMarker(randomUUID());");
+    expect(journeys).toContain("`${marker} I build and operate reliable services");
+    expect(journeys.indexOf("sendTapped = true;")).toBeGreaterThan(-1);
+    expect(journeys.indexOf("sendTapped = true;")).toBeLessThan(journeys.indexOf('name: "Send referral request"'));
+    expect(journeys).toMatch(/if \(sendTapped\) \{\s+const swept = await sweepDeviceRun\(/);
   });
 });
