@@ -7,16 +7,18 @@ import { lazyWithReloadUsing, reloadOnceForStaleChunk, resetStaleChunkGuardForTe
 afterEach(cleanup);
 beforeEach(() => resetStaleChunkGuardForTest());
 
-function fakeDeps(start = 1_000_000) {
+function fakeDeps(start = 1_000_000, online = true) {
   const store = new Map<string, string>();
   let clock = start;
+  let connected = online;
   const reload = vi.fn();
   const deps: StaleChunkReloadDeps = {
     now: () => clock,
     storage: () => ({ getItem: key => store.get(key) ?? null, setItem: (key, value) => { store.set(key, value); } }),
     reload,
+    online: () => connected,
   };
-  return { deps, reload, advance: (ms: number) => { clock += ms; } };
+  return { deps, reload, advance: (ms: number) => { clock += ms; }, setOnline: (value: boolean) => { connected = value; } };
 }
 
 const staleChunk = () => new TypeError("Failed to fetch dynamically imported module: https://skipwait.me/assets/ReferrerHome-old.js");
@@ -60,6 +62,17 @@ describe("reloadOnceForStaleChunk", () => {
     expect(reloadOnceForStaleChunk({ now: () => 1, storage: () => ({ getItem: () => null, setItem: () => { throw new Error("QuotaExceeded"); } }), reload })).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it("does not reload while offline and keeps its one reload for when the connection returns (BUG-5300)", () => {
+    // A chunk that failed without a connection is a network failure, not a stale deploy: reloading then lands on
+    // the browser's error page and loses the page and any draft in it.
+    const { deps, reload, setOnline } = fakeDeps(1_000_000, false);
+    expect(reloadOnceForStaleChunk(deps)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    setOnline(true);
+    expect(reloadOnceForStaleChunk(deps)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("lazyWithReload", () => {
@@ -89,5 +102,36 @@ describe("lazyWithReload", () => {
     await renderLazy(lazyWithReloadUsing(deps)(() => Promise.resolve({ default: () => <p>page</p> })));
     expect(screen.getByText("page")).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("does not reload a chunk that failed offline; it loads it once the connection returns (BUG-5300)", async () => {
+    // The deferred install/push chunks load up to 2.5 s after mount. Going offline in that window used to reload
+    // the page into the browser's error page and blank the composer; now the import waits for the connection.
+    const { deps, reload, setOnline } = fakeDeps(1_000_000, false);
+    let calls = 0;
+    const Page = lazyWithReloadUsing(deps)(() => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(staleChunk()) : Promise.resolve({ default: () => <p>page</p> });
+    });
+    render(<Boundary><Suspense fallback={<p>loading</p>}><Page /></Suspense></Boundary>);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByText("loading")).toBeTruthy();
+    setOnline(true);
+    await act(async () => { window.dispatchEvent(new Event("online")); await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByText("page")).toBeTruthy();
+  });
+
+  it("reloads once when the retry after reconnecting is still a stale page file", async () => {
+    const { deps, reload, setOnline } = fakeDeps(1_000_000, false);
+    const Page = lazyWithReloadUsing(deps)(() => Promise.reject(staleChunk()));
+    render(<Boundary><Suspense fallback={<p>loading</p>}><Page /></Suspense></Boundary>);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(reload).not.toHaveBeenCalled();
+    setOnline(true);
+    await act(async () => { window.dispatchEvent(new Event("online")); await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("loading")).toBeTruthy();
   });
 });

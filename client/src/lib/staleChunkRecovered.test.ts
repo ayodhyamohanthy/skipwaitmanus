@@ -62,6 +62,15 @@ describe("a stale page file that fails anywhere gets the same one reload", () =>
     expect(recoverFromStaleChunk("Script error.", deps)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
+
+  it("does not reload a chunk that failed while offline (BUG-5300)", () => {
+    // Offline, a failed import is a network failure: reloading lands on the browser's error page and loses the page.
+    const reload = vi.fn();
+    const deps = { now: () => 60_000 * 50, storage: () => null, reload, online: () => false };
+    expect(recoverFromStaleChunk(new Error("Failed to fetch dynamically imported module: https://skipwait.me/assets/InstallPrompt-old.js"), deps)).toBe(false);
+    expect(recoverFromStaleChunk("error loading dynamically imported module", deps)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
 });
 
 // SENTRY-empty-namespace: a module that resolved with an empty namespace reads a property of undefined, which is

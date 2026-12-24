@@ -16,7 +16,8 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
-import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { Suspense, useMemo, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { Link, useLocation } from "wouter";
 
 // PERF-phone-budget-2500-next: the account menu and welcome line are not needed for the first paint;
