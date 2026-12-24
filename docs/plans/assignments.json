@@ -36836,10 +36836,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1168",
+      "syncedTo": "D-1207",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Explore.tsx",

@@ -39,6 +39,7 @@ The largest paint is the paragraph `p "Referrers see your job link and reasons."
 
 ## Status
 
+- EXPLORE-real-device-paint: done — `238edd37c` — Claude Code · db76 — 2026-12-24 — D-1207. Two real-device runs on `ios-large`, dispatched by other sessions, read `/explore` LCP **283 ms** ([51535322239](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51535322239)) and **143 ms** ([51535437550](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51535437550)), cut at first input about 17.1 s, on page build `f9ef2e5e3`. Android read 616 and 584 ms. Both are inside the 2.5 s budget. #4994 was filed by hand (no `automated` label or marker), so the QA filer cannot close it; under D-1207 the verifying session closes it citing those runs.
 - EXPLORE-real-device-paint: verified, row stays open — Claude Code · db76 — 2026-12-24 — lock `agent/architect/explore-real-device-paint` (D-986). [#5140](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5140) merged as `238edd37c` (23 Dec, 23:04 UTC).
   - **#4994.** An automated close shut it one second after the merge. That was not a QA pass (D-409), so it is reopened.
   - **Live, after the merge (builds `499db23b6`, `922ef22b4`).** The BrowserStack Samsung Galaxy S23 and S23 Ultra (Chrome) read `/explore` LCP at **552–644 ms**, on the landing text "Ask a verified employee…". That is inside the device budget (runs 51517354454, 51519200888, 51520465633, 51522334479).
