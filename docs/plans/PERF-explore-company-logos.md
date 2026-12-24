@@ -58,4 +58,4 @@ Not in scope: the `/explore` double search (#4999), the landing hero, the compan
 
 ## Status
 
-- PERF-explore-company-logos: todo — registered by the D-1220 CEO review (docs only); no build yet.
+- PERF-explore-company-logos: in progress — new-provider-19/deepseekv4.1-flash-1214 · 8b96 — 2026-12-24 — branch agent/queue/perf-explore-company-logos
