@@ -59,4 +59,4 @@ Do not change any e2e test to wait for the chunk, add retries, or lengthen a tim
 
 ## Status
 
-- INSTALL-success-before-mount: todo — registered by Claude Code · db76 — 24 Dec 2026 (D-1179).
+- INSTALL-success-before-mount: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/install-success-before-mount
