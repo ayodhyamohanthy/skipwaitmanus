@@ -132,6 +132,9 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentBillingReceiptSchema,
+  agentBillingReceiptsResponseSchema,
+  type AgentBillingReceipt,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
   type AgentPrivacyRequest,
@@ -209,7 +212,7 @@ import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
-import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
+import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPaymentReceipts, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -794,6 +797,15 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
+   * receipts through the same `listMyPaymentReceipts` store the person's `GET /api/billing/receipts`
+   * route calls, always fixed to `job_seeker` and the grant owner's user id (never `role=referrer`).
+   * Optional so an older caller answers 503 until wired.
+   */
+  billingReceipts?: {
+    list: (userId: number) => Promise<Awaited<ReturnType<typeof listMyPaymentReceipts>>>;
   };
   /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
@@ -5304,6 +5316,47 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-billing-receipts (D-443 (2), D-1200): the grant owner's own payment receipts ----
+  // Same owner-scoped store the person's GET /api/billing/receipts?role=job_seeker route calls,
+  // always fixed to the grant owner's user id and job_seeker (never role=referrer): the settled
+  // rows (credited or refunded), newest first. Read-only, any live grant; buying, checkout and
+  // refunds stay person-only (D-141). The audit detail carries only the outcome — never a receipt
+  // id, amount, currency, provider, invoice id or count.
+  const billingReceiptsGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const billingReceiptsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const billingReceiptView = (row: Awaited<ReturnType<typeof listMyPaymentReceipts>>[number]): AgentBillingReceipt => agentBillingReceiptSchema.parse({
+    id: row.id,
+    provider: row.provider,
+    amount: row.amount,
+    currency: row.currency,
+    tokenCount: row.tokenCount,
+    status: row.status,
+    providerInvoiceId: row.providerInvoiceId ?? null,
+    createdAt: isoOf(row.createdAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/billing/receipts", billingReceiptsGate, billingReceiptsLimit, async (req, res) => {
+    const action = "agent.billing_receipts_read";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.billingReceipts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
+    }
+    try {
+      const rows = await deps.billingReceipts.list(grant.userId);
+      const view = agentBillingReceiptsResponseSchema.parse({ receipts: rows.map(billingReceiptView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
     }
   });
 
