@@ -21395,10 +21395,12 @@
       "packet": "docs/plans/GROWTH-playbook.md",
       "tier": 2,
       "lane": "growth-perf-budget",
-      "branch": "agent/queue/growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
       "syncedTo": "D-478",
-      "dependsOn": [],
+      "dependsOn": [
+        "PERF-phone-budget-2500-next"
+      ],
       "owns": [
         "e2e/perfBudget.e2e.ts",
         "scripts/perf-budget.mjs",
@@ -24226,7 +24228,7 @@
       "row": "EXPLORE-slug-leftovers",
       "packet": "docs/plans/EXPLORE-slug-leftovers.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-slug-leftovers",
       "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
