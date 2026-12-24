@@ -11666,7 +11666,7 @@
       "tier": 2,
       "lane": "design-theme",
       "branch": "agent/queue/d048-dark-mode-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-413",
       "dependsOn": [
         "SHELL-focus-clearance",
