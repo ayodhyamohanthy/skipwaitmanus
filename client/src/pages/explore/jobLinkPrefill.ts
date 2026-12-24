@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { PublicCompany } from "@shared/companies";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { classifySource, type JourneySource } from "@shared/journeyDimensions";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 export const JOB_LINK_PREFILL_ENABLED = true;
 
@@ -152,7 +153,7 @@ async function requestPreview(normalizedUrl: string): Promise<JobLinkPreview | n
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: normalizedUrl, source: previewSourceLabel(), step: "ask_link_valid" }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: timeoutSignal(REQUEST_TIMEOUT_MS),
       });
       if (!response.ok) return fail();
       const parsed = jobLinkPreviewSchema.safeParse(await response.json());

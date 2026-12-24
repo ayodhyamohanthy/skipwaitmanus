@@ -1,0 +1,21 @@
+{
+  "id": "REFER-signin-duplicate-button",
+  "title": "\"Sign in to review\" appears twice on /reviewer-sign-in, both live, one 374x44 and one 318.58x44 (#5212)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-signin-duplicate-button.md",
+  "tier": 2,
+  "syncedTo": "D-1203",
+  "lane": "refer-signin-duplicate-button",
+  "branch": "agent/queue/refer-signin-duplicate-button",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/sign-in/GoalReviewerSignIn.tsx",
+    "client/src/pages/ReviewerSignIn.tsx",
+    "client/src/pages/signInGoal.test.tsx",
+    "client/src/pages/ReviewerSignIn.test.tsx",
+    "docs/plans/REFER-signin-duplicate-button.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1203 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture)."
+}

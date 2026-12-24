@@ -12,17 +12,17 @@ import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
 import { useKeepLandingPosition } from "./useKeepLandingPosition";
 
-export default function GoalMobileLanding() {
+export default function GoalMobileLanding({ heroIsland = false }: { heroIsland?: boolean } = {}) {
   useKeepLandingPosition();
   return (
     <div className="sw-landing min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
-      <LandingHeader />
+      {heroIsland ? null : <LandingHeader />}
       <main id="main-content" tabIndex={-1} className="outline-none">
       {/* SCORECARD-a11y (21 Dec 2026): the skip link in index.html points at #main-content, which the
           landing did not have, so "Skip to main content" moved the keyboard nowhere. #landing-top stays
           as an anchor for anything that links to the top of the page. */}
       <span id="landing-top" aria-hidden="true" />
-        <LandingHero />
+        {heroIsland ? null : <LandingHero />}
         <GlobalLandingTrust />
         <HomeWallStrip />
         <div className="sw-width py-4"><GoalClaimOfferButton variant="compact" /></div>

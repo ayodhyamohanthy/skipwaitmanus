@@ -56,6 +56,10 @@ import CookieConsent from "@/components/CookieConsent";
 
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
+// EXPLORE-real-device-paint (D-1168, issue 4994): opening a company loads the ask drawer's 43-asset chunk
+// graph (~75 KB, ~1.5 s on slow 4G) before the drawer's first paint. Warm that chunk after the first paint
+// so the drawer opens without waiting for it; the visible page is unchanged.
+const warmExploreAskDrawer = () => import("./explore/ExploreAskDrawer");
 // PERF-phone-budget-2500-next: the below-the-fold panels (best bets, company demand, discovered-company
 // jobs) are not needed for the first paint; loading them on demand keeps their chunks out of the graph.
 const BestBets = lazy(() => import("@/components/home/BestBets"));
@@ -84,6 +88,17 @@ export function exploreHrefWithParams(currentSearch: string, changes: Readonly<R
   return search ? `/explore?${search}` : "/explore";
 }
 
+// EXPLORE-drawer-back (D-1163): an in-page drawer open adds one history entry, marked in
+// history.state. Back closes the drawer and keeps the same results; dismissing clears `company`
+// in that entry (reused on the next open), while a direct ?company= link is cleared in place.
+const DRAWER_ENTRY_FLAG = "exploreDrawer";
+const historyStateRecord = (): Record<string, unknown> | null => {
+  const state: unknown = typeof window !== "undefined" ? window.history.state : null;
+  return state && typeof state === "object" ? state as Record<string, unknown> : null;
+};
+const onPushedDrawerEntry = () => historyStateRecord()?.[DRAWER_ENTRY_FLAG] === true;
+const pushedDrawerState = () => ({ ...(historyStateRecord() ?? {}), [DRAWER_ENTRY_FLAG]: true });
+
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
 // GOAL_PAGE yet: §1.7's assertGoalPage needs exactly one h1, and the goal
@@ -102,6 +117,8 @@ export default function Explore() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => new URLSearchParams(search).get("company"));
   const [drawerOpen, setDrawerOpen] = useState(() => Boolean(new URLSearchParams(search).get("company")));
   const closeTimer = useRef<number | null>(null);
+  // EXPLORE-drawer-back (D-1163): the control that opened the drawer gets focus back when it closes.
+  const drawerOpener = useRef<HTMLElement | null>(null);
   // The company the form was written for. Reopening the same company keeps the
   // draft; picking another one starts empty instead of carrying its link and reasons.
   const formCompany = useRef<string | null>(selectedSlug);
@@ -112,6 +129,27 @@ export default function Explore() {
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
+  // EXPLORE-real-device-paint (D-1168, issue 4994): warm the ask drawer's chunk graph after the first paint,
+  // so opening a company does not wait for its 43 assets on a slow phone. No visible change.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let cancelled = false;
+    const warm = () => { if (!cancelled) void warmExploreAskDrawer(); };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number }).requestIdleCallback;
+    if (typeof idle === "function") {
+      const id = idle(warm, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+      };
+    }
+    if (typeof window.requestAnimationFrame === "function") {
+      const frame = window.requestAnimationFrame(() => { window.setTimeout(warm, 0); });
+      return () => { cancelled = true; window.cancelAnimationFrame(frame); };
+    }
+    const timer = window.setTimeout(warm, 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, []);
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
@@ -209,6 +247,16 @@ export default function Explore() {
     if (closeTimer.current !== null) { window.clearTimeout(closeTimer.current); closeTimer.current = null; }
   };
   useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
+  // EXPLORE-drawer-back (D-1163): the closed drawer returns focus to the control that opened it;
+  // when that row is gone (the results changed) focus falls back to the list, then the search box.
+  const restoreDrawerFocus = () => {
+    const opener = drawerOpener.current;
+    drawerOpener.current = null;
+    if (typeof document === "undefined") return;
+    if (opener && opener.isConnected) { opener.focus({ preventScroll: true }); return; }
+    const fallback = listRef.current?.isConnected ? listRef.current : document.querySelector<HTMLElement>('[data-testid="goal-search-input"] input');
+    fallback?.focus({ preventScroll: true });
+  };
   const selectCompany = (slug: string) => {
     // Shared by Find, directory rows and job-result actions: count only here,
     // not again in the nested openJobLink/findCompany callbacks.
@@ -219,9 +267,16 @@ export default function Explore() {
       formCompany.current = slug;
       askControls.current?.resetForm();
     }
+    if (!drawerOpen && typeof document !== "undefined" && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) drawerOpener.current = document.activeElement;
     setSelectedSlug(slug);
     setDrawerOpen(true);
-    navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: slug }), { replace: true });
+    const currentSearch = typeof window !== "undefined" ? window.location.search : "";
+    const href = exploreHrefWithParams(currentSearch, { company: slug });
+    const pushed = onPushedDrawerEntry();
+    // From a list entry: one new history entry, so Back closes the drawer and keeps the list.
+    // Already on a drawer entry (ours, or a direct link): keep one entry and our marker.
+    if (!pushed && new URLSearchParams(currentSearch).get("company") === null) navigate(href, { state: pushedDrawerState() });
+    else navigate(href, { replace: true, ...(pushed ? { state: pushedDrawerState() } : {}) });
   };
   // Radix keeps the closing content mounted for its 200 ms exit (D-077(1)); the
   // company clears after it, while the route changes at once so the URL stays honest.
@@ -234,19 +289,47 @@ export default function Explore() {
       setSelectedSlug(null);
       setAskPendingUrl(null);
       askControls.current?.clearAfterClose();
+      restoreDrawerFocus();
     }, 200);
+  };
+  // EXPLORE-drawer-back (D-1163): dismissing clears only `company` in the current entry, in place
+  // (the entry an in-page open added is reused, never popped, so repeated cycles stay bounded and
+  // a direct ?company= link never calls Back on history this page does not know).
+  const leaveDrawerEntry = () => {
+    const href = exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null });
+    if (onPushedDrawerEntry()) navigate(href, { replace: true, state: pushedDrawerState() });
+    else navigate(href, { replace: true });
   };
   const closeDrawer = (open: boolean) => {
     if (open || !selectedSlug) return;
-    dismissDrawer(() => navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true }));
+    dismissDrawer(leaveDrawerEntry);
   };
 
   const another = () => {
     dismissDrawer(() => {
       askControls.current?.resetForm({ clearResume: true });
-      navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true });
+      leaveDrawerEntry();
     });
   };
+  // EXPLORE-drawer-back (D-1163): Back closes the open drawer with no further navigation, and
+  // Forward reopens the entry the address names with that entry's company and a fresh job role.
+  useEffect(() => {
+    const onPopState = () => {
+      const slug = new URLSearchParams(window.location.search).get("company");
+      if (!slug) { dismissDrawer(() => {}); return; }
+      clearCloseTimer();
+      setAskPendingUrl(null);
+      setAskPendingJob(null);
+      if (formCompany.current !== slug) {
+        formCompany.current = slug;
+        askControls.current?.resetForm();
+      }
+      setSelectedSlug(slug);
+      setDrawerOpen(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const clearFilters = () => { updateQuery(""); setFn(null); };
 
@@ -551,14 +634,14 @@ function invalidSearchMessage({ query, invalidReason }: UniversalSearchState): s
  * the error state's retry line (the client filter below keeps working). Events
  * carry no query text, and no state reads availability (D-176).
  */
-/** Discovered-candidate logo: the CSP allows same-origin images only, so a Commons logo can be blocked; a blocked or broken logo degrades to the company's initial, never a broken image. */
+/** Discovered-candidate logo: the server serves a same-origin /company-logo/ path (PERF-explore-company-logos), so the row makes no third-party request; a missing, slow or broken logo degrades to the company's initial, never a broken image. */
 function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const initial = <span aria-hidden="true" data-testid="company-discovery-initial" className="grid size-5 shrink-0 place-items-center rounded-sm bg-g-surface-hover text-[10px] font-semibold text-g-ink-3">{(name.trim().charAt(0) || "?").toUpperCase()}</span>;
   if (!logoUrl || broken) return initial;
-  // The initial stays until the logo has actually painted: a slow or hung Commons
-  // request leaves the initial behind, never a blank box; a blocked or broken logo
+  // The initial stays until the logo has actually painted: a slow or hung same-origin
+  // request leaves the initial behind, never a blank box; a missing or broken logo
   // errors into the same initial.
   return (
     <span className="relative grid size-5 shrink-0 place-items-center">

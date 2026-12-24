@@ -12,6 +12,8 @@ const SITE = "https://skipwait.me";
 export const JOBS_SEED_WAIT_MS = 2000;
 export const JOBS_LIST_TITLE = "Browse roles worth a referral — skipwait.me";
 export const JOBS_LIST_DESCRIPTION = "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.";
+/** Refs #4987: the static /jobs snapshot (same copy as the prerendered /jobs page), shown while the app mounts; never live data. */
+export const JOBS_LIST_STATIC_SNAPSHOT = `<main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p><p><a href="/jobs">Open the role search</a> · <a href="/start">Request a referral for a role link you already have</a> · <a href="/wall">See openings employees published themselves</a> · <a href="/explore">Explore companies</a></p></main>`;
 
 const WORK_MODE_LABELS: Record<JobsResultsJob["workMode"], string> = { onsite: "On-site", hybrid: "Hybrid", remote: "Remote", unknown: "Work mode not specified" };
 const EMPLOYMENT_TYPE_LABELS: Record<NonNullable<JobsResultsJob["employmentType"]>, string> = {
@@ -130,9 +132,12 @@ export function renderJobsListPage(shell: string, response: JobsResultsResponse 
   const rewritten = rewriteJobsListHead(shell, page);
   if (rewritten === null) return null;
   // Only the URL's own answer belongs in the public list and ItemList, never the connection default.
-  const html = response === null ? rewritten : rewritten
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page, now)}</div>`)
-    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
+  // Refs #4987: when the API answer is missing, keep the static snapshot so the page paints before React mounts.
+  const html = response === null
+    ? rewritten.replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`)
+    : rewritten
+      .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page, now)}</div>`)
+      .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
   return html.replace("</body>", () => `${jobsPageSeedScript(response, filters, page, ranked)}</body>`);
 }
 
@@ -223,9 +228,15 @@ export function renderJobsListStream(shell: string | JobsListShellParts, respons
     ? splitJobsListShell(shell, page, ranked?.key, ranked && response ? jobsPageSeedKey(filters, page) : null)
     : shell;
   if (parts === null) return null;
-  const tail = jobsPageSeedScript(response, filters, page, ranked) + parts.tail;
-  if (response === null) return { head: parts.head, body: `</div>${tail}` };
+  // Refs #4987: the shell tail carries the early-reveal script before </body>. The seed JSON is large
+  // (the page's 50 jobs and facets), so putting it before the tail held the snapshot's reveal behind the
+  // whole seed download on slow 4G. Insert it before </body> instead, after the early-reveal script.
+  const seed = jobsPageSeedScript(response, filters, page, ranked);
+  const tail = !seed ? parts.tail : parts.tail.includes("</body>") ? parts.tail.replace("</body>", () => `${seed}</body>`) : `${seed}${parts.tail}`;
   const cleanup = `<script>(function(){var r=document.getElementById("root");var s=r&&r.querySelector('[data-skipwait-snapshot="jobs"]');if(s&&r.childNodes.length>1)s.remove();})();</script>`;
+  // Refs #4987: when the API answer is missing (slow read or partial stream), keep the static snapshot so
+  // the page paints its heading and copy before React mounts instead of an empty root.
+  if (response === null) return { head: parts.head, body: `${JOBS_LIST_STATIC_SNAPSHOT}</div>${cleanup}${tail}` };
   return {
     head: parts.head,
     body: `${jobsListMarkup(response, filters, selectedId, page, now)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${tail}`,

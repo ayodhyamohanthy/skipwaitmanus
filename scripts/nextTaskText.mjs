@@ -282,13 +282,20 @@ const resyncSteps = (pick, who, register = null) => {
 };
 
 /** D-986: a row whose own branch pull request merged while it is not done is verified by a re-sync, never rebuilt. */
-const mergedPrResyncSteps = (pick, who) => {
+const mergedPrResyncSteps = (pick, who, date) => {
   const pr = pick.mergedBranchPr;
+  // D-1209 (PICKER-verify-carrier, issue #5357): a verification that rightly leaves the row open changes none of the
+  // facts that handed it out (merged own-branch pull request, row not done, no landed report), so the same
+  // verification came back again and again: GROUP-buyer-ui five times and GROWTH-perf-budget three times on 24 Dec
+  // 2026. The verifier moves the open row to a fresh carrier, which is what #5184, #5330, #5356, #5360 and #5320 did.
+  const stamp = /^\d{4}-\d{2}-\d{2}$/.test(String(date ?? "")) ? String(date).replaceAll("-", "") : "<yyyymmdd>";
+  const carrier = `${pick.task.branch}-${stamp}`;
   return steps([
     `git fetch origin && git worktree add ${worktreeDirFor(`architect-${slugOf(pick.lock)}`, who)} ${pick.lockExists ? pick.lock : `-b ${pick.lock} origin/main`} ${REUSE}. Never force-push this branch: its first commit is the claim.`,
     `This is a verification re-sync (D-986), never a build: pull request #${pr.number} from this row's own branch ${pick.task.branch} merged (merge ${pr.mergeSha.slice(0, 9)}) while the row is still "${pick.task.status}" with no landed report. Do not rebuild the row or push to ${pick.task.branch}.`,
     `Read ${pick.task.packet} and verify the remaining live acceptance it names against the merged pull request #${pr.number} and the live site; record what passed and what did not in the packet Status section. A merged pull request alone never marks the row done.`,
     `In docs/plans/assignments.json, set ${pick.task.id}'s "status" to "done" only when every remaining live acceptance leg is verified, preserving its "syncedTo", "owns", "note" and every other field; otherwise leave the row open with the remaining leg recorded. When you mark it done, also set its packet Status line to "done — <sha>".`,
+    `If the row stays open, in the same commit move its "branch" to the fresh carrier ${carrier} and change no other field but "dependsOn" (D-1209): pull request #${pr.number} on ${pick.task.branch} would otherwise hand this same verification out again. If another row owns the remaining leg, add that row to "dependsOn"; if the leg waits on the owner or a held release, say so in the packet Status so the next session reports it blocked instead of rebuilding.`,
     `Land the packet edit like any docs change: a pull request with every check green on that exact commit (D-082; a conflict-free docs change uses focused checks, Oct 23). ${keepAlive(who)}`,
     report(pick.task, who),
   ]);
@@ -473,7 +480,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         `Pull request #${pick.mergedBranchPr.number} from its own branch merged while the row is still "${pick.task.status}": this is a verification re-sync, never a build, takeover, review, fix or landing. Lock ${pick.lock}; any capable session may take it (D-986, D-200).`,
         ...holding(pick),
         ...aheadLines(pick),
-        mergedPrResyncSteps(pick, who),
+        mergedPrResyncSteps(pick, who, date),
       ]) + take
       : pick.landedReport
       ? head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [

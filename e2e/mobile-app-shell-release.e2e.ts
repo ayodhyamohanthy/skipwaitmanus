@@ -64,6 +64,34 @@ async function searchFromLanding(page: Page, words: string): Promise<void> {
   await page.getByRole("textbox", { name: "Job title or job link", exact: true }).fill(words);
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
+/**
+ * SEARCH-latency (owner, 24 Dec 2026): the landing's search reaches /explore only after the company lookup
+ * answers, so on a loaded runner the URL arrives later than a default assertion allows. Sightings on e84615949
+ * and 206bfb18f, and again on 1d5aed48d (phone 320x568, 15.5 s at line 231). The wait keeps its meaning - the
+ * URL must be /explore - but uses the run's navigation budget, and a failure names what the page did instead
+ * of only the URL it wanted.
+ */
+const EXPLORE_WAIT_MS = 30_000;
+function recordApi(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("response", response => {
+    try {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/")) seen.push(`${response.status()} ${url.pathname}`);
+    } catch { /* not a URL we can read: not evidence either way */ }
+  });
+  return seen;
+}
+async function expectExplore(page: Page, seen: string[] = []): Promise<void> {
+  try {
+    await expect(page).toHaveURL(/\/explore/, { timeout: EXPLORE_WAIT_MS });
+  } catch (error) {
+    const state = await page.evaluate(() => ({ url: location.href, text: document.body.innerText.slice(0, 300) }))
+      .catch(() => ({ url: page.url(), text: "(page unreadable)" }));
+    throw new Error(`the landing search did not reach /explore within ${EXPLORE_WAIT_MS} ms; url=${state.url}; api seen=${JSON.stringify(seen.slice(-8))}; page text=${JSON.stringify(state.text)}; ${(error as Error).message}`);
+  }
+}
+
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
@@ -227,8 +255,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/");
+      const apiSeen = recordApi(page);
       await searchFromLanding(page, companyName);
-      await expect(page).toHaveURL(/\/explore/);
+      await expectExplore(page, apiSeen);
       await expect(searchBox(page)).toBeVisible();
       await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
       await expect(tab(page, "Find")).toHaveAttribute("aria-current", "page");
@@ -309,7 +338,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectSameDocument(page, "seeker");
         await phoneScreen(page, info, `seeker-inbox-${viewport.width}`, [tab(page, "Inbox")]);
         await tap(page, tab(page, "Find"));
-        await expect(page).toHaveURL(/\/explore/);
+        await expectExplore(page);
         await expectSameDocument(page, "seeker");
         await expect.poll(() => page.evaluate(() => window.scrollY), "Find returns to where it was").toBe(findScroll);
         await expectKeyboardFocusOnTabs(page);

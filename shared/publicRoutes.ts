@@ -13,6 +13,7 @@
  * renders: no count, price, or outcome the product does not itself produce.
  */
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingMeta";
+import { GROUP_PLAN_PAGES_ENABLED } from "./groupPlanPages";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
@@ -129,7 +130,8 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/start", title: "Start a referral request", description: "Paste a job link to start a private referral request. We match it to the company, then your resume comes next.", changefreq: "monthly", priority: "0.1" },
   { route: "/landed", title: "Landed", description: "Say thanks to the referrer who helped you land the role, and choose whether to hold the door for the next person.", changefreq: "monthly", priority: "0.1" },
   { route: "/share", title: "Share", description: "Share one personal link with a friend, and bring a verified employee to earn extra referral requests.", changefreq: "monthly", priority: "0.1" },
-  { route: "/groups", title: "Group plans", description: "Buy and manage referral seats for your candidates, with every send waiting for the candidate's own approval.", changefreq: "monthly", priority: "0.1" },
+  // GROUP-buyer-ui (D-826): listed (prerender) only while the Group Plan pages are on (shared/groupPlanPages.ts).
+  ...(GROUP_PLAN_PAGES_ENABLED ? [{ route: "/groups", title: "Group plans", description: "Buy and manage referral seats for your candidates, with every send waiting for the candidate's own approval.", changefreq: "monthly", priority: "0.1" } satisfies PublicRoute] : []),
   { route: "/post-opportunity", title: "Post an opportunity", description: "Verified employees share a company opportunity: role, location, link and optional rules a seeker answers before asking.", changefreq: "monthly", priority: "0.1" },
   { route: "/referrer/impact", title: "Your impact", description: "Accepted referrals, pending decisions and private messages in one private view. Referrers are never paid.", changefreq: "monthly", priority: "0.1" },
   { route: "/messages", title: "Messages", description: "Your chats with referrers and seekers. Messages open after acceptance, and you can leave a conversation at any time.", changefreq: "monthly", priority: "0.1" },
@@ -152,8 +154,10 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/alerts", title: "Alerts", description: "See what needs you: replies, accepted referral requests and allowance updates, plus watched companies and job alerts.", changefreq: "monthly", priority: "0.1" },
   { route: "/referral-proof", title: "Referral proof", description: "Share proof of a real referral. Both people must agree before the link shows the company, role and date.", changefreq: "monthly", priority: "0.1" },
   { route: "/share-target", title: "Share to skipwait.me", description: "That share didn't include a job link. Paste the link in the request form to start a referral request.", changefreq: "monthly", priority: "0.1" },
-  { route: "/groups/claim", title: "Claim your seat", description: "Claim the referral seat bought for you. Only you can claim it with your own account, and every send still needs your approval.", changefreq: "monthly", priority: "0.1" },
-  { route: "/groups/permissions", title: "Group Plan permissions", description: "Choose whether a buyer may prepare referral proposals for you to review. They never see your documents or send anything until you approve.", changefreq: "monthly", priority: "0.1" },
+  // GROUP-buyer-ui (D-826): listed (prerender) only while the Group Plan pages are on (shared/groupPlanPages.ts).
+  ...(GROUP_PLAN_PAGES_ENABLED ? [{ route: "/groups/claim", title: "Claim your seat", description: "Claim the referral seat bought for you. Only you can claim it with your own account, and every send still needs your approval.", changefreq: "monthly", priority: "0.1" } satisfies PublicRoute] : []),
+  // GROUP-buyer-ui (D-826): listed (prerender) only while the Group Plan pages are on (shared/groupPlanPages.ts).
+  ...(GROUP_PLAN_PAGES_ENABLED ? [{ route: "/groups/permissions", title: "Group Plan permissions", description: "Choose whether a buyer may prepare referral proposals for you to review. They never see your documents or send anything until you approve.", changefreq: "monthly", priority: "0.1" } satisfies PublicRoute] : []),
   { route: "/drives/new", title: "Create a referral drive", description: "Share 1–10 roles your team is hiring for on a public page open for 30 days. No payment, bonus or guaranteed referral is offered.", changefreq: "monthly", priority: "0.1" },
   { route: "/employer/billing", title: "Employer billing", description: "Control what you spend on sponsored roles and opt-in talent. Nothing is ever for sale about a referral request.", changefreq: "monthly", priority: "0.1" },
   { route: "/employer/opportunities", title: "Sponsor a role", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", changefreq: "monthly", priority: "0.1" },

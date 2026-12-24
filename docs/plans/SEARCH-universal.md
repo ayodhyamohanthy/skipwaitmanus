@@ -1,6 +1,6 @@
 # SEARCH-universal: one search box for company name, job title, job link or company website, leading to the careers job page (D-394)
 
-P0 · Tier 2 · lane `search-universal` · branch `agent/queue/search-universal-links` · epic D-174 · no dependencies
+P0 · Tier 2 · lane `search-universal` · branch `agent/queue/search-universal-links-20261224` (fresh carrier, D-1209) · epic D-174 · depends on `QA-device-cloud` (the device lane)
 
 ## Current handoff (D-1142)
 
@@ -12,6 +12,48 @@ D-617 now governs its field. PR #2277 (`4a1cb1473`) landed the API verdict; #480
 - Test red first at 200, 201, 300, 2,048 and 2,049 characters, including an actual 300-character paste. Carry valid HTTPS posting links through 2,048 untruncated across the client, query and response; open the company with the role named. Reject longer links and cap ordinary text at 200.
 - Compare `agent/queue/search-universal-d463` through `774c9ff76` with main. Check `SearchJobList.tsx` before carrying forward missing behavior and tests: one notice above the list only for server `locationResult.state === "none"`, never inferred from an empty page or unavailable catalog. Mention alternatives only when shown.
 - Check keyboard and screen-reader use; capture 320, 390 and 1280 px. Record the matching deployed web and API SHAs, live results and BrowserStack device evidence, or name each gap and keep the row open.
+
+## Re-sync to D-1230 (24 Dec 2026)
+
+`syncedTo` moves from D-1142 to D-1230. The scope and acceptance in the handoff above are unchanged.
+
+**The decision that names this row**
+- **D-1217:** the row stays `todo`, the "mark it done" re-sync was a false hand-out, and the remaining leg is BrowserStack device evidence on the device lane (`QA-device-cloud`).
+- PR #5443 (merged `79e000f86`) already applied this. Under D-1209 it moved the row to fresh carrier `agent/queue/search-universal-links-20261224`, added `QA-device-cloud` to `dependsOn`, and recorded the live checks passing on web `bcff1ab31` / API `d1a2bdb0f`.
+
+**Why the device runs read `search.field=absent`.** The device journey cannot find the field.
+- `e2e/devices/journeys.ts` (the `company-search` step) looks for the field three ways:
+  - `getByPlaceholder(/job title, a company/i)`;
+  - `getByRole("searchbox")`;
+  - `input[type="search"]`.
+- Production builds with `VITE_COMPANY_TYPEAHEAD: "true"` (`.github/workflows/deploy-pages.yml`), so `/explore` renders the typeahead input: `type="text" role="combobox"`, placeholder "Job title, company or job link" (`client/src/pages/Explore.tsx`).
+- None of the three alternatives can match it. The regex was written in `03f906d31` (23 Dec), after the placeholder already read "Job title, company or job link".
+- Live probe, 24 Dec, web `d1a2bdb0f`, `/explore?q=Wipro` at iPhone 13 size:
+  - the field is visible, with "Wipro" in it and the typeahead open;
+  - the journey's locator finds 0 / 0 / 0 elements;
+  - `getByRole("combobox", { name: /job title, company or job link/i })` finds 1.
+- So `search.field=absent` in device runs 51604127899, 51614083673, 51620725969 and 51622198256 is the journey's selector, not this row's product.
+- The device leg cannot pass until the device lane's row fixes that locator in its own file (for example, the combobox by its accessible name). Filed as #5446. Nothing in this row's code changes.
+
+**The other decisions after D-1142**
+
+| Decision | Effect on this row |
+|---|---|
+| D-1209 | Applied by #5443 (fresh carrier). |
+| D-1158 | Public MCP location mode only; `GET /api/search` is unchanged. Unaffected. |
+| D-1211, D-1221, D-1224 | HCLTech, Wipro and SAP careers sites are never read, and the company door keeps the D-439 request door. A search for those three opens the company with the request door, not careers jobs, so live checks of "careers job links" use other companies. The device journey's Wipro search expects the request sheet, which still holds. |
+| D-1193 | `/explore` demand-link touch targets belong to `SEEKER-touch-targets`'s files. The search box and its Search button are not in that row. Unaffected. |
+| D-1163, D-1205, D-1220 | Separate `/explore` rows (drawer Back, drawer job link, logos) with their own files. Unaffected. |
+| D-1168, D-1212, D-1222 | `/explore` real-device paint is `EXPLORE-real-device-paint`'s row. It can slow the device leg but changes no rule here. |
+| D-1165, D-1192 | The device runner's own state (no-show check, leftovers). Device-lane context only. |
+| D-1146, D-1162, D-1230 | `/start` and `/ask` composer state, not the `/explore` box. Unaffected. |
+| D-1204 | Landing box (`/`, moved out of this row by D-508). Unaffected. |
+| D-1186 | (c) changes `/api/companies/search` (which the typeahead calls), not `GET /api/search`: unknown parameters are ignored, and an over-long `q` is still refused. Consistent with this row's 200 / 2,048 limits. Unaffected. |
+| D-1190 | The device lane's standing rule. Real-device proof runs by itself after each Deploy Web (`quick`) and nightly (`full`), never per pull request. This row's device evidence comes from those runs; nobody dispatches one for it. |
+
+Every other entry from D-1143 to D-1230 concerns another row or process (deploy, picker, group, agent access, admin, QA fixtures, CI) and leaves this row's rule unaffected:
+D-1143, D-1144, D-1148, D-1149, D-1150, D-1154, D-1155, D-1157, D-1164, D-1166, D-1167, D-1169, D-1179–D-1185, D-1187–D-1189, D-1191, D-1194, D-1195, D-1198–D-1203, D-1206–D-1208, D-1210, D-1213–D-1216, D-1218, D-1219, D-1223, D-1225, D-1228.
+(D-1182, D-1183 and D-1184 are touch-target rows for the referrer workspace, `/ask` and the company page. None of them touches the `/explore` box.)
 
 ## The build
 
@@ -142,6 +184,10 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-universal: re-sync to D-1230 (D-202) — Claude Code · db76 — 2026-12-24 — docs only. D-1217 is already applied by #5443 (row `todo` on fresh carrier `agent/queue/search-universal-links-20261224`, depends on `QA-device-cloud`). New: the device runs' `search.field=absent` is the device journey's locator (`e2e/devices/journeys.ts` matches a placeholder regex, `searchbox` and `type=search`, none of which fits the live typeahead combobox), proven live on web `d1a2bdb0f` (field visible; locator 0/0/0; combobox 1). The device leg waits on that locator fix in the device lane's row (#5446).
+- SEARCH-universal: verification re-sync (D-986) — new-provider-19/deepseekv4.1-flash-1214 · 9be6 — 2026-12-24 — live web `bcff1ab3138faed03da24a118df8d8b63455097d` and API `d1a2bdb0f39d517ffc09488b059ec56c2f9bdbd1`, both containing PR #5017 merge `e84615949` (ancestor of both). Passed live: `/explore` input placeholder and aria-label "Job title, company or job link", next step "Search a job title, a company or paste a job link.", commit button "Search" (no "Company search" form name), location input "City, country or Remote" / "Your location"; `/api/search?q=product designer` → kind `job-title`; `stripe.com` → `company-website` to Stripe; `Neutrinos` → `company-name` to `go-neutrinos`; the Greenhouse job link `https://job-boards.greenhouse.io/verkada/jobs/5326620007` → `job-link` resolving Verkada; `product designer in shillong` with `locationDetails=1` → `locationResult: { location: "shillong", state: "none", query: "product designer" }`; posting links at 200/201/300/2,048 characters → `job-link` (200), 2,049 → 400 `Invalid search`, ordinary text over 200 → 400 `Invalid search`; captures at 320/390/1280 in `design/goal-ui/captures/search-universal/` (7 files with manifest). Remaining gap: BrowserStack device evidence — the latest device runs 51622198256, 51620725969, 51614083673 and 51604127899 all read `search.field=absent` on both `ios-large` and the Galaxy S23 Ultra, and fail in the device lane's own journey (`ios-large` referrer-queue timeout; Android reviewer sign-in 429); the device lane is `QA-device-cloud`'s row (`e2e/devices/journeys.ts`), added to `dependsOn`. Row stays `todo` on fresh carrier `agent/queue/search-universal-links-20261224` (D-1209).
+- SEARCH-universal: unblock (D-1217) — new-provider-19/deepseekv4.1-flash-1214 · dc4a — 2026-12-24 — the block raised by da3c (report `bdb875943`) is answered: the row stays `todo` on `agent/queue/search-universal-links`; the landed report naming PR #5139 (`8e39f0867`) is superseded (D-1125) because that merge was a docs-only verification re-sync (captures + packet) that recorded the row staying todo; the remaining leg is BrowserStack device evidence, owned by the device lane (`QA-device-cloud`, `e2e/devices/journeys.ts`), whose latest runs (51604127899, 14:24 UTC 24 Dec) fail at iOS `invite-link` (HTTP 409 `ask_not_waiting`) and Android `send-ask` (click intercepted). No report rewritten, no status change, no runtime change.
+- SEARCH-universal: verification re-sync (D-986) — new-provider-19/deepseekv4.1-flash-1214 · da3c — 2026-12-24 — live web/API `18cfdca99f5da4d9fddf1b51b14af740098e2581` (PR #5017 merged as `e84615949`, an ancestor of live and of origin/main `96cf7cf92`). Passed live: `/explore` input aria-label and placeholder "Job title, company or job link", next step "Search a job title, a company or paste a job link.", commit button "Search" (no "Company search" form name); title + click/Enter runs the search (`/jobs?q=product+designer&loc=India`, 17 in India · 348 across all locations); exact company "Wipro" + Enter opens `/explore/wipro` (click opens the company drawer); `stripe.com` opens Stripe; a 300-character Greenhouse link opens Verkada with the role; `/api/search` carries HTTPS posting links through 2,048 characters (200/201/300/2048 → `job-link`), rejects 2,049 (400) and ordinary text over 200 (400); `product designer in shillong` with `locationDetails=1` answers `locationResult: { location: "shillong", state: "none" }`. Captures at 320/390/1280 in `design/goal-ui/captures/search-universal/` with manifest. Remaining gap: BrowserStack device evidence — runs 51454689095 (`0f0b240d6`) and 51455567550 (`96cf7cf92`) failed at the Android/iOS step; row stays `todo`.
 - SEARCH-universal: in progress (takeover) — GPT-6.3 Astra · b57d — 2026-12-23 — branch `agent/queue/search-universal-links` at `862dbe9c9`; recovering `b5b170a6f` against `7e17bce11`. Live Explore rejected a 300-character posting. Integrated checks, captures and exact-release device proof pending.
 - SEARCH-universal: in progress (takeover) — GPT-6.3 Astra · 8b2c — 2026-12-23 — branch `agent/queue/search-universal-links` at `c34819457`; recovering local commits `0812674d5` and `7e334d9aa` with jobs-first routing from #4899. Integrated checks and live acceptance remain outstanding.
 - SEARCH-universal: in progress — GPT-6.3 Astra · 39cc — 2026-12-23 — branch `agent/queue/search-universal-links`

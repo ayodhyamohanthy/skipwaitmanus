@@ -1334,6 +1334,38 @@ export function blockedReportError(input) {
   return `already reported; nothing changed since ${new Date(report.at).toISOString()}`;
 }
 
+/**
+ * D-1042: a CEO review session reports its docs-only registration pull request as landed on the new row
+ * ("registered D-1021 and Tier 2 row ..."). That is not the row's build landing, so it never closes the row
+ * or hands its landed-report re-sync. A malformed or missing note is not a registration landing.
+ */
+export const isRegistrationLanding = report =>
+  report?.status === "landed" && typeof report.note === "string" && /\bregistered D-\d+\b/i.test(report.note);
+
+/**
+ * D-1125: the merge commit a landed report names ("PR #4705 merged as 07441e860", "PR #5124 merged
+ * bfd6d78da", "PR #5113 merged (5afa0151a", "PR #5100 (merge `7acbfee44`, ...)"), and since D-1212 the
+ * same forms with "into main" or "to main" after the verb ("PR #5324 merged into main as c6b04863d").
+ * Null when the note names no merge; the caller then keeps today's state (fail-open).
+ */
+export function reportMergeSha(note) {
+  if (typeof note !== "string") return null;
+  const match = /\bmerged?\s+(?:(?:into|to)\s+main\s+)?(?:as\s+)?\(?`?([0-9a-f]{7,40})\b/i.exec(note)
+    ?? /\bmerge\s+commit\s+`?([0-9a-f]{7,40})\b/i.exec(note);
+  return match ? match[1] : null;
+}
+
+/**
+ * D-1125: a landed report whose named merge changed only documentation is not the row's build landing.
+ * The picker sets `mergeDocsOnly` from one `git diff --name-only <merge>^ <merge>`; an unreadable diff
+ * leaves it unset, which counts as a landing (fail-open).
+ */
+export const isDocsOnlyLanding = report =>
+  report?.status === "landed" && report.mergeDocsOnly === true;
+
+/** D-1042/D-1125: a registration or docs-only landing never closes the row or hands its landed-report re-sync. */
+export const isNonBuildLanding = report => isRegistrationLanding(report) || isDocsOnlyLanding(report);
+
 /** One row per task with everything every decision reads. */
 function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, landedEvidence = new Map(), prFacts = new Map(), register = [], now = 0, landedUnblocks = new Map() }) {
   const byTask = reportsByTask(reports);
@@ -1378,7 +1410,7 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // D-993: a fresh post-fix round (agent/bug/<n>-r<k>-<slug>, k > 0) is new work; the earlier fix's landed report on
     // the same issue id must not mark it done (D-942), or the issue stays stale and is never handed out again.
     const freshBugRound = isBugIssueTask(task) && Number(task.round ?? task.bugRound ?? 0) > 0;
-    const reportedLanded = !freshBugRound && newestReport?.status === "landed";
+    const reportedLanded = !freshBugRound && newestReport?.status === "landed" && !isNonBuildLanding(newestReport);
     const reportGap = reportedLanded && task.status !== "done"
       ? isBugIssueTask(task) ? null : "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded

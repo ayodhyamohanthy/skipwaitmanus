@@ -128,12 +128,27 @@ describe("the floating cookie notice yields to the page's first step (BUG-2387)"
     expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
   });
 
-  it("on a phone a pinned notice that would cover the first step joins the page; it is never docked aside", () => {
+  it("on a phone the notice stays a pinned bottom sheet instead of joining the page (CONSENT-visible)", () => {
+    // Measured live at 390x844 on 23 Dec: yielding put the notice at document y 4291-4323 in a 4,331px page,
+    // where no first-time visitor ever saw it. It now stays fixed to the bottom edge, where it can be answered.
     Object.assign(layout, { step: { left: 21, right: 299, top: 426, bottom: 474 }, notice: { default: { left: 0, right: 320, top: 435, bottom: 568 }, aside: ZERO } });
     setWindow(320, 568, false);
     render(<><ExploreStep /><CookieConsent /></>);
-    expect(place()).toBe("flow");
-    expect(classes()).not.toContain("fixed");
+    expect(place()).toBe("default");
+    expect(classes()).toContain("fixed");
+    // The bottom-sheet shape at phone widths: edge to edge, anchored to the bottom edge.
+    expect(classes()).toContain("max-gdesk:inset-x-0");
+    expect(classes()).toContain("max-gdesk:bottom-0");
+    expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
+  });
+
+  it("still answers on a phone: both choices dismiss it and store the choice", () => {
+    Object.assign(layout, { step: { left: 0, right: 390, top: 300, bottom: 380 }, notice: { default: { left: 0, right: 390, top: 740, bottom: 844 }, aside: ZERO } });
+    setWindow(390, 844, false);
+    render(<><LandingStep /><CookieConsent /></>);
+    fireEvent.click(screen.getByRole("button", { name: "Essential only" }));
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
   });
 
   it("protects the whole \"Your next step\" box, not only the commit", () => {
