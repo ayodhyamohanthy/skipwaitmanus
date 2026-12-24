@@ -102,6 +102,36 @@ describe("catalog jobs goal page", () => {
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
   });
 
+  // JOBS-page-cls (#5275, D-1213): the full description arrives seconds after the panel opens on a phone. Anything
+  // drawn below it then was pushed out of view (live CLS 0.147), so what follows waits for the description's answer.
+  it("holds the employee invitation and share prompt until the full description answers, then draws them after it", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const pending = new Promise<Response>(resolve => { answer = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/1/description") ? pending : jsonResponse(resultPage())));
+    mount();
+    await screen.findByText(/Loading the full description from Synthetic Co’s careers site/);
+    expect(screen.queryByRole("complementary", { name: "For employees" })).toBeNull();
+    expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
+    answer(jsonResponse({
+      state: "available", jobId: 1, companyName: "Synthetic Co", sourceUrl: "https://careers.synthetic.example/jobs/1",
+      readAt: "2026-12-09T10:00:00.000Z", expiresAt: "2026-12-09T10:15:00.000Z",
+      blocks: [{ type: "paragraph", text: "Own the platform's reliability budget." }],
+    }));
+    const invitation = await screen.findByRole("complementary", { name: "For employees" });
+    const text = screen.getByText("Own the platform's reliability budget.");
+    expect(text.compareDocumentPosition(invitation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(invitation).getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("draws the employee invitation when the full description cannot be shown", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/1/description")
+      ? jsonResponse({ state: "unavailable", jobId: 1, reason: "posting_removed" }) : jsonResponse(resultPage())));
+    mount();
+    expect(await screen.findByRole("complementary", { name: "For employees" })).toBeTruthy();
+    expect(screen.getByText("This posting is no longer on Synthetic Co’s careers site.")).toBeTruthy();
+  });
+
   it("keeps the employee invitation but drops the share prompt when the company has referrers", async () => {
     window.history.replaceState(null, "", "/jobs?job=2");
     respond(); mount();
