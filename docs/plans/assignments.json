@@ -37385,7 +37385,7 @@
         "server/accountPreferences.ts",
         "server/accountPreferences.test.ts",
         "server/privateReferralRoutes.ts",
-        "server/privateReferralRoutes.test.ts",
+        "server/referralOperatingSystemRoutes.test.ts",
         "server/_core/index.ts",
         "client/src/lib/useSignupAttributionSync.ts",
         "client/src/lib/useSignupAttributionSync.test.ts",
