@@ -17856,7 +17856,7 @@
       "tier": 1,
       "lane": "i18n",
       "branch": "agent/claude/d093-language",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [
         "D-093.capture",
