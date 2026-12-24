@@ -58,3 +58,4 @@ Not in scope: the `/api/wall/job-markers` read (open PR #5092, #5054), the `/job
 ## Status
 
 - PERF-job-page-description-lcp: todo — registered by the D-1214 CEO review (docs only); no build yet.
+- PERF-job-page-description-lcp: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch agent/queue/perf-job-page-description-lcp
