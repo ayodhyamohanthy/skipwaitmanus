@@ -36868,6 +36868,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1169 supervision review: on 23 Dec 2026 main CI went red at least 13 times on four e2e races: (A) e2e/fixtures.ts:142 sendAsk never sees the request POST after the phone Send tap; (B) mobile-install-release:111 install sheet not found after accept; (C) mobile-app-shell-release:224/231 back never reaches /explore; (D) mobile-v2-release:108-112 guard throws on the local-only POST /api/auth/passkey/referrer/login/options. Proven flakes on f2f236867, 348d27cab, 5dc9ab076 (vs green f7a964452) and c29b56766 (vs green d5bc4e5d0). A product cause is reported as a bug, never waited out; retries stay 0."
+    },
+    {
+      "id": "INSTALL-success-before-mount",
+      "title": "P0: a referral success that arrives before the deferred install code mounts never offers the install sheet, and its e2e test turns main CI red (race B, #5167)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/INSTALL-success-before-mount.md",
+      "tier": 2,
+      "syncedTo": "D-1179",
+      "lane": "install-success-before-mount",
+      "branch": "agent/queue/install-success-before-mount",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/appBadge.ts",
+        "client/src/lib/appBadge.test.ts",
+        "client/src/components/install/InstallPrompt.tsx",
+        "client/src/components/install/installPrompt.test.tsx",
+        "docs/plans/INSTALL-success-before-mount.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1179 supervision review: race B of D-1169 is a product cause (#5167): notifyInstallSuccess() fires one window event, InstallPrompt listens only after DeferredChrome mounts it (idle up to 2.5 s plus a lazy chunk), so an early accept loses the offer. Proven locally (chunk delayed 8 s: accept 2.8 s, chunk 8.3 s, sheet never opens) and red on main 4 times on 23 Dec and in run 51486689882 on 24 Dec. Fix: record the success in appBadge and read it on mount; keep every offer guard and the deferred mount; no e2e wait, retry or timeout change."
     }
   ]
 }
