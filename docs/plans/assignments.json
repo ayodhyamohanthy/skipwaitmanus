@@ -21414,7 +21414,7 @@
       "tier": 3,
       "lane": "growth-assistant-listings-draft",
       "branch": "agent/queue/growth-assistant-listings-draft",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "epic": "ROADMAP",
