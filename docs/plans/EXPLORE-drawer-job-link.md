@@ -1,6 +1,6 @@
 # EXPLORE-drawer-job-link: the request drawer on /explore drops the typed job link moments after it opens
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1199](../decisions/D-1199.md) · `agent/queue/explore-drawer-job-link` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1203](../decisions/D-1203.md) · `agent/queue/explore-drawer-job-link` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens the request drawer from Find, pastes the official job link, adds reasons and a résumé, and presses Send; the link is gone and Send refuses with "Add the official job link first." They must paste it again. The drawer must keep the link they typed.
 
@@ -22,4 +22,4 @@ The failure screenshot and ARIA snapshot (run 51430513053, shard 3, phone 360x78
 
 ## Status
 
-- EXPLORE-drawer-job-link: todo — registered by CEO review (D-1199) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- EXPLORE-drawer-job-link: todo — registered by CEO review (D-1203) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.

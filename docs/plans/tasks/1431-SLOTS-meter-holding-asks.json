@@ -4,7 +4,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/SLOTS-meter-holding-asks.md",
   "tier": 2,
-  "syncedTo": "D-1195",
+  "syncedTo": "D-1200",
   "lane": "slots-meter-holding-asks",
   "branch": "agent/queue/slots-meter-holding-asks",
   "status": "todo",
@@ -23,5 +23,5 @@
     "docs/plans/SLOTS-meter-holding-asks.md",
     "docs/plans/assignments.json"
   ],
-  "note": "D-1195 CEO review: #5214 — the QA seeker's /requests read \"Open requests 11 of 3\" then \"13 of 3\" while the plan gate allowed the ask. Owner decision (24 Dec 2026, #5214): count only slot-holding asks in the meter; check expiry reconciliation (reconcileExpiredPendingReferrals / isAskExpired) first; a separate waiting line is welcome if cheap; do not relabel the meter as something other than a plan limit. MyRequests.tsx:166 prints slots.open of slots.cap; server/db.ts:4261 getOpenAskSlots counts with openAskCondition (server/planGates.ts:40); the cap check at server/db.ts:3284 skips sandbox and waiting asks. Confirm from the live rows whether the QA seeker's asks are waiting or sandbox-covered before choosing the count."
+  "note": "D-1200 CEO review: #5214 — the QA seeker's /requests read \"Open requests 11 of 3\" then \"13 of 3\" while the plan gate allowed the ask. Owner decision (24 Dec 2026, #5214): count only slot-holding asks in the meter; check expiry reconciliation (reconcileExpiredPendingReferrals / isAskExpired) first; a separate waiting line is welcome if cheap; do not relabel the meter as something other than a plan limit. MyRequests.tsx:166 prints slots.open of slots.cap; server/db.ts:4261 getOpenAskSlots counts with openAskCondition (server/planGates.ts:40); the cap check at server/db.ts:3284 skips sandbox and waiting asks. Confirm from the live rows whether the QA seeker's asks are waiting or sandbox-covered before choosing the count."
 }
