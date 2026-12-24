@@ -1,6 +1,6 @@
 # A11Y-job-page-name-mismatch: the job page is the only surface with a failing accessibility audit
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1229](../decisions/D-1229.md) · `agent/queue/a11y-job-page-name-mismatch` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1236](../decisions/D-1236.md) · `agent/queue/a11y-job-page-name-mismatch` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A screen-reader user on the job page hears a control whose accessible name does not contain its visible text (WCAG 2.5.3); it is the only failing accessibility audit on the site and the quality bar is zero failing audits.
 
@@ -39,8 +39,8 @@ Not in scope: every other accessibility audit (all pass), the job page's perform
 
 - Issue [#5055](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5055) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
 - `docs/DESIGN-BENCHMARK-AUDIT.md` §5; `docs/DESIGN-BENCHMARKS.md`.
-- D-1229, D-437, D-153, D-434, D-200, D-085.
+- D-1236, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- A11Y-job-page-name-mismatch: todo — registered by the D-1229 CEO review (docs only); no build yet.
+- A11Y-job-page-name-mismatch: todo — registered by the D-1236 CEO review (docs only); no build yet.

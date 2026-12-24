@@ -1,6 +1,6 @@
 # PERF-job-page-perf: the job page is the worst page measured — mobile Lighthouse performance 35 against 59 best in class
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P0.** [D-1228](../decisions/D-1228.md) · `agent/queue/perf-job-page-perf` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P0.** [D-1235](../decisions/D-1235.md) · `agent/queue/perf-job-page-perf` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opening a job page on a phone waits on 7518 ms of main-thread work and 1402 ms TBT before the page responds; the job page is where they decide to ask for a referral. The page must reach the 90 mobile performance bar, above the best measured 59 (Wellfound).
 
@@ -45,8 +45,8 @@ Not in scope: the landing score (#5047), the /jobs score (#5051), the job page's
 
 - Issues [#5049](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5049), [#5052](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5052) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
 - `docs/DESIGN-BENCHMARK-AUDIT.md` §13 gap 1; `docs/DESIGN-BENCHMARKS.md`.
-- D-1228, D-437, D-153, D-434, D-200, D-085.
+- D-1235, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- PERF-job-page-perf: todo — registered by the D-1228 CEO review (docs only); no build yet.
+- PERF-job-page-perf: todo — registered by the D-1235 CEO review (docs only); no build yet.

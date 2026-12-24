@@ -1,6 +1,6 @@
 # PERF-jobs-lighthouse: /jobs is the slowest first paint on the site — mobile Lighthouse performance 46 and LCP 11.23 s
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P0.** [D-1227](../decisions/D-1227.md) · `agent/queue/perf-jobs-lighthouse` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P0.** [D-1234](../decisions/D-1234.md) · `agent/queue/perf-jobs-lighthouse` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opening `/jobs` on a phone waits 11 seconds for the first job list while the page loads signed-in panels and fetches the list twice. Search is the product's core surface; the first job row must paint within the 2.5 s LCP bar and the page must reach the 90 performance bar, above the best measured 73 (Naukri) / 3.71 s (LinkedIn).
 
@@ -49,8 +49,8 @@ Not in scope: the landing score (#5047), the job-page score (#5049), the hero is
 
 - Issue [#5051](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5051) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`); related #4987, #4818, #3661.
 - `docs/DESIGN-BENCHMARK-AUDIT.md` §13 gap 1; `docs/DESIGN-BENCHMARKS.md`.
-- D-1227, D-437, D-153, D-434, D-200, D-085.
+- D-1234, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- PERF-jobs-lighthouse: todo — registered by the D-1227 CEO review (docs only); no build yet.
+- PERF-jobs-lighthouse: todo — registered by the D-1234 CEO review (docs only); no build yet.
