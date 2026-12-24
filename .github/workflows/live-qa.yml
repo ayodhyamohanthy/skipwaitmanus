@@ -264,12 +264,14 @@ jobs:
   # D-393 demo referrer (the job-area list only when empty, Save on at most two original New requests), captures
   # /referrer-home and /referrer-setup at 1280 and 390, and restores everything it changed. The journal stays in the
   # runner's private temp directory and is never uploaded; the always() step reconciles from it after a crash,
-  # timeout or cancellation. Only route/width captures and counts-only summaries are uploaded.
+  # timeout or cancellation, and a later run holds until an unrecovered one is restored by hand. Only route/width
+  # captures and counts-only summaries are uploaded.
   referrer-prefs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-prefs' && github.ref == 'refs/heads/main'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: read
     timeout-minutes: 30
     steps:
@@ -283,6 +285,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Hold after an unrecovered run
+        # Packet step 5: no run starts while an earlier one changed the demo referrer without proving its recovery,
+        # until restoration is verified by hand and the repository variable names that run.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REFERRER_PREFS_RESTORED_RUN: ${{ vars.REFERRER_PREFS_RESTORED_RUN }}
+        run: node scripts/live-qa-referrer-prefs.mjs --gate
       - name: Cache the Playwright browser
         uses: actions/cache@v4
         with:

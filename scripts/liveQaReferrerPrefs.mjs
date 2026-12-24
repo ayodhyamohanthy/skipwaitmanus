@@ -311,6 +311,42 @@ export function journalOf(value) {
 /** True once a write may have been sent: only then can there be anything to restore. */
 export const anyWriteSent = journal => journal.changes.some(change => change.state !== "not-sent");
 
+// Packet step 5: after an interruption or a lost runner, no further fixture run starts until restoration is verified.
+// The job and step names below are the ones in .github/workflows/live-qa.yml (pinned by liveQaWorkflows.test.ts).
+export const JOB_NAME = "referrer-prefs";
+export const RUN_STEP = "Prepare, capture and restore";
+export const RECOVER_STEP = "Recover from the journal";
+export const RESTORED_VARIABLE = "REFERRER_PREFS_RESTORED_RUN";
+const runsSchema = z.object({ workflow_runs: z.array(z.object({ id: idSchema })) });
+const jobsSchema = z.object({
+  jobs: z.array(z.object({
+    name: z.string(),
+    conclusion: z.string().nullable(),
+    steps: z.array(z.object({ name: z.string(), conclusion: z.string().nullable() })).optional(),
+  })),
+});
+
+/** Earlier completed dispatch runs, newest first as GitHub lists them, without the current one; or null. */
+export function earlierRunsOf(body, currentRunId) {
+  const parsed = parse(runsSchema, body);
+  return parsed ? parsed.workflow_runs.map(run => run.id).filter(id => String(id) !== String(currentRunId)) : null;
+}
+
+/**
+ * One earlier run's referrer-prefs job: "none" when it never reached its run step (another mode, a hold, a failed
+ * install), "recovered" when the journal recovery step succeeded, otherwise "unrecovered" (a failed, cancelled or
+ * lost recovery, or a job without step records); "unreadable" when the answer is not the expected shape.
+ */
+export function runVerdict(body) {
+  const parsed = parse(jobsSchema, body);
+  if (!parsed) return "unreadable";
+  const job = parsed.jobs.find(item => item.name === JOB_NAME);
+  if (!job || job.conclusion === "skipped") return "none";
+  const steps = job.steps ?? [];
+  if (steps.find(item => item.name === RUN_STEP)?.conclusion === "skipped") return "none";
+  return steps.find(item => item.name === RECOVER_STEP)?.conclusion === "success" ? "recovered" : "unrecovered";
+}
+
 export function newSummary() {
   return {
     mode: MODE, origin: null, release: { web: null, api: null },

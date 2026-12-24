@@ -14,9 +14,9 @@ import { ACCOUNTS, ORIGIN, redactor, signInMessage } from "./live-qa-signed-in.m
 import { trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
-  FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, TARGETS, accessOf, allowedCall, anyWriteSent, captureName, exitCodeOf,
+  FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, captureName, earlierRunsOf, exitCodeOf,
   finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageRequestAllowed, preferencesOf,
-  preflight, recheckProblems, releaseProblems, saveTarget, sameList, seekerRowsOf, setupProblems, undoCall, undoDecision, verifyPrepared,
+  preflight, recheckProblems, releaseProblems, runVerdict, saveTarget, sameList, seekerRowsOf, setupProblems, undoCall, undoDecision, verifyPrepared,
 } from "./liveQaReferrerPrefs.mjs";
 
 const TIMEOUT = 30_000;
@@ -369,6 +369,44 @@ export async function recoverFromJournal({ seeker, referrer, journal }) {
   return finish();
 }
 
+const GITHUB_API = "https://api.github.com";
+const REPOSITORY = /^[A-Za-z0-9-]+\/(?!\.+$)[A-Za-z0-9._-]+$/;
+
+/**
+ * Packet step 5, before any sign-in: walk this workflow's earlier dispatch runs on main, newest first, and hold while
+ * the newest one whose referrer-prefs job reached its run step did not prove its journal recovery - unless the
+ * repository variable names exactly that run after its restoration was verified by hand. Unreadable evidence holds.
+ */
+export async function runHoldGate({ repository, currentRunId, restoredRun = "", fetchJson, appendSummary = async () => {}, log = () => {} }) {
+  const hold = async (runId, reason) => {
+    const where = runId === null ? "" : ` (https://github.com/${repository}/actions/runs/${runId})`;
+    const text = `${reason}${where}. Restore the demo referrer by hand as docs/plans/QA-automated-testers.md describes, then set the repository variable ${RESTORED_VARIABLE} to that run's id.`;
+    log(`::error title=Referrer-prefs QA held::${text}`);
+    await appendSummary(`## Live QA: referrer preferences fixture (HELD)\n\n${text}\n`).catch(() => {});
+    return { code: 1, hold: runId };
+  };
+  if (typeof repository !== "string" || !REPOSITORY.test(repository) || !/^[1-9]\d{0,15}$/.test(String(currentRunId))) {
+    log("::error title=Referrer-prefs QA held::the repository or run identity is malformed; nothing was read or changed");
+    return { code: 1, hold: null };
+  }
+  const base = `${GITHUB_API}/repos/${repository}/actions`;
+  let runs = null;
+  try { runs = earlierRunsOf(await fetchJson(`${base}/workflows/live-qa.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=100`), currentRunId); } catch { runs = null; }
+  if (!runs) return hold(null, "Earlier Live QA runs could not be read, so this run cannot prove the demo referrer was restored");
+  for (const runId of runs) {
+    let verdict;
+    try { verdict = runVerdict(await fetchJson(`${base}/runs/${runId}/jobs?per_page=100`)); } catch { verdict = "unreadable"; }
+    if (verdict === "none") continue;
+    if (verdict === "recovered") break;
+    if (verdict === "unrecovered" && restoredRun === String(runId)) { log(`referrer prefs QA: run ${runId} was marked restored by hand`); break; }
+    return hold(runId, verdict === "unreadable"
+      ? `An earlier Live QA run's jobs could not be read, so this run cannot prove the demo referrer was restored`
+      : `An earlier referrer-prefs run changed the demo referrer and did not prove its recovery`);
+  }
+  log("referrer prefs QA: no unrecovered earlier run");
+  return { code: 0, hold: null };
+}
+
 async function releaseOf(fetchText, origin) {
   const release = { api: null, web: null };
   try {
@@ -455,9 +493,26 @@ export async function runReferrerPrefs({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  if (args.length > 1 || (args.length === 1 && args[0] !== "--recover")) {
-    console.error("usage: node scripts/live-qa-referrer-prefs.mjs [--recover]");
+  if (args.length > 1 || (args.length === 1 && !["--recover", "--gate"].includes(args[0]))) {
+    console.error("usage: node scripts/live-qa-referrer-prefs.mjs [--gate | --recover]");
     process.exit(2);
+  }
+  if (args[0] === "--gate") {
+    const token = process.env.GH_TOKEN ?? "";
+    const { code } = await runHoldGate({
+      repository: process.env.GITHUB_REPOSITORY ?? "",
+      currentRunId: process.env.GITHUB_RUN_ID ?? "",
+      restoredRun: process.env[RESTORED_VARIABLE] ?? "",
+      fetchJson: async url => {
+        if (!token) throw new Error("no token");
+        const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(TIMEOUT), headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } });
+        if (response.status !== 200) throw new Error("the GitHub API refused");
+        return response.json();
+      },
+      appendSummary: value => (process.env.GITHUB_STEP_SUMMARY ? appendFile(process.env.GITHUB_STEP_SUMMARY, value) : Promise.resolve()),
+      log: console.log,
+    });
+    process.exit(code);
   }
   const controller = new AbortController();
   for (const name of ["SIGINT", "SIGTERM"]) process.on(name, () => controller.abort());

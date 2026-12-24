@@ -237,10 +237,10 @@ describe("live QA referrer-prefs mode", () => {
   });
 
   it("masks both demo passwords first and hands them to the runner only through env", () => {
-    const command = "node scripts/live-qa-referrer-prefs.mjs";
+    const signIn = job.indexOf("- name: Prepare, capture and restore");
     expect(job.indexOf("::add-mask::$SEEKER")).toBeGreaterThan(0);
     expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
-    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf(command));
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(signIn);
     expect(step("Prepare, capture and restore")).toContain("REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}");
     expect(step("Prepare, capture and restore")).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
     expect(job).not.toMatch(/REVIEWER_(EMPLOYER|ADMIN)_PASSWORD/);
