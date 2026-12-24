@@ -42,6 +42,16 @@ function parseReceipt(body: unknown): { id: string } {
   if (resend.success) return resend.data;
   return { id: z.object({ request_id: z.string().min(1).max(255) }).parse(body).request_id };
 }
+/**
+ * ONE PROVIDER EVENT, ONE OBLIGATION (owner, 24 Dec 2026). This is the only identity an obligation may have: the
+ * provider event (or the gift, which is its own provider object). A redelivery carries the same event id by
+ * definition, so keying here makes a redelivery idempotent by construction - the insert collides and writes nothing.
+ *
+ * Any future backfill must derive its key from this function's scheme rather than compose its own. Migration 0182
+ * keyed on the activity-log row instead, which let one event hold two rows and made a normal provider retry look like
+ * a second charge; 0187 moves those rows onto this key. The activity log is evidence about a decision, and there can
+ * be several for one event, so it can never be the identity.
+ */
 export function billingReviewKey(input: RetiredPlanAlertInput) {
   const environment = resolveBillingEnvironment();
   const site = environment === "live" ? process.env.CHARGEBEE_LIVE_SITE : process.env.CHARGEBEE_SITE;

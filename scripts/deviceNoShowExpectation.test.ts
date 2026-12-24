@@ -109,8 +109,10 @@ function androidRuns(condition: string | undefined, state: { preflight: "success
 }
 
 describe("P0-device-no-show-state: one explicit expectation for the preflight and both runners", () => {
-  it("declares NO_SHOW_EXPECTED once at job level, preserving off, and binds it to the preflight and both runners", () => {
-    expect(jobEnv[NO_SHOW_EXPECTED_ENV]).toBe("off");
+  it("declares NO_SHOW_EXPECTED once at job level, preserving on, and binds it to the preflight and both runners", () => {
+    // The ladder is on in production since the reviewed release change of 24 Dec 2026, so the device preflight
+    // proves the on-state: {"enabled":true} and 401 from the endpoints rather than 404.
+    expect(jobEnv[NO_SHOW_EXPECTED_ENV]).toBe("on");
     expect(preflight).toBeDefined();
     expect(ios).toBeDefined();
     expect(android).toBeDefined();
