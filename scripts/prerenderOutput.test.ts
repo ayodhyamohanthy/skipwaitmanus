@@ -254,6 +254,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     expect(referrerHome).toContain("<title>Referrer home — skipwait.me</title>");
     expect(referrerHome).toContain('<meta name="robots" content="noindex, follow" />');
     expect(referrerHome).toContain('<link rel="canonical" href="https://skipwait.me/referrer-home" />');
+    // Refs #5089: the snapshot heading carries the same display classes as the React H1, so the snapshot
+    // is the LCP and the later React H1 is not a larger repaint on slow 4G.
+    expect(referrerHome).toContain('<h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1>');
   });
 
   it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {
