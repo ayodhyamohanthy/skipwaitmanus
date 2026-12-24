@@ -432,10 +432,12 @@
       "packet": "docs/plans/SEARCH-universal.md",
       "tier": 2,
       "lane": "search-universal",
-      "branch": "agent/queue/search-universal-links",
+      "branch": "agent/queue/search-universal-links-20261224",
       "status": "todo",
-      "syncedTo": "D-1142",
-      "dependsOn": [],
+      "syncedTo": "D-1230",
+      "dependsOn": [
+        "QA-device-cloud"
+      ],
       "owns": [
         "client/src/pages/Explore.tsx",
         "client/src/pages/explore/**",
@@ -9258,13 +9260,14 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-1228",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
       "branch": "agent/queue/seeker-wait-ui-20261224",
       "dependsOn": [
-        "SEEKER-wait-backend"
+        "SEEKER-wait-backend",
+        "QA-admin-ops-mode"
       ],
       "owns": [
         "client/src/components/requests/CompanyResponseTime.tsx",
@@ -11666,7 +11669,7 @@
       "tier": 2,
       "lane": "design-theme",
       "branch": "agent/queue/d048-dark-mode-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-413",
       "dependsOn": [
         "SHELL-focus-clearance",
@@ -28499,7 +28502,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-surface-signin-intent.md",
       "syncedTo": "D-721",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -33391,7 +33394,7 @@
       "packet": "docs/plans/PERF-phone-budget-2500-next.md",
       "tier": 2,
       "lane": "perf-phone-budget-2500-next",
-      "branch": "agent/queue/perf-phone-budget-2500-next",
+      "branch": "agent/queue/perf-phone-budget-2500-next-20261224",
       "status": "todo",
       "syncedTo": "D-975",
       "dependsOn": [],
@@ -37233,7 +37236,7 @@
       "tier": 2,
       "lane": "picker-report-merge-into-main",
       "branch": "agent/queue/picker-report-merge-into-main",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1212",
       "dependsOn": [],
       "owns": [
@@ -37326,7 +37329,7 @@
       "tier": 2,
       "lane": "admin-supply-reading-email",
       "branch": "agent/queue/admin-supply-reading-email",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1219",
       "dependsOn": [],
       "owns": [
@@ -37375,7 +37378,7 @@
       "syncedTo": "D-1223",
       "lane": "agent-act-ask-draft",
       "branch": "agent/queue/agent-act-ask-draft",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -37429,6 +37432,7 @@
         "vitest.config.ts",
         "scripts/ciChangedScriptTests.mjs",
         "scripts/ciChangedScriptTests.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "docs/plans/CI-changed-script-tests.md",
         "docs/plans/tasks/1445-CI-changed-script-tests.json",
         "docs/plans/assignments.json"
@@ -37502,6 +37506,49 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1230 CEO review: main CI run 51621649779 on b5bebda33, e2e journeys (shard 2/4), e2e/pre-accept-question.e2e.ts:115 at 390 failed at sendAsk(page) with 'No ask request was sent. Beside Send the page says: nothing (no guidance and no error were rendered)'. Trace: fill resolved the input with data-ask-send-field=\"link\" and set https://careers.acme.example/jobs/my1rgmm810-product-designer; blur then resolved <input value=\"\">; failure snapshot shows the link field empty and focused with the alert 'Add the official job link first.'; test timed out waiting for the POST. Same class as #5169 (landing search box, fixed in GlobalLandingHero.tsx by re-reading window.__swLandingQuery in useLayoutEffect) and #5168 (explore drawer). readSendProblem (e2e/fixtures.ts) looks for [data-testid=\"ask-send-error\"], which exists only in AskDrawer.tsx:216; Ask.tsx:205 sendError div has no test id, so the instrumentation reports 'nothing' on /ask. Fix per packet docs/plans/ASK-link-typed-words.md: reproduce twice at 390 on the local e2e server, find the start-up step that resets the composer's url state and make the typed link survive it; add data-testid=\"ask-send-error\" to Ask.tsx:205; red-first tests. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ASK-link-typed-words.md."
+    },
+    {
+      "id": "QA-admin-ops-mode",
+      "title": "A Live QA admin-ops mode proves the signed-in /admin/flow-health panel with the QA admin demo (D-1228)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-admin-ops-mode.md",
+      "tier": 2,
+      "lane": "qa-admin-ops-mode",
+      "branch": "agent/queue/qa-admin-ops-mode",
+      "status": "todo",
+      "syncedTo": "D-1228",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-admin-ops.mjs",
+        "scripts/liveQaAdminOps.test.ts",
+        "docs/plans/QA-admin-ops-mode.md",
+        "docs/plans/tasks/1457-QA-admin-ops-mode.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1228: SEEKER-wait-ui's only remaining acceptance leg is the live signed-in /admin/flow-health panel with the QA admin demo; no Live QA mode visits that route (privacy opens /admin/privacy-requests, safety uses admin APIs, release captures use fictional fixtures). Add a manual-dispatch-only admin-ops mode that signs in as admin@reviewer.skipwait.me (REVIEWER_ADMIN_PASSWORD, REVIEWER_ALLOW_ADMIN=true, D-542) and visits /admin/flow-health at 1280/390/320, asserting the 'First answers after delivery — last 90 days' section (answered/matured captions, empty/error/retry states, baseline preserved) with redacted captures and summary; fails closed without the secret; never the founder account (D-400). No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "PICKER-red-main-starvation",
+      "title": "Red main's fix is never handed out while commits keep landing on it: running-after-red only waits, so fix-main is offered only in the minutes between main CI runs (D-1231)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-red-main-starvation.md",
+      "tier": 2,
+      "lane": "picker-red-main-starvation",
+      "branch": "agent/queue/picker-red-main-starvation",
+      "status": "todo",
+      "syncedTo": "D-1231",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTask.test.ts",
+        "scripts/next-task.mjs",
+        "docs/plans/PICKER-red-main-starvation.md",
+        "docs/plans/tasks/1452-PICKER-red-main-starvation.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085; D-324, D-082): main red 15:12:30-16:22 UTC 24 Dec 2026 (7ae6c50db; registry property after D-1217, fixed by #5420 for #5419). Four PRs merged into red main with auto-merge armed (#5396, #5413, #5418, #5421); each push started a main CI run and pickNextTaskLegacy (scripts/nextTaskCore.mjs:1527) reads running-after-red as a wait only, so main CI read red only 15:12:30-15:17:27, 15:42:22-15:46:25 and 15:54:43-16:00:13 and no fix-main lock was taken in 70 minutes. Fix per packet docs/plans/PICKER-red-main-starvation.md: during running-after-red with no busy fix-main lock and no fix-main lock merged after the red run's at, hand out fix-main for the last red commit (same lock, continue and --task rules as red); red-first tests in scripts/nextTask.test.ts. No CI workflow, required check, auto-merge arming, lock naming, ciStateFromRuns, product, money, login, privacy or legal change."
     }
   ]
 }
