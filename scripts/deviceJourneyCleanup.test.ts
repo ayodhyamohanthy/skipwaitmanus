@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { deviceRunCleanup, deviceRunMarker, sweepDeviceRun } from "./deviceJourneyCleanup.mjs";
+import { DEVICE_LEFTOVER_AGE_MS, deviceRunCleanup, deviceRunMarker, sweepDeviceRun } from "./deviceJourneyCleanup.mjs";
 
 // BUG-5226: the real-device journey left its demo request pending when the send's answer was never seen (requestId
 // stayed null, so nothing was withdrawn and nothing was logged) or when Accept went through but the device never showed
@@ -36,6 +36,48 @@ describe("which requests are this run's own", () => {
     expect(deviceRunCleanup(rows, marker)).toEqual({ stepBack: [], withdraw: [], referred: [] });
     expect(deviceRunCleanup(null, marker)).toEqual({ stepBack: [], withdraw: [], referred: [] });
     expect(deviceRunCleanup([row(58, "pending")], "QA device")).toEqual({ stepBack: [], withdraw: [], referred: [] });
+  });
+});
+
+describe("leftovers of earlier device runs (the 13 left before this fix)", () => {
+  const NOW = Date.parse("2026-12-24T07:00:00.000Z");
+  const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+  const old = (id: number, status: string, over: Record<string, unknown> = {}) => row(id, status, { pitch: note(OTHER), createdAt: ago(180), ...over });
+
+  it("waits longer than the device job's 60-minute limit, so a run still going is never touched", () => {
+    expect(DEVICE_LEFTOVER_AGE_MS).toBe(2 * 60 * 60_000);
+  });
+
+  it("also clears another device run's request once it is older than that", () => {
+    const rows = [old(101, "pending"), old(102, "approved"), old(103, "withdrawn"), row(104, "pending")];
+    expect(deviceRunCleanup(rows, marker, { nowMs: NOW })).toEqual({ stepBack: [102], withdraw: [101, 104], referred: [] });
+  });
+
+  it("leaves a younger, undated or unreadable one, and every request that is not a device run's", () => {
+    const rows = [
+      old(111, "pending", { createdAt: ago(119) }),
+      old(112, "pending", { createdAt: null }),
+      old(113, "pending", { createdAt: "yesterday" }),
+      old(114, "pending", { createdAt: ago(-5) }),
+      old(115, "pending", { pitch: "QA referrer journey request: accepted, stepped back or passed by this run, then withdrawn." }),
+      old(116, "pending", { pitch: "QA device not-a-uuid I build" }),
+      old(117, "pending", { companyDomain: "example.com" }),
+      old(118, "intro_made"),
+    ];
+    expect(deviceRunCleanup(rows, marker, { nowMs: NOW })).toEqual({ stepBack: [], withdraw: [], referred: [] });
+  });
+
+  it("never clears another run's request without a clock", () => {
+    expect(deviceRunCleanup([old(121, "pending")], marker)).toEqual({ stepBack: [], withdraw: [], referred: [] });
+  });
+
+  it("sweeps older leftovers with the run's own, and counts them apart", async () => {
+    const fake = server([old(131, "pending"), old(132, "approved"), row(133, "pending")]);
+    const result = await sweepDeviceRun({ marker, as: fake.as, get: fake.get, post: fake.post, nowMs: NOW });
+    expect(result.problems).toEqual([]);
+    expect(result.undone).toEqual([132, 131, 133]);
+    expect(result.earlier).toBe(2);
+    expect([...fake.rows.values()].map(entry => entry.status)).toEqual(["withdrawn", "withdrawn", "withdrawn"]);
   });
 });
 
@@ -77,7 +119,7 @@ describe("the sweep after the on-screen cleanup", () => {
   it("withdraws the request a send created when its answer was never seen", async () => {
     const fake = server([row(61, "pending"), row(62, "pending", { pitch: note(OTHER) })]);
     const result = await sweepDeviceRun({ marker, as: fake.as, get: fake.get, post: fake.post });
-    expect(result).toEqual({ undone: [61], remaining: [], referred: [], problems: [] });
+    expect(result).toEqual({ undone: [61], remaining: [], referred: [], earlier: 0, problems: [] });
     expect(fake.rows.get(61)?.status).toBe("withdrawn");
     expect(fake.rows.get(62)?.status).toBe("pending");
   });
@@ -85,7 +127,7 @@ describe("the sweep after the on-screen cleanup", () => {
   it("steps back an Accept the device never confirmed, then withdraws it", async () => {
     const fake = server([row(71, "approved")]);
     const result = await sweepDeviceRun({ marker, as: fake.as, get: fake.get, post: fake.post });
-    expect(result).toEqual({ undone: [71], remaining: [], referred: [], problems: [] });
+    expect(result).toEqual({ undone: [71], remaining: [], referred: [], earlier: 0, problems: [] });
     expect(fake.calls).toEqual([
       "as seeker", "GET /api/company-referrals/mine as seeker",
       "as referrer", "POST /api/company-referrals/71/step-back as referrer",
@@ -98,7 +140,7 @@ describe("the sweep after the on-screen cleanup", () => {
   it("only reads when the on-screen cleanup already withdrew it, and signs in only when needed", async () => {
     const fake = server([row(81, "withdrawn")]);
     const result = await sweepDeviceRun({ marker, as: fake.as, get: fake.get, post: fake.post });
-    expect(result).toEqual({ undone: [], remaining: [], referred: [], problems: [] });
+    expect(result).toEqual({ undone: [], remaining: [], referred: [], earlier: 0, problems: [] });
     expect(fake.calls).toEqual(["as seeker", "GET /api/company-referrals/mine as seeker"]);
   });
 
@@ -148,5 +190,6 @@ describe("the device journey wiring", () => {
     expect(journeys.indexOf("sendTapped = true;")).toBeGreaterThan(-1);
     expect(journeys.indexOf("sendTapped = true;")).toBeLessThan(journeys.indexOf('name: "Send referral request"'));
     expect(journeys).toMatch(/if \(sendTapped\) \{\s+const swept = await sweepDeviceRun\(/);
+    expect(journeys).toContain("nowMs: Date.now(),");
   });
 });
