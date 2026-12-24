@@ -1,6 +1,6 @@
 # QA-admin-ops-mode: a Live QA `admin-ops` mode proves the signed-in `/admin/flow-health` panel with the QA admin demo
 
-**Registration · 24 Dec 2026 · `todo` · Tier 2.** [D-1222](../decisions/D-1222.md) · `agent/queue/qa-admin-ops-mode` · no dependencies.
+**Registration · 24 Dec 2026 · `todo` · Tier 2.** [D-1228](../decisions/D-1228.md) · `agent/queue/qa-admin-ops-mode` · no dependencies.
 
 **Who it is for:** the `SEEKER-wait-ui` row and every admin-ops acceptance that needs a live signed-in admin panel proof. The QA admin demo credential is provisioned (D-542, `QA-admin-demo-access` done) and `REVIEWER_ALLOW_ADMIN=true` is in production (`wrangler.jsonc:140`), but no Live QA mode visits `/admin/flow-health`.
 
@@ -25,7 +25,7 @@ The panel section to prove (packet §6): "Admin `/admin/flow-health` gets a flat
   - captures and a redacted `summary.json` are persisted under `live-qa/admin-ops/` (no secrets, emails or personal data).
 - **`scripts/liveQaAdminOps.test.ts`**: unit tests for the mode's pure contracts (config fails closed without the admin secret, the panel assertions and summary completeness, the redaction).
 - **`docs/plans/QA-admin-ops-mode.md`**: this packet.
-- **`docs/plans/tasks/1453-QA-admin-ops-mode.json`**: the task row file.
+- **`docs/plans/tasks/1457-QA-admin-ops-mode.json`**: the task row file.
 - **`docs/plans/assignments.json`**: row state only.
 
 No other files are in this row. No new dependency, schema, migration, switch, environment key, price, money, login, identity, privacy or legal-text change; the privacy and safety modes, the admin routes and the `/admin/flow-health` page stay unchanged.
@@ -42,8 +42,8 @@ No other files are in this row. No new dependency, schema, migration, switch, en
 
 - Block report `9ee3ed79c` (deepseek-v4.1-flash · 0d9f, 24 Dec 2026); PR #5378 (merged 13:24:58Z); packet `docs/plans/SEEKER-wait-expectation.md` §6, §9, Status line 213.
 - `.github/workflows/live-qa.yml:20,551,760`; `scripts/liveQaPrivacy.mjs:17,314`; `scripts/live-qa-safety.mjs:397`; `wrangler.jsonc:140`; `server/_core/reviewerLogin.ts:28`; `e2e/admin-ops-width.e2e.ts:95-96`.
-- D-1222, D-542 (2), D-400, D-438, D-700, D-1209, D-200, D-378.
+- D-1228, D-542 (2), D-400, D-438, D-700, D-1209, D-200, D-378.
 
 ## Status
 
-- QA-admin-ops-mode: todo — registered by the D-1222 SEEKER-wait-ui unblock (docs only); no build yet.
+- QA-admin-ops-mode: todo — registered by the D-1228 SEEKER-wait-ui unblock (docs only); no build yet.
