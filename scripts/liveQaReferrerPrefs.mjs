@@ -75,10 +75,15 @@ export function requestLabel(method, url, origin) {
   return `${method} ${parsed.pathname.replace(/\/\d+(?=\/|$)/g, "/:id")}`;
 }
 
+/** Whether a browser request is one of our own API calls: same origin and a path under /api/. */
+export function ownApiRequest(url, origin) {
+  try { const parsed = new URL(url); return parsed.origin === origin && parsed.pathname.startsWith("/api/"); } catch { return false; }
+}
+
 /** Our own API calls still open when a capture is judged, longest wait first, at most five, labelled with their wait. */
 export function pendingApiRequests(open, origin, nowMs) {
   return open
-    .filter(entry => { try { const url = new URL(entry.url); return url.origin === origin && url.pathname.startsWith("/api/"); } catch { return false; } })
+    .filter(entry => ownApiRequest(entry.url, origin))
     .sort((a, b) => a.startedMs - b.startedMs)
     .slice(0, 5)
     .map(entry => `${requestLabel(entry.method, entry.url, origin)} ${Math.max(0, Math.round(nowMs - entry.startedMs))}ms`);
@@ -305,16 +310,29 @@ export function pageSettled({ hasMain, screen, busy, checking }) {
   return Boolean(hasMain) && !String(screen ?? "").endsWith("-sign-in") && !busy && !checking;
 }
 
-/** How long the page must stay quiet before a capture reads it: the lazy panels mount after the main content. */
-export const QUIET_MS = 600;
+/** How long the settled page must stay quiet before a capture reads it: the lazy panels mount after the main content. */
+export const QUIET_MS = 1000;
 
 /**
- * Whether the page is quiet right now: main present, no section busy and no request to the site in flight. The
- * below-the-fold panels mount lazily after the main content and fetch their own reads (D-1181), so a capture that
- * reads as soon as the main content settles catches their skeletons.
+ * Whether the page is quiet right now: the settled page (past the sign-in screen, main present, no section busy, the
+ * next step not saying it is checking) and no same-origin /api/ request in flight. The below-the-fold panels mount
+ * lazily after the main content and fetch their own reads (D-1181), so a capture that reads as soon as the main
+ * content settles catches their skeletons.
  */
-export function pageQuiet({ hasMain, busy, inFlight }) {
-  return Boolean(hasMain) && !busy && inFlight === 0;
+export function pageQuiet({ hasMain, screen, busy, checking, inFlight }) {
+  return pageSettled({ hasMain, screen, busy, checking }) && inFlight === 0;
+}
+
+/**
+ * BUG-5290: one poll of the settle rule. The page settles only after the quiet state has held continuously for
+ * QUIET_MS: the window starts at the first quiet poll (`quietSinceMs` null), and any poll that is not quiet — a
+ * second wave of panel API calls starting inside the window, a busy section, the checking step, the sign-in screen —
+ * clears it, so the next quiet poll starts a fresh window. Returns the window start to pass to the next poll.
+ */
+export function settleProgress({ state, apiInFlight, nowMs, quietSinceMs, quietMs = QUIET_MS }) {
+  if (!pageQuiet({ ...(state ?? {}), inFlight: apiInFlight })) return { settled: false, quietSinceMs: null };
+  const since = Number.isFinite(quietSinceMs) ? quietSinceMs : nowMs;
+  return { settled: nowMs - since >= quietMs, quietSinceMs: since };
 }
 
 function pageProblems(facts, route) {
