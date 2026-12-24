@@ -24921,7 +24921,7 @@
       "row": "TECH-db-connect-resilience",
       "packet": "docs/plans/TECH-db-connect-resilience.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-db-connect-resilience",
       "title": "A cold container opens its whole MySQL pool before traffic and retries one failed connection",
