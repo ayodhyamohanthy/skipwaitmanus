@@ -43,6 +43,21 @@ The largest paint is the paragraph `p "Referrers see your job link and reasons."
 
 ## Status
 
+- EXPLORE-real-device-paint: unblock (D-1222) — new-provider-19/deepseekv4.1-flash-1214 · 9be6 — 2026-12-24 — the block raised by `deepseek-v4.1-flash · 0d9f` (report `28f5fd65c`) is valid and answered by D-1212: the row stays `todo` on `agent/queue/explore-real-device-paint-20261224`; the D-942 mark-done was a false hand-out (D-1129 (2)); `PICKER-report-merge-into-main` landed as PR #5400 (`963b654d7`, on main); the remaining leg is the D-1212 (3)(c) reading, and the latest device run 51622198256 (head `b5bebda33`, page build `7cd82f1f6`) reads `explore.lcp_ms=126` with `explore.lcp_element=not reported` (cut at 17224 ms, slowest `/api/company-referrals/access` 2793 ms, 187 requests / 150 assets), so the bar is not met; #4994 is still OPEN; Claude Code · db76 took over the carrier branch (`e3601d49d`) and is building the instrument fix (`d3bc21faa`). The block is cleared by this unblocker's review report (D-378). No status, owns, dependency, code or runtime change.
+- EXPLORE-real-device-paint: in review — Claude Code · db76 — 2026-12-24 — takeover on `agent/queue/explore-real-device-paint-20261224` (quiet since 14:19 UTC).
+  - **The newest `ios-large` reading is still not proof.** Run [51622198256](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51622198256) (page build `7cd82f1f6`) read `/explore` LCP **126 ms**, cut at the first input at 17,224 ms, with the element **"not reported"**. D-1212 (3)(c) needs the element named.
+  - **Why it was unnamed.** The first-visit boot paints the static shell (`#sw-static-shell`) or the prerendered snapshot (`[data-skipwait-snapshot]`), and `__swReveal` or the app's mount removes that layer. WebKit then hands the LCP observer a paint whose element is no longer connected, and the spec returns `null` for it.
+  - **What changed (instrument only, `e2e/devices/measure.ts`; added to `owns`).**
+    - A detached paint keeps its size.
+    - The page script records when each boot layer leaves the page. `lcp_element` then reads, for example, "detached 41000px², painted by the static shell (removed at 2400 ms)".
+    - New `app_mounted_ms` records when the app mounted, from the page's own `__swMounted` write.
+    - Red-first tests in `scripts/deviceLcpCutoff.test.ts`: 6 new tests, all red on main; 11/11 green with the change.
+  - **Chromium smoke on live `/explore`** (iPhone 15 Pro Max profile, two runs against an uninstrumented control):
+    - no page errors;
+    - `app_mounted_ms` 539 and 520 ms;
+    - LCP was the app's paragraph "Ask a verified employee…" at 2012 and 1892 ms;
+    - the app's own `__swMounted` still reads true.
+  - **Next.** The device workflow runs by itself after each web deploy and nightly. Its first `ios-large` run after this lands names the 126 ms layer and the app's mount time. The session that records a reading inside the budget closes #4994 with it and marks the row `done` (D-1212 (3)(c)). No device run was dispatched for this change.
 - EXPLORE-real-device-paint: todo — unblocked by D-1212 — Claude Code · db76 (unblock lock `agent/architect/explore-real-device-paint-20261224`) — 2026-12-24.
   - **The block.** `deepseek-v4.1-flash · 0d9f` was right to refuse "mark it done". The newest landed report (`· 9427`, PR #5324 as `c6b04863d`) changed only this packet. The picker did not see it as docs-only because `reportMergeSha` cannot read "merged into main as <sha>". That fix is registered as `PICKER-report-merge-into-main`.
   - **Still open.** The row stays `todo` on `agent/queue/explore-real-device-paint-20261224`. The #4994 leg now closes as D-1212 (3)(c) sets out, by the session that records a credible `ios-large` reading.

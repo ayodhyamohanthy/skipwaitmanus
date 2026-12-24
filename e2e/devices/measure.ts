@@ -25,11 +25,51 @@ const INTERACTIVE = "a[href], button, input, select, textarea, [role=button], [r
 export function installPerformanceObservers(): void {
   const w = window as unknown as {
     __lcp?: number; __cls?: number; __firstInputAt?: number | null;
-    __lcpElement?: { tag: string; src: string; text: string };
+    __lcpElement?: { tag: string; src: string; text: string; size?: number };
+    __swMounted?: boolean; __appMountedAt?: number | null;
+    __bootGone?: { shell: number | null; snapshot: number | null };
   };
   w.__lcp = 0;
   w.__cls = 0;
   w.__firstInputAt = null;
+  w.__appMountedAt = null;
+  w.__bootGone = { shell: null, snapshot: null };
+  // EXPLORE-real-device-paint: the app announces its mount with `window.__swMounted = true` (client/src/main.tsx).
+  // The time of that write is when the app replaced the boot layers, which no paint entry reports on its own.
+  try {
+    let mounted = w.__swMounted;
+    Object.defineProperty(w, "__swMounted", {
+      configurable: true,
+      enumerable: true,
+      get: () => mounted,
+      set: (value: boolean | undefined) => {
+        mounted = value;
+        if (value && w.__appMountedAt === null) w.__appMountedAt = globalThis.performance.now();
+      },
+    });
+  } catch { /* the flag stays a plain property; the mount time is then not reported */ }
+  // The first-visit boot paints the static shell (#sw-static-shell) or the page's prerendered snapshot
+  // ([data-skipwait-snapshot]) before the app mounts, then removes it. A paint of either reaches the LCP observer with
+  // its element already detached, so the time each layer left the page is kept to say which one painted.
+  try {
+    const watcher = new MutationObserver(records => {
+      const gone = w.__bootGone;
+      if (!gone) return;
+      // Both layers are accounted for, or the app has been up for ten seconds: nothing left to learn, so stop watching
+      // the journey's own DOM churn.
+      const settled = typeof w.__appMountedAt === "number" && globalThis.performance.now() - w.__appMountedAt > 10_000;
+      if ((gone.shell !== null && gone.snapshot !== null) || settled) { watcher.disconnect(); return; }
+      for (const record of records) {
+        for (const node of Array.from(record.removedNodes)) {
+          if (!(node instanceof Element)) continue;
+          const now = globalThis.performance.now();
+          if (gone.shell === null && (node.id === "sw-static-shell" || node.querySelector("#sw-static-shell"))) gone.shell = now;
+          if (gone.snapshot === null && (node.matches("[data-skipwait-snapshot]") || node.querySelector("[data-skipwait-snapshot]"))) gone.snapshot = now;
+        }
+      }
+    });
+    watcher.observe(document, { childList: true, subtree: true });
+  } catch { /* no document yet on this engine; the layers are then reported as unknown */ }
   const firstInput = (event: Event) => {
     if (typeof w.__firstInputAt === "number") return;
     // Some engines stamp an input with 0; the read then falls back to the clock the paint entries share.
@@ -47,12 +87,16 @@ export function installPerformanceObservers(): void {
         // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
         // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
         // element, so its absence is recorded as such rather than guessed.
-        const paint = entry as unknown as { element?: Element | null; url?: string };
+        const paint = entry as unknown as { element?: Element | null; url?: string; size?: number };
         const element = paint.element ?? null;
+        // A paint with no element and no image url had its element removed before this callback ran (the spec hides
+        // a node that is no longer connected). Its size is still known, and the boot layers above say who removed it.
+        const detached = element === null && !paint.url;
         w.__lcpElement = {
-          tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
+          tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "detached"),
           src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
           text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+          ...(detached && typeof paint.size === "number" ? { size: paint.size } : {}),
         };
       }
     }).observe({ type: "largest-contentful-paint", buffered: true });
@@ -64,6 +108,30 @@ export function installPerformanceObservers(): void {
       }
     }).observe({ type: "layout-shift", buffered: true });
   } catch { /* not supported on this engine */ }
+}
+
+/**
+ * The largest paint's element in words. A detached element (its node was gone before the observer ran) is named by the
+ * boot layer that was on the page when it painted and left after it, from the removal times the page script kept.
+ */
+export function describeLcpElement(
+  element: { tag: string; src: string; text: string; size?: number } | null,
+  lcp: number | null,
+  bootGone: { shell: number | null; snapshot: number | null } | null,
+): string {
+  if (!element) return "not reported by this engine";
+  if (element.tag === "detached") {
+    const at = lcp ?? 0;
+    const layers = [
+      bootGone?.shell != null && bootGone.shell > at ? `the static shell (removed at ${Math.round(bootGone.shell)} ms)` : null,
+      bootGone?.snapshot != null && bootGone.snapshot > at ? `the prerendered snapshot (removed at ${Math.round(bootGone.snapshot)} ms)` : null,
+    ].filter((layer): layer is string => layer !== null);
+    const size = typeof element.size === "number" ? ` ${Math.round(element.size)}px²` : "";
+    return layers.length
+      ? `detached${size}, painted by ${layers.join(" or ")}`
+      : `detached${size}, removed before the read by an unknown layer`;
+  }
+  return `${element.tag}${element.src ? ` ${element.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${element.text ? ` "${element.text}"` : ""}`;
 }
 
 /** Installs the performance observers a later read needs. Call before the first navigation. */
@@ -80,7 +148,11 @@ export async function watchPerformance(page: Page): Promise<void> {
  */
 export async function performance(page: Page): Promise<Measurement[]> {
   const read = await page.evaluate(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number; __firstInputAt?: number | null; __lcpElement?: { tag: string; src: string; text: string } };
+    const w = window as unknown as {
+      __lcp?: number; __cls?: number; __firstInputAt?: number | null;
+      __lcpElement?: { tag: string; src: string; text: string; size?: number };
+      __appMountedAt?: number | null; __bootGone?: { shell: number | null; snapshot: number | null };
+    };
     const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
     const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const slowest = [...resources].sort((a, b) => b.duration - a.duration);
@@ -111,6 +183,8 @@ export async function performance(page: Page): Promise<Measurement[]> {
       cls: w.__cls ?? null,
       firstInputAt: typeof w.__firstInputAt === "number" ? w.__firstInputAt : null,
       lcpElement: w.__lcpElement ?? null,
+      appMountedAt: typeof w.__appMountedAt === "number" ? w.__appMountedAt : null,
+      bootGone: w.__bootGone ?? null,
       network: connection
         ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
         : "not reported",
@@ -126,9 +200,10 @@ export async function performance(page: Page): Promise<Measurement[]> {
   return [
     { name: "lcp_ms", value: read.lcp === null ? null : Math.round(read.lcp) },
     { name: "cls", value: read.cls === null ? null : Math.round(read.cls * 1000) / 1000 },
-    { name: "lcp_element", value: read.lcpElement
-      ? `${read.lcpElement.tag}${read.lcpElement.src ? ` ${read.lcpElement.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${read.lcpElement.text ? ` "${read.lcpElement.text}"` : ""}`
-      : "not reported by this engine" },
+    { name: "lcp_element", value: describeLcpElement(read.lcpElement, read.lcp, read.bootGone) },
+    // EXPLORE-real-device-paint: when the app replaced the boot layers. A first paint from the static shell or the
+    // prerendered snapshot is a real paint, and this says how long the page then took to become the app.
+    { name: "app_mounted_ms", value: read.appMountedAt === null ? "not reported" : Math.round(read.appMountedAt) },
     // #5249: the reading stops at the first input; this says when that was, or that the page saw none.
     { name: "lcp_cut_at_input_ms", value: read.firstInputAt === null ? "no input before the read" : Math.round(read.firstInputAt) },
     { name: "network", value: read.network },

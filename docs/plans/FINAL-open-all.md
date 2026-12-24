@@ -478,3 +478,21 @@ secrets and webhook endpoint; its build dependency `QA-demo-test-billing-parts` 
 `P1-job-source-create-bounded` (one admin session POST for a slow board; the bounded read, 422 timeout and 500 JSON
 are merged and unit-tested) and `ANALYTICS-clarity-live` (the public Clarity project id secret). No owner row has a
 build precondition left; no new row is needed.
+
+### 5.14 December 24 recount: still no dark switch; the coach's server-on, web-off split is deliberate (D-481)
+
+Recounted on main `d1a2bdb0f`, over the same switch set as §5.13. There is still **no switched-off feature without a finishing row or a recorded deliberate-off decision**.
+
+- **Production config.** The only `false` values are `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` (`GROUP-release`, owner).
+- **Off code constants.** These are §5.13's list less the nine that `RELEASE-nine-switches` (`2dee7b0a9`, 23 Dec) turned on.
+  - Still off: `GROUP_PLAN_PAGES_ENABLED`, `WHATSAPP_ALERTS_ENABLED`, `REACH_TELEMETRY_ENABLED` and `PAY_FORWARD_INSIDER_ENABLED`.
+  - Deliberately off: `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED`.
+- **One split that looks like a dark switch but is not.**
+  - `wrangler.jsonc` sets `REASONS_COACH_ENABLED: "true"`, while `deploy-pages.yml` builds the web with `VITE_REASONS_COACH_ENABLED: "false"`.
+  - `3be77af16` (23 Dec) hid the coaching control while the provider is unfunded, so a seeker is never offered a coach that answers "not available".
+  - Its finish is `REASONS-coach-release` (owner: the dated sole-provider and funding terms). No new row is needed.
+- **Open bug issues (30).** Every issue the picker can hand out has either a merged fix or a live `agent/bug/<n>` branch, so none is unowned.
+  - Nine stay open after their fix merged, waiting for the live proof D-409 asks of the filer: #4818, #4939, #4968 (#4997), #5089 (#5164), #5226, #5233, #5249, #5265 and #5415 (#5417). They hold no build.
+- **Client fixes and the web deploy.** The web deploys the commit the live API serves (REL-web-follows-api).
+  - While main was red (15:12–16:22 UTC), the two dispatched API deploys for `c1ab0fadf` and `cccb00bec` stopped after resolving their target. Client-only fixes from that hour (job-page CLS `c1ab0fadf`, Send focus #5417) therefore ride on the `bcff1ab31` API rollout that was running at this recount.
+  - The general case, a catch-up skipped and never raised again, is `DEPLOY-web-catch-up-no-retry` (done). No new row is needed.

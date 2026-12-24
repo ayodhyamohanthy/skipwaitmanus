@@ -45,6 +45,9 @@ import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type Referra
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
+import { REASONS_COACH_LIMIT_MESSAGE, reasonsCoachInputSchema, reasonsCoachRequestKeySchema, reasonsCoachResponseSchema, type ReasonsCoachInput } from "../shared/reasonsCoach";
+import type { ReasonsCoachBudgetAdmission, ReasonsCoachCapability } from "./reasonsCoachBudgetStore";
+import type { ReasonsCoachCallResult } from "./reasonsCoachProvider";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -613,6 +616,18 @@ export type SeekerAgentRouteDeps = {
    */
   smartPitch?: (userId: number, input: { attachmentId: number; targetRoleUrl: string; companyDomain?: string }) => Promise<{ draft: string; pdfUsed: boolean }>;
   /**
+   * D-443 (2), AGENT-ACT-reasons-coach: the person's own reasons coach (`createReasonsCoachService`),
+   * always admitted and called with the grant owner's account id, so the same durable free-only
+   * budget stop (D-426), per-person and global daily caps, HMAC'd replay keys, one-shot capability
+   * and output guard stay single-sourced. `admit` already answers `unavailable` while the coach
+   * switch is off. Optional so an older caller answers 503 until wired.
+   */
+  reasonsCoach?: {
+    ready(): boolean;
+    admit(attempt: { accountId: number; key: string; input: ReasonsCoachInput }): Promise<ReasonsCoachBudgetAdmission>;
+    call(request: { capability: ReasonsCoachCapability; accountId: number; input: ReasonsCoachInput }): Promise<ReasonsCoachCallResult>;
+  };
+  /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
    * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
@@ -1135,6 +1150,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // D-443 (2), AGENT-ACT-smart-pitch: explicit route-level limiter on the starting-draft handler, beside the per-grant cap.
   const smartPitchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // D-443 (2), AGENT-ACT-reasons-coach: explicit route-level limiter on the coach handler, beside the per-grant cap.
+  const reasonsCoachLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
   const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
@@ -3202,6 +3219,78 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch failed" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
+    }
+  });
+
+  /**
+   * D-443 (2), AGENT-ACT-reasons-coach: the same questions the ask composer's "Sharpen this" asks,
+   * from the grant owner's own three reasons, through the person's own reasons-coach service and
+   * budget. Needs the existing `draft` scope; the answers, limits and sentences match
+   * `/api/ask/reasons-coach`. One audit event per call; its detail never names the reasons, role
+   * title, company name, questions, receipt or key.
+   */
+  app.post("/api/agent/v1/reasons-coach", reasonsCoachLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const action = "agent.reasons_coach";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const record = (outcome: "success" | "denied" | "failure", detail: string) =>
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail });
+    const unavailable = (detail: string) => {
+      record("failure", detail);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.reasonsCoachUnavailable });
+    };
+    if (!grant.canDraft) {
+      record("denied", AGENT_ERROR.reasonsCoachScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.reasonsCoachScope });
+    }
+    // The person's route caps the body at 4096 bytes; the app-wide JSON parser runs first here.
+    if (Buffer.byteLength(JSON.stringify(req.body ?? {})) > 4096) {
+      record("denied", "body too large");
+      return noStore(res).status(413).json({ error: "Request body is too large" });
+    }
+    const parsed = reasonsCoachInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      record("denied", "invalid input");
+      return noStore(res).status(400).json({ error: "Send three reasons of up to 140 characters each, with only an optional role and company." });
+    }
+    const rawKey = req.headers["idempotency-key"];
+    const key = typeof rawKey === "string" || rawKey === undefined ? reasonsCoachRequestKeySchema.safeParse(rawKey) : null;
+    if (!key || !key.success) {
+      record("denied", "invalid key");
+      return noStore(res).status(400).json({ error: "Send a valid Idempotency-Key header." });
+    }
+    // No key: help-only, with no admission, storage or provider call (as the person's route).
+    if (key.data.state === "legacy") {
+      record("success", "help only");
+      return noStore(res).json({ questions: [] });
+    }
+    const coach = deps.reasonsCoach;
+    if (!coach) return unavailable("coach not wired");
+    try {
+      if (!coach.ready()) return unavailable("coach not ready");
+      const admission = await coach.admit({ accountId: grant.userId, key: key.data.key, input: parsed.data });
+      if (admission.state === "replay") {
+        record("success", "replay");
+        return noStore(res).json({ questions: [] });
+      }
+      if (admission.state === "key_conflict") {
+        record("denied", "key conflict");
+        return noStore(res).status(409).json({ error: "This request conflicts with an earlier coaching attempt." });
+      }
+      if (admission.state === "exhausted") {
+        record("denied", "daily limit");
+        setRetryAfter(res, admission.retryAfterSeconds);
+        return noStore(res).status(429).json({ error: REASONS_COACH_LIMIT_MESSAGE });
+      }
+      if (admission.state !== "admitted") return unavailable("coach unavailable");
+      const result = await coach.call({ capability: admission.capability, accountId: grant.userId, input: parsed.data });
+      if (result.state !== "completed" || result.outcome !== "succeeded") return unavailable("coach call failed");
+      const view = reasonsCoachResponseSchema.parse({ questions: result.questions });
+      record("success", `questions ${view.questions.length}`);
+      return noStore(res).json(view);
+    } catch {
+      return unavailable("coach call failed");
     }
   });
 
