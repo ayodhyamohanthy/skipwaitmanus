@@ -21367,7 +21367,7 @@
       "tier": 2,
       "lane": "growth-activation-metric",
       "branch": "agent/queue/growth-activation-metric",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
