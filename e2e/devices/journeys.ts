@@ -22,7 +22,10 @@ import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY, trpcJson } from "../../scripts/liveQaJourneyContracts.mjs";
 import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyCleanup.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
-import { focusWalk, offlineNavigation, pageAudit, performance, report, tapTargets, watchPerformance } from "./measure";
+import {
+  clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, offlineNavigation, pageAudit,
+  performance, report, tapTargets, watchPerformance,
+} from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
 
@@ -432,6 +435,22 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       measured.taken.push({ name: "ask.send_guidance", value: sendState.guidance || "none" });
       measured.taken.push({ name: "ask.cost_line_at_send", value: sendState.cost || "none" });
       measured.taken.push({ name: "ask.online", value: String(sendState.online) });
+      // QA-device-hit-checks (#5395, #5219): with the keyboard still open, read what a tap at Send's centre would land on,
+      // in the layout coordinates the page itself uses. Playwright's own hit check maps its point through the visual
+      // viewport, which the keyboard shrinks and pans, and on the S23 it named the sheet's scrolling body as covering a
+      // footer button nothing covered. This gate fails only on a real cover, and names it.
+      const keyboardOpen = await controlClearance(page, "Send referral request");
+      measured.taken.push(...clearanceMeasurements("ask.send_keyboard_open", keyboardOpen));
+      const covered = clearanceVerdict(keyboardOpen);
+      if (covered) throw new Error(`the Send tap would miss: ${covered}`);
+      // Then the tap a person makes: the keyboard closed (the field blurred) and the visual viewport settled first.
+      const keyboard = await closeKeyboard(page);
+      measured.taken.push({
+        name: "ask.keyboard_close",
+        value: `visual height ${keyboard.before ?? "unsupported"} -> ${keyboard.after ?? "unsupported"}`,
+        detail: keyboard.settled ? "settled" : "still changing after 5 s",
+      });
+      measured.taken.push(...clearanceMeasurements("ask.send_keyboard_closed", await controlClearance(page, "Send referral request")));
       sendTapped = true;
       await page.getByRole("button", { name: "Send referral request", exact: true }).click();
       const response = await sent;
@@ -505,8 +524,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
       await queued.click();
-      await page.waitForURL(url => url.pathname === `/conversation/${requestId}`, { timeout: STEP_TIMEOUT });
+      // QA-device-hit-checks (#5465): the iPhone bridge does not report a client-side route change as a navigation, so
+      // waiting for the URL timed out on a page that had already opened the request. The conversation's own action is
+      // the proof it opened; the address is then read from the page itself.
       await expect(page.getByRole("button", { name: "Accept & connect", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect.poll(() => page.evaluate(() => location.pathname), { timeout: STEP_TIMEOUT, message: "the referrer is on the request's conversation" })
+        .toBe(`/conversation/${requestId}`);
     });
 
     await step(page, info, "accept", async () => {
