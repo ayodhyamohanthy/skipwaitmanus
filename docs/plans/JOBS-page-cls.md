@@ -24,3 +24,7 @@ The aside is rendered by `client/src/pages/jobs/JobsResultsDetail.tsx:40-45` and
 ## Not in scope
 
 No price, money, login, identity, privacy or legal-text change. No new dependency.
+
+## Status
+
+- JOBS-page-cls: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/jobs-page-cls.
