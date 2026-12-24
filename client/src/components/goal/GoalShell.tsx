@@ -2,7 +2,7 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
@@ -156,6 +156,43 @@ function AccountSlot({ account, variant }: { account: GoalShellProps["account"];
   );
 }
 
+const PHONE_KEYBOARD_QUERY = "(max-width: 640px)";
+/** A soft keyboard takes a large share of the layout viewport; browser chrome takes far less. */
+const KEYBOARD_MIN_SHRINK_PX = 120;
+
+/**
+ * ASK-keyboard-send-clearance (issue #5219): on Android the soft keyboard shrinks the visual viewport
+ * while the layout viewport keeps its height, so the sticky bottom bar stays at the layout bottom and
+ * covers the composer's Send button. True only on a phone while the visual viewport is much shorter
+ * than the layout viewport; an unknown viewport or a closed keyboard keeps the bar.
+ */
+export function usePhoneKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const phone = typeof window.matchMedia === "function" ? window.matchMedia(PHONE_KEYBOARD_QUERY) : null;
+    const update = () => {
+      const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+      const shrunk = viewport.height > 0 && layoutHeight - viewport.height > KEYBOARD_MIN_SHRINK_PX;
+      setOpen(Boolean(phone?.matches) && shrunk);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    phone?.addEventListener("change", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      phone?.removeEventListener("change", update);
+    };
+  }, []);
+  return open;
+}
+
 export function GoalShell({
   active,
   verifiedReferrer,
@@ -197,6 +234,9 @@ export function GoalShell({
   const balanceError = visibleCredits?.state === "error";
   // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
   const app = useMobileAppShell();
+  // ASK-keyboard-send-clearance (issue #5219): the phone bottom bar never covers a keyboard-open action.
+  const keyboardOpen = usePhoneKeyboardOpen();
+  const bottomBarHidden = hideBottomBar || keyboardOpen;
   const sidebarLinkClass = (isCurrent: boolean) => cn(
     "flex h-10 w-full items-center gap-3 rounded-g-tile px-3 text-g-small font-medium transition-colors duration-(--g-dur-hover) ease-g-out",
     isCurrent ? "bg-g-ink font-semibold text-g-surface" : "text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink",
@@ -220,15 +260,16 @@ export function GoalShell({
     <div
       data-testid="goal-shell"
       data-mobile-app-shell={app.enabled ? "" : undefined}
+      data-goal-keyboard-open={keyboardOpen ? "" : undefined}
       className={cn(
         "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
         drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)] min-[1024px]:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
         "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
         balanceError
-          ? hideBottomBar
+          ? bottomBarHidden
             ? "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px),auto)]"
             : "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px-56px),auto)_56px]"
-          : hideBottomBar
+          : bottomBarHidden
             ? "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px),auto)]"
             : "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px-56px),auto)_56px]",
       )}
@@ -344,7 +385,7 @@ export function GoalShell({
       {drawer ? <div className="max-gdesk:hidden max-[1023px]:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
 
       {/* Phone bottom bar */}
-      {!hideBottomBar ? (
+      {!bottomBarHidden ? (
         <nav data-goal-bottom-bar="" aria-label="Primary" className="gdesk:hidden max-gdesk:sticky max-gdesk:bottom-0 max-gdesk:z-20 max-gdesk:col-start-1 max-gdesk:row-start-2 max-gdesk:row-end-[-1] max-gdesk:self-end flex h-14 items-stretch border-t border-g-hairline bg-g-surface">
           {items.map(item => (
             <a
