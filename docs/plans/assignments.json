@@ -24223,7 +24223,7 @@
       "row": "EXPLORE-slug-leftovers",
       "packet": "docs/plans/EXPLORE-slug-leftovers.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-slug-leftovers",
       "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
