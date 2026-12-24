@@ -14,8 +14,8 @@ import { ACCOUNTS, ORIGIN, redactor, signInMessage } from "./live-qa-signed-in.m
 import { trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
-  FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, busySectionsIn, captureName, earlierRunsOf,
-  exitCodeOf, finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageRequestAllowed, pageSettled, pendingApiRequests, preferencesOf,
+  FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, QUIET_MS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, busySectionsIn, captureName, earlierRunsOf,
+  exitCodeOf, finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageQuiet, pageRequestAllowed, pageSettled, pendingApiRequests, preferencesOf,
   preflight, recheckProblems, releaseProblems, requestLabel, runVerdict, saveTarget, sameList, seekerRowsOf, setupProblems, undoCall, undoDecision, verifyPrepared,
 } from "./liveQaReferrerPrefs.mjs";
 
@@ -95,19 +95,50 @@ async function settle(page, timeout) {
   // no longer says it is checking; otherwise reported as loading. The sign-in screen renders before auth resolves
   // and has neither loading marker, so waiting only on those returned early and captured the loading state (D-1181).
   const deadline = Date.now() + timeout;
-  for (;;) {
-    const state = await page.evaluate(() => {
-      const main = document.querySelector("main[data-goal-page]");
-      return {
-        hasMain: Boolean(main),
-        screen: main?.getAttribute("data-skipwait-screen") ?? null,
-        busy: Boolean(main?.querySelector('[aria-busy="true"]')),
-        checking: /We are checking/.test(main?.textContent ?? ""),
-      };
-    }).catch(() => null);
-    if (state && pageSettled(state)) break;
-    if (Date.now() >= deadline) break;
-    await page.waitForTimeout(100);
+  const origin = new URL(page.url()).origin;
+  const open = new Set();
+  const track = request => { try { if (new URL(request.url()).origin === origin) open.add(request); } catch { /* not a URL */ } };
+  const done = request => { open.delete(request); };
+  page.on("request", track);
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  try {
+    for (;;) {
+      const state = await page.evaluate(() => {
+        const main = document.querySelector("main[data-goal-page]");
+        return {
+          hasMain: Boolean(main),
+          screen: main?.getAttribute("data-skipwait-screen") ?? null,
+          busy: Boolean(main?.querySelector('[aria-busy="true"]')),
+          checking: /We are checking/.test(main?.textContent ?? ""),
+        };
+      }).catch(() => null);
+      if (state && pageSettled(state)) break;
+      if (Date.now() >= deadline) break;
+      await page.waitForTimeout(100);
+    }
+    // The below-the-fold panels mount lazily after the main content and fetch their own reads (D-1181): wait until
+    // no section is busy and no request to the site is in flight for a quiet window, so the capture reads the
+    // settled page instead of the panels' skeletons.
+    let quietSince = Date.now();
+    for (;;) {
+      const state = await page.evaluate(() => {
+        const main = document.querySelector("main[data-goal-page]");
+        return { hasMain: Boolean(main), busy: Boolean(main?.querySelector('[aria-busy="true"]')) };
+      }).catch(() => null);
+      const now = Date.now();
+      if (state && pageQuiet({ hasMain: state.hasMain, busy: state.busy, inFlight: open.size })) {
+        if (now - quietSince >= QUIET_MS) break;
+      } else {
+        quietSince = now;
+      }
+      if (now >= deadline) break;
+      await page.waitForTimeout(100);
+    }
+  } finally {
+    page.off("request", track);
+    page.off("requestfinished", done);
+    page.off("requestfailed", done);
   }
   await page.waitForTimeout(400);
 }

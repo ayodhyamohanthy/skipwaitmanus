@@ -305,6 +305,18 @@ export function pageSettled({ hasMain, screen, busy, checking }) {
   return Boolean(hasMain) && !String(screen ?? "").endsWith("-sign-in") && !busy && !checking;
 }
 
+/** How long the page must stay quiet before a capture reads it: the lazy panels mount after the main content. */
+export const QUIET_MS = 600;
+
+/**
+ * Whether the page is quiet right now: main present, no section busy and no request to the site in flight. The
+ * below-the-fold panels mount lazily after the main content and fetch their own reads (D-1181), so a capture that
+ * reads as soon as the main content settles catches their skeletons.
+ */
+export function pageQuiet({ hasMain, busy, inFlight }) {
+  return Boolean(hasMain) && !busy && inFlight === 0;
+}
+
 function pageProblems(facts, route) {
   if (facts.status !== 200) return [`the page answered ${facts.status ?? "nothing"}`];
   if (facts.redirected) return ["the page was reached through a redirect"];
