@@ -5,7 +5,7 @@
 // composed note, attachment, company slug, posted-role id) never changes.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 // SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
@@ -499,5 +499,45 @@ describe("Ask composer presence (D-832)", () => {
     await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
     expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
     expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+});
+
+describe("Ask keyboard clearance (issue #5219)", () => {
+  it("hides the phone bottom bar while the soft keyboard is open so the Send button is clear", async () => {
+    stub();
+    const listeners = new Map<string, Set<() => void>>();
+    const viewport = {
+      height: 692, width: 384, offsetTop: 0,
+      addEventListener(type: string, listener: () => void) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(listener);
+      },
+      removeEventListener(type: string, listener: () => void) { listeners.get(type)?.delete(listener); },
+    };
+    const originalInnerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");
+    const originalClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, "clientHeight");
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 692 });
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 692 });
+    try {
+      renderPage();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy());
+      expect(document.querySelector("[data-goal-bottom-bar]")).not.toBeNull();
+      act(() => {
+        viewport.height = 382;
+        for (const listener of Array.from(listeners.get("resize") ?? [])) listener();
+      });
+      expect(document.querySelector("[data-goal-bottom-bar]")).toBeNull();
+      expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy();
+      act(() => {
+        viewport.height = 692;
+        for (const listener of Array.from(listeners.get("resize") ?? [])) listener();
+      });
+      expect(document.querySelector("[data-goal-bottom-bar]")).not.toBeNull();
+    } finally {
+      delete (window as { visualViewport?: unknown }).visualViewport;
+      if (originalInnerHeight) Object.defineProperty(window, "innerHeight", originalInnerHeight);
+      if (originalClientHeight) Object.defineProperty(document.documentElement, "clientHeight", originalClientHeight);
+    }
   });
 });

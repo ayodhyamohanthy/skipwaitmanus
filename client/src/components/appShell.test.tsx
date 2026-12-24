@@ -140,6 +140,29 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
   });
 
+  it("signed out, renders Sign in as one interactive element - no button nested in the link and no link nested in a button", () => {
+    state.signedIn = false;
+    for (const route of ["/referrer", "/referrer-home", "/referrer-setup", "/referrer/impact", "/verify", "/settings"]) {
+      state.path = route;
+      const { container, unmount } = render(<AppShell><p>page</p></AppShell>);
+      // The production bug: <Link><GoalButton>Sign in</GoalButton></Link> renders a
+      // <button> inside an <a href> - invalid HTML and two Tab stops for one action.
+      expect(container.querySelectorAll("a[href] button"), route).toHaveLength(0);
+      expect(container.querySelectorAll("button a[href]"), route).toHaveLength(0);
+      const signInLinks = screen.getAllByRole("link", { name: "Sign in" });
+      expect(signInLinks.length, route).toBeGreaterThan(0);
+      for (const link of signInLinks) {
+        expect(link.querySelector("button, a"), route).toBeNull();
+        expect(link.querySelectorAll("[tabindex], input, select, textarea"), route).toHaveLength(0);
+        expect(link.getAttribute("data-testid"), route).toBe("goal-button");
+        expect(link.tabIndex, route).toBe(0);
+      }
+      // One focusable control per layout: no separate Sign in button remains.
+      expect(screen.queryAllByRole("button", { name: "Sign in" }), route).toHaveLength(0);
+      unmount();
+    }
+  });
+
   it("pins the phone bottom bar sticky in view, and drops bar plus track on an opened request", () => {
     state.path = "/explore"; state.referrer = "unverified"; state.signedIn = true;
     const { container } = render(<AppShell><p>page</p></AppShell>);

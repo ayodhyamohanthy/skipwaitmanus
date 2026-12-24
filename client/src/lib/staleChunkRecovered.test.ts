@@ -55,6 +55,16 @@ describe("a stale page file that fails anywhere gets the same one reload", () =>
     expect(reload2).toHaveBeenCalledTimes(1);
   });
 
+  // BUG-5301: while offline a failed chunk fetch is the network, not a stale deploy file; reloading landed on
+  // the browser's offline error page and blanked the page.
+  it("never reloads while the browser is offline", () => {
+    const reload = vi.fn();
+    const offline = { now: () => 60_000 * 50, storage: () => null, reload, online: () => false };
+    expect(reloadOnceForStaleChunk(offline)).toBe(false);
+    expect(recoverFromStaleChunk(new Error("Failed to fetch dynamically imported module: https://skipwait.me/assets/DeviceAutoPrompt-x.js"), offline)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it("leaves an ordinary error to the error screen and to Sentry", () => {
     const reload = vi.fn();
     const deps = { now: () => 60_000 * 40, storage: () => null, reload };
