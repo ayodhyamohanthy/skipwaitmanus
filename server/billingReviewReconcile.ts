@@ -36,7 +36,19 @@ export type HeldTerm = {
  * What the provider says the invoice is attached to now. The parked row usually names no subscription - that is why it
  * was parked - so the invoice is read at reconcile time rather than trusted from the row.
  */
-export type InvoiceTruth = { subscriptionId?: string; amount?: number; currency?: string; status?: string; customerId?: string };
+export type InvoiceTruth = {
+  subscriptionId?: string;
+  amount?: number;
+  currency?: string;
+  status?: string;
+  customerId?: string;
+  /**
+   * Why the provider read failed, when it did. A read that failed and a read that found nothing are different facts: the
+   * first says nothing about the invoice, the second says the invoice is not there. Only the read is present when it
+   * happened, and only this field is present when it did not.
+   */
+  unread?: string;
+};
 
 /** The plan an amount buys in the frozen price book, when it buys one at all. */
 export type CatalogPlan = { planId: string; itemPriceId: string };
@@ -54,6 +66,11 @@ export type CustomerMatch = {
   catalogPlan?: CatalogPlan | null;
   /** True only when the provider invoice itself was read, so its amount and customer are facts, not the row's claims. */
   read?: boolean;
+  /**
+   * The provider's own words when the read failed. Carried into the parked row so lastError can say "401 Unauthorized"
+   * instead of leaving an operator to guess whether the account is empty or the credential is wrong.
+   */
+  unread?: string;
 };
 
 export type InvoiceResolution =
@@ -130,7 +147,8 @@ export function decideInvoiceResolution(
     // 2026). Answering "the account holds no term" here would state something we never asked: the row keeps the reason
     // it was parked for, and an admin reading lastError is not told a fact we do not have.
     if (!customer.read) {
-      return { status: "stay", reason: "no_subscription_on_invoice", note: "the invoice names no subscription and the provider invoice could not be read, so which account paid it is not known yet" };
+      const why = customer.unread ? ` (${customer.unread})` : "";
+      return { status: "stay", reason: "no_subscription_on_invoice", note: `the invoice names no subscription and the provider invoice could not be read${why}, so which account paid it is not known yet` };
     }
     // Nothing is held on the account. An invoice that buys no plan at all is answered here rather than parked forever;
     // an invoice that does buy a plan stays parked, because money was taken and nothing was given for it.
@@ -238,7 +256,7 @@ export async function reconcileParkedInvoices(store: ReconcileStore, options: { 
       const customerId = truth?.customerId;
       const onAccount = customerId && store.customerTerm ? await store.customerTerm(customerId).catch(() => null) : null;
       const catalogPlan = store.catalogPlan ? await store.catalogPlan(evidence.amount, evidence.currency).catch(() => null) : undefined;
-      customer = { customerId, held: onAccount, catalogPlan, read: Boolean(truth) };
+      customer = { customerId, held: onAccount, catalogPlan, read: Boolean(truth) && !truth?.unread, unread: truth?.unread };
     }
     const decision = decideInvoiceResolution({ ...evidence, subscriptionId }, held, { subscriptionFrom, customer });
     if (decision.status === "resolve") {
