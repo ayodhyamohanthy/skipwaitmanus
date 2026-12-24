@@ -43,3 +43,15 @@ export function withTimeBound(timeoutMs: number, callerSignal?: AbortSignal): Ti
     },
   };
 }
+
+/**
+ * A signal that aborts after `timeoutMs`, the same shape as the native
+ * `AbortSignal.timeout` on the browsers that have it (a TimeoutError reason, and a timer that
+ * fires whether or not anyone is still listening). Use `withTimeBound` instead when the caller
+ * also needs to know whether its own deadline is what ended the work.
+ */
+export function timeoutSignal(timeoutMs: number): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(new DOMException("The operation timed out.", "TimeoutError")), timeoutMs);
+  return controller.signal;
+}
