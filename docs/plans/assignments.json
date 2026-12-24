@@ -24743,7 +24743,7 @@
       "row": "TECH-employer-review-copy",
       "packet": "docs/plans/TECH-employer-review-copy.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-employer-review-copy",
       "title": "Sponsor roles names the review, not a connection problem",
