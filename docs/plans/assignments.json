@@ -34416,7 +34416,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
-      "syncedTo": "D-999",
+      "syncedTo": "D-1221",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -34439,7 +34439,9 @@
         "docs/plans/JOBS-engine.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md."
+      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md.",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The only remaining acceptance leg is the live readback: an administrator creates a Swedish public-agency company (e.g., Arbetsförmedlingen) and a verified jobtech source on production (POST /api/admin/companies, POST /api/admin/job-sources with provider jobtech and boardToken = the employer name), then reads back /api/jobs/results and the company page. Both routes require an admin session; the owner holds the admin login and no live QA mode signs in to /admin (D-373 (3), D-1028)."
     },
     {
       "id": "REFER-queue-decline-race-copy",
@@ -36842,7 +36844,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1212",
+      "syncedTo": "D-1222",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint-20261224",
       "status": "todo",
@@ -37272,7 +37274,7 @@
       "tier": 2,
       "lane": "perf-job-page-description-lcp",
       "branch": "agent/queue/perf-job-page-description-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1214",
       "dependsOn": [],
       "owns": [
@@ -37288,6 +37290,79 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1214 CEO review: #5050 — Lighthouse 12.8.2 mobile Slow 4G, three cache-busted runs of /jobs/452421-senior-full-stack-engineer on production sha 21e3717c3: LCP 12.27s, 12.75s, 7.10s (worst 12.75s vs 2.5s bar and best in class 2.77s LinkedIn). LCP element is the description body p.mt-2.whitespace-pre-wrap, TTFB 752ms, render delay 6278ms; not in served HTML, arrives from /api/jobs/452421/description (3.5KiB, 4.7s) beside /api/jobs/results (41KiB, 4.2-6.6s) and /api/wall/job-markers (861B, 4.6s); two runs hit the 12s __swReveal fallback. Code: functions/jobs/[id].ts jobPageMarkup renders only the <=400-char snippet; JobsResultsDetail.tsx:33 renders the summary; JobDescription.tsx:16 fetches the description client-side; client/index.html:66,142 hides #root until reveal and falls back at 12s. Fix per packet: server-render the full description into the served job page HTML and render it on first paint in the React detail, keeping snippet fallback and unavailable/error states. Not covered by open PR #5092 (wall job-markers, #5054), #4909 (jobs list LCP, #4817) or D-1213 JOBS-page-cls (#5275). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-job-page-description-lcp.md."
+    },
+    {
+      "id": "AGENT-ACT-reasons-coach",
+      "title": "An agent acting for a seeker cannot use the reasons coach: POST /api/ask/reasons-coach is session-only and the agent API has no reasons-coach route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-reasons-coach.md",
+      "tier": 2,
+      "lane": "agent-act-reasons-coach",
+      "branch": "agent/queue/agent-act-reasons-coach",
+      "status": "todo",
+      "syncedTo": "D-1218",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentReasonsCoach.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-reasons-coach.md",
+        "docs/plans/tasks/1449-AGENT-ACT-reasons-coach.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-426, D-200, D-085): live 24 Dec 2026 (main 963b654d7, live web/API dc9e755f8) with a well-formed unknown swa_ grant bearer: POST /api/ask/reasons-coach 401 Sign in to use coaching. (session-only route ignores the grant bearer); POST /api/agent/v1/reasons-coach 404 Not found; control GET /api/agent/v1/credits/ledger 401 This agent key is not valid. The ask composer's live Sharpen this button (client/src/pages/explore/ReasonsCoach.tsx:75-77) calls POST /api/ask/reasons-coach with the person's three reasons and a UUID-v4 Idempotency-Key; the person route (server/reasonsCoachRoutes.ts:17-69) is session-only: resolveIdentity answers 401 Sign in to use coaching., validates reasonsCoachInputSchema (shared/reasonsCoach.ts:21-25) and reasonsCoachRequestKeySchema (:35-37), calls the durable free-only ReasonsCoachService (server/reasonsCoachProvider.ts:159; per-user daily 5 and global daily 200 at shared/reasonsCoach.ts:14-15; HMAC'd replay key, one-shot capability, filterCoachQuestions output guard, never the resume), answers 200 { questions } no-store, maps replay to { questions: [] }, key_conflict to 409, exhausted to 429 with Retry-After and REASONS_COACH_LIMIT_MESSAGE, unavailable to 503. REASONS_COACH_ENABLED is true in wrangler.jsonc:117. The grant surface (server/seekerAgentRoutes.ts, 122 /api/agent/v1/* routes) has POST /api/agent/v1/drafts (:3126) and POST /api/agent/v1/smart-pitch (:3169, draft scope, smartPitchLimit :1137) but no reasons-coach route; shared/seekerAgents.ts:996-999 AGENT_ERROR has smart-pitch sentences and no reasons-coach sentence; server/seekerAgentDeps.ts:268 createSeekerAgentSourceDeps has no reasons-coach dep; client/public/llms.txt:51,66 describe acting and the grant REST surface without the reasons coach; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): open PR #5406 registers four bug rows (#5381, #5350, #5358, #5355), open PR #4568 registers employer tools, open PR #4319 registers resume autofill; none covers the reasons coach. Fix per packet docs/plans/AGENT-ACT-reasons-coach.md: add POST /api/agent/v1/reasons-coach on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a 30/min route limiter, needing the existing draft scope (403 AGENT_ERROR.reasonsCoachScope without it), the person's own reasonsCoachInputSchema (400 with the person's sentence; 413 over 4096 bytes) and reasonsCoachRequestKeySchema (missing key -> 200 { questions: [] } help-only and no admission; invalid key 400), the same ReasonsCoachService admit/call on the grant owner's account id with the same caps, replay key, capability, output guard and free-only budget, replay -> 200 { questions: [] }, key_conflict -> 409, exhausted -> 429 with Retry-After and REASONS_COACH_LIMIT_MESSAGE, unavailable/missing dep/failed call -> 503 AGENT_ERROR.reasonsCoachUnavailable, success -> 200 no-store reasonsCoachResponseSchema.parse({ questions }), audit event agent.reasons_coach with no reason text, role title, company name, question, receipt or key; add AGENT_ERROR.reasonsCoachScope/reasonsCoachUnavailable in shared/seekerAgents.ts; wire reasonsCoach in server/seekerAgentDeps.ts to the same createReasonsCoachService instance (server/_core/index.ts:278-281); red-first tests in server/seekerAgentReasonsCoach.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/ask/reasons-coach route, createReasonsCoachService, filterCoachQuestions, the durable budget store and caps, the AI provider and prompt, and the ask composer UI stay unchanged. Packet docs/plans/AGENT-ACT-reasons-coach.md."
+    },
+    {
+      "id": "ADMIN-supply-reading-email",
+      "title": "The D-064 weekly supply reading never reaches the founder's Monday ops email: the email carries Jobs coverage alone and the corridor numbers exist only behind the admin flow-health sign-in (D-064, D-018)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-reading-email.md",
+      "tier": 2,
+      "lane": "admin-supply-reading-email",
+      "branch": "agent/queue/admin-supply-reading-email",
+      "status": "todo",
+      "syncedTo": "D-1219",
+      "dependsOn": [],
+      "owns": [
+        "server/flowBaselineEmail.ts",
+        "server/flowBaselineEmail.test.ts",
+        "server/dailyOpsCheck.ts",
+        "server/dailyOpsCheck.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "docs/plans/ADMIN-supply-reading-email.md",
+        "docs/plans/tasks/1450-ADMIN-supply-reading-email.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1219 CEO review (D-064 supply focus; D-064, D-018, D-060, D-174, D-176, D-400, D-153, D-437, D-434, D-515, D-085): on main cccb00bec docs/SUPPLY_SPRINT.md:166,187-189 makes the Monday reading record verified/available referrers, companies with 1+/2+/3+ available, active outside referrers 7 days and median time to first decision from /admin/flow-health, while server/dailyOpsCheck.ts:157-166 on a UTC Monday appends only formatJobsCoverageEmail (deps :31-38 have jobsCoverage and no flow baseline) and server/scheduledJobRegistry.ts:154-159 describes job coverage only; getReferralFlowBaseline (server/flowBaseline.ts:282) is wired only to GET /api/admin/flow-health (server/privateReferralRoutes.ts:2417,2426; live signed-out 403 Administrator access is required). Fixture on main cccb00bec (Monday 2026-12-21T12:00Z): buildFlowBaseline returns acme.com 2 waiting/6d/2 verified/1 available/1 paused, beta.com 1/4d/1/0/1, coverageSummary 1+/2+/3+ = 1/0/0, external active last7d 1; createDailyOpsCheck Monday email contains Jobs coverage only and no Waiting demand/Available now/at or above lines. Fix per packet docs/plans/ADMIN-supply-reading-email.md: new server/flowBaselineEmail.ts formatSupplyReadingEmail validating with flowBaselineSchema.safeParse (invalid -> Supply reading (D-064): unavailable... no counts), rendering generated time, verified companies, 1+/2+/3+ counts (absent optional -> not reported), waiting demand total + top-12 company lines with waiting/oldest/verified/available/paused, external referrers active 7d/window, median time to first decision and the /admin/flow-health link; server/dailyOpsCheck.ts flowBaseline dep (default getReferralFlowBaseline(now.getTime())) read in try/catch inside the existing Monday block and appended to the same single email after Jobs coverage; server/scheduledJobRegistry.ts description names the supply reading; red-first server/flowBaselineEmail.test.ts and server/dailyOpsCheck.test.ts. Shares server/dailyOpsCheck.ts with JOBS-coverage-report (todo, needsAccess admin-session) and server/scheduledJobRegistry.ts with OUTCOME-capture-wire (todo, needsAccess demo-accounts). No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-supply-reading-email.md."
+    },
+    {
+      "id": "PERF-explore-company-logos",
+      "title": "Company logos on /explore are hotlinked from commons.wikimedia.org and are the longest request on the page (4.7-6.2s measured) (#4992)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-company-logos.md",
+      "tier": 2,
+      "lane": "perf-explore-company-logos",
+      "branch": "agent/queue/perf-explore-company-logos",
+      "status": "todo",
+      "syncedTo": "D-1220",
+      "dependsOn": [],
+      "owns": [
+        "server/companyDiscoveryRanking.ts",
+        "server/companyDiscovery.ts",
+        "shared/companies.ts",
+        "client/src/pages/Explore.tsx",
+        "server/companyDiscovery.test.ts",
+        "client/src/pages/explore.test.tsx",
+        "functions/_middleware.ts",
+        "docs/plans/PERF-explore-company-logos.md",
+        "docs/plans/tasks/1451-PERF-explore-company-logos.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1220 CEO review: #4992 — measured 23 Dec 2026 on build 597bd3963, /explore?q=wipro at 390x844: logo fetch from commons.wikimedia.org took 6.24s / incomplete at ~5s / 5.04s; last network resource at 9.59s / 12.35s / 12.29s; longest single request on the page, longer than /api/search (1.35s, 4.22s) and /api/companies (2.10s). Code: server/companyDiscoveryRanking.ts:9,164-167 logoUrlOf builds the Commons Special:FilePath URL from Wikidata P154; server/companyDiscovery.ts:275-276 puts it on the discovered company; shared/companies.ts:249 carries logoUrl; client/src/pages/Explore.tsx:637-651 DiscoveredLogo renders <img src={logoUrl}> with initial fallback; functions/_middleware.ts:246 CSP img-src allows https:. Fix per packet: remove the third-party hotlink (same-origin proxy/cache, self-host, or lettered placeholder) so /explore makes zero requests to commons.wikimedia.org and the initial still shows when no logo is available. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-company-logos.md."
     }
   ]
 }

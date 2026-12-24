@@ -22,7 +22,7 @@ export function AskContactFields({ contact }: { contact: AskContactState }) {
   const phoneId = useId();
   const linkedinId = useId();
   return (
-    <fieldset className="grid gap-2 border-t border-g-hairline pt-5">
+    <fieldset data-ask-send-field="contact" className="grid gap-2 border-t border-g-hairline pt-5">
       <legend className="text-g-label text-g-ink">Contact details (optional)</legend>
       <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">
         Shared only with the verified employee who accepts your request, so they can paste them into their employer’s referral form. They are never shown in your public request.
