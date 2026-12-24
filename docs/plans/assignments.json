@@ -37338,6 +37338,31 @@
       "note": "D-1219 CEO review (D-064 supply focus; D-064, D-018, D-060, D-174, D-176, D-400, D-153, D-437, D-434, D-515, D-085): on main cccb00bec docs/SUPPLY_SPRINT.md:166,187-189 makes the Monday reading record verified/available referrers, companies with 1+/2+/3+ available, active outside referrers 7 days and median time to first decision from /admin/flow-health, while server/dailyOpsCheck.ts:157-166 on a UTC Monday appends only formatJobsCoverageEmail (deps :31-38 have jobsCoverage and no flow baseline) and server/scheduledJobRegistry.ts:154-159 describes job coverage only; getReferralFlowBaseline (server/flowBaseline.ts:282) is wired only to GET /api/admin/flow-health (server/privateReferralRoutes.ts:2417,2426; live signed-out 403 Administrator access is required). Fixture on main cccb00bec (Monday 2026-12-21T12:00Z): buildFlowBaseline returns acme.com 2 waiting/6d/2 verified/1 available/1 paused, beta.com 1/4d/1/0/1, coverageSummary 1+/2+/3+ = 1/0/0, external active last7d 1; createDailyOpsCheck Monday email contains Jobs coverage only and no Waiting demand/Available now/at or above lines. Fix per packet docs/plans/ADMIN-supply-reading-email.md: new server/flowBaselineEmail.ts formatSupplyReadingEmail validating with flowBaselineSchema.safeParse (invalid -> Supply reading (D-064): unavailable... no counts), rendering generated time, verified companies, 1+/2+/3+ counts (absent optional -> not reported), waiting demand total + top-12 company lines with waiting/oldest/verified/available/paused, external referrers active 7d/window, median time to first decision and the /admin/flow-health link; server/dailyOpsCheck.ts flowBaseline dep (default getReferralFlowBaseline(now.getTime())) read in try/catch inside the existing Monday block and appended to the same single email after Jobs coverage; server/scheduledJobRegistry.ts description names the supply reading; red-first server/flowBaselineEmail.test.ts and server/dailyOpsCheck.test.ts. Shares server/dailyOpsCheck.ts with JOBS-coverage-report (todo, needsAccess admin-session) and server/scheduledJobRegistry.ts with OUTCOME-capture-wire (todo, needsAccess demo-accounts). No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-supply-reading-email.md."
     },
     {
+      "id": "PERF-explore-company-logos",
+      "title": "Company logos on /explore are hotlinked from commons.wikimedia.org and are the longest request on the page (4.7-6.2s measured) (#4992)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-company-logos.md",
+      "tier": 2,
+      "lane": "perf-explore-company-logos",
+      "branch": "agent/queue/perf-explore-company-logos",
+      "status": "todo",
+      "syncedTo": "D-1220",
+      "dependsOn": [],
+      "owns": [
+        "server/companyDiscoveryRanking.ts",
+        "server/companyDiscovery.ts",
+        "shared/companies.ts",
+        "client/src/pages/Explore.tsx",
+        "server/companyDiscovery.test.ts",
+        "client/src/pages/explore.test.tsx",
+        "functions/_middleware.ts",
+        "docs/plans/PERF-explore-company-logos.md",
+        "docs/plans/tasks/1451-PERF-explore-company-logos.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1220 CEO review: #4992 — measured 23 Dec 2026 on build 597bd3963, /explore?q=wipro at 390x844: logo fetch from commons.wikimedia.org took 6.24s / incomplete at ~5s / 5.04s; last network resource at 9.59s / 12.35s / 12.29s; longest single request on the page, longer than /api/search (1.35s, 4.22s) and /api/companies (2.10s). Code: server/companyDiscoveryRanking.ts:9,164-167 logoUrlOf builds the Commons Special:FilePath URL from Wikidata P154; server/companyDiscovery.ts:275-276 puts it on the discovered company; shared/companies.ts:249 carries logoUrl; client/src/pages/Explore.tsx:637-651 DiscoveredLogo renders <img src={logoUrl}> with initial fallback; functions/_middleware.ts:246 CSP img-src allows https:. Fix per packet: remove the third-party hotlink (same-origin proxy/cache, self-host, or lettered placeholder) so /explore makes zero requests to commons.wikimedia.org and the initial still shows when no logo is available. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-company-logos.md."
+    },
+    {
       "id": "REFER-password-form-touch-targets",
       "title": "The referrer password sign-in form's Forgot password? link and Email me a code instead button are below the 44x44 phone target rule: 111x16 and 150x20 at 390 and 320 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
       "row": "ROADMAP",
@@ -37346,16 +37371,16 @@
       "lane": "refer-password-form-touch-targets",
       "branch": "agent/queue/refer-password-form-touch-targets",
       "status": "todo",
-      "syncedTo": "D-1220",
+      "syncedTo": "D-1221",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx",
         "client/src/pages/goal/sign-in/referrerPasswordFormTouchTargets.test.tsx",
         "docs/plans/REFER-password-form-touch-targets.md",
-        "docs/plans/tasks/1451-REFER-password-form-touch-targets.json",
+        "docs/plans/tasks/1452-REFER-password-form-touch-targets.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1220 CEO review (D-515 stand-in, referrer journey sign-in; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web/API 7cd82f1f6a652f914b559f375ce37d14f34943fa), Playwright on https://skipwait.me/sign-in?intent=referrer&returnTo=%2Freferrer-setup (the referrer password form, shown when a work email is remembered) at 390x844 and 320x568: Forgot password? link 111x16 at both (x 33, y 491 at 390), Email me a code instead button 150x20 at both (x 121, y 538 at 390), neither with a ::after hit area; every other control on the page meets 44x44 (Switch 59x44, Use a passkey 324x44 at 390 / 254x44 at 320, Sign in 76x44, Terms/Privacy g-hit 44x44). Code read main bcff1ab31: client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx:66-68 Forgot password? Link className text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink; :75 Email me a code instead button className text-g-meta font-semibold text-g-ink underline underline-offset-2; neither carries g-hit (client/src/index.css:489-490, --g-touch: 44px) or min-h-11/max-gdesk:min-h-11; the form is rendered by GoalReferrerCodeForm.tsx:119 and GoalOtpSignIn.tsx:119. REFER-signin-touch-targets (D-1084, PR #4594) fixed the dialog close buttons, the five employer-rules summaries, How it works, Not you? Forget this email and Sign in with password instead, not these two controls. No open row or PR covers it (board and open PRs checked 24 Dec 2026). Fix per packet docs/plans/REFER-password-form-touch-targets.md: give both controls a 44px phone hit area with the existing mechanism (g-hit on both, or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center), desktop unchanged; red-first client/src/pages/goal/sign-in/referrerPasswordFormTouchTargets.test.tsx pinning the classes and the href/click behaviour; 390/320 measurements showing both >= 44x44. No server, API shape, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-form-touch-targets.md."
+      "note": "D-1221 CEO review (D-515 stand-in, referrer journey sign-in; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web/API 7cd82f1f6a652f914b559f375ce37d14f34943fa), Playwright on https://skipwait.me/sign-in?intent=referrer&returnTo=%2Freferrer-setup (the referrer password form, shown when a work email is remembered) at 390x844 and 320x568: Forgot password? link 111x16 at both (x 33, y 491 at 390), Email me a code instead button 150x20 at both (x 121, y 538 at 390), neither with a ::after hit area; every other control on the page meets 44x44 (Switch 59x44, Use a passkey 324x44 at 390 / 254x44 at 320, Sign in 76x44, Terms/Privacy g-hit 44x44). Code read main bcff1ab31: client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx:66-68 Forgot password? Link className text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink; :75 Email me a code instead button className text-g-meta font-semibold text-g-ink underline underline-offset-2; neither carries g-hit (client/src/index.css:489-490, --g-touch: 44px) or min-h-11/max-gdesk:min-h-11; the form is rendered by GoalReferrerCodeForm.tsx:119 and GoalOtpSignIn.tsx:119. REFER-signin-touch-targets (D-1084, PR #4594) fixed the dialog close buttons, the five employer-rules summaries, How it works, Not you? Forget this email and Sign in with password instead, not these two controls. No open row or PR covers it (board and open PRs checked 24 Dec 2026). Fix per packet docs/plans/REFER-password-form-touch-targets.md: give both controls a 44px phone hit area with the existing mechanism (g-hit on both, or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center), desktop unchanged; red-first client/src/pages/goal/sign-in/referrerPasswordFormTouchTargets.test.tsx pinning the classes and the href/click behaviour; 390/320 measurements showing both >= 44x44. No server, API shape, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-form-touch-targets.md."
     }
   ]
 }
