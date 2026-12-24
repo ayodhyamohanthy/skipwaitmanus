@@ -1,6 +1,6 @@
 # PICKER-red-main-starvation
 
-Tier 2 · lane `picker-red-main-starvation` · branch `agent/queue/picker-red-main-starvation` · decision D-1222 · evidence #5422
+Tier 2 · lane `picker-red-main-starvation` · branch `agent/queue/picker-red-main-starvation` · decision D-1231 · evidence #5422
 
 ## Why
 
@@ -51,4 +51,4 @@ You may change:
 
 ## Status
 
-- PICKER-red-main-starvation: todo — registered by CEO review (D-1222), 24 Dec 2026, main `bcff1ab31`.
+- PICKER-red-main-starvation: todo — registered by CEO review (D-1231), 24 Dec 2026, main `bcff1ab31`.
