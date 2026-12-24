@@ -225,6 +225,44 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   }
 }
 
+/**
+ * What the page held at the moment a click gave up, not what it held before the click.
+ *
+ * The two are not the same and the difference has cost this lane two days: a probe taken before the tap showed the
+ * sign-in button on top, enabled and pointer-events auto (run 51284223795), while Playwright's own hit test during the
+ * tap reported <main>, the next-step <section> and the lead paragraph intercepting for 30 s. Both can be true if the
+ * soft keyboard opens and moves the page between the measurement and the tap, so the payload has to come from the
+ * failure itself.
+ */
+async function clickPointReport(page: Page, name: string): Promise<string> {
+  return page.evaluate(label => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      const cls = (element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+      return `${element.tagName.toLowerCase()}${cls ? "." + cls : ""} "${text}"`;
+    };
+    const matches = [...document.querySelectorAll("button")].filter(element => (element.textContent ?? "").trim() === label);
+    const view = window.visualViewport;
+    const buttons = matches.map((button, index) => {
+      const box = button.getBoundingClientRect();
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      const hit = document.elementFromPoint(x, y);
+      return `#${index} ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} hit=${describe(hit)} self=${hit === button || button.contains(hit)}`;
+    });
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return (style.position === "fixed" || style.position === "sticky") && box.width > 20 && box.height > 20;
+    }).slice(0, 4).map(element => {
+      const box = element.getBoundingClientRect();
+      return `${describe(element)} ${Math.round(box.top)}-${Math.round(box.bottom)}`;
+    });
+    return `scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} visual=${view ? `${Math.round(view.width)}x${Math.round(view.height)} top=${Math.round(view.offsetTop)}` : "none"} active=${describe(document.activeElement)} buttons=${matches.length} [${buttons.join(" | ")}] overlays=[${overlays.join(" | ") || "none"}]`;
+  }, name).catch(() => "unreadable");
+}
+
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
   // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
@@ -242,7 +280,13 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   await page.getByLabel("Password", { exact: true }).press("Enter");
   if (!(await arrived(8_000))) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
-    await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+    try {
+      await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+    } catch (error) {
+      // A capture on the way out costs nothing when the click works and answers everything when it does not.
+      const atFailure = await clickPointReport(page, "Sign in to review");
+      throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
+    }
     await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
   }
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
