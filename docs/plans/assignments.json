@@ -24654,7 +24654,7 @@
       "row": "JOBS-single-job-outage-triage",
       "packet": "docs/plans/JOBS-single-job-outage-triage.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOBS-single-job-outage-triage",
       "title": "A failed single-job read shows a retry, not a claim that the role does not exist",
