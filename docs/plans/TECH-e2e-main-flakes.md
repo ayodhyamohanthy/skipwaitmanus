@@ -34,7 +34,7 @@ No product, UI, server, schema, CI-configuration or dependency change in this ro
 
 ## Status
 
-**TECH-e2e-main-flakes: in progress — Claude Code · db76 — 2026-12-24.** Registered by Claude Code · db76 on 2026-12-23.
+**TECH-e2e-main-flakes: done — `1f148ac16` — Claude Code · db76 — 2026-12-24.** Registered by Claude Code · db76 on 2026-12-23. Race D fixed and clear across 10 main runs (below); A, B and C continue on #5168, #5167 (INSTALL-success-before-mount) and #5169.
 
 - **D — test timing, fixed.** The arrival prompt (`DeviceAutoPrompt`, D-510) takes one attempt per browser visit. On a fast runner the landing or `/sign-in` page takes it first, so `/sign-in?intent=referrer` stays quiet. On a slow runner the earlier pages leave first, the referrer page takes the attempt, and once its availability answer comes after the "Company email" field has rendered, it asks for the referrer passkey challenge, which the guard refused. `isolate()` now lets both local passkey challenges through (`LOCAL_PASSKEY_CHALLENGES`); the receipt lists both. Before the fix, with the visit unclaimed and that answer delayed 1.5 s in a scratch copy: 5 of 5 failed on `Unexpected provider mutation: /api/auth/passkey/referrer/login/options`; the same copy after the fix 5 of 5 passed. The real test after the fix: 20 of 20 passed (`--repeat-each 20`, local MySQL harness).
 - **A — product cause, blocked on [#5168](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5168).** CI screenshot and snapshot (run 51430513053, shard 3) show:
@@ -55,3 +55,14 @@ Main CI runs since then, every e2e shard included (10 needed):
 1. [51478508947](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51478508947) `1f148ac16`: success.
 2. [51478754136](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51478754136) `e6011a5c1`: success.
 3. [51481188531](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51481188531) `0dc081ebf`: success.
+4. [51482622811](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51482622811) `ec068da84`: success.
+5. [51486689882](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51486689882) `674f02597`: failure on race B only (`mobile-install-release.e2e.ts:208`, 360x780; 270 passed), owned by #5167 and fixed by INSTALL-success-before-mount (#5178).
+6. [51487055075](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51487055075) `0fcc077eb`: success.
+7. [51488884777](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51488884777) `5a4302d73`: success.
+8. [51488893058](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51488893058) `0c94302a2`: all four e2e shards green; unit tests failed on the duplicate `D-1150` register row (fixed by #5175).
+9. [51489088548](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51489088548) `1e83d9e0c`: all four e2e shards green; same register failure.
+10. [51490662853](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51490662853) `6d79cfe71`: success.
+
+Not counted: [51485508951](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51485508951) `e9b0405d0`, where Docker Hub refused the `mysql:8.0` pull, so e2e shard 1 never ran.
+
+**Result:** race D's test (`mobile-v2-release.e2e.ts`, desktop 1280x800 referrer) failed in none of the 10 runs with every e2e shard executed. The row is done (`1f148ac16`). A, B and C stay with their bugs.
