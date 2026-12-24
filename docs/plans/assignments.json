@@ -6585,7 +6585,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
       "syncedTo": "D-477",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "tier": 1,
