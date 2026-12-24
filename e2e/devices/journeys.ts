@@ -547,6 +547,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: "invite.refusal_status", value: String(refusal.status) });
         measured.taken.push({ name: "invite.refusal_error", value: refusal.error });
         measured.taken.push({ name: "invite.skipped", value: "ask_covered" });
+        // From the branch: the refusal is also why this row has no landing reading, which is a row, not a break.
+        measured.taken.push({ name: "invite.token_in_url", value: "no reading" });
+        measured.unverified.push("invite link landing: the mint was refused, so there was no link to land on");
         if (refusal.status !== 409 || refusal.error !== "ask_not_waiting") {
           throw new Error(`a covered ask must refuse a link with 409 ask_not_waiting, and this one answered ${refusal.status} ${refusal.error}`);
         }
