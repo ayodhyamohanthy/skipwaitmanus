@@ -173,6 +173,26 @@ This applies to every domain above: performance, accessibility, code quality, ma
 
 Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
 
+## Absence is only evidence if the set is complete (owner, 23 Dec 2026)
+
+**Before reporting that something is missing - from a build, a bundle, a repository or a record - name how the set you looked at was constructed, and prove it complete.** Follow the imports transitively from the entry, or grep the whole `dist`, or list the whole tree. A grep over a partial graph returns nothing and looks identical to a true negative.
+
+- **The signal:** a claim of the form "X is not in the bundle / the repo / the response", where the search was scoped by hand rather than closed over the whole set.
+- **The failure mode:** a false negative presented as a measured fact, which is worse than no measurement because it carries authority and gets built on. Three times in one day: a grep run against a stale checkout, an artifact that could not be read so its contents were inferred, and a chunk graph that was followed one level deep - each reported as a measurement, each wrong, and the last one produced a merged PR with a false rationale and a rule in this file that had to be taken out.
+- **The test:** every claim of absence states the set and how it was closed. "I fetched the entry chunk and every chunk it imports, transitively, and the string appears in none of them" is a measurement. "I grepped the chunks and did not find it" is not, because the set is unstated and was, in the event, incomplete.
+
+**The same rule applies to a positive claim about a mechanism.** Naming a cause - a bundler folding a constant, a cache serving a stale shell, a switch reading false - is a measurement too, and it needs the same proof: the expression that decides it, the built artefact where the consequence would appear, and the set that was searched for it. A plausible mechanism that fits the symptom is a hypothesis until one of those is shown.
+
+## A harness failure is not a fact about the product (owner, 23 Dec 2026)
+
+**Before reporting that the product is broken because a test, a script or a capture failed, show that the harness was measuring the right thing at the right moment.** A harness can be wrong in ways that look exactly like a defect: a search run against a stale checkout, a capture read before the app finished rendering, a click that a real finger makes after an animation the synthetic click does not wait for.
+
+- **The signal:** a failure reported as a product defect where the failure is a state read at one instant, or a search whose scope was chosen by hand.
+- **The failure mode:** a defect filed from a harness that was measuring the wrong thing, which costs more than a missed bug because it sends people to fix code that works - and, worse, it teaches everyone to distrust the next real one.
+- **The test:** an assertion on state the page changes asynchronously waits for the change rather than reading it; and any bug filed from a harness names the moment of measurement and how that moment was established. "The test read the URL one beat after the click" and "QA reproduced it by hand on the live build and it worked" are both measurements. "The test failed" is not.
+
+**The three rules of 23 Dec 2026 are one rule in three shapes** - prove the set, prove the cause, prove the instrument - and a fourth shape noticed tomorrow means the rule needs to be more general, not that the file needs another section.
+
 ## The pull is being found, not asking (owner, 23 Dec 2026)
 
 **The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGB6C5050MG3TRNPES8TH59`: "There should be a strong pull, like a LinkedIn profile, for us too"; `phonemsg-01MAGBGQTRDHM8HKVND7BPWA4C`: "Need a stronger pull"; `phonemsg-01MAGBWTVNWW2MFBTYR2H0CEJB`: "Push to repo"). His purpose, stated with it: the product must have a pull of its own, the way a LinkedIn profile pulls recruiters, instead of every flow depending on the seeker acting first.
