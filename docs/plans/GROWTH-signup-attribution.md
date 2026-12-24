@@ -1,6 +1,6 @@
 # GROWTH-signup-attribution: store the journey campaign/channel on the account and split signups in admin
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1228](../decisions/D-1228.md) · `agent/queue/growth-signup-attribution` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1230](../decisions/D-1230.md) · `agent/queue/growth-signup-attribution` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A founder reading the Monday numbers can see how many accounts exist, but not which surface produced any of them — search, LinkedIn, X, Product Hunt or a directory — so no channel can be credited or cut on evidence. The labels the landing link already carries must reach the account and show up as a split, with the unattributed signups counted as `none` rather than hidden.
 
@@ -38,7 +38,7 @@ No row or open PR covers it (board and 92 open PRs checked 24 Dec 2026): `ANALYT
 - **Client** `client/src/lib/useSignupAttributionSync.ts` mounted in `client/src/App.tsx` beside `useLanguageSync()`: when signed in, once per account per device (localStorage marker `sw:signup-attribution-sent:<userId>`), POST `{ experiment, channel }` from `journeyDimensions()` to `/api/account/signup-attribution`; fail-soft; no consent gate (server-side, closed labels only, independent of Mixpanel consent — the issue's acceptance).
 - **Admin UI** `client/src/pages/goal/admin-ops/GoalSignupAttributionPanel.tsx` mounted in `GoalAdminFlowHealth.tsx`: signups per experiment and per channel for a date range, the `none` row never hidden, totals reconciling, loading/empty/error states, no person, email or raw query string; `adminOpsApi.ts` `loadSignupAttribution(getToken, range)` parsed with `signupAttributionSplitSchema`.
 - **Tests (red first)**: `server/signupAttribution.test.ts` (write-once, 24 h window, normalisation, absent → `none`, split totals reconcile, `none` row present, no raw query string stored), `server/accountPreferences.test.ts` (401 signed out, 204 malformed, admin 403/200), `client/src/lib/useSignupAttributionSync.test.ts` (posts once per account per device, sends the remembered labels, sends `none` when none, fail-soft), `client/src/pages/goal/admin-ops/GoalSignupAttributionPanel.test.tsx` (renders the split, `none` row, empty/error states), `shared/signupAttribution.test.ts`.
-- **This packet**, **`docs/plans/tasks/1457-GROWTH-signup-attribution.json`** and **`docs/plans/assignments.json`**: row state only.
+- **This packet**, **`docs/plans/tasks/1460-GROWTH-signup-attribution.json`** and **`docs/plans/assignments.json`**: row state only.
 
 Not in scope: the client Mixpanel sink, its consent gate, the four journey events and `ANALYTICS-signup-complete-methods` (done); the server-side activation funnel (`D-054-activation-funnel`, `ADMIN-flow-health-funnel`) and the flow-health baseline; any raw query string, referrer URL, user agent or free text stored on the account; any change to pricing, money, login, identity, privacy text, legal text, ranking order or public copy; backfill (attribution starts when it ships).
 
@@ -60,8 +60,8 @@ Not in scope: the client Mixpanel sink, its consent gate, the four journey event
 
 - Issue [#4845](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4845) (23 Dec 2026).
 - `shared/journeyDimensions.ts:21,68,84`; `client/src/lib/journeyEvents.ts:24,46,100`; `drizzle/schema.ts:490-505`; `server/accountPreferences.ts:96-108`; `server/accountLanguage.ts:40-41,84-98`; `client/src/lib/useLanguageSync.ts:16,64`; `client/src/App.tsx:427`; `server/db.ts:1484`; `server/privateReferralRoutes.ts:2417`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`.
-- D-1228, D-715, D-054, D-437, D-153, D-434, D-200, D-085.
+- D-1230, D-715, D-054, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- GROWTH-signup-attribution: todo — registered by the D-1228 CEO review (docs only); no build yet.
+- GROWTH-signup-attribution: todo — registered by the D-1230 CEO review (docs only); no build yet.
