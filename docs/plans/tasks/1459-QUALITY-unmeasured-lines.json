@@ -1,0 +1,21 @@
+{
+  "id": "QUALITY-unmeasured-lines",
+  "title": "P1 Three quality-bar lines are unmeasured: INP, Play crash-free and ANR, data safety answers (#5056)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-unmeasured-lines.md",
+  "tier": 2,
+  "lane": "quality-unmeasured-lines",
+  "branch": "agent/queue/quality-unmeasured-lines",
+  "status": "todo",
+  "syncedTo": "D-1228",
+  "dependsOn": [],
+  "owns": [
+    "docs/DESIGN-BENCHMARK-AUDIT.md",
+    "docs/DESIGN-BENCHMARKS.md",
+    "scripts/perf-budget.mjs",
+    "docs/plans/QUALITY-unmeasured-lines.md",
+    "docs/plans/tasks/1459-QUALITY-unmeasured-lines.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1228 CEO review: #5056 — measured context 23 Dec 2026, sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372: (1) INP 200ms or under has no lab metric (Lighthouse 12.8.2 has no INP score; CrUX/PSI returns 429 without a key; lab proxy TBT landing 933ms, job page 1402ms, ask 1104ms, billing 1188ms at 4x CPU); (2) crash-free sessions 99.9% and ANR under 0.47% have no Play Console data (Android app not in Play); (3) data safety and policy answers are not filled (Play listing form not filled). Fix per packet docs/plans/QUALITY-unmeasured-lines.md: add a scripted interaction trace (tap, search submit, ask submit, checkout tap) that records INP at 4x CPU or read CrUX once there is traffic and an API key; record the Play vitals once the app is published; complete the data-safety form against what the app actually collects (accounts, resumes, payments, analytics) and check it line by line against the SDK list; write each number, source, date and sample into docs/DESIGN-BENCHMARK-AUDIT.md and docs/DESIGN-BENCHMARKS.md, stating a zero where the number is zero. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUALITY-unmeasured-lines.md."
+}

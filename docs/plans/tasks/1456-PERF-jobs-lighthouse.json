@@ -1,0 +1,26 @@
+{
+  "id": "PERF-jobs-lighthouse",
+  "title": "P0 /jobs mobile Lighthouse performance 46 vs 73 best in class and LCP 11.23s vs 3.71s: the first list waits on signed-in panels and is fetched twice (#5051)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-jobs-lighthouse.md",
+  "tier": 2,
+  "lane": "perf-jobs-lighthouse",
+  "branch": "agent/queue/perf-jobs-lighthouse",
+  "status": "todo",
+  "syncedTo": "D-1225",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsList.tsx",
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "functions/jobs/index.ts",
+    "functions/jobs/[id].ts",
+    "functions/api/[[path]].ts",
+    "client/index.html",
+    "docs/plans/PERF-jobs-lighthouse.md",
+    "docs/plans/tasks/1456-PERF-jobs-lighthouse.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1225 CEO review: #5051 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, simulated 4G, 4x CPU, cache-busted: /jobs performance 39 single run (title: 46 three-run) vs 90 bar and 73 best in class (Naukri); LCP 11.04s single run (title: 11.23s) vs 2.5s bar and 3.71s best in class (LinkedIn); FCP 9.95s, TBT 681ms, CLS 0.0419 (highest on site, inside 0.1 bar); desktop 60 / LCP 4.16s. Related #4987 (live QA /jobs LCP 4204ms), #4818 (list fetched twice), #3661 (country in edge cache key). The live-QA budget rows PERF-jobs-lcp and PERF-jobs-lcp-live are done (LCP 2824ms, usable 4568ms); this row is the Lighthouse benchmark. Code: client/src/pages/jobs/JobsResultsPage.tsx, JobsResultsList.tsx, JobsResultsDetail.tsx; functions/jobs/index.ts, functions/jobs/[id].ts; functions/api/[[path]].ts; client/index.html (streamed /jobs snapshot). PR #4909 (draft, conflicting) carries the signed-in-panel split for #4817; land or supersede it. Fix per packet docs/plans/PERF-jobs-lighthouse.md: land or supersede PR #4909 so public job search does not wait for signed-in panels, stop the first list being fetched twice (#4818), keep the country in the edge cache key (#3661), measure with the same instrument before and after, target 90 performance and 2.5s LCP above 73 / 3.71s. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-jobs-lighthouse.md."
+}
