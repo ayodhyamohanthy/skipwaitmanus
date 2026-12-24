@@ -227,6 +227,13 @@ describe("My referrals on the goal shell", () => {
     expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 12 of 75 · Land Concierge plan");
   });
 
+  it("reads 3 of 3 at the cap and shows the slots-full notice", async () => {
+    stub([openAsk(42), openAsk(43), openAsk(44)], slots(3));
+    renderPage();
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 3 of 3 · Free plan");
+    expect(await screen.findByText(/All 3 slots are in use/)).toBeTruthy();
+  });
+
   it("says the slots did not load instead of drawing a fake count, and reloads them", async () => {
     const fetchMock = stub([openAsk(42)], { plan: "free", open: "two" });
     renderPage();
