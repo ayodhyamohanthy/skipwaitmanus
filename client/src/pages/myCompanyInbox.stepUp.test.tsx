@@ -47,7 +47,7 @@ const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
 });
 const inboxCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals/inbox")).length;
 const accessCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/company-referrals/access")).length;
-const renderQueue = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyCompanyInbox /></QueryClientProvider>);
+const renderQueue = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(<QueryClientProvider client={client}><MyCompanyInbox /></QueryClientProvider>);
 
 beforeEach(() => { inboxRefusal = false; session.email = "qa-sweep-2@gmail.com"; newRows = [ASK]; networkDown = false; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -67,10 +67,18 @@ describe("/queue in a personal-login session", () => {
 
   it("opens the same queue after the code is confirmed", async () => {
     accessReplies = [CODE_REQUIRED, VERIFIED];
-    renderQueue();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderQueue(client);
     fireEvent.change(await screen.findByLabelText("Work email"), { target: { value: "ref@skipwait.me" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
+    // FIX-stepup-confirm-flake (#5355): the shell's deferred access reader re-checks while the code is typed (staleTime 0).
+    // Let that routine re-check land before Confirm on every run, not only under full-suite load: it must keep the form.
+    const before = accessCalls();
+    await client.invalidateQueries({ queryKey: ["referrer-access", "12"] });
+    await waitFor(() => expect(accessCalls()).toBeGreaterThan(before));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect((screen.getByLabelText("Code") as HTMLInputElement).value, "a re-check with the same verdict keeps the half-typed code").toBe("123456");
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByRole("button", { name: /Private referral request/ })).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);
