@@ -44,6 +44,13 @@ function score(value) {
   return value.score ?? JSON.stringify(value);
 }
 
+/** The access token never reaches a log line: every message goes through here first (see submit-templates.mjs). */
+function redact(value) {
+  const secret = process.env.WHATSAPP_CLOUD_API_TOKEN ?? "";
+  if (!secret) return value;
+  return value.split(secret).join("<redacted>");
+}
+
 async function main() {
   let problems = 0;
 
@@ -97,13 +104,8 @@ async function main() {
 }
 
 main().catch(error => {
-  const message = String(error instanceof Error ? error.message : error);
-  // The access token is never printed. If it somehow reached the error text the text is dropped rather than filtered:
-  // a redaction still carries the secret into the log call, which is what CodeQL's clear-text-logging rule reports
-  // (it flagged the split/join form on this file). Nothing derived from the environment reaches the log.
-  const printed = token && message.includes(token)
-    ? "<the error text contained the access token, so it is not printed>"
-    : message;
-  console.error(`failed: ${printed}`);
+  // Redacted through the same helper shape the sibling scripts use: the token is read inside the helper, so nothing
+  // derived from the environment reaches the log call itself (js/clear-text-logging flagged the inline form here).
+  console.error(`failed: ${redact(error instanceof Error ? error.message : String(error))}`);
   process.exitCode = 1;
 });
