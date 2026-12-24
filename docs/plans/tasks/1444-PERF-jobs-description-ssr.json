@@ -1,0 +1,25 @@
+{
+  "id": "PERF-jobs-description-ssr",
+  "title": "P0 job page mobile LCP 12.75s: server-render the job description into the initial HTML so the job page paints inside the 2.5 s budget (#5050)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-jobs-description-ssr.md",
+  "tier": 2,
+  "lane": "perf-jobs-description-ssr",
+  "branch": "agent/queue/perf-jobs-description-ssr",
+  "status": "todo",
+  "syncedTo": "D-1217",
+  "dependsOn": [],
+  "owns": [
+    "functions/jobs/[id].ts",
+    "scripts/jobPageFunction.test.ts",
+    "client/src/pages/jobs/JobDescription.tsx",
+    "client/src/pages/jobs/jobDescription.test.tsx",
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "shared/jobDescription.ts",
+    "docs/plans/PERF-jobs-description-ssr.md",
+    "docs/qa/jobs-description-ssr.md",
+    "docs/plans/tasks/1444-PERF-jobs-description-ssr.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1217 CEO review: #5050 — Lighthouse mobile on /jobs/452421-senior-full-stack-engineer (production 21e3717c3, simulated 4G, 4x CPU, three cache-busted runs) LCP 12.27 / 12.75 / 7.10 s, worst 12.75 s against the 2.5 s bar and best in class 2.77 s (LinkedIn). The LCP element is the description body p.mt-2.whitespace-pre-wrap, fetched client-side from /api/jobs/:id/description (3.5 KiB, 4.7 s) and not in the served HTML; functions/jobs/[id].ts renders only the facts and the stored snippet. Two of three runs land at the 12 s window.__swReveal fallback. Server-render the description blocks into the initial HTML with the same public read and the summary-only fallback, keep the client loading/error/retry states, and take /api/wall/job-markers off the critical path (PR #5092 covers #5054; do not duplicate). Measure the Pages Function's added latency and the before/after Lighthouse; do not close on a JS-off check."
+}
