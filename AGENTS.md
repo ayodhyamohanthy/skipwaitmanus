@@ -181,6 +181,14 @@ Measuring the top performer is therefore part of the work rather than a separate
 - Asking is for a decision that is his by rule - money, prices, legal text, store fees, the frozen goal-focused decisions - not for a change the data has already settled.
 - The check runs the other way: if he disagrees with an applied change, he says so and it is reverted. Silence is not a veto and a question is not required.
 
+### Prove the set, the cause and the instrument (owner, 23 Dec 2026)
+
+Three rules, one shape: before anything is called missing, broken or measured, prove that the thing you looked at was the whole of it, that what you saw caused it, and that the instrument was pointed at it at the right moment. The issue that carried them is #4972.
+
+- **Absence is only evidence if the set is complete.** Before reporting that something is missing from a build, a bundle or a repository, name how the set was constructed and prove it complete. A grep over a partial graph returns nothing and looks identical to a true negative. **Why:** a module was reported folded out of a deployed bundle after a grep that followed only the `/ask` entry chunk's relative imports, while the file that referenced it was in the main bundle; the deployed chunk contained the label all along. **Caught by:** the rule itself, applied before the claim leaves the room - name the set, then state what would make it complete.
+- **A harness failure is not a fact about the product.** Before reporting that the product is broken because a test, a script or a capture failed, show that the harness measured the right thing at the right moment. An assertion on state the page changes asynchronously waits for the change instead of reading it, and any bug filed from a harness names the moment of measurement and how that moment was established. **Why:** a failing e2e read `page.url()` one beat after a click while the landing was still animating, and it looked like a dead handler. **Caught by:** the same test asserting the state it waits for, and the bug body carrying the moment.
+- **A measurement is only a measurement if its conditions are named.** The rule above and these two are the same rule in three shapes: prove the set, prove the cause, prove the instrument. A fourth shape tomorrow means the rule needs to be more general, not that this file needs another section.
+
 ## The pull is being found, not asking (owner, 23 Dec 2026)
 
 **The owner's words** (phone channel, 23 Dec 2026, `phonemsg-01MAGB6C5050MG3TRNPES8TH59`: "There should be a strong pull, like a LinkedIn profile, for us too"; `phonemsg-01MAGBGQTRDHM8HKVND7BPWA4C`: "Need a stronger pull"; `phonemsg-01MAGBWTVNWW2MFBTYR2H0CEJB`: "Push to repo"). His purpose, stated with it: the product must have a pull of its own, the way a LinkedIn profile pulls recruiters, instead of every flow depending on the seeker acting first.
