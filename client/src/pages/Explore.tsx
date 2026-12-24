@@ -22,7 +22,6 @@ import { GoalCompanyRow } from "@/components/goal/GoalListRow";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
-import { useIsDesktop } from "@/components/goal/useIsDesktop";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
@@ -108,7 +107,6 @@ const pushedDrawerState = () => ({ ...(historyStateRecord() ?? {}), [DRAWER_ENTR
 // claim the page's own test could not make.
 export default function Explore() {
   const [, navigate] = useLocation();
-  const phone = !useIsDesktop();
   const search = useSearch();
   const directory = useCompanyDirectory();
   const recordReach = useReachTelemetry();
@@ -580,9 +578,6 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
-        {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
-            and any results it returned, so they can never sit over the search, the commit or a result. */}
-        {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
@@ -612,7 +607,10 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-      {phone ? null : <CookieConsent />}
+      {/* CONSENT-visible (owner, 24 Dec 2026): one notice shape on every surface. A first-time visitor can land
+          on /explore directly, so the phone gets the pinned card here too rather than the in-flow inline notice,
+          which sat below the first step and could be missed the same way the landing's bar was. */}
+      <CookieConsent />
     </GoalAppShell>
   );
 }
