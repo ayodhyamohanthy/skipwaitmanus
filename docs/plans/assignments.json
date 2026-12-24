@@ -34424,7 +34424,7 @@
       "id": "JOBS-official-feeds-wire",
       "title": "The built Sweden JobTech official feed never runs: wire jobtech into the catalog provider contract, the source admission registry, the sync dispatch and the no-referrer company door (D-609, D-452 (4))",
       "lane": "jobs-official-feeds-wire",
-      "branch": "agent/queue/jobs-official-feeds-wire",
+      "branch": "agent/queue/jobs-official-feeds-wire-20261224",
       "owns": [
         "shared/jobCatalog.ts",
         "shared/jobCatalog.test.ts",
