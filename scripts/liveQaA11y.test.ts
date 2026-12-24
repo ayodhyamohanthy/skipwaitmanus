@@ -689,16 +689,18 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(summary.roles[0].routes.some(entry => entry.route === "/release")).toBe(false);
   });
 
-  it("retries at most three times and records the /release failure when the release keeps moving", async () => {
+  it("D-848: records an inconclusive run and files no bugs when the release keeps moving through every attempt", async () => {
     const server = sandbox();
     const { signIns, run } = runnerFixture(server);
     const release = releaseFetch({ web: ["b", "c", "d", "e", "f", "g"].map(sha) });
     const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
-    expect(code).toBe(1);
+    expect(code).toBe(0);
     expect(release.reads()).toEqual({ api: 6, web: 6 });
     expect(signIns).toHaveLength(6);
     expect(summary.release.web).toBe(sha("f"));
-    expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+    expect(summary.inconclusive).toBe(true);
+    expect(summary.roles).toEqual([]);
+    expect(planIssueActions({ summary, openIssues: [], runUrl: "https://example.test/run" })).toEqual([]);
     expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
   });
 
