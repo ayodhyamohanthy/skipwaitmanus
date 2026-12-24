@@ -2555,7 +2555,9 @@
         "docs/plans/JOBS-global-search.md"
       ],
       "note": "Packet §4.7 (D-501). Any public figure carries its live source and time (D-088); copy never claims all jobs.",
-      "epic": "JOBS-global-search"
+      "epic": "JOBS-global-search",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The last acceptance legs are the signed-in live admin panel/API response, account change/recovery, keyboard/screen-reader checks and 1280/390/320 captures, plus the Monday ops email (no test email sent). They need one administrator session on production and a test send of the existing Monday email; the owner holds the admin login and the repository secrets, and no live QA mode signs in to /admin or sends the ops email."
     },
     {
       "id": "AUTH-password-everyone",
@@ -21414,7 +21416,7 @@
       "tier": 3,
       "lane": "growth-assistant-listings-draft",
       "branch": "agent/queue/growth-assistant-listings-draft",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -22334,7 +22336,7 @@
       "tier": 2,
       "lane": "unfurl-invite-links",
       "branch": "agent/queue/unfurl-invite-links",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
