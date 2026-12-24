@@ -943,6 +943,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("universal search");
   });
 
+  it("documents the agent smart-pitch route and the truthful acting sentence (D-443, AGENT-ACT-smart-pitch)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("generating that person's own resume-based starting draft through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/smart-pitch"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/smart-pitch`");
+    expect(line).toContain("`POST /api/agent/v1/smart-pitch` needs the `draft` scope");
+    expect(line).toContain("`{ attachmentId, targetRoleUrl, companyDomain? }`");
+    expect(line).toContain("reads only the grant owner's own uploaded resume");
+    expect(line).toContain("returns `{ draft }`");
+    expect(line).toContain("same person-owned resume check, AI path, durable per-person cap and deterministic fallback as the person's own **Generate a starting draft**");
+    expect(line).toContain("audit log records only the attachment id and `pdfUsed`, never the draft text, resume content, file name or company domain");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();

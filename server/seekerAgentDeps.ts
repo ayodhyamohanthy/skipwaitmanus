@@ -4,7 +4,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
-import { getDb, getUserSubscription, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity } from "./db";
+import { getDb, getOwnedResumeAttachmentForPitch, getUserSubscription, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity } from "./db";
+import { draftSmartReferralPitch } from "./ai";
 import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
@@ -16,8 +17,8 @@ import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
 import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
 import { sanitizeDocumentName } from "./documentUpload";
-import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
-import { storagePut as forgeStoragePut } from "./storage";
+import { r2Configured, storageGetSignedUrl as r2StorageGetSignedUrl, storagePut as r2StoragePut } from "./storageCloudflare";
+import { storageGetSignedUrl as forgeStorageGetSignedUrl, storagePut as forgeStoragePut } from "./storage";
 import { dbStoragePut } from "./storageDb";
 import { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { createTwoSidedScoringService } from "./twoSidedScoringService";
@@ -264,7 +265,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "smartPitch" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -594,6 +595,36 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       const { key } = await put(path, prepared.buffer, prepared.mimeType);
       const { id } = await createReferralAttachment(userId, { fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize, fileKey: key });
       return { id, fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize };
+    },
+    /**
+     * D-443 (2), AGENT-ACT-smart-pitch: the person's own resume-grounded starting
+     * draft (`getOwnedResumeAttachmentForPitch` + signed PDF URL +
+     * `draftSmartReferralPitch`), always on the grant owner's user id; the same
+     * ownership check, AI path, durable cap and deterministic fallback stay
+     * single-sourced with the person's own POST /api/smart-pitch.
+     */
+    smartPitch: async (userId, input) => {
+      const db = await requireDb();
+      const attachment = await getOwnedResumeAttachmentForPitch(userId, input.attachmentId);
+      const [owner] = await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1);
+      const requestedCompany = typeof input.companyDomain === "string" && /^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/i.test(input.companyDomain.trim())
+        ? input.companyDomain.trim().toLowerCase()
+        : new URL(input.targetRoleUrl).hostname.replace(/^www\./, "").toLowerCase();
+      const getSignedUrl = r2Configured()
+        ? r2StorageGetSignedUrl
+        : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
+          ? forgeStorageGetSignedUrl
+          : async (key: string) => `/api/documents/by-key/${encodeURIComponent(key)}`;
+      let resumeUrl: string | undefined;
+      if (attachment.mimeType === "application/pdf") { try { resumeUrl = await getSignedUrl(attachment.fileKey); } catch { resumeUrl = undefined; } }
+      const draft = await draftSmartReferralPitch({
+        canonicalPersonId: owner?.canonicalPersonId ?? null,
+        companyDomain: requestedCompany,
+        targetRoleUrl: normalizeTargetRoleUrl(input.targetRoleUrl),
+        resumeUrl,
+        resumeMimeType: attachment.mimeType,
+      });
+      return { draft, pdfUsed: Boolean(resumeUrl) };
     },
     /**
      * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral

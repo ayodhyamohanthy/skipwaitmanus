@@ -79,6 +79,8 @@ import {
   agentConversationSendResultSchema,
   createAgentGrantInputSchema,
   agentDraftInputSchema,
+  agentSmartPitchInputSchema,
+  agentSmartPitchResultSchema,
   setAgentAutoSendInputSchema,
   seekerAgentAccessSchema,
   agentProfileUpdateSchema,
@@ -600,6 +602,14 @@ export type SeekerAgentRouteDeps = {
    */
   clearResumes?: (userId: number) => Promise<{ cleared: number }>;
   /**
+   * D-443 (2), AGENT-ACT-smart-pitch: the person's own resume-grounded starting draft
+   * (`getOwnedResumeAttachmentForPitch` + signed PDF URL + `draftSmartReferralPitch`),
+   * always on the grant owner's user id; the same ownership check, AI path, durable cap
+   * and deterministic fallback stay single-sourced. Optional so an older caller answers
+   * 503 until wired.
+   */
+  smartPitch?: (userId: number, input: { attachmentId: number; targetRoleUrl: string; companyDomain?: string }) => Promise<{ draft: string; pdfUsed: boolean }>;
+  /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
    * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
@@ -1111,6 +1121,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const conversationLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // One shared limiter on the reconfirm and clarification handlers, beside the per-grant call cap inside agentGuard.
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // D-443 (2), AGENT-ACT-smart-pitch: explicit route-level limiter on the starting-draft handler, beside the per-grant cap.
+  const smartPitchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
   const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
@@ -3134,6 +3146,50 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "failure" });
       noStore(res).status(500).json({ error: "The draft could not be saved" });
+    }
+  });
+
+  /**
+   * D-443 (2), AGENT-ACT-smart-pitch: the same resume-grounded starting draft the ask composer's
+   * "Generate a starting draft" button produces, on the grant owner's own resume and job link.
+   * Needs the existing `draft` scope; the audit detail names only the attachment id and pdfUsed.
+   */
+  app.post("/api/agent/v1/smart-pitch", smartPitchLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.smart_pitch");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: AGENT_ERROR.smartPitchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.smartPitchScope });
+    }
+    const parsed = agentSmartPitchInputSchema.safeParse(req.body);
+    if (!parsed.success) return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the starting draft request and try again" });
+    const input = parsed.data;
+    if (!isValidTargetRoleUrl(input.targetRoleUrl)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: "invalid target role URL" });
+      return noStore(res).status(400).json({ error: "Add a valid Target Role URL and uploaded resume first" });
+    }
+    if (!deps.smartPitch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
+    }
+    try {
+      const result = await deps.smartPitch(grant.userId, {
+        attachmentId: input.attachmentId,
+        targetRoleUrl: input.targetRoleUrl,
+        ...(input.companyDomain ? { companyDomain: input.companyDomain } : {}),
+      });
+      const view = agentSmartPitchResultSchema.parse({ draft: result.draft });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "success", detail: `attachment ${input.attachmentId}, pdfUsed ${result.pdfUsed === true}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/private resume is unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: "resume unavailable" });
+        return noStore(res).status(403).json({ error: "Your private resume is unavailable" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch failed" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
     }
   });
 
