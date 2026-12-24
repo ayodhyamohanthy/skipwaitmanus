@@ -129,3 +129,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 - SEEKER-touch-targets: todo — registered by CEO review (D-1193) — 2026-12-24.
 - 24 Dec 2026: re-synced to D-1193 (DeepSeek V4.1 Flash 1214 · aa13): D-1193 is the CEO review that registered `SEEKER-touch-targets` and this packet, and the packet matches it (same live measurements, `owns`, acceptance and no runtime change); D-1192 (device-journey cleanup, affects none) does not touch this row. `syncedTo: D-1193`.
+- SEEKER-touch-targets: in progress — taken over by DeepSeek V4.1 Flash 1214 · b88a (2026-12-24) on `agent/queue/seeker-touch-targets`; g-hit added to all named links, red-first tests pass in the five owned test files, local 320/390/1280 proof in `design/goal-ui/captures/seeker-touch-targets/` (0 phone failures, no overflow); full gate and live landing unverified (`95b0b5058`).
