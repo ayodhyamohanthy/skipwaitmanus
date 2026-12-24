@@ -192,7 +192,11 @@ export async function fetchJobBoard(
   // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,
   // whose token is host plus site. Without the token here an admitted Workday tenant was still refused as
   // `invalid_input` before the reader ran, which is what kept Expedia dark after its admission.
-  const tenantKey = source.provider === "successfactors" || source.provider === "workday" ? source.boardToken : undefined;
+  // JOBS-phenom (D-1126): phenom is admitted per host, and the host is the token, exactly as for Workday and
+  // SuccessFactors. Without the token here every phenom row was refused as `invalid_input` before its reader ran, so
+  // an admitted phenom board could not be created or read at all - the same failure that kept Expedia dark.
+  const tenantKey = source.provider === "successfactors" || source.provider === "workday" || source.provider === "phenom"
+    ? source.boardToken : undefined;
   if (!isSourceAdmitted(source.provider, tenantKey)) {
     return { ok: false, reason: "invalid_input" };
   }
