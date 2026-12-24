@@ -61,7 +61,7 @@ async function readPerOrgSitemapJobs(host: string, io: BoardIo): Promise<FetchJo
     }).slice(0, PER_ORG_SITEMAP_JOB_MAX * 2);
     if (!jobPages.length) continue;
     const harvest = await readJsonLdJobs(io, jobPages, company, {
-      nowMs: Date.now(), deadlineAt: Date.now() + PER_ORG_SITEMAP_DEADLINE_MS, max: PER_ORG_SITEMAP_JOB_MAX,
+      nowMs: Date.now(), deadlineAt: Date.now() + PER_ORG_SITEMAP_DEADLINE_MS, max: PER_ORG_SITEMAP_JOB_MAX, pagesAreJobPages: true,
     });
     if (harvest.status === "complete" && harvest.jobs.length) {
       return { ok: true, notModified: false, jobs: harvest.jobs, bytes: 0, etag: null };

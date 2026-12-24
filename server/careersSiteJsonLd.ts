@@ -150,11 +150,21 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
   return jobs;
 }
 
-export type JsonLdOptions = { nowMs: number; deadlineAt: number; max?: number };
+export type JsonLdOptions = {
+  nowMs: number;
+  deadlineAt: number;
+  max?: number;
+  /**
+   * JOBS-careers-page-per-org (D-1127): the caller has already established that every page is a job page on the
+   * board's own host, as a per-org sitemap does, so the /jobs/-shaped path filter is skipped. Off by default, so
+   * every existing caller keeps the filter that stops a sitemap's blog pages being read as postings.
+   */
+  pagesAreJobPages?: boolean;
+};
 
 /** Every job page read in full, or no list at all. */
 export async function readJsonLdJobs(io: BoardIo, pages: string[], company: DiscoveredCompanyRef, opts: JsonLdOptions): Promise<JsonLdHarvest> {
-  const targets = jobPageCandidates(pages, company.domain);
+  const targets = opts.pagesAreJobPages ? Array.from(new Set(pages)) : jobPageCandidates(pages, company.domain);
   if (!targets.length) return { status: "none" };
   if (targets.length > (opts.max ?? JOB_PAGES_MAX)) return { status: "too_many", pages: targets.length };
   const jobs = new Map<string, NormalizedCatalogJob>();
