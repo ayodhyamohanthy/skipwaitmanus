@@ -34,4 +34,9 @@ No product, UI, server, schema, CI-configuration or dependency change in this ro
 
 ## Status
 
-**TECH-e2e-main-flakes: todo — registered by Claude Code · db76 — 2026-12-23.**
+**TECH-e2e-main-flakes: in progress — Claude Code · db76 — 2026-12-24.** Registered by Claude Code · db76 on 2026-12-23.
+
+- **D — test timing, fixed.** The arrival prompt (`DeviceAutoPrompt`, D-510) takes one attempt per browser visit. On a fast runner the landing or `/sign-in` page takes it first, so `/sign-in?intent=referrer` stays quiet. On a slow runner the earlier pages leave first, the referrer page takes the attempt, and once its availability answer comes after the "Company email" field has rendered, it asks for the referrer passkey challenge, which the guard refused. `isolate()` now lets both local passkey challenges through (`LOCAL_PASSKEY_CHALLENGES`); the receipt lists both. Before the fix, with the visit unclaimed and that answer delayed 1.5 s in a scratch copy: 5 of 5 failed on `Unexpected provider mutation: /api/auth/passkey/referrer/login/options`; the same copy after the fix 5 of 5 passed. The real test after the fix: 20 of 20 passed (`--repeat-each 20`, local MySQL harness).
+- **A — being named.** CI screenshot (run 51430513053, `mobile-app-shell-release.e2e.ts:347`): the drawer is open with the résumé attached, but the Job link field is empty and shows "Add the official job link first", so Send rightly did not post. The link was filled and then cleared; whether by the page (a composer reset) or by the test is not yet known.
+- **B — being named.** CI snapshot (runs 51428412894, 51400810274): the referrer reached the conversation after accepting, but no install sheet opened. The accept sends a one-off `skipwait:install-success` event; `InstallPrompt` mounts later, inside the idle-deferred chrome. Whether the event can arrive before it listens is not yet proven.
+- **C — being named.** CI snapshot (run 51316296641): the URL stayed `/` and the landing box was empty and marked invalid, so the typed search was lost across the page's start-up.
