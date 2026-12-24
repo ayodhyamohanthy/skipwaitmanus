@@ -36844,7 +36844,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1212",
+      "syncedTo": "D-1222",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint-20261224",
       "status": "todo",
