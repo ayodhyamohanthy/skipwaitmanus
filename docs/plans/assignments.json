@@ -25057,7 +25057,7 @@
       "row": "TECH-mobile-fill-race",
       "packet": "docs/plans/TECH-mobile-fill-race.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-mobile-fill-race",
       "title": "The phone referrer journey stops losing the company name it typed, so main goes green and deploys resume",
