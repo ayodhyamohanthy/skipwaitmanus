@@ -19972,7 +19972,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-notifications",
-      "branch": "agent/queue/group-notifications",
+      "branch": "agent/queue/group-notifications-20261224",
       "status": "todo",
       "syncedTo": "D-542",
       "dependsOn": [
