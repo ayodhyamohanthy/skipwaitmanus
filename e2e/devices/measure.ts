@@ -16,38 +16,59 @@ export type MeasurementSet = { device: string; taken: Measurement[]; unverified:
 
 const INTERACTIVE = "a[href], button, input, select, textarea, [role=button], [role=link], [tabindex]:not([tabindex='-1'])";
 
+/**
+ * The page-side observers. Self-contained, because Playwright serializes it into every new document: it names nothing
+ * outside itself. LCP stops at the first input, as the specification says. Chromium stops on its own, but WebKit on a
+ * real iPhone kept reporting after the journey's scripted taps, so its `/explore` "LCP" was the ask composer opened
+ * 17-25 s into the journey (#5249). The time of that first input is kept beside the reading.
+ */
+export function installPerformanceObservers(): void {
+  const w = window as unknown as {
+    __lcp?: number; __cls?: number; __firstInputAt?: number | null;
+    __lcpElement?: { tag: string; src: string; text: string };
+  };
+  w.__lcp = 0;
+  w.__cls = 0;
+  w.__firstInputAt = null;
+  const firstInput = (event: Event) => {
+    if (typeof w.__firstInputAt === "number") return;
+    // Some engines stamp an input with 0; the read then falls back to the clock the paint entries share.
+    w.__firstInputAt = event.timeStamp > 0 ? event.timeStamp : globalThis.performance.now();
+  };
+  for (const type of ["pointerdown", "mousedown", "touchstart", "keydown"]) {
+    try { window.addEventListener(type, firstInput, { capture: true, passive: true }); } catch { /* no listener */ }
+  }
+  try {
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (typeof w.__firstInputAt === "number" && entry.startTime >= w.__firstInputAt) continue;
+        if (entry.startTime < (w.__lcp ?? 0)) continue;
+        w.__lcp = entry.startTime;
+        // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
+        // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
+        // element, so its absence is recorded as such rather than guessed.
+        const paint = entry as unknown as { element?: Element | null; url?: string };
+        const element = paint.element ?? null;
+        w.__lcpElement = {
+          tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
+          src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
+          text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+        };
+      }
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  } catch { /* not supported on this engine */ }
+  try {
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+        if (!entry.hadRecentInput) w.__cls = (w.__cls ?? 0) + entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  } catch { /* not supported on this engine */ }
+}
+
 /** Installs the performance observers a later read needs. Call before the first navigation. */
 export async function watchPerformance(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
-    w.__lcp = 0;
-    w.__cls = 0;
-    try {
-      new PerformanceObserver(list => {
-        for (const entry of list.getEntries()) {
-          if (entry.startTime < (w.__lcp ?? 0)) continue;
-          w.__lcp = entry.startTime;
-          // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
-          // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
-          // element, so its absence is recorded as such rather than guessed.
-          const paint = entry as unknown as { element?: Element | null; url?: string };
-          const element = paint.element ?? null;
-          w.__lcpElement = {
-            tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
-            src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
-            text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
-          };
-        }
-      }).observe({ type: "largest-contentful-paint", buffered: true });
-    } catch { /* not supported on this engine */ }
-    try {
-      new PerformanceObserver(list => {
-        for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
-          if (!entry.hadRecentInput) w.__cls = (w.__cls ?? 0) + entry.value;
-        }
-      }).observe({ type: "layout-shift", buffered: true });
-    } catch { /* not supported on this engine */ }
-  });
+  await page.addInitScript(installPerformanceObservers);
 }
 
 /**
@@ -59,7 +80,7 @@ export async function watchPerformance(page: Page): Promise<void> {
  */
 export async function performance(page: Page): Promise<Measurement[]> {
   const read = await page.evaluate(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
+    const w = window as unknown as { __lcp?: number; __cls?: number; __firstInputAt?: number | null; __lcpElement?: { tag: string; src: string; text: string } };
     const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
     const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const slowest = [...resources].sort((a, b) => b.duration - a.duration);
@@ -88,6 +109,7 @@ export async function performance(page: Page): Promise<Measurement[]> {
     return {
       lcp: w.__lcp ?? null,
       cls: w.__cls ?? null,
+      firstInputAt: typeof w.__firstInputAt === "number" ? w.__firstInputAt : null,
       lcpElement: w.__lcpElement ?? null,
       network: connection
         ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
@@ -107,6 +129,8 @@ export async function performance(page: Page): Promise<Measurement[]> {
     { name: "lcp_element", value: read.lcpElement
       ? `${read.lcpElement.tag}${read.lcpElement.src ? ` ${read.lcpElement.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${read.lcpElement.text ? ` "${read.lcpElement.text}"` : ""}`
       : "not reported by this engine" },
+    // #5249: the reading stops at the first input; this says when that was, or that the page saw none.
+    { name: "lcp_cut_at_input_ms", value: read.firstInputAt === null ? "no input before the read" : Math.round(read.firstInputAt) },
     { name: "network", value: read.network },
     { name: "slowest_request", value: read.slowest },
     { name: "slowest_api_request", value: read.slowestApi },
