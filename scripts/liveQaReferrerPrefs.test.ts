@@ -6,7 +6,7 @@ import { REFERRER_AREAS } from "../shared/jobFunctions";
 import {
   FIXTURE_AREAS, HOME_SAVED_REASON, MODE, NEW_LIMIT, PREFS_ROUTES, PREFS_WIDTHS, SETUP_READY_HEADING, allowedCall, captureName,
   exitCodeOf, expectedNotificationLine, expectedSetupSummary, finalProblems, homeProblems, inboxOf, journalOf, markdownOf,
-  pageRequestAllowed, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, setupProblems, undoDecision,
+  pageRequestAllowed, pageSettled, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, setupProblems, undoDecision,
 } from "./liveQaReferrerPrefs.mjs";
 import { IdentityDrift, makeAccountApi, recoverFromJournal, runHoldGate, runPrefsFixture, runReferrerPrefs } from "./live-qa-referrer-prefs.mjs";
 
@@ -159,6 +159,17 @@ describe("the mode's fixed shape", () => {
     expect(captureName("/referrer-setup", 390)).toBe("referrer-setup-390.png");
     expect(() => captureName("/inbox", 390)).toThrow();
     expect(() => captureName("/referrer-home", 320)).toThrow();
+  });
+
+  it("waits past the sign-in screen before auth resolves, and for loading markers to clear", () => {
+    // D-1181: the sign-in screen renders before auth resolves and has neither loading marker, so the capture raced.
+    expect(pageSettled({ hasMain: true, screen: "referrer-home-sign-in", busy: false, checking: false })).toBe(false);
+    expect(pageSettled({ hasMain: true, screen: "referrer-setup-sign-in", busy: false, checking: false })).toBe(false);
+    expect(pageSettled({ hasMain: true, screen: "referrer-home", busy: true, checking: false })).toBe(false);
+    expect(pageSettled({ hasMain: true, screen: "referrer-home", busy: false, checking: true })).toBe(false);
+    expect(pageSettled({ hasMain: false, screen: null, busy: false, checking: false })).toBe(false);
+    expect(pageSettled({ hasMain: true, screen: "referrer-home", busy: false, checking: false })).toBe(true);
+    expect(pageSettled({ hasMain: true, screen: "referrer-setup", busy: false, checking: false })).toBe(true);
   });
 });
 
