@@ -4325,7 +4325,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
       "syncedTo": "D-474",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "REFER-packet",
       "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
@@ -5573,7 +5573,7 @@
       "tier": 2,
       "lane": "feedback-ui",
       "branch": "agent/queue/feedback-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-472",
       "dependsOn": [
         "FEEDBACK-contracts"
@@ -5976,7 +5976,7 @@
       "tier": 2,
       "lane": "picker-bug-post-fix-failure",
       "branch": "agent/queue/picker-bug-post-fix-failure",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [],
       "owns": [
@@ -6585,7 +6585,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
       "syncedTo": "D-477",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "tier": 1,
@@ -7102,7 +7102,7 @@
       "tier": 1,
       "lane": "flywheel-supply-contracts",
       "branch": "agent/queue/flywheel-supply-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-473",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -20134,7 +20134,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-buyer-ui",
-      "branch": "agent/queue/group-buyer-ui",
+      "branch": "agent/queue/group-buyer-ui-repair",
       "status": "todo",
       "syncedTo": "D-751",
       "dependsOn": [
@@ -20151,9 +20151,10 @@
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md",
         "docs/plans/GOAL_UI_COVERAGE.md",
-        "functions/_middleware.ts"
+        "functions/_middleware.ts",
+        "scripts/prerender-public-pages.tsx"
       ],
-      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-1148/D-373 (6) fresh carrier agent/queue/group-buyer-ui-repair (the merged agent/queue/group-buyer-ui PR #1644 stays as history): fix the three verification failures recorded in the packet Status (recovery POST JSON body/Content-Type, paid label copy, off-state /groups prerender) and verify the signed-in quote/consent, payment/refusal, progress, recovery and add-one journeys at 1280/390.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -31751,7 +31752,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-mode-place-query.md",
       "syncedTo": "D-857",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -36809,7 +36810,7 @@
       "syncedTo": "D-1167",
       "lane": "qa-signed-in-320-viewport",
       "branch": "agent/queue/qa-signed-in-320-viewport",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/live-qa-signed-in.mjs",

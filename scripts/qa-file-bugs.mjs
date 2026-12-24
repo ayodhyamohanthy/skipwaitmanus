@@ -17,7 +17,7 @@ function problemsOf(r) {
   for (const req of r.failedRequests ?? []) out.push(`request answered ${req}`);
   for (const req of new Set(r.clientErrors ?? [])) out.push(`request answered ${req}`);
   for (const text of new Set(r.consoleErrors ?? [])) out.push(`console error: ${text}`);
-  if (r.sideways) out.push("scrolls sideways at 390");
+  if (r.sideways) out.push(`scrolls sideways at ${r.width}`);
   return out;
 }
 
