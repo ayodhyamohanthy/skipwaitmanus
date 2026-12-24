@@ -15,8 +15,8 @@ import { trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, busySectionsIn, captureName, earlierRunsOf,
-  exitCodeOf, finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageRequestAllowed, pageSettled, pendingApiRequests, preferencesOf,
-  preflight, recheckProblems, releaseProblems, requestLabel, runVerdict, saveTarget, sameList, seekerRowsOf, setupProblems, undoCall, undoDecision, verifyPrepared,
+  exitCodeOf, finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, ownApiRequest, pageRequestAllowed, pendingApiRequests, preferencesOf,
+  preflight, recheckProblems, releaseProblems, requestLabel, runVerdict, saveTarget, sameList, seekerRowsOf, settleProgress, setupProblems, undoCall, undoDecision, verifyPrepared,
 } from "./liveQaReferrerPrefs.mjs";
 
 const TIMEOUT = 30_000;
@@ -90,11 +90,15 @@ const text = async locator => ((await locator.count()) ? (await locator.first().
 const links = async locator => Promise.all((await locator.all()).map(async link => ({ text: (await link.innerText().catch(() => "")).trim(), href: await link.getAttribute("href") })));
 const countOf = value => (value !== null && /^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
-async function settle(page, timeout) {
-  // Loaded once the page is past the sign-in screen (the auth read resolved), no skeleton is busy and the next step
-  // no longer says it is checking; otherwise reported as loading. The sign-in screen renders before auth resolves
-  // and has neither loading marker, so waiting only on those returned early and captured the loading state (D-1181).
+async function settle(page, timeout, apiInFlight) {
+  // Settled once the quiet state has held continuously for a quiet window: the page is past the sign-in screen (the
+  // auth read resolved), main is present, no skeleton is busy, the next step no longer says it is checking and no
+  // same-origin /api/ request is in flight; otherwise reported as loading (D-1181). The sign-in screen renders before
+  // auth resolves and has neither loading marker. The home's below-the-fold panels mount lazily after the main
+  // content and fetch their own reads about 175 ms later, so a single first quiet moment mistook the gap between the
+  // two waves for "loaded" (BUG-5290).
   const deadline = Date.now() + timeout;
+  let quietSince = null;
   for (;;) {
     const state = await page.evaluate(() => {
       const main = document.querySelector("main[data-goal-page]");
@@ -105,8 +109,11 @@ async function settle(page, timeout) {
         checking: /We are checking/.test(main?.textContent ?? ""),
       };
     }).catch(() => null);
-    if (state && pageSettled(state)) break;
-    if (Date.now() >= deadline) break;
+    const now = Date.now();
+    const next = settleProgress({ state, apiInFlight: apiInFlight(), nowMs: now, quietSinceMs: quietSince });
+    quietSince = next.quietSinceMs;
+    if (next.settled) break;
+    if (now >= deadline) break;
     await page.waitForTimeout(100);
   }
   await page.waitForTimeout(400);
@@ -163,10 +170,12 @@ export function makePageAdapter({ context, origin, outDir, timeout = TIMEOUT }) 
       page.on("request", request => open.set(request, Date.now()));
       page.on("requestfinished", request => open.delete(request));
       page.on("requestfailed", request => open.delete(request));
+      // BUG-5290: the settle's in-flight count is our own API calls only, not assets, other origins or page reads.
+      const apiInFlight = () => [...open.keys()].filter(request => ownApiRequest(request.url(), origin)).length;
       try {
         await page.setViewportSize(viewport);
         const response = await page.goto(new URL(route, origin).href, { waitUntil: "domcontentloaded", timeout });
-        await settle(page, timeout);
+        await settle(page, timeout, apiInFlight);
         const url = new URL(page.url());
         const facts = {
           path: url.origin === origin ? url.pathname : null, status: response?.status() ?? null,
