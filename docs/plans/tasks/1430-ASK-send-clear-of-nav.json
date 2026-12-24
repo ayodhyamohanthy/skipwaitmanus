@@ -1,0 +1,28 @@
+{
+  "id": "ASK-send-clear-of-nav",
+  "title": "Android: the send button's lower 36px sit under the sticky bottom nav while the composer is focused (#5219)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-send-clear-of-nav.md",
+  "tier": 2,
+  "syncedTo": "D-1194",
+  "lane": "ask-send-clear-of-nav",
+  "branch": "agent/queue/ask-send-clear-of-nav",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/CompanyAskDrawer.tsx",
+    "client/src/pages/explore/ExploreAskDrawer.tsx",
+    "client/src/components/goal/GoalDrawer.tsx",
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/pages/explore/askDrawer.invite.test.tsx",
+    "client/src/pages/explore/askDrawer.presencePair.test.tsx",
+    "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
+    "client/src/pages/explore/askDrawer.refundCollapse.test.tsx",
+    "client/src/pages/explore/askDrawer.share.test.tsx",
+    "client/src/components/goal/goalShell.focusClearance.test.tsx",
+    "docs/plans/ASK-send-clear-of-nav.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1194 CEO review: #5219 — real device Samsung Galaxy S23 Ultra, Chrome 13.0, page build 922ef22b4, run 51519200888: with the composer focused and the keyboard open (visual viewport 384x382 top=310), the send button is 229x48 at y 625-673 and the sticky bottom nav is y 637-693, so the button's lower 36 of 48 px share the nav's band. Send button: client/src/pages/explore/AskDrawer.tsx:229 in the GoalDrawer footer (GoalDrawer.tsx:51,63); bottom nav: client/src/components/goal/GoalShell.tsx:347-368 (max-gdesk:sticky max-gdesk:bottom-0 max-gdesk:z-20, h-14). Fix the layout so Send is clear of the nav while composing; keep desktop and the drawer's other actions unchanged; real-device proof with session id."
+}
