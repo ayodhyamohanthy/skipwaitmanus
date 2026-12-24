@@ -76,14 +76,23 @@ export function InstallPrompt({ enabled = MOBILE_INSTALL_PROMPT }: { enabled?: b
     let installed = isInstalledApp();
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const safari = /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const clearRetry = () => { if (retry !== null) { clearTimeout(retry); retry = null; } };
+    const retryLater = () => {
+      if (retry !== null) return;
+      retry = setTimeout(() => { retry = null; offer(); }, 250);
+    };
     const offer = () => {
       if (!succeeded || offered || installed || !phone.matches || !navigator.onLine) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      // Refs #5167: a dialog or a deferred prompt that is not in the ref yet must not strand the offer;
+      // retry until the blocker clears instead of relying on a DOM mutation or a deferred change.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) { retryLater(); return; }
       const next = ios && safari ? "ios" : deferredRef.current ? "android" : null;
-      if (!next) return;
+      if (!next) { retryLater(); return; }
       // D-488: a bar closed in the last 30 days keeps the after-success sheet away too.
       if (MOBILE_INSTALL_BAR && isInstallBarDismissed()) return;
       if (!rememberOffer()) return;
+      clearRetry();
       offered = true;
       setMode(next);
     };
@@ -99,6 +108,7 @@ export function InstallPrompt({ enabled = MOBILE_INSTALL_PROMPT }: { enabled?: b
     phone.addEventListener("change", resize);
     if (succeeded) offer();
     return () => {
+      clearRetry();
       observer.disconnect();
       offerRef.current = () => undefined;
       window.removeEventListener(INSTALL_SUCCESS_EVENT, success);

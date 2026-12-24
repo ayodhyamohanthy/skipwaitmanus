@@ -114,7 +114,9 @@ After the on-screen withdraw, every run that tapped Send also sweeps (`scripts/d
 first reason starts with `QA device <uuid>`, so the sweep finds the run's own ask in the demo seeker's list even when the
 send's answer never reached the device. It steps back an acceptance the device never confirmed, withdraws through the
 same routes the buttons call, then reads the list again. Only what is still open after that is a leftover; a failed
-on-screen step that the sweep repaired is still logged.
+on-screen step that the sweep repaired is still logged. The same sweep also withdraws an earlier device run's request
+(same marker shape, sandbox company) once it is more than two hours old, past the 60-minute device job limit, and
+logs how many ([D-1192](decisions/D-1192.md)).
 
 ### Assert the intended outcome, not a navigation
 

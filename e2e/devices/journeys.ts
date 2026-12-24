@@ -510,7 +510,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         get: path => asSignedIn(page, path),
         post: path => asSignedIn(page, path, { method: "POST" }),
         signedInAs: screenCleaned ? "seeker" : null,
+        nowMs: Date.now(),
       });
+      if (swept.earlier) console.log(`device run: also withdrew ${swept.earlier} earlier device-run leftover(s) older than two hours`);
       if (swept.problems.length) {
         leftovers.push(`request ${requestId ?? "unknown"} may need a manual withdraw: ${[screenFailure, ...swept.problems].filter(Boolean).join("; ")}`);
       } else if (screenFailure) {
