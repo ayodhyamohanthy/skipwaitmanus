@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isEmptyNamespaceRead, recoverFromStaleChunk, reloadOnceForStaleChunk, staleChunkReloadStarted, STALE_CHUNK_RELOAD_WINDOW_MS } from "./lazyWithReload";
+import { isEmptyNamespaceRead, recoverFromStaleChunk, reloadOnceForStaleChunk, resetStaleChunkGuardForTest, staleChunkReloadStarted } from "./lazyWithReload";
 import { tagRecoveredStaleChunk } from "./sentry";
 
 const event = (value: string) => ({ exception: { values: [{ value }] } });
 
 describe("stale chunk recovery", () => {
-  beforeEach(() => { vi.resetModules(); });
+  beforeEach(() => { vi.resetModules(); resetStaleChunkGuardForTest(); });
 
   // D-1110: a browser that refuses sessionStorage used to get the error screen for a chunk one reload fixes,
   // because the guard could not prove a reload had not already happened. The in-memory flag proves it.
@@ -15,20 +15,20 @@ describe("stale chunk recovery", () => {
     expect(reloadOnceForStaleChunk(refused)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
     // A second failure inside the window is left to the error screen, so a reload cannot loop.
-    expect(reloadOnceForStaleChunk({ now: () => 1_000 + STALE_CHUNK_RELOAD_WINDOW_MS - 1, storage: () => null, reload })).toBe(false);
+    expect(reloadOnceForStaleChunk({ now: () => 1_000 + 60_000 - 1, storage: () => null, reload })).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("still permits one reload when storage throws", () => {
     const reload = vi.fn();
-    const throwing = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS + 10_000, storage: () => { throw new Error("denied"); }, reload };
+    const throwing = { now: () => 60_000 + 10_000, storage: () => { throw new Error("denied"); }, reload };
     expect(reloadOnceForStaleChunk(throwing)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("tags a chunk failure as recovered once a reload has started, and leaves other errors alone", () => {
     // Set the state the way a real page does, rather than leaning on an earlier test: a reload started here.
-    expect(reloadOnceForStaleChunk({ now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 5, storage: () => null, reload: vi.fn() })).toBe(true);
+    expect(reloadOnceForStaleChunk({ now: () => 60_000 * 5, storage: () => null, reload: vi.fn() })).toBe(true);
     expect(staleChunkReloadStarted()).toBe(true);
     const tagged = tagRecoveredStaleChunk(event("Failed to fetch dynamically imported module: https://skipwait.me/assets/DeviceAutoPrompt-CdaAsYCj.js"));
     expect(tagged.tags).toMatchObject({ stale_chunk: "recovered" });
@@ -42,20 +42,22 @@ describe("stale chunk recovery", () => {
 // left the page blank - #root empty, no reload, no error screen - because only Vite's preload event and the lazy
 // routes had recovery. The window handlers now cover the rest.
 describe("a stale page file that fails anywhere gets the same one reload", () => {
+  beforeEach(() => resetStaleChunkGuardForTest());
   it("recovers from an import failure reported as a rejection or as a window error message", () => {
     const reload = vi.fn();
-    const deps = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 20, storage: () => null, reload };
+    const deps = { now: () => 60_000 * 20, storage: () => null, reload };
     expect(recoverFromStaleChunk(new Error("Failed to fetch dynamically imported module: https://skipwait.me/assets/DeviceAutoPrompt-CdaAsYCj.js"), deps)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
+    resetStaleChunkGuardForTest();
     const reload2 = vi.fn();
-    const deps2 = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 30, storage: () => null, reload: reload2 };
+    const deps2 = { now: () => 60_000 * 30, storage: () => null, reload: reload2 };
     expect(recoverFromStaleChunk("error loading dynamically imported module", deps2)).toBe(true);
     expect(reload2).toHaveBeenCalledTimes(1);
   });
 
   it("leaves an ordinary error to the error screen and to Sentry", () => {
     const reload = vi.fn();
-    const deps = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 40, storage: () => null, reload };
+    const deps = { now: () => 60_000 * 40, storage: () => null, reload };
     expect(recoverFromStaleChunk(new Error("Cannot read properties of undefined"), deps)).toBe(false);
     expect(recoverFromStaleChunk("Script error.", deps)).toBe(false);
     expect(reload).not.toHaveBeenCalled();

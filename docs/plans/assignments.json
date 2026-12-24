@@ -7129,7 +7129,7 @@
       "packet": "docs/plans/FLYWHEEL.md",
       "tier": 1,
       "lane": "flywheel-supply-migration",
-      "branch": "agent/queue/flywheel-supply-migration",
+      "branch": "agent/queue/flywheel-supply-migration-model-20261224",
       "status": "todo",
       "syncedTo": "D-503",
       "dependsOn": [
@@ -7402,7 +7402,7 @@
       "tier": 2,
       "lane": "fix-red-main-install-bar-outcomes",
       "branch": "agent/queue/fix-main-d5799665",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-545",
       "dependsOn": [],
       "owns": [
@@ -9327,7 +9327,7 @@
       "title": "Hindi, the first D-093 language: complete hi catalogue and Noto Devanagari, hidden until the founder-batch human review of money, credit, legal and trust keys (v1, D-438)",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten-gaps.md",
-      "status": "todo",
+      "status": "owner",
       "syncedTo": "D-438",
       "epic": "ROADMAP",
       "tier": 2,
@@ -17856,7 +17856,7 @@
       "tier": 1,
       "lane": "i18n",
       "branch": "agent/claude/d093-language",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [
         "D-093.capture",
@@ -21367,7 +21367,7 @@
       "tier": 2,
       "lane": "growth-activation-metric",
       "branch": "agent/queue/growth-activation-metric",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -36889,6 +36889,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1179 supervision review: race B of D-1169 is a product cause (#5167): notifyInstallSuccess() fires one window event, InstallPrompt listens only after DeferredChrome mounts it (idle up to 2.5 s plus a lazy chunk), so an early accept loses the offer. Proven locally (chunk delayed 8 s: accept 2.8 s, chunk 8.3 s, sheet never opens) and red on main 4 times on 23 Dec and in run 51486689882 on 24 Dec. Fix: record the success in appBadge and read it on mount; keep every offer guard and the deferred mount; no e2e wait, retry or timeout change."
+    },
+    {
+      "id": "FIX-red-main-ci-vitest-lines",
+      "title": "Red main 3ba98a6c: the CI shape test read a vitest file named in the journeys path pattern as a vitest command",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-ci-vitest-lines.md",
+      "tier": 2,
+      "lane": "fix-red-main-ci-vitest-lines",
+      "branch": "agent/queue/fix-red-main-ci-vitest-lines",
+      "status": "todo",
+      "syncedTo": "D-1180",
+      "dependsOn": [],
+      "owns": [
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/FIX-red-main-ci-vitest-lines.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Main CI unit shard red on every run since #5181 (3ba98a6c7, CI-ui-relevant) added vitest\\.config|vitest\\.setup to the journeys path pattern: scripts/ciMarkerSkip.test.ts counted every ci.yml line containing 'vitest' as a vitest command. The test now counts invocations only and pins that predicate; ci.yml unchanged. Registered with its fix because main kept re-running after red, so the picker opened no fix-main lock; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
     }
   ]
 }
