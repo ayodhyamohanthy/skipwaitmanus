@@ -37147,6 +37147,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1205 CEO review: #5168 — main CI mobile-app-shell-release.e2e.ts (and mobile-install-release.e2e.ts) sendRequestFromFind failed 23 Dec 2026 (aa98d6741, 348d27cab, 6e51ddc46): the drawer opened with textbox \"Job link\" empty, three reasons filled, résumé attached, alert \"Add the official job link first.\" (run 51430513053, phone 360x780). Not reproduced locally (390x664, link held; delaying /api/ask-drafts, /api/profile/setup, /api/seeker/verified-employers and /api/work-items by 1.5 s each still held). State lives in useAskComposer.tsx (draft/prefill writes around lines 529-583, setUrl). Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+    },
+    {
+      "id": "REFER-appshell-signin-nesting",
+      "title": "The AppShell signed-out Sign in on referrer surfaces is a button nested inside a link: keyboard users tab to Sign in twice on desktop and phone",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-appshell-signin-nesting.md",
+      "tier": 2,
+      "lane": "refer-appshell-signin-nesting",
+      "branch": "agent/queue/refer-appshell-signin-nesting",
+      "status": "todo",
+      "syncedTo": "D-1206",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "design/goal-ui/captures/refer-appshell-signin-nesting/",
+        "docs/plans/REFER-appshell-signin-nesting.md",
+        "docs/plans/tasks/1437-REFER-appshell-signin-nesting.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (main 35010f472, live web 83e303ed2), Playwright on https://skipwait.me/referrer signed out: a[href='/refer?returnTo=%2Freferrer-setup'] wraps button[data-testid='goal-button'] Sign in (1280x840: 72x36 button inside 72x36 anchor; 390x844 and 320x568: 72x44 button inside 72x20 anchor; a[href] button matches 2 controls), and the Tab order hits a:Sign in then button:Sign in at 1280, 390 and 320. Same nested control in the DOM on /referrer, /referrer/impact, /referrer-home, /verify, /referrer-setup and /settings (6 of the 25 AppShell routes in client/src/App.tsx). Code read main 35010f472: client/src/components/AppShell.tsx:68-72 renders Link > GoalButton, GoalButton renders a native button unless asChild (client/src/components/goal/GoalButton.tsx:39-45), and auth.tsx:237-239 already records nested interactive elements as invalid HTML and unreachable axe nested-interactive failures. No open row or PR covers the nesting (REFER-appshell-door fixed only the href; REFER-workspace-nav-touch-targets fixed only nav hit areas; UI-messages-signin-button was messages only). Fix per packet docs/plans/REFER-appshell-signin-nesting.md: render the signed-out Sign in as one interactive element (GoalButton asChild with Link, or a styled Link), keeping href, label, 44px phone target, desktop size and focus style unchanged; red-first assertions in appShell.test.tsx and 1280/390/320 captures + Tab-order run. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/REFER-appshell-signin-nesting.md."
     }
   ]
 }
