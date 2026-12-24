@@ -240,7 +240,7 @@ describe("functions/jobs/[id]", () => {
     const { ctx } = context("91-senior-software-engineer");
     const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
     expect(response.status).toBe(200);
-    expect(binding.mock.calls.map(call => String(call[0]))).toEqual(["https://skipwait.me/api/jobs/91/description", "https://skipwait.me/api/jobs/91"]);
+    expect(binding.mock.calls.map(call => String(call[0]))).toEqual(["https://skipwait.me/api/jobs/91", "https://skipwait.me/api/jobs/91/description"]);
     expect(globalFetch).not.toHaveBeenCalled();
   });
 
@@ -257,7 +257,7 @@ describe("functions/jobs/[id]", () => {
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
     expect(next).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000, 2500]); // job read, its retry, then the description
     expect(html).toContain("<title>Senior Software Engineer at Acme — skipwait.me</title>");
     expect(html).toContain('rel="canonical" href="https://skipwait.me/jobs/91-senior-software-engineer"');
   });
@@ -274,7 +274,7 @@ describe("functions/jobs/[id]", () => {
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
     expect(next).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000, 2500]); // job read, its retry, then the description
     expect(html).toContain("<h1>Senior Software Engineer</h1>");
   });
 
@@ -287,7 +287,8 @@ describe("functions/jobs/[id]", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(missing.next).not.toHaveBeenCalled();
-    expect(missing.fetchMock).toHaveBeenCalledTimes(2);
+    // Owner's ordering rule: the description read is guarded behind the job read, so a 404 never starts it.
+    expect(missing.fetchMock).toHaveBeenCalledTimes(1);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500]);
     expect(await response.text()).toContain("Job not found");
   });
@@ -300,7 +301,7 @@ describe("functions/jobs/[id]", () => {
     });
     const response = await run(ctx);
     const html = await response.text();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // the guarded description read never starts for a fallback
     expect(next).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");

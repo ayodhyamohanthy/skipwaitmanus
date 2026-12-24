@@ -247,9 +247,10 @@ async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPag
 }
 
 /**
- * SEO-job-posting-required-fields (owner, 24 Dec 2026): the posting's own body, read beside the job so
+ * SEO-job-posting-required-fields (owner, 24 Dec 2026): the posting's own body, read after the job read so
  * the first HTML carries the real description instead of the stored 400-character summary. Best effort
- * only - an unavailable, switched-off or failed read leaves the page exactly as it is today.
+ * only - an unavailable, switched-off or failed read leaves the page exactly as it is today, and it is never
+ * started for a page that is not going to render (owner's ordering rule: the enrichment never touches the job read).
  */
 async function readDescription(api: Fetcher | undefined, url: string): Promise<JobDescriptionResponse | null> {
   if (!JOB_FULL_DESCRIPTION_ENABLED) return null;
@@ -291,8 +292,6 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const shellPromise = context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
-  // Started with the job read, not after it, so the description costs the page a parallel hop and not a queue.
-  const descriptionPromise = readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`).catch(() => null);
   const read = await readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`);
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
@@ -315,7 +314,11 @@ export const onRequest: PagesFunction<Env> = async context => {
     target.search = new URL(context.request.url).search;
     return new Response(null, { status: 301, headers: { location: `${target.pathname}${target.search}`, "cache-control": "public, max-age=300" } });
   }
-  const html = renderJobPage(shell, job, await descriptionPromise);
+  // Read only once the job read has answered and the page is actually going to render it (owner, 24 Dec 2026):
+  // the description is an enrichment, so it can never cost, delay or fail the job read the page needs - a 404,
+  // a wrong id, a bad shell or a redirect answers without touching it.
+  const description = await readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`).catch(() => null);
+  const html = renderJobPage(shell, job, description);
   if (html === null) {
     return fallback(context, `[job-page] fell back for ${segment}: app shell is not the expected template`);
   }
