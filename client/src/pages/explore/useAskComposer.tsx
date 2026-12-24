@@ -45,7 +45,7 @@ import { countWords } from "@shared/askQuality";
 import { companySlugFromDomain, companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
 import type { AskJobSelection } from "./askJobSelection";
 import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
-import { revealSendProblemField, sendProblemFieldFor } from "./sendProblemField";
+import { revealSendProblemField, sendProblemFieldFor, type SendProblemField } from "./sendProblemField";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
@@ -290,7 +290,7 @@ export type AskComposer = {
   /** A press on a blocked Send: mark the attempt so its reason shows as an error beside the button. */
   blockedSend(): void;
   /** The first field the seeker has to fix before Send can go, so a press can take them to it. */
-  sendProblemField: "link" | "resume" | "reasons" | null;
+  sendProblemField: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked: boolean;
   /** D-781: choose a company and role when the link's host cannot be matched; null unless the link is unreadable. */

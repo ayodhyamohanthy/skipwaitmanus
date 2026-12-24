@@ -17,6 +17,7 @@ import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
 import type { AskJobSelection } from "./askJobSelection";
+import type { SendProblemField } from "./sendProblemField";
 import type { PublicCompany } from "@shared/companies";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
@@ -122,7 +123,7 @@ export type AskDrawerProps = {
   /** A press on a blocked Send (button or keyboard): marks the attempt so the reason shows as an error. */
   onBlockedSend?: () => void;
   /** The first field to fix before Send can go; a press moves focus there. */
-  sendProblemField?: "link" | "resume" | "reasons" | null;
+  sendProblemField?: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked?: boolean;
   onSaveDraft: (() => void) | null;
