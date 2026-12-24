@@ -24676,7 +24676,7 @@
       "row": "TECH-public-api-hosts",
       "packet": "docs/plans/TECH-public-api-hosts.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-public-api-hosts",
       "title": "The API answers on skipwait.tech as well as skipwait.me",
