@@ -1,3 +1,4 @@
+import { POLICY_UPDATED_AT } from "@shared/policyUpdated";
 import { PolicyPageShell, PolicySection } from "@/components/PolicyPageShell";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
@@ -15,7 +16,7 @@ export default function Guidelines() {
     eyebrow="COMMUNITY GUIDELINES"
     title="Guidelines"
     description="How seekers and referrers treat each other on skipwait.me: no money between them, honest asks, respectful passes, zero tolerance for scams."
-    updated="18 Oct 2026"
+    updated={POLICY_UPDATED_AT.guidelines}
     summary={[
       "Never pay a referrer, and never ask a seeker for money.",
       "Ask for one specific role, honestly.",

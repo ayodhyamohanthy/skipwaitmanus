@@ -36,6 +36,8 @@ async function finishFirstSignIn(page: Page, destination: string): Promise<void>
 }
 
 const ORIGIN = "http://127.0.0.1:4312";
+/** The two passkey sign-in challenges: each only generates and stores a local WebAuthn challenge, never a provider call. */
+const LOCAL_PASSKEY_CHALLENGES: ReadonlySet<string> = new Set(["/api/auth/passkey/login/options", "/api/auth/passkey/referrer/login/options"]);
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (source: string) => createHash("sha256").update(source).digest("hex");
 let preview: ViteDevServer | undefined;
@@ -104,8 +106,10 @@ async function isolate(context: BrowserContext) {
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
     // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
     if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
-    // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
-    if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
+    // These exact POSTs only generate/store a local WebAuthn challenge; they contact no provider. The arrival prompt
+    // (DeviceAutoPrompt, D-510) asks for the referrer one on /sign-in?intent=referrer once the email field shows, so
+    // whether it lands before the test ends is timing alone (D-1169 race D).
+    if (route.request().method() === "POST" && LOCAL_PASSKEY_CHALLENGES.has(url.pathname)) return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname)) {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -150,8 +154,13 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       // used to surface as a three-minute fill timeout with no clue where the page actually was; this fails in 20s
       // on the assertion that says so, and the screenshot on failure shows the screen the run really reached.
       await expect(page.getByTestId("goal-search-input")).toBeVisible({ timeout: 20_000 });
-      await page.getByLabel("Search companies", { exact: true }).fill(companyName);
-      const find = page.getByRole("button", { name: "Find your company", exact: true });
+      // D-506 renamed the search box to "Job title, company or job link" and the typeahead renders it as a
+      // combobox; the old "Search companies" label no longer exists, so the field is resolved by its current
+      // name inside the visible search bar.
+      const companyBox = page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+      await expect(companyBox).toBeVisible({ timeout: 20_000 });
+      await companyBox.fill(companyName);
+      const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
       await expect(find).not.toHaveAttribute("aria-disabled", "true");
       await find.click();
       await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
@@ -335,7 +344,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
           viewport, mode: "production", source: "released switches on disk, no transform", releasedFlags: originals,
           diskSourceUnchanged, sessionVerified, referrerSignedIn, requestCreated: requestId !== undefined, withdrawn, ownRequestSelected, accepted, steppedBack,
           realBoundaries: ["local dev-auth session", "directory", "access", "quote", "resume upload", "request creation", "locked preview/document denial", "acceptance/document access", "referrer step-back", "owner withdrawal", "MySQL E2E harness"],
-          realAllowedAuthPosts: ["/api/auth/passkey/login/options"],
+          realAllowedAuthPosts: [...LOCAL_PASSKEY_CHALLENGES],
           simulated: ["seeker email-code send", "seeker email-code verify provider boundary", "referrer work-email code send", "referrer work-email code verify provider boundary", "job-link preview"],
           gaps: ["real email/provider login", "desktop", "physical device/AT/languages", "offline/slow network", "canonical-live release"],
           activationProof: false,

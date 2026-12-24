@@ -211,6 +211,9 @@ MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
 // goal-native (GoalWorkEmailStepUp and goal tokens only), mounted only by the moved company pages
 // and demand lines.
 MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
+// REFER-door-arrival (owner, 22 Dec 2026): the arrival card on the referrer door, new and goal-native
+// (GoalButton and goal tokens only), mounted only by the moved ReferDoor page.
+MOVED_SURFACES.add("components/refer/ReferralRequestCard.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

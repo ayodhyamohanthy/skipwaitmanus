@@ -141,7 +141,18 @@ export function AlertsBeyondEmail({ getToken, online, flags }: { getToken: Token
       {actionError ? <InlineError>{actionError}</InlineError> : null}
       {notice ? <DoneNote>{notice}</DoneNote> : null}
       {destination ? (
-        destination.status === "pending_verification" ? (
+        destination.channel === "whatsapp" && !flags.whatsapp ? (
+          // BUG-4968 (Refs issue 4968): a retained WhatsApp destination after a rollback must not offer
+          // verification against a disabled route or promise delivery while the switch is off.
+          <div className="mt-3 rounded-g-tile border border-g-hairline p-3">
+            <p className="text-g-label text-g-ink">WhatsApp alerts are off</p>
+            <p className="mt-1 text-g-meta text-g-ink-2">WhatsApp alerts are turned off, so this saved destination is not receiving alerts. Disconnect it or replace it with Slack or Microsoft Teams.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <GoalButton variant="outline" busy={disconnect.isPending} busyLabel="Disconnecting…" disabledReason={!online ? OFFLINE_REASON : undefined} onClick={() => { if (online) disconnect.mutate(); }}>Disconnect alert channel</GoalButton>
+              <GoalButton variant="ghost" onClick={toggleReplace}>{showForm ? "Cancel replace" : "Replace channel"}</GoalButton>
+            </div>
+          </div>
+        ) : destination.status === "pending_verification" ? (
           <div className="mt-3 rounded-g-tile border border-g-hairline p-3">
             <p className="text-g-label text-g-ink">WhatsApp verification pending</p>
             <p className="mt-1 break-words text-g-meta text-g-ink-2">We sent a 6-digit code to your WhatsApp number ({destination.hint}). Enter it to finish connecting.</p>

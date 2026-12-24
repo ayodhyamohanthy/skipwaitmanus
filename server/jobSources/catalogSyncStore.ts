@@ -10,8 +10,11 @@ import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmployment
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
+import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
+
 /** Every hourly run reads boards last fetched at least 50 minutes ago (D-452 (8)). */
 export const JOB_CATALOG_REFRESH_MS = 50 * 60_000;
+export { JOB_CATALOG_PER_ORG_REFRESH_MS, JOB_CATALOG_PER_ORG_PROVIDERS, isPerOrgCatalogProvider };
 /** A broken board waits 20 hours after its failure before another attempt. */
 export const JOB_CATALOG_FAILING_RETRY_MS = 20 * 60 * 60_000;
 /**
@@ -24,6 +27,11 @@ export const JOB_CATALOG_SYNC_BATCH = 2000;
 export const JOB_CATALOG_WRITE_CHUNK = 200;
 export const JOB_CATALOG_CLOSE_CHUNK = 500;
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
+
+// The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
+// without a database (JOBS-accumulate, 23 Dec 2026).
+import { shouldRetireUnseen } from "./absenceRetirement";
+import { boardCursorOffset, boardPassOf, formatBoardPass, publicationReadWhole } from "./boardCursor";
 
 export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
   return status === "failing" ? "verified" : status;
@@ -63,11 +71,14 @@ export function isQuietCatalogSource(row: { id: number; lastFetchedAt?: Date | n
  * every other due board stays due (the store's 50-minute rule). Never-fetched boards first, then busy boards, then the
  * rest, each oldest fetched first and by id, at most `limit`.
  */
-export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null; lastCount?: number | null }>(
+export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null; lastCount?: number | null; provider?: string | null }>(
   rows: readonly T[], activity: CatalogSourceActivity, now: Date, limit: number = JOB_CATALOG_SYNC_BATCH,
 ): T[] {
   const quietDueBefore = now.getTime() - JOB_CATALOG_QUIET_REFRESH_MS;
-  const due = rows.filter(row => !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
+  // A per-org board already waited six hours (JOB_CATALOG_PER_ORG_REFRESH_MS), longer than the quiet rule's three, so
+  // the quiet rule must never shorten its interval: it is due the moment it reaches this list.
+  const due = rows.filter(row => isPerOrgCatalogProvider(row.provider)
+    || !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
   const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return due.sort((a, b) => catalogDueTier(a, activity) - catalogDueTier(b, activity) || at(a) - at(b) || a.id - b.id).slice(0, limit);
 }
@@ -109,6 +120,8 @@ export type StoredCatalogJob = {
   applyUrl: string;
   snippet: string;
   publishedAt: Date | null;
+  /** When a read last saw this posting; the accumulation rule retires a row only after it has gone unseen for a while. */
+  lastSeenAt: Date | null;
   closedAt: Date | null;
   employmentType: CatalogEmploymentType | null;
   salaryMin: number | null;
@@ -151,7 +164,45 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  * stored is not written; a new, edited or reopened job is; an open row the board no longer returns is closed.
  * When a board repeats an id, its last copy wins, as a row-by-row upsert would leave it. No I/O.
  */
-export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs: readonly CatalogJobUpsert[]): CatalogPublicationPlan {
+/**
+ * The value written to `companyJobSources.etag`. Two different things live in that column: a provider's HTTP validator,
+ * which must be a real entity-tag, and our own pass state - the cursor a pass in flight resumes from, and whether a
+ * whole pass has ever landed. Running the cursor through the validator parser silently dropped it once, which published
+ * "complete" over 120 of 2,000 postings; the pass state is therefore written by formatBoardPass and never parsed as an
+ * entity-tag. A real validator still goes through the parser, and a value that is neither is dropped rather than stored.
+ *
+ * Keeping the two facts apart is what makes the label honest: a board that has been read whole once keeps saying so
+ * while the next pass runs, instead of alternating complete and partial every time a pass starts.
+ */
+export function nextStoredEtag(
+  previous: string | null | undefined,
+  publication: { notModified: boolean; etag?: string | null; passComplete?: boolean },
+  now: Date,
+): string | null {
+  if (publication.notModified) return previous ?? null;
+  const raw = String(publication.etag ?? "").trim();
+  const resumesAt = boardCursorOffset(raw);
+  const pass = boardPassOf(previous);
+  // Only a board that actually accumulates uses this column for pass state. Every other provider's column holds its
+  // HTTP validator and nothing else, so their reads stay exactly as they were: a response without a validator clears
+  // the tag and the next read is unconditional.
+  const usesPassState = resumesAt !== null || publication.passComplete === true || pass.wholePassAt !== null;
+  if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
+  return formatBoardPass({
+    resumesAt,
+    // A whole read IS a pass over the board; a resumed read records one only when the reader says the pass reached its
+    // end. That is the difference between "the board has been read in full once" and "this slice is the whole board".
+    wholePassAt: publication.passComplete || publicationReadWhole(publication) ? now.getTime() : pass.wholePassAt,
+  });
+}
+
+export function planCatalogPublication(
+  stored: readonly StoredCatalogJob[],
+  jobs: readonly CatalogJobUpsert[],
+  now: Date = new Date(),
+  /** Whether this read reached the end of the board. A part-read board closes nothing it did not read. */
+  readWhole = true,
+): CatalogPublicationPlan {
   const published = new Map<string, CatalogJobUpsert>();
   for (const job of jobs) published.set(job.externalId, job);
   const held = new Map(stored.map(row => [row.externalId, row]));
@@ -162,9 +213,20 @@ export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs
     if (row && storedAs(row, job)) unchanged += 1;
     else write.push(job);
   });
-  const closeIds = stored.filter(row => row.closedAt === null && !published.has(row.externalId)).map(row => row.id);
+  // JOBS-accumulate (owner, 23 Dec 2026): a sweep adds what it read and closes nothing it did not read. A board larger
+  // than the sweep budget is read across sweeps, so a posting missing from this slice is evidence of nothing - closing
+  // it would delete exactly the postings the accumulation exists to keep. Two cases, one rule each:
+  //   - the board was read to its end, so a stored posting it did not return is genuinely gone: close it now;
+  //   - the read stopped partway, so nothing is closed on this slice. A posting is retired only when it has gone unseen
+  //     for ABSENCE_RETIRE_AFTER_MS - three of the three-hourly quiet sweeps (D-614) - which is repeated evidence, the
+  //     same shape as the empty-source rule, rather than absence from one read.
+  const closeIds = stored
+    .filter(row => row.closedAt === null && !published.has(row.externalId) && (readWhole || shouldRetireUnseen(row.lastSeenAt, now)))
+    .map(row => row.id);
   return { write, closeIds, unchanged };
 }
+
+export { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
 
 /** Stored `locations` JSON text back as places; null when it is not a list of strings, so the row stays untouched. */
 function storedLocationsOf(text: string): string[] | null {
@@ -286,7 +348,7 @@ async function readStoredJobs(tx: CatalogTx, sourceId: number): Promise<StoredCa
     id: catalogJobs.id, externalId: catalogJobs.externalId, title: catalogJobs.title, rawLocation: catalogJobs.rawLocation,
     locations: catalogJobs.locations, workMode: catalogJobs.workMode, department: catalogJobs.department,
     jobFunction: catalogJobs.jobFunction, level: catalogJobs.level, applyUrl: catalogJobs.applyUrl,
-    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, closedAt: catalogJobs.closedAt,
+    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, lastSeenAt: catalogJobs.lastSeenAt, closedAt: catalogJobs.closedAt,
     employmentType: catalogJobs.employmentType, salaryMin: catalogJobs.salaryMin, salaryMax: catalogJobs.salaryMax,
     salaryCurrency: catalogJobs.salaryCurrency, salaryPeriod: catalogJobs.salaryPeriod, dedupeKey: catalogJobs.dedupeKey,
   }).from(catalogJobs).where(eq(catalogJobs.sourceId, sourceId));
@@ -381,6 +443,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         captureServerError(error, { lane: "job-catalog-seed" });
       }
       const dueBefore = new Date(now.getTime() - JOB_CATALOG_REFRESH_MS);
+      const perOrgDueBefore = new Date(now.getTime() - JOB_CATALOG_PER_ORG_REFRESH_MS);
       const failingDueBefore = new Date(now.getTime() - JOB_CATALOG_FAILING_RETRY_MS);
       const rows = await db.select({
         id: companyJobSources.id, companyId: companyJobSources.companyId,
@@ -394,7 +457,33 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, failingDueBefore)),
       )).orderBy(sql`${companyJobSources.lastFetchedAt} IS NULL DESC`, asc(companyJobSources.lastFetchedAt), asc(companyJobSources.id))
         .limit(JOB_CATALOG_DUE_CANDIDATES);
-      return dueBusyFirst(rows, await sourceActivity(rows.map(row => row.id), now), now);
+      // JOBS-per-org-cadence: a per-org board is due on its own six-hour interval (cadence.ts); every other board keeps
+      // the hourly rule. The query's bound is the hourly one, so this only ever holds a per-org board back, never lets
+      // one through early.
+      const due = rows.filter(row => row.lastFetchedAt === null || !isPerOrgCatalogProvider(row.provider)
+        || row.lastFetchedAt.getTime() <= perOrgDueBefore.getTime());
+      return dueBusyFirst(due, await sourceActivity(due.map(row => row.id), now), now);
+    },
+    /**
+     * JOBS-per-org-cadence: the verified per-org boards this sweep deliberately did not read because their six hours
+     * had not come round. The run records them in its notes, so a skipped board is never counted as read: a
+     * seeker-facing "verified" has to mean "we looked", and a board left out of a sweep has to say so.
+     */
+    async heldForCadence(now = new Date()) {
+      const readAfter = new Date(now.getTime() - JOB_CATALOG_PER_ORG_REFRESH_MS);
+      const rows = await db.select({
+        provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
+        lastFetchedAt: companyJobSources.lastFetchedAt,
+      }).from(companyJobSources).where(and(
+        // A failing per-org board is on the 20-hour retry, not this cadence, so its reason is never "cadence".
+        eq(companyJobSources.status, "verified"),
+        inArray(companyJobSources.provider, [...JOB_CATALOG_PER_ORG_PROVIDERS]),
+        gte(companyJobSources.lastFetchedAt, readAfter),
+      ));
+      return rows.flatMap(row => row.lastFetchedAt === null ? [] : [{
+        provider: row.provider, boardToken: row.boardToken, lastFetchedAt: row.lastFetchedAt as Date,
+        nextDueAt: new Date((row.lastFetchedAt as Date).getTime() + JOB_CATALOG_PER_ORG_REFRESH_MS),
+      }]);
     },
     async applyFetch(expected, publication, now) {
       return db.transaction(async tx => {
@@ -416,7 +505,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
             ourSource: { sourceId: locked.id, ownBoard: isOwnBoardEvidence(locked.evidenceUrl, domains) },
             incoming: publication.jobs, otherOpen,
           });
-          const plan = planCatalogPublication(stored, dedupe.effectiveJobs);
+          const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication));
           await writeJobs(tx, plan.write, now, writeChunk);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
@@ -424,7 +513,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
         const count = publication.notModified ? locked.lastCount ?? null : new Set(publication.jobs.map(job => job.externalId)).size;
-        const etag = publication.notModified ? locked.etag ?? null : parseJobSourceEtag(publication.etag);
+        const etag = nextStoredEtag(locked.etag, publication, now);
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),

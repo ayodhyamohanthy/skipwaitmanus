@@ -1,7 +1,7 @@
 // JOBS-numbered-pages (D-612, D-443): the server-rendered /jobs HTML carries the same 50-role page, total and
 // numbered page links the app renders, so crawlers and agents without JavaScript can read and follow them.
 import { describe, expect, it } from "vitest";
-import { EMPTY_JOBS_RESULTS_FACETS, type JobsResultsResponse } from "./jobsResults";
+import { EMPTY_JOBS_RESULTS_FACETS, readJobsResultsUrl, type JobsResultsResponse } from "./jobsResults";
 import { jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell } from "./jobsListPageHtml";
 import { jobPath } from "./jobPath";
 
@@ -125,6 +125,48 @@ describe("streamed /jobs page (D-744)", () => {
     expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
   });
 
+  it("Refs #4987: puts the page seed after the early-reveal script so the snapshot is not held behind the seed JSON", () => {
+    const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+    const streamed = renderJobsListStream(shell, page(), { q: "Engineer" }, null, 1);
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    const reveal = html.indexOf("__swSnapshotEarly");
+    const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+    expect(reveal).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(reveal);
+    expect(html.indexOf("</body>")).toBeGreaterThan(seed);
+  });
+
+  it("Refs #4987: keeps the static snapshot when the API answer is missing so the page paints before React mounts", () => {
+    const streamed = renderJobsListStream(SHELL, null, { q: "" }, null, 1);
+    expect(streamed).not.toBeNull();
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).toContain("Search published roles, save the ones you like, and request a private referral from a verified employee at the company.");
+    expect(html).toContain("childNodes.length>1");
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
+  });
+
+  it("Refs #4987: keeps the static snapshot in the full render when the API answer is missing", () => {
+    const html = renderJobsListPage(SHELL, null, { q: "" }, null, 1);
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).not.toContain('data-skipwait-jsonld="jobs-list"');
+  });
+
+  it("Refs #4987: puts a ranked-only seed after the early-reveal script when the plain answer is missing", () => {
+    const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+    const ranked = { key: "/api/jobs/results?loc=India&locDefault=1&offset=0", response: page() };
+    const streamed = renderJobsListStream(shell, null, { q: "" }, null, 1, new Date(), ranked);
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    const reveal = html.indexOf("__swSnapshotEarly");
+    const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(reveal).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(reveal);
+  });
+
   it("D-925: starts the app entry module in the first chunk before the root so a slow API cannot hold module execution", () => {
     const parts = splitJobsListShell(MODULE_SHELL, 1);
     expect(parts).not.toBeNull();
@@ -192,5 +234,25 @@ describe("D-1029: a ranked loc page", () => {
     const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="jobs-list">(.*?)<\/script>/.exec(html ?? "");
     const parsed = JSON.parse(ld?.[1] ?? "null") as { numberOfItems: number };
     expect(parsed.numberOfItems).toBe(11800);
+  });
+});
+
+describe("JOBS-country-default-ranked (D-1122): the guessed country ranks on the server-rendered page too", () => {
+  const inPlace = { ...job, id: 92, title: "India Engineer", locations: ["Bengaluru"], locationMatch: true };
+  const elsewhere = { ...job, id: 93, title: "London Engineer", locations: ["London"], locationMatch: false };
+  const response = page({ jobs: [inPlace, elsewhere], total: 716, locationTotal: 44 });
+
+  it("states the same ranked counts, split and page links for ?company=stripe&loc=India, and 716 for ?company=stripe", () => {
+    const ranked = jobsListMarkup(response, readJobsResultsUrl("?company=stripe&loc=India").filters, null, 1);
+    expect(ranked).toContain('<p role="status"><strong>44</strong> in India · <strong>716</strong> across all locations</p>');
+    expect(ranked).toContain("<h2>Matching jobs in India</h2>");
+    expect(ranked).toContain("<h2>Matching jobs in other locations</h2>");
+    expect(ranked.indexOf("India Engineer")).toBeLessThan(ranked.indexOf("Matching jobs in other locations"));
+    expect(ranked.indexOf("Matching jobs in other locations")).toBeLessThan(ranked.indexOf("London Engineer"));
+    expect(ranked).toContain('href="/jobs?company=stripe&amp;loc=India&amp;page=2"');
+    const all = jobsListMarkup(response, readJobsResultsUrl("?company=stripe").filters, null, 1);
+    expect(all).toContain('<p role="status"><strong>716</strong> jobs match this search.</p>');
+    expect(all).not.toContain("<h2>Matching jobs in ");
+    expect(all).toContain("London Engineer");
   });
 });

@@ -13,6 +13,8 @@ import {
   JOB_CATALOG_REFRESH_MS,
   JOB_CATALOG_SYNC_WRITERS,
   catalogFailureKind,
+  boardCursorOffset,
+  isPartialBoardCursor,
   publishOneRead,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
@@ -462,6 +464,20 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect([...applied].sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
+  it("JOBS-per-org-cadence: a per-org board held back by its six-hour interval is reported, never counted as read", async () => {
+    const heldAt = new Date(T.getTime() - 2 * 3_600_000);
+    const held = { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: heldAt, nextDueAt: new Date(heldAt.getTime() + 6 * 3_600_000) };
+    const { store, applied } = storeOf([row(1, "greenhouse")]);
+    const out = await createJobCatalogSync({ ...store, async heldForCadence() { return [held]; } }, () => true,
+      { read: async source => notModified(source), gapMs: 0 })(context);
+    // The board it did read is processed; the one it did not read is named, and says when it is next due.
+    expect(out.processed).toBe(1);
+    expect(applied).toEqual([1]);
+    expect(out.notes).toEqual([
+      `per-org cadence: 1 board not read this sweep (careers_page jobs.deel.com, last read ${heldAt.toISOString()}, due ${held.nextDueAt.toISOString()})`,
+    ]);
+  });
+
   it("a 429 ends that provider's reads for the run, marks nothing, and leaves the other providers running", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "ashby"), row(5, "ashby")];
     const asked: number[] = [];
@@ -768,5 +784,24 @@ describe("JOBS-search-scale: upsert carries structured fields and the dedupe key
   it("stores null for every field the reader did not state", () => {
     const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
     expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): the cursor a part-read board leaves behind is the offset the next sweep
+// resumes from, and the page's coverage claim is read off the same value as its "partial" label - one reader, so the
+// two cannot disagree.
+describe("the resume cursor in a source etag", () => {
+  it("reads the offset a part-read board left off at", () => {
+    expect(boardCursorOffset("cursor:60")).toBe(60);
+    expect(boardCursorOffset(" cursor:100 ")).toBe(100);
+  });
+
+  it("answers null for a whole read and for a validator that is not a cursor", () => {
+    expect(boardCursorOffset(null)).toBeNull();
+    expect(boardCursorOffset(undefined)).toBeNull();
+    expect(boardCursorOffset('W/"Original"')).toBeNull();
+    expect(boardCursorOffset("cursor:")).toBeNull();
+    expect(isPartialBoardCursor('W/"Original"')).toBe(false);
+    expect(isPartialBoardCursor("cursor:20")).toBe(true);
   });
 });

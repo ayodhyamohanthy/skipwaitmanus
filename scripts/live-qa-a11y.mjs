@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ACCOUNTS, ORIGIN, VIEWPORTS, redactor, signInMessage } from "./live-qa-signed-in.mjs";
 import {
-  SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
+  EXPLORE_SEARCH_INPUT, SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
   moneyProblems, seekerRequests, transitionProblems, trpcJson, uploadedAttachment,
 } from "./liveQaJourneyContracts.mjs";
 import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
@@ -15,7 +15,7 @@ import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets
 const TIMEOUT = 30_000;
 export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
 export const SIGNED_IN = { seeker: ["/requests", "/ask", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"], referrer: ["/referrer-home", "/inbox", "/queue"] };
-const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
+export const SEARCH = `${EXPLORE_SEARCH_INPUT}[role="combobox"]`;
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 
 /** Page traffic cannot mutate business state. The one demo sign-in uses context.request separately. */
@@ -177,6 +177,7 @@ export function exitCodeOf(summary) {
 
 function markdownOf(summary) {
   const lines = ["## Live accessibility QA", "", `Origin ${ORIGIN} · API \`${summary.release.api ?? "unknown"}\` · web \`${summary.release.web ?? "unknown"}\``, ""];
+  if (summary.inconclusive) return `${[...lines, "Inconclusive: the live release changed during the run; no route results were recorded and no bugs filed."].join("\n")}\n`;
   for (const role of summary.roles) {
     lines.push(`### ${role.role}`, "");
     if (!role.signIn.ok) lines.push(`- **FAIL:** ${role.signIn.message}`, "");
@@ -197,7 +198,7 @@ function markdownOf(summary) {
   return `${lines.join("\n")}\n`;
 }
 
-/** LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release. */
+/** LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release; D-848: a release that changes through every attempt is inconclusive and files no bugs. */
 export const A11Y_RELEASE_ATTEMPTS = 3;
 export const RELEASE_UNSTABLE = "exact web/API releases were not ready and unchanged throughout the run";
 export function releaseStable(start, after) {
@@ -446,7 +447,13 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
     }
     const after = await releaseOf(fetchText);
     if (releaseStable(release, after)) break;
-    if (!shouldRetryA11y({ start: release, after, cleanup: a11yCleanupProved(summary), attempt })) {
+    const cleanupProved = a11yCleanupProved(summary);
+    if (!shouldRetryA11y({ start: release, after, cleanup: cleanupProved, attempt })) {
+      if (cleanupProved && attempt >= A11Y_RELEASE_ATTEMPTS) {
+        // D-848: a release that changed during every attempt is inconclusive; record it and file no bugs.
+        summary = { ...summary, roles: [], inconclusive: true };
+        break;
+      }
       const entry = entryOf("/release", 0);
       entry.fails.push(RELEASE_UNSTABLE);
       summary.roles[0].routes.push(entry);
@@ -456,7 +463,7 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
   await makeDir(root, { recursive: true });
   await write(path.join(root, "summary.json"), redact(JSON.stringify(summary, null, 2)));
   await appendSummary(redact(markdownOf(summary)));
-  if (summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
+  if (!summary.inconclusive && summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
   log(`accessibility QA: ${exitCodeOf(summary) ? "FAIL (see route/width evidence)" : "PASS"}`);
   return { code: exitCodeOf(summary), summary };
 }

@@ -103,7 +103,7 @@ function claimStore(): GroupClaimStore & { bound: boolean; consumed: boolean } {
     },
     async bindClaim() { if (state.bound) return false; state.bound = true; return true; },
     async accountState() { return { suspended: false, deleted: false }; },
-    async readToken() { return state.consumed ? undefined : { allocationId: 21, expiresAt: new Date(NOW.getTime() + 60_000), consumedAt: null }; },
+    async readToken() { return state.consumed ? undefined : { allocationId: 21, expiresAt: new Date(NOW.getTime() + 60_000) }; },
     async consumeToken() { state.consumed = true; return true; },
     async recordEvent() {},
   };

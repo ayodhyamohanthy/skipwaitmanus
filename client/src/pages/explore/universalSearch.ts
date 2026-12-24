@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { DiscoveredCompany } from "@shared/companies";
 import type { CompanyTypoSuggestion } from "@shared/companyTypos";
 import { isRemoteJobsQuery } from "@shared/jobsResults";
-import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchResponse } from "@shared/search";
+import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchLocationResult, type SearchResponse } from "@shared/search";
 import { searchRequest } from "@/lib/searchRequest";
 
 export const UNIVERSAL_SEARCH_DEBOUNCE_MS = 250;
@@ -29,14 +29,15 @@ export type UniversalSearchTypos = "off" | "correct" | "exact";
 /**
  * One `q`, trimmed, and the seeker's location when set (D-441); the response is parsed with the route's own strict schema.
  * `locationDefault` (D-514/D-441, BUG-2671) marks `location` as only the connection's country default, so a place
- * typed in `q` still splits from the phrase and wins.
+ * typed in `q` still splits from the phrase and wins. Explore opts into inline details even without a saved place.
  */
-export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off", signal?: AbortSignal, locationDefault = false): Promise<SearchResponse> {
+export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off", signal?: AbortSignal, locationDefault = false, inlineLocationDetails = false): Promise<SearchResponse> {
   const q = query.trim();
   const loc = location.trim();
-  const params: Record<string, string> = loc
-    ? { q, loc, locationDetails: "1", ...(locationDefault ? { locDefault: "1" } : {}) }
-    : { q };
+  const params: Record<string, string> = { q };
+  if (loc) params.loc = loc;
+  if (loc || inlineLocationDetails) params.locationDetails = "1";
+  if (loc && locationDefault) params.locDefault = "1";
   if (typos !== "off") params.typos = "1";
   if (typos === "exact") params.exact = "1";
   return searchRequest("/api/search", new URLSearchParams(params), searchResponseSchema, { invalidError: () => new UniversalSearchInvalidError(), signal });
@@ -85,6 +86,8 @@ export interface UniversalSearchState {
   /** D-514/D-441 (BUG-2671): the place the answer actually ranked first when it differs from `location`,
    * because a place typed in the one box won over the connection's country default. */
   rankedLocation?: string;
+  /** D-463: only the server can say that no jobs matched the ranked location. */
+  locationState?: SearchLocationResult["state"];
   /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
   rankedQuery?: string;
   /** D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") answered the Remote work-mode list. */
@@ -151,7 +154,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
       ...(mode === "off" ? [] : [mode]),
       ...(defaulted ? ["default"] : []),
     ] as readonly string[],
-    queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal, defaulted),
+    queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal, defaulted, true),
     enabled: enabled && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
@@ -174,6 +177,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
     status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitPlaceOnly || data.splitEmploymentType || (data.splitLevel !== undefined && data.splitQuery === undefined) ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitWorkMode: data.splitWorkMode, splitQuery: data.splitQuery, splitPlaceOnly: data.splitPlaceOnly === true || undefined, splitLocation: data.splitLocation, splitEmploymentType: data.splitEmploymentType, splitLevel: data.splitLevel, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    locationState: data.locationResult?.state,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], aliasFor: data.aliasFor ?? null, noMatch, retry,

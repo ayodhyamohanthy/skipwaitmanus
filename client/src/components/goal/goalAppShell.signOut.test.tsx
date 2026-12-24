@@ -73,7 +73,10 @@ describe("signed-out shell header (AUDIT-first-minute-polish, B8)", () => {
   it("hides the dead-end alerts bell and shows a Sign in link when signed out", () => {
     state.signedIn = false;
     renderShell();
-    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
+    // DAILY-RETURN-alerts-centre: Alerts is a nav tab for everyone, so a signed-out person sees it
+    // and lands on the sign-in door rather than a dead end. The bell itself is signed-in only.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /new alert/i })).toBeNull();
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);
     expect(signIn[0].getAttribute("href")).toBe("/sign-in");

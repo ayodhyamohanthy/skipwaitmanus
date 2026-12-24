@@ -10,8 +10,11 @@ import {
   JOB_FRESHNESS_STATE_ACTION,
   JOB_FRESHNESS_WATCHDOG_JOB,
   createJobFreshnessWatchdog,
+  nextEmptyReadMarks,
+  nextEmptyStreaks,
   nextFailingStreaks,
   utcDayStart,
+  type EmptyJobSource,
   type FailingJobSource,
   type JobFreshnessAlertNote,
   type JobFreshnessCondition,
@@ -324,5 +327,143 @@ describe("jobs-freshness-watchdog once a day", () => {
   it("records the state row under the documented action and UTC day helper", () => {
     expect(JOB_FRESHNESS_STATE_ACTION).toBe("jobs_freshness.state");
     expect(utcDayStart(NOW).toISOString()).toBe("2026-12-19T00:00:00.000Z");
+  });
+});
+
+// JOBS-empty-admission (owner, 22 Dec 2026): a source can be admitted, read on time, and publish nothing, and no
+// alert covered it - a zero-posting read is a success, so the source is never "failing", and the company page then
+// serves an empty company that cannot be told apart from one whose wiring never worked.
+describe("a verified source that never publishes alerts after three hourly checks", () => {
+  const emptySource = (id: number, overrides: Partial<EmptyJobSource> = {}): EmptyJobSource => ({
+    id, companyId: id * 10, companyName: `Company ${id}`, provider: "greenhouse", boardToken: `board-${id}.example`,
+    lastCount: 0, lastFetchedAt: new Date(NOW - 40 * 60_000), verifiedAt: new Date(NOW - 3 * HOUR), createdAt: new Date(NOW - 3 * HOUR),
+    ...overrides,
+  });
+
+  function emptyHarness(emptySources: EmptyJobSource[]) {
+    const sent: Array<{ subject: string; text: string }> = [];
+    const recordedAlerts: RecordedAlert[] = [];
+    const recordedStates: Array<{ state: WatchdogStreakState; at: Date }> = [];
+    let lastState: { at: Date; state: WatchdogStreakState } | null = null;
+    let sources = emptySources;
+    // The catalog stays fresh at every check, so only the empty-source condition can fire in these tests.
+    let clock = NOW;
+    const runner = createJobFreshnessWatchdog({
+      store: {
+        newestOpenJobPostedAt: async () => new Date(clock - 10 * 60_000),
+        listFailingSources: async () => [],
+        listEmptySources: async () => sources,
+        readLastState: async () => lastState,
+        recordState: async (state, at) => { recordedStates.push({ state, at }); lastState = { at, state }; },
+        listAlertedToday: async (dayStart, conditions) => new Set(recordedAlerts
+          .filter(alert => alert.sent && alert.at.getTime() >= dayStart.getTime() && conditions.includes(alert.condition))
+          .map(alert => alert.condition)),
+        recordAlert: async (condition, isSent, at, note) => { recordedAlerts.push({ condition, sent: isSent, at, note }); },
+      },
+      sendAlert: async input => { sent.push(input); return { sent: true }; },
+    });
+    const run = (ctx: { nowMs: number; windowKey: string }) => { clock = ctx.nowMs; return runner(ctx); };
+    return { run, sent, recordedAlerts, recordedStates, setSources: (next: EmptyJobSource[]) => { sources = next; } };
+  }
+
+  it("stays quiet on the first two checks and alerts on the third, naming the source", async () => {
+    const h = emptyHarness([emptySource(7)]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    expect(h.sent).toHaveLength(0);
+    await h.run(at(NOW + 2 * HOUR));
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0].subject).toContain("verified and empty");
+    expect(h.sent[0].text).toContain("Company 7");
+    expect(h.sent[0].text).toContain("greenhouse board-7.example, source #7");
+    expect(h.sent[0].text).toContain("3 consecutive empty checks");
+    // The email says what to do next, so it is not a second dead end.
+    expect(h.sent[0].text).toContain("our reader is not parsing them");
+    expect(h.recordedAlerts).toEqual([expect.objectContaining({ condition: "empty_sources", sent: true })]);
+  });
+
+  it("does not alert while the catalog is otherwise healthy and nothing is empty", async () => {
+    const h = emptyHarness([]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    await h.run(at(NOW + 2 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    expect(h.recordedStates.at(-1)?.state.empty).toBeUndefined();
+  });
+
+  it("resets the streak when a source publishes, and starts again if it goes empty later", async () => {
+    const h = emptyHarness([emptySource(7)]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    // The board lists a role: the source leaves the empty list, so its streak is gone.
+    h.setSources([]);
+    await h.run(at(NOW + 2 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    expect(h.recordedStates.at(-1)?.state.empty).toBeUndefined();
+    // Empty again: it takes three fresh checks, not one.
+    h.setSources([emptySource(7)]);
+    await h.run(at(NOW + 3 * HOUR));
+    await h.run(at(NOW + 4 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    await h.run(at(NOW + 5 * HOUR));
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it("starts the streak again after a gap longer than the consecutive window", async () => {
+    const h = emptyHarness([emptySource(7)]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    // Three hours later the previous check is too old to count as consecutive.
+    await h.run(at(NOW + 4 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    expect(h.recordedStates.at(-1)?.state.empty).toEqual({ "7": 1 });
+  });
+
+  it("reads a state row written before this condition without losing the failing streaks", () => {
+    const previous = { at: new Date(NOW - HOUR), state: { failing: { "11": 2 } } as WatchdogStreakState };
+    expect(nextFailingStreaks(previous, [source(11)], NOW)).toEqual({ "11": 3 });
+    expect(nextEmptyStreaks(previous, [emptySource(7)], NOW)).toEqual({ "7": 1 });
+  });
+
+  // JOBS-per-org-cadence (owner, 24 Dec 2026): a per-org board is read every six hours, so its empty streak counts
+  // READS. Counting its hourly checks would alert "never published a job" three hours after one real read.
+  it("a per-org board read once is not alerted on by its third hourly check", async () => {
+    const read = new Date(NOW - 40 * 60_000);
+    const h = emptyHarness([emptySource(9, { provider: "careers_page", lastFetchedAt: read })]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    await h.run(at(NOW + 2 * HOUR));
+    await h.run(at(NOW + 3 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    // The one read it had counts once, and the cycles that did not read neither advance nor forgive it.
+    expect(h.recordedStates.at(-1)?.state.empty).toEqual({ "9": 1 });
+    expect(h.recordedStates.at(-1)?.state.emptyReadAt).toEqual({ "9": read.toISOString() });
+  });
+
+  it("a per-org board that keeps answering with nothing alerts after three real reads, whatever the gaps", async () => {
+    const h = emptyHarness([emptySource(9, { provider: "careers_page", lastFetchedAt: new Date(NOW - 40 * 60_000) })]);
+    await h.run(at(NOW));
+    expect(h.sent).toHaveLength(0);
+    // Each check six hours later follows a real read, so each one advances the streak.
+    h.setSources([emptySource(9, { provider: "careers_page", lastFetchedAt: new Date(NOW + 5 * HOUR) })]);
+    await h.run(at(NOW + 6 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    h.setSources([emptySource(9, { provider: "careers_page", lastFetchedAt: new Date(NOW + 11 * HOUR) })]);
+    await h.run(at(NOW + 12 * HOUR));
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0].subject).toContain("verified and empty");
+    expect(h.recordedStates.at(-1)?.state.empty).toEqual({ "9": 3 });
+  });
+
+  it("keeps the check-based rule for an hourly source, and the read rule for a per-org one, in the same run", () => {
+    const previous = { at: new Date(NOW - HOUR), state: { failing: {}, empty: { "7": 2, "9": 1 }, emptyReadAt: { "9": new Date(NOW - 2 * HOUR).toISOString(), "10": new Date(NOW - 5 * HOUR).toISOString() } } as WatchdogStreakState };
+    const hourly = emptySource(7, { lastFetchedAt: new Date(NOW - 40 * 60_000) });
+    const perOrgRead = emptySource(9, { provider: "careers_page", lastFetchedAt: new Date(NOW - 10 * 60_000) });
+    const perOrgHeld = emptySource(10, { provider: "careers_page", lastFetchedAt: new Date(NOW - 5 * HOUR) });
+    const streaks = nextEmptyStreaks(previous, [hourly, perOrgRead, perOrgHeld], NOW);
+    expect(streaks["7"]).toBe(3);   // hourly: a consecutive check advances it
+    expect(streaks["9"]).toBe(2);   // per-org: the read moved, so it advances
+    expect(streaks["10"]).toBeUndefined(); // per-org: the read did not move, so nothing is counted
+    expect(nextEmptyReadMarks(previous, [perOrgRead, perOrgHeld])).toEqual({ "9": new Date(NOW - 10 * 60_000).toISOString(), "10": new Date(NOW - 5 * HOUR).toISOString() });
   });
 });

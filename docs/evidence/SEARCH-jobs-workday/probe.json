@@ -1,0 +1,22 @@
+{
+  "packet": "SEARCH-jobs-workday",
+  "issue": 4521,
+  "measured_at_ist": "2026-12-22T18:00:00+05:30",
+  "client": "node v22.24.0 global fetch (undici), the client the API runtime uses, from the same egress as the curl column",
+  "tenants": [
+    { "slug": "accenture", "host": "accenture.wd103.myworkdayjobs.com", "site": "AccentureCareers", "curl": { "status": 200, "total": 2000, "first": "Senior Manager Govt Relation" }, "node": { "status": 429, "cf_mitigated": "challenge" }, "admitted": false },
+    { "slug": "citi", "host": "citi.wd5.myworkdayjobs.com", "site": "2", "curl": { "status": 200, "total": 2000, "first": "Banks Solution Sales Lead, Services, Senior Vice President" }, "node": { "status": 429, "cf_mitigated": "challenge" }, "admitted": false },
+    { "slug": "target", "host": "target.wd5.myworkdayjobs.com", "site": "targetcareers", "curl": { "status": 200, "total": 2000, "first": "Sr Recruiter - Tech" }, "node": { "status": 429, "cf_mitigated": "challenge" }, "admitted": false },
+    { "slug": "bank-of-america", "host": "ghr.wd1.myworkdayjobs.com", "site": "lateral-us", "curl": { "status": 200, "total": 1998, "first": "Relationship Banker" }, "node": { "status": 429, "cf_mitigated": "challenge" }, "admitted": false },
+    { "slug": "workday", "host": "workday.wd5.myworkdayjobs.com", "site": "Workday", "curl": { "status": 200, "total": 366, "first": "Senior Solution Consultant, Financials" }, "node": { "status": 429, "cf_mitigated": "challenge" }, "admitted": false },
+    { "slug": "expedia", "host": "expedia.wd108.myworkdayjobs.com", "site": "search", "robots": { "status": 200, "text": "Sitemap: https://expedia.wd108.myworkdayjobs.com/search/siteMap.xml\n\nUser-agent: *\nAllow: /search/\nDisallow: /private/\nDisallow: /refreshFacet/" }, "curl": { "status": 200, "total": 112, "first": "Pricing Analyst II" }, "node": { "status": 200, "total": 112, "rows": 20, "first": "Pricing Analyst II" }, "paging": [{ "offset": 0, "rows": 20 }, { "offset": 20, "rows": 20 }, { "offset": 100, "rows": 12 }, { "offset": 112, "rows": 0 }, { "offset": 120, "rows": 0 }], "admitted": true }
+  ],
+  "accenture_variants_all_429": [
+    "current desktop Chrome 131 User-Agent + Accept-Language + sec-ch-ua/sec-ch-ua-mobile/sec-ch-ua-platform",
+    "no User-Agent header",
+    "curl/8.11.1 User-Agent",
+    "GET on the same jobs path",
+    "one retry after an 8 second wait"
+  ],
+  "note": "Every variant answered 429 cf-mitigated: challenge while curl with our own User-Agent answered 200 on the same host, body and egress. The judgement is on the client, not on the request, so no header change admits the five."
+}

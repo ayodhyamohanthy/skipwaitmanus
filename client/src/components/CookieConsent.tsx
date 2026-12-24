@@ -20,7 +20,7 @@ const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-co
 // as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
 // controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
 // floating over it, so nothing on that screen is ever covered.
-const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+const BAR_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
   // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
@@ -145,6 +145,11 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
   // BUG-2387: after each layout in a floating place, move on if that place covers the page's first step.
+  // CONSENT-visible (owner, 24 Dec 2026): on a phone the notice no longer yields at all. Measured on the live
+  // landing at 18:49 on 23 Dec at 390x844: the notice sat at document y 4291-4323 in a 4,331px page, so a
+  // first-time visitor never saw it, never chose, and analytics never fired for mobile arrivals. It stays a
+  // fixed bottom sheet there - anchored to the bottom edge, the page still scrolls and stays usable, and the
+  // two choices dismiss it - and only a wide window keeps the BUG-2387 yielding below.
   const [place, setPlace] = useState<CookiePlace>("default");
   const [lift, setLift] = useState(0);
   const [measureRun, setMeasureRun] = useState(0);
@@ -152,6 +157,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     if (!visible || variant !== "card" || place === "flow") return;
     const node = bannerRef.current;
     if (!node) return;
+    // A phone keeps the pinned sheet: it is the only place a first-time visitor can see the notice without
+    // scrolling to the end of the page, and covering the foot of the first screen is the price of being seen.
+    if (!isWideWindow()) return;
     let watching = true;
     const yieldToFirstStep = () => {
       if (!watching) return;
@@ -233,9 +241,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "bar") {
     return (
-      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
-        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-1 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
+        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-3.5 flex flex-wrap justify-end gap-x-2 gap-y-5" essentialOnly={essentialOnly} onChoose={save} />
       </div>
     );
   }

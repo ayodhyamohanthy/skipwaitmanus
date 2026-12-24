@@ -47,7 +47,7 @@ const REQUIRED_JOBS = ["typecheck", "unit + component + route tests", "productio
 /** D-351: the required unit-test check is an aggregate over the shard jobs. */
 const AGGREGATE_JOB = "unit + component + route tests";
 /** D-351: the matrix job that runs the suite in three shards (job key `test-shard`). */
-const SHARD_JOB = "unit tests (shard ${{ matrix.shard }}/3)";
+const SHARD_JOB = "unit tests (shard ${{ matrix.shard }}/\${{ matrix.total }})";
 const SHARD_COUNT = 3;
 /**
  * The jobs that do the work: each starts on every event and classifies its own
@@ -82,6 +82,10 @@ const LIGHT_STEP = "Script tests and the tests that read docs (docs-only change)
 const LIGHT_GATE =
   "${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only == 'true' && matrix.shard == 1 }}";
 const LIGHT_VITEST = '          pnpm vitest run "${filters[@]}"';
+/** A line that runs vitest: the word itself, not a file name such as `vitest.config` in a path pattern. */
+function invokesVitest(line: string): boolean {
+  return /\bvitest\b(?![\\.])/.test(line);
+}
 /** The event-count claim, byte for byte: only ever an input to the classifier. */
 const CLAIMED_EMPTY =
   "${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}";
@@ -179,7 +183,10 @@ describe("H1: every required job starts, and only its own classifier may skip st
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
     expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
+    // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
+    // answer, never an event count, a branch, a title or a label.
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
     for (const job of CLASSIFYING_JOBS) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
@@ -299,7 +306,7 @@ describe("D-239 F1: each required job runs its own blocking commands", () => {
     ],
     // D-351: the aggregate runs no suite itself; it fails unless every shard succeeded.
     "unit + component + route tests": ["SHARDS: ${{ needs.test-shard.result }}", "exit 1"],
-    [SHARD_JOB]: ["pnpm install --frozen-lockfile", "pnpm vitest run --shard=${{ matrix.shard }}/3"],
+    [SHARD_JOB]: ["pnpm install --frozen-lockfile", "pnpm vitest run --shard=${{ matrix.shard }}/\${{ matrix.total }}"],
     "production build": ["pnpm install --frozen-lockfile", "pnpm build"],
   };
 
@@ -319,8 +326,9 @@ describe("D-351: three unit-test shards under the one required check", () => {
   it("the shard job is a 3-way matrix that keeps running when one shard fails", () => {
     const block = jobBlock(SHARD_JOB);
     expect(block).toMatch(/^test-shard:\n/);
-    expect(block).toContain("\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3]\n");
-    expect(SHARD_JOB).toContain(`/${SHARD_COUNT})`);
+    // CI-main-one-shard (23 Dec 2026): a push to main runs one whole-suite job, pull requests keep three.
+    expect(block).toContain('include: ${{ github.event_name == \'push\' && fromJSON(\'[{"shard":1,"total":1}]\') || fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
+    expect(SHARD_JOB).toContain(`/\${{ matrix.total }})`);
   });
 
   it("keeps each shard's frozen install isolated from the shared pnpm cache", () => {
@@ -331,8 +339,8 @@ describe("D-351: three unit-test shards under the one required check", () => {
     const vitest = stepNamed(SHARD_JOB, "Vitest");
     // CI-speed (owner, 21 Dec 2026): main and the merge queue run the whole shard; a branch push runs only the
     // tests its change touches. Both commands are asserted, so neither can be dropped without failing here.
-    expect(vitest).toContain(`pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}\n`);
-    expect(vitest).toContain(`pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/${SHARD_COUNT}`);
+    expect(vitest).toContain(`pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}\n`);
+    expect(vitest).toContain(`pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`);
     expect(vitest).toContain('if [ "$FULL_SUITE" = "true" ]');
     // Re-adding an --exclude (or a filter) here hides a red main: the shards
     // together must cover every test file.
@@ -343,12 +351,33 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(runnable).not.toContain("--exclude");
     // The vitest commands in the file are the shard command, with nothing after
     // it, and the CI-docs-light command, which runs only on a verified docs-only diff.
-    const vitestLines = runnable.split("\n").filter((line) => line.includes("vitest"));
+    // A line that only names a vitest file in a path pattern (CI-ui-relevant lists
+    // `vitest\.config|vitest\.setup` among the paths that run the journeys) runs no
+    // vitest, so only an invocation counts: the word itself, not a file name.
+    const vitestLines = runnable.split("\n").filter(invokesVitest);
     expect(vitestLines).toEqual([
-      `            pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`,
-      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/${SHARD_COUNT}`,
+      `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
+      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       LIGHT_VITEST,
     ]);
+  });
+
+  it("counts every way of running vitest as a command, and a vitest file named in a path pattern as none", () => {
+    for (const command of [
+      "          pnpm vitest run --exclude e2e",
+      "          pnpm exec vitest --run",
+      "          npx vitest",
+      "          vitest run",
+      "          pnpm vitest",
+    ]) {
+      expect(invokesVitest(command)).toBe(true);
+    }
+    for (const pathOnly of [
+      "          if printf '%s\\n' \"$files\" | grep -Eq '^(tsconfig|vitest\\.config|vitest\\.setup)'; then",
+      "          cp vitest.config.ts /tmp/",
+    ]) {
+      expect(invokesVitest(pathOnly)).toBe(false);
+    }
   });
 
   it("runs the careers-site audit harness only in substantive shard 1 after install", () => {
@@ -366,15 +395,21 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(block.indexOf(audit)).toBeLessThan(block.indexOf(vitest));
     expect(ci.split("\n").filter((line) => line.includes(command))).toEqual([`        run: ${command}`]);
     expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
+    // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
+    // answer, never an event count, a branch, a title or a label.
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
   });
 
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
+    // GATE-unit-ran: `always()` stays, so a failed or skipped shard still reaches the aggregate and fails it.
+    // The added term is the shard's own published answer about whether the suite ran, which is what lets the
+    // check report skipped instead of a green that executed nothing.
     const block = jobBlock(AGGREGATE_JOB);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
-    expect(jobIfs).toEqual(["    if: ${{ always() }}"]);
+    expect(jobIfs).toEqual(["    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}"]);
     expect(block).not.toContain("id: classify");
     expect(block).not.toContain(FAST_PATH_GATE);
     expect(block).not.toContain("pnpm install");
@@ -394,7 +429,9 @@ describe("D-351: three unit-test shards under the one required check", () => {
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(runnable.match(/needs\./g)).toEqual(["needs."]);
+    // GATE-unit-ran adds one more read of the same shard: its suite_ran output, and nothing else about it.
+    expect(runnable.match(/needs\.[a-z-]+\.outputs\.[a-z_]+/g)).toEqual(["needs.test-shard.outputs.suite_ran"]);
+    expect(runnable.match(/needs\./g)).toEqual(["needs.", "needs."]);
     for (const banned of ["startsWith", "head_ref", "ref_name", "agent/reports/", "agent/review/", "agent/heartbeat/", "agent/architect/", "agent/queue/landing"]) {
       expect(runnable, `the aggregate must not read ${banned}`).not.toContain(banned);
     }
@@ -511,8 +548,8 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, twelve Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof and PUSH-qa push proof added), Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(16);
+    // ci.yml e2e + capture, thirteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof and QA-referrer-prefs-fixture added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(17);
   });
 });
 
@@ -526,6 +563,16 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
+
+  it("never lets a docs-only tip skip the journeys the deploy gate requires", () => {
+    // GATE-e2e-shippable-tip (23 Dec 2026): Deploy API runs 51253145503 and 51253794288 refused 58bb86566
+    // because a docs-only push to main exited the e2e shard green without running a journey, and the deploy
+    // gate ships only a commit whose own CI ran the journeys. Main and the merge queue must always run them.
+    const step = stepNamed(E2E_SHARD_JOB, "Docs-only change exits green");
+    expect(step).toContain("FULL_SUITE");
+    expect(step).toContain('if [ "${FULL_SUITE}" = "true" ]');
+    expect(step).toContain('echo "docs_only=false" >> "$GITHUB_OUTPUT"');
+  });
 
   it("typecheck never reads docs_only: it runs in full on a docs-only change", () => {
     expect(runnableOf(jobBlock("typecheck"))).not.toContain("docs_only");
@@ -546,6 +593,9 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
         `        if: ${HEAVY_GATE}`,
         `        if: ${HEAVY_GATE}`,
         `        if: ${HEAVY_GATE}`,
+        // GATE-unit-ran: the shard publishes whether the suite ran from the same classifier output. It is a
+        // read of the classifier's answer, not a second classifier and not an event count.
+        "      suite_ran: ${{ steps.classify.outputs.docs_only != 'true' && steps.classify.outputs.marker_only != 'true' && 'true' || 'false' }}",
       ].sort(),
     );
     // Only the light step asks for docs_only == 'true'; every other read skips on it.

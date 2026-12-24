@@ -15,7 +15,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
-import { companies, companyDomains, jobs, profiles, referralAttachments, referralRequests, userBlocks, users } from "../drizzle/schema";
+import { companies, companyDomains, employerAccounts, jobs, profiles, referralAttachments, referralRequests, userBlocks, users } from "../drizzle/schema";
 import {
   ATS_EMPLOYER_CAPABILITIES, ATS_EMPLOYER_CONSENT_FIELDS, atsEmployerConsentIsActive,
   atsEmployerProviderSchema, atsEmployerSupportsAttributedReferral, atsEmployerTruthLabels,
@@ -534,7 +534,13 @@ export function createAtsEmployerSubmitService(deps: AtsSubmitServiceDeps = {}) 
       if (!user || user.suspended) fail("identity_unavailable");
       const profile = await readProfile(db, user.id);
       if (!profile?.workEmailVerifiedAt || profile.workEmailBouncedAt) fail("forbidden");
-      if (!(profile.accountType === "employer" || user.role === "admin")) fail("forbidden");
+      // Employer capability comes from the employer account an administrator approved on
+      // /admin/approvals, not from profiles.accountType: that column also carries referrer
+      // identity, so an approved employer whose profile still reads referrer (or job_seeker)
+      // would otherwise be shut out here, and an application nobody approved would get in.
+      const [approvedEmployer] = await db.select({ id: employerAccounts.id }).from(employerAccounts)
+        .where(and(eq(employerAccounts.userId, user.id), eq(employerAccounts.approvalStatus, "approved"))).limit(1);
+      if (!(approvedEmployer || user.role === "admin")) fail("forbidden");
       const emailDomain = (profile.workEmailDomain ?? "").trim().toLowerCase();
       if (!emailDomain) fail("forbidden");
       const allDomains = await db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain })

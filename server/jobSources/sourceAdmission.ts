@@ -82,15 +82,80 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
  * and the posting pages answer unauthenticated. The read is limited to the search endpoint and posting pages - no
  * apply, no account, no form submission, nothing behind a login. If a site's robots change, its admission is withdrawn.
  */
-// Measured 22 Dec 2026, and the reason the list is empty rather than one entry: the Accenture career site serves a
+// Measured 22 Dec 2026, and the reason the list was empty when the reader landed: the Accenture career site serves a
 // Cloudflare managed challenge to our HTTP client. From one egress, the same POST and body answered 200 in 2.4s to
 // curl with our own user-agent and `total: 2000` of real postings, and answered 429 `cf-mitigated: challenge` ("Security
 // Check Enable JavaScript and cookies to continue") to the Node client the API runtime uses, with our user-agent and
 // with a browser one. So the URL, the body and the parse are right and the client is refused. Reading it would mean
 // defeating someone else's bot protection, which we do not do (owner, 22 Dec 2026). A permanently failing source is
-// worse than an honest absence, so no tenant is admitted until one answers our client. The reader, its guard and its
-// tests stay on main; admitting a target is a one-line change plus the live read that proves it.
-export const ADMITTED_WORKDAY_TARGETS = [] as const;
+// worse than an honest absence, so no tenant is admitted until one answers our client.
+//
+// Expedia is the first tenant that answers our client, measured 22 Dec 2026 18:00-18:02 IST from the same egress that
+// is refused the five below:
+//   - robots.txt 200: `User-agent: *`, `Allow: /search/`, `Disallow: /private/`, `Disallow: /refreshFacet/`;
+//   - CXS search 200 with `total: 112` and 20 rows, first posting "Pricing Analyst II";
+//   - paging measured, not assumed: offsets 0 and 20 return 20 rows, offset 100 returns 12, offsets 112 and 120 return
+//     0 - so the reader's short-page stop lands exactly on the 112th posting.
+//
+// The five the directory already carries stay refused, each measured the same way (curl 200, our client 429 challenge):
+//   accenture.wd103.myworkdayjobs.com/AccentureCareers   curl total 2000, first "Senior Manager Govt Relation"
+//   citi.wd5.myworkdayjobs.com/2                         curl total 2000, first "Banks Solution Sales Lead, Services"
+//   target.wd5.myworkdayjobs.com/targetcareers           curl total 2000, first "Sr Recruiter - Tech", Bangalore
+//   ghr.wd1.myworkdayjobs.com/lateral-us                 curl total 1998, first "Relationship Banker"
+//   workday.wd5.myworkdayjobs.com/Workday                curl total 366,  first "Senior Solution Consultant, Financials"
+// The refusal is the client, not the request: a current desktop Chrome User-Agent with Accept-Language and matching
+// sec-ch-ua headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after
+// eight seconds were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
+// `cf-mitigated: challenge`. Nothing in the request is what is judged, so no header change admits them.
+//
+// Three more tenants answered our client 200 on 22 Dec 2026 22:02-23:05 IST, measured the same way and paced 1.2s
+// apart so a burst cannot be mistaken for a refusal:
+//   genpact.wd108.myworkdayjobs.com/External_Careers      total 2000, 19 of the first 20 rows carry an India location,
+//                                                         robots.txt 200: `Allow: /External_Careers/`, `Disallow: /refreshFacet/`;
+//                                                         posting page 200 at /en-US/External_Careers/job/... (the /en-US/ segment is required)
+//   salesforce.wd12.myworkdayjobs.com/External_Career_Site total 1230, 4 of the first 20 rows India,
+//                                                         robots.txt 200: `Allow: /External_Career_Site/`
+//   postman.wd108.myworkdayjobs.com/careers                total 52, 8 of the first 20 rows India,
+//                                                         robots.txt 200: `Allow: /careers/`, `Disallow: /refreshFacet/`
+// Fifteen other tenants were measured the same day and stay refused: accenture, citi, target, ghr (Bank of America),
+// workday, nvidia, adobe, intel, amd, mastercard, paypal, hsbc, qualcomm, crowdstrike and browserstack each answered
+// 429 `cf-mitigated: challenge` to this client while curl on the same URL and body answered 200 (nvidia is the clean
+// pair: identical POST, 429 to Node, 200 with a total to curl). The read stays limited to the CXS search endpoint and
+// posting pages: no apply, no account, no form, nothing behind a login.
+// JOBS-phenom (D-1126, owner, 23 Dec 2026). Measured 23 Dec 2026 15:05-15:09 IST with the catalog's own client
+// identity (JOB_SOURCE_USER_AGENT, POST /widgets, the site's refineSearch body). All three answered 200 to that
+// client and to a browser UA, with the same totals, and none of the three disallows /widgets in robots.txt
+// (adobe and mastercard disallow */jobcart, */chatbot, */apply; cisco also disallows */px-widgets, which is a
+// different path from /widgets):
+//   careers.adobe.com       total 275,  first "Engineering Manager, Site Reliability & Developer Experience"
+//   careers.cisco.com       total 1304, first "Director, Pricing Strategy and Monetization (Remote)"
+//   careers.mastercard.com  total 486,  first "Sales Manager, Public Sector and Healthcare Services"
+// Every other zero-job employer probed the same day answered nothing at /widgets, so the list stays at three.
+export const ADMITTED_PHENOM_HOSTS = [
+  "careers.adobe.com",
+  "careers.cisco.com",
+  "careers.mastercard.com",
+] as const;
+export type AdmittedPhenomHost = (typeof ADMITTED_PHENOM_HOSTS)[number];
+
+let admittedPhenomHosts: readonly string[] = ADMITTED_PHENOM_HOSTS;
+
+/** Test seam only, mirroring the workday one: the reader's tests exercise a host production does not admit. */
+export function setAdmittedPhenomHostsForTests(hosts: readonly string[] | null): void {
+  admittedPhenomHosts = hosts ?? ADMITTED_PHENOM_HOSTS;
+}
+
+/** Exact host match, lowercased: no suffix match, no wildcard, no bare-domain admission. */
+export function phenomHostAdmitted(host: string): boolean {
+  return admittedPhenomHosts.some(entry => entry.toLowerCase() === host.toLowerCase());
+}
+
+export const ADMITTED_WORKDAY_TARGETS = [
+  "expedia.wd108.myworkdayjobs.com/search",
+  "genpact.wd108.myworkdayjobs.com/External_Careers",
+  "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+  "postman.wd108.myworkdayjobs.com/careers",
+] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
 let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;
@@ -154,6 +219,9 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): a public, keyless postings API, admitted with its own
   // decision and proof (Freshworks, 114 postings) rather than as part of an older group.
   if (key === "smartrecruiters") return true;
+  // JOBS-phenom (D-1126, owner, 23 Dec 2026): the provider name carries no blanket permission; only an admitted
+  // career-site host does, and only the three measured on 23 Dec are on the list.
+  if (key === "phenom") return typeof host === "string" && phenomHostAdmitted(host);
   // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.

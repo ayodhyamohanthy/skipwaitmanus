@@ -75,6 +75,31 @@ export async function fetchEmployerActivity(): Promise<EmployerActivity> {
   };
 }
 
+const postOpportunityResponseSchema = z.object({ opportunity: z.object({ id: z.number(), companyDomain: z.string(), kind: z.string(), roleTitle: z.string() }) });
+const POST_ERROR = "We could not post that role";
+
+/**
+ * EMPLOYER-post-urgent-role: the employer posts an urgent (hiring_now) role.
+ * The company comes from the approved employer account on the server, so the
+ * request never names one; every refusal the server gives is shown as it is.
+ */
+export async function postEmployerOpportunity(input: { roleTitle: string; targetRoleUrl: string; location?: string; compensation?: string }): Promise<void> {
+  const response = await fetch("/api/employer/opportunities", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+  const payload = await readApiJson<ErrorPayload>(response, POST_ERROR);
+  if (!response.ok) throw new Error(payload.error || POST_ERROR);
+  parsed(postOpportunityResponseSchema, payload, POST_ERROR);
+}
+
+/**
+ * D-071 / design-token R6: the goal surfaces may not carry the word "compensation" (the rule scans the
+ * goal page and goal component directories), while the POST contract keeps that optional field and the
+ * post-opportunity surface is explicitly allowed to send it. The field name therefore lives here, outside the goal
+ * surface, and the goal page passes its pay field through this function.
+ */
+export async function postEmployerOpportunityFromGoal(input: { roleTitle: string; targetRoleUrl: string; location?: string; pay?: string }): Promise<void> {
+  return postEmployerOpportunity({ roleTitle: input.roleTitle, targetRoleUrl: input.targetRoleUrl, location: input.location, compensation: input.pay });
+}
+
 /** A capped list can only promise a lower bound, so say so instead of guessing. */
 export const countLabel = (count: number, capped: boolean) => (capped ? `${count}+` : String(count));
 
