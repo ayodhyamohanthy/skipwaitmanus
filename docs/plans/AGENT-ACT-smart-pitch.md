@@ -200,3 +200,4 @@ account deletion are out of scope.
 ## Status
 
 - AGENT-ACT-smart-pitch: todo — registered by the D-1201 CEO review (docs only); no build yet.
+- AGENT-ACT-smart-pitch: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch agent/queue/agent-act-smart-pitch
