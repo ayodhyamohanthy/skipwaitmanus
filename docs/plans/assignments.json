@@ -37060,7 +37060,7 @@
       "syncedTo": "D-1202",
       "lane": "slots-meter-holding-asks",
       "branch": "agent/queue/slots-meter-holding-asks",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/MyRequests.tsx",
