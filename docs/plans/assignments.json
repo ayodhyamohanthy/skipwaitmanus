@@ -29060,7 +29060,7 @@
       "syncedTo": "D-759",
       "lane": "process-nexttask-failopen",
       "branch": "agent/queue/process-nexttask-failopen",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/nextTask.test.ts",
