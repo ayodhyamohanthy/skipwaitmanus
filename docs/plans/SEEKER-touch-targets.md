@@ -5,7 +5,7 @@
 | Task / tier | `SEEKER-touch-targets` / Tier 2 |
 | Lane / branch | `seeker-touch-targets` / `agent/queue/seeker-touch-targets` |
 | Packet | `docs/plans/SEEKER-touch-targets.md` |
-| Checked | main `b1b224ea4`, D-1192 |
+| Checked | main `4a35aa638`, D-1193 |
 | Depends on | none |
 
 ## Why
@@ -128,3 +128,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 ## Status
 
 - SEEKER-touch-targets: todo — registered by CEO review (D-1193) — 2026-12-24.
+- 24 Dec 2026: re-synced to D-1193 (DeepSeek V4.1 Flash 1214 · aa13): D-1193 is the CEO review that registered `SEEKER-touch-targets` and this packet, and the packet matches it (same live measurements, `owns`, acceptance and no runtime change); D-1192 (device-journey cleanup, affects none) does not touch this row. `syncedTo: D-1193`.
