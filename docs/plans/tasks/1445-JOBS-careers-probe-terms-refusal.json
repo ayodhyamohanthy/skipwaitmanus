@@ -7,14 +7,14 @@
   "lane": "jobs-careers-probe-terms-refusal",
   "branch": "agent/queue/jobs-careers-probe-terms-refusal",
   "status": "todo",
-  "syncedTo": "D-1213",
+  "syncedTo": "D-1214",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "server/careersSite.ts",
     "server/careersSite.test.ts",
     "docs/plans/JOBS-careers-probe-terms-refusal.md",
-    "docs/plans/tasks/1444-JOBS-careers-probe-terms-refusal.json",
+    "docs/plans/tasks/1445-JOBS-careers-probe-terms-refusal.json",
     "docs/plans/assignments.json"
   ],
   "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1211, D-452 (4), D-153, D-437, D-434, D-200, D-085): issue #5381. D-1211 added REFUSED_CAREER_HOSTS and refusedCareerHost() in server/jobSources/sourceAdmission.ts:191-219 (HCLTech, Wipro, SAP) and server/jobSources/careersPage.ts:171 consults them; the careers-site probe server/careersSite.ts (CAREERS_SITE_ENABLED = true) does not. Live 24 Dec 2026: GET /api/careers-site?name=Wipro&domain=wipro.com answered careersUrl https://careers.wipro.com/, checkedAt 2026-12-24T13:23:27Z (the probe visited wipro.com that day); name=HCLTech&domain=hcltech.com answered careersUrl null, checkedAt null (did not settle inside the route's 8 s wait, so the next view or the hourly refresh would read it). HCLTech's terms forbid any automated crawl or spider; Wipro's disclaimer forbids copying or reproducing material without written permission (quoted in REFUSED_CAREER_HOSTS). Fix per packet docs/plans/JOBS-careers-probe-terms-refusal.md: consult refusedCareerHost() before any request in detectCareersSite and on every URL host the probe would read, returning the existing none state with a refusal detail and zero network requests; red-first tests in server/careersSite.test.ts; live readback after deploy. No change to REFUSED_CAREER_HOSTS, the D-452 (4) review, robots handling, pacing, cache shape, other providers' admission, or a stored hand-checked careers URL. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-careers-probe-terms-refusal.md."
