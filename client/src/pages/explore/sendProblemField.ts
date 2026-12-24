@@ -38,6 +38,10 @@ export function revealSendProblemField(field: SendProblemField | null): boolean 
   if (!host) return false;
   if (typeof host.scrollIntoView === "function") host.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
   const target = host.matches(FOCUSABLE) ? host : host.querySelector<HTMLElement>(FOCUSABLE);
-  if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
-  return true;
+  if (target && typeof target.focus === "function") { target.focus({ preventScroll: true }); return true; }
+  // The resume field is a drop label around a sr-only file input, so it has no focusable control of its own. Focus
+  // the field block instead: the person still lands on the thing that is missing, and the scroll has already moved
+  // the page under them.
+  if (typeof host.focus === "function") { host.setAttribute("tabindex", "-1"); host.focus({ preventScroll: true }); return true; }
+  return false;
 }
