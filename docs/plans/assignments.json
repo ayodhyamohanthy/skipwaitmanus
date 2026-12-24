@@ -32413,7 +32413,7 @@
     {
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-supply-reward-wrapper-clock.md",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
