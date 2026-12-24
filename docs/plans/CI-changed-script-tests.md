@@ -36,4 +36,5 @@ A branch push runs `pnpm vitest run --changed="$BASE_SHA"` (`.github/workflows/c
 
 ## Status
 
+- CI-changed-script-tests: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/ci-changed-script-tests
 - CI-changed-script-tests: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1225) on 24 Dec 2026 from issue #5350; `todo`.
