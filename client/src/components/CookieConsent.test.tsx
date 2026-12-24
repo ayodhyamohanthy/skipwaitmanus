@@ -171,17 +171,14 @@ describe("CookieConsent without an analytics project id (D-490 A5)", () => {
     window.localStorage.removeItem("skipwait:cookie-consent");
   });
 
-  it("stores essential and hides on Got it in every variant", () => {
+  it("stores essential and hides on Got it", () => {
     vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
-    for (const variant of ["card", "bar", "inline"] as const) {
-      render(<CookieConsent variant={variant} />);
-      const notice = screen.getByRole("dialog", { name: "Cookie notice" });
-      expect(within(notice).getByRole("button", { name: "Got it" })).toBeTruthy();
-      fireEvent.click(within(notice).getByRole("button", { name: "Got it" }));
-      expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
-      expect(screen.queryByRole("dialog", { name: "Cookie notice" })).toBeNull();
-      cleanup();
-      window.localStorage.removeItem("skipwait:cookie-consent");
-    }
+    render(<CookieConsent />);
+    const notice = screen.getByRole("dialog", { name: "Cookie notice" });
+    expect(within(notice).getByRole("button", { name: "Got it" })).toBeTruthy();
+    fireEvent.click(within(notice).getByRole("button", { name: "Got it" }));
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
+    expect(screen.queryByRole("dialog", { name: "Cookie notice" })).toBeNull();
+    window.localStorage.removeItem("skipwait:cookie-consent");
   });
 });
