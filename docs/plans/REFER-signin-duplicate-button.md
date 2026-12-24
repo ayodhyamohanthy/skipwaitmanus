@@ -23,6 +23,18 @@ The source has one `Sign in to review` (`client/src/pages/goal/sign-in/GoalRevie
 
 **Rollback:** revert the client change.
 
+## Resolution (24 Dec 2026)
+
+**Not reproducible: the route renders one "Sign in to review" button, not two.** The reported 374x44 and 318.58x44 boxes are the same single button measured in two different device jobs of probe run 51284223795:
+
+- `ios-large` (440 px viewport) logged the button at x=33 y=542 w=374 h=44.
+- `chrome-Samsung Galaxy S23 Ultra:13.0-browserstack-mobile` (384 px viewport) logged the same button at x=32.71 y=541.42 w=318.58 h=44.
+- The probe script used `[...document.querySelectorAll("button")].find(...)`, which returns only the first match and never counted buttons; the issue compared the two jobs' payloads as if they were on one page.
+
+Verified on the real route with Playwright: one `button` named "Sign in to review" in the DOM and accessibility tree, one tab stop, at 390 and 1280 locally and on the live site at 440 px (box 374x44) and 384 px (box 318x44). The source has one button (`GoalReviewerSignIn.tsx:81`), the form still posts to `/api/auth/reviewer/sign-in` and follows the same landing.
+
+Added a regression test in `client/src/pages/ReviewerSignIn.test.tsx` pinning one accessible "Sign in to review" control, one button on the page, one primary commit and no nested interactive elements. No product change. The Android `locator.click` timeout is separate and stays with #5199 / PR #5213.
+
 ## Status
 
-- REFER-signin-duplicate-button: todo — registered by CEO review (D-1203) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- REFER-signin-duplicate-button: done — bb0131ba1 — DeepSeek V4.1 Flash 1214 · b98e — 2026-12-24 — not reproducible: one button in DOM and accessibility tree at 390/1280 and live at 440/384; the 374x44 and 318.58x44 boxes are the same button on the iOS (440 px) and Android (384 px) jobs of run 51284223795; regression test added in `ReviewerSignIn.test.tsx`; no product change.
