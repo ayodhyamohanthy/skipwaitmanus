@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-ask-draft.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `cccb00bec`, live web/API `7cd82f1f6`, D-1222 |
+| Checked | main `cccb00bec`, live web/API `7cd82f1f6`, D-1223 |
 
 ## Why
 
@@ -141,7 +141,7 @@ hand.
   own `/drafts` routes are unchanged.
 - **`scripts/llmsTxt.test.ts`**: pin the new route line and the corrected acting sentence.
 - **This packet**: Status line and evidence.
-- **`docs/plans/tasks/1453-AGENT-ACT-ask-draft.json`** and **`docs/plans/assignments.json`**: row
+- **`docs/plans/tasks/1454-AGENT-ACT-ask-draft.json`** and **`docs/plans/assignments.json`**: row
   state only.
 
 No other files are in this row. No new scope, switch, environment key, MCP tool, schema,
@@ -203,4 +203,4 @@ composer UI and device prefill, the agent's own `/api/agent/v1/drafts` routes an
 
 ## Status
 
-- AGENT-ACT-ask-draft: todo — registered by the D-1222 CEO review (docs only); no build yet.
+- AGENT-ACT-ask-draft: todo — registered by the D-1223 CEO review (docs only); no build yet.
