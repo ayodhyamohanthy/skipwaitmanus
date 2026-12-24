@@ -56,6 +56,28 @@ export const BANDED_PLAN_CHECKOUT_INTENT_FAILED = "banded_plan_checkout_intent_f
  * page. The buyer's words and the status are unchanged.
  */
 export const BANDED_REFERRAL_CHECKOUT_FAILED = "banded_referral_checkout_failed";
+/**
+ * BANDED-demo-runtime-unwired (24 Dec 2026): both checkout routes resolve the reviewer demo account's TEST
+ * runtime without a guard, so a demo switch left on with the TEST keys missing threw and the catch-all
+ * answered 502 - a checkout failing for a configuration reason, with nothing naming it. It is a named refusal
+ * now, 503 with nothing charged. There is deliberately no fallback to the live runtime: a demo account must
+ * never be handed a page it could really pay on.
+ */
+export const BANDED_DEMO_RUNTIME_UNWIRED = "banded_demo_runtime_unwired";
+
+/**
+ * The demo account's TEST runtime, or a refusal when the switch is on and the TEST keys are not.
+ * A missing TEST runtime is a configuration state the buyer is told about, not a server fault.
+ */
+function demoRuntimeFor(identity: ChargebeeIdentity, demo: boolean, route: "plan" | "referral"): { runtime: ReturnType<typeof resolveBillingRuntimeForAccount> | undefined; unwired: boolean } {
+  if (!demo) return { runtime: undefined, unwired: false };
+  try {
+    return { runtime: resolveBillingRuntimeForAccount(identity.account), unwired: false };
+  } catch (error) {
+    console.error("[Chargebee] banded demo runtime unwired", { code: BANDED_DEMO_RUNTIME_UNWIRED, route, ...failureFacts(error) });
+    return { runtime: undefined, unwired: true };
+  }
+}
 
 /** The server-side identity of a thrown failure. Logged, never sent to the buyer. */
 function failureFacts(error: unknown): { error: string; message: string } {
@@ -174,7 +196,9 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       const parsed = bandedPlanCheckoutRequestSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Choose a plan on a supported billing route. Nothing has been charged." });
       if (!deps.checkout || !deps.createSubscriptionIntent) return res.status(503).json(notConfigured);
-      const runtime = demo ? resolveBillingRuntimeForAccount(identity.account) : undefined;
+      const demoRuntime = demoRuntimeFor(identity, demo, "plan");
+      if (demoRuntime.unwired) return res.status(503).json({ ...notConfigured, code: BANDED_DEMO_RUNTIME_UNWIRED });
+      const runtime = demoRuntime.runtime;
       const started = await startBandedPlanCheckout({ userId, request: parsed.data, customer: customerOf(identity), urls: urlsFor(req), deps: deps.checkout, demo, runtime });
       if (!started.ok) {
         refused(userId, "plan", started);
@@ -211,7 +235,9 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       }
       const parsed = bandedReferralCheckoutRequestSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Choose referral levels and whole quantities on a supported billing route. Nothing has been charged." });
-      const runtime = demo ? resolveBillingRuntimeForAccount(identity.account) : undefined;
+      const demoRuntime = demoRuntimeFor(identity, demo, "referral");
+      if (demoRuntime.unwired) return res.status(503).json({ error: "Secure checkout is not available right now. Nothing has been charged.", code: BANDED_DEMO_RUNTIME_UNWIRED });
+      const runtime = demoRuntime.runtime;
       const started = await beginBandedReferralCheckout({ userId, request: parsed.data, customer: customerOf(identity), urls: urlsFor(req), checkout: deps.checkout, demo, runtime });
       if (!started.ok) {
         refused(userId, "referral", started);

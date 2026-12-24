@@ -9262,7 +9262,7 @@
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
-      "branch": "agent/queue/seeker-wait-ui",
+      "branch": "agent/queue/seeker-wait-ui-20261224",
       "dependsOn": [
         "SEEKER-wait-backend"
       ],
@@ -11665,7 +11665,7 @@
       "packet": "docs/plans/D-048-dark-mode.md",
       "tier": 2,
       "lane": "design-theme",
-      "branch": "agent/queue/d048-dark-mode",
+      "branch": "agent/queue/d048-dark-mode-20261224",
       "status": "todo",
       "syncedTo": "D-413",
       "dependsOn": [
@@ -16560,7 +16560,7 @@
       "packet": "docs/plans/D-048-retire.md",
       "tier": 2,
       "lane": "d048-kit-request-states",
-      "branch": "agent/queue/d048-k-kit-request-states",
+      "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
       "syncedTo": "D-466",
       "dependsOn": [],
@@ -16600,7 +16600,7 @@
       "tier": 2,
       "lane": "d048-kit-privacy-link",
       "branch": "agent/queue/d048-k-kit-privacy-link",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-466",
       "dependsOn": [],
       "owns": [
@@ -19972,7 +19972,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-notifications",
-      "branch": "agent/queue/group-notifications",
+      "branch": "agent/queue/group-notifications-20261224",
       "status": "todo",
       "syncedTo": "D-542",
       "dependsOn": [
@@ -20138,7 +20138,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-buyer-ui",
-      "branch": "agent/queue/group-buyer-ui-repair",
+      "branch": "agent/queue/group-buyer-ui-journeys-20261224",
       "status": "todo",
       "syncedTo": "D-751",
       "dependsOn": [
@@ -21206,7 +21206,7 @@
       "tier": 1,
       "lane": "trust-scoring-contracts",
       "branch": "agent/queue/trust-scoring-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -21395,10 +21395,12 @@
       "packet": "docs/plans/GROWTH-playbook.md",
       "tier": 2,
       "lane": "growth-perf-budget",
-      "branch": "agent/queue/growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
       "syncedTo": "D-478",
-      "dependsOn": [],
+      "dependsOn": [
+        "PERF-phone-budget-2500-next"
+      ],
       "owns": [
         "e2e/perfBudget.e2e.ts",
         "scripts/perf-budget.mjs",
@@ -24181,7 +24183,7 @@
     {
       "row": "EXPLORE-big-employers",
       "packet": "docs/plans/EXPLORE-big-employers.md",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-big-employers",
       "title": "/explore/google, /explore/amazon and /explore/microsoft serve real company pages instead of the homepage fallback",
@@ -24195,7 +24197,7 @@
         "drizzle/deploy/0150_explore_big_employers.sql"
       ],
       "note": "SEO: the three big employers are absent from the companies table, so /explore/google serves the homepage canonical.",
-      "syncedTo": "D-513"
+      "syncedTo": "D-1207"
     },
     {
       "row": "EXPLORE-alias-redirect",
@@ -24226,7 +24228,7 @@
       "row": "EXPLORE-slug-leftovers",
       "packet": "docs/plans/EXPLORE-slug-leftovers.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-slug-leftovers",
       "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
@@ -24698,7 +24700,7 @@
       "row": "TECH-product-origin",
       "packet": "docs/plans/TECH-product-origin.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-product-origin",
       "title": "A skipwait.tech page describes itself, not skipwait.me",
@@ -24809,7 +24811,7 @@
       "row": "TECH-catalog-deadline",
       "packet": "docs/plans/TECH-catalog-deadline.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-catalog-deadline",
       "title": "The public price book answers in seconds, never in 25",
@@ -24919,7 +24921,7 @@
       "row": "TECH-db-connect-resilience",
       "packet": "docs/plans/TECH-db-connect-resilience.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-db-connect-resilience",
       "title": "A cold container opens its whole MySQL pool before traffic and retries one failed connection",
@@ -26684,7 +26686,7 @@
       "tier": 2,
       "lane": "fix-red-main-install-bar-shown",
       "branch": "agent/queue/fix-main-95bc74cf",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-575",
       "dependsOn": [],
       "owns": [
@@ -28337,7 +28339,7 @@
       "tier": 2,
       "lane": "fix-red-main-0175-deploy-owned",
       "branch": "agent/queue/fix-main-899c764f",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-722",
       "dependsOn": [],
       "owns": [
@@ -29060,7 +29062,7 @@
       "syncedTo": "D-759",
       "lane": "process-nexttask-failopen",
       "branch": "agent/queue/process-nexttask-failopen",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/nextTask.test.ts",
@@ -32413,7 +32415,7 @@
     {
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-supply-reward-wrapper-clock.md",
-      "status": "todo",
+      "status": "done",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
@@ -34422,7 +34424,7 @@
       "id": "JOBS-official-feeds-wire",
       "title": "The built Sweden JobTech official feed never runs: wire jobtech into the catalog provider contract, the source admission registry, the sync dispatch and the no-referrer company door (D-609, D-452 (4))",
       "lane": "jobs-official-feeds-wire",
-      "branch": "agent/queue/jobs-official-feeds-wire",
+      "branch": "agent/queue/jobs-official-feeds-wire-20261224",
       "owns": [
         "shared/jobCatalog.ts",
         "shared/jobCatalog.test.ts",
@@ -34487,7 +34489,9 @@
         "docs/plans/JOBS-engine.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md."
+      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md.",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The only remaining acceptance leg is the live readback after deploy: the admin company import preview (POST /api/admin/companies/import) shows a registry match for a known company and Companies House stays no_key until the owner's key is set. It needs a signed-in administrator session on production; the route calls requireAdmin, the owner holds the admin login and secrets, no live QA mode calls it, and the admin demo password is a repository secret no session holds (D-373 (3))."
     },
     {
       "id": "REFER-coverage-invite-signed-in",
@@ -34963,7 +34967,7 @@
       "packet": "docs/plans/DEPLOY-web-catch-up-no-retry.md",
       "tier": 1,
       "lane": "release-readiness",
-      "branch": "agent/bug/web-catch-up-no-retry",
+      "branch": "agent/bug/web-catch-up-no-retry-20261224",
       "status": "todo",
       "dependsOn": [],
       "owns": [
@@ -35152,8 +35156,8 @@
       "packet": "docs/plans/JOBS-careers-page-provider.md",
       "tier": 2,
       "lane": "jobs-careers-page-provider",
-      "branch": "agent/queue/jobs-careers-page-provider",
-      "status": "todo",
+      "branch": "agent/queue/jobs-careers-page-provider-20261224",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/JOBS-careers-page-provider.md",
@@ -35163,7 +35167,7 @@
         "shared/jobSourceSeed.ts",
         "docs/plans/assignments.json"
       ],
-      "syncedTo": "D-1027",
+      "syncedTo": "D-1211",
       "note": "Owner (01:48, 22 Dec 2026, relayed by Main): do not build a separate browser client for HCLTech, Wipro and SAP; fold all three into careers_page and record the reason on each. Measured 22 Dec 2026 with our bot user agent: careers.hcltech.com/jobs.rss answers 200 with 136,934 bytes of HTML whose 19 item blocks are marketing banners and zero postings, and /search/?q=&startrow=0 is titled HCLTech Jobs with 0 data-row, 0 jobTitle-link, 0 /job/ links and no Results label, so it is client-rendered; robots allows /search/ and /job/ and it is a SuccessFactors tenant on hcm55.sapsf.eu, so the provider and the reader are right and the page is the obstacle. careers.wipro.com/search/ returns the shell with no job links and jobs.rss returns HTML. SAP answers 403 to a plain fetch, so its total is not readable at all. Acceptance, explicit because the row carries more than one employer: a host is covered when its listing renders and the catalog serves its roles with a count compared against the portal's own total. The reader is reusable and must not be rewritten per host: parseSuccessFactorsJobs, the pagination, the total, the host-keyed admission (D-1033), the identity clamp and the publication path are shared, and what varies per host is only how the listing is obtained."
     },
     {
@@ -35479,10 +35483,12 @@
       "packet": "docs/plans/REFER-otp-landing-repeat.md",
       "tier": 2,
       "lane": "refer-otp-landing-repeat",
-      "branch": "agent/queue/refer-otp-landing-repeat",
+      "branch": "agent/queue/refer-otp-landing-repeat-live-20261224",
       "status": "todo",
       "syncedTo": "D-1144",
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-test-inbox-signin"
+      ],
       "epic": "ROADMAP",
       "owns": [
         "client/src/pages/goal/referrer/GoalReferrer.tsx",
@@ -35643,7 +35649,7 @@
       "tier": 2,
       "lane": "agent-act-privacy-requests",
       "branch": "agent/queue/agent-act-privacy-requests",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1142",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36292,7 +36298,7 @@
       "tier": 2,
       "lane": "rel-api-sample-truth",
       "branch": "agent/queue/rel-api-sample-truth",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1119",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36838,7 +36844,7 @@
       "tier": 2,
       "syncedTo": "D-1168",
       "lane": "explore-real-device-paint",
-      "branch": "agent/queue/explore-real-device-paint",
+      "branch": "agent/queue/explore-real-device-paint-20261224",
       "status": "todo",
       "dependsOn": [],
       "owns": [
@@ -36951,7 +36957,7 @@
       "tier": 2,
       "lane": "seeker-touch-targets",
       "branch": "agent/queue/seeker-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1193",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -37060,7 +37066,7 @@
       "syncedTo": "D-1202",
       "lane": "slots-meter-holding-asks",
       "branch": "agent/queue/slots-meter-holding-asks",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/MyRequests.tsx",
@@ -37169,6 +37175,51 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (main 35010f472, live web 83e303ed2), Playwright on https://skipwait.me/referrer signed out: a[href='/refer?returnTo=%2Freferrer-setup'] wraps button[data-testid='goal-button'] Sign in (1280x840: 72x36 button inside 72x36 anchor; 390x844 and 320x568: 72x44 button inside 72x20 anchor; a[href] button matches 2 controls), and the Tab order hits a:Sign in then button:Sign in at 1280, 390 and 320. Same nested control in the DOM on /referrer, /referrer/impact, /referrer-home, /verify, /referrer-setup and /settings (6 of the 25 AppShell routes in client/src/App.tsx). Code read main 35010f472: client/src/components/AppShell.tsx:68-72 renders Link > GoalButton, GoalButton renders a native button unless asChild (client/src/components/goal/GoalButton.tsx:39-45), and auth.tsx:237-239 already records nested interactive elements as invalid HTML and unreachable axe nested-interactive failures. No open row or PR covers the nesting (REFER-appshell-door fixed only the href; REFER-workspace-nav-touch-targets fixed only nav hit areas; UI-messages-signin-button was messages only). Fix per packet docs/plans/REFER-appshell-signin-nesting.md: render the signed-out Sign in as one interactive element (GoalButton asChild with Link, or a styled Link), keeping href, label, 44px phone target, desktop size and focus style unchanged; red-first assertions in appShell.test.tsx and 1280/390/320 captures + Tab-order run. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/REFER-appshell-signin-nesting.md."
+    },
+    {
+      "id": "PICKER-verify-carrier",
+      "title": "A D-986 verification that leaves its row open moves the row to a fresh carrier, so the same verification is not handed out again",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-verify-carrier.md",
+      "tier": 2,
+      "lane": "picker-verify-carrier",
+      "branch": "agent/queue/picker-verify-carrier",
+      "status": "done",
+      "syncedTo": "D-1209",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/decisions/D-1209.md",
+        "docs/plans/PICKER-verify-carrier.md",
+        "docs/plans/tasks/1441-PICKER-verify-carrier.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1209 (issue #5357): D-986 re-issued the same verification whenever it rightly left the row open (GROUP-buyer-ui 5x, GROWTH-perf-budget 3x on 24 Dec). The printed verification steps now tell the verifier to move an open row to <branch>-<yyyymmdd>, add any row owning the remaining leg to dependsOn, and note owner-held legs, as #5184, #5330, #5356, #5360 and #5320 did. Pick logic unchanged."
+    },
+    {
+      "id": "PICKER-release-ahead-grace",
+      "title": "Light 5: a live API ahead of api-runtime inside a still-running Deploy API is rolling out (unknown), not a red landing hold",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-release-ahead-grace.md",
+      "tier": 2,
+      "lane": "picker-release-ahead-grace",
+      "branch": "agent/queue/picker-release-ahead-grace",
+      "status": "todo",
+      "syncedTo": "D-1210",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskReleaseCore.mjs",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/nextTaskRelease.test.ts",
+        "scripts/nextTaskReleaseRead.test.ts",
+        "docs/decisions/D-1210.md",
+        "docs/plans/PICKER-release-ahead-grace.md",
+        "docs/plans/tasks/1442-PICKER-release-ahead-grace.json",
+        "docs/plans/assignments.json",
+        "docs/DEPLOY.md"
+      ],
+      "note": "D-1210 (issue #5368): Deploy API serves its target before acceptance moves the tag, so health is ahead of api-runtime for 45-90 s of every rollout and light 5 read red with a landing hold. Grace (unknown, 60 min window) now also covers a descendant of the tag inside the newest Deploy API head while that run is still running; everything else the tag does not contain stays red at once."
     }
   ]
 }
