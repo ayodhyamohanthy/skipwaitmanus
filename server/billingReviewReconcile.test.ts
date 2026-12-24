@@ -170,7 +170,8 @@ describe("PAY-invoice-reconcile runner", () => {
       stayParked: async (_id, input) => { stayed.push(input.reason); },
     });
     expect(outcome.stayed).toBe(1);
-    expect(stayed[0]).toBe("no_subscription_on_invoice");
+    // The provider answered and named no customer: that is customer_unknown, not a customer that holds no term.
+    expect(stayed[0]).toBe("customer_unknown");
   });
 
   it("stays parked when the provider cannot be read, rather than guessing", async () => {

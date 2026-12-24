@@ -59,7 +59,7 @@ export type CustomerMatch = {
 export type InvoiceResolution =
   | { status: "resolve"; record: string; field: string; subscriptionId: string; note: string }
   | { status: "settle"; note: string }
- | { status: "stay"; reason: "no_subscription_on_invoice" | "subscription_not_held" | "amount_mismatch" | "currency_mismatch" | "customer_not_held" | "customer_plan_mismatch"; note: string };
+ | { status: "stay"; reason: "no_subscription_on_invoice" | "subscription_not_held" | "amount_mismatch" | "currency_mismatch" | "customer_not_held" | "customer_unknown" | "customer_plan_mismatch"; note: string };
 
 /** "unmatched_invoice invoice=1 amount=22900 INR reason=unpriced_amount" -> its parts. */
 export function parkedInvoiceEvidenceOf(payload: string | null | undefined): ParkedInvoiceEvidence | null {
@@ -140,7 +140,13 @@ export function decideInvoiceResolution(
         : "the invoice names no customer, so there is no account to hold anything";
       return { status: "settle", note: `invoice ${evidence.invoiceId} buys no plan in the price book and ${behind}, so nothing is owed and the row is closed` };
     }
-    return { status: "stay", reason: "customer_not_held", note: `the invoice names no subscription and the account behind customer ${customer.customerId ?? "unknown"} holds no term` };
+    // Read, but it named no customer: there is no account to compare against, so "holds no term" is not a fact either
+    // (owner, 24 Dec 2026). The reason says what is true - the provider answered and named nobody - rather than
+    // collapsing an unknown account into an empty one.
+    if (!customer.customerId) {
+      return { status: "stay", reason: "customer_unknown", note: `invoice ${evidence.invoiceId} names no subscription and no customer, so there is no account to match this money to` };
+    }
+    return { status: "stay", reason: "customer_not_held", note: `the invoice names no subscription and the account behind customer ${customer.customerId} holds no term` };
   }
   if (!held) {
     return { status: "stay", reason: "subscription_not_held", note: `invoice names subscription ${evidence.subscriptionId} (from ${from}); we hold no record for it` };
