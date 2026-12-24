@@ -24698,7 +24698,7 @@
       "row": "TECH-product-origin",
       "packet": "docs/plans/TECH-product-origin.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-product-origin",
       "title": "A skipwait.tech page describes itself, not skipwait.me",
