@@ -57,8 +57,9 @@ function readTime(readAt: string): string {
   return new Date(readAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export function JobDescription({ jobId, companyName }: { jobId: number; companyName: string }) {
-  const valid = jobDescriptionIdSchema.safeParse(jobId).success;
+/** The panel's one description query; JobDescription draws it and the detail panel reads whether it has answered. */
+function useJobDescriptionQuery(jobId: number) {
+  const enabled = JOB_FULL_DESCRIPTION_ENABLED && jobDescriptionIdSchema.safeParse(jobId).success;
   // PERF-job-page-description-lcp (D-1214): the served job page preloads this job's description, so the
   // first paint shows it instead of a loading line while the client fetch runs.
   const preloaded = readJobPagePreload().description;
@@ -66,14 +67,28 @@ export function JobDescription({ jobId, companyName }: { jobId: number; companyN
   const query = useQuery({
     queryKey: ["job-description", jobId] as const,
     queryFn: ({ signal }) => fetchJobDescription(jobId, signal),
-    enabled: JOB_FULL_DESCRIPTION_ENABLED && valid,
+    enabled,
     retry: false,
     staleTime: JOB_DESCRIPTION_CACHE_TTL_MS,
     refetchOnWindowFocus: false,
     initialData: initial,
     initialDataUpdatedAt: initial ? Date.now() : undefined,
   });
-  if (!JOB_FULL_DESCRIPTION_ENABLED || !valid) return null;
+  return { enabled, query };
+}
+
+/** JOBS-page-cls (#5275): false while the description region has no answer yet (first read, offline, or a retry
+ * after a failure). Its text can be thousands of pixels tall, so anything drawn below it before then is pushed out
+ * of view when it arrives; the panel holds that content until this is true. */
+export function useJobDescriptionAnswered(jobId: number): boolean {
+  const { enabled, query } = useJobDescriptionQuery(jobId);
+  if (!enabled || query.data !== undefined) return true;
+  return query.status !== "pending" && !query.isFetching;
+}
+
+export function JobDescription({ jobId, companyName }: { jobId: number; companyName: string }) {
+  const { enabled, query } = useJobDescriptionQuery(jobId);
+  if (!enabled) return null;
   // The server offers nothing for this job: the summary above is all there is, with no notice.
   if (query.isSuccess && query.data === null) return null;
 
