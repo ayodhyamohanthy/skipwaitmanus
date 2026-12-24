@@ -2,6 +2,7 @@ import { lazy, Suspense, useSyncExternalStore } from "react";
 import { useAuth } from "@/_core/auth";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { landingShownBeforeMount } from "@/lib/signedInHint";
+import { heroIslandPresent } from "@/lib/heroIsland";
 import GoalLandingV9 from "./GoalLandingV9";
 import GoalMobileLanding from "./goal/home/GoalMobileLanding";
 
@@ -47,6 +48,10 @@ export function HomeView({ mobileLandingEnabled }: { mobileLandingEnabled: boole
   // D-715: the landing event is fired when consent is granted (cookieConsent.ts), not on this mount:
   // the mount happens while the banner is up, and a pre-consent event is dropped by design. Keeping a
   // call here would double-count every visitor who arrives with consent already stored.
-  if (landingVisible) return mobileLandingEnabled && phone ? <GoalMobileLanding /> : <GoalLandingV9 />;
+  // PERF-hero-static-island: the prerendered island already painted the header and the hero, so the landing
+  // renders only what sits below them. The island is removed for a signed-in device and on any other route,
+  // and then this is false and the landing renders whole, exactly as before.
+  const heroIsland = heroIslandPresent();
+  if (landingVisible) return mobileLandingEnabled && phone ? <GoalMobileLanding heroIsland={heroIsland} /> : <GoalLandingV9 heroIsland={heroIsland} />;
   return <Suspense fallback={null}><HomeSignedIn /></Suspense>;
 }

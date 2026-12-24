@@ -142,9 +142,25 @@ export async function sendAsk(page: Page): Promise<{ body: Record<string, unknow
   const posted = page.waitForRequest(isAskPost);
   const answered = page.waitForResponse(response => isAskPost(response.request()));
   await page.getByRole("button", { name: "Send referral request" }).click();
-  const body = JSON.parse((await posted).postData() ?? "{}") as Record<string, unknown>;
-  const response = await answered;
-  return { body, status: response.status() };
+  try {
+    const body = JSON.parse((await posted).postData() ?? "{}") as Record<string, unknown>;
+    const response = await answered;
+    return { body, status: response.status() };
+  } catch (error) {
+    // ASK-send-tap-goes-somewhere (#5415): a tap that sends nothing leaves only an inline reason beside Send, so a
+    // harness that just waits times out and learns nothing. Read it here and put the words in the failure.
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\nNo ask request was sent. Beside Send the page says: ${await readSendProblem(page)}`);
+  }
+}
+
+/** What the composer says beside Send right now - the guidance line and the send error, in the page's own words. */
+export async function readSendProblem(page: Page): Promise<string> {
+  const parts: string[] = [];
+  for (const id of ["ask-send-guidance", "ask-send-error"]) {
+    const text = (await page.locator(`[data-testid="${id}"]`).first().textContent({ timeout: 2_000 }).catch(() => null))?.trim();
+    if (text) parts.push(`${id}: "${text}"`);
+  }
+  return parts.length ? parts.join("; ") : "nothing (no guidance and no error were rendered)";
 }
 
 /** The send answers 200 or 201 depending on the path; anything else is a failed send. */

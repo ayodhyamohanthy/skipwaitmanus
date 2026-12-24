@@ -6,7 +6,7 @@ import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
 import { planFeeMinor } from "../shared/planFamily";
 import { REFERRER_PURCHASE_REFUSED_CODE } from "../shared/referrerPurchases";
 import { bandedCheckoutIntentId } from "./bandedCheckout";
-import { BANDED_DEMO_RUNTIME_UNWIRED, BANDED_OFFER_UNAVAILABLE, BANDED_OFFER_UNWIRED, BANDED_PLAN_CHECKOUT_INTENT_FAILED, BANDED_PLAN_CHECKOUT_START_FAILED, BANDED_REFERRAL_CHECKOUT_FAILED, registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
+import { BANDED_DEMO_RUNTIME_UNWIRED, BANDED_OFFER_SLOW, BANDED_OFFER_UNAVAILABLE, BANDED_OFFER_UNWIRED, BANDED_PLAN_CHECKOUT_INTENT_FAILED, BANDED_PLAN_CHECKOUT_START_FAILED, BANDED_REFERRAL_CHECKOUT_FAILED, registerBandedCheckoutRoutes, slowOfferRead, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import { registerChargebeeRoutes } from "./chargebeeRoutes";
 import { fakeBandedDeps, KEY } from "./bandedCheckout.fixtures";
 
@@ -286,5 +286,48 @@ describe("demo checkout with the TEST keys missing (BANDED-demo-runtime-unwired,
     expect(res.body.code).toBe(BANDED_DEMO_RUNTIME_UNWIRED);
     expect(res.body.error).toMatch(/Nothing has been charged/);
     expect(checkout.createReferralPage).not.toHaveBeenCalled();
+  });
+});
+
+describe("slow offer read watch (BANDED-offer-slow-call, 24 Dec 2026)", () => {
+  it("names the leg still pending and the legs that answered, 8s in", async () => {
+    vi.useFakeTimers();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const watch = slowOfferRead(8_000);
+      let release: () => void = () => undefined;
+      const pending = watch.track("membership", () => new Promise<void>(resolve => { release = resolve; }));
+      await watch.track("identity", async () => undefined);
+      vi.advanceTimersByTime(8_000);
+      expect(logged).toHaveBeenCalledTimes(1);
+      const [label, facts] = logged.mock.calls[0] as [string, { code: string; atMs: number; legs: string }];
+      expect(label).toBe("[Chargebee] banded offer slow");
+      expect(facts.code).toBe(BANDED_OFFER_SLOW);
+      expect(facts.atMs).toBeGreaterThanOrEqual(8_000);
+      expect(facts.legs).toMatch(/identity=\d+/);
+      expect(facts.legs).toMatch(/membership=pending/);
+      release();
+      await pending;
+      watch.done();
+    } finally {
+      vi.useRealTimers();
+      logged.mockRestore();
+    }
+  });
+
+  it("says nothing at all when the read answers in time", async () => {
+    vi.useFakeTimers();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const watch = slowOfferRead(8_000);
+      await watch.track("identity", async () => undefined);
+      await watch.track("founding_places", async () => ({ early_to_mid: 3 }));
+      watch.done();
+      vi.advanceTimersByTime(20_000);
+      expect(logged).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      logged.mockRestore();
+    }
   });
 });

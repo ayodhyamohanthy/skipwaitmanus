@@ -257,6 +257,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
         >
           <GoalTextInput
             id={linkId}
+            data-ask-send-field="link"
             type="url"
             inputMode="url"
             autoCapitalize="none"
@@ -298,7 +299,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
           {!composer.signedIn && !authPending ? (
             <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
           ) : composer.resumeView ? (
-            <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline bg-g-surface-sunken py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
+            <div data-ask-send-field="resume" className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline bg-g-surface-sunken py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
               <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
               <span title={composer.resumeView.name} className="min-w-0 truncate text-g-body text-g-ink">{composer.resumeView.name}</span>
               <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
@@ -307,7 +308,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
               </label>
             </div>
           ) : (
-            <label className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-g-control border border-dashed border-g-control-edge bg-g-surface-sunken px-4 py-5 text-center text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:border-g-ink hover:bg-g-surface-hover">
+            <label data-ask-send-field="resume" className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-g-control border border-dashed border-g-control-edge bg-g-surface-sunken px-4 py-5 text-center text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:border-g-ink hover:bg-g-surface-hover">
               <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
               <span>Add your resume</span>
               <span className="text-g-meta font-normal text-g-ink-3">PDF, Word document, PNG, or JPEG — shared only after acceptance</span>
@@ -317,7 +318,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
         </GoalField>
       </div>
 
-      <fieldset className="grid gap-2 border-t border-g-hairline pt-5">
+      <fieldset data-ask-send-field="reasons" className="grid gap-2 border-t border-g-hairline pt-5">
         <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Strong-fit note</p>
         <legend className="text-g-label text-g-ink">Why me</legend>
         <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
