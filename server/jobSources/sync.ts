@@ -96,11 +96,19 @@ export type CatalogFetchOutcome =
 export type CatalogSyncStore = {
   /** Due boards: never fetched, then busy, then the rest, oldest first inside each; quiet boards every 3 hours (D-614). */
   loadSources(now?: Date): Promise<CatalogSourceRow[]>;
+  /**
+   * JOBS-per-org-cadence: the per-org boards this sweep left out because their six-hour interval had not come round.
+   * Optional so a harness written before the cadence still satisfies the type; a store that cannot answer holds none.
+   */
+  heldForCadence?(now?: Date): Promise<CatalogCadenceHeld[]>;
   /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
   applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
   /** A late failed read must not degrade a newer publication or changed source. */
   markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
 };
+
+/** A per-org board a sweep deliberately did not read, with the read it is waiting on (cadence.ts). */
+export type CatalogCadenceHeld = { provider: string; boardToken: string; lastFetchedAt: Date; nextDueAt: Date };
 
 /**
  * The one place a provider row becomes a catalog row, for every adapter. P0-catalog-field-clamp (JOBS-engine §3.5):
@@ -257,6 +265,21 @@ export function createJobCatalogSync(
     const resolved = store ?? (await createDrizzleCatalogSyncStore());
     const now = new Date(context.nowMs);
     const sources = await resolved.loadSources(now);
+    // JOBS-per-org-cadence: a per-org board runs on a six-hour interval, so most sweeps leave it out. Read that list
+    // here, before any board is read, and report it as a note: the run must say plainly that it did not look, or a
+    // seeker-facing "verified" starts to mean "we never checked this time". A store that cannot answer fails nothing.
+    const held = resolved.heldForCadence
+      ? await resolved.heldForCadence(now).catch((error) => {
+        captureServerError(error, { lane: "job-catalog-cadence" });
+        return [] as CatalogCadenceHeld[];
+      })
+      : [];
+    const cadenceNotes = held.length === 0 ? [] : [
+      `per-org cadence: ${held.length} board${held.length === 1 ? "" : "s"} not read this sweep (`
+      + `${held.slice(0, 5).map(board => `${board.provider} ${board.boardToken}, last read ${board.lastFetchedAt.toISOString()}, due ${board.nextDueAt.toISOString()}`).join("; ")}`
+      + `${held.length > 5 ? `; ${held.length - 5} more` : ""})`,
+    ];
+    const notes = cadenceNotes.length > 0 ? { notes: cadenceNotes } : {};
     const started = clock();
     let processed = 0;
     let failed = 0;
@@ -328,8 +351,8 @@ export function createJobCatalogSync(
     // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
     // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
     const cause = firstError === undefined ? {} : { firstError };
-    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause };
+    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause, ...notes };
     const itemFailures = failed + leftOut;
-    return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause };
+    return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause, ...notes };
   };
 }
