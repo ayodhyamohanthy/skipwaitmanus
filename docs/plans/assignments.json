@@ -11665,7 +11665,7 @@
       "packet": "docs/plans/D-048-dark-mode.md",
       "tier": 2,
       "lane": "design-theme",
-      "branch": "agent/queue/d048-dark-mode",
+      "branch": "agent/queue/d048-dark-mode-20261224",
       "status": "todo",
       "syncedTo": "D-413",
       "dependsOn": [
