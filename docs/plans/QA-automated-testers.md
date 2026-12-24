@@ -216,7 +216,10 @@ UX-GAP ADDENDUM (D-414 (6))
   `referrer-setup-1280.png`, `referrer-setup-390.png`, `summary.json` (web/API SHAs, counts, per-capture result,
   restoration) and `recovery.json`. No request id, email, name, cookie, body or the journal is logged or uploaded. A
   release change during the run discards the captures. Hand the run link, four captures, both SHAs and the restoration
-  result to the `P0-referrer-prefs-prompt` builder; any failure or gap is reported as `review`.
+  result to the `P0-referrer-prefs-prompt` builder; any failure or gap is reported as `review`. A capture judged still
+  loading names what it waited for: the busy sections, whether the next step still says it is checking, and our own API
+  calls still open with their wait. The summary also lists the first ten page requests the guard refused, as
+  `METHOD /path` with ids masked, or the host alone for another origin (#5265).
 - **Recovery.** The journal lives only in the runner's `$RUNNER_TEMP`. The `Recover from the journal` step runs after
   every outcome of the run step but skipped (failure, timeout, cancellation) and reconciles from it under the same
   identity and ownership checks; uncertain changes are left alone and it fails with `QA recovery needed`.
