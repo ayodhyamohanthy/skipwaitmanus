@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-12-24T17:54:27Z",
+  "site": "https://skipwait.me",
+  "webSha": "a9eeb054400c196d41dc4f0ac88e3c42663028a6",
+  "apiSha": "a9eeb054400c196d41dc4f0ac88e3c42663028a6",
+  "signedIn": false,
+  "browser": "Playwright Chromium (headless)",
+  "viewports": [
+    { "width": 390, "height": 844 },
+    { "width": 1280, "height": 840 }
+  ],
+  "files": [
+    "find-candidates-390.png",
+    "find-candidates-1280.png",
+    "referrer-header-390.png",
+    "referrer-header-1280.png"
+  ],
+  "what": "Signed-out /referrer/find-candidates gate Sign in and /referrer header Sign in, followed through the /refer door's Continue with work email to the work-email sign-in each lands on."
+}

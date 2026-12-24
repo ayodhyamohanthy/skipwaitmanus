@@ -201,4 +201,25 @@ ask composer UI stay unchanged.
 
 ## Status
 
-- AGENT-ACT-reasons-coach: todo — registered by the D-1218 CEO review (docs only); no build yet.
+- AGENT-ACT-reasons-coach: in review — Claude Code · db76 — 2026-12-24 — branch agent/queue/agent-act-reasons-coach (takeover after deepseek · 7ba3, who pushed only the claim).
+  - **Built.** `POST /api/agent/v1/reasons-coach` on the grant surface:
+    - the `draft` scope, the person's own input and key schemas, the 4096-byte limit, help-only without a key;
+    - the person's own reasons-coach service bound to the grant owner's account id (`admit` already refuses while `REASONS_COACH_ENABLED` is off);
+    - the 30/min limiter beside the per-grant cap, and one audit event per call with a closed detail.
+    - `server/seekerAgentDeps.ts` builds the service once. Admit and call stay on that instance, which mints and redeems its own one-shot capability. The budget, caps and replay keys live in the database, so it spends the same budget as **Sharpen this**.
+    - `AGENT_ERROR.reasonsCoachScope` and `reasonsCoachUnavailable` were added.
+    - `llms.txt` lists the route and the acting sentence. The sentence avoids "answers 409", which the no-price guard reads as a rupee amount.
+  - **Red first.** `server/seekerAgentReasonsCoach.test.ts`: 15 failed before the route (no route answered), and 15 pass after. The new `llmsTxt.test.ts` pin failed first, then passed.
+  - **Suites.** All 46 `server/seekerAgent*` files pass (862 tests). `reasonsCoach*`, `llmsTxt`, `publicMcp` and `prerenderOutput` also pass. `pnpm check` and `pnpm build` pass on the branch merged with main `1a6dbb27d`.
+  - **Real-server proof (local).** The built `dist/index.js` ran on the local e2e MySQL with `SKIPPIE_AGENT_ENABLED=true` and placeholder test billing.
+    - An unknown `swa_` key gets 401 `This agent key is not valid`, the same as `/smart-pitch`; an unknown route gets 404.
+    - The seeded QA seeker created a draft-scope grant through `POST /api/seeker/agents` (201). With that grant:
+      - a keyed call gets 503 `Coaching is unavailable right now. Your reasons have not changed.`, because the coach is not funded locally;
+      - no key gets 200 `{ questions: [] }`;
+      - two reasons get 400 with the person's own sentence;
+      - a non-UUID key gets 400.
+    - A lookup-only grant gets 403 `This agent cannot use the reasons coach`.
+    - `seekerAgentEvents` holds exactly one `agent.reasons_coach` row per call: `failure coach not ready`, `success help only`, `denied invalid input`, `denied invalid key`, `denied <scope sentence>`. 0 rows contain the reasons, role, company or either key.
+  - **Open after landing.**
+    - Live `POST https://skipwait.me/api/agent/v1/reasons-coach` with an unknown key must answer 401 instead of 404, and `/llms.txt` must name the route.
+    - A signed-in sandbox grant journey on production must return questions from the funded coach and show the closed audit row.
