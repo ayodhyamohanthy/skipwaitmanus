@@ -4,16 +4,16 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { ACCOUNTS, ORIGIN, redactor, signInMessage } from "./live-qa-signed-in.mjs";
-import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerEntries, moneyProblems, trpcJson } from "./liveQaJourneyContracts.mjs";
+import { EXPLORE_SEARCH_INPUT, SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerEntries, moneyProblems, trpcJson } from "./liveQaJourneyContracts.mjs";
 import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { PHONE, evaluateBudget, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 
 const TIMEOUT = 30000;
 const ROOT = "live-qa/network";
-const PAGES = [
+export const PAGES = [
   ["/", '[data-g-primary="true"], input[role="combobox"], input[type="search"]'],
-  ["/explore", '[data-g-primary="true"], input[aria-label="Job title, company or job link"]'],
+  ["/explore", EXPLORE_SEARCH_INPUT],
   ["/explore/wipro", '[data-g-primary="true"]'],
   ["/jobs", 'form[role="search"] button[type="submit"], [data-g-primary="true"]'],
   ["/sign-in", '[data-testid="seeker-sign-in"] button[type="submit"][data-g-primary="true"]'],
@@ -148,8 +148,11 @@ async function offline(context) {
   await installNetworkGuard(context, state);
   const result = await runOfflineJourney({
     prepare: async () => {
+      // D-393: the demo seeker is the sandbox seeker and has no monthly limit; the create transaction tops up
+      // its free bucket (D-458). Leftover pending demo requests can leave the reported remaining at zero, and
+      // that must not refuse this proof: the wallet shape is still required to be free-only, nothing purchased.
       const wallet = freeWallet(await get(context, "/api/credits/summary"));
-      if (!wallet || wallet.free < 1 || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
+      if (!wallet || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
       before = await mine(context);
       await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
       // The composer now also carries the optional LinkedIn contact field (type=url); target the job link by its label (BUG-3158).

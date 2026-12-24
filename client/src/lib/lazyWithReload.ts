@@ -6,20 +6,42 @@ import { needsReload } from "@/lib/staleChunkError";
 // instead of showing "Something went wrong". A second failure inside a minute is a real outage, not a stale tab:
 // it reaches the error boundary as before, so the page can never reload in a loop.
 
+// CHUNK-reload-once (owner, 24 Dec 2026): the guard is the tab's session, not a minute. A file the deploy
+// really did not serve would reload the page every minute forever under the old window; once per session, the
+// second failure reaches the error boundary and stays there, which is what "cannot loop" has to mean.
 const RELOAD_KEY = "sw-stale-chunk-reload-at";
-export const STALE_CHUNK_RELOAD_WINDOW_MS = 60_000;
+/** Clears the in-memory half of the guard. Test-only: the flag is otherwise per page load. */
+export function resetStaleChunkGuardForTest(): void {
+  reloadedInThisPageAt = 0;
+}
 
 export type StaleChunkReloadDeps = {
   readonly now: () => number;
   /** Session storage, or null where the browser refuses it (some private modes). */
   readonly storage: () => Pick<Storage, "getItem" | "setItem"> | null;
   readonly reload: () => void;
+  /**
+   * BUG-5301: whether the browser reports a connection. A chunk import that fails while offline is the network,
+   * not a stale deploy file; reloading then lands on the browser's offline error page and blanks the page.
+   */
+  readonly online?: () => boolean;
+  /** Subscribes to the browser coming back online; returns an unsubscribe function. */
+  readonly onOnline?: (callback: () => void) => () => void;
+};
+
+const browserOnline = () => typeof navigator === "undefined" || navigator.onLine !== false;
+const browserOnOnline = (callback: () => void) => {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener("online", callback, { once: true });
+  return () => window.removeEventListener("online", callback);
 };
 
 const browserDeps: StaleChunkReloadDeps = {
   now: () => Date.now(),
   storage: () => window.sessionStorage,
   reload: () => window.location.reload(),
+  online: browserOnline,
+  onOnline: browserOnOnline,
 };
 
 /**
@@ -58,24 +80,26 @@ export function staleChunkReloadStarted(): boolean {
   return reloadedInThisPageAt > 0;
 }
 
-/** Starts one reload for a stale page file and returns true, or returns false when one already ran in the window. */
+/**
+ * Starts one reload for a stale page file and returns true, or returns false when this tab session has already
+ * had its one. The session flag is the whole guard: a chunk the deploy genuinely does not serve fails again
+ * after the reload, and that second failure must reach the error screen rather than reload on a timer.
+ */
 export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps): boolean {
-  const now = deps.now();
+  // BUG-5301: while offline a failed chunk fetch is the network, not a stale page file; a reload would land on
+  // the browser's offline error page and blank the page.
+  if ((deps.online ?? browserOnline)() === false) return false;
+  if (reloadedInThisPageAt > 0) return false;
   try {
     const storage = deps.storage();
     if (storage) {
-      const last = Number(storage.getItem(RELOAD_KEY));
-      if (last > 0 && now - last < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
-      storage.setItem(RELOAD_KEY, String(now));
-    } else {
-      // No storage: the in-memory flag is the only proof available, and it is enough for one reload per page.
-      if (reloadedInThisPageAt > 0 && now - reloadedInThisPageAt < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+      if (storage.getItem(RELOAD_KEY) !== null) return false;
+      storage.setItem(RELOAD_KEY, String(deps.now()));
     }
   } catch {
-    // Storage exists but threw (quota, policy). The in-memory flag still guards the loop.
-    if (reloadedInThisPageAt > 0 && now - reloadedInThisPageAt < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+    // Storage exists but threw (quota, policy): the in-memory flag below still limits this page to one reload.
   }
-  reloadedInThisPageAt = now;
+  reloadedInThisPageAt = deps.now() || 1;
   deps.reload();
   return true;
 }
@@ -97,7 +121,22 @@ export function isEmptyNamespaceRead(error: unknown): boolean {
 
 /** React.lazy, plus one automatic reload when the page's file is gone after a deploy. */
 export function lazyWithReloadUsing(deps: StaleChunkReloadDeps): typeof lazy {
+  const online = deps.online ?? browserOnline;
+  const onOnline = deps.onOnline ?? browserOnOnline;
   return factory => lazy(() => factory().catch((error: unknown) => {
+    // BUG-5301: a failed import while offline is the network, not a stale page file. Reloading then lands on the
+    // browser's offline error page, so keep the loading fallback and retry the import once the browser is back.
+    if (!online()) {
+      return new Promise((resolve, reject) => {
+        const unsubscribe = onOnline(() => {
+          unsubscribe();
+          factory().then(resolve, (retryError: unknown) => {
+            if ((needsReload(retryError) || isEmptyNamespaceRead(retryError)) && reloadOnceForStaleChunk(deps)) return;
+            reject(retryError);
+          });
+        });
+      });
+    }
     // While the page reloads, stay on the loading fallback instead of flashing the error screen.
     if ((needsReload(error) || isEmptyNamespaceRead(error)) && reloadOnceForStaleChunk(deps)) return new Promise<never>(() => {});
     throw error;

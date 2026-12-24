@@ -1009,7 +1009,7 @@ describe("Explore resolved-company reach actions", () => {
       expect(recorded(fetchMock)).toEqual([]);
       return;
     }
-    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
     const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
     expect(field.value).toBe(kind === "link" ? posting.applyUrl : "");
@@ -1028,7 +1028,7 @@ describe("Explore resolved-company reach actions", () => {
     fireEvent.click(postingLink);
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
-    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0].company).toEqual({ kind: "directory", slug: "wipro" });
@@ -1045,7 +1045,7 @@ describe("Explore resolved-company reach actions", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "product designer" } });
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
-    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(attempts).toBe(1));
     pending.resolve();
@@ -1084,7 +1084,7 @@ describe("Explore resolved-company reach actions", () => {
     renderExplore();
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
-    expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
+    expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { state: { exploreDrawer: true } });
   });
 });
 

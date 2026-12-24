@@ -31,7 +31,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
         <div data-skipwait-screen={screen} data-goal-page={page} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-4 font-g-sans text-g-body text-g-ink">
           <div className="mb-4 flex items-center gap-4">
             <nav aria-label="Discover" className="flex items-center gap-4 text-g-meta text-g-ink-2">
-              <a href="/jobs" aria-current="page" className="inline-flex min-h-11 items-center text-g-ink underline decoration-g-ink underline-offset-[6px]">Roles</a>
+              <a href="/jobs" aria-current="page" className="g-hit inline-flex min-h-11 items-center text-g-ink underline decoration-g-ink underline-offset-[6px]">Roles</a>
               <a href="/wall" className="inline-flex min-h-11 items-center hover:text-g-ink">Openings</a>
             </nav>
           </div>

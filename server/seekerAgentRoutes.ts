@@ -65,6 +65,7 @@ import {
   type AgentConversationView,
   type AgentConversationSendResultView,
   agentConfirmReferredResultSchema,
+  agentRequestsResponseSchema,
   type AgentConfirmReferredResultView,
   agentBlockCreateResultSchema,
   agentBlockListSchema,
@@ -78,6 +79,8 @@ import {
   agentConversationSendResultSchema,
   createAgentGrantInputSchema,
   agentDraftInputSchema,
+  agentSmartPitchInputSchema,
+  agentSmartPitchResultSchema,
   setAgentAutoSendInputSchema,
   seekerAgentAccessSchema,
   agentProfileUpdateSchema,
@@ -131,6 +134,9 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentBillingReceiptSchema,
+  agentBillingReceiptsResponseSchema,
+  type AgentBillingReceipt,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
   type AgentPrivacyRequest,
@@ -208,7 +214,7 @@ import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
-import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
+import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPaymentReceipts, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -599,6 +605,14 @@ export type SeekerAgentRouteDeps = {
    */
   clearResumes?: (userId: number) => Promise<{ cleared: number }>;
   /**
+   * D-443 (2), AGENT-ACT-smart-pitch: the person's own resume-grounded starting draft
+   * (`getOwnedResumeAttachmentForPitch` + signed PDF URL + `draftSmartReferralPitch`),
+   * always on the grant owner's user id; the same ownership check, AI path, durable cap
+   * and deterministic fallback stay single-sourced. Optional so an older caller answers
+   * 503 until wired.
+   */
+  smartPitch?: (userId: number, input: { attachmentId: number; targetRoleUrl: string; companyDomain?: string }) => Promise<{ draft: string; pdfUsed: boolean }>;
+  /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
    * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
@@ -793,6 +807,15 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
+   * receipts through the same `listMyPaymentReceipts` store the person's `GET /api/billing/receipts`
+   * route calls, always fixed to `job_seeker` and the grant owner's user id (never `role=referrer`).
+   * Optional so an older caller answers 503 until wired.
+   */
+  billingReceipts?: {
+    list: (userId: number) => Promise<Awaited<ReturnType<typeof listMyPaymentReceipts>>>;
   };
   /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
@@ -1023,6 +1046,8 @@ const requestView = (row: Record<string, unknown>): AgentRequestView => ({
   attachmentCount: countOf(row.attachmentCount),
   createdAt: isoOf(row.createdAt) ?? "",
   updatedAt: isoOf(row.updatedAt) ?? "",
+  // D-1157: waiting, under_review or null; omitted on old payloads that never carried it.
+  ...(row.reviewState === "waiting" || row.reviewState === "under_review" || row.reviewState === null ? { reviewState: row.reviewState } : {}),
 });
 
 /** D-443 (2), D-634: field whitelist for one conversation message; never a sender or recipient id. */
@@ -1108,6 +1133,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const conversationLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // One shared limiter on the reconfirm and clarification handlers, beside the per-grant call cap inside agentGuard.
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // D-443 (2), AGENT-ACT-smart-pitch: explicit route-level limiter on the starting-draft handler, beside the per-grant cap.
+  const smartPitchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
   const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
@@ -1149,7 +1176,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const rows = await deps.listRequests(grant.userId);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.requests", outcome: "success" });
-      noStore(res).json({ requests: rows.map(requestView) });
+      noStore(res).json(agentRequestsResponseSchema.parse({ requests: rows.map(requestView) }));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.requests", outcome: "failure" });
       noStore(res).status(503).json({ error: "Your referral requests are unavailable right now. Try again in a moment." });
@@ -3131,6 +3158,50 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "failure" });
       noStore(res).status(500).json({ error: "The draft could not be saved" });
+    }
+  });
+
+  /**
+   * D-443 (2), AGENT-ACT-smart-pitch: the same resume-grounded starting draft the ask composer's
+   * "Generate a starting draft" button produces, on the grant owner's own resume and job link.
+   * Needs the existing `draft` scope; the audit detail names only the attachment id and pdfUsed.
+   */
+  app.post("/api/agent/v1/smart-pitch", smartPitchLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.smart_pitch");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: AGENT_ERROR.smartPitchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.smartPitchScope });
+    }
+    const parsed = agentSmartPitchInputSchema.safeParse(req.body);
+    if (!parsed.success) return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the starting draft request and try again" });
+    const input = parsed.data;
+    if (!isValidTargetRoleUrl(input.targetRoleUrl)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: "invalid target role URL" });
+      return noStore(res).status(400).json({ error: "Add a valid Target Role URL and uploaded resume first" });
+    }
+    if (!deps.smartPitch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
+    }
+    try {
+      const result = await deps.smartPitch(grant.userId, {
+        attachmentId: input.attachmentId,
+        targetRoleUrl: input.targetRoleUrl,
+        ...(input.companyDomain ? { companyDomain: input.companyDomain } : {}),
+      });
+      const view = agentSmartPitchResultSchema.parse({ draft: result.draft });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "success", detail: `attachment ${input.attachmentId}, pdfUsed ${result.pdfUsed === true}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/private resume is unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: "resume unavailable" });
+        return noStore(res).status(403).json({ error: "Your private resume is unavailable" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch failed" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
     }
   });
 
@@ -5301,6 +5372,47 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-billing-receipts (D-443 (2), D-1200): the grant owner's own payment receipts ----
+  // Same owner-scoped store the person's GET /api/billing/receipts?role=job_seeker route calls,
+  // always fixed to the grant owner's user id and job_seeker (never role=referrer): the settled
+  // rows (credited or refunded), newest first. Read-only, any live grant; buying, checkout and
+  // refunds stay person-only (D-141). The audit detail carries only the outcome — never a receipt
+  // id, amount, currency, provider, invoice id or count.
+  const billingReceiptsGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const billingReceiptsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const billingReceiptView = (row: Awaited<ReturnType<typeof listMyPaymentReceipts>>[number]): AgentBillingReceipt => agentBillingReceiptSchema.parse({
+    id: row.id,
+    provider: row.provider,
+    amount: row.amount,
+    currency: row.currency,
+    tokenCount: row.tokenCount,
+    status: row.status,
+    providerInvoiceId: row.providerInvoiceId ?? null,
+    createdAt: isoOf(row.createdAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/billing/receipts", billingReceiptsGate, billingReceiptsLimit, async (req, res) => {
+    const action = "agent.billing_receipts_read";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.billingReceipts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
+    }
+    try {
+      const rows = await deps.billingReceipts.list(grant.userId);
+      const view = agentBillingReceiptsResponseSchema.parse({ receipts: rows.map(billingReceiptView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
     }
   });
 
