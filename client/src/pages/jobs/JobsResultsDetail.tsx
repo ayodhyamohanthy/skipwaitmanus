@@ -8,7 +8,7 @@ import { jobPath } from "@shared/jobPath";
 import type { JobsResultsJob } from "@shared/jobsResults";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
-import { JobDescription } from "./JobDescription";
+import { JobDescription, useJobDescriptionAnswered } from "./JobDescription";
 import { JobsResultsDate, JobsResultsPresence, JobsResultsSalary } from "./JobsResultsFacts";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
 import { focusJobResult } from "./useJobsResultsNavigation";
@@ -18,6 +18,7 @@ const EMPLOYEE_INVITATION_NOTE = `${REFERRER_MONEY_SENTENCE} You decide whether 
 
 function Detail({ job }: Pick<Props, "job">) {
   const levelLabel = Object.entries(JOB_LEVEL_LABELS).find(([level]) => Number(level) === job.level)?.[1];
+  const descriptionAnswered = useJobDescriptionAnswered(job.id);
   return (
     <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={<GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} />} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
@@ -35,17 +36,21 @@ function Detail({ job }: Pick<Props, "job">) {
       </section>
       {/* SEARCH-full-description (D-465 (6), switch off): the posting's own text under the summary; the summary and the title's posting link stay whatever it answers (owner, Dec 17 2026: the title opens the original posting). */}
       <JobDescription jobId={job.id} companyName={job.companyName} />
-      {/* D-439/D-064: every company gets the employee work-email invitation; only a company with no
-          referrer gets the share prompt, and it never claims a referrer exists or will answer. */}
-      <aside aria-label="For employees" className="mt-6 border-t border-g-hairline pt-4">
-        <ReferrerVerifyLink className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
-          {demandHelpLine(job.companyName)}
-        </ReferrerVerifyLink>
-        <p className="mt-1 text-g-meta text-g-ink-3">{EMPLOYEE_INVITATION_NOTE}</p>
-      </aside>
-      {job.referrerPresence === "none" ? (
-        <CompanyPresence part="share" presence={job.referrerPresence} name={job.companyName} path={jobPath(job)} copyLabel="Copy job link" shareLabel="Share job page" copiedText="Job link copied." />
-      ) : null}
+      {/* JOBS-page-cls (#5275): what follows the description waits for its answer, so the text arriving
+          extends the panel instead of pushing this content out of view (live phone CLS 0.147). */}
+      {descriptionAnswered ? <>
+        {/* D-439/D-064: every company gets the employee work-email invitation; only a company with no
+            referrer gets the share prompt, and it never claims a referrer exists or will answer. */}
+        <aside aria-label="For employees" className="mt-6 border-t border-g-hairline pt-4">
+          <ReferrerVerifyLink className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
+            {demandHelpLine(job.companyName)}
+          </ReferrerVerifyLink>
+          <p className="mt-1 text-g-meta text-g-ink-3">{EMPLOYEE_INVITATION_NOTE}</p>
+        </aside>
+        {job.referrerPresence === "none" ? (
+          <CompanyPresence part="share" presence={job.referrerPresence} name={job.companyName} path={jobPath(job)} copyLabel="Copy job link" shareLabel="Share job page" copiedText="Job link copied." />
+        ) : null}
+      </> : null}
     </GoalDetailPane>
   );
 }

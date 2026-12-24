@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobDescriptionResponse, JobDescriptionUnavailableReason } from "@shared/jobDescription";
 import { JobDescription } from "./JobDescription";
+import { resetJobPagePreloadForTest } from "./jobPagePreload";
 
 const { flag } = vi.hoisted(() => ({ flag: { on: true } }));
 vi.mock("@shared/jobDescription", async importOriginal => {
@@ -41,8 +42,21 @@ function mount(node: React.ReactNode) {
 const section = () => screen.queryByRole("region", { name: "Full description" });
 const urls = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map(call => String(call[0]));
 
-beforeEach(() => { flag.on = true; });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+function preloadDescription(value: unknown) {
+  const script = document.createElement("script");
+  script.type = "application/json";
+  script.setAttribute("data-skipwait-job-description", "");
+  script.textContent = JSON.stringify(value);
+  document.head.appendChild(script);
+}
+
+beforeEach(() => { flag.on = true; resetJobPagePreloadForTest(); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  resetJobPagePreloadForTest();
+  document.querySelectorAll("script[data-skipwait-job-description]").forEach(node => node.remove());
+});
 
 describe("full job description: switch off", () => {
   it("renders nothing and asks for nothing", async () => {
@@ -58,6 +72,37 @@ describe("full job description: switch off", () => {
   it("ships with the shared switch on (SEARCH-full-description-release)", async () => {
     const actual = await vi.importActual<typeof import("@shared/jobDescription")>("@shared/jobDescription");
     expect(actual.JOB_FULL_DESCRIPTION_ENABLED).toBe(true);
+  });
+});
+
+describe("preloaded description (PERF-job-page-description-lcp)", () => {
+  it("renders the preloaded description on first paint with no loading line and no fetch", () => {
+    preloadDescription(available());
+    const fetchMock = vi.fn(async () => reply(200, available()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount(<JobDescription jobId={7} companyName="Example Labs" />);
+    expect(screen.queryByText(/Loading the full description/)).toBeNull();
+    expect(screen.getByText("Build the ledger & keep it right.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 4, name: "About the role" })).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("renders a preloaded unavailable state without a fetch", () => {
+    preloadDescription(unavailable("no_description"));
+    const fetchMock = vi.fn(async () => reply(200, available()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount(<JobDescription jobId={7} companyName="Example Labs" />);
+    expect(screen.getByText("This posting has no description we can show here.")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a preloaded description for another job", async () => {
+    preloadDescription(available({ jobId: 8 }));
+    const fetchMock = vi.fn(async () => reply(200, available()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount(<JobDescription jobId={7} companyName="Example Labs" />);
+    expect(screen.getByText(/Loading the full description/)).toBeTruthy();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 });
 
