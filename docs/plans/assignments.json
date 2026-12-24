@@ -36939,6 +36939,36 @@
       ],
       "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only. D-1191 (24 Dec): landed in #5211; its first dispatch (run 51517411929) stopped at 9 New requests, over the limit of two. Reopened on agent/queue/qa-referrer-prefs-fixture-2 to raise NEW_LIMIT to 10 (every other D-1181 limit unchanged), then dispatch once on main and link the four captures for the P0 builder.",
       "epic": "P0-referrer-prefs"
+    },
+    {
+      "id": "SEEKER-touch-targets",
+      "title": "The seeker journey's remaining text links are below the 44x44 phone target rule: /explore demand links 350x20 and 358x36, /jobs Roles 33x44, cookie notice Privacy 40x15, /pricing Shipping & delivery 350x36 and Hire on skipwait.me 117x16, /sign-in Terms 36x15 and Privacy Policy 79x15 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-touch-targets.md",
+      "tier": 2,
+      "lane": "seeker-touch-targets",
+      "branch": "agent/queue/seeker-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1192",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/demand/CompanyDemandList.tsx",
+        "client/src/pages/goal/discovery/DiscoveryFrame.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/pages/goal/pricing/GoalPricing.tsx",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/components/demand/companyDemand.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "design/goal-ui/captures/seeker-touch-targets/",
+        "docs/plans/SEEKER-touch-targets.md",
+        "docs/plans/tasks/1429-SEEKER-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web 922ef22b), Playwright on https://skipwait.me signed out at 390x844 and 320x568: /explore demand links A few people are asking for a referral at Sigmoid. 350x20 at 390 and Request a referral with a job link from its careers site. 358x36 at 390 and 272x36 at 320; /jobs Roles nav link 33x44; / cookie notice Privacy link 40x15; /pricing Shipping & delivery 350x36 at 390 and 116x16 at 320 and Hire on skipwait.me 117x16; /sign-in Terms 36x15 and Privacy Policy 79x15; code read main b1b224ea4: client/src/components/demand/CompanyDemandList.tsx:17,53 seeker links text-g-ink underline underline-offset-2 (EmployeeLine :31 already has max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center from REFER-company-verify-link), client/src/pages/goal/discovery/DiscoveryFrame.tsx:34 Roles inline-flex min-h-11 items-center (33 wide), client/src/components/CookieConsent.tsx:29 Privacy underline, client/src/pages/goal/pricing/GoalPricing.tsx:34,109,115 LINK on Shipping & delivery and Hire on skipwait.me, client/src/pages/goal/sign-in/GoalSignInPage.tsx:62,163,213 LINK on Terms and Privacy Policy; the repo's 44px mechanisms are .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these links (board and open PRs checked 24 Dec 2026): PUBLIC-chrome-touch-targets (done, PR #5124) covered the public header logo, GoalStaticFrame footer, LandingFooter, breadcrumb, guide related-reading links and the cookie bar choices, not the cookie notice Privacy link, the pricing inline links, the sign-in Terms/Privacy links, the demand links or the Roles nav; ASK-touch-targets (done, PR #4666) is /ask; EXPLORE-company-touch-targets (done) is the company page; REFER-workspace-nav-touch-targets (done) is the referrer nav. Fix per packet docs/plans/SEEKER-touch-targets.md: give those links a 44px phone target (g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center / min-w-11), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in the named test files; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-touch-targets.md."
     }
   ]
 }
