@@ -34,4 +34,4 @@ Live 24 Dec 2026 (issue #5381): `GET /api/careers-site?name=Wipro&domain=wipro.c
 
 ## Status
 
-- JOBS-careers-probe-terms-refusal: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1224) on 24 Dec 2026 from issue #5381; `todo`.
+- JOBS-careers-probe-terms-refusal: in progress — DeepSeek V4.1 Flash · 914c — 2026-12-24 — branch agent/queue/jobs-careers-probe-terms-refusal
