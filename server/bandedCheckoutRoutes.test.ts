@@ -1,12 +1,12 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BANDED_REFUSALS, bandedOfferResponseSchema, checkoutResponseSchema } from "../shared/subscriptionManagement";
 import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
 import { planFeeMinor } from "../shared/planFamily";
 import { REFERRER_PURCHASE_REFUSED_CODE } from "../shared/referrerPurchases";
 import { bandedCheckoutIntentId } from "./bandedCheckout";
-import { BANDED_OFFER_UNAVAILABLE, BANDED_OFFER_UNWIRED, BANDED_PLAN_CHECKOUT_INTENT_FAILED, BANDED_PLAN_CHECKOUT_START_FAILED, BANDED_REFERRAL_CHECKOUT_FAILED, registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
+import { BANDED_DEMO_RUNTIME_UNWIRED, BANDED_OFFER_UNAVAILABLE, BANDED_OFFER_UNWIRED, BANDED_PLAN_CHECKOUT_INTENT_FAILED, BANDED_PLAN_CHECKOUT_START_FAILED, BANDED_REFERRAL_CHECKOUT_FAILED, registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import { registerChargebeeRoutes } from "./chargebeeRoutes";
 import { fakeBandedDeps, KEY } from "./bandedCheckout.fixtures";
 
@@ -252,5 +252,39 @@ describe("banded offer while on sale", () => {
     const res = await request(app).get("/api/chargebee/banded/offer");
     expect(res.status).toBe(200);
     expect(res.body.memberPlan).toBeNull();
+  });
+});
+
+describe("demo checkout with the TEST keys missing (BANDED-demo-runtime-unwired, 24 Dec 2026)", () => {
+  // The live 502: DEMO_TEST_BILLING_ENABLED on in production with CHARGEBEE_SITE/CHARGEBEE_API_KEY unset for the
+  // reviewer demo seeker. resolveBillingRuntimeForAccount throws, so the route used to answer 502 through its catch-all.
+  const demoIdentity = { account: { id: 128, email: "seeker@reviewer.skipwait.me", name: "Demo Seeker" } };
+  const unwire = () => {
+    vi.stubEnv("DEMO_TEST_BILLING_ENABLED", "true");
+    vi.stubEnv("CHARGEBEE_SITE", "");
+    vi.stubEnv("CHARGEBEE_API_KEY", "");
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("answers 503 banded_demo_runtime_unwired on the plan checkout, not a 502, and calls no provider", async () => {
+    unwire();
+    const checkout = fakeBandedDeps({ salesEnabled: () => false });
+    const { app } = appWith({ checkout, resolveIdentity: vi.fn(async () => demoIdentity) });
+    const res = await request(app).post("/api/chargebee/banded/plan-checkout").send(planBody);
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_DEMO_RUNTIME_UNWIRED);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(checkout.createPlanPage).not.toHaveBeenCalled();
+  });
+
+  it("answers the same on the referral checkout", async () => {
+    unwire();
+    const checkout = fakeBandedDeps({ salesEnabled: () => false });
+    const { app } = appWith({ checkout, resolveIdentity: vi.fn(async () => demoIdentity) });
+    const res = await request(app).post("/api/chargebee/banded/referral-checkout").send(cartBody);
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_DEMO_RUNTIME_UNWIRED);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(checkout.createReferralPage).not.toHaveBeenCalled();
   });
 });
