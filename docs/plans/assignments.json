@@ -22120,7 +22120,7 @@
       "tier": 1,
       "lane": "clarify-contracts",
       "branch": "agent/queue/clarify-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
