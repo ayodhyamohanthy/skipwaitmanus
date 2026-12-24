@@ -63,3 +63,4 @@ send-ask: locator.click: Timeout 30000ms exceeded.
 ## Status
 
 - QA-device-hit-checks: registered by CEO review (D-1238) on 24 Dec 2026 from issues #5395 and #5465 (Claude Code · db76); `todo`.
+- QA-device-hit-checks: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/qa-device-hit-checks
