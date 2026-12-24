@@ -1,6 +1,6 @@
 # PERF-landing-perf: the landing page's mobile Lighthouse performance is 52 against the 90 bar
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P0.** [D-1224](../decisions/D-1224.md) · `agent/queue/perf-landing-perf` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P0.** [D-1226](../decisions/D-1226.md) · `agent/queue/perf-landing-perf` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opening skipwait.me on a phone waits on 63 scripts and a render-blocking stylesheet before the page responds; the landing is the front door and the audit's first gap. The page must reach the 90 mobile performance bar, above the best measured 57 (LinkedIn).
 
@@ -52,8 +52,8 @@ Not in scope: the static hero island (landed), the landing LCP (#5048), the /job
 
 - Issues [#5047](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5047), [#5052](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5052), [#5053](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5053) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
 - `docs/DESIGN-BENCHMARK-AUDIT.md` §13 gap 1; `docs/DESIGN-BENCHMARKS.md`.
-- D-1224, D-437, D-153, D-434, D-200, D-085.
+- D-1226, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- PERF-landing-perf: todo — registered by the D-1224 CEO review (docs only); no build yet.
+- PERF-landing-perf: todo — registered by the D-1226 CEO review (docs only); no build yet.

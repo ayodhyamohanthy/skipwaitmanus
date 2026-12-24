@@ -7,7 +7,7 @@
   "lane": "a11y-job-page-name-mismatch",
   "branch": "agent/queue/a11y-job-page-name-mismatch",
   "status": "todo",
-  "syncedTo": "D-1227",
+  "syncedTo": "D-1229",
   "dependsOn": [],
   "owns": [
     "client/src/pages/jobs/JobsResultsDetail.tsx",
@@ -17,5 +17,5 @@
     "docs/plans/tasks/1458-A11Y-job-page-name-mismatch.json",
     "docs/plans/assignments.json"
   ],
-  "note": "D-1227 CEO review: #5055 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, 390px, three runs: label-content-name-mismatch on the job page fails in all three mobile runs and not at desktop; non-critical, accessibility score 100; every other surface (landing, /jobs, sign-in, ask, plans, billing) scores 100 at 390 and desktop with zero failing audits. Fix per packet docs/plans/A11Y-job-page-name-mismatch.md: find the control the audit names on the job page at 390 and make its visible text and accessible name agree (WCAG 2.5.3) without changing what it does; red-first test pinning the accessible name; re-run Lighthouse accessibility at 390 and desktop and record zero failing audits. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/A11Y-job-page-name-mismatch.md."
+  "note": "D-1229 CEO review: #5055 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, 390px, three runs: label-content-name-mismatch on the job page fails in all three mobile runs and not at desktop; non-critical, accessibility score 100; every other surface (landing, /jobs, sign-in, ask, plans, billing) scores 100 at 390 and desktop with zero failing audits. Fix per packet docs/plans/A11Y-job-page-name-mismatch.md: find the control the audit names on the job page at 390 and make its visible text and accessible name agree (WCAG 2.5.3) without changing what it does; red-first test pinning the accessible name; re-run Lighthouse accessibility at 390 and desktop and record zero failing audits. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/A11Y-job-page-name-mismatch.md."
 }

@@ -1,6 +1,6 @@
 # QUALITY-unmeasured-lines: three lines of the app-store-grade bar have no number yet
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1228](../decisions/D-1228.md) · `agent/queue/quality-unmeasured-lines` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1230](../decisions/D-1230.md) · `agent/queue/quality-unmeasured-lines` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The owner's benchmark rule says a claim about a screen that has not been measured is reported as unverified and a domain with no measurement is recorded as unmeasured. Three lines of the bar are unmeasured today, so none of them can be quietly marked done by ticking the bar.
 
@@ -37,8 +37,8 @@ Not in scope: the measured P0/P1 lines (filed as #5047, #5048, #5049, #5051, #50
 
 - Issue [#5056](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5056) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
 - `docs/DESIGN-BENCHMARK-AUDIT.md` §12-§13; `docs/DESIGN-BENCHMARKS.md`.
-- D-1228, D-437, D-153, D-434, D-200, D-085.
+- D-1230, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- QUALITY-unmeasured-lines: todo — registered by the D-1228 CEO review (docs only); no build yet.
+- QUALITY-unmeasured-lines: todo — registered by the D-1230 CEO review (docs only); no build yet.
