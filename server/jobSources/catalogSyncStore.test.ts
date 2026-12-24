@@ -5,7 +5,7 @@ import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, storedSourceEtag, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -199,12 +199,20 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
     expect(fixture.rows(companyJobSources)[0].etag).toBe("cursor:120");
   });
 
-  it("keeps a real entity-tag and refuses a value that is neither", () => {
-    expect(storedSourceEtag('W/"abc"')).toBe('W/"abc"');
-    expect(storedSourceEtag("cursor:120")).toBe("cursor:120");
-    expect(storedSourceEtag(" cursor:0 ")).toBe("cursor:0");
-    expect(storedSourceEtag("garbage")).toBeNull();
-    expect(storedSourceEtag(null)).toBeNull();
+  it("keeps a provider's validator untouched, and refuses a value that is neither", () => {
+    expect(nextStoredEtag(null, { notModified: false, etag: 'W/"abc"' }, NOW)).toBe('W/"abc"');
+    expect(nextStoredEtag(null, { notModified: false, etag: "garbage" }, NOW)).toBeNull();
+    // A board that does not accumulate keeps the old rule: no validator, no tag.
+    expect(nextStoredEtag('W/"old"', { notModified: false, etag: null }, NOW)).toBeNull();
+  });
+
+  it("records a landed pass and keeps it while the next pass runs", () => {
+    const afterWhole = nextStoredEtag("cursor:120", { notModified: false, etag: null, passComplete: true }, NOW);
+    expect(afterWhole).toBe(`done:${NOW.getTime()}`);
+    expect(nextStoredEtag(afterWhole, { notModified: false, etag: "cursor:240" }, NOW))
+      .toBe(`cursor:240@done:${NOW.getTime()}`);
+    expect(nextStoredEtag(`cursor:240@done:${NOW.getTime()}`, { notModified: true, etag: null }, NOW))
+      .toBe(`cursor:240@done:${NOW.getTime()}`);
   });
 });
 

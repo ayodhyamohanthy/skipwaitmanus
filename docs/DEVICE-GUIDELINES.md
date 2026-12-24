@@ -110,6 +110,12 @@ that measures it, and the ask is withdrawn at the end of the journey, which is t
 dies between the mint and the revoke leaves one active link that expires with `ASK_INVITE_TTL_MS`; the journey records
 that as a leftover rather than pretending it did not happen.
 
+After the on-screen withdraw, every run that tapped Send also sweeps (`scripts/deviceJourneyCleanup.mjs`, #5226). The
+first reason starts with `QA device <uuid>`, so the sweep finds the run's own ask in the demo seeker's list even when the
+send's answer never reached the device. It steps back an acceptance the device never confirmed, withdraws through the
+same routes the buttons call, then reads the list again. Only what is still open after that is a leftover; a failed
+on-screen step that the sweep repaired is still logged.
+
 ### Assert the intended outcome, not a navigation
 
 A tap that does not change the URL is not a failure until you know what the control is meant to do. On a phone, the
