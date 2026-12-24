@@ -680,7 +680,7 @@
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
       "status": "todo",
-      "syncedTo": "D-1181",
+      "syncedTo": "D-1191",
       "dependsOn": [
         "QA-referrer-prefs-fixture"
       ],
@@ -698,7 +698,7 @@
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "D-1181 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo.",
+      "note": "D-1181 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo. D-1191 (24 Dec): unblock ruling. The fixture landed (#5211) and stopped at 9 New demo-seeker requests; its limit rises to 10 on a reopened branch. This row stays open and #4843 stays draft until the four captures and both SHAs are linked and inspected.",
       "epic": "P0-referrer-prefs"
     },
     {
@@ -36918,9 +36918,9 @@
       "packet": "docs/plans/QA-referrer-prefs-fixture.md",
       "tier": 1,
       "lane": "qa-referrer-prefs-fixture",
-      "branch": "agent/queue/qa-referrer-prefs-fixture",
+      "branch": "agent/queue/qa-referrer-prefs-fixture-2",
       "status": "todo",
-      "syncedTo": "D-1181",
+      "syncedTo": "D-1191",
       "dependsOn": [],
       "owns": [
         "scripts/live-qa-referrer-prefs.mjs",
@@ -36933,7 +36933,7 @@
         "docs/plans/tasks/1408-QA-referrer-prefs-fixture.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only.",
+      "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only. D-1191 (24 Dec): landed in #5211; its first dispatch (run 51517411929) stopped at 9 New requests, over the limit of two. Reopened on agent/queue/qa-referrer-prefs-fixture-2 to raise NEW_LIMIT to 10 (every other D-1181 limit unchanged), then dispatch once on main and link the four captures for the P0 builder.",
       "epic": "P0-referrer-prefs"
     }
   ]

@@ -3,7 +3,7 @@
 // it prepares the fixed D-393 demo referrer so /referrer-home shows saved preferences with no request waiting and
 // /referrer-setup opens on the Ready step, captures both at 1280 and 390, and restores everything it changed.
 // It makes only two reversible referrer writes: the job-area list when it is empty, and Save on each original New
-// request (at most two). A runner-private journal records every intent before it is sent; `--recover` (the workflow's
+// request (at most ten, D-1191). A runner-private journal records every intent before it is sent; `--recover` (the workflow's
 // always() step) reconciles from that journal after a crash, timeout or cancellation. Decisions live in
 // liveQaReferrerPrefs.mjs; this file is I/O. Packet: docs/plans/QA-referrer-prefs-fixture.md.
 import { appendFile, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";

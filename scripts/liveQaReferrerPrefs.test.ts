@@ -18,6 +18,8 @@ const WEB = "a".repeat(40);
 const API = "b".repeat(40);
 // Fictional request ids, distinctive so the tests can prove no summary ever carries one.
 const [R1, R2, R3, PRIOR] = [91017, 91023, 91031, 90559];
+// D-1191: ten more, so the limit of ten can be met and passed.
+const MANY = Array.from({ length: 11 }, (_, index) => 92003 + index * 7);
 const prefs = (over: Partial<Prefs> = {}): Prefs => ({ referralCapacity: 3, preferAreas: [], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: true, notifyDigest: false, paused: false, ...over });
 
 type Options = {
@@ -136,14 +138,15 @@ function world(options: Options = {}) {
 }
 
 const run = (w: ReturnType<typeof world>, extra: Record<string, unknown> = {}) => runPrefsFixture({ seeker: w.seeker, referrer: w.referrer, pages: w.pages, release: w.release, journal: w.journal, ...extra });
-const noIds = (value: unknown) => { const text = JSON.stringify(value); for (const id of [R1, R2, R3, PRIOR]) expect(text).not.toContain(String(id)); };
+const noIds = (value: unknown) => { const text = JSON.stringify(value); for (const id of [R1, R2, R3, PRIOR, ...MANY]) expect(text).not.toContain(String(id)); };
 
 describe("the mode's fixed shape", () => {
   it("captures the two real routes at 1280 and 390 only", () => {
     expect(MODE).toBe("referrer-prefs");
     expect(PREFS_ROUTES).toEqual(["/referrer-home", "/referrer-setup"]);
     expect(PREFS_WIDTHS.map(viewport => viewport.width)).toEqual([1280, 390]);
-    expect(NEW_LIMIT).toBe(2);
+    // D-1191 raised D-1181's limit of two to ten.
+    expect(NEW_LIMIT).toBe(10);
   });
 
   it("sets only the first shared referrer area, Engineering", () => {
@@ -351,15 +354,35 @@ describe("the runner prepares, captures and restores", () => {
     ]);
   });
 
-  it("stops before any write, preference changes included, when more than two requests are New", async () => {
-    const w = world({ newIds: [R1, R2, R3] });
+  it("prepares and restores exactly ten New requests, the limit (D-1191)", async () => {
+    const ten = MANY.slice(0, 10);
+    const w = world({ newIds: ten });
+    const { code, summary } = await run(w);
+    expect(summary.problems).toEqual([]);
+    expect(code).toBe(0);
+    const sorted = [...ten].sort((a, b) => a - b);
+    expect(w.writes).toEqual([
+      'PUT /api/referrer-preferences {"preferAreas":["Engineering"]}',
+      ...sorted.map(id => `POST /api/company-referrals/${id}/save {"saved":true}`),
+      ...[...sorted].reverse().map(id => `POST /api/company-referrals/${id}/save {"saved":false}`),
+      'PUT /api/referrer-preferences {"preferAreas":[]}',
+    ]);
+    expect(summary.changes).toEqual({ areas: 1, saves: 10 });
+    expect(summary.preflight).toMatchObject({ newCount: 10, stop: null });
+    expect(summary.restoration).toBe("verified");
+    expect(w.fresh()).toEqual(sorted);
+    noIds(summary);
+  });
+
+  it("stops before any write, preference changes included, when more than ten requests are New", async () => {
+    const w = world({ newIds: MANY });
     const { code, summary } = await run(w);
     expect(code).toBe(1);
     expect(w.writes).toEqual([]);
     expect(w.visits).toEqual([]);
     expect(w.journal.peek()).toBeNull();
-    expect(summary.preflight).toMatchObject({ newCount: 3, stop: "cap" });
-    expect(summary.problems.join(" ")).toContain("3 New requests");
+    expect(summary.preflight).toMatchObject({ newCount: 11, stop: "cap" });
+    expect(summary.problems.join(" ")).toContain("11 New requests are waiting, more than 10");
     expect(summary.restoration).toBe("not-needed");
     noIds(summary);
   });
