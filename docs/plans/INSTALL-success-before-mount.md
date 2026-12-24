@@ -60,3 +60,7 @@ Do not change any e2e test to wait for the chunk, add retries, or lengthen a tim
 ## Status
 
 - INSTALL-success-before-mount: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/install-success-before-mount
+- INSTALL-success-before-mount: landed, watching main — Claude Code · db76 — 2026-12-24 — [#5178](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5178) merged as `02acc1888`. Red first: 2 unit cases failed before the `InstallPrompt` change; after it, 49/49 install tests pass, the unchanged e2e passes 9/9 with the `InstallPrompt-*.js` chunk delayed 8 s, and the install file passes 10/10. The row stays open on the resync lock `agent/architect/install-success-before-mount` until 10 main CI runs, every e2e shard executed, show no failure on `mobile-install-release.e2e.ts:208`.
+
+  Main CI runs since `02acc1888` (10 needed):
+  1. [51492224515](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51492224515) `02acc1888`: success.
