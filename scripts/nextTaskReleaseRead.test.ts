@@ -184,6 +184,58 @@ describe("the live release adapter reads exact, independently deployed evidence"
     expect(f.calls).toHaveLength(9); // Same GitHub reads as for a matching API.
   });
 
+  // PICKER-release-ahead-grace (D-1210, #5368): the 24 Dec rollouts served the new commit ~1 min before the marker moved.
+  const NEXT = "e".repeat(40);
+  const aheadFixture = (deploy: Record<string, unknown>) => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-20T07:12:00Z"));
+    const f = fixture(OLD);
+    f.data.set(API_RUNS, { workflow_runs: [workflow(API, 2), { ...workflow(NEXT, 3), created_at: "2026-11-20T07:00:00Z", ...deploy }] });
+    f.git.set(`rev-list -1 ${API}..${OLD}`, OLD);
+    f.git.set(`merge-base --is-ancestor ${API} ${OLD}`, "");
+    f.git.set(`merge-base --is-ancestor ${OLD} ${NEXT}`, "");
+    return f;
+  };
+
+  it("a live API ahead of the marker inside the running Deploy API head is rolling out, not red", async () => {
+    const f = aheadFixture({ status: "in_progress", conclusion: null });
+    const result = await f.read();
+    expect(f.tryGit).toHaveBeenCalledWith("merge-base", "--is-ancestor", API, OLD);
+    expect(f.tryGit).toHaveBeenCalledWith("merge-base", "--is-ancestor", OLD, NEXT);
+    expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining(`API serves ${OLD}, ahead of api-runtime ${API} while Deploy API is still running`) });
+    expect(result.lights[4].detail).toContain("rolling out, 12 min into a 60 min window");
+    expect(releaseLandingHold(result)).toBeNull();
+  });
+
+  it("the running deploy's own head counts as inside it", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-20T07:12:00Z"));
+    const f = fixture(OLD);
+    f.data.set(API_RUNS, { workflow_runs: [{ ...workflow(OLD, 3), status: "in_progress", conclusion: null, created_at: "2026-11-20T07:00:00Z" }] });
+    f.git.set(`rev-list -1 ${API}..${OLD}`, OLD);
+    f.git.set(`merge-base --is-ancestor ${API} ${OLD}`, "");
+    const result = await f.read();
+    expect(result.lights[4].state).toBe("unknown");
+    expect(releaseLandingHold(result)).toBeNull();
+  });
+
+  it.each([
+    ["the deploy has finished", {}, true],
+    ["the live commit is outside the running deploy's head", { status: "in_progress", conclusion: null }, false],
+  ] as const)("a live API ahead of the marker stays red when %s", async (_why, deploy, inside) => {
+    const f = aheadFixture(deploy);
+    if (!inside) f.git.delete(`merge-base --is-ancestor ${OLD} ${NEXT}`);
+    const result = await f.read();
+    expect(result.lights[4]).toMatchObject({ state: "red", detail: expect.stringContaining(`API serves ${OLD}, which api-runtime ${API} does not contain`) });
+    expect(releaseLandingHold(result)).toMatchObject({ sha: WEB, lights: [5] });
+  });
+
+  it("an unrelated live API stays red even while a deploy runs", async () => {
+    const f = aheadFixture({ status: "in_progress", conclusion: null });
+    f.git.delete(`merge-base --is-ancestor ${API} ${OLD}`);
+    const result = await f.read();
+    expect(result.lights[4]).toMatchObject({ state: "red", detail: expect.stringContaining("does not contain") });
+    expect(f.tryGit).not.toHaveBeenCalledWith("merge-base", "--is-ancestor", OLD, NEXT);
+  });
+
   it("marks unrelated histories red immediately when both commits resolve but have no merge base", async () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse(DATE) + 60_000);
     const f = fixture(OLD);

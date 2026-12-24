@@ -9262,7 +9262,7 @@
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
-      "branch": "agent/queue/seeker-wait-ui",
+      "branch": "agent/queue/seeker-wait-ui-20261224",
       "dependsOn": [
         "SEEKER-wait-backend"
       ],
@@ -19972,7 +19972,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-notifications",
-      "branch": "agent/queue/group-notifications",
+      "branch": "agent/queue/group-notifications-20261224",
       "status": "todo",
       "syncedTo": "D-542",
       "dependsOn": [
@@ -34424,7 +34424,7 @@
       "id": "JOBS-official-feeds-wire",
       "title": "The built Sweden JobTech official feed never runs: wire jobtech into the catalog provider contract, the source admission registry, the sync dispatch and the no-referrer company door (D-609, D-452 (4))",
       "lane": "jobs-official-feeds-wire",
-      "branch": "agent/queue/jobs-official-feeds-wire",
+      "branch": "agent/queue/jobs-official-feeds-wire-20261224",
       "owns": [
         "shared/jobCatalog.ts",
         "shared/jobCatalog.test.ts",
@@ -34967,7 +34967,7 @@
       "packet": "docs/plans/DEPLOY-web-catch-up-no-retry.md",
       "tier": 1,
       "lane": "release-readiness",
-      "branch": "agent/bug/web-catch-up-no-retry",
+      "branch": "agent/bug/web-catch-up-no-retry-20261224",
       "status": "todo",
       "dependsOn": [],
       "owns": [
@@ -37196,6 +37196,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1209 (issue #5357): D-986 re-issued the same verification whenever it rightly left the row open (GROUP-buyer-ui 5x, GROWTH-perf-budget 3x on 24 Dec). The printed verification steps now tell the verifier to move an open row to <branch>-<yyyymmdd>, add any row owning the remaining leg to dependsOn, and note owner-held legs, as #5184, #5330, #5356, #5360 and #5320 did. Pick logic unchanged."
+    },
+    {
+      "id": "PICKER-release-ahead-grace",
+      "title": "Light 5: a live API ahead of api-runtime inside a still-running Deploy API is rolling out (unknown), not a red landing hold",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-release-ahead-grace.md",
+      "tier": 2,
+      "lane": "picker-release-ahead-grace",
+      "branch": "agent/queue/picker-release-ahead-grace",
+      "status": "todo",
+      "syncedTo": "D-1210",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskReleaseCore.mjs",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/nextTaskRelease.test.ts",
+        "scripts/nextTaskReleaseRead.test.ts",
+        "docs/decisions/D-1210.md",
+        "docs/plans/PICKER-release-ahead-grace.md",
+        "docs/plans/tasks/1442-PICKER-release-ahead-grace.json",
+        "docs/plans/assignments.json",
+        "docs/DEPLOY.md"
+      ],
+      "note": "D-1210 (issue #5368): Deploy API serves its target before acceptance moves the tag, so health is ahead of api-runtime for 45-90 s of every rollout and light 5 read red with a landing hold. Grace (unknown, 60 min window) now also covers a descendant of the tag inside the newest Deploy API head while that run is still running; everything else the tag does not contain stays red at once."
     }
   ]
 }
