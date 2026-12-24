@@ -26,4 +26,4 @@ Not reproduced locally: 10 runs at 6x CPU throttling passed and React had mounte
 
 ## Status
 
-- LANDING-search-typed-words: todo — registered by CEO review (D-1204) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- LANDING-search-typed-words: in progress — new-provider-18/deepseekv4.1-flash-1214 · c87a — 2026-12-24 — branch agent/queue/search-typed-words
