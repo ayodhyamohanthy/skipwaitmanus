@@ -1,0 +1,24 @@
+{
+  "id": "CI-pr-unit-changed-scripts",
+  "title": "PR unit job: a changed script that tests run as a child process selects no test (vitest --changed follows imports only), so #5329 went green and broke main (#5350)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/CI-pr-unit-changed-scripts.md",
+  "tier": 2,
+  "syncedTo": "D-1213",
+  "lane": "ci-pr-unit-changed-scripts",
+  "branch": "agent/queue/ci-pr-unit-changed-scripts",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/classifyCiChange.mjs",
+    "scripts/classifyCiChange.test.ts",
+    "scripts/ciChangedScripts.mjs",
+    "scripts/ciChangedScripts.test.ts",
+    "docs/decisions/D-1213.md",
+    "docs/plans/CI-pr-unit-changed-scripts.md",
+    "docs/plans/tasks/1444-CI-pr-unit-changed-scripts.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1213 CEO review: #5350 — PR #5329 changed scripts/e2e-server.mjs, every required PR check passed and it merged as ff067867b, then main CI failed on scripts/migrationGateCleanup.test.ts [DB-2] (R01: exact deploy-owned drop list, children first) and stayed red from 10:59 to about 11:39 UTC until #5341 added the line. ci.yml:325 runs vitest --changed, which follows imports only; migrationGateCleanup.test.ts runs e2e-server.mjs in a child process (spawnSync, SUBJECT_FILE). Make the PR unit job's selection include tests that run a changed script as a process (forceRerunTriggers or an explicit { script: [tests] } map added to the --changed set), keep it fail-closed (unreadable base or unmapped changed script runs the full shard), and pin it with a red-first unit test: changing scripts/e2e-server.mjs selects scripts/migrationGateCleanup.test.ts."
+}
