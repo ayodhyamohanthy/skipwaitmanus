@@ -5,7 +5,7 @@
 | Task / tier | `REFER-password-form-touch-targets` / Tier 2 |
 | Lane / branch | `refer-password-form-touch-targets` / `agent/queue/refer-password-form-touch-targets` |
 | Packet | `docs/plans/REFER-password-form-touch-targets.md` |
-| Checked | main `267940bcb`, D-1221 |
+| Checked | main `d1a2bdb0f`, D-1222 |
 | Depends on | none |
 
 ## Why
@@ -37,7 +37,7 @@ referrer code form (`Email me a code instead` clicked) and `/referrer`, `/queue`
 `/verify`, `/referrer-home`, `/referrer/impact`, `/forgot-password?intent=referrer` and `/refer`
 measured no other target below 44x44 at 390.
 
-Code read (main `267940bcb`):
+Code read (main `d1a2bdb0f`):
 
 - `client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx:66-68` — `<Link
   href="/forgot-password?intent=referrer" className="text-g-meta text-g-ink underline
@@ -73,7 +73,7 @@ No open row or pull request covers it (board and open PRs checked 24 Dec 2026):
   phone hit-area class (`g-hit`, or the `max-gdesk:min-h-11` pair); assert the existing
   `Forgot password?` href `/forgot-password?intent=referrer` and the `onUseCode(email)` click still
   work.
-- **This packet**, **`docs/plans/tasks/1452-REFER-password-form-touch-targets.json`** and
+- **This packet**, **`docs/plans/tasks/1453-REFER-password-form-touch-targets.json`** and
   **`docs/plans/assignments.json`**: row state only.
 
 Not in scope: the form's copy, submit, passkey, error or redirect behaviour; the code form's own
@@ -111,8 +111,8 @@ price, money, login, identity, privacy, legal or ranking-order change.
   `client/src/index.css:489-490`; `client/src/pages/goal/referrer/referrerTouchTargets.test.tsx`.
 - Live 24 Dec 2026: `https://skipwait.me/sign-in?intent=referrer&returnTo=%2Freferrer-setup` at
   390x844 and 320x568; `GET https://skipwait.me/api/health` → `commitSha 7cd82f1f6a652f914b559f375ce37d14f34943fa`.
-- D-1221, D-1084, D-437, D-153, D-434, D-515, D-200, D-085.
+- D-1222, D-1084, D-437, D-153, D-434, D-515, D-200, D-085.
 
 ## Status
 
-- REFER-password-form-touch-targets: todo — registered by the D-1221 CEO review (docs only); no build yet.
+- REFER-password-form-touch-targets: todo — registered by the D-1222 CEO review (docs only); no build yet.
