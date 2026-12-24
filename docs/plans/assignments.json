@@ -36842,7 +36842,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1168",
+      "syncedTo": "D-1212",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint-20261224",
       "status": "todo",
@@ -37220,6 +37220,26 @@
         "docs/DEPLOY.md"
       ],
       "note": "D-1210 (issue #5368): Deploy API serves its target before acceptance moves the tag, so health is ahead of api-runtime for 45-90 s of every rollout and light 5 read red with a landing hold. Grace (unknown, 60 min window) now also covers a descendant of the tag inside the newest Deploy API head while that run is still running; everything else the tag does not contain stays red at once."
+    },
+    {
+      "id": "PICKER-report-merge-into-main",
+      "title": "A landed report that says \"merged into main as <sha>\" names its merge, so a docs-only verification is not taken as the row's build landing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-report-merge-into-main.md",
+      "tier": 2,
+      "lane": "picker-report-merge-into-main",
+      "branch": "agent/queue/picker-report-merge-into-main",
+      "status": "todo",
+      "syncedTo": "D-1212",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-report-merge-into-main.md",
+        "docs/plans/tasks/1443-PICKER-report-merge-into-main.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1212 (2), (3)(b): reportMergeSha returns null on 'PR #5324 merged into main as c6b04863d' (a docs-only merge), so isDocsOnlyLanding fails open and D-942 handed EXPLORE-real-device-paint a false 'mark it done' re-sync. Read 'merged into main as <sha>', 'merged into main (<sha>' and 'merged to main as <sha>'; red-first test with the 9427 note; every existing form unchanged."
     }
   ]
 }

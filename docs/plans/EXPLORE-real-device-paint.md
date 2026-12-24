@@ -35,10 +35,18 @@ The largest paint is the paragraph `p "Referrers see your job link and reasons."
 - A paired measurement on the same device profile that separates connection from app weight, with the `/api/company-referrals/access` timing and the `/assets` request count attributed; method and numbers in `docs/qa/explore-real-device-paint.md`.
 - Local slow-4G A/B at 390 on a production build, several paired runs of `/explore`: LCP under 4000 ms and the primary action usable under 5000 ms, with no regression on the listing, filters, pagination, the ask drawer or the wall markers at 1280 and 390; keyboard and screen-reader behavior unchanged.
 - Required CI green on the pull request head, merged with the latest main.
-- After deploy, a real-device BrowserStack run on the same profile shows the `/explore` paint inside the device budget, with the session id and build name recorded; the QA filer closes #4994 on that pass (D-409). Only that closure counts as live proof.
+- After deploy, a real-device BrowserStack run on the same profile shows the `/explore` paint inside the device budget, with the session id and build name recorded.
+- **D-1212 (3)(c):** #4994 was filed by hand (no `automated` label, no `live-qa-key` marker), so the QA filer can never close it.
+  - The leg is met by an `ios-large` run on a live release that contains `238edd37c` and `80e9783cc`, reading `/explore` LCP inside the device budget, with the LCP element named and the session id and build name recorded.
+  - The session that records that reading closes #4994 with it and marks the row `done`.
+  - A reading that names no element (run 51579850332's 129 ms) is not proof.
 
 ## Status
 
+- EXPLORE-real-device-paint: todo — unblocked by D-1212 — Claude Code · db76 (unblock lock `agent/architect/explore-real-device-paint-20261224`) — 2026-12-24.
+  - **The block.** `deepseek-v4.1-flash · 0d9f` was right to refuse "mark it done". The newest landed report (`· 9427`, PR #5324 as `c6b04863d`) changed only this packet. The picker did not see it as docs-only because `reportMergeSha` cannot read "merged into main as <sha>". That fix is registered as `PICKER-report-merge-into-main`.
+  - **Still open.** The row stays `todo` on `agent/queue/explore-real-device-paint-20261224`. The #4994 leg now closes as D-1212 (3)(c) sets out, by the session that records a credible `ios-large` reading.
+  - No runtime change.
 - EXPLORE-real-device-paint: verified, row stays open — Claude Code · db76 — 2026-12-24 — lock `agent/architect/explore-real-device-paint` (D-986). [#5140](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5140) merged as `238edd37c` (23 Dec, 23:04 UTC).
   - **#4994.** An automated close shut it one second after the merge. That was not a QA pass (D-409), so it is reopened.
   - **Live, after the merge (builds `499db23b6`, `922ef22b4`).** The BrowserStack Samsung Galaxy S23 and S23 Ultra (Chrome) read `/explore` LCP at **552–644 ms**, on the landing text "Ask a verified employee…". That is inside the device budget (runs 51517354454, 51519200888, 51520465633, 51522334479).
