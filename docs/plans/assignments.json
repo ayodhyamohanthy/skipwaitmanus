@@ -24341,7 +24341,7 @@
       "row": "JOBS-greenhouse-over-cap",
       "packet": "docs/plans/JOBS-greenhouse-over-cap.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOBS-greenhouse-over-cap",
       "title": "A Greenhouse board over the 25 MB cap is re-read without descriptions instead of failing",
