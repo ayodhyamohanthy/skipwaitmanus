@@ -275,6 +275,16 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   // submits through the form's own onSubmit and needs no hit test. The click stays as the fallback, after the
   // keyboard is put away, so a device whose Enter does not submit is still driven the way a person would.
   const home = role === "seeker" ? "/plans" : "/referrer-home";
+  // A sign-in that does not arrive has to say where it went instead: on 24 Dec the referrer sign-in timed out on
+  // waitForURL with nothing recorded, so the next run would have been another guess.
+  const whereItLanded = async () => {
+    const state = await page.evaluate(() => ({
+      headings: [...document.querySelectorAll("h1,h2")].map(heading => (heading.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 3),
+      inputs: document.querySelectorAll("input").length,
+      ready: document.readyState,
+    })).catch(() => null);
+    return `${page.url()} headings=[${state?.headings.join(" | ") || "none"}] inputs=${state?.inputs ?? "?"} ready=${state?.ready ?? "?"}`;
+  };
   const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
     .then(() => true).catch(() => false);
   await page.getByLabel("Password", { exact: true }).press("Enter");
@@ -287,7 +297,11 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
       const atFailure = await clickPointReport(page, "Sign in to review");
       throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
     }
-    await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+    try {
+      await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+    } catch (error) {
+      throw new Error(`${(error as Error)?.message ?? error} [the ${role} sign-in landed on: ${await whereItLanded()}]`);
+    }
   }
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
 }
