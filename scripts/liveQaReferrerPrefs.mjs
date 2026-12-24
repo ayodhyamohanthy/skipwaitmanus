@@ -250,6 +250,15 @@ export function releaseProblems(start, current) {
   return current?.web === start.web && current?.api === start.api ? [] : ["the web or API release changed during the run; the proof was discarded"];
 }
 
+/**
+ * Whether the page's main element is past the sign-in screen and finished loading. The sign-in screen renders
+ * before the auth read resolves and carries neither loading marker, so waiting only on those returned early and
+ * captured the loading state (D-1181).
+ */
+export function pageSettled({ hasMain, screen, busy, checking }) {
+  return Boolean(hasMain) && !String(screen ?? "").endsWith("-sign-in") && !busy && !checking;
+}
+
 function pageProblems(facts, route) {
   if (facts.status !== 200) return [`the page answered ${facts.status ?? "nothing"}`];
   if (facts.redirected) return ["the page was reached through a redirect"];

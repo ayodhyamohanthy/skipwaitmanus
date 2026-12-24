@@ -15,7 +15,7 @@ import { trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, captureName, earlierRunsOf, exitCodeOf,
-  finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageRequestAllowed, preferencesOf,
+  finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageRequestAllowed, pageSettled, preferencesOf,
   preflight, recheckProblems, releaseProblems, runVerdict, saveTarget, sameList, seekerRowsOf, setupProblems, undoCall, undoDecision, verifyPrepared,
 } from "./liveQaReferrerPrefs.mjs";
 
@@ -83,11 +83,24 @@ const links = async locator => Promise.all((await locator.all()).map(async link 
 const countOf = value => (value !== null && /^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
 async function settle(page, timeout) {
-  // Loaded once no skeleton is busy and the next step no longer says it is checking; otherwise reported as loading.
-  await page.waitForFunction(() => {
-    const main = document.querySelector("main[data-goal-page]");
-    return Boolean(main) && !main.querySelector('[aria-busy="true"]') && !/We are checking/.test(main.textContent ?? "");
-  }, null, { timeout }).catch(() => {});
+  // Loaded once the page is past the sign-in screen (the auth read resolved), no skeleton is busy and the next step
+  // no longer says it is checking; otherwise reported as loading. The sign-in screen renders before auth resolves
+  // and has neither loading marker, so waiting only on those returned early and captured the loading state (D-1181).
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const state = await page.evaluate(() => {
+      const main = document.querySelector("main[data-goal-page]");
+      return {
+        hasMain: Boolean(main),
+        screen: main?.getAttribute("data-skipwait-screen") ?? null,
+        busy: Boolean(main?.querySelector('[aria-busy="true"]')),
+        checking: /We are checking/.test(main?.textContent ?? ""),
+      };
+    }).catch(() => null);
+    if (state && pageSettled(state)) break;
+    if (Date.now() >= deadline) break;
+    await page.waitForTimeout(100);
+  }
   await page.waitForTimeout(400);
 }
 
