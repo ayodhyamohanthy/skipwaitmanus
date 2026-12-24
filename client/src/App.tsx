@@ -4,6 +4,7 @@ import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
+import { standDownHeroIslandOffRoute } from "@/lib/heroIsland";
 import { isMixpanelActive } from "@/lib/mixpanel";
 import { trackLandingView } from "@/lib/journeyEvents";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
@@ -178,6 +179,10 @@ function Router() {
   // D-715: every later page counts too, not just the landing. Guarded so nothing fires before consent
   // and nothing fires after a withdrawal; the route is normalised to a closed allow-list inside.
   useEffect(() => { if (isMixpanelActive()) trackLandingView(path); }, [path]);
+  // PERF-hero-static-island: the island is the landing's. A client-side navigation away from its canonical
+  // path removes it, so an app screen never carries the website header; it can only ever remove off that path,
+  // so the landing keeps its island however many times this runs.
+  useEffect(() => { standDownHeroIslandOffRoute(path); }, [path]);
   // PERF-phone-budget-2500 (issue 2239): the company SEO skeleton is only for the company routes; every
   // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
   const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);

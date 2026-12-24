@@ -27,7 +27,10 @@ const SHELL = [
   '<meta property="og:url" content="https://skipwait.me/" />',
   '<meta name="twitter:title" content="shell" />',
   '<meta name="twitter:description" content="shell" />',
-  "</head><body><div id=\"root\"></div></body></html>",
+  // PERF-hero-static-island: the island container is part of the shell contract, so the fixture carries it the
+  // same way client/index.html does; the prerender refuses a template without it.
+  "</head><body><div id=\"sw-hero-island\" data-sw-island=\"hero\" data-sw-island-canonical=\"/\"></div>",
+  "<div id=\"root\"></div></body></html>",
 ].join("");
 
 const INFO = ["/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"];
