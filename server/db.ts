@@ -3209,7 +3209,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // canonical account's own row, never from request input.
     const seekerEmail=(await tx.select({email:users.email}).from(users).where(eq(users.id,userId)).limit(1))[0]?.email;
     const sandbox=isSandboxSeeker(seekerEmail);
-    if(duplicate[0]){if(duplicate[0].fingerprint!==fingerprint)throw new ReferralIdempotencyConflictError();const wallet=lockedWallet;const invite=(await tx.select({inviteCode:companyCoverageInvitations.inviteCode}).from(companyCoverageInvitations).where(eq(companyCoverageInvitations.referralRequestId,duplicate[0].id)).limit(1))[0];const chargedCost=await readBandedChargeTx(tx,userId,duplicate[0].id);return{requestId:duplicate[0].id,companyDomain:duplicate[0].companyDomain,jobFunction:parseJobFunction(duplicate[0].jobFunction),coverageStatus:duplicate[0].waiting?"waiting_for_company_coverage" as const:"covered" as const,coverageInviteCode:invite?.inviteCode,notifiedEmployees:0,remainingTokens:wallet?creditSummaryFromWallet(wallet).totalAvailable:0,creditSummary:wallet?creditSummaryFromWallet(wallet):undefined,slots:openAskSlots(entitlements,openAsks),fastTrack:Boolean(duplicate[0].referrerId),fromPost:duplicate[0].opportunityId!==null,firstLook:duplicate[0].firstLookReferrerId!==null,sandbox,...(chargedCost?{chargedCost}:{}),replayed:true as const};}
+    if(duplicate[0]){if(duplicate[0].fingerprint!==fingerprint)throw new ReferralIdempotencyConflictError();const wallet=lockedWallet;const invite=(await tx.select({inviteCode:companyCoverageInvitations.inviteCode}).from(companyCoverageInvitations).where(eq(companyCoverageInvitations.referralRequestId,duplicate[0].id)).limit(1))[0];const chargedCost=await readBandedChargeTx(tx,userId,duplicate[0].id);return{requestId:duplicate[0].id,companyDomain:duplicate[0].companyDomain,jobFunction:parseJobFunction(duplicate[0].jobFunction),coverageStatus:duplicate[0].waiting?"waiting_for_company_coverage" as const:"covered" as const,coverageInviteCode:invite?.inviteCode,notifiedEmployees:0,remainingTokens:wallet?creditSummaryFromWallet(wallet).totalAvailable:0,creditSummary:wallet?creditSummaryFromWallet(wallet):undefined,slots:openAskSlots(entitlements,sandbox?0:openAsks),fastTrack:Boolean(duplicate[0].referrerId),fromPost:duplicate[0].opportunityId!==null,firstLook:duplicate[0].firstLookReferrerId!==null,sandbox,...(chargedCost?{chargedCost}:{}),replayed:true as const};}
     if (!bandedSalesEnabled() && (input.expectedCost || isBandedPlan(lockedWallet.plan))) throw new ReferralPricingUnavailableError();
     // Resolve after the wallet lock and replay check. The raw job domain remains
     // part of the fingerprint, while eligibility and the company cap span aliases.
@@ -4257,10 +4257,14 @@ export async function reconcileExpiredPendingReferrals(userId: number, nowMs: nu
   return { expiredRequestIds };
 }
 
-/** The caller's open-ask slots: their own pending, unexpired asks against the plan cap. */
+/** The caller's open-ask slots: their own slot-holding asks (pending, unexpired, not waiting, D-061) against the plan cap. */
 export async function getOpenAskSlots(userId: number, nowMs: number = Date.now()): Promise<OpenAskSlots> {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const entitlements = await getSeekerEntitlements(userId, new Date(nowMs));
+  // D-393 (a): the sandbox demo seeker has no slot limit, so its covered asks hold no plan slot and the meter
+  // never reads full ("Open requests 13 of 3", issue #5214). The creation response already reports 0 for it.
+  const [seeker] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  if (isSandboxSeeker(seeker?.email)) return openAskSlots(entitlements, 0);
   const [row] = await db.select({ open: count() }).from(referralRequests).where(openAskCondition(userId, nowMs));
   return openAskSlots(entitlements, Number(row?.open ?? 0));
 }
