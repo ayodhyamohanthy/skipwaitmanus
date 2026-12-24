@@ -889,7 +889,19 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setSendError(null);
     if (sent) return;
     if (missing || blocked || sendStage !== "idle") {
-      if (missing) { setSendError(missing); announceSendProblem(missing); revealSendProblemField(sendProblemField); }
+      if (missing) {
+        setSendError(missing);
+        announceSendProblem(missing);
+        // ASK-send-tap-goes-somewhere (#5415): the person lands on the field, so the field has to say what is wrong
+        // there too - guidance only beside Send leaves them looking at an empty box with no words. The reasons field
+        // and the contact fields already carry their own line once the send is attempted; these two do not.
+        if (sendProblemField === "link") setLinkTouched(true);
+        if (sendProblemField === "resume") setResumeError(missing);
+        // After the render, not during it: the state updates above replace the field's subtree, and a focus taken
+        // before that commit is thrown away with the node.
+        const reveal = () => revealSendProblemField(sendProblemField);
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(reveal); else setTimeout(reveal, 0);
+      }
       else if (blocked) announceSendProblem(blocked);
       return;
     }
