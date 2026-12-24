@@ -221,6 +221,24 @@ export function isJobPostingUrl(value: string): boolean {
     });
   } catch { return false; }
 }
+const JOB_INDEX_WORDS = new Set(["jobs", "job", "careers", "career", "positions", "openings", "roles", "vacancies", "job-openings", "open-roles", "opportunities", "job-search", "search", "join-us", "work-with-us"]);
+/**
+ * EXTENSION-jobs-list (owner, Dec 24 2026): a bare jobs index - a board root, /careers, /jobs - is a page the seeker
+ * can reach and read, not a broken link. Only the last path segment is judged, so a posting whose id or slug follows a
+ * list word ("/jobs/12345", "/careers/senior-designer") is never called a list.
+ */
+export function looksLikeJobsIndexUrl(value: string): boolean {
+  // A posting URL can still end in a list word ("/careers/job?gh_jid=..."), so a single posting always wins.
+  if (isJobPostingUrl(value)) return false;
+  try {
+    const url = new URL(value);
+    const parts = url.pathname.split("/").filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+    if (parts.length === 0) return false;
+    if (JOB_INDEX_WORDS.has(parts[parts.length - 1].toLowerCase())) return true;
+    const board = permittedJobBoardFromUrl(value);
+    return board !== undefined && !board.isJobUrl && parts.length <= 1;
+  } catch { return false; }
+}
 // A careers or job-board page title is a slogan, not a role (ASK-careers-page-role-title).
 const CAREERS_PAGE_TITLE = /\b(?:careers?|open roles|open positions|job openings|all jobs|browse jobs|find jobs|search jobs|current openings|join our team|join us|work with us|life at|is hiring|talent community|home|stage)\b|hiring!/i;
 // ASK-role-title-slogan: a job posting's page title can still be a slogan or a generic word.
@@ -305,6 +323,8 @@ export async function previewJobLink(input: string, resolve: EmployerDomainResol
     const trustedDomain = domain && (reachable || reviewed || verifiedSource || routedHostedLink) ? domain : undefined;
     const uncheckedSource = verifiedSource && !reachable;
     const uncheckedHosted = routedHostedLink && !reachable;
+    // EXTENSION-jobs-list: name a jobs list for what it is instead of blaming the link the seeker just clicked.
+    const listingPage = looksLikeJobsIndexUrl(canonicalUrl);
     const value: JobLinkPreview = trustedDomain ? {
       canonicalUrl, status: reachable ? "fresh" : "unreachable",
       employerConfidence: reviewed || verifiedSource ? "verified" : "direct-domain",
@@ -318,8 +338,10 @@ export async function previewJobLink(input: string, resolve: EmployerDomainResol
     } : {
       canonicalUrl, status: reachable ? "fresh" : "unreachable",
       employerConfidence: reachable ? "ambiguous" : "unreachable", ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
-      reason: reachable ? "We could not safely identify one company from this hosted job link." : "We could not reach this job link.",
-      recoveryAction: reachable ? "Choose the company that posted it." : "Check the link and try again.",
+      reason: listingPage ? "This link is a jobs list, not one job posting."
+        : reachable ? "We could not safely identify one company from this hosted job link." : "We could not reach this job link.",
+      recoveryAction: listingPage ? "Open the role you want, then paste its link."
+        : reachable ? "Choose the company that posted it." : "Check the link and try again.",
     };
     cache.set(canonicalUrl, value, value.status === "fresh" ? 120000 : 15000);
     return value;
