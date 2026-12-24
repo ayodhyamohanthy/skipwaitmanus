@@ -166,7 +166,9 @@ export async function fetchPhenomJobBoard(
       if (passRows >= total || pageJobs.length === 0) break;
     }
   }
-  const jobs = [...byId.values()];
+  // Array.from, not a spread: the server target is below es2015, where a Map iterator cannot be spread
+  // (TS2802), and this is the form its neighbours already use.
+  const jobs = Array.from(byId.values());
   // A read that stopped short of the board's own total is refused, never published as the whole board.
   if (jobs.length < total) {
     return { ok: false, reason: "budget_exhausted", detail: `read ${jobs.length} of the board's ${total} postings (${rowsRead} rows over ${PHENOM_MAX_PASSES} passes)` };
