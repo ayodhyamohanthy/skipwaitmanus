@@ -111,3 +111,28 @@ describe("a careers_page refusal carries the reader's own line", () => {
     expect(read.detail).toContain("the sitemap lists no job pages");
   });
 });
+
+// JOBS-per-org-deadline (owner, 24 Dec 2026): a per-org read takes minutes, so it carries its own named deadline
+// (PER_ORG_SITEMAP_DEADLINE_MS, ten minutes) and refuses past it rather than publishing a partial board.
+describe("a per-org read that passes its deadline is refused, not truncated", () => {
+  it("names the pages it reached and the deadline it applied", async () => {
+    const io = {
+      text: async (url: string) => {
+        if (url.endsWith("/deel/sitemap.xml")) {
+          const locs = Array.from({ length: 4 }, (_, index) => `<url><loc>https://jobs.deel.com/deel/job-details/${index}/overview</loc></url>`).join("");
+          return { ok: true, text: `<urlset>${locs}</urlset>`, bytes: 400 };
+        }
+        return { ok: false, reason: "http_error", status: 404 };
+      },
+      json: async () => ({ ok: false, reason: "http_error", status: 404 }),
+    } as never;
+    // A zero deadline is the deterministic case: the read may not start a single page.
+    const read = await fetchCareersPageJobBoard({ provider: "careers_page", boardToken: "jobs.deel.com" }, { io, perOrgDeadlineMs: 0 });
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.reason).toBe("http_error");
+    expect(read.detail).toContain("lists 4 job pages");
+    expect(read.detail).toContain("0-minute per-org deadline");
+    expect(read.detail).toContain("a partial list is not published");
+  });
+});

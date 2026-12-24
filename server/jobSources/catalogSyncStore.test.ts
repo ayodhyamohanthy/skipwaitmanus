@@ -576,4 +576,25 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([12, 11]);
     expect((await store.loadSources(new Date(NOW.getTime() + 2 * HOUR))).map(r => r.id)).toEqual([12, 11, 13]);
   });
+
+  // JOBS-per-org-cadence (owner, 24 Dec 2026): a per-org board reads a posting page at a time (Deel's 218 measured
+  // 219 s, 91% of a sweep's four-minute pot), so it waits six hours and every other board stays hourly.
+  it("a per-org board waits six hours, and the run can name the one it did not read", async () => {
+    const perOrgRead = at(2);
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { ...source, id: 21, provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, lastCount: 218 },
+        { ...source, id: 22, provider: "careers_page", boardToken: "jobs.other.example", lastFetchedAt: at(7), lastCount: 12 },
+        { ...source, id: 23, lastFetchedAt: at(4), lastCount: 9 },
+      ].map(entry => ({ ...entry, createdAt: BEFORE, updatedAt: at(30 * 24) }))],
+      [catalogJobs, []],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    // Read two hours ago: not due. Seven hours ago: due. The greenhouse board four hours old is due hourly.
+    expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([22, 23]);
+    expect(await store.heldForCadence(NOW)).toEqual([
+      { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, nextDueAt: new Date(perOrgRead.getTime() + 6 * 60 * 60_000) },
+    ]);
+  });
 });
