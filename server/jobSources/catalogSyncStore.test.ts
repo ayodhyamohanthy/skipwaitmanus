@@ -216,6 +216,22 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
     expect(nextStoredEtag(`cursor:240@done:${NOW.getTime()}`, { notModified: true, etag: null }, NOW))
       .toBe(`cursor:240@done:${NOW.getTime()}`);
   });
+
+  it("does not call a board read in full because a pass ended at the provider's cap", () => {
+    // JOBS-absence-by-pass (owner, 25 Dec 2026): a board of exactly the cap cannot be told from a truncated one, so a
+    // cap end clears the cursor and leaves the "read whole" marker exactly as it was - absent for a board nobody has
+    // read whole, kept for one that was read whole before. The Genpact board (2,000 reported, 1,185 published) is the
+    // one this is measured on.
+    const atCap = "cursor:4680@pass:2026-12-24T04:00:00.000Z";
+    // The shape the Workday reader actually publishes: no cursor, not whole, ended at the cap.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBeNull();
+    // And the cap holds even when the publication says nothing about `whole`, which publicationReadWhole reads as whole.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "cap" }, NOW)).toBeNull();
+    expect(nextStoredEtag(`${atCap}@done:${NOW.getTime() - 1000}`, { notModified: false, etag: null, passComplete: "cap" }, NOW))
+      .toBe(`done:${NOW.getTime() - 1000}`);
+    // The board's own end still records the pass, whichever way the reader names it.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "end" }, NOW)).toBe(`done:${NOW.getTime()}`);
+  });
 });
 
 describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503 (5))", () => {
