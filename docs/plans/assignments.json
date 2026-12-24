@@ -2555,7 +2555,9 @@
         "docs/plans/JOBS-global-search.md"
       ],
       "note": "Packet §4.7 (D-501). Any public figure carries its live source and time (D-088); copy never claims all jobs.",
-      "epic": "JOBS-global-search"
+      "epic": "JOBS-global-search",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The last acceptance legs are the signed-in live admin panel/API response, account change/recovery, keyboard/screen-reader checks and 1280/390/320 captures, plus the Monday ops email (no test email sent). They need one administrator session on production and a test send of the existing Monday email; the owner holds the admin login and the repository secrets, and no live QA mode signs in to /admin or sends the ops email."
     },
     {
       "id": "AUTH-password-everyone",
@@ -24341,7 +24343,7 @@
       "row": "JOBS-greenhouse-over-cap",
       "packet": "docs/plans/JOBS-greenhouse-over-cap.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOBS-greenhouse-over-cap",
       "title": "A Greenhouse board over the 25 MB cap is re-read without descriptions instead of failing",
