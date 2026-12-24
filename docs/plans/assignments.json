@@ -24363,7 +24363,7 @@
       "row": "SEARCH-legacy-url-redirects",
       "packet": "docs/plans/SEARCH-legacy-url-redirects.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-legacy-url-redirects",
       "title": "Retired site paths answer 301 with the page that replaced them instead of 404",
@@ -34648,7 +34648,9 @@
       "status": "owner",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the row waits on owner-admin verification of the bounded create, which is not recorded as done."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the row waits on owner-admin verification of the bounded create, which is not recorded as done. | P1-job-source-create-bounded: takeover — DeepSeek V4.1 Flash 1214 · cc45 — 2026-12-24 — branch agent/bug/job-source-create-bounded has only claim/takeover commits and no diff vs main; PR #4332 (52177a7d5) already carries the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON with tests in server/jobCatalogRoutes.test.ts. Nothing left to build without the owner: the remaining live admin check is one POST /api/admin/job-sources for a slow board answering 422 within 20 s and writing nothing. Row stays owner. | P1-job-source-create-bounded: takeover — Buffy · 3127 — 2026-12-24 — PR #4332 merge 52177a7d5 is on main; `server/jobCatalogRoutes.ts` carries BOARD_READ_TIMEOUT_MS 20 s, 422 board_unproven and 500 create_failed JSON, and `server/jobCatalogRoutes.test.ts` passes 67/67 on this branch. Nothing left to build: the only remaining leg is the owner admin POST for a slow board (422 within 20 s, writes nothing), so under D-1028 the row carries `needsAccess: admin-session` and is no longer handed for build-ahead. Row stays owner.",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The only remaining acceptance leg is one live admin POST /api/admin/job-sources for a slow board that answers 422 within 20 s and writes nothing. It needs an administrator session on production; the owner holds the admin login and no live QA mode signs in to /admin or posts a job source."
     },
     {
       "id": "P1-phone-menu-panel-viewport",
@@ -36882,7 +36884,7 @@
       "syncedTo": "D-1179",
       "lane": "install-success-before-mount",
       "branch": "agent/queue/install-success-before-mount-2",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/lib/appBadge.ts",
