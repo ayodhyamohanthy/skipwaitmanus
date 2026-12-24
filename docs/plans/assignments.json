@@ -2674,10 +2674,12 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-device-cloud",
-      "branch": "agent/queue/qa-device-cloud",
+      "branch": "agent/queue/qa-device-cloud-20261224",
       "status": "todo",
       "syncedTo": "D-495",
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-device-hit-checks"
+      ],
       "owns": [
         ".github/workflows/live-qa-devices.yml",
         "scripts/live-qa-devices.mjs",
