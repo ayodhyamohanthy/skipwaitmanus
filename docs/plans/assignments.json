@@ -24363,7 +24363,7 @@
       "row": "SEARCH-legacy-url-redirects",
       "packet": "docs/plans/SEARCH-legacy-url-redirects.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-legacy-url-redirects",
       "title": "Retired site paths answer 301 with the page that replaced them instead of 404",
