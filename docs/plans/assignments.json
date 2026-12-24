@@ -9258,13 +9258,14 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-1220",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
       "branch": "agent/queue/seeker-wait-ui-20261224",
       "dependsOn": [
-        "SEEKER-wait-backend"
+        "SEEKER-wait-backend",
+        "QA-admin-ops-mode"
       ],
       "owns": [
         "client/src/components/requests/CompanyResponseTime.tsx",
@@ -37313,6 +37314,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-426, D-200, D-085): live 24 Dec 2026 (main 963b654d7, live web/API dc9e755f8) with a well-formed unknown swa_ grant bearer: POST /api/ask/reasons-coach 401 Sign in to use coaching. (session-only route ignores the grant bearer); POST /api/agent/v1/reasons-coach 404 Not found; control GET /api/agent/v1/credits/ledger 401 This agent key is not valid. The ask composer's live Sharpen this button (client/src/pages/explore/ReasonsCoach.tsx:75-77) calls POST /api/ask/reasons-coach with the person's three reasons and a UUID-v4 Idempotency-Key; the person route (server/reasonsCoachRoutes.ts:17-69) is session-only: resolveIdentity answers 401 Sign in to use coaching., validates reasonsCoachInputSchema (shared/reasonsCoach.ts:21-25) and reasonsCoachRequestKeySchema (:35-37), calls the durable free-only ReasonsCoachService (server/reasonsCoachProvider.ts:159; per-user daily 5 and global daily 200 at shared/reasonsCoach.ts:14-15; HMAC'd replay key, one-shot capability, filterCoachQuestions output guard, never the resume), answers 200 { questions } no-store, maps replay to { questions: [] }, key_conflict to 409, exhausted to 429 with Retry-After and REASONS_COACH_LIMIT_MESSAGE, unavailable to 503. REASONS_COACH_ENABLED is true in wrangler.jsonc:117. The grant surface (server/seekerAgentRoutes.ts, 122 /api/agent/v1/* routes) has POST /api/agent/v1/drafts (:3126) and POST /api/agent/v1/smart-pitch (:3169, draft scope, smartPitchLimit :1137) but no reasons-coach route; shared/seekerAgents.ts:996-999 AGENT_ERROR has smart-pitch sentences and no reasons-coach sentence; server/seekerAgentDeps.ts:268 createSeekerAgentSourceDeps has no reasons-coach dep; client/public/llms.txt:51,66 describe acting and the grant REST surface without the reasons coach; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): open PR #5406 registers four bug rows (#5381, #5350, #5358, #5355), open PR #4568 registers employer tools, open PR #4319 registers resume autofill; none covers the reasons coach. Fix per packet docs/plans/AGENT-ACT-reasons-coach.md: add POST /api/agent/v1/reasons-coach on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a 30/min route limiter, needing the existing draft scope (403 AGENT_ERROR.reasonsCoachScope without it), the person's own reasonsCoachInputSchema (400 with the person's sentence; 413 over 4096 bytes) and reasonsCoachRequestKeySchema (missing key -> 200 { questions: [] } help-only and no admission; invalid key 400), the same ReasonsCoachService admit/call on the grant owner's account id with the same caps, replay key, capability, output guard and free-only budget, replay -> 200 { questions: [] }, key_conflict -> 409, exhausted -> 429 with Retry-After and REASONS_COACH_LIMIT_MESSAGE, unavailable/missing dep/failed call -> 503 AGENT_ERROR.reasonsCoachUnavailable, success -> 200 no-store reasonsCoachResponseSchema.parse({ questions }), audit event agent.reasons_coach with no reason text, role title, company name, question, receipt or key; add AGENT_ERROR.reasonsCoachScope/reasonsCoachUnavailable in shared/seekerAgents.ts; wire reasonsCoach in server/seekerAgentDeps.ts to the same createReasonsCoachService instance (server/_core/index.ts:278-281); red-first tests in server/seekerAgentReasonsCoach.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/ask/reasons-coach route, createReasonsCoachService, filterCoachQuestions, the durable budget store and caps, the AI provider and prompt, and the ask composer UI stay unchanged. Packet docs/plans/AGENT-ACT-reasons-coach.md."
+    },
+    {
+      "id": "QA-admin-ops-mode",
+      "title": "A Live QA admin-ops mode proves the signed-in /admin/flow-health panel with the QA admin demo (D-1220)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-admin-ops-mode.md",
+      "tier": 2,
+      "lane": "qa-admin-ops-mode",
+      "branch": "agent/queue/qa-admin-ops-mode",
+      "status": "todo",
+      "syncedTo": "D-1220",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-admin-ops.mjs",
+        "scripts/liveQaAdminOps.test.ts",
+        "docs/plans/QA-admin-ops-mode.md",
+        "docs/plans/tasks/1451-QA-admin-ops-mode.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1220: SEEKER-wait-ui's only remaining acceptance leg is the live signed-in /admin/flow-health panel with the QA admin demo; no Live QA mode visits that route (privacy opens /admin/privacy-requests, safety uses admin APIs, release captures use fictional fixtures). Add a manual-dispatch-only admin-ops mode that signs in as admin@reviewer.skipwait.me (REVIEWER_ADMIN_PASSWORD, REVIEWER_ALLOW_ADMIN=true, D-542) and visits /admin/flow-health at 1280/390/320, asserting the 'First answers after delivery — last 90 days' section (answered/matured captions, empty/error/retry states, baseline preserved) with redacted captures and summary; fails closed without the secret; never the founder account (D-400). No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
