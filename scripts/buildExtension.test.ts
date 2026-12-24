@@ -266,9 +266,11 @@ describe("source manifest pins", () => {
     expect(manifest.default_locale).toBeUndefined();
   });
 
-  it("requests only activeTab and declares no collection surfaces", () => {
+  it("requests only activeTab and scripting, and declares no collection surfaces", () => {
     const manifest = JSON.parse(readFileSync(join(SOURCE, "manifest.json"), "utf8"));
-    expect(manifest.permissions).toEqual(["activeTab"]);
+    // 1.1.0 reads the posting in the clicked tab, so `scripting` is part of the pin now. The exact pair, not a
+    // subset: a build that adds a third permission still fails here, which is the point of the pin.
+    expect(manifest.permissions).toEqual(["activeTab", "scripting"]);
     expect(manifest).not.toHaveProperty("host_permissions");
     expect(manifest).not.toHaveProperty("optional_permissions");
     expect(manifest).not.toHaveProperty("content_scripts");
