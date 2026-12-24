@@ -2840,7 +2840,7 @@
       "tier": 2,
       "lane": "process-git-stdout-bounds",
       "branch": "agent/queue/process-git-stdout-bounds",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -4325,7 +4325,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
       "syncedTo": "D-474",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "REFER-packet",
       "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
@@ -5573,7 +5573,7 @@
       "tier": 2,
       "lane": "feedback-ui",
       "branch": "agent/queue/feedback-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-472",
       "dependsOn": [
         "FEEDBACK-contracts"
@@ -5976,7 +5976,7 @@
       "tier": 2,
       "lane": "picker-bug-post-fix-failure",
       "branch": "agent/queue/picker-bug-post-fix-failure",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [],
       "owns": [
@@ -6585,7 +6585,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
       "syncedTo": "D-477",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "tier": 1,
@@ -7102,7 +7102,7 @@
       "tier": 1,
       "lane": "flywheel-supply-contracts",
       "branch": "agent/queue/flywheel-supply-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-473",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -20134,7 +20134,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-buyer-ui",
-      "branch": "agent/queue/group-buyer-ui",
+      "branch": "agent/queue/group-buyer-ui-repair",
       "status": "todo",
       "syncedTo": "D-751",
       "dependsOn": [
@@ -20151,9 +20151,10 @@
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md",
         "docs/plans/GOAL_UI_COVERAGE.md",
-        "functions/_middleware.ts"
+        "functions/_middleware.ts",
+        "scripts/prerender-public-pages.tsx"
       ],
-      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-1148/D-373 (6) fresh carrier agent/queue/group-buyer-ui-repair (the merged agent/queue/group-buyer-ui PR #1644 stays as history): fix the three verification failures recorded in the packet Status (recovery POST JSON body/Content-Type, paid label copy, off-state /groups prerender) and verify the signed-in quote/consent, payment/refusal, progress, recovery and add-one journeys at 1280/390.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -28680,7 +28681,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
       "syncedTo": "D-751",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31751,7 +31752,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-mode-place-query.md",
       "syncedTo": "D-857",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -35276,8 +35277,8 @@
       "tier": 2,
       "lane": "picker-landed-registration-resync",
       "branch": "agent/queue/picker-landed-registration-resync",
-      "status": "todo",
-      "syncedTo": "D-1039",
+      "status": "done",
+      "syncedTo": "D-1125",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -36328,7 +36329,7 @@
       "tier": 2,
       "lane": "public-chrome-touch-targets",
       "branch": "agent/queue/public-chrome-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1121",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36719,7 +36720,7 @@
       "syncedTo": "D-1162",
       "lane": "ask-draft-role-match",
       "branch": "agent/queue/ask-draft-role-match",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Ask.tsx",
@@ -36740,7 +36741,7 @@
       "syncedTo": "D-1163",
       "lane": "explore-drawer-back",
       "branch": "agent/queue/explore-drawer-back",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Explore.tsx",
@@ -36759,10 +36760,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ALERTS-jobs-return.md",
       "tier": 2,
-      "syncedTo": "D-1164",
+      "syncedTo": "D-1168",
       "lane": "alerts-jobs-return",
       "branch": "agent/queue/alerts-jobs-return",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/jobs/JobsResultsPage.tsx",
@@ -36799,6 +36800,74 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 CEO review, D-1165: run 51365692959 confirmed the rule was off, then iOS waited for its warning. Android failed separately at sign-in. Neither device reached Send. Require matching live and signed-in state on both runners; keep enabled warnings and suspension checks strict. No product or flag change."
+    },
+    {
+      "id": "QA-signed-in-320-viewport",
+      "title": "The signed-in Live QA runner checks 1280 and 390 but never 320, so a signed-in layout that breaks at 320 passes CI",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-signed-in-320-viewport.md",
+      "tier": 2,
+      "syncedTo": "D-1167",
+      "lane": "qa-signed-in-320-viewport",
+      "branch": "agent/queue/qa-signed-in-320-viewport",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "docs/plans/QA-signed-in-320-viewport.md",
+        "docs/plans/tasks/1425-QA-signed-in-320-viewport.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1167 CEO review (D-515, D-085, D-200, D-437, D-497, D-1165): docs/MOBILE-PWA-STANDARD.md:130 names 320 as a width to check and docs/design/DEVICE_PRINCIPLES.md:47 forbids a layout that depends on 390 and breaks at 320, but scripts/live-qa-signed-in.mjs:34 VIEWPORTS is 1280/390 (pinned by scripts/liveQaSignedIn.test.ts:198), the sideways check runs only at 390 (:185, :207) and the finding string is fixed at 390 (:110). The other QA modes open 320 only on their own steps (liveQaMeanwhile.mjs:8, liveQaReferrerJourney.mjs:13-17). DM-KIT-release stayed open on 23 Dec for a missing 320 capture and closed only via a referrer-journey dispatch (run 51399751248). Add 320x640 to VIEWPORTS, make the sideways check and finding width-aware, update the tests and record the added captures and run time. No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "EXPLORE-real-device-paint",
+      "title": "Bring the real-phone /explore paint inside the device budget: 17.6-18.5 s on an iPhone, waiting on /api/company-referrals/access and 162 asset requests (issue #4994)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-real-device-paint.md",
+      "tier": 2,
+      "syncedTo": "D-1168",
+      "lane": "explore-real-device-paint",
+      "branch": "agent/queue/explore-real-device-paint",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/**",
+        "client/src/hooks/useReferrerAccess.ts",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/EXPLORE-real-device-paint.md",
+        "docs/qa/explore-real-device-paint.md",
+        "design/goal-ui/captures/explore-real-device-paint/**",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 CEO review, D-1168: issue #4994 reports /explore LCP 17,635-18,496 ms on BrowserStack ios-large (iPhone 16 Pro Max, Safari) in three runs; 199-201 requests (162 /assets, 21 API), slowest /api/company-referrals/access 3,244-4,795 ms; /plans on the same phone made 64-73 requests with none over 1 s. Measure the access read and the asset graph before changing code; no queue row or open PR covers #4994."
+    },
+    {
+      "id": "TECH-e2e-main-flakes",
+      "title": "P0: four browser journeys turn main CI red with no code change (13 red runs on 23 Dec), holding every landing: name each race and fix the test-timing ones",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TECH-e2e-main-flakes.md",
+      "tier": 2,
+      "syncedTo": "D-1169",
+      "lane": "tech-e2e-main-flakes",
+      "branch": "agent/queue/tech-e2e-main-flakes",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "e2e/fixtures.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "docs/plans/TECH-e2e-main-flakes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1169 supervision review: on 23 Dec 2026 main CI went red at least 13 times on four e2e races: (A) e2e/fixtures.ts:142 sendAsk never sees the request POST after the phone Send tap; (B) mobile-install-release:111 install sheet not found after accept; (C) mobile-app-shell-release:224/231 back never reaches /explore; (D) mobile-v2-release:108-112 guard throws on the local-only POST /api/auth/passkey/referrer/login/options. Proven flakes on f2f236867, 348d27cab, 5dc9ab076 (vs green f7a964452) and c29b56766 (vs green d5bc4e5d0). A product cause is reported as a bug, never waited out; retries stay 0."
     }
   ]
 }

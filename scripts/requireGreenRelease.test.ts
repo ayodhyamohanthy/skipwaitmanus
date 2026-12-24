@@ -1142,6 +1142,50 @@ describe("the unit suite has to have run", () => {
     expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
   });
 
+  // Owner decision, 24 Dec 2026: the ancestor search looks twenty-five green main runs back. A night of
+  // consecutive docs-classified merges pushed the nearest commit that had actually run the suites outside the old
+  // window of ten, and every deploy in that stretch was refused. The window is how far back the search looks; it is
+  // not a looser test - the ancestor must still have run both lanes with only documentation changed since.
+  const docsSha = (n: number): string => n.toString(16).padStart(40, "0");
+  const docsGreenRuns = (count: number): Partial<Run>[] => Array.from({ length: count }, (_, i) => ({ id: 200 - i, head_sha: docsSha(0xd0 + i) }));
+  const docsJobs = (runs: Partial<Run>[]): Record<number, Job[]> =>
+    Object.fromEntries(runs.map(r => [r.id as number, jobs({ unitStep: { conclusion: "skipped" } }, r.head_sha as string)]));
+
+  it("finds a qualifying ancestor behind a long run of docs-classified commits", async () => {
+    const docs = docsGreenRuns(20);
+    const gh = fake({
+      greenRuns: [...docs, { id: 60, head_sha: OLDER }],
+      compares: { [`${OLDER}...${T}`]: "ahead" },
+      jobsOf: { ...docsJobs(docs), 60: jobs({}, OLDER) },
+      files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md"] },
+    });
+    const evidence = await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() });
+    expect(evidence?.state).toBe("green");
+    expect(evidence?.ancestor).toBe(OLDER);
+  });
+
+  it("still refuses when the nearest qualifying ancestor has a real change since", async () => {
+    const docs = docsGreenRuns(20);
+    const gh = fake({
+      greenRuns: [...docs, { id: 60, head_sha: OLDER }],
+      compares: { [`${OLDER}...${T}`]: "ahead" },
+      jobsOf: { ...docsJobs(docs), 60: jobs({}, OLDER) },
+      files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md", "client/src/pages/Explore.tsx"] },
+    });
+    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+  });
+
+  it("refuses once the qualifying ancestor sits outside the window, so the search stays bounded", async () => {
+    const docs = docsGreenRuns(25);
+    const gh = fake({
+      greenRuns: [...docs, { id: 60, head_sha: OLDER }],
+      compares: { [`${OLDER}...${T}`]: "ahead" },
+      jobsOf: { ...docsJobs(docs), 60: jobs({}, OLDER) },
+      files: { [`${OLDER}...${T}`]: ["docs/DECISIONS.md"] },
+    });
+    expect(await ancestorSuiteEvidence({ gh, sha: T, jobsByRun: new Map() })).toBeNull();
+  });
+
   it("refuses an ancestor whose own run skipped the suite too", async () => {
     const gh = fake({
       greenRuns: [{ id: 9, head_sha: OLDER }],
