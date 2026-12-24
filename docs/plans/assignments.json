@@ -24654,7 +24654,7 @@
       "row": "JOBS-single-job-outage-triage",
       "packet": "docs/plans/JOBS-single-job-outage-triage.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOBS-single-job-outage-triage",
       "title": "A failed single-job read shows a retry, not a claim that the role does not exist",
@@ -36926,7 +36926,7 @@
       "tier": 1,
       "lane": "qa-referrer-prefs-fixture",
       "branch": "agent/queue/qa-referrer-prefs-fixture-3",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1191",
       "dependsOn": [],
       "owns": [
@@ -36974,6 +36974,31 @@
       "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web 922ef22b), Playwright on https://skipwait.me signed out at 390x844 and 320x568: /explore demand links A few people are asking for a referral at Sigmoid. 350x20 at 390 and Request a referral with a job link from its careers site. 358x36 at 390 and 272x36 at 320; /jobs Roles nav link 33x44; / cookie notice Privacy link 40x15; /pricing Shipping & delivery 350x36 at 390 and 116x16 at 320 and Hire on skipwait.me 117x16; /sign-in Terms 36x15 and Privacy Policy 79x15; code read main b1b224ea4: client/src/components/demand/CompanyDemandList.tsx:17,53 seeker links text-g-ink underline underline-offset-2 (EmployeeLine :31 already has max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center from REFER-company-verify-link), client/src/pages/goal/discovery/DiscoveryFrame.tsx:34 Roles inline-flex min-h-11 items-center (33 wide), client/src/components/CookieConsent.tsx:29 Privacy underline, client/src/pages/goal/pricing/GoalPricing.tsx:34,109,115 LINK on Shipping & delivery and Hire on skipwait.me, client/src/pages/goal/sign-in/GoalSignInPage.tsx:62,163,213 LINK on Terms and Privacy Policy; the repo's 44px mechanisms are .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these links (board and open PRs checked 24 Dec 2026): PUBLIC-chrome-touch-targets (done, PR #5124) covered the public header logo, GoalStaticFrame footer, LandingFooter, breadcrumb, guide related-reading links and the cookie bar choices, not the cookie notice Privacy link, the pricing inline links, the sign-in Terms/Privacy links, the demand links or the Roles nav; ASK-touch-targets (done, PR #4666) is /ask; EXPLORE-company-touch-targets (done) is the company page; REFER-workspace-nav-touch-targets (done) is the referrer nav. Fix per packet docs/plans/SEEKER-touch-targets.md: give those links a 44px phone target (g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center / min-w-11), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in the named test files; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-touch-targets.md."
     },
     {
+      "id": "AGENT-ACT-billing-receipts",
+      "title": "An agent acting for a seeker cannot read the person's payment receipts: GET /api/billing/receipts is session-only and the agent API has no receipts route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-billing-receipts.md",
+      "tier": 2,
+      "lane": "agent-act-billing-receipts",
+      "branch": "agent/queue/agent-act-billing-receipts",
+      "status": "todo",
+      "syncedTo": "D-1200",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentBillingReceipts.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-billing-receipts.md",
+        "docs/plans/tasks/1435-AGENT-ACT-billing-receipts.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-1097, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 24 Dec 2026 (main a9e91d0e1, live web c8702c18a, live API 83e303ed2) with a well-formed unknown swa_ grant bearer: GET /api/billing/receipts 401 Sign in to view your receipts (session-only route ignores the grant bearer); GET /api/agent/v1/billing/receipts 404 Not found; GET /api/agent/v1/receipts 404 Not found; control GET /api/agent/v1/credits/ledger 401 This agent key is not valid. The released /billing page (client/src/pages/goal/plans/GoalBilling.tsx:80) reads the person's own settled receipts through GET /api/billing/receipts?role=job_seeker and renders the Receipts section (client/src/pages/goal/plans/GoalBillingPanels.tsx:86-115): date, N referral requests, provider name, provider invoice id, Refunded status and amount (client/src/components/plans/billingApi.ts:33-43 receiptSchema; client/src/components/plans/format.ts:17-24 money divides minor units by 100). The person route (server/privateReferralRoutes.ts:1313-1322) is session-only: resolveIdentity answers 401 Sign in to view your receipts, role = req.query.role === referrer ? referrer : job_seeker, calls listMyPaymentReceipts(identity.account.id, role), sets Cache-Control private, no-store and answers 200 { receipts }; a read failure answers 500 We could not load your receipts. The store (server/db.ts:4837-4842, listMyPaymentReceipts(userId, role = job_seeker, limit = 50)) selects id, provider, amount, currency, tokenCount, status, providerInvoiceId, createdAt from paymentFulfillments (drizzle/schema.ts:2247-2263: provider varchar(32), amount int minor units, currency varchar(3), tokenCount int, status enum pending/credited/requires_review/rejected/refunded, providerInvoiceId varchar(255) nullable) where userId is the caller, role is the role and status is in credited/refunded, newest first, limit clamped 1..100. The grant surface has no receipts route: server/seekerAgentRoutes.ts has /api/agent/v1/credits (:5265), /api/agent/v1/credits/ledger (:5285), /api/agent/v1/quote (:3064), /api/agent/v1/checkout-intent (:3235) and /api/agent/v1/subscription-cancel (:5382), and no receipts route; shared/seekerAgents.ts:730-750 has agentCreditsSummarySchema/agentCreditsResponseSchema and AGENT_ERROR (:896-1042) has no receipts sentence; server/seekerAgentDeps.ts:848-858 has the credits dep and no receipts dep; client/public/llms.txt:66 lists the agent paths without a receipts route and says role=referrer, payment receipts and every purchase, checkout and refund stay person-only; scripts/llmsTxt.test.ts:751 pins that sentence. No open row or PR covers it (board and open PRs checked 24 Dec 2026): AGENT-ACT-credits (done) added balance, plan usage and credit history; AGENT-ACT-subscription-cancel (done, D-1097) added the renewal cancel; AGENT-ACT-privacy-requests (done) added the privacy-request list; AGENT-ACT-data-export (done) added the data export; open PR #4568 registers employer tools and open PR #4319 registers resume autofill; none covers payment receipts. Fix per packet docs/plans/AGENT-ACT-billing-receipts.md: add GET /api/agent/v1/billing/receipts beside the credits routes behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, any live grant, calling deps.billingReceipts.list(grant.userId) wired to listMyPaymentReceipts(userId, job_seeker, 50), answering 200 no-store agentBillingReceiptsResponseSchema.parse({ receipts }) with id, provider, amount, currency, tokenCount, status (credited or refunded), providerInvoiceId, createdAt, 503 AGENT_ERROR.billingReceiptsUnavailable on missing dep or store failure, audit event without a receipt id, amount, currency, provider, invoice id or count; add agentBillingReceiptSchema, agentBillingReceiptsResponseSchema and AGENT_ERROR.billingReceiptsUnavailable in shared/seekerAgents.ts; wire billingReceipts in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentBillingReceipts.test.ts; document the route in client/public/llms.txt:51,66 (change the person-only sentence to role=referrer and every purchase, checkout and refund stay person-only) and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; role=referrer receipts, buying, checkout and refunds stay person-only (D-141), MCP tools, the store and the /billing Receipts section unchanged. Packet docs/plans/AGENT-ACT-billing-receipts.md."
+    },
+    {
       "id": "ASK-keyboard-send-clearance",
       "title": "Android: the ask composer's Send button's lower 36 of 48 px sit under the sticky bottom navigation while the keyboard is open (issue #5219)",
       "row": "ROADMAP",
@@ -36982,7 +37007,7 @@
       "lane": "ask-keyboard-send-clearance",
       "branch": "agent/queue/ask-keyboard-send-clearance",
       "status": "todo",
-      "syncedTo": "D-1198",
+      "syncedTo": "D-1199",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -37002,12 +37027,37 @@
       "note": "CEO review (D-515 stand-in, seeker journey ask/send on Android; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): issue #5219 (open, labels bug,mobile) measured on a real Samsung Galaxy S23 Ultra, Chrome 13.0, production build 922ef22b4 (run 51519200888): with the ask composer focused and the soft keyboard open (layout viewport 384x692, visual viewport 384x382 top=310), the Send referral request button is 229x48 at y 625-673 and the sticky bottom navigation is y 637-693, overlapping the button's lower 36 of 48 px. The send action is the product's core action and its bottom third shares a band with a navigation control. Fix: while the soft keyboard is open on a phone, hide the bottom nav or lift the composer/send action clear of it; keep the bottom nav on every other phone screen and the desktop layout unchanged; check the sign-in form and any other sticky-bottom-nav + keyboard-open action. Red-first tests in goalShell.focusClearance.test.tsx and ask.test.tsx; real-device BrowserStack proof at 360/390 and the sign-in form. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/ASK-keyboard-send-clearance.md."
     },
     {
+      "id": "AGENT-ACT-smart-pitch",
+      "title": "An agent acting for a seeker cannot generate the resume-based starting draft: POST /api/smart-pitch is session-only and the agent API has no smart-pitch route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-smart-pitch.md",
+      "tier": 2,
+      "lane": "agent-act-smart-pitch",
+      "branch": "agent/queue/agent-act-smart-pitch",
+      "status": "todo",
+      "syncedTo": "D-1201",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentSmartPitch.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-smart-pitch.md",
+        "docs/plans/tasks/1436-AGENT-ACT-smart-pitch.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 24 Dec 2026 (main ab2873d13, live web 83e303ed2, live API 83e303ed2) with a well-formed unknown swa_ grant bearer: POST /api/smart-pitch 401 Sign in to create a private starting draft (session-only route ignores the grant bearer); POST /api/agent/v1/smart-pitch 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid; GET /api/agent/v1/resumes 401 This agent key is not valid (agent resumes route exists). The ask composer's live Generate a starting draft button (client/src/pages/ReferralRequest.tsx:245-257,307) calls POST /api/smart-pitch with the person's own resume attachment id and job link; the person route (server/privateReferralRoutes.ts:1518-1536) is session-only: resolveIdentity answers 401 Sign in to create a private starting draft, validates attachmentId and targetRoleUrl, reads the caller's own attachment through getOwnedResumeAttachmentForPitch (server/db.ts:5498, ownerId = userId), signs a URL for a PDF, calls draftSmartReferralPitch (server/ai.ts:19-20: deterministic smartPitchFallback when no PDF or no Forge config, admitAiProviderAttempt durable cap, 30 s timeout, 360 max tokens, 85-140 word validation, fallback on any failure), answers 200 { draft } no-store, maps private resume unavailable to 403 and other failures to 500. The grant surface (server/seekerAgentRoutes.ts, 120 /api/agent/v1/* routes) has POST /api/agent/v1/drafts (:3102, draft scope, agentDraftInputSchema at shared/seekerAgents.ts:95-100 requires companySlug, targetRoleUrl, note?), GET /api/agent/v1/drafts (:3140), POST /api/agent/v1/drafts/:id/send-request (:3156) and GET/POST/DELETE /api/agent/v1/resumes (:3646, :3661, :3703, list/upload/clear only, never the resume content) but no smart-pitch route; shared/seekerAgents.ts:896 AGENT_ERROR has no smart-pitch sentence (resumeScope :961, resumeClearScope :963, resumeClearUnavailable :965); server/seekerAgentDeps.ts:267 createSeekerAgentSourceDeps has listResumes (:377) and uploadResume (:587) and no smart-pitch dep; server/mcpServer.ts:38-62 has five tools and no smart-pitch tool; client/public/llms.txt:51,66 describe acting and the grant REST surface without smart pitch; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): open PR #4319 registers resume autofill, open PR #4568 registers employer tools, open PR #5293 registers billing receipts, and closed PR #4178 (D-976) never merged; none covers smart pitch. Fix per packet docs/plans/AGENT-ACT-smart-pitch.md: add POST /api/agent/v1/smart-pitch on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a route-level limiter, needing the existing draft scope (403 AGENT_ERROR.smartPitchScope without it), strict agentSmartPitchInputSchema (attachmentId positive int, targetRoleUrl 1..2048, optional companyDomain), the same person-owned attachment check, PDF signed URL, canonicalPersonId and draftSmartReferralPitch call the person's route makes, 200 no-store agentSmartPitchResultSchema.parse({ draft }), 403 Your private resume is unavailable for a missing/other-person attachment, 503 AGENT_ERROR.smartPitchUnavailable on missing dep or other failure, audit event agent.smart_pitch with only the attachment id and pdfUsed; add agentSmartPitchInputSchema, agentSmartPitchResultSchema and AGENT_ERROR.smartPitchScope/smartPitchUnavailable in shared/seekerAgents.ts; wire smartPitch in server/seekerAgentDeps.ts using the same storage signed-URL selection as server/_core/index.ts:44-52; red-first tests in server/seekerAgentSmartPitch.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/smart-pitch route, draftSmartReferralPitch, the AI caps, the deterministic fallback, resume upload/clear and MCP tools stay unchanged. Packet docs/plans/AGENT-ACT-smart-pitch.md."
+    },
+    {
       "id": "SLOTS-meter-holding-asks",
       "title": "The /requests meter counts asks the plan cap exempts, so a seeker reads \"Open requests 13 of 3\" while the gate correctly allows the ask (#5214)",
       "row": "ROADMAP",
       "packet": "docs/plans/SLOTS-meter-holding-asks.md",
       "tier": 2,
-      "syncedTo": "D-1200",
+      "syncedTo": "D-1202",
       "lane": "slots-meter-holding-asks",
       "branch": "agent/queue/slots-meter-holding-asks",
       "status": "todo",
@@ -37026,7 +37076,7 @@
         "docs/plans/SLOTS-meter-holding-asks.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1200 CEO review: #5214 — the QA seeker's /requests read \"Open requests 11 of 3\" then \"13 of 3\" while the plan gate allowed the ask. Owner decision (24 Dec 2026, #5214): count only slot-holding asks in the meter; check expiry reconciliation (reconcileExpiredPendingReferrals / isAskExpired) first; a separate waiting line is welcome if cheap; do not relabel the meter as something other than a plan limit. MyRequests.tsx:166 prints slots.open of slots.cap; server/db.ts:4261 getOpenAskSlots counts with openAskCondition (server/planGates.ts:40); the cap check at server/db.ts:3284 skips sandbox and waiting asks. Confirm from the live rows whether the QA seeker's asks are waiting or sandbox-covered before choosing the count."
+      "note": "D-1202 CEO review: #5214 — the QA seeker's /requests read \"Open requests 11 of 3\" then \"13 of 3\" while the plan gate allowed the ask. Owner decision (24 Dec 2026, #5214): count only slot-holding asks in the meter; check expiry reconciliation (reconcileExpiredPendingReferrals / isAskExpired) first; a separate waiting line is welcome if cheap; do not relabel the meter as something other than a plan limit. MyRequests.tsx:166 prints slots.open of slots.cap; server/db.ts:4261 getOpenAskSlots counts with openAskCondition (server/planGates.ts:40); the cap check at server/db.ts:3284 skips sandbox and waiting asks. Confirm from the live rows whether the QA seeker's asks are waiting or sandbox-covered before choosing the count."
     },
     {
       "id": "REFER-signin-duplicate-button",
@@ -37034,7 +37084,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-signin-duplicate-button.md",
       "tier": 2,
-      "syncedTo": "D-1201",
+      "syncedTo": "D-1203",
       "lane": "refer-signin-duplicate-button",
       "branch": "agent/queue/refer-signin-duplicate-button",
       "status": "todo",
@@ -37047,7 +37097,7 @@
         "docs/plans/REFER-signin-duplicate-button.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1201 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture)."
+      "note": "D-1203 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture)."
     },
     {
       "id": "LANDING-search-typed-words",
@@ -37055,7 +37105,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-search-typed-words.md",
       "tier": 2,
-      "syncedTo": "D-1202",
+      "syncedTo": "D-1204",
       "lane": "search-typed-words",
       "branch": "agent/queue/search-typed-words",
       "status": "todo",
@@ -37069,7 +37119,7 @@
         "docs/plans/LANDING-search-typed-words.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1202 CEO review: #5169 — main CI mobile-app-shell-release.e2e.ts \"signed out: search to a company, then /jobs and back\" failed 23 Dec 2026 (a7e2ae0a4, d75023ba4, 206bfb18f, f0f974662) and 24 Dec run 51507435064 on 6c925c566: URL stayed /, box empty and invalid, \"Enter a job title or paste a job link.\", no search request. ARIA snapshot run 51316296641 (390x664): textbox \"Job title or job link\" [invalid] with no value. Not reproduced locally (10 runs at 6x CPU throttling passed). Most likely window: the prerendered snapshot to React hand-over — GlobalLandingHero reads window.__swLandingQuery only as useLandingBar's initial state (GlobalLandingHero.tsx:234); DeviceAutoPrompt's later One Tap steps are not ruled out. Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+      "note": "D-1204 CEO review: #5169 — main CI mobile-app-shell-release.e2e.ts \"signed out: search to a company, then /jobs and back\" failed 23 Dec 2026 (a7e2ae0a4, d75023ba4, 206bfb18f, f0f974662) and 24 Dec run 51507435064 on 6c925c566: URL stayed /, box empty and invalid, \"Enter a job title or paste a job link.\", no search request. ARIA snapshot run 51316296641 (390x664): textbox \"Job title or job link\" [invalid] with no value. Not reproduced locally (10 runs at 6x CPU throttling passed). Most likely window: the prerendered snapshot to React hand-over — GlobalLandingHero reads window.__swLandingQuery only as useLandingBar's initial state (GlobalLandingHero.tsx:234); DeviceAutoPrompt's later One Tap steps are not ruled out. Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
     },
     {
       "id": "EXPLORE-drawer-job-link",
@@ -37077,7 +37127,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-drawer-job-link.md",
       "tier": 2,
-      "syncedTo": "D-1203",
+      "syncedTo": "D-1205",
       "lane": "explore-drawer-job-link",
       "branch": "agent/queue/explore-drawer-job-link",
       "status": "todo",
@@ -37096,7 +37146,7 @@
         "docs/plans/EXPLORE-drawer-job-link.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1203 CEO review: #5168 — main CI mobile-app-shell-release.e2e.ts (and mobile-install-release.e2e.ts) sendRequestFromFind failed 23 Dec 2026 (aa98d6741, 348d27cab, 6e51ddc46): the drawer opened with textbox \"Job link\" empty, three reasons filled, résumé attached, alert \"Add the official job link first.\" (run 51430513053, phone 360x780). Not reproduced locally (390x664, link held; delaying /api/ask-drafts, /api/profile/setup, /api/seeker/verified-employers and /api/work-items by 1.5 s each still held). State lives in useAskComposer.tsx (draft/prefill writes around lines 529-583, setUrl). Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+      "note": "D-1205 CEO review: #5168 — main CI mobile-app-shell-release.e2e.ts (and mobile-install-release.e2e.ts) sendRequestFromFind failed 23 Dec 2026 (aa98d6741, 348d27cab, 6e51ddc46): the drawer opened with textbox \"Job link\" empty, three reasons filled, résumé attached, alert \"Add the official job link first.\" (run 51430513053, phone 360x780). Not reproduced locally (390x664, link held; delaying /api/ask-drafts, /api/profile/setup, /api/seeker/verified-employers and /api/work-items by 1.5 s each still held). State lives in useAskComposer.tsx (draft/prefill writes around lines 529-583, setUrl). Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
     }
   ]
 }
