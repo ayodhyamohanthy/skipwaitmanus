@@ -35482,7 +35482,9 @@
       "branch": "agent/queue/refer-otp-landing-repeat-live-20261224",
       "status": "todo",
       "syncedTo": "D-1144",
-      "dependsOn": ["QA-test-inbox-signin"],
+      "dependsOn": [
+        "QA-test-inbox-signin"
+      ],
       "epic": "ROADMAP",
       "owns": [
         "client/src/pages/goal/referrer/GoalReferrer.tsx",
