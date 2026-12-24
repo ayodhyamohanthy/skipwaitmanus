@@ -94,7 +94,8 @@ describe("catalog jobs goal page", () => {
   it("shows the employee invitation and the no-referrer share prompt on a job detail", async () => {
     respond(); mount();
     await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
-    const invitation = screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." });
+    // JOBS-page-cls: the invitation follows the full description's answer.
+    const invitation = await screen.findByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." });
     expect(invitation.getAttribute("href")).toBe("/refer");
     expect(screen.getByText("Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.")).toBeTruthy();
     expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
@@ -136,7 +137,7 @@ describe("catalog jobs goal page", () => {
     window.history.replaceState(null, "", "/jobs?job=2");
     respond(); mount();
     await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
-    expect(screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect((await screen.findByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." })).getAttribute("href")).toBe("/refer");
     expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy job link" })).toBeNull();
   });
