@@ -26490,7 +26490,7 @@
       "epic": "ROADMAP",
       "tier": 2,
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "id": "COPY-referral-words",
       "title": "Referral-only words on the live seeker request screens: replace the noun 'ask' and 'My asks' with 'referral request' and 'My referrals' (D-173, D-180, D-153)",
