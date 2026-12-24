@@ -37034,8 +37034,8 @@
       "tier": 2,
       "lane": "agent-act-smart-pitch",
       "branch": "agent/queue/agent-act-smart-pitch",
-      "status": "todo",
-      "syncedTo": "D-1201",
+      "status": "done",
+      "syncedTo": "D-1206",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
