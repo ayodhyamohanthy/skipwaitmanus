@@ -36951,7 +36951,7 @@
       "tier": 2,
       "lane": "seeker-touch-targets",
       "branch": "agent/queue/seeker-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1193",
       "dependsOn": [],
       "epic": "ROADMAP",

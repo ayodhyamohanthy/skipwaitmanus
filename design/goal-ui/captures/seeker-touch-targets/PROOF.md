@@ -1,6 +1,6 @@
 # SEEKER-touch-targets pixel proof
 
-Base: http://127.0.0.1:61544 (local production build with synthetic API fixtures)
+Base: http://127.0.0.1:58893 (local production build with synthetic API fixtures)
 
 Phone viewports enforce the 44x44 rule (box or .g-hit pseudo-element); 1280x900 checks the desktop layout is unchanged.
 
