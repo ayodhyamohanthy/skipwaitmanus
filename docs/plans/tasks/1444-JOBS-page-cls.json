@@ -11,6 +11,7 @@
   "dependsOn": [],
   "owns": [
     "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/pages/jobs/JobDescription.tsx",
     "client/src/pages/jobs/JobsResultsPage.tsx",
     "client/src/pages/jobs/JobsResultsPage.test.tsx",
     "functions/jobs/[id].ts",
