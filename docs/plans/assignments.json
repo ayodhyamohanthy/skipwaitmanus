@@ -35156,7 +35156,7 @@
       "packet": "docs/plans/JOBS-careers-page-provider.md",
       "tier": 2,
       "lane": "jobs-careers-page-provider",
-      "branch": "agent/queue/jobs-careers-page-provider",
+      "branch": "agent/queue/jobs-careers-page-provider-20261224",
       "status": "todo",
       "dependsOn": [],
       "owns": [
