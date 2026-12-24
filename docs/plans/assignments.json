@@ -18414,7 +18414,7 @@
       "id": "REL-verify-moving-main",
       "title": "Release verification under a busy deploy queue: verify the live release when web and API match their expected deploy heads, and treat a mid-smoke switch as inconclusive instead of skipping every run (D-951)",
       "lane": "rel-verify-moving-main",
-      "branch": "agent/queue/rel-verify-moving-main",
+      "branch": "agent/queue/rel-verify-moving-main-pending-20261224",
       "owns": [
         ".github/workflows/release-verify.yml",
         ".github/workflows/release-verify-catch-up.yml",
