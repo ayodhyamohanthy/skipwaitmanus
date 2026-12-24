@@ -131,7 +131,14 @@
     "SKIPPIE_ADMIN_ENABLED": "true",
     "UNMATCHED_DOMAINS_ENABLED": "true",
     "FIRSTVISIT_EMAIL_STEPS_ENABLED": "true",
-    "REVIEWER_ALLOW_ADMIN": "true"
+    "REVIEWER_ALLOW_ADMIN": "true",
+    // NO-SHOW-ban-release (D-1141, D-1165; owner, 24 Dec 2026): the ladder is ON in production. The dark state was
+    // proven first - /api/no-show/state answered enabled:false with every other no-show route 404 and the health
+    // control at 200 - and the consequence is not automatic: a confirmed missed call suspends, and a permanent ban
+    // needs an upheld report through the admin decision path, with an overturned report restoring the account.
+    // Rollback: set "false" here (or on the Worker) without a rebuild. The live-QA device preflight carries the same
+    // fact as NO_SHOW_EXPECTED in live-qa-devices-live.yml, so both change together.
+    "NO_SHOW_BAN_ENABLED": "true"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }
