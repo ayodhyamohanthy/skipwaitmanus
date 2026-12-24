@@ -12,7 +12,7 @@
 // the spawned script itself loads (its own imports and the scripts it starts). A test whose own import graph already holds a changed file is left out:
 // `--changed` runs it, and running it twice would only cost time. Selection errs towards running more.
 //
-// Usage: node scripts/spawnedScriptTests.mjs --base <commit>
+// Usage: node scripts/ciChangedScriptTests.mjs --base <commit>
 // Prints nothing when no test runs a changed script. An unreadable base exits non-zero, so the CI step fails
 // rather than reading as "nothing to run".
 import { execFileSync } from "node:child_process";
@@ -178,7 +178,7 @@ export function main(argv = process.argv.slice(2)) {
   const at = argv.indexOf("--base");
   const base = at >= 0 ? argv[at + 1] ?? "" : "";
   if (!base || base.startsWith("--")) {
-    console.error("spawned-script-tests: usage: node scripts/spawnedScriptTests.mjs --base <commit>");
+    console.error("ci-changed-script-tests: usage: node scripts/ciChangedScriptTests.mjs --base <commit>");
     return 2;
   }
   let root;
@@ -191,7 +191,7 @@ export function main(argv = process.argv.slice(2)) {
     listed = new Set(git(["ls-files"], root).split("\n").filter(Boolean));
   } catch (error) {
     const detail = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    console.error(`spawned-script-tests: cannot compare with base ${base}: ${detail}`);
+    console.error(`ci-changed-script-tests: cannot compare with base ${base}: ${detail}`);
     return 1;
   }
   const selected = selectSpawnedTests({

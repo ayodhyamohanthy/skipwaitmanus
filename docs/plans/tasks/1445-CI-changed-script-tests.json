@@ -15,6 +15,7 @@
     "vitest.config.ts",
     "scripts/ciChangedScriptTests.mjs",
     "scripts/ciChangedScriptTests.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
     "docs/plans/CI-changed-script-tests.md",
     "docs/plans/tasks/1445-CI-changed-script-tests.json",
     "docs/plans/assignments.json"

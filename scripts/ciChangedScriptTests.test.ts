@@ -6,10 +6,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { isVitestTestFile, mentionsOf, relativeImportsOf, selectSpawnedTests, spawnsProcess } from "./spawnedScriptTests.mjs";
+import { isVitestTestFile, mentionsOf, relativeImportsOf, selectSpawnedTests, spawnsProcess } from "./ciChangedScriptTests.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CLI = path.join(ROOT, "scripts", "spawnedScriptTests.mjs");
+const CLI = path.join(ROOT, "scripts", "ciChangedScriptTests.mjs");
 
 function repo() {
   const listed = spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" });
@@ -168,7 +168,7 @@ describe("the command line", () => {
     const result = spawnSync(process.execPath, [CLI, "--base", "0000000000000000000000000000000000000000"], { cwd: ROOT, encoding: "utf8" });
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toMatch(/spawned-script-tests: .*0000000000000000000000000000000000000000/);
+    expect(result.stderr).toMatch(/ci-changed-script-tests: .*0000000000000000000000000000000000000000/);
   });
 
   it("refuses to run without a base", () => {
@@ -189,13 +189,13 @@ describe("the PR unit job runs the selection (.github/workflows/ci.yml)", () => 
   it("runs the tests that spawn a changed script after --changed, in the same shard, and fails if the selection fails", () => {
     const branch = step.slice(step.indexOf("          else\n"), step.lastIndexOf("          fi\n"));
     const changed = branch.indexOf('pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}');
-    const select = branch.indexOf('spawned=$(node scripts/spawnedScriptTests.mjs --base "$BASE_SHA")');
+    const select = branch.indexOf('spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")');
     const run = branch.indexOf('pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"');
     expect(changed).toBeGreaterThan(-1);
     expect(select).toBeGreaterThan(changed);
     expect(run).toBeGreaterThan(select);
     // A failed selection fails the step under `set -e`; it never reads as "nothing to run".
     expect(step).toContain("set -euo pipefail");
-    expect(branch).not.toMatch(/spawnedScriptTests\.mjs[^\n]*\|\| true/);
+    expect(branch).not.toMatch(/ciChangedScriptTests\.mjs[^\n]*\|\| true/);
   });
 });
