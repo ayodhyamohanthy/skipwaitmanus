@@ -16,7 +16,8 @@ import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
-import { createDrizzleCatalogSyncStore, boardCursorOffset, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
+import { PER_ORG_SITEMAP_DEADLINE_MS } from "./jobSources/careersPage";
+import { createDrizzleCatalogSyncStore, boardCursorOffset, boardReadWholeEver, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
@@ -139,6 +140,20 @@ async function readBoardOnce(input: { provider: string; boardToken: string; evid
  * act on, not an exception.
  */
 export const BOARD_READ_TIMEOUT_MS = 20_000;
+
+/**
+ * How long the repoint route waits for the board it is about to adopt (D-1127, owner, 24 Dec 2026).
+ *
+ * A per-org careers_page board is read one posting page at a time on its own host, so proving it answers takes
+ * minutes where every other provider answers in one request: Deel's 218 postings measured 219 s. The route's
+ * twenty-second default refused a board that reads perfectly well, which is the same bug the sweep's per-org path
+ * had. Only careers_page gets the longer deadline; every other provider keeps BOARD_READ_TIMEOUT_MS, and the
+ * refusal always quotes the deadline it actually applied. A request the proxy cuts before the deadline leaves the
+ * row unchanged, and the sweep still reads the board.
+ */
+export function boardReadTimeoutFor(provider: string): number {
+  return provider === "careers_page" ? PER_ORG_SITEMAP_DEADLINE_MS : BOARD_READ_TIMEOUT_MS;
+}
 async function readBoardWithin(
   read: Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>,
   timeoutMs: number,
@@ -308,7 +323,15 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // about; the create records the board's count but the rows only arrive at the next sync.
         // A board the sweep has only partly read carries a resume cursor: its rows are real and are published, but the
         // board is not the whole list yet, so it says partial until the cursor clears.
-        completeness: (source.status === "verified" && all.length > 0 && !isPartialBoardCursor(source.etag) ? "complete" : "partial") as "complete" | "partial",
+        // JOBS-accumulate (owner, 24 Dec 2026): "complete" answers the question a reader is asking - has this board ever
+        // been read in full - not "did the last pass happen to finish". A board read whole once keeps saying complete
+        // while the next pass runs, and `boardCoverage` carries where that pass has reached, so the two facts stay
+        // separate instead of the label alternating every time a pass starts.
+        // A verified board with rows is complete unless a pass is in flight and no pass has ever landed (D-175, kept as
+        // the floor). Once a whole pass lands the marker keeps the label complete through every later pass, so it no
+        // longer alternates every time a walk restarts.
+        completeness: (source.status === "verified" && all.length > 0
+          && (boardReadWholeEver(source.etag) || !isPartialBoardCursor(source.etag)) ? "complete" : "partial") as "complete" | "partial",
         // JOBS-accumulate (owner, 23 Dec 2026): "partial" alone left the page saying a board was incomplete without
         // saying how incomplete. A cursor row now carries how many postings the page holds and where the next sweep
         // resumes, so the page states the slice it is showing. No board total: Workday caps its own count at 2000.
@@ -526,7 +549,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     const unchanged = source.provider === next.provider && source.boardToken === next.boardToken && source.evidenceUrl === next.evidenceUrl;
     const read = await readBoardWithin(
       (deps.readBoard ?? readBoardOnce)({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl }),
-      deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
+      deps.boardReadTimeoutMs ?? boardReadTimeoutFor(next.provider),
     );
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);

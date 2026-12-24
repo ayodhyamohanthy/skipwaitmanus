@@ -1,6 +1,6 @@
 # JOBS-greenhouse-over-cap: a board too large for the reader keeps its job list
 
-Status: todo. Registered 2026-12-14 by the SkipWait build session under D-200 (2).
+Status: done — e1939dea4 — DeepSeek V4.1 Flash 1214 · 09df — 2026-12-24 — verification re-sync (D-986): PR #2558 merged as `e1939dea4` (head `38d7eb3e`, CI green on the head). On main `server/jobSources/greenhouse.ts` re-reads an `over_cap` board with `content=false` and no stored validator, and only replaces a refusal with a complete list; `server/jobSources/greenhouse.test.ts` passes 324/324 on main `e49fb8450`. Live `GET https://skipwait.me/api/companies/spacex/jobs` answers 200 with `source.status: "verified"`, `completeness: "complete"`, `syncedAt: 2026-12-24T06:00:24Z` and 50 roles on the first page with empty snippets, so SpaceX's roles appear in the catalog. Registered 2026-12-14 by the SkipWait build session under D-200 (2).
 
 ## What is wrong
 

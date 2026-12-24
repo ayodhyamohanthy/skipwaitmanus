@@ -47,6 +47,9 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
+          # The capture harnesses under design/goal-ui/captures/** are local fixture servers that are never
+          # deployed; the scope and the reason are in that file.
+          config-file: ./.github/codeql/codeql-config.yml
       - name: Analyze
         uses: github/codeql-action/analyze@v3
         with:

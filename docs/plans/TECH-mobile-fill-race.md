@@ -1,6 +1,6 @@
 # TECH-mobile-fill-race
 
-**Status:** todo · **Lane:** tech-mobile-fill-race · **Branch:** agent/instinct/mobile-fill-race
+**Status:** done — 974cb227b · **Lane:** tech-mobile-fill-race · **Branch:** agent/instinct/mobile-fill-race
 
 ## Problem
 
@@ -32,3 +32,8 @@ itself is untouched, and the component is untouched.
 
 The e2e job that fails on main (`mobile-app-shell-release.e2e.ts:326`, job 154173198951) is the one this changes.
 The PR carries the change and the CI e2e job is the proof: it must go green on this branch and then on main.
+
+## Status
+
+- TECH-mobile-fill-race: done — 974cb227b — verified 2026-12-24 by Claude Code · db76 (verification re-sync, D-986). PR #2811 merged on Dec 17 as `974cb227b`, so its branch CI was green. On main, CI run [51570690010](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51570690010) (head `ff067867b`, e2e 4/4 green) passed `mobile-app-shell-release.e2e.ts:376` "referrer: home, Queue by tab, accept to the conversation, back" at phone 390x664 (7.8 s), 360x780 (6.6 s) and 320x568 (7.7 s), the size that failed. `sendRequestFromFind` on main still refills a cleared field and asserts the value before the 60 s wait. Deploy API is releasing again: runs 51571539171, 51572242780, 51573075544 and 51574228724 on main all succeeded.
+

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
+import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
+import { COMPANY_SLUG_PATTERN } from "./companies";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
@@ -98,6 +100,16 @@ export const agentDraftInputSchema = z.strictObject({
   note: z.string().max(2000).optional(),
 });
 export type AgentDraftInput = z.infer<typeof agentDraftInputSchema>;
+
+/** D-443 (2), AGENT-ACT-smart-pitch: the same resume-grounded starting draft the ask composer offers. */
+export const agentSmartPitchInputSchema = z.strictObject({
+  attachmentId: z.number().int().positive(),
+  targetRoleUrl: z.string().trim().min(1).max(2048),
+  companyDomain: z.string().trim().regex(/^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/i).optional(),
+});
+export type AgentSmartPitchInput = z.infer<typeof agentSmartPitchInputSchema>;
+export const agentSmartPitchResultSchema = z.strictObject({ draft: z.string().min(1).max(4000) });
+export type AgentSmartPitchResult = z.infer<typeof agentSmartPitchResultSchema>;
 
 export const setAgentAutoSendInputSchema = z.strictObject({
   enabled: z.boolean(),
@@ -548,6 +560,21 @@ export const agentSavedRoleResultSchema = z.strictObject({ saved: z.boolean() })
 export type AgentSavedRoleResult = z.infer<typeof agentSavedRoleResultSchema>;
 
 /**
+ * D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's one saved ask draft as the agent sees it — the
+ * same four fields the person's own GET /api/ask-drafts returns, never the user id. The write body is the
+ * person's own strict `askDraftInputSchema` (shared/askDraft.ts), not a copy.
+ */
+export const agentAskDraftSchema = z.strictObject({
+  companySlug: z.string().regex(COMPANY_SLUG_PATTERN),
+  targetRoleUrl: z.string().max(2048),
+  note: z.string().max(ASK_DRAFT_NOTE_LIMIT),
+  updatedAt: z.iso.datetime(),
+});
+export type AgentAskDraft = z.infer<typeof agentAskDraftSchema>;
+export const agentAskDraftResponseSchema = z.strictObject({ draft: agentAskDraftSchema.nullable() });
+export type AgentAskDraftResponse = z.infer<typeof agentAskDraftResponseSchema>;
+
+/**
  * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
  * accept, and the agent's view of one resume — the same fields the person's resume list returns,
  * never the file bytes or another account's rows.
@@ -748,6 +775,26 @@ export const agentCreditsSummarySchema = z.strictObject({
 export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
 export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
+
+/**
+ * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
+ * receipts as the agent route returns them — the same rows the person's `GET /api/billing/receipts`
+ * answers for `role=job_seeker` (newest first, `credited` or `refunded` only, `amount` in minor
+ * units, dates ISO strings), never another account's receipt, a referrer receipt or a card detail.
+ */
+export const agentBillingReceiptSchema = z.strictObject({
+  id: z.number().int().positive(),
+  provider: z.string().min(1).max(32),
+  amount: z.number().int().min(0),
+  currency: z.string().regex(/^[A-Za-z]{3}$/),
+  tokenCount: z.number().int().min(0),
+  status: z.enum(["credited", "refunded"]),
+  providerInvoiceId: z.string().max(255).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentBillingReceipt = z.infer<typeof agentBillingReceiptSchema>;
+export const agentBillingReceiptsResponseSchema = z.strictObject({ receipts: z.array(agentBillingReceiptSchema) });
+export type AgentBillingReceiptsResponse = z.infer<typeof agentBillingReceiptsResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-privacy-requests: the grant owner's own privacy requests as the agent route
@@ -963,6 +1010,18 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-smart-pitch: generating the resume-based starting draft needs the `draft` scope. */
+  smartPitchScope: "This agent cannot draft a starting pitch",
+  /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
+  smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-reasons-coach: sharpening the person's own three reasons needs the `draft` scope. */
+  reasonsCoachScope: "This agent cannot use the reasons coach",
+  /** D-443 (2), AGENT-ACT-reasons-coach: the same sentence the person's own "Sharpen this" shows when coaching is unavailable. */
+  reasonsCoachUnavailable: "Coaching is unavailable right now. Your reasons have not changed.",
+  /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): saving or discarding the person's saved ask draft needs the `draft` scope. */
+  askDraftScope: "This agent cannot change your saved draft",
+  /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's saved ask draft store is unavailable right now. */
+  askDraftUnavailable: "Your saved draft is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -1039,4 +1098,6 @@ export const AGENT_ERROR = {
   subscriptionCancelScope: "This agent cannot cancel your plan",
   /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */
   subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the payment-receipts store is unavailable right now. */
+  billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
 } as const;

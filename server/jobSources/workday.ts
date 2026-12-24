@@ -148,7 +148,7 @@ export function workdayPagePostings(payload: unknown): WorkdayPosting[] | null {
  * starts there instead of at the top. A board read to its end clears the cursor, so the following sweep reads it whole.
  */
 export function workdayCursorOf(etag: string | null | undefined): number {
-  const match = /^cursor:(\d+)$/.exec(String(etag ?? "").trim());
+  const match = /(?:^|@)cursor:(\d+)(?:@|$)/.exec(String(etag ?? "").trim());
   const value = match ? Number(match[1]) : 0;
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
@@ -373,5 +373,5 @@ export async function fetchWorkdayJobBoard(
   // publication said complete over its last 96. Only a read that started at offset 0 and reached the end in one pass
   // may close what it did not return; a resumed read never closes, and the nine-hour absence rule retires what really
   // vanished.
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished && !resumed };
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished && !resumed, passComplete: finished };
 }

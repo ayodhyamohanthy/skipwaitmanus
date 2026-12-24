@@ -32,9 +32,18 @@ function declarations(source: string): Map<string, string[]> {
 }
 
 function darkBlock(source: string): string {
+  return cssBlock(source, ".dark .g-scope");
+}
+
+function cssBlock(source: string, selector: string): string {
   const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-  const match = stripped.match(/^\.dark \.g-scope\s*\{([\s\S]*)\}$/);
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  const match = stripped.match(new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^{}]*)\\}`));
   return match?.[1] ?? "";
+}
+
+function htmlDarkBlock(source: string): string {
+  return cssBlock(source, "html.dark");
 }
 
 function channel(value: number): number {
@@ -87,6 +96,7 @@ describe("goalDark.css covers the light colour table exactly", () => {
   it("exists and is a single .dark .g-scope block", () => {
     expect(darkCss, "client/src/styles/goalDark.css must exist").not.toBe("");
     expect(darkBlock(darkCss), "only one .dark .g-scope block").not.toBe("");
+    expect((darkCss.replace(/\/\*[\s\S]*?\*\//g, "").match(/\.dark\s+\.g-scope\s*\{/g) ?? []).length).toBe(1);
   });
 
   it("sets color-scheme: dark in that block", () => {
@@ -109,6 +119,30 @@ describe("goalDark.css covers the light colour table exactly", () => {
   it("is imported once from index.css", () => {
     const imports = indexCss.match(/@import\s+["']\.\/styles\/goalDark\.css["'];?/g) ?? [];
     expect(imports).toHaveLength(1);
+  });
+});
+
+describe("the dark document canvas resolves dark", () => {
+  it("mirrors the dark canvas and ink tokens on html.dark", () => {
+    const block = htmlDarkBlock(darkCss);
+    expect(block, "html.dark block in goalDark.css").not.toBe("");
+    expect((darkCss.replace(/\/\*[\s\S]*?\*\//g, "").match(/html\.dark\s*\{/g) ?? []).length).toBe(1);
+    expect(block).toMatch(/color-scheme\s*:\s*dark\s*;/);
+    const doc = declarations(block);
+    expect(Array.from(doc.keys()).sort()).toEqual(["--g-canvas", "--g-ink"]);
+    expect(doc.get("--g-canvas")).toEqual([darkValue("--g-canvas")]);
+    expect(doc.get("--g-ink")).toEqual([darkValue("--g-ink")]);
+  });
+
+  it("covers the two tokens index.css uses to paint html and body", () => {
+    // index.css paints html/body from these :root tokens; html.dark resolves them dark without touching the light table.
+    expect(indexCss).toMatch(/html\s*\{[^}]*background:\s*var\(--g-canvas\)/);
+    expect(indexCss).toMatch(/body\s*\{[^}]*background:\s*var\(--g-canvas\)/);
+    expect(indexCss).toMatch(/body\s*\{[^}]*color:\s*var\(--g-ink\)/);
+    for (const token of ["--g-canvas", "--g-ink"]) {
+      expect(darkValue(token), token).not.toBe("");
+      expect(darkValue(token), token).not.toBe(lightValue(token));
+    }
   });
 });
 

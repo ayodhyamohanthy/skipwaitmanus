@@ -19,6 +19,7 @@ import {
 import { OPEN_REFERRAL_LIMITS, OPEN_REFERRAL_POLICY_VERSION, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { openReferralCountries, openReferralCountryName } from "./OpenToReferralsCountries";
 import { completeOpenReferralPreview, openReferralSelectionBody } from "./OpenToReferralsModel";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 const STATE_PATH = "/api/open-referrals/seeker/state";
 const OPTIONS_PATH = "/api/open-referrals/seeker/options";
@@ -81,7 +82,7 @@ async function postOpenReferral<T>(path: string, body: unknown, fetchToken: Toke
   try {
     response = await fetch(path, {
       method: "POST", credentials: "include", headers: await authHeaders(fetchToken, true),
-      body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(body), signal: timeoutSignal(30_000),
     });
   } catch {
     throw new Error(UNREACHABLE);
