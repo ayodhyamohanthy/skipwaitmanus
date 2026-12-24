@@ -204,3 +204,4 @@ composer UI and device prefill, the agent's own `/api/agent/v1/drafts` routes an
 ## Status
 
 - AGENT-ACT-ask-draft: todo — registered by the D-1223 CEO review (docs only); no build yet.
+- AGENT-ACT-ask-draft: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2367 — 2026-12-24 — branch agent/queue/agent-act-ask-draft.
