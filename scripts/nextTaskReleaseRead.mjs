@@ -107,8 +107,16 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     const outside = tryGit("rev-list", "-1", `${expectedApi}..${liveApi}`);
     return sha.safeParse(outside).success ? false : null;
   });
+  // PICKER-release-ahead-grace (D-1210, issue #5368): Deploy API serves its target before its acceptance step moves
+  // the marker, so for a minute or two the live API is ahead of api-runtime. Proven only when the tag is an ancestor
+  // of the live commit and the live commit is in the newest Deploy API run's head (the run that may be rolling it
+  // out). tryGit's "" proves each; null (no, or a Git error) proves nothing and the old red stands.
+  const deployHead = newest(apiRuns ?? [])?.head_sha;
+  const contains = (older, newer) => tryGit("merge-base", "--is-ancestor", older, newer) === "";
+  const liveApiAheadInDeploy = liveApiIsAncestor === false && Boolean(deployHead)
+    && contains(expectedApi, liveApi) && (liveApi === deployHead || contains(liveApi, deployHead));
   return releaseLights({ now, mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
     expectedApi, expectedWeb: webTarget ?? newestWeb?.head_sha,
-    liveApi, liveApiIsAncestor, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
+    liveApi, liveApiIsAncestor, liveApiAheadInDeploy, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
     downIssues: downIssues.issues, downIssuesComplete: downIssues.complete, jobs: jobHealth });
 }
