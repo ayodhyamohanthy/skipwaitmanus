@@ -24722,7 +24722,7 @@
       "row": "TECH-board-token-case",
       "packet": "docs/plans/TECH-board-token-case.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-board-token-case",
       "title": "A job link keeps its employer when the board token's case differs",
