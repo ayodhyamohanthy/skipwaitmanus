@@ -34,7 +34,7 @@ function appWith(deps: Partial<ScheduledJobsRouteDeps> = {}) {
   const run = vi.fn(async () => ({ processed: 2, failed: 0 }));
   const jobs: ScheduledJobDefinition[] = [{ name: "ask-expiry-sweep", description: "Closes stale asks", windowMs: 15 * MINUTE, leaseMs: 5 * MINUTE, run }];
   const store = memoryStore();
-  registerScheduledJobsRoutes(app, { resolveIdentity: async req => identities[String(req.header("x-test-user"))], recordActivity: input => { activity.push(`${input.action}:${input.outcome}`); }, tickSecret: () => SECRET, now: () => NOW, store, jobs, capture, ...deps });
+  registerScheduledJobsRoutes(app, { resolveIdentity: async req => identities[String(req.header("x-test-user"))], recordActivity: input => { activity.push(`${input.action}:${input.outcome}`); }, tickSecret: () => SECRET, now: () => NOW, processStartMs: NOW - 48 * 60 * MINUTE, store, jobs, capture, ...deps });
   return { app, activity, capture, run, store };
 }
 
@@ -101,6 +101,42 @@ describe("POST /api/internal/jobs/tick", () => {
   });
 });
 
+describe("POST /api/internal/jobs/tick scopes (P0-jobs-sweeps-overdue)", () => {
+  const scopedJobs = (): ScheduledJobDefinition[] => [
+    { name: "ask-expiry-sweep", description: "other hourly job", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+    { name: "board-discovery-sweep", description: "heavy search sweep", windowMs: 60 * MINUTE, leaseMs: 10 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+    { name: "jobs-index-sweep", description: "heavy search sweep", windowMs: 60 * MINUTE, leaseMs: 10 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+  ];
+
+  it("runs only the two heavy sweeps for scope=sweeps and every other job for scope=main", async () => {
+    const jobs = scopedJobs();
+    const { app } = appWith({ jobs });
+    const sweeps = await request(app).post(`${JOBS_TICK_PATH}?scope=sweeps`).set(JOBS_TICK_HEADER, token());
+    expect(sweeps.status).toBe(200);
+    expect(sweeps.body.results.map((result: { job: string }) => result.job)).toEqual(["board-discovery-sweep", "jobs-index-sweep"]);
+    const main = await request(app).post(`${JOBS_TICK_PATH}?scope=main`).set(JOBS_TICK_HEADER, token());
+    expect(main.status).toBe(200);
+    expect(main.body.results.map((result: { job: string }) => result.job)).toEqual(["ask-expiry-sweep"]);
+  });
+
+  it("keeps a tick without a scope running every job (an older Worker during a deploy)", async () => {
+    const jobs = scopedJobs();
+    const { app } = appWith({ jobs });
+    const response = await request(app).post(JOBS_TICK_PATH).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(200);
+    expect(response.body.results.map((result: { job: string }) => result.job)).toEqual(["ask-expiry-sweep", "board-discovery-sweep", "jobs-index-sweep"]);
+  });
+
+  it("refuses an unknown scope with 400 and runs nothing", async () => {
+    const jobs = scopedJobs();
+    const { app } = appWith({ jobs });
+    const response = await request(app).post(`${JOBS_TICK_PATH}?scope=everything`).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Unknown tick scope" });
+    for (const job of jobs) expect(job.run).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET /api/admin/jobs", () => {
   const succeeded = (finishedAt: number): JobRunRecord => ({ id: 1, jobName: "ask-expiry-sweep", windowKey: "2026-10-14T09:45Z", status: "succeeded", attempt: 1, leaseOwner: "a", startedAt: new Date(finishedAt - 2_000), leaseExpiresAt: new Date(finishedAt + 5 * MINUTE), finishedAt: new Date(finishedAt), processedCount: 3, failedCount: 0, error: null });
 
@@ -130,6 +166,16 @@ describe("GET /api/admin/jobs", () => {
     expect(never.body.jobs[0]).toMatchObject({ lastRun: null, lastSucceededAt: null, overdue: true });
     const stale = await request(appWith({ store: memoryStore([succeeded(NOW - 46 * MINUTE)]) }).app).get("/api/admin/jobs").set("x-test-user", "admin");
     expect(stale.body.jobs[0].overdue).toBe(true);
+  });
+
+  it("gives never-run jobs a startup grace and caps daily jobs at 30 hours", async () => {
+    const fresh = await request(appWith({ processStartMs: NOW }).app).get("/api/admin/jobs").set("x-test-user", "admin");
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.jobs[0]).toMatchObject({ lastSucceededAt: null, overdue: false });
+    const daily: ScheduledJobDefinition = { name: "daily-money-check", description: "Daily audit", windowMs: 24 * 60 * MINUTE, leaseMs: MINUTE, run: async () => ({ processed: 0, failed: 0 }) };
+    const row: JobRunRecord = { ...succeeded(NOW - 30 * 60 * MINUTE - 1), jobName: daily.name };
+    const stale = await request(appWith({ jobs: [daily], store: memoryStore([row]) }).app).get("/api/admin/jobs").set("x-test-user", "admin");
+    expect(stale.body.jobs[0]).toMatchObject({ name: daily.name, overdue: true });
   });
 
   it("answers 503 when the run records are unavailable", async () => {

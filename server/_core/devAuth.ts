@@ -4,7 +4,9 @@ import type { Express, Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
-import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
+import { sdk, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
+import { captureServerError } from "../sentry";
+import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 
 /**
  * Local development authentication.
@@ -26,6 +28,14 @@ export type DevIdentity = {
   account: { id: number; openId: string; role?: "user" | "admin"; name: string | null; email: string | null; loginMethod: string | null };
   primaryEmail: DevEmailAddress | null;
   emailAddresses: DevEmailAddress[];
+  /** D-057 / D-408: copied only from this request's verified app-session credential. */
+  sessionAmr?: SessionPayload["amr"];
+  /** Exact authenticated alias, before the account lookup returns its canonical openId. */
+  sessionOpenId?: string;
+  /** D-057-session-gate §0b.2: `workos:<sid>` or `app:<ssid>`, from the verified credential only. */
+  sessionKey?: string;
+  /** D-140 / D-382: Unix epoch seconds of interactive authentication; undefined when legacy or absent. */
+  authTime?: number;
 };
 
 function readSessionToken(req: Request): string | undefined {
@@ -80,7 +90,17 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
     // hand. Returning undefined maps to the routes' existing 401 handling.
     if (account.suspended) return undefined;
     const primaryEmail = emailField(account.email);
-    return { account, primaryEmail, emailAddresses: primaryEmail ? [primaryEmail] : [] };
+    // D-057: the session's own claim and key, copied from the verified cookie only (never the openId or subject).
+    const sessionKey = session.sid ? `workos:${session.sid}` : session.ssid ? `app:${session.ssid}` : undefined;
+    return {
+      account,
+      primaryEmail,
+      emailAddresses: primaryEmail ? [primaryEmail] : [],
+      sessionOpenId: session.credentialOpenId ?? session.openId,
+      ...(session.amr ? { sessionAmr: session.amr } : {}),
+      ...(sessionKey ? { sessionKey } : {}),
+      ...(session.authTime ? { authTime: session.authTime } : {}),
+    };
   } catch {
     return undefined;
   }
@@ -129,8 +149,17 @@ export function registerDevAuthRoutes(app: Express) {
   });
 
   app.post("/api/dev-auth/logout", async (req: Request, res: Response) => {
-    await sdk.revokeSession(readSessionToken(req));
-    res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
-    res.json({ signedIn: false });
+    try {
+      const token = readSessionToken(req);
+      // D-057 continuity step 7: end this selected session's pending proof and
+      // continuity intents before the app chain receipt makes the cookie unusable.
+      await revokeReferrerStepUpsForSessionToken(token);
+      await sdk.revokeSession(token);
+      res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
+      res.json({ signedIn: false });
+    } catch {
+      captureServerError(new Error("SIGN_OUT_FAILED"), { route: "/api/dev-auth/logout", code: "sign_out_failed" });
+      res.status(503).json({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+    }
   });
 }

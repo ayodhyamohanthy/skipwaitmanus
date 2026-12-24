@@ -1,0 +1,96 @@
+[
+  {
+    "width": 1280,
+    "steps": {
+      "search": {
+        "ok": true,
+        "reason": null,
+        "tabs": 10
+      },
+      "choose": {
+        "ok": true,
+        "reason": null,
+        "tabs": 2
+      },
+      "settled": true,
+      "send": {
+        "ok": true,
+        "reason": null,
+        "tabs": 7
+      }
+    },
+    "names": [],
+    "send": {
+      "left": 1025,
+      "top": 840,
+      "right": 1256,
+      "bottom": 880,
+      "shown": true
+    },
+    "banner": {
+      "left": 352,
+      "top": 730,
+      "right": 928,
+      "bottom": 876,
+      "shown": true
+    },
+    "sendOnScreen": true,
+    "sendUnderBanner": false,
+    "bannerAfterClose": {
+      "left": 352,
+      "top": 730,
+      "right": 928,
+      "bottom": 876,
+      "shown": true
+    },
+    "writes": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "steps": {
+      "search": {
+        "ok": true,
+        "reason": null,
+        "tabs": 4
+      },
+      "choose": {
+        "ok": true,
+        "reason": null,
+        "tabs": 2
+      },
+      "settled": true,
+      "send": {
+        "ok": true,
+        "reason": null,
+        "tabs": 7
+      }
+    },
+    "names": [],
+    "send": {
+      "left": 141,
+      "top": 776,
+      "right": 374,
+      "bottom": 824,
+      "shown": true
+    },
+    "banner": {
+      "left": 0,
+      "top": 655,
+      "right": 390,
+      "bottom": 788,
+      "shown": true
+    },
+    "sendOnScreen": true,
+    "sendUnderBanner": true,
+    "bannerAfterClose": {
+      "left": 0,
+      "top": 655,
+      "right": 390,
+      "bottom": 788,
+      "shown": true
+    },
+    "writes": [],
+    "pageErrors": []
+  }
+]

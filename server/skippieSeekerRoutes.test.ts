@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { registerSkippieSeekerRoutes, skippieSeekerAllowedIds } from "./skippieSeekerRoutes";
+import { registerSkippieSeekerRoutes, skippieSeekerAllowed, skippieSeekerAllowedIds } from "./skippieSeekerRoutes";
 import { SKIPPIE_SEEKER_DAILY_CAP, rulesAnalyzeFit, type SkippieSeekerDeps } from "./skippieSeeker";
 
 const RESUME = "Asha Rao\nSenior Backend Engineer, Acme Corp\nBuilt Node.js and MySQL services\nSkills: Node.js, MySQL";
@@ -9,18 +9,21 @@ const JOB = "Senior Backend Engineer at Acme\nRequirements\n- Node.js experience
 
 function makeSkippieDeps(overrides: Partial<SkippieSeekerDeps> = {}): SkippieSeekerDeps {
   return {
+    previewJob: vi.fn(async url => ({ canonicalUrl: url, status: "fresh", employerConfidence: "direct-domain", companyDomain: "acme.com", reason: "Company identified from the job link.", recoveryAction: "Continue to your resume." })),
     fetchJobText: vi.fn(async () => JOB),
     extractResumeText: vi.fn(async () => RESUME),
     analyzeFit: vi.fn(async input => rulesAnalyzeFit(input)),
     getQuote: vi.fn(async () => ({ level: 5, cost: 1, totalAvailable: 3, shortfall: 0 })),
     getOwnedResume: vi.fn(async (_u, id) => (id === 11 ? { id: 11, fileName: "a.pdf", fileKey: "k/11", mimeType: "application/pdf" } : undefined)),
-    createAsk: vi.fn(async () => ({ requestId: 42, companyDomain: "acme.com", coverageStatus: "covered" as const })),
+    createAsk: vi.fn(async () => ({ requestId: 42, companyDomain: "acme.com", coverageStatus: "covered" as const, notifiedEmployees: 2 })),
     saveTailoredResume: vi.fn(async () => ({ id: 12, fileName: "t.docx" })),
+    getBandedOffer: vi.fn(async () => ({ onSale: false })),
+    createMoneyCard: vi.fn(() => { throw new Error("no money card in this test"); }),
     ...overrides,
   };
 }
 
-function setup(opts: { role?: "user" | "admin"; userId?: number; signedIn?: boolean; enabled?: boolean; allowed?: number[]; deps?: SkippieSeekerDeps }) {
+function setup(opts: { role?: "user" | "admin"; userId?: number; signedIn?: boolean; enabled?: boolean; allowed?: number[] | "all"; deps?: SkippieSeekerDeps }) {
   const app = express();
   app.use(express.json());
   const recorded: Array<Record<string, unknown>> = [];
@@ -29,7 +32,7 @@ function setup(opts: { role?: "user" | "admin"; userId?: number; signedIn?: bool
     resolveIdentity: async () => (opts.signedIn === false ? undefined : { account: { id: opts.userId ?? 7, role: opts.role ?? "user" } }),
     recordActivity: input => { recorded.push(input as never); },
     enabled: () => opts.enabled !== false,
-    allowedUserIds: () => new Set(opts.allowed ?? [7]),
+    allowed: userId => (opts.allowed === "all" ? true : (opts.allowed ?? [7]).includes(userId)),
     deps: () => opts.deps ?? makeSkippieDeps(),
     listOwnedResumes: async () => [{ id: 11, fileName: "a.pdf", mimeType: "application/pdf" }],
     afterCreate,
@@ -98,16 +101,23 @@ describe("seeker Skippy routes: end to end through HTTP", () => {
     const created = recorded.find(r => r.action === "skippie_seeker.ask_created");
     expect(created?.resourceId).toBe(42);
     expect((created?.metadata as Record<string, unknown>).via).toBe("skippy");
+    const standard = recorded.find(row => row.action === "company_referral.created");
+    expect(standard).toMatchObject({ actorUserId: 7, resourceId: 42, companyDomain: "acme.com", metadata: { attachmentCount: 1, pinnedWorkCount: 0, notifiedEmployees: 2, creditReserved: true, coverageStatus: "covered", fastTrack: false, fromPost: false, firstLook: false, jobFunctionChosen: false, via: "skippy" } });
+    await post(app, { kind: "confirm_send", send: true });
+    expect(recorded.filter(row => row.action === "company_referral.created")).toHaveLength(1);
+    expect(recorded.filter(row => row.action === "skippie_seeker.ask_created")).toHaveLength(1);
   });
   it("replaying the same Send does not create a second ask (fixed idempotency key)", async () => {
     const deps = makeSkippieDeps({ createAsk: vi.fn(async () => ({ requestId: 42, companyDomain: "acme.com", coverageStatus: "covered" as const, replayed: true })) });
-    const { app } = setup({ deps });
+    const { app, recorded, afterCreate } = setup({ deps });
     await post(app, { kind: "text", text: "https://careers.acme.com/jobs/123" });
     await post(app, { kind: "choose_resume", attachmentId: 11 });
     await post(app, { kind: "consent", allow: false });
     await post(app, { kind: "submit_note", text: "My own note." });
     await post(app, { kind: "confirm_send", send: true });
     expect((deps.createAsk as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
+    expect(recorded.filter(row => row.action === "company_referral.created" || row.action === "skippie_seeker.ask_created")).toEqual([]);
+    expect(afterCreate).not.toHaveBeenCalled();
   });
 });
 
@@ -115,5 +125,41 @@ describe("skippieSeekerAllowedIds", () => {
   it("parses the allowlist env", () => {
     expect([...skippieSeekerAllowedIds({ SKIPPIE_SEEKER_USER_IDS: " 7, 12 ,x,-3" } as NodeJS.ProcessEnv)]).toEqual([7, 12]);
     expect(skippieSeekerAllowedIds({} as NodeJS.ProcessEnv).size).toBe(0);
+  });
+});
+
+describe("seeker Skippy routes: access availability (SKIPPY-surface, D-540)", () => {
+  it("reports availability for the signed-in account with private, no-store caching", async () => {
+    const { app } = setup({ allowed: "all", userId: 9911 });
+    const res = await request(app).get("/api/skippie/access");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ available: true });
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+  });
+  it("answers 401 signed out, and available false when the flag is off or the account is not allowed", async () => {
+    expect((await request(setup({ signedIn: false }).app).get("/api/skippie/access")).status).toBe(401);
+    expect((await request(setup({ enabled: false }).app).get("/api/skippie/access")).body).toEqual({ available: false });
+    expect((await request(setup({ userId: 99, allowed: [7] }).app).get("/api/skippie/access")).body).toEqual({ available: false });
+  });
+  it("allow-all opens the normal seeker routes to any signed-in account", async () => {
+    const { app } = setup({ allowed: "all", userId: 424242 });
+    expect((await request(app).get("/api/skippie/state")).status).toBe(200);
+    expect((await post(app, { kind: "text", text: "hi" })).status).toBe(200);
+  });
+});
+
+describe("skippieSeekerAllowed", () => {
+  it('opens to every account only for the exact value "all" (D-444 convention)', () => {
+    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: "all" } as NodeJS.ProcessEnv)).toBe(true);
+    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: " all " } as NodeJS.ProcessEnv)).toBe(true);
+    expect(skippieSeekerAllowed(42, { SKIPPIE_SEEKER_USER_IDS: "all" } as NodeJS.ProcessEnv)).toBe(true);
+    expect(skippieSeekerAllowed(0, { SKIPPIE_SEEKER_USER_IDS: "all" } as NodeJS.ProcessEnv)).toBe(false);
+    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: "ALL" } as NodeJS.ProcessEnv)).toBe(false);
+    // "all,7" is not the exact allow-all value: it stays an id list, so only account 7 is allowed.
+    expect(skippieSeekerAllowed(8, { SKIPPIE_SEEKER_USER_IDS: "all,7" } as NodeJS.ProcessEnv)).toBe(false);
+    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: "all,7" } as NodeJS.ProcessEnv)).toBe(true);
+    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: " 7, 12 " } as NodeJS.ProcessEnv)).toBe(true);
+    expect(skippieSeekerAllowed(8, { SKIPPIE_SEEKER_USER_IDS: " 7, 12 " } as NodeJS.ProcessEnv)).toBe(false);
+    expect(skippieSeekerAllowed(7, {} as NodeJS.ProcessEnv)).toBe(false);
   });
 });

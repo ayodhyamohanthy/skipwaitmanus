@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { STATIC_ROUTES } from "../functions/sitemap.xml";
+import * as companySeoContract from "../shared/companySeo";
+// "/es" and "/pt-br" are prerendered by the landing snapshot step, like "/" (I18N-es-pt-landing waves B + C).
 import { PUBLIC_PAGES, publicSnapshots } from "../scripts/prerender-public-pages";
 
 const robots = readFileSync(new URL("../client/public/robots.txt", import.meta.url), "utf8");
@@ -8,7 +10,7 @@ const sitemapFunction = readFileSync(new URL("../functions/sitemap.xml.ts", impo
 
 describe("public crawl coverage", () => {
   const advertised = STATIC_ROUTES.map(route => route.path);
-  const prerendered = new Set(["/", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
+  const prerendered = new Set(["/", "/es", "/pt-br", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
 
   it("gives crawlers a static page for every public route the sitemap advertises", () => {
     for (const path of advertised) expect(prerendered.has(path), `${path} is advertised in the sitemap but has no prerendered HTML`).toBe(true);
@@ -32,34 +34,34 @@ describe("public crawl coverage", () => {
     expect(robots).toContain("Sitemap: https://skipwait.me/sitemap.xml");
   });
 });
-describe("sitemap.xml function at runtime", () => {
+describe("sitemap.xml function at runtime (D-545)", () => {
   const contextFor = (url: string, env: Record<string, string> = {}) => ({ request: new Request(url), env } as never);
 
-  it("lists live jobs and companies, stamped with the read outcome", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith("/api/jobs")) return new Response(JSON.stringify({ jobs: [{ id: 7, updatedAt: "2026-10-20T00:00:00Z" }] }), { status: 200 });
-      if (url.endsWith("/api/companies")) return new Response(JSON.stringify({ companies: [{ slug: "wipro" }] }), { status: 200 });
-      throw new Error(`unexpected fetch ${url}`);
-    }));
+  it("serves the sitemap index listing the page and job child sitemaps", async () => {
     const { onRequest } = await import("../functions/sitemap.xml");
-    const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-    expect(body).toContain("<loc>https://skipwait.me/jobs?job=7</loc>");
-    expect(body).toContain("<lastmod>2026-10-20</lastmod>");
-    expect(body).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
-    expect(body).toContain("<!-- live: jobs=1 (ok), companies=1 (ok), api=https://skipwait.me -->");
-    vi.unstubAllGlobals();
+    const response = await onRequest(contextFor("https://skipwait.me/sitemap.xml"));
+    const body = await response.text();
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    expect(body).toContain("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+    expect(body).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
+    expect(body).toContain("<loc>https://skipwait.me/sitemap-jobs.xml</loc>");
+    expect(body).toContain("<!-- live: pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, api=https://skipwait.me -->");
+    expect(body).not.toContain("/jobs?job=");
+    expect(body).not.toContain("<url>");
   });
 
-  it("a failed API read is loud: logged and stamped, never a silent drop", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("blocked", { status: 403 })));
-    const { onRequest } = await import("../functions/sitemap.xml");
-    const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-    expect(body).toContain("<!-- live: jobs=0 (http-403), companies=0 (http-403)");
-    expect(body).not.toContain("/jobs?job=");
-    expect(errorSpy).toHaveBeenCalled();
-    vi.unstubAllGlobals();
-    errorSpy.mockRestore();
+  it("keeps the configured API origin in the note and makes no live fetch", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      const { onRequest } = await import("../functions/sitemap.xml");
+      const response = await onRequest(contextFor("https://skipwait.me/sitemap.xml", { API_ORIGIN: "https://api.example.test" }));
+      const body = await response.text();
+      expect(body).toContain("api=https://api.example.test");
+      expect(body).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

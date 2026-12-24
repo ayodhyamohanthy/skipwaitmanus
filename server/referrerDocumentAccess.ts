@@ -44,6 +44,12 @@ export type ReferrerAskAccessInput = {
   readonly grant: ReferrerDocumentGrant | null;
   /** When the actor's own acceptance of the ask was recorded; a missing value counts as none. */
   readonly acceptedByActorAt: Date | null | undefined;
+  /**
+   * D-057 employment-access.callers: false when the actor's current-employment
+   * authority for this ask's company is refused. Omitted keeps the legacy
+   * assignee/acceptance rule for callers that supply only the documented rows.
+   */
+  readonly employmentVerified?: boolean;
   readonly now: Date;
 };
 
@@ -53,9 +59,9 @@ export function isReferrerDocumentAccessStatus(status: string | null | undefined
 
 const timeOf = (value: Date | null | undefined): number | null => (value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null);
 
-/** The referrer the ask is assigned to, who accepted it themselves and never passed: may see the seeker's name and file names. A grant is not an acceptance. */
+/** The referrer the ask is assigned to, who accepted it themselves and never passed, and still has current-company employment authority: may see the seeker's name and file names. A grant is not an acceptance. */
 export function isAcceptingReferrer(input: ReferrerAskAccessInput): boolean {
-  if (!isReferrerDocumentAccessStatus(input.requestStatus) || input.referrerId !== input.actorUserId || input.passedByActor) return false;
+  if (input.employmentVerified === false || !isReferrerDocumentAccessStatus(input.requestStatus) || input.referrerId !== input.actorUserId || input.passedByActor) return false;
   return timeOf(input.acceptedByActorAt) !== null;
 }
 

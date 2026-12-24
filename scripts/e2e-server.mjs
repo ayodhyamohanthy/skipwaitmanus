@@ -2,15 +2,19 @@
 // GATE-e2e-journeys (D-212): the real database and the real server the e2e
 // journeys run against (docs/plans/GATE-delivery.md, steps 1 and 2).
 //
-//   node scripts/e2e-server.mjs prepare   schema + deploy migrations, applied twice
+//   node scripts/e2e-server.mjs prepare   base schema + deploy migrations twice + drift
 //   node scripts/e2e-server.mjs start     seed the test accounts, then run dist/index.js
 //
-// `prepare` builds the schema the way production has it: `drizzle-kit migrate`
-// for drizzle/*.sql, then scripts/apply-deploy-migrations.sh run twice. The
-// second run must apply nothing (runner and ledger idempotence). When the
-// journal migrations cannot apply from an empty database, it says so loudly,
-// resets the database and uses `drizzle-kit push`, as the packet allows; the
-// GATE-migration-apply row then stays open.
+// `prepare` builds the schema the way production will get it (GATE-migration-apply,
+// D-212): `drizzle-kit push` of the PR's BASE revision `schema.ts`, then
+// scripts/apply-deploy-migrations.sh run twice. The second run must apply nothing
+// (runner and ledger idempotence). Because the base is what `main` already has, a
+// deploy file's `CREATE TABLE` executes for real instead of no-oping against a
+// schema the PR itself just pushed. A second database, `skipwait_head`, is built
+// from the PR's own `schema.ts` and compared with the migrated one: a table or
+// column the PR declares that no deploy migration creates fails the job.
+// The journal (`drizzle/*.sql`) is not applied: it cannot rebuild production
+// (D-239, packet §3) and production never runs it.
 //
 // `start` never writes rows by hand: scripts/seed-test-accounts.ts creates the
 // seeker, the verified referrer and the admin, and their session cookies are
@@ -18,15 +22,19 @@
 // NODE_ENV=test and no WorkOS keys, so the dev sign-in plane is on. Nothing here
 // may point at a real database: it refuses any host other than localhost.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
+import { baseRevisionOf, compareSchemas, gateVerdict, normalizeSnapshot, pushOutcome } from "./migrationGateCore.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const E2E_PORT = Number(process.env.E2E_PORT || 3100);
 export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait";
 export const SEED_FILE = join(root, "e2e", ".auth", "seed.json");
+/** The throwaway database the drift reference is built in (packet ruling 3). */
+export const REFERENCE_DATABASE = "skipwait_head";
+const BASE_SCHEMA_DIR = join(root, "e2e", ".results", "migration-base", "drizzle");
 
 function log(message) { console.log(`[e2e-server] ${message}`); }
 function summary(line) { if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`); }
@@ -42,8 +50,16 @@ async function resetDatabase(db, { drop }) {
   const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
+    // Keep ordinary table defaults; BUG-2366 leaves exact deploy-owned DDL to its migrations below.
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
   } finally { await connection.end(); }
+}
+
+/** Ruling 3: the reference database is scratch; it is dropped once compared. */
+async function dropDatabase(db) {
+  if (!/^[A-Za-z0-9_]+$/.test(db.name)) throw new Error(`unexpected e2e database name: ${db.name}`);
+  const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
+  try { await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``); } finally { await connection.end(); }
 }
 
 function run(command, args, env = {}) {
@@ -52,32 +68,219 @@ function run(command, args, env = {}) {
   return { ok: result.status === 0, output };
 }
 
+/** A sha straight from the event is an argument, never a shell word or an option. */
+function isSha(value) {
+  return /^[0-9a-f]{40}$/.test(value) || /^[0-9a-f]{64}$/.test(value);
+}
+
+function urlFor(db, name) {
+  const url = new URL(db.url);
+  url.pathname = `/${name}`;
+  return url.toString();
+}
+
+function connect(db, name) {
+  return mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password, database: name });
+}
+
+function referenceDatabase(db) {
+  if (!/^[A-Za-z0-9_]+$/.test(REFERENCE_DATABASE)) throw new Error(`unexpected reference database name: ${REFERENCE_DATABASE}`);
+  return { ...db, name: REFERENCE_DATABASE, url: urlFor(db, REFERENCE_DATABASE) };
+}
+
+/**
+ * BUG-2366: tables a deploy migration must create itself. drizzle-kit push cannot give them the
+ * migration's exact shape: it has no table options (so the table collation is the database default,
+ * not utf8mb4_bin) and it sends CREATE TABLE as a prepared statement (so MySQL stores ascii-column
+ * CHECK literals as `_ascii'…'`, not `_utf8mb4'…'`). The immutable migration's strict compatibility
+ * guard then rightly refuses the pushed copy. Production never pushes; it runs the migration, so the
+ * base drops exactly these tables and the migration's own CREATE TABLE runs for real. Every guard,
+ * the apply-twice check and the drift comparison stay in force. Children before parents (FKs).
+ */
+export const DEPLOY_OWNED_TABLES = Object.freeze([
+  "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
+  "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
+  "privacyErasureRecovery", // 0142_privacy_erasure_recovery.sql
+  "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143_browser_push.sql
+  "referralOutcomeReports", // 0145_referral_outcomes.sql
+  "trustScoreSnapshots", // 0146_two_sided_scoring.sql
+  "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147_seeker_job_alerts.sql
+  "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153_referrer_candidate_search.sql
+  "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139_referral_drives.sql
+  "referralCircleMembers", "referralCircles", // 0165_referral_circles.sql
+  "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162_pre_accept_questions.sql
+  "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173_vouch_evidence.sql
+  "alertChannelDeliveries", "alertChannelDestinations", // 0172_alert_channels.sql
+  "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
+  "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
+  "referrerRequestEmailOutbox", // 0183_referrer_request_email_outbox.sql
+]);
+
+async function dropDeployOwnedTables(db) {
+  const connection = await connect(db, db.name);
+  try {
+    for (const table of DEPLOY_OWNED_TABLES) {
+      if (!/^[A-Za-z0-9_]+$/.test(table)) throw new Error(`unexpected deploy-owned table name: ${table}`);
+      await connection.query(`DROP TABLE IF EXISTS \`${table}\``);
+    }
+  } finally { await connection.end(); }
+  log(`base: dropped ${DEPLOY_OWNED_TABLES.length} deploy-owned tables for their migration to create (BUG-2366)`);
+}
+
+/**
+ * Top-level directories a base `schema.ts` imports values from (`import { X } from "../shared/…"`).
+ * Type-only imports are erased before drizzle-kit runs, so they need nothing.
+ */
+export function baseSchemaValueImportDirs(source) {
+  const dirs = new Set();
+  for (const match of source.matchAll(/^import\s+(?!type\b)[^;]*?\bfrom\s+["']\.\.\/([A-Za-z0-9_-]+)\//gm)) {
+    if (match[1] !== "drizzle" && match[1] !== "node_modules") dirs.add(match[1]);
+  }
+  return [...dirs].sort();
+}
+
+/**
+ * Ruling 5: the base `schema.ts` is read with `git show`, never written by hand. Since #2371 it value-imports
+ * `../shared/reasonsCoachBudget`; written alone under e2e/.results that import did not resolve, so every base
+ * push failed and the run fell back to the head schema. Each directory it value-imports is therefore read
+ * from the same base revision with `git archive` and placed beside it, never copied from the head checkout.
+ */
+function baseSchemaFile(sha) {
+  const shown = spawnSync("git", ["show", `${sha}:drizzle/schema.ts`], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  if (shown.status !== 0) return { ok: false, reason: `git show ${sha}:drizzle/schema.ts: ${(shown.stderr || "").trim().slice(0, 200)}` };
+  const baseRoot = dirname(BASE_SCHEMA_DIR);
+  for (const dir of baseSchemaValueImportDirs(shown.stdout)) {
+    const archived = spawnSync("git", ["archive", "--format=tar", sha, "--", dir], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
+    if (archived.status !== 0) return { ok: false, reason: `git archive ${sha} ${dir}: ${String(archived.stderr || "").trim().slice(0, 200)}` };
+    rmSync(join(baseRoot, dir), { recursive: true, force: true });
+    mkdirSync(baseRoot, { recursive: true });
+    const extracted = spawnSync("tar", ["-x", "-C", baseRoot], { input: archived.stdout, maxBuffer: 32 * 1024 * 1024 });
+    if (extracted.status !== 0) return { ok: false, reason: `extract ${dir} at ${sha}: ${String(extracted.stderr || "").trim().slice(0, 200)}` };
+  }
+  mkdirSync(BASE_SCHEMA_DIR, { recursive: true });
+  const file = join(BASE_SCHEMA_DIR, "schema.ts");
+  writeFileSync(file, shown.stdout);
+  return { ok: true, file };
+}
+
+/** Ruling 6: judged by output, because drizzle-kit can print an Error and exit 0. */
+function pushSchema(db, schemaPath) {
+  const args = ["exec", "drizzle-kit", "push", "--dialect", "mysql", "--schema", schemaPath, "--url", db.url, "--force"];
+  const result = run("pnpm", args, { DATABASE_URL: db.url });
+  return pushOutcome(result.output, result.ok);
+}
+
+async function snapshot(db, name) {
+  const connection = await connect(db, name);
+  try {
+    const [tables] = await connection.query("SELECT TABLE_NAME AS tableName FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'", [name]);
+    const [columns] = await connection.query("SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName, COLUMN_TYPE AS columnType, IS_NULLABLE AS isNullable, COLUMN_DEFAULT AS columnDefault FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION", [name]);
+    const [indexRows] = await connection.query("SELECT TABLE_NAME AS tableName, INDEX_NAME AS indexName, NON_UNIQUE AS nonUnique, COLUMN_NAME AS columnName, SEQ_IN_INDEX AS seqInIndex FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX", [name]);
+    const [foreignKeyRows] = await connection.query("SELECT CONSTRAINT_NAME AS constraintName, TABLE_NAME AS tableName, COLUMN_NAME AS columnName, ORDINAL_POSITION AS ordinalPosition, REFERENCED_TABLE_NAME AS referencedTable, REFERENCED_COLUMN_NAME AS referencedColumn FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND REFERENCED_TABLE_NAME IS NOT NULL", [name]);
+    const indexes = new Map();
+    for (const row of indexRows) {
+      const id = `${row.tableName}|${row.indexName}`;
+      const entry = indexes.get(id) ?? { tableName: row.tableName, indexName: row.indexName, nonUnique: row.nonUnique, columns: [] };
+      entry.columns.push({ columnName: row.columnName, seqInIndex: row.seqInIndex });
+      indexes.set(id, entry);
+    }
+    const foreignKeys = new Map();
+    for (const row of foreignKeyRows) {
+      const entry = foreignKeys.get(row.constraintName) ?? { constraintName: row.constraintName, tableName: row.tableName, columns: [], referencedTable: row.referencedTable, referencedColumns: [] };
+      entry.columns.push({ columnName: row.columnName, ordinalPosition: row.ordinalPosition });
+      entry.referencedColumns.push({ columnName: row.referencedColumn, ordinalPosition: row.ordinalPosition });
+      foreignKeys.set(row.constraintName, entry);
+    }
+    return normalizeSnapshot({ tables, columns, indexes: [...indexes.values()], foreignKeys: [...foreignKeys.values()] });
+  } finally {
+    await connection.end();
+  }
+}
+
 async function prepare() {
   const db = database();
-  // Always from an empty database: that is what the check proves.
+  const baseSha = baseRevisionOf({ prBaseSha: process.env.MIGRATION_BASE_SHA, before: process.env.MIGRATION_BASE_SHA });
   await resetDatabase(db, { drop: true });
-  log("drizzle-kit migrate (drizzle/*.sql)");
-  const migrate = run("pnpm", ["exec", "drizzle-kit", "migrate"]);
-  if (migrate.ok) {
-    summary("- `drizzle-kit migrate` applied every journal migration from an empty database.");
-  } else {
-    const reason = (migrate.output.match(/sqlMessage: (?:'([^']+)'|"([^"]+)")/)?.slice(1).find(Boolean) ?? migrate.output.trim().split("\n").slice(-3).join(" ")).slice(0, 300);
-    console.log(`::warning title=Journal migrations do not apply from empty::${reason}. Falling back to drizzle-kit push (GATE-migration-apply stays open).`);
-    summary(`- **\`drizzle-kit migrate\` cannot apply from an empty database:** ${reason}. Schema built with \`drizzle-kit push\` instead (GATE-migration-apply stays open).`);
-    await resetDatabase(db, { drop: true });
-    const push = run("pnpm", ["exec", "drizzle-kit", "push", "--force"]);
-    if (!push.ok) { console.error(push.output); throw new Error("drizzle-kit push failed"); }
+
+  let basePush = null;
+  if (baseSha && isSha(baseSha)) {
+    const written = baseSchemaFile(baseSha);
+    basePush = written.ok ? pushSchema(db, written.file) : { ok: false, reason: written.reason };
+    if (!basePush.ok) console.log(`::warning title=Base schema push failed::${basePush.reason}. Falling back to push of the head schema (GATE-migration-apply §4 ruling 5).`);
+  } else if (baseSha) {
+    basePush = { ok: false, reason: `refusing a revision that is not a sha: ${String(baseSha).slice(0, 40)}` };
   }
+  if (!basePush?.ok) {
+    // Ruling 5: a broken tool warns and keeps the run green, and the journeys still get a schema.
+    await resetDatabase(db, { drop: true });
+    const headPush = pushSchema(db, join(root, "drizzle", "schema.ts"));
+    if (!headPush.ok) {
+      console.error(headPush.reason);
+      throw new Error("drizzle-kit push of the head schema failed");
+    }
+  }
+
+  await dropDeployOwnedTables(db);
+
   const deployEnv = { DB_HOST: db.host, DB_PORT: String(db.port), DB_USER: db.user, DB_NAME: db.name, MYSQL_PWD: db.password, GITHUB_STEP_SUMMARY: "" };
+  const deployRuns = [];
   for (const pass of [1, 2]) {
     log(`deploy migrations, run ${pass}`);
     const apply = run("bash", ["scripts/apply-deploy-migrations.sh"], deployEnv);
     console.log(apply.output.split("\n").filter(line => line && !line.startsWith("WARNING")).join("\n"));
-    if (!apply.ok) throw new Error(`deploy migrations failed on run ${pass}`);
     const applied = Number(apply.output.match(/migration gate passed: (\d+) applied/)?.[1] ?? NaN);
-    if (pass === 2 && applied !== 0) throw new Error(`the second deploy-migration run applied ${applied} file(s); it must apply none`);
-    summary(`- Deploy migrations, run ${pass}: ${applied} applied.`);
+    deployRuns.push({ pass, ok: apply.ok, applied });
+    if (!apply.ok) break;
   }
+
+  let referencePush = null;
+  let comparison = null;
+  const reference = referenceDatabase(db);
+  await resetDatabase(reference, { drop: true });
+
+  // The reference database exists from here on: always attempt its cleanup, never touch the primary,
+  // and never let a failed cleanup replace the gate's own failure (GATE-migration-cleanup, D-283).
+  // Whether something was thrown is tracked apart from what was thrown: a thrown `false`, `0`,
+  // `""`, `null` or `undefined` must still fail the run (FT-*). No current callee throws one.
+  let verdict = null;
+  let gateCaught = false;
+  let gateError;
+  try {
+    referencePush = pushSchema(reference, join(root, "drizzle", "schema.ts"));
+    if (referencePush.ok) comparison = compareSchemas(await snapshot(db, db.name), await snapshot(reference, reference.name));
+    else console.log(`::warning title=Reference schema push failed::${referencePush.reason}. Drift check skipped (GATE-migration-apply §4 ruling 5).`);
+
+    verdict = gateVerdict({ baseSha, basePush, deployRuns, referencePush, comparison });
+    for (const line of verdict.summaryLines) {
+      log(line.replace(/^- /, ""));
+      summary(line);
+    }
+  } catch (error) {
+    gateCaught = true;
+    gateError = error;
+  }
+
+  let cleanupCaught = false;
+  let cleanupError;
+  try {
+    await dropDatabase(reference);
+  } catch (error) {
+    cleanupCaught = true;
+    cleanupError = error;
+  }
+
+  const gateFailed = gateCaught || verdict?.status === "fail";
+  if (gateFailed) {
+    if (cleanupCaught) console.error(`[e2e-server] cleanup of ${reference.name} also failed: ${describeThrown(cleanupError)}`);
+    if (gateCaught) throw gateError;
+    throw new Error(verdict.summaryLines.find(line => line.includes("FAILED")) ?? "the migration gate failed");
+  }
+  if (cleanupCaught) throw cleanupError;
+}
+
+/** A thrown value's message, or the value itself when it is not an Error (including falsy values). */
+function describeThrown(value) {
+  return value instanceof Error ? value.message : String(value?.message ?? value);
 }
 
 function serverEnv() {
@@ -149,7 +352,7 @@ async function start() {
 
 const mode = process.argv[2];
 if (mode === "prepare") {
-  prepare().then(() => log("database ready")).catch(error => { console.error(`[e2e-server] ${error.message}`); process.exit(1); });
+  prepare().then(() => log("database ready")).catch(error => { console.error(`[e2e-server] ${describeThrown(error)}`); process.exit(1); });
 } else if (mode === "start") {
   start().catch(error => { console.error(`[e2e-server] ${error.message}`); process.exit(1); });
 } else if (mode) {

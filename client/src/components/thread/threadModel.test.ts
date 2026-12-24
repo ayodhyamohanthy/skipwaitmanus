@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 
 import { CREDIT_ENDED_CAVEAT } from "@shared/moneyCopy";
 import { canMessage, referrerPendingCopy, seekerWaitingCopy } from "./threadModel";
@@ -18,18 +24,25 @@ describe("seekerWaitingCopy", () => {
   const base = { companyDomain: "acme.com", companyName: "Acme", companyInitials: "A", createdAt: new Date(now - 2 * 86_400_000).toISOString() };
 
   it("tells a personal-link ask its employee has not acted on who has it and when it expires (D-050)", () => {
-    expect(seekerWaitingCopy({ ...base, referrerId: 77, heldForReferrer: true }, now)).toBe("Sent privately to the Acme employee whose link you used. Expires in 5 days if they don't respond. Your credit comes back, unless its month or plan has ended by then.");
+    expect(seekerWaitingCopy({ ...base, referrerId: 77, heldForReferrer: true }, now)).toBe("Sent privately to the Acme employee whose link you used. Expires in 5 days if they don't respond. Your credit comes back, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.");
     expect(seekerWaitingCopy({ ...base, referrerId: 77, heldForReferrer: true, createdAt: "not a date" }, now)).toBe("Sent privately to the Acme employee whose link you used.");
   });
 
   it("keeps the claimed and the open-to-the-company lines", () => {
     expect(seekerWaitingCopy({ ...base, referrerId: 77 }, now)).toBe("A verified Acme employee is reviewing your request. We'll notify you the moment it's accepted.");
-    expect(seekerWaitingCopy({ ...base, referrerId: null }, now)).toBe("Waiting for a verified Acme referrer. Expires in 5 days if nobody accepts. Your credit comes back, unless its month or plan has ended by then.");
+    expect(seekerWaitingCopy({ ...base, referrerId: null }, now)).toBe("Waiting for a verified Acme referrer. Expires in 5 days if nobody accepts. Your credit comes back, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.");
   });
 
   it("states the coverage wait and the held-for-credit next step (D-034/D-047)", () => {
-    expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "waiting_for_coverage" }, now)).toBe("No verified Acme employee is available yet. Your ask waits at no cost, and when one can see it, 1 credit is used — we'll notify you.");
+    expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "waiting_for_coverage" }, now)).toBe("No verified Acme employee is available yet. Your ask waits at no cost, and when one can see it, 1 is deducted from your balance — we'll notify you.");
     expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "held_for_credit" }, now)).toBe("A verified Acme employee can see asks now. Add a credit to send yours.");
+  });
+
+  it("tells the seeker an anonymous employee passed and what happens next (FIRSTVISIT-inbox-alerts)", () => {
+    expect(seekerWaitingCopy({ ...base, referrerId: null, passedAt: new Date(now - 3600_000).toISOString() }, now))
+      .toBe("A verified Acme referrer passed on your request. It stays active for other verified employees at Acme; you can leave it open or withdraw it.");
+    expect(seekerWaitingCopy({ ...base, companyDomain: "skipwait.me", companyName: null, companyInitials: null, referrerId: null, passedAt: new Date(now).toISOString() }, now))
+      .toBe("A verified referrer passed on your request. It stays active for other verified employees; you can leave it open or withdraw it.");
   });
 });
 

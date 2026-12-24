@@ -1,31 +1,54 @@
-// Company door (D-048 phase 3 W2; comp design/goal-ui/w2/company-*.png): one
-// goal line in the seeker's words, one black commit opening the W1 ask drawer
-// in place, then the honest facts - responsiveness (never an invented figure),
-// open roles as rows with mono dates, the three ask-quality points and the
-// privacy preview. Availability is the server's openToReferrals fact; a
-// not-open company keeps the waiting-ask rule (COVERAGE_WAIT_DAYS) with a
-// ghost "Ask anyway" and says the wait honestly. Every number from
-// /api/companies/:slug, /api/companies/:slug/opportunities and the live send.
+// Company door, redesigned to the doctrine (D-048-p3-live-review-find;
+// contract "Get referred at {Company}." in docs/plans/GOAL_UI_MIGRATION.md):
+// one goal line in the seeker's words, one "Your next step" block whose
+// single black commit ("Ask for a referral") opens the W1 ask drawer in
+// place, with the cost stated before the ask from the shared money copy and
+// the full money sentence beside it. Availability only routes the sent
+// request (D-176), so the door shows every company the same pre-send state.
+// Then the honest facts - responsiveness from the shared companySignalCopy
+// (never an invented figure), open roles as rows with mono dates, the three
+// ask-quality points, the privacy preview and the "Company dashboard" link
+// while VITE_COMPANY_CLAIM is on. Every number from /api/companies/:slug,
+// /api/companies/:slug/opportunities and the live send.
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole } from "lucide-react";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Link, useRoute } from "wouter";
+import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useRoute } from "wouter";
 import {
   GoalAppShell,
   GoalButton,
+  GoalEmptyState,
+  GoalNextStep,
   GoalNum,
-  GoalSkeletonRows,
 } from "@/components/goal";
-import { CompanyNotFoundError, useCompany, type PublicCompany } from "@/lib/companyDirectory";
+import { CompanyDemandLine } from "@/components/demand/CompanyDemandLine";
+import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
 import { useCompanyOpportunities, type PublicOpportunityPost } from "@/lib/companyOpportunities";
 import { useCompanyResponseSignal } from "@/lib/companyResponseSignal";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
 import type { CompanyResponseSignal } from "@shared/companyResponseSignal";
-import { ASK_COST_SENTENCE } from "@shared/moneyCopy";
-import { COVERAGE_WAIT_DAYS } from "@shared/referral";
-import { NotFoundContent } from "./NotFound";
-import { AskDrawer } from "./explore/AskDrawer";
-import { useAskComposer } from "./explore/useAskComposer";
+import { ASK_COST_SENTENCE, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCopy";
+// ASK_COST_SENTENCE stays for the SEO description below; the block states the
+// cost once, through MONEY_SENTENCE.
+import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
+import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
+import { CompanyJobs } from "./explore/CompanyJobs";
+import { CareersPageLink } from "./explore/CareersPageLink";
+import { CompanyBonusLine } from "./explore/CompanyBonusLine";
+import { CompanyReplySignal } from "./explore/CompanyReplySignal";
+import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
+import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
+import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
+import { CompanyPageSkeleton } from "./explore/CompanyPageSkeleton";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
+import { useAuth } from "@/_core/auth";
+import { BONUS_PAGES } from "@/lib/flags";
+import type { CompanyAskRequest, CompanyAskRequestInput } from "./explore/CompanyAskDrawer";
+
+const loadCompanyAskDrawer = () => import("./explore/CompanyAskDrawer");
+const CompanyAskDrawer = lazy(loadCompanyAskDrawer);
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -40,9 +63,33 @@ function BackLink() {
 export default function ExploreCompany() {
   const [, params] = useRoute("/explore/:slug");
   const slug = params?.slug ?? "";
+  return COMPANY_SEO_ENABLED
+    ? <CompanySeoDirectory slug={slug} renderPage={(company, document, retry) => <CompanyPage key={slug} company={company} seoDocument={document} retrySeo={retry} />} />
+    : <LegacyCompanyDoor key={slug} />;
+}
+
+function LegacyCompanyDoor() {
+  const [, params] = useRoute("/explore/:slug");
+  const [, go] = useLocation();
+  const slug = params?.slug ?? "";
   const company = useCompany(slug);
   // An unknown or hidden slug is the app's 404 (keep).
-  if (company.error instanceof CompanyNotFoundError) return <NotFoundContent />;
+  // An unknown or hidden slug is the app's 404 (keep), rendered inside the
+  // goal frame so the seeker keeps their bearings (packet item 4).
+  if (company.error instanceof CompanyNotFoundError) {
+    return (
+      <GoalAppShell active="find" pageTitle="Find a referral">
+        <div data-skipwait-screen="explore-company-not-found" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
+          <GoalEmptyState
+            className="px-0"
+            title="This door doesn’t lead anywhere."
+            body="The company may have moved, or the link was mistyped."
+            action={{ label: "All companies", onClick: () => go("/explore") }}
+          />
+        </div>
+      </GoalAppShell>
+    );
+  }
   if (company.data) return <CompanyPage company={company.data} />;
   if (company.isError) {
     return (
@@ -60,110 +107,129 @@ export default function ExploreCompany() {
   }
   return (
     <GoalAppShell active="find" pageTitle="Find a referral">
-      <div data-skipwait-screen="explore-company-loading" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6" aria-busy="true">
-        <BackLink />
-        <div className="mt-8 flex items-center gap-3">
-          <span aria-hidden="true" className="size-12 animate-pulse rounded-g-tile bg-g-surface-hover motion-reduce:animate-none" />
-          <div className="grid gap-2">
-            <span aria-hidden="true" className="block h-3 w-40 animate-pulse rounded bg-g-surface-hover motion-reduce:animate-none" />
-            <span aria-hidden="true" className="block h-6 w-56 animate-pulse rounded bg-g-surface-hover motion-reduce:animate-none" />
-          </div>
-        </div>
-        <GoalSkeletonRows density="company" count={3} className="mt-8 px-0" />
-      </div>
+      <CompanyPageSkeleton />
     </GoalAppShell>
   );
 }
 
-function CompanyPage({ company }: { company: PublicCompany }) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const composer = useAskComposer(company);
+// Loaded only when the employer-bonus surface is on, so the company door needs no auth read for its first paint.
+function CompanyBonusSlot({ company }: { company: PublicCompany }) {
+  const { isSignedIn } = useAuth();
+  return <CompanyBonusLine company={company} signedIn={Boolean(isSignedIn)} />;
+}
+
+function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompany; seoDocument?: DirectorySeoDocument; retrySeo?: () => void }) {
+  const initialDrawerOpen = () => {
+    if (typeof window === "undefined") return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.has("open") || params.has("post");
+  };
+  const [drawerOpen, setDrawerOpen] = useState(initialDrawerOpen);
+  const [drawerMounted, setDrawerMounted] = useState(initialDrawerOpen);
+  const [drawerRequest, setDrawerRequest] = useState<CompanyAskRequest | null>(null);
+  const requestId = useRef(0);
+  // Refs #2879: warm the drawer chunk after the page has settled, never on the critical first paint.
   useEffect(() => {
-    applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
-  }, [company.name, company.slug]);
-  const open = company.openToReferrals;
+    if (typeof window === "undefined") return undefined;
+    const warm = () => { void loadCompanyAskDrawer().catch(() => undefined); };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }).requestIdleCallback;
+    if (typeof idle === "function") {
+      const handle = idle(warm, { timeout: 2500 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(handle);
+    }
+    const timer = window.setTimeout(warm, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!seoDocument) applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
+  }, [company.name, company.slug, seoDocument]);
+
+  const handleOpenChange = (open: boolean) => {
+    setDrawerOpen(open);
+    if (!open && typeof window !== "undefined" && window.location.search) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("open") || url.searchParams.has("post")) {
+        url.searchParams.delete("open");
+        url.searchParams.delete("post");
+        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+      }
+    }
+  };
+
+  const requestDrawer = (request: CompanyAskRequestInput) => {
+    requestId.current += 1;
+    setDrawerRequest({ ...request, id: requestId.current });
+    setDrawerMounted(true);
+    setDrawerOpen(true);
+  };
+
+  const openHeroAsk = () => {
+    if (typeof window !== "undefined" && window.location.search) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("post")) {
+        url.searchParams.delete("post");
+        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+      }
+    }
+    requestDrawer({ kind: "hero" });
+  };
+
+  const pickPublicJob = (job: CompanySeoJob, post?: PublicOpportunityPost) => {
+    // WALL-job-marker (D-568): a live post for this job routes the ask through that post; otherwise the
+    // public snapshot's opaque id keeps the existing composer and exact role URL.
+    if (post) { requestDrawer({ kind: "post", post }); return; }
+    requestDrawer({ kind: "url", url: job.applyUrl });
+  };
+  const demand = seoDocument ? companySeoDemandLine(seoDocument) : null;
+  // D-536: an opening-only page (unlisted verified domain) shows only factual values and
+  // live openings; directory sections that would claim company facts stay off.
+  const openingOnly = !seoDocument && isOpeningOnlyCompany(company);
+
   return (
     <GoalAppShell
       active="find"
       pageTitle={company.name}
-      drawer={
-        <AskDrawer
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
-          company={company}
-          context={composer.sent ? null : composer.context}
-          signedIn={composer.signedIn}
-          url={composer.url}
-          onUrlChange={composer.onUrlChange}
-          onUrlBlur={composer.onUrlBlur}
-          hint={composer.hint}
-          resume={composer.resumeView}
-          onPickResume={composer.pickResume}
-          resumeError={composer.resumeError}
-          reasons={composer.reasons}
-          onReasonChange={composer.onReasonChange}
-          reasonsError={composer.reasonsError}
-          work={composer.work}
-          watch={composer.watch}
-          cost={composer.cost}
-          topUp={composer.topUp}
-          onTopUp={composer.onTopUp}
-          sendLabel={composer.sendLabel}
-          sendBusyLabel={composer.sendBusyLabel}
-          sending={composer.sending}
-          sendBlocked={composer.sendBlocked}
-          sendGuidance={composer.sendGuidance}
-          creditRecovery={composer.creditRecovery}
-          onSend={composer.send}
-          onSaveDraft={composer.onSaveDraft}
-          draftState={composer.draftState}
-          error={composer.sendError}
-          sent={composer.sent}
-          onAnother={() => setDrawerOpen(false)}
-        />
-      }
+      drawer={drawerMounted ? (
+        <Suspense fallback={null}>
+          <CompanyAskDrawer company={company} open={drawerOpen} request={drawerRequest} onOpenChange={handleOpenChange} />
+        </Suspense>
+      ) : null}
     >
-      <div data-skipwait-screen="explore-company" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
+      <div data-skipwait-screen="explore-company" className="max-w-[960px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-4 max-gdesk:pb-6">
         <BackLink />
-        <header className="mt-6">
-          {open ? (
-            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-2">
-              <span aria-hidden="true" className="size-(--g-dot) rounded-full bg-g-ink" />
-              People open to referral requests
-            </p>
-          ) : (
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3">
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="size-(--g-dot) rounded-full border-[1.5px] border-g-control-edge" />
-                Not open yet
-              </span>
-              <Link href="/alerts" className="font-normal normal-case tracking-normal text-g-meta text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Alert me</Link>
-            </p>
-          )}
-          <div className="mt-4 flex items-center gap-3">
+        <header className="mt-4">
+          <div className="flex items-center gap-3">
             <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-g-tile bg-g-surface-selected text-[16px] font-semibold tracking-[0.02em] text-g-ink-2">
               {company.initials}
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-g-display text-g-ink">{company.name}</h1>
-              <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
+              {/* The row is always present at the meta line height so the title and page below do not move when directory details arrive. */}
+              <p data-testid="company-functions" className="min-h-5 truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
+              <h1 className="text-balance text-g-display text-g-ink">{seoDocument ? companySeoMetadata(seoDocument).h1 : `Get referred at ${company.name}.`}</h1>
             </div>
           </div>
+          {openingOnly || !BONUS_PAGES ? null : <CompanyBonusSlot company={company} />}
         </header>
 
-        <p className="mt-6 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
-        <div className="mt-5 max-gdesk:grid">
-          {open ? (
-            <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={() => setDrawerOpen(true)}>Ask for a referral</GoalButton>
-          ) : (
-            <GoalButton variant="outline" touch="large" className="gdesk:min-w-[280px]" onClick={() => setDrawerOpen(true)}>Ask anyway</GoalButton>
-          )}
+        <div className="mt-6">
+          {/* P0 (owner, 22 Dec 2026): a company with no verified referrer is never told it has one. The ask
+              stays, and the reason says where the request actually goes and that nothing is spent until
+              somebody can see it - the same words the rest of the product uses (D-439, D-034/D-047). */}
+          <GoalNextStep reason={company.referrerPresence === "none" ? requestWaitsNote() : oneRequestSentence(company.name)}>
+            <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
+            <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
+          </GoalNextStep>
         </div>
-        <p className="mt-3 text-g-meta text-g-ink-3">
-          {open ? ASK_COST_SENTENCE : `No verified employee can see asks yet. Yours waits free until one can - up to ${COVERAGE_WAIT_DAYS} days - and no credit is used until then.`}
-        </p>
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">Company dashboard</Link>.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
 
-        <Responsiveness slug={company.slug} />
+        {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
+        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
+        {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
+
+        {/* COMPANY-reply-signal (D-556): banded, dated, shown only at 3 or more decisions. */}
+        {openingOnly ? null : <CompanyReplySignal slug={company.slug} />}
+
+        {openingOnly ? null : <Responsiveness slug={company.slug} />}
         <CompanyOpenings
           slug={company.slug}
           companyName={company.name}
@@ -173,10 +239,20 @@ function CompanyPage({ company }: { company: PublicCompany }) {
             // prefills when the post has one, and a linkless post clears any
             // stale link from an earlier pick. The post id travels with the
             // send so the poster sees the ask first (D-022).
-            composer.selectPost({ opportunityId: post.id, jobUrl: post.targetRoleUrl });
-            setDrawerOpen(true);
+            requestDrawer({ kind: "post", post });
           }}
         />
+        {openingOnly ? null : (
+          <>
+            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
+              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /> : null}
+            {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
+            {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
+          </>
+        )}
+        <div className="mt-4 text-g-meta text-g-ink-3">{seoDocument
+          ? <ReferrerVerifyLink companyDomain={company.domains[0]} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink>
+          : <Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link>}</div>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>
@@ -212,17 +288,26 @@ function CompanyPage({ company }: { company: PublicCompany }) {
   );
 }
 
-// Company responsiveness (D-104): keep the shipped read - nothing renders
-// while the flag is off or the read fails. With too little data, the honest
-// line; never an invented figure. Shown numbers are mono, averages only.
+// Company responsiveness (D-104, packet item 4): the shared companySignalCopy
+// (content.json-synced) supplies every word, including its disclaimer. Nothing
+// renders while the flag is off or the read fails. With too little data, the
+// honest line; never an invented figure. Shown numbers are mono, averages only.
 function Responsiveness({ slug }: { slug: string }) {
   const { data } = useCompanyResponseSignal(slug);
   if (!data) return null;
   return (
     <section className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness">
-      <h2 className={EYEBROW}>Company responsiveness</h2>
-      {data.state === "shown" ? <ShownSignal data={data} /> : (
-        <p className="mt-3 text-g-meta text-g-ink-2">Not enough requests yet to show a response signal. We never show a number we can’t back.</p>
+      <h2 className={EYEBROW}>{COMPANY_SIGNAL_COPY.intro}</h2>
+      {data.state === "shown" ? (
+        <>
+          <ShownSignal data={data} />
+          <p className="mt-3 text-g-meta text-g-ink-3">{COMPANY_SIGNAL_COPY.disclaimer}</p>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 text-g-meta text-g-ink-2">{COMPANY_SIGNAL_COPY.insufficient}</p>
+          <p className="mt-1 text-g-meta text-g-ink-3">{COMPANY_SIGNAL_COPY.disclaimer}</p>
+        </>
       )}
     </section>
   );
@@ -231,9 +316,9 @@ function Responsiveness({ slug }: { slug: string }) {
 function ShownSignal({ data }: { data: CompanyResponseSignal }) {
   if (data.state !== "shown") return null;
   const rows: [string, number, string][] = [
-    ["usual first reply", data.usualFirstReplyDays, data.usualFirstReplyDays === 1 ? "day" : "days"],
-    ["asks answered this month", data.answeredThisMonth, ""],
-    ["referrers inside", data.referrersInside, ""],
+    [COMPANY_SIGNAL_COPY.usualFirstReply, data.usualFirstReplyDays, data.usualFirstReplyDays === 1 ? COMPANY_SIGNAL_COPY.day : COMPANY_SIGNAL_COPY.days],
+    [COMPANY_SIGNAL_COPY.answeredThisMonth, data.answeredThisMonth, ""],
+    [COMPANY_SIGNAL_COPY.referrersInside, data.referrersInside, ""],
   ];
   return (
     <dl className="mt-3 grid gap-2">
@@ -247,9 +332,8 @@ function ShownSignal({ data }: { data: CompanyResponseSignal }) {
   );
 }
 
-// D-022: roles posted by verified employees of this company, between the hero
-// and "Before you ask". Rows, not cards; an empty read invites employees to
-// post, and a failed one never blocks the page (keep).
+// Employee-posted roles retain first-look routing. Empty reads add no section
+// above the careers jobs; the employee share link lives below the jobs.
 function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyName: string; onAsk: (post: PublicOpportunityPost) => void }) {
   const openings = useCompanyOpportunities(slug);
   const [filter, setFilter] = useState("");
@@ -258,10 +342,12 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
   // live in the title/location text today - no invented seniority field).
   const needle = filter.trim().toLowerCase();
   const shown = needle ? posts.filter(post => post.roleTitle.toLowerCase().includes(needle) || (post.location ?? "").toLowerCase().includes(needle)) : posts;
+  // No placeholder section while this optional read is pending: an empty answer must not
+  // collapse a reserved block and push the jobs section up (FIRSTVISIT-company-cls).
+  if (!openings.data && !openings.isError) return null;
+  if (!openings.isError && posts.length === 0) return null;
   let body: ReactNode;
-  if (openings.isPending) {
-    body = <GoalSkeletonRows density="company" count={2} className="mt-3 px-0" />;
-  } else if (openings.isError) {
+  if (openings.isError) {
     body = (
       <div role="alert" className="mt-3">
         <p className="text-g-label text-g-ink">We couldn’t load open roles.</p>
@@ -274,13 +360,6 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
         <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
-      </p>
-    );
-  } else if (posts.length === 0) {
-    body = (
-      <p className="mt-3 text-g-meta text-g-ink-3">
-        No open roles from employees yet.{" "}
-        <Link href="/post-opportunity" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${companyName}? Share a role`}</Link>
       </p>
     );
   } else {
@@ -335,7 +414,7 @@ function OpenRoleRow({ post, onAsk }: { post: PublicOpportunityPost; onAsk: (pos
           <p className="mt-0.5 flex items-center gap-1 font-g-mono uppercase tracking-wide text-g-meta text-g-ink-3"><CalendarDays aria-hidden="true" className="size-3.5" /> Walk-in · {walkIn}</p>
         ) : null}
       </div>
-      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" onClick={() => onAsk(post)}>
+      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" aria-label={`Ask for a referral for ${post.roleTitle}`} onClick={() => onAsk(post)}>
         Ask for a referral <ArrowRight aria-hidden="true" className="size-4" />
       </GoalButton>
     </li>

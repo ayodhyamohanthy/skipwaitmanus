@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { ASK_TTL_MS } from "../shared/referral";
 import type { Row } from "./inMemoryDrizzle.testkit";
 import { claimCompanyReferralRequest, expireStalePendingReferralRequest, getDb, listCompanyReferralInboxByState, oneClickReviewReferralRequest, reviewReferralRequest, withdrawCompanyReferralRequest } from "./db";
@@ -15,8 +21,9 @@ import { DAY_MS, LINK_OWNER, NOW, REQUEST_ID, SEEKER, allocatedSlot, askById, as
  * <=> the expiry closes it. A personal-link ask is unclaimed while it is held;
  * a queue allocation nobody claimed is unclaimed but not held (the seeker
  * list's held flag stays personal-link only, P0-allocated-ask-stuck). A pass
- * unassigns the ask, which then follows the ordinary open-ask rule (refund
- * unless it was ever claimed).
+ * unassigns the ask, which then follows the ordinary open-ask rule; D-147
+ * keeps the charge spent after any employee decline, so its withdrawal and
+ * expiry close the slot without a refund.
  */
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
@@ -49,9 +56,9 @@ const CASES: readonly Case[] = [
   { acted: "nothing", seed: stale(), act: async () => undefined, held: true, inbox: false, withdrawal: "refund", expires: true },
   { acted: "a claim on day 2", seed: stale(), act: onDay2(claim), held: false, inbox: true, withdrawal: "refused", expires: false },
   { acted: "a late claim, refused", seed: stale(), act: lateClaim, held: true, inbox: false, withdrawal: "refund", expires: true },
-  { acted: "a one-click approve", seed: stale(), act: async () => { await oneClickReviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved" }); }, held: false, inbox: false, withdrawal: "refused", expires: false },
-  { acted: "a review approve", seed: stale(), act: async () => { await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved" }); }, held: false, inbox: false, withdrawal: "refused", expires: false },
-  { acted: "a pass", seed: stale(), act: pass, held: false, inbox: false, withdrawal: "refund", expires: true },
+  { acted: "a one-click approve", seed: stale(), act: async () => { await oneClickReviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" }); }, held: false, inbox: false, withdrawal: "refused", expires: false },
+  { acted: "a review approve", seed: stale(), act: async () => { await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" }); }, held: false, inbox: false, withdrawal: "refused", expires: false },
+  { acted: "a pass", seed: stale(), act: pass, held: false, inbox: false, withdrawal: "no refund", expires: true },
   { acted: "a claim on day 2 then a pass", seed: stale(), act: onDay2(async () => { await claim(); await pass(); }), held: false, inbox: false, withdrawal: "no refund", expires: true },
   { acted: "a queue allocation", seed: { ...stale(), slots: [allocatedSlot()] }, act: async () => undefined, held: false, unclaimed: true, inbox: false, withdrawal: "refund", expires: true },
   { acted: "nothing, before the history cut-off", seed: stale({ createdAt: new Date(HELD_ASK_HISTORY_SINCE.getTime() - DAY_MS) }), act: async () => undefined, held: false, inbox: true, withdrawal: "refused", expires: false },

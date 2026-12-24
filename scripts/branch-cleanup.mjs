@@ -18,19 +18,20 @@
 // - a marker branch carrying anything besides empty picker markers is kept;
 // - before each batch it reads everything again and deletes only the rows still "delete" at the same SHA,
 //   each with a lease on that SHA; batches are atomic and the count comes from origin, not exit codes.
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { RETENTION_LIST, classifyBranches, classifyLocal, markerOnlyCommits, markerPrefixOf, parseRetention, relatedTo, render, repoOfRemote, summarize } from "./branchHygieneCore.mjs";
 import { ciStateFromRuns } from "./nextTaskCore.mjs";
+import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 
 const LIST = "docs/plans/assignments.json";
 const BATCH = 20;
 const DEFAULT_MAX = 150;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-const tryGit = (...args) => { try { return git(...args); } catch { return null; } };
+const git = boundedGitReader();
+const tryGit = nullableBoundedGitReader();
 /** A refusal: main prints it with its exit code, never a stack trace. */
 class Stop extends Error { constructor(message, code = 1) { super(message); this.code = code; } }
 const stop = (message, code = 1) => { throw new Stop(message, code); };

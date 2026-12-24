@@ -44,6 +44,15 @@ describe("GoalSignIn (goal migration)", () => {
     expect(document.body.textContent).toContain("A referral never guarantees an interview");
   });
 
+  it("D-791: the sign-in subs use referral-request words, never the noun ask", () => {
+    render(<GoalSignIn />);
+    expect(document.body.textContent).toContain("Sign in to send your referral request - or keep exploring first, no account needed.");
+    expect(document.body.textContent).not.toContain("send your ask");
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(document.body.textContent).toContain("You choose every referral request.");
+    expect(document.body.textContent).not.toContain("every ask");
+  });
+
   it("marks the screen for QA tooling", () => {
     render(<GoalSignIn />);
     expect(document.querySelector('[data-skipwait-screen="sign-in"]')).toBeTruthy();

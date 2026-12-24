@@ -1,5 +1,5 @@
 // Goal /developer-console (D-048-p3-dev; packet docs/plans/D-048-admin.md).
-// Same calls as the kit console: GET/POST /api/developer-apps,
+// Developer app calls: GET/POST /api/developer-apps,
 // PUT /api/developer-apps/:id/webhook, POST /api/developer-apps/:id/submit;
 // the view stays in the URL (components/developers/consoleRoute, read-only).
 // No-secret rule (Tier 1): an app is rendered only through the fields named
@@ -16,9 +16,11 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { ALL_SCOPES, DEFAULT_SCOPES, KINDS, KIND_SHORT, STATUS_META, appSubtitle } from "@/components/developers/consoleMeta";
 import { consoleHref, readConsoleView, type ConsoleView } from "@/components/developers/consoleRoute";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Register your app." } as const;
-/** The register body, the same shape the kit form posts (components/developers/RegisterAppForm, which imports the kit and so is not imported here). */
+/** Registration payload accepted by the developer-app endpoint. */
 type RegisterAppInput = { name: string; kind: AppKind; description: string; website?: string; redirectUrls: string[]; scopes: string[]; agreeToTerms: boolean };
 const LOAD_ERROR = "We could not load your apps";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
@@ -79,7 +81,6 @@ function RegisterForm({ initial, working, error, onCancel, onSubmit }: { initial
   const [redirectUrls, setRedirectUrls] = useState(initial?.redirectUrls.join(", ") ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [scopes, setScopes] = useState<string[]>(initial ? [...initial.scopes] : [...DEFAULT_SCOPES]);
-  // Kit parity: the terms box starts ticked (components/developers/RegisterAppForm).
   const [agreed, setAgreed] = useState(true);
   const [missing, setMissing] = useState("");
   const toggleScope = (key: string) => setScopes(current => (current.includes(key) ? current.filter(item => item !== key) : [...current, key]));
@@ -197,12 +198,13 @@ function AppView({ app, showDetails, working, error, onOpenDetails, onSubmitForR
         <p className="mt-2 text-g-meta text-g-ink-2">Events are not sent yet. When they are, each one is signed: verify the signature header before trusting it.</p>
         <GoalButton variant="outline" size="sm" className="mt-3" busy={working} busyLabel="Saving…" disabledReason={!online ? "You're offline" : undefined} onClick={() => onSaveWebhook(webhook.trim())}>Save webhook</GoalButton>
       </section>
-      <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Limits:</span> per user, the same open-request limits as the skipwait.me app, and 120 requests/min per token. Members on Land and Concierge can connect; each ask still needs their own approval.</p>
+      <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Limits:</span> per user, the same open-request limits as the skipwait.me app, and 120 requests/min per token. Assistant access needs no plan: every account can connect, and each referral request still needs your own approval.</p>
     </>
   );
 }
 
 export default function GoalDeveloperConsole() {
+  useGoalPageTitle("developerConsole");
   const { isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress ?? null;
@@ -217,7 +219,7 @@ export default function GoalDeveloperConsole() {
   const [actionError, setActionError] = useState("");
   const [working, setWorking] = useState(false);
 
-  // An action error belongs to the screen it happened on (kit behaviour).
+  // An action error belongs to the screen it happened on.
   useEffect(() => { setActionError(""); }, [search]);
 
   const authedFetch = useCallback(async (path: string, init?: RequestInit) => {
@@ -280,7 +282,7 @@ export default function GoalDeveloperConsole() {
     <div data-skipwait-screen="developer-console" data-goal-page="developer-console" className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 gdesk:px-5">
-          <Link href="/developers" className="inline-flex items-center gap-2"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" /><span className="font-g-mono text-g-meta text-g-ink-2">developers</span></Link>
+          <Link href="/developers" className="inline-flex items-center gap-2"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /><span className="font-g-mono text-g-meta text-g-ink-2">developers</span></Link>
           {isSignedIn ? <Link href="/settings" className="min-w-0 truncate text-g-meta text-g-ink-2 hover:text-g-ink">{email ?? "Account"}</Link> : null}
         </div>
       </header>

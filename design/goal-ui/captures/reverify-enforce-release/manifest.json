@@ -1,0 +1,49 @@
+{
+  "row": "REVERIFY-enforce-release",
+  "synthetic": true,
+  "harness": "design/goal-ui/captures/reverify-enforce-release/capture.mjs against local production build on 127.0.0.1:3289; every /api call mocked at the network layer; fictional company Example Works",
+  "evidence": [
+    {
+      "scenario": "renewal",
+      "width": 1280,
+      "overflow": false,
+      "files": [
+        "confirm-step-1280.png",
+        "confirm-step-sent-1280.png"
+      ],
+      "errors": [],
+      "passed": true
+    },
+    {
+      "scenario": "code",
+      "width": 1280,
+      "overflow": false,
+      "files": [
+        "confirm-code-1280.png"
+      ],
+      "errors": [],
+      "passed": true
+    },
+    {
+      "scenario": "renewal",
+      "width": 390,
+      "overflow": false,
+      "files": [
+        "confirm-step-390.png",
+        "confirm-step-sent-390.png"
+      ],
+      "errors": [],
+      "passed": true
+    },
+    {
+      "scenario": "code",
+      "width": 390,
+      "overflow": false,
+      "files": [
+        "confirm-code-390.png"
+      ],
+      "errors": [],
+      "passed": true
+    }
+  ]
+}

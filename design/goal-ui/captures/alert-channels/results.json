@@ -1,0 +1,77 @@
+{
+  "switch": "ALERTS_CHANNELS_ENABLED = true; WHATSAPP_ALERTS_ENABLED = false",
+  "states": [
+    {
+      "state": "connected",
+      "width": 320,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "connected",
+      "width": 390,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "connected",
+      "width": 1280,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "empty",
+      "width": 320,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "empty",
+      "width": 390,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "empty",
+      "width": 1280,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "error",
+      "width": 320,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "error",
+      "width": 390,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "error",
+      "width": 1280,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "teams",
+      "width": 320,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "teams",
+      "width": 390,
+      "overflow": 0,
+      "a11y": []
+    },
+    {
+      "state": "teams",
+      "width": 1280,
+      "overflow": 0,
+      "a11y": []
+    }
+  ]
+}

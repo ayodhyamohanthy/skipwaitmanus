@@ -1,0 +1,68 @@
+{
+  "route": "/referrer?request=9",
+  "name": "claimed-review",
+  "viewports": {
+    "web": {
+      "live": "design/goal-ui/captures/d048-k-kit-claimed-review/before/live/web/claimed-review.png",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [
+        "GET /api/account/preferences",
+        "GET /api/credits/summary"
+      ],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[API Query Error] Error: We could not load your credits\n    at queryFn (http://127.0.0.1:48742/src/hooks/useCreditBalance.ts:24:31)"
+      ],
+      "reference": null,
+      "refHeight": 0,
+      "liveHeight": 1082,
+      "slices": [
+        {
+          "file": "design/goal-ui/captures/d048-k-kit-claimed-review/before/compare/web/claimed-review--01.png",
+          "mismatch": 5.3
+        },
+        {
+          "file": "design/goal-ui/captures/d048-k-kit-claimed-review/before/compare/web/claimed-review--02.png",
+          "mismatch": 1.2
+        }
+      ]
+    },
+    "mobile": {
+      "live": "design/goal-ui/captures/d048-k-kit-claimed-review/before/live/mobile/claimed-review.png",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [
+        "GET /api/account/preferences",
+        "GET /api/credits/summary"
+      ],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[API Query Error] Error: We could not load your credits\n    at queryFn (http://127.0.0.1:48742/src/hooks/useCreditBalance.ts:24:31)"
+      ],
+      "reference": null,
+      "refHeight": 0,
+      "liveHeight": 3914,
+      "slices": [
+        {
+          "file": "design/goal-ui/captures/d048-k-kit-claimed-review/before/compare/mobile/claimed-review--01.png",
+          "mismatch": 6.2
+        },
+        {
+          "file": "design/goal-ui/captures/d048-k-kit-claimed-review/before/compare/mobile/claimed-review--02.png",
+          "mismatch": 5.7
+        },
+        {
+          "file": "design/goal-ui/captures/d048-k-kit-claimed-review/before/compare/mobile/claimed-review--03.png",
+          "mismatch": 2.3
+        }
+      ]
+    }
+  }
+}

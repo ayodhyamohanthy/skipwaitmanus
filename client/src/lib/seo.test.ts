@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { applySeo, faqJsonLd, jobsJsonLd } from "./seo";
+import { applyOwnedSeo, applySeo, faqJsonLd, jobsJsonLd } from "./seo";
 
 describe("seo utilities", () => {
   it("applies per-route title, description, canonical, and JSON-LD to the document", () => {
@@ -50,5 +50,66 @@ describe("seo utilities", () => {
     expect(ld.itemListElement[0].item["@type"]).toBe("JobPosting");
     expect(ld.itemListElement[0].item.hiringOrganization.name).toBe("Acme");
     expect(ld.itemListElement[0].item.url).toBe("https://skipwait.me/jobs?job=3");
+  });
+
+  // AUDIT-structured-data (owner, 23 Dec 2026): Google's job rich result needs the posting's own
+  // employment type, pay and validity. They come from the posting, never from a guess.
+  it("emits employmentType, baseSalary and validThrough when the posting states them", () => {
+    const ld = jobsJsonLd([{
+      id: 9, title: "Product Designer", company: "Stripe", location: "Bengaluru",
+      employmentType: "full_time", postedSalary: { min: 2400000, max: 3200000, currency: "INR", period: "year" },
+      validThrough: "2027-01-31",
+    }]);
+    const item = ld.itemListElement[0].item;
+    expect(item.employmentType).toBe("FULL_TIME");
+    expect(item.baseSalary).toEqual({
+      "@type": "MonetaryAmount", currency: "INR",
+      value: { "@type": "QuantitativeValue", minValue: 2400000, maxValue: 3200000, unitText: "YEAR" },
+    });
+    expect(item.validThrough).toBe("2027-01-31");
+  });
+
+  it("omits pay and validity the posting does not state rather than inventing them", () => {
+    const ld = jobsJsonLd([{ id: 10, title: "Designer", company: "Acme", employmentType: null, postedSalary: null, validThrough: null }]);
+    const item = ld.itemListElement[0].item;
+    expect(item.employmentType).toBeUndefined();
+    expect(item.baseSalary).toBeUndefined();
+    expect(item.validThrough).toBeUndefined();
+  });
+
+  it("resets company robots on an ordinary route and supports explicit absence of a canonical", () => {
+    applySeo({ title: "Company not found", path: "/companies/missing.com", canonicalUrl: null, robots: "noindex,follow" });
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.querySelector('meta[property="og:url"]')).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    applySeo({ title: "Browse roles", path: "/jobs" });
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/jobs");
+  });
+
+  it("holds meaningful owned metadata against a loader but never erases the next ordinary page", () => {
+    const release = applyOwnedSeo({ title: "Get referred at Cedar Labs", description: "Browse verified jobs.", path: "/explore/cedar-labs", robots: "index,follow", jsonLd: { "@type": "WebPage" } });
+    applySeo({ title: "Loading", path: "/explore/cedar-labs" });
+    expect(document.title).toBe("Get referred at Cedar Labs · skipwait.me");
+    applySeo({ title: "About", path: "/about", jsonLd: { "@type": "Organization" } });
+    release();
+    expect(document.title).toBe("About · skipwait.me");
+    expect(document.getElementById("route-jsonld")?.textContent).toContain("Organization");
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.querySelector('meta[name="description"]')).toBeNull();
+  });
+
+  it("cleans owned JSON-LD and canonical without deleting unrelated structured data", () => {
+    const unrelated = document.createElement("script");
+    unrelated.type = "application/ld+json";
+    unrelated.textContent = '{"@type":"Organization"}';
+    document.head.append(unrelated);
+    const release = applyOwnedSeo({ title: "Company", path: "/companies/cedar-labs.com", robots: "noindex,follow", jsonLd: { "@type": "WebPage" } });
+    release();
+    expect(document.getElementById("route-jsonld")).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(unrelated.isConnected).toBe(true);
+    unrelated.remove();
   });
 });

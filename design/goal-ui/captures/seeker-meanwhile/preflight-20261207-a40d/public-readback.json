@@ -1,0 +1,839 @@
+{
+  "kind": "public_read_only_preflight",
+  "origin": "https://skipwait.me",
+  "startedAt": "2026-12-07T10:14:47.463Z",
+  "endedAt": "2026-12-07T10:15:04.483Z",
+  "apiStable": true,
+  "possibleRelatedCompanies": 16,
+  "detailsComplete": true,
+  "details": [
+    {
+      "slug": "skipwait",
+      "name": "skipwait.me",
+      "presence": "present",
+      "status": 200
+    },
+    {
+      "slug": "wipro",
+      "name": "Wipro",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "tcs",
+      "name": "TCS",
+      "presence": "present",
+      "status": 200
+    },
+    {
+      "slug": "pinterest",
+      "name": "Pinterest",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "accenture",
+      "name": "Accenture",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "capgemini",
+      "name": "Capgemini",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "infosys",
+      "name": "Infosys",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "cognizant",
+      "name": "Cognizant",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "kraken",
+      "name": "Kraken",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "blackrock",
+      "name": "BlackRock",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "coinbase",
+      "name": "Coinbase",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "gemini",
+      "name": "Gemini",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "capco",
+      "name": "Capco",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "blackstone",
+      "name": "Blackstone",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "bnp-paribas",
+      "name": "BNP Paribas",
+      "presence": "none",
+      "status": 200
+    },
+    {
+      "slug": "societe-generale",
+      "name": "Societe Generale",
+      "presence": "none",
+      "status": 200
+    }
+  ],
+  "searches": [
+    {
+      "slug": "skipwait",
+      "status": 200,
+      "total": 0,
+      "returnedMatchingJobs": 0,
+      "nextOffset": null
+    },
+    {
+      "slug": "tcs",
+      "status": 200,
+      "total": 0,
+      "returnedMatchingJobs": 0,
+      "nextOffset": null
+    }
+  ],
+  "limits": [
+    "Presence is not capacity",
+    "Public results omit source freshness",
+    "Search snapshots are not all stored source rows",
+    "No browser or enabled-release acceptance",
+    "No provider refresh or business write"
+  ],
+  "reads": [
+    {
+      "path": "/api/health/ready",
+      "startedAt": "2026-12-07T10:14:47.463Z",
+      "endedAt": "2026-12-07T10:14:52.085Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:51 GMT",
+      "cacheControl": "no-store",
+      "body": {
+        "ok": true,
+        "state": "ready",
+        "commitSha": "7ed5ab278aaa5091d61a06a718c05245f3609d4f"
+      }
+    },
+    {
+      "path": "/api/companies",
+      "startedAt": "2026-12-07T10:14:52.085Z",
+      "endedAt": "2026-12-07T10:14:52.700Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:52 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "companies": [
+          {
+            "slug": "skipwait",
+            "name": "skipwait.me",
+            "industry": "Technology",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Design"
+            ]
+          },
+          {
+            "slug": "wipro",
+            "name": "Wipro",
+            "industry": "Technology services",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "go-neutrinos",
+            "name": "Neutrinos",
+            "industry": "Digital products",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Design"
+            ]
+          },
+          {
+            "slug": "tcs",
+            "name": "TCS",
+            "industry": "Technology services",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "merkle",
+            "name": "Merkle",
+            "industry": "Customer experience",
+            "functions": [
+              "Data",
+              "Design",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "pinterest",
+            "name": "Pinterest",
+            "industry": "Technology",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "kpmg",
+            "name": "KPMG",
+            "industry": "Professional services",
+            "functions": [
+              "Consulting",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "accenture",
+            "name": "Accenture",
+            "industry": "Consulting and technology services",
+            "functions": [
+              "Consulting",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "capgemini",
+            "name": "Capgemini",
+            "industry": "Consulting and technology services",
+            "functions": [
+              "Consulting",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "infosys",
+            "name": "Infosys",
+            "industry": "Technology services",
+            "functions": [
+              "Consulting",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "cognizant",
+            "name": "Cognizant",
+            "industry": "Technology services",
+            "functions": [
+              "Consulting",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "kraken",
+            "name": "Kraken",
+            "industry": "Crypto and financial services",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "mongodb",
+            "name": "MongoDB",
+            "industry": "Data platform software",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "korn-ferry",
+            "name": "Korn Ferry",
+            "industry": "Consulting",
+            "functions": [
+              "Consulting",
+              "Operations",
+              "Data"
+            ]
+          },
+          {
+            "slug": "snowflake",
+            "name": "Snowflake",
+            "industry": "Data cloud software",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "blackrock",
+            "name": "BlackRock",
+            "industry": "Investment management",
+            "functions": [
+              "Finance",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "hashicorp",
+            "name": "HashiCorp",
+            "industry": "Infrastructure software",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "discord",
+            "name": "Discord",
+            "industry": "Communication software",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "1password",
+            "name": "1Password",
+            "industry": "Security software",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "varonis",
+            "name": "Varonis",
+            "industry": "Data security software",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "lenovo",
+            "name": "Lenovo",
+            "industry": "Technology hardware",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "upstart",
+            "name": "Upstart",
+            "industry": "Lending technology",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "openai",
+            "name": "OpenAI",
+            "industry": "AI research",
+            "functions": [
+              "Research",
+              "Engineering",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "coinbase",
+            "name": "Coinbase",
+            "industry": "Crypto and financial services",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "sofi",
+            "name": "SoFi",
+            "industry": "Financial services",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "gemini",
+            "name": "Gemini",
+            "industry": "Crypto and financial services",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "stripe",
+            "name": "Stripe",
+            "industry": "Financial infrastructure",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "capco",
+            "name": "Capco",
+            "industry": "Consulting and technology services",
+            "functions": [
+              "Consulting",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "blackstone",
+            "name": "Blackstone",
+            "industry": "Investment management",
+            "functions": [
+              "Finance",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "citiustech",
+            "name": "CitiusTech",
+            "industry": "Healthcare technology services",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "ibm",
+            "name": "IBM",
+            "industry": "Technology and consulting",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "bnp-paribas",
+            "name": "BNP Paribas",
+            "industry": "Banking and financial services",
+            "functions": [
+              "Finance",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "servicenow",
+            "name": "ServiceNow",
+            "industry": "Workflow software",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "iqvia",
+            "name": "IQVIA",
+            "industry": "Life sciences data and services",
+            "functions": [
+              "Engineering",
+              "Data",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "maersk",
+            "name": "Maersk",
+            "industry": "Shipping and logistics",
+            "functions": [
+              "Operations",
+              "Technology",
+              "Logistics"
+            ]
+          },
+          {
+            "slug": "ford",
+            "name": "Ford",
+            "industry": "Automotive",
+            "functions": [
+              "Engineering",
+              "Manufacturing",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "concentrix",
+            "name": "Concentrix",
+            "industry": "Customer experience services",
+            "functions": [
+              "Operations",
+              "Technology",
+              "Customer service"
+            ]
+          },
+          {
+            "slug": "societe-generale",
+            "name": "Societe Generale",
+            "industry": "Banking and financial services",
+            "functions": [
+              "Finance",
+              "Technology",
+              "Operations"
+            ]
+          },
+          {
+            "slug": "nintendo",
+            "name": "Nintendo",
+            "industry": "Games and entertainment",
+            "functions": [
+              "Engineering",
+              "Product",
+              "Operations"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "path": "/api/companies/skipwait",
+      "startedAt": "2026-12-07T10:14:52.735Z",
+      "endedAt": "2026-12-07T10:14:53.347Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:53 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "skipwait",
+          "name": "skipwait.me",
+          "referrerPresence": "present"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/wipro",
+      "startedAt": "2026-12-07T10:14:53.349Z",
+      "endedAt": "2026-12-07T10:14:53.868Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:53 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "wipro",
+          "name": "Wipro",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/tcs",
+      "startedAt": "2026-12-07T10:14:53.868Z",
+      "endedAt": "2026-12-07T10:14:54.417Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:54 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "tcs",
+          "name": "TCS",
+          "referrerPresence": "present"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/pinterest",
+      "startedAt": "2026-12-07T10:14:54.417Z",
+      "endedAt": "2026-12-07T10:14:55.042Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:55 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "pinterest",
+          "name": "Pinterest",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/accenture",
+      "startedAt": "2026-12-07T10:14:55.043Z",
+      "endedAt": "2026-12-07T10:14:55.602Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:55 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "accenture",
+          "name": "Accenture",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/capgemini",
+      "startedAt": "2026-12-07T10:14:55.602Z",
+      "endedAt": "2026-12-07T10:14:56.120Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:56 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "capgemini",
+          "name": "Capgemini",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/infosys",
+      "startedAt": "2026-12-07T10:14:56.120Z",
+      "endedAt": "2026-12-07T10:14:56.671Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:56 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "infosys",
+          "name": "Infosys",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/cognizant",
+      "startedAt": "2026-12-07T10:14:56.672Z",
+      "endedAt": "2026-12-07T10:14:57.211Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:57 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "cognizant",
+          "name": "Cognizant",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/kraken",
+      "startedAt": "2026-12-07T10:14:57.211Z",
+      "endedAt": "2026-12-07T10:14:57.709Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:57 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "kraken",
+          "name": "Kraken",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/blackrock",
+      "startedAt": "2026-12-07T10:14:57.709Z",
+      "endedAt": "2026-12-07T10:14:58.248Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:58 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "blackrock",
+          "name": "BlackRock",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/coinbase",
+      "startedAt": "2026-12-07T10:14:58.249Z",
+      "endedAt": "2026-12-07T10:14:58.764Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:58 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "coinbase",
+          "name": "Coinbase",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/gemini",
+      "startedAt": "2026-12-07T10:14:58.765Z",
+      "endedAt": "2026-12-07T10:14:59.299Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:59 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "gemini",
+          "name": "Gemini",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/capco",
+      "startedAt": "2026-12-07T10:14:59.299Z",
+      "endedAt": "2026-12-07T10:14:59.797Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:14:59 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "capco",
+          "name": "Capco",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/blackstone",
+      "startedAt": "2026-12-07T10:14:59.797Z",
+      "endedAt": "2026-12-07T10:15:00.322Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:15:00 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "blackstone",
+          "name": "Blackstone",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/bnp-paribas",
+      "startedAt": "2026-12-07T10:15:00.323Z",
+      "endedAt": "2026-12-07T10:15:00.867Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:15:00 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "bnp-paribas",
+          "name": "BNP Paribas",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "path": "/api/companies/societe-generale",
+      "startedAt": "2026-12-07T10:15:00.867Z",
+      "endedAt": "2026-12-07T10:15:01.375Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:15:01 GMT",
+      "cacheControl": "public, max-age=60",
+      "body": {
+        "company": {
+          "slug": "societe-generale",
+          "name": "Societe Generale",
+          "referrerPresence": "none"
+        }
+      }
+    },
+    {
+      "companySlug": "skipwait",
+      "path": "/api/jobs/results?q=skipwait.me&offset=0",
+      "startedAt": "2026-12-07T10:15:01.375Z",
+      "endedAt": "2026-12-07T10:15:02.401Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:15:02 GMT",
+      "cacheControl": "public, max-age=30",
+      "body": {
+        "total": 0,
+        "nextOffset": null,
+        "jobs": []
+      }
+    },
+    {
+      "companySlug": "tcs",
+      "path": "/api/jobs/results?q=TCS&offset=0",
+      "startedAt": "2026-12-07T10:15:02.401Z",
+      "endedAt": "2026-12-07T10:15:03.430Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:15:03 GMT",
+      "cacheControl": "public, max-age=30",
+      "body": {
+        "total": 0,
+        "nextOffset": null,
+        "jobs": []
+      }
+    },
+    {
+      "path": "/api/companies/wipro/similar?q=engineer&loc=India",
+      "startedAt": "2026-12-07T10:15:03.431Z",
+      "endedAt": "2026-12-07T10:15:03.869Z",
+      "status": 404,
+      "date": "Mon, 07 Dec 2026 10:15:03 GMT",
+      "cacheControl": "no-store",
+      "body": {
+        "error": "Not found"
+      }
+    },
+    {
+      "path": "/api/health/ready",
+      "startedAt": "2026-12-07T10:15:03.869Z",
+      "endedAt": "2026-12-07T10:15:04.483Z",
+      "status": 200,
+      "date": "Mon, 07 Dec 2026 10:15:04 GMT",
+      "cacheControl": "no-store",
+      "body": {
+        "ok": true,
+        "state": "ready",
+        "commitSha": "7ed5ab278aaa5091d61a06a718c05245f3609d4f"
+      }
+    }
+  ]
+}

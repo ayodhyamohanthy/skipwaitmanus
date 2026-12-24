@@ -5,7 +5,8 @@
 // share targets, hrefs, copy and the same "More" path (navigator.share, else
 // copy). The kit component is rendered here only as the behaviour oracle.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OneTapShareActions } from "@/components/OneTapShareActions";
 import { GoalShareActions, GoalZeroActivityShare, shareTargets } from "./GoalShareActions";
@@ -31,6 +32,7 @@ function stubWall(opportunities: Json[]) {
     const url = String(input);
     if (url === "/api/partners") return ok({ modules: [] });
     if (url === "/api/companies") return ok({ companies: [] });
+    if (url === "/api/drives") return ok({ drives: [] });
     return ok({ opportunities });
   }));
 }
@@ -50,8 +52,10 @@ function kitClassesIn(root: Element) {
   return [root, ...Array.from(root.querySelectorAll("*"))].map(el => String(el.getAttribute("class") ?? "")).filter(cls => KIT_CLASS.test(cls));
 }
 
-beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); go.mockClear(); toast.mockClear(); openSignIn.mockClear(); });
+let queryClient: QueryClient;
+const render = (ui: React.ReactElement) => renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals(); go.mockClear(); toast.mockClear(); openSignIn.mockClear(); });
 
 describe("GoalShareActions keeps the kit share behaviour", () => {
   it("offers the same five share links, hrefs, targets and rel as the kit component", () => {
@@ -125,15 +129,19 @@ describe("goal /wall renders the goal share, never the kit one", () => {
     await screen.findByRole("heading", { level: 3, name: "Product Designer" });
     const share = container.querySelector("[data-goal-share]") as HTMLElement;
     expect(share).toBeTruthy();
-    const text = encodeURIComponent(`${PROPS.message}\n\n${window.location.origin}/wall?opening=4`);
+    const link = `${window.location.origin}/wall?opening=4`;
+    const text = encodeURIComponent(`${PROPS.message}\n\n${link}`);
     expect(within(share).getByRole("link", { name: "Share on WhatsApp" }).getAttribute("href")).toBe(`https://wa.me/?text=${text}`);
+    expect(within(share).getByRole("link", { name: "Share by email" }).getAttribute("href")).toBe(`mailto:?subject=${encodeURIComponent(PROPS.title)}&body=${text}`);
+    expect(within(share).getByRole("link", { name: "Share on LinkedIn" }).getAttribute("href")).toBe(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`);
+    expect(within(share).getByRole("link", { name: "Share on X" }).getAttribute("href")).toBe(`https://x.com/intent/post?text=${text}`);
     expect(kitClassesIn(container)).toEqual([]);
   });
 
   it("an empty wall keeps the kit page's zero-activity share, goal-native", async () => {
     stubWall([]);
     const { container } = render(<GoalWall />);
-    await screen.findByText("No openings shared yet.");
+    await screen.findByText("No referrals offered yet.");
     expect(container.querySelector('[data-skipwait-zero-action="job_seeker"] [data-goal-share]')).toBeTruthy();
     expect(kitClassesIn(container)).toEqual([]);
   });
@@ -152,7 +160,7 @@ describe("goal /jobs renders no kit UI", () => {
     expect(openSignIn).toHaveBeenCalled();
   });
 
-  it("a failed save says so in the goal status line, not a kit toast", async () => {
+  it("shows an optimistic saved marker, then rolls it back with a visible error rather than a kit toast", async () => {
     auth.isSignedIn = true;
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -163,7 +171,9 @@ describe("goal /jobs renders no kit UI", () => {
     render(<GoalJobs />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
     fireEvent.click(screen.getByRole("button", { name: "Save Senior Product Designer" }));
+    expect(screen.getByRole("button", { name: "Saved Senior Product Designer", pressed: true })).toBeTruthy();
     expect((await screen.findByRole("alert")).textContent).toContain("We could not update your saved roles");
+    expect(screen.getByRole("button", { name: "Save Senior Product Designer", pressed: false })).toBeTruthy();
     expect(toast).not.toHaveBeenCalled();
   });
 });

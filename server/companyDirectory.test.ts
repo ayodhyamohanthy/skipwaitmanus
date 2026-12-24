@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { companyDirectoryResponseSchema } from "../shared/companies";
-import { attachCompanyIdentities, createCompanyDirectory, isOpenReferrer } from "./companyDirectory";
+import { attachCompanyIdentities, createCompanyDirectory, directoryVersionTag, isOpenReferrer } from "./companyDirectory";
 import { planDomainChanges, CompanyInputError } from "./companyDirectoryAdmin";
 import { seedCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord, type ReferrerCandidate } from "./companyDirectorySource";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -37,12 +37,58 @@ const domains: CompanyDomainRecord[] = [
   { companyId: 2, domain: "beta.io", isPrimary: true },
 ];
 
+// PERF-companies-etag: the tag is what lets a 304 stand for the exact body, so it must move on every input change.
+describe("the public list version tag", () => {
+  it("is stable for the same rows and independent of their order", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toBe(directoryVersionTag([beta, acme], [...domains].reverse()));
+  });
+
+  it.each([
+    ["an edited company", () => directoryVersionTag([{ ...acme, name: "ACME Ltd" }, beta], domains)],
+    // Production hashes only the listed records, so hiding one removes it from the hashed set.
+    ["a hidden company", () => directoryVersionTag([beta], domains.filter(row => row.companyId !== 1))],
+    ["a renamed slug", () => directoryVersionTag([{ ...acme, slug: "acme-inc" }, beta], domains)],
+    ["a new domain", () => directoryVersionTag([acme, beta], [...domains, { companyId: 2, domain: "beta.dev", isPrimary: false }])],
+    ["a removed domain", () => directoryVersionTag([acme, beta], domains.filter(row => row.domain !== "acme.co.uk"))],
+    ["a primary flip", () => directoryVersionTag([acme, beta], domains.map(row => row.domain === "acme.co.uk" ? { ...row, isPrimary: true } : row))],
+  ])("changes on %s", (_label, changed) => {
+    expect(changed()).not.toBe(directoryVersionTag([acme, beta], domains));
+  });
+
+  it("is a quoted strong validator", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toMatch(/^"[a-f0-9]{64}"$/);
+  });
+});
+
 describe("company directory availability", () => {
   it("opens a company for one verified, unpaused, unsuspended referrer with free capacity", async () => {
     const directory = createCompanyDirectory(source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } }));
+    // D-174 public-payload (D-176): availability is internal, so it is read from the admin record, never the public list.
+    expect((await directory.adminList()).map(entry => [entry.slug, entry.openToReferrals])).toEqual([["acme", true], ["beta", false]]);
+    expect((await directory.record("acme"))?.openToReferrals).toBe(true);
     const listed = await directory.list();
-    expect(listed.companies.map(entry => [entry.slug, entry.openToReferrals])).toEqual([["acme", true], ["beta", false]]);
-    expect(listed.openCount).toBe(1);
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(listed).not.toHaveProperty("openCount");
+    expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
+  });
+
+  // PERF-companies-list (owner, 22 Dec 2026): the public list carries no presence and no availability (D-176), yet it
+  // used to read every referrer candidate for every directory domain and their slot counts and then drop both. Those
+  // two queries are what made /api/companies slow; the list must not make them at all.
+  it("reads only the two directory tables, never the referrer joins", async () => {
+    const src = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 0 } });
+    const calls = { companies: 0, domains: 0, slots: 0 };
+    const counted: CompanyDirectorySource = {
+      loadCompanies: async () => { calls.companies += 1; return src.loadCompanies(); },
+      loadDomains: async () => { calls.domains += 1; return src.loadDomains(); },
+      loadReferrerCandidates: src.loadReferrerCandidates,
+      loadAllocatedSlotCounts: async ids => { calls.slots += 1; return src.loadAllocatedSlotCounts(ids); },
+    };
+    const listed = await createCompanyDirectory(counted).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(listed.companies.map(entry => entry.domains)).toEqual([["acme.com", "acme.co.uk"], ["beta.io"]]);
+    expect(src.candidateQueries).toEqual([]);
+    expect(calls).toEqual({ companies: 1, domains: 1, slots: 0 });
     expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
   });
 
@@ -59,37 +105,127 @@ describe("company directory availability", () => {
     ["verified at an unlisted domain", referrer(10, "acme.org"), 0],
   ])("a referrer who is %s does not open the company", async (_label, candidate, allocated) => {
     const directory = createCompanyDirectory(source({ companies: [acme], domains, candidates: [candidate], allocated: { 10: allocated } }));
+    expect((await directory.adminList())[0]?.openToReferrals).toBe(false);
+    expect((await directory.record("acme"))?.openToReferrals).toBe(false);
     const listed = await directory.list();
-    expect(listed.companies[0]?.openToReferrals).toBe(false);
-    expect(listed.openCount).toBe(0);
-    expect((await directory.get("acme"))?.openToReferrals).toBe(false);
+    expect(listed.companies[0]).not.toHaveProperty("openToReferrals");
+    expect(listed).not.toHaveProperty("openCount");
+    expect(await directory.get("acme")).not.toHaveProperty("openToReferrals");
   });
 
   it("uses the default capacity of 3 when none is saved, and counts alias domains", async () => {
     expect(isOpenReferrer(referrer(10, "acme.com", { referralCapacity: null }), "acme.com", 2)).toBe(true);
     expect(isOpenReferrer(referrer(10, "acme.com", { referralCapacity: null }), "acme.com", 3)).toBe(false);
     const directory = createCompanyDirectory(source({ companies: [acme], domains, candidates: [referrer(11, "ACME.CO.UK")] }));
-    expect((await directory.get("acme"))?.openToReferrals).toBe(true);
+    expect((await directory.record("acme"))?.openToReferrals).toBe(true);
   });
 
   it("one open referrer is enough even when colleagues are closed", async () => {
     const candidates = [referrer(10, "acme.com", { paused: true }), referrer(11, "acme.com", { referralCapacity: 1 }), referrer(12, "acme.co.uk")];
     const directory = createCompanyDirectory(source({ companies: [acme], domains, candidates, allocated: { 11: 1 } }));
-    expect((await directory.list()).openCount).toBe(1);
+    expect((await directory.adminList())[0]?.openToReferrals).toBe(true);
   });
 
   it("never exposes referrer ids, counts or names", async () => {
     const candidates = [referrer(4242, "acme.com"), referrer(4343, "acme.com")];
     const directory = createCompanyDirectory(source({ companies: [acme], domains, candidates, allocated: { 4242: 1 } }));
     const serialized = JSON.stringify([await directory.list(), await directory.get("acme")]);
-    expect(serialized).not.toMatch(/4242|4343|userId|referrerId|capacity|allocated|paused|suspended|referrerCount/);
-    expect(Object.keys((await directory.list()).companies[0]!).sort()).toEqual(["blurb", "domains", "functions", "industry", "initials", "location", "name", "openToReferrals", "slug"]);
+    expect(serialized).not.toMatch(/4242|4343|userId|referrerId|capacity|allocated|paused|suspended|referrerCount|openToReferrals|openCount/);
+    expect(serialized).not.toMatch(/"(?:count|referrers|referrerNames?)"/);
+    expect(Object.keys((await directory.list()).companies[0]!).sort()).toEqual(["blurb", "domains", "functions", "industry", "initials", "location", "name", "slug"]);
+    expect(Object.keys((await directory.get("acme"))!).sort()).toEqual(["blurb", "domains", "functions", "industry", "initials", "location", "name", "referrerPresence", "slug"]);
   });
 
   it("only asks for referrers on the requested company's domains", async () => {
     const fake = source({ companies: [acme, beta], domains });
     await createCompanyDirectory(fake).get("beta");
     expect(fake.candidateQueries).toEqual([["beta.io"]]);
+  });
+});
+
+describe("company referrer presence (D-174 public-payload, D-360 (5)/D-363, D-494/D-840)", () => {
+  // After the 2026-10-16 grandfather epoch + 30 days, so the D-494 30-day rule is live at NOW.
+  const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const DAY = 24 * 60 * 60 * 1000;
+  const FRESH_AT = new Date(NOW - 2 * DAY);
+  /** A presence-eligible referrer with an in-window work-email verification at NOW. */
+  const joined = (userId: number, domain: string, patch: Partial<ReferrerCandidate> = {}) => referrer(userId, domain, { workEmailVerifiedAt: FRESH_AT, ...patch });
+  const presenceOf = async (candidates: ReferrerCandidate[], allocated: Record<number, number> = {}, nowMs: number = NOW) =>
+    (await createCompanyDirectory(source({ companies: [acme, beta], domains, candidates, allocated })).get("acme", nowMs))?.referrerPresence;
+  const enforce = () => vi.stubEnv("REVERIFY_ENFORCE", "true");
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it.each([
+    ["available", joined(10, "acme.com"), 0],
+    ["paused", joined(10, "acme.com", { paused: true }), 0],
+    ["at capacity", joined(10, "acme.com", { referralCapacity: 2 }), 2],
+    ["over capacity", joined(10, "acme.com"), 5],
+    ["zero capacity", joined(10, "acme.com", { referralCapacity: 0 }), 0],
+    ["verified on an alias domain", joined(10, "ACME.CO.UK"), 0],
+  ])("is present for a verified, unsuspended referrer who is %s", async (_label, candidate, allocated) => {
+    enforce();
+    expect(await presenceOf([candidate], { 10: allocated })).toBe("present");
+  });
+
+  it.each([
+    ["nobody", []],
+    ["an unverified profile", [joined(10, "acme.com", { workEmailVerifiedAt: null })]],
+    ["a seeker, not a referrer", [joined(10, "acme.com", { accountType: "job_seeker" })]],
+    ["a referrer verified at another company", [joined(10, "beta.io")]],
+    ["a referrer verified at an unlisted domain", [joined(10, "acme.org")]],
+    ["a suspended account", [joined(10, "acme.com", { userSuspended: true })]],
+    ["a suspended canonical person", [joined(10, "acme.com", { personSuspended: true })]],
+  ])("is none for %s", async (_label, candidates) => {
+    enforce();
+    expect(await presenceOf(candidates)).toBe("none");
+  });
+
+  it.each([
+    ["a work email verified 40 days ago", { workEmailVerifiedAt: new Date(NOW - 40 * DAY) }],
+    ["a work email that bounced yesterday", { workEmailVerifiedAt: new Date(NOW - 2 * DAY), workEmailBouncedAt: new Date(NOW - DAY) }],
+  ])("is none for %s while REVERIFY_ENFORCE=true (D-494/D-840)", async (_label, patch: Partial<ReferrerCandidate>) => {
+    enforce();
+    expect(await presenceOf([referrer(10, "acme.com", patch)])).toBe("none");
+  });
+
+  it("one joined referrer is enough even when a colleague is suspended", async () => {
+    enforce();
+    expect(await presenceOf([joined(10, "acme.com", { userSuspended: true }), joined(11, "acme.com", { paused: true })])).toBe("present");
+  });
+
+  it("is a single-company fact: the list and admin views never carry it, and no count or name leaks", async () => {
+    enforce();
+    const directory = createCompanyDirectory(source({ companies: [acme, beta], domains, candidates: [joined(4242, "acme.com"), joined(4343, "acme.com", { paused: true })] }));
+    const listed = await directory.list();
+    for (const entry of listed.companies) expect(entry).not.toHaveProperty("referrerPresence");
+    const detail = await directory.get("acme", NOW);
+    expect(detail?.referrerPresence).toBe("present");
+    expect(JSON.stringify(detail)).not.toMatch(/4242|4343|:2[,}]|userId|referrerId|capacity|allocated|paused|suspended|openToReferrals/);
+    expect((await directory.get("beta", NOW))?.referrerPresence).toBe("none");
+  });
+
+  it("reuses the candidates already loaded: one candidate read per lookup, no extra query", async () => {
+    enforce();
+    const fake = source({ companies: [acme, beta], domains, candidates: [joined(10, "acme.com")] });
+    await createCompanyDirectory(fake).get("acme", NOW);
+    expect(fake.candidateQueries).toEqual([["acme.com", "acme.co.uk"]]);
+  });
+
+  it("presenceForDomain applies the same D-494 freshness to opening-only pages", async () => {
+    enforce();
+    const stale = referrer(10, "acme.com", { workEmailVerifiedAt: new Date(NOW - 40 * DAY) });
+    const bounced = referrer(11, "acme.com", { workEmailVerifiedAt: new Date(NOW - 2 * DAY), workEmailBouncedAt: new Date(NOW - DAY) });
+    const fresh = joined(12, "acme.com");
+    expect(await createCompanyDirectory(source({ companies: [acme], domains, candidates: [stale, bounced] })).presenceForDomain("acme.com", NOW)).toBe("none");
+    expect(await createCompanyDirectory(source({ companies: [acme], domains, candidates: [stale, fresh] })).presenceForDomain("acme.com", NOW)).toBe("present");
+  });
+
+  it("the internal record keeps availability for a listed company only", async () => {
+    const hidden = company(3, "gamma", { status: "hidden" });
+    const directory = createCompanyDirectory(source({ companies: [acme, hidden], domains: [...domains, { companyId: 3, domain: "gamma.dev", isPrimary: true }], candidates: [referrer(10, "acme.com"), referrer(11, "gamma.dev")] }));
+    expect(await directory.record("acme")).toMatchObject({ slug: "acme", openToReferrals: true, status: "listed" });
+    expect(await directory.record("gamma")).toBeUndefined();
+    expect(await directory.record("nope")).toBeUndefined();
   });
 });
 
@@ -129,8 +265,11 @@ describe("company directory listing", () => {
   });
 
   it("the database-less dev source is the launch seed with nobody open", async () => {
-    const listed = await createCompanyDirectory(seedCompanySource()).list();
-    expect(listed.openCount).toBe(0);
+    const directory = createCompanyDirectory(seedCompanySource());
+    const listed = await directory.list();
+    expect(listed).not.toHaveProperty("openCount");
+    expect((await directory.adminList()).every(entry => entry.openToReferrals === false)).toBe(true);
+    expect((await directory.get(LAUNCH_COMPANY_SEED[1]!.slug))?.referrerPresence).toBe("none");
     expect(listed.companies.map(entry => ({ slug: entry.slug, name: entry.name, initials: entry.initials, domains: entry.domains }))).toEqual(LAUNCH_COMPANY_SEED.map(seed => ({ slug: seed.slug, name: seed.name, initials: seed.initials, domains: [...seed.domains] })));
   });
 });
@@ -160,5 +299,18 @@ describe("admin domain changes", () => {
   ])("refuses to remove %s", (_label, add, remove, message) => {
     expect(() => planDomainChanges(owned, add, remove)).toThrow(CompanyInputError);
     expect(() => planDomainChanges(owned, add, remove)).toThrow(message);
+  });
+});
+
+describe("the public list does not compute what it strips (P0-api-slowdown-no-deploy)", () => {
+  it("never asks for referrer candidates or allocated slots", async () => {
+    // The public payload carries no availability, no count and no presence (D-176, D-174
+    // public-payload), so reading referrer candidates and allocated slots for every listed
+    // domain was work whose result toPublicCompany threw away. Measured 235-297 ms of app time
+    // per /api/companies call against a 50 ms database round trip before this changed.
+    const stub = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } });
+    const listed = await createCompanyDirectory(stub).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(stub.candidateQueries).toEqual([]);
   });
 });

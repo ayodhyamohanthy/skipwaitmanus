@@ -1,0 +1,21 @@
+{
+  "id": "REFER-find-candidates-gate",
+  "title": "/referrer/find-candidates has no verified or in-session work-email gate: gate the page on useReferrerAccess with the /verify card and GoalWorkEmailStepUp (D-057, D-901)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-find-candidates-gate.md",
+  "tier": 2,
+  "lane": "refer-find-candidates-gate",
+  "branch": "agent/queue/refer-find-candidates-gate",
+  "status": "todo",
+  "syncedTo": "D-933",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/FindCandidates.tsx",
+    "client/src/pages/goal/referrer/findCandidates.test.tsx",
+    "docs/plans/REFER-find-candidates-gate.md",
+    "docs/plans/tasks/1289-REFER-find-candidates-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-933 CEO review (D-515 stand-in, referrer journey focus; D-460, D-475, D-057, D-245, D-721, D-901, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 7894b050c): client/src/pages/goal/referrer/FindCandidates.tsx:1-20 imports neither useReferrerAccess nor GoalWorkEmailStepUp; :302-310 only gates on !isLoaded and !signedIn; :312-318 renders the search page for every signed-in account. server/referrerSearchRoutes.ts:162-172 answers 403 Verify your work email to see candidates. for an unverified account and 403 workEmailCodeRequiredBody() for a personal-login session without fresh work-email proof (D-057). The page puts that refusal into error (FindCandidates.tsx:252-255) and shows We couldn't load candidates with a Try again button that repeats the same 403, with no verify action and no step-up (loadInterests :232-242 shows the same refusal), while GoalReferrerImpact.tsx:95-115 and REFER-inbox-home-stepup (D-901) show the in-portal /verify and GoalWorkEmailStepUp gates on the other referrer surfaces. Fix per packet docs/plans/REFER-find-candidates-gate.md: read useReferrerAccess in FindCandidates.tsx and gate the signed-in page \u2014 checking shows the heading and skeleton, error shows a retryable access error, code_required shows GoalWorkEmailStepUp, unverified shows Verify your work email linking to /verify, only verified renders the search page and enables its fetches; keep the signed-out gate on referrerSignInHref(/referrer/find-candidates) and the switch-off null return; red-first tests in client/src/pages/goal/referrer/findCandidates.test.tsx (mock useReferrerAccess; code_required step-up with no search fetch, unverified /verify link with no search fetch, checking/error states, existing verified and signed-out tests green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-find-candidates-gate.md."
+}

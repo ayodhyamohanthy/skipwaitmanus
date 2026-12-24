@@ -1,0 +1,113 @@
+{
+  "kind": "local component fixture, not canonical or signed-in acceptance",
+  "results": [
+    {
+      "label": "plans-on",
+      "width": 1280,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": true,
+      "actionBottom": 1316.6875,
+      "actionInViewport": false
+    },
+    {
+      "label": "plans-off",
+      "width": 1280,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "referrer",
+      "width": 1280,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "pricing-off",
+      "width": 1280,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "plans-on",
+      "width": 390,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": true,
+      "actionBottom": 600.890625,
+      "actionInViewport": true
+    },
+    {
+      "label": "plans-off",
+      "width": 390,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "referrer",
+      "width": 390,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "pricing-off",
+      "width": 390,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "plans-on",
+      "width": 320,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": true,
+      "actionBottom": 668.640625,
+      "actionInViewport": false
+    },
+    {
+      "label": "plans-off",
+      "width": 320,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "referrer",
+      "width": 320,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    },
+    {
+      "label": "pricing-off",
+      "width": 320,
+      "overflow": 0,
+      "violations": [],
+      "earlyBird": false,
+      "actionBottom": null,
+      "actionInViewport": null
+    }
+  ]
+}

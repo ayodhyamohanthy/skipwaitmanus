@@ -3,10 +3,11 @@
 // the public link path and aggregate stats. No seeker name, title, pitch, ask id
 // or company name of any seeker can leave this file: there is no field for one.
 // The min-3 gate (D-104 rule) lives in shared/shareImpactCard.ts.
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { companies, companyDomains, jobs, profiles, referralRequests, referralTransitionEvents, referrerFastTrackLinks } from "../drizzle/schema";
 import { IMPACT_DECISION_ACTIONS, IMPACT_REFERRAL_ACTIONS, impactCardVisible, summarizeImpact, type ImpactCardPayload, type ImpactEvent } from "../shared/shareImpactCard";
-import { getDb } from "./db";
+import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
+import { getDb, sandboxSeekerUserId } from "./db";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 
 export const IMPACT_CARD_FLAG = "SHARE_IMPACT_CARD_ENABLED";
@@ -44,22 +45,22 @@ export async function loadImpactCard(referrerId: number, now: Date = new Date())
     .where(and(eq(referrerFastTrackLinks.referrerId, referrerId), eq(referrerFastTrackLinks.isActive, true)))
     .orderBy(desc(referrerFastTrackLinks.id))
     .limit(1);
-  if (!link || !isVerifiedEmployeeOfCompany(link, link.companyDomain)) return { state: "insufficient" };
+  if (!link) return { state: "insufficient" };
 
-  const [domainRow] = await db.select({ companyId: companyDomains.companyId }).from(companyDomains).where(eq(companyDomains.domain, link.companyDomain.toLowerCase())).limit(1);
-  if (!domainRow) return { state: "insufficient" };
-  const [company] = await db.select({ name: companies.name, slug: companies.slug, status: companies.status }).from(companies).where(eq(companies.id, domainRow.companyId)).limit(1);
-  if (!company || company.status !== "listed") return { state: "insufficient" };
+  // D-490 / F1: the link, current employment and every aggregate must belong
+  // to the same exact family, even if the link predates a change of work email.
+  const linkDomain = link.companyDomain.trim().toLowerCase();
+  const { domains: companyScope } = await resolveListedCompanyDomainFamily(db, linkDomain);
+  if (!companyScope.includes(linkDomain) || !isVerifiedEmployeeOfCompany(link, companyScope)) return { state: "insufficient" };
 
-  // F1 (D-106 review): every number below is published as "{company} impact", so it
-  // must come from asks at THIS company. `jobs.company` is the employer's canonical
-  // domain, and a company may hold several mapped domains (companyDomains), so the
-  // scope is every domain mapped to this company plus the link's own. The link follows
-  // the referrer to a new employer while their older asks keep the old company in
-  // `jobs.company`, so filtering on actorUserId or referrerId alone would credit the
-  // previous employer's work to the new one.
-  const domainRows = await db.select({ domain: companyDomains.domain }).from(companyDomains).where(eq(companyDomains.companyId, domainRow.companyId));
-  const companyScope = Array.from(new Set([link.companyDomain.trim().toLowerCase(), ...domainRows.map(row => String(row.domain).trim().toLowerCase())]));
+  // The resolver also returns a singleton for unlisted domains. A public card
+  // still requires the link's own domain to have a listed company.
+  const [company] = await db.select({ name: companies.name, slug: companies.slug })
+    .from(companyDomains)
+    .innerJoin(companies, eq(companies.id, companyDomains.companyId))
+    .where(and(eq(companyDomains.domain, linkDomain), eq(companies.status, "listed")))
+    .limit(1);
+  if (!company) return { state: "insufficient" };
 
   // Two sources, because the truth rule is status-based, not actor-based:
   // - this referrer's OWN decisions (approve/review/pass; review is the
@@ -70,18 +71,21 @@ export async function loadImpactCard(referrerId: number, now: Date = new Date())
   // The min-3 gate and the referred count work on DISTINCT asks via
   // shared/shareImpactCard.summarizeImpact (QA note: one ask can carry more
   // than one event from the same referrer).
+  // D-393 (a): a sandbox request never counts toward a real impact figure.
+  const sandboxSeekerId = await sandboxSeekerUserId(db);
+  const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const decisionRows = await db
     .select({ action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt, requestId: referralTransitionEvents.referralRequestId })
     .from(referralTransitionEvents)
     .innerJoin(referralRequests, eq(referralRequests.id, referralTransitionEvents.referralRequestId))
     .innerJoin(jobs, eq(jobs.id, referralRequests.jobId))
-    .where(and(eq(referralTransitionEvents.actorUserId, referrerId), inArray(jobs.company, companyScope), inArray(referralTransitionEvents.action, [...IMPACT_DECISION_ACTIONS])));
+    .where(and(eq(referralTransitionEvents.actorUserId, referrerId), inArray(jobs.company, companyScope), inArray(referralTransitionEvents.action, [...IMPACT_DECISION_ACTIONS]), ...notSandbox));
   const referralRows = await db
     .select({ action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt, requestId: referralTransitionEvents.referralRequestId })
     .from(referralTransitionEvents)
     .innerJoin(referralRequests, eq(referralRequests.id, referralTransitionEvents.referralRequestId))
     .innerJoin(jobs, eq(jobs.id, referralRequests.jobId))
-    .where(and(eq(referralRequests.referrerId, referrerId), inArray(jobs.company, companyScope), inArray(referralTransitionEvents.action, [...IMPACT_REFERRAL_ACTIONS])));
+    .where(and(eq(referralRequests.referrerId, referrerId), inArray(jobs.company, companyScope), inArray(referralTransitionEvents.action, [...IMPACT_REFERRAL_ACTIONS]), ...notSandbox));
 
   const events: ImpactEvent[] = [...decisionRows, ...referralRows].map(row => ({ requestId: row.requestId, action: row.action, resultingStatus: row.resultingStatus, createdAt: new Date(row.createdAt) }));
   const summary = summarizeImpact(events, now);

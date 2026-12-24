@@ -1,0 +1,19 @@
+{
+  "signedIn": { "id": "9", "name": "Rao Verma", "email": "rao.verma@example.com", "role": "user" },
+  "routes": [
+    { "method": "GET", "path": "/api/company-referrals/access", "match": "exact", "status": 200, "body": { "verifiedCompanyAccess": true, "workEmailDomain": "acme.com", "companyName": "Acme", "companyInitials": "A" } },
+    { "method": "GET", "path": "/api/referrer/impact-summary", "match": "exact", "status": 200, "body": { "acceptedReferrals": 4, "introductions": 2, "activeConversations": 1, "outcomesShared": 3, "pendingRequests": 5, "declinedRequests": 1, "unreadMessages": 6, "creditsRemaining": 3, "recentAccepted": [{ "id": 9, "companyDomain": "acme.com", "acceptedAt": "2026-12-15T12:00:00.000Z" }] } },
+    { "method": "GET", "path": "/api/referrer/record", "match": "exact", "status": 200, "body": {
+      "generatedAt": "2026-12-17T12:00:00.000Z",
+      "company": { "domain": "acme.com", "name": "Acme", "slug": "acme" },
+      "waiting": { "state": "count", "people": 4 },
+      "outcomesEnabled": true,
+      "bonusEnabled": true,
+      "people": [
+        { "requestId": 9, "roleTitle": "Senior Backend Engineer", "companyDomain": "acme.com", "companyName": "Acme", "referredAt": "2026-12-09T12:00:00.000Z", "state": "hired", "outcome": { "value": "hired", "updatedAt": "2026-12-16T12:00:00.000Z" }, "bonus": { "companyName": "Acme", "companySlug": "acme", "amountMinor": 5000000, "currency": "INR", "upTo": false, "scopeNote": "full-time roles", "sourceUrl": "https://www.acme.com/careers/referrals", "sourceHost": "www.acme.com", "checkedAt": "2026-12-15T12:00:00.000Z", "payoutPeriodDays": null, "payableBy": null } },
+        { "requestId": 8, "roleTitle": "Product Designer", "companyDomain": "acme.com", "companyName": "Acme", "referredAt": "2026-12-04T12:00:00.000Z", "state": "interview", "outcome": { "value": "interview", "updatedAt": "2026-12-12T12:00:00.000Z" }, "bonus": { "companyName": "Acme", "companySlug": "acme", "amountMinor": 5000000, "currency": "INR", "upTo": false, "scopeNote": "full-time roles", "sourceUrl": "https://www.acme.com/careers/referrals", "sourceHost": "www.acme.com", "checkedAt": "2026-12-15T12:00:00.000Z", "payoutPeriodDays": null, "payableBy": null } },
+        { "requestId": 7, "roleTitle": "Data Analyst", "companyDomain": "beta.com", "companyName": null, "referredAt": "2026-11-28T12:00:00.000Z", "state": "referred", "outcome": null, "bonus": null }
+      ]
+    } }
+  ]
+}

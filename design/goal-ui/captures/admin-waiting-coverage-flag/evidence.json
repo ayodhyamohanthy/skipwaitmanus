@@ -1,0 +1,86 @@
+{
+  "baseURL": "http://127.0.0.1:53009",
+  "synthetic": true,
+  "scenarios": [
+    {
+      "scenario": "waiting",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "flow-health-waiting-390.png",
+      "waitingForCoverage": 17,
+      "expectedPill": "17 waiting for coverage",
+      "hasUpdatedDetail": true,
+      "hasOldDetail": false,
+      "hasPill": true,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    },
+    {
+      "scenario": "waiting",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "flow-health-waiting-1280.png",
+      "waitingForCoverage": 17,
+      "expectedPill": "17 waiting for coverage",
+      "hasUpdatedDetail": true,
+      "hasOldDetail": false,
+      "hasPill": true,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    },
+    {
+      "scenario": "clear",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "flow-health-clear-390.png",
+      "waitingForCoverage": 0,
+      "expectedPill": "No request waiting for coverage",
+      "hasUpdatedDetail": true,
+      "hasOldDetail": false,
+      "hasPill": true,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    },
+    {
+      "scenario": "clear",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "flow-health-clear-1280.png",
+      "waitingForCoverage": 0,
+      "expectedPill": "No request waiting for coverage",
+      "hasUpdatedDetail": true,
+      "hasOldDetail": false,
+      "hasPill": true,
+      "horizontalOverflowPx": 0,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "pageErrors": [],
+      "unmatched": []
+    }
+  ]
+}

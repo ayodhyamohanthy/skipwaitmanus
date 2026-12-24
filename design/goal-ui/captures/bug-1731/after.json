@@ -1,0 +1,30 @@
+[
+  {
+    "stage": "after",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "text": "Engineer\n\nFrom the posting.\n\nApply on the careers site\n(opens in a new tab)\n\nWe could not match this posting to a company in the directory. Request this company.",
+    "dimensions": {
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    "pageErrors": [],
+    "capture": "design/goal-ui/captures/bug-1731/after-1280.png"
+  },
+  {
+    "stage": "after",
+    "viewport": {
+      "width": 390,
+      "height": 664
+    },
+    "text": "Engineer\n\nFrom the posting.\n\nApply on the careers site\n(opens in a new tab)\n\nWe could not match this posting to a company in the directory. Request this company.",
+    "dimensions": {
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "pageErrors": [],
+    "capture": "design/goal-ui/captures/bug-1731/after-390.png"
+  }
+]

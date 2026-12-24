@@ -1,38 +1,259 @@
 import * as Sentry from "@sentry/react";
-import { scrubTelemetryUrl } from "@shared/telemetryScrub";
+import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
+import {
+  scrubTelemetryBreadcrumb,
+  scrubTelemetryEvent,
+  scrubTelemetryPath,
+} from "@shared/telemetryScrub";
 
 declare global {
   interface Window {
+    __COMMIT_HASH__?: string;
     __sentryTest?: () => boolean;
+    /**
+     * Set by our own headless QA walks before any page script runs (Playwright addInitScript). WEBAPP-2G was 1,747
+     * events from HeadlessChrome in a US datacenter hitting /plans and /profile, which is scripts/live-qa-signed-in.mjs
+     * on a six-hourly cron, not a person: our own checks were filing production errors. The marker keeps them out at
+     * the source, so a real user hitting the same failure still reports.
+     */
+    __swQaTraffic?: boolean;
   }
 }
 
 let initialized = false;
 
+// Single-use link prefixes that must never leave the device in error telemetry.
+// Mirrors the route list in client/src/App.tsx, the Clarity deny-list in
+// client/src/lib/clarity.ts, and the token-scrubbing rules in
+// shared/telemetryScrub.ts (FND-4: one shared scrubber for every token-bearing
+// browser and API route).
+const SENSITIVE_PREFIXES = [
+  "/email-review/",
+  "/share-card/",
+  "/request-share/",
+  "/fast/",
+  "/refer/",
+  "/r/",
+  "/api/invite-unfurl?",
+  "/api/ask-invites/",
+  "/api/referrer-fast-track/",
+  "/api/referral-share-cards/",
+  "/api/referrer-review-links/",
+  "/api/documents/by-key/",
+] as const;
+
+const MAX_DECODE_PASSES = 2;
+
+// Decodes only well-formed escapes, so one broken escape cannot stop the rest
+// of a hostile string from being inspected (D-090 post-fix regression round).
+function decodeValidEscapes(value: string): string {
+  return value.replace(/%([0-9a-f]{2})/gi, match => {
+    try {
+      return decodeURIComponent(match);
+    } catch {
+      return match;
+    }
+  });
+}
+
+function hasSensitivePrefix(value: string): boolean {
+  const lower = value.toLowerCase();
+  return SENSITIVE_PREFIXES.some(prefix => lower.includes(prefix));
+}
+
+// True for a raw token path, a percent-encoded one, a nested/double-encoded
+// return target, or a string left encoded after two passes (fail safe).
+export function containsSensitivePath(value: string): boolean {
+  let current = value;
+  for (let pass = 0; pass < MAX_DECODE_PASSES; pass++) {
+    if (hasSensitivePrefix(current)) return true;
+    const decoded = decodeValidEscapes(current);
+    if (decoded === current) return false;
+    current = decoded;
+  }
+  if (hasSensitivePrefix(current)) return true;
+  return /%[0-9a-f]{2}/i.test(current);
+}
+
 // Single-use links carry secrets in the path (referral review tokens, share
 // cards, fast-track codes, vanity aliases, storage keys), in browser and API
 // URLs alike. These must never leave the device in an event (FND-4).
 export function scrubSentryUrl(value: string, origin: string): string {
-  return scrubTelemetryUrl(value, origin);
+  try {
+    const url = new URL(value, origin);
+    const pathname = decodeURIComponent(url.pathname);
+    const scrubbed = scrubTelemetryPath(pathname);
+    if (scrubbed !== pathname) return scrubbed;
+    // Not an anchored route but still carrying a sensitive path: fail safe.
+    return containsSensitivePath(pathname) ? "/[redacted]" : pathname;
+  } catch {
+    return "[redacted]";
+  }
 }
 
-export function initClientSentry(): boolean {
+// Free text never keeps its shape around a secret, so the whole value goes.
+export function scrubSentryText(value: string): string {
+  return containsSensitivePath(value) ? "[redacted]" : value;
+}
+
+function scrubDeepValue(value: unknown, scrub: (input: string) => string, depth = 0): unknown {
+  if (typeof value === "string") return scrub(value);
+  if (depth >= 8 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(item => scrubDeepValue(item, scrub, depth + 1));
+  const scrubbed: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) scrubbed[key] = scrubDeepValue(item, scrub, depth + 1);
+  return scrubbed;
+}
+
+// Breadcrumbs (navigation from/to, fetch/xhr url) record the same paths as the
+// event URL, so each one goes through the same scrub (D-090 re-review F2).
+const BREADCRUMB_URL_KEYS = ["url", "from", "to"] as const;
+export function scrubBreadcrumb<T extends { data?: Record<string, unknown>; message?: string }>(breadcrumb: T, origin: string): T {
+  const next: T = { ...breadcrumb };
+  if (typeof next.message === "string") next.message = scrubSentryText(next.message);
+  const data = next.data;
+  if (!data) return next;
+  const scrubbed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    scrubbed[key] =
+      (BREADCRUMB_URL_KEYS as readonly string[]).includes(key) && typeof value === "string"
+        ? scrubSentryUrl(value, origin)
+        : scrubDeepValue(value, scrubSentryText);
+  }
+  next.data = scrubbed;
+  return next;
+}
+
+/**
+ * Breadcrumb, span and referer URLs: a same-site URL becomes its scrubbed path (no query, no fragment, no
+ * single-use token path); another site keeps its origin. Query strings carry what people type and the
+ * WorkOS reset token on /reset-password.
+ */
+export function scrubClientTelemetryUrl(value: string, origin: string): string {
+  try {
+    const url = new URL(value, origin);
+    const path = scrubSentryUrl(url.href, origin);
+    return url.origin === origin ? path : `${url.origin}${path}`;
+  } catch {
+    return "[redacted]";
+  }
+}
+
+/** Tests only: a capturing transport, so a privacy test sees exactly what would be sent. */
+export type ClientSentryTestOverrides = Pick<Sentry.BrowserOptions, "transport">;
+
+/**
+ * D-1110: a page file the deploy replaced fails as "Failed to fetch dynamically imported module" and the app
+ * reloads once to fix it. That reload works, but the error was still reported as an error, so the count read as
+ * broken pages rather than recovered reloads - and the bar "no Failed to fetch above ten events a day" was not
+ * measurable while it did. An event whose reload has already started is tagged and downgraded, so the number means
+ * what it looks like and a genuinely fatal chunk error still stands out.
+ */
+export function tagRecoveredStaleChunk<Event extends { tags?: Record<string, unknown>; level?: string; exception?: { values?: { value?: string; type?: string }[] } }>(event: Event): Event {
+  if (!staleChunkReloadStarted()) return event;
+  const values = event.exception?.values ?? [];
+  const stale = values.some(value => typeof value?.value === "string" && /dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed/i.test(value.value));
+  if (!stale) return event;
+  return { ...event, tags: { ...(event.tags ?? {}), stale_chunk: "recovered" }, level: "warning" };
+}
+
+// SENTRY-qa-headless (23 Dec 2026): a headless browser is not a person. The marker below only covers the
+// walks that set it, and on 23 Dec 2026 twenty-two live-qa scripts launched Chromium without it: 149 of
+// the 155 stale-chunk events on the /jobs issue in one seven-day window were HeadlessChrome, and one
+// 18-minute sweep filed 62 more. The UA check closes the class rather than the instance, because a new
+// walk cannot forget it.
+const HEADLESS_BROWSER = /HeadlessChrome/i;
+
+/**
+ * A per-tab identifier, so "how many distinct sessions" is a query rather than a guess. sessionStorage is
+ * per tab and survives a reload, which is what makes a stale-chunk reload and the failure that preceded it
+ * one session. A browser that refuses storage gets a fresh id per page rather than none, because a
+ * repeated id would merge two people.
+ */
+export function clientSessionId(
+  storage: Storage | undefined = typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+  mint: () => string = () => crypto.randomUUID(),
+): string {
+  try {
+    const existing = storage?.getItem("sw-session-id");
+    if (existing) return existing;
+    const id = mint();
+    storage?.setItem("sw-session-id", id);
+    return id;
+  } catch {
+    return mint();
+  }
+}
+
+export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
   if (initialized || typeof window === "undefined") return initialized;
+  // Our own QA walks mark the page before it boots; they never report as production user errors.
+  if (window.__swQaTraffic === true) return false;
+  if (HEADLESS_BROWSER.test(typeof navigator === "undefined" ? "" : navigator.userAgent)) return false;
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
   if (!dsn) return false;
   const origin = window.location.origin;
+  const scrubUrl = (value: string) => scrubClientTelemetryUrl(value, origin);
+  const shellSha = (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined;
   Sentry.init({
     dsn,
-    release: (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined,
+    release: shellSha,
     environment: window.location.hostname === "localhost" ? "development" : "production",
     tracesSampleRate: 0.1,
-    beforeSend(event) {
-      if (event.request?.url) event.request.url = scrubSentryUrl(event.request.url, origin);
-      return event;
+    sendDefaultPii: false,
+    initialScope: {
+      tags: {
+        // The shell the browser is actually running, kept separate from `release` so a filter never depends
+        // on how that string is parsed. A failure whose shell_sha is older than the deploy is the stale-shell
+        // case; one on the current sha is something else.
+        shell_sha: shellSha ?? "unknown",
+        session_id: clientSessionId(),
+      },
     },
+    beforeSend(event) {
+      const scrubbed = tagRecoveredStaleChunk(scrubEvent(event, origin));
+      if (scrubbed.user) {
+        delete scrubbed.user.ip_address;
+        delete scrubbed.user.email;
+      }
+      return scrubbed;
+    },
+    beforeSendTransaction: event => scrubTelemetryEvent(event, scrubUrl),
+    beforeBreadcrumb: breadcrumb => {
+      const scrubbed = scrubBreadcrumb(breadcrumb, origin);
+      return scrubTelemetryBreadcrumb(scrubbed, scrubUrl);
+    },
+    ...overrides,
   });
   initialized = true;
   return true;
+}
+
+// Every field that can echo a page URL, a request or a caught error goes
+// through the same scan, so a token cannot ride in beside the event URL
+// (D-090 post-fix regression round).
+function scrubEvent(event: Sentry.ErrorEvent, origin: string): Sentry.ErrorEvent {
+  if (typeof event.message === "string") event.message = scrubSentryText(event.message);
+  if (typeof event.transaction === "string") event.transaction = scrubSentryText(event.transaction);
+  if (event.tags) event.tags = scrubDeepValue(event.tags, scrubSentryText) as typeof event.tags;
+  if (event.extra) event.extra = scrubDeepValue(event.extra, scrubSentryText) as typeof event.extra;
+  if (event.contexts) event.contexts = scrubDeepValue(event.contexts, scrubSentryText) as typeof event.contexts;
+  const request = event.request;
+  if (request) {
+    if (typeof request.url === "string") request.url = scrubSentryUrl(request.url, origin);
+    if (request.query_string !== undefined) {
+      request.query_string = scrubDeepValue(request.query_string, scrubSentryText) as typeof request.query_string;
+    }
+    if (request.headers) request.headers = scrubDeepValue(request.headers, scrubSentryText) as typeof request.headers;
+    if (request.data !== undefined) request.data = scrubDeepValue(request.data, scrubSentryText) as typeof request.data;
+    if (request.cookies) request.cookies = scrubDeepValue(request.cookies, scrubSentryText) as typeof request.cookies;
+  }
+  for (const value of event.exception?.values ?? []) {
+    if (typeof value.value === "string") value.value = scrubSentryText(value.value);
+  }
+  // Backstop: anything that reached the event without passing beforeBreadcrumb.
+  if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.map(crumb => scrubBreadcrumb(crumb, origin));
+  return event;
 }
 
 export function captureClientError(error: unknown, context?: Record<string, unknown>): void {

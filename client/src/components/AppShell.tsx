@@ -3,22 +3,27 @@
 // desktop, top bar + bottom bar on phones) with the one navigation from
 // goalNavFor (D-070/D-077): Find, My asks, Inbox, plus Referral queue when
 // the server's verdict says verified referrer. The account menu is carried
-// over unchanged (its restyle is a later wave); the credits pill shows the
-// live seeker summary and hides on referrer surfaces (D-055).
+// over unchanged (its restyle is a later wave); the person's referral count
+// uses the live seeker summary on every signed-in route (D-222).
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
-import { AccountMenu } from "./AccountMenu";
 import { GoalShell } from "@/components/goal/GoalShell";
+import { signedInIdentityOf } from "@/components/goal/SignedInAs";
 import { useGoalShellMeta } from "@/components/goal/useGoalShellMeta";
+import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
+import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
+import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { useMemo, type ReactNode } from "react";
+import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
-// Referrer surfaces never show a credits pill (D-055): referrers are never charged or paid.
-// F-credits: the pattern now also covers /referrer-home, /referrer-setup, /verify
-// and /post-opportunity - the four routes the old pattern missed.
-const REFERRER_SURFACE = /^\/(queue|referrer(\/|-|$)|verify|post-opportunity)/;
+// PERF-phone-budget-2500-next: the account menu and welcome line are not needed for the first paint;
+// loading them on demand keeps their chunks out of the shell's static graph on a slow phone.
+const AccountMenu = lazy(() => import("./AccountMenu").then(module => ({ default: module.AccountMenu })));
+const SignedInWelcome = lazy(() => import("@/components/goal/SignedInWelcome").then(module => ({ default: module.SignedInWelcome })));
+
 // DESIGN.md:72 + BRIEF.md §149: no bottom bar on an opened request (conversation, and its
 // /thread alias) or under sheets; sheets arrive with the W1 drawer and wire in there.
 const HIDE_BOTTOM_BAR = /^\/(conversation|messages|thread)\b/;
@@ -35,16 +40,25 @@ function initialsFor(name: string | null | undefined, email: string | null | und
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [path] = useLocation();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const access = useReferrerAccess();
-  const verifiedReferrer = access.status === "verified";
-  const onReferrerSurface = REFERRER_SURFACE.test(path);
+  // D-057 (§0b.8c): a server-verified referrer whose session is code_required keeps
+  // the referrer navigation; the surfaces themselves show the in-place step-up.
+  const verifiedReferrer = access.status === "verified" || access.status === "code_required";
+  // Referrer surfaces show only the person's count, without plan/purchase linkage
+  // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
+  const onReferrerSurface = isReferrerSurfacePath(path);
+  const claimOfferSlots = useShellClaimOfferSlots({
+    isLoaded,
+    isSignedIn: Boolean(isSignedIn),
+    getToken,
+    onReferrerSurface,
+  });
 
-  // One balance query for the whole app (F-credits): the hook owns the fetch,
-  // the error state and the retry; it returns null while disabled, so the pill
-  // never flashes on a referrer surface. A failed load says so, never 0.
-  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  // One person-owned balance query for the whole app; the existing hook owns
+  // its fetch, error and retry. A failed load says so, never 0 (D-222).
+  const credits = useCreditBalance(Boolean(isSignedIn));
   const { active, pageTitle } = useGoalShellMeta(path);
 
   const account = useMemo(() => {
@@ -52,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       return {
         initials: "·",
         menu: (
-          <Link href="/sign-in">
+          <Link href={onReferrerSurface ? referDoorHref() : "/sign-in"}>
             <GoalButton variant="ghost" size="sm">Sign in</GoalButton>
           </Link>
         ),
@@ -60,10 +74,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     return {
       initials: initialsFor(user?.fullName, user?.primaryEmailAddress?.emailAddress ?? null),
+      // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
+      identity: signedInIdentityOf(user, access),
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
-      menu: <AccountMenu />,
+      menu: <Suspense fallback={null}><AccountMenu /></Suspense>,
     };
-  }, [isLoaded, isSignedIn, user?.fullName, user?.primaryEmailAddress?.emailAddress]);
+  }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
 
   return (
     <GoalShell
@@ -71,11 +87,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       verifiedReferrer={verifiedReferrer}
       pageTitle={pageTitle}
       credits={credits}
+      referralCountLinked={!onReferrerSurface}
+      currentPath={path}
+      claimOfferSlot={claimOfferSlots.desktop}
+      phoneClaimOfferSlot={claimOfferSlots.mobile}
       account={account}
+      welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
+      languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
-      showAlerts={isLoaded && isSignedIn === true}
+      radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >
+      <GoalLanguageConsent />
       {children}
     </GoalShell>
   );

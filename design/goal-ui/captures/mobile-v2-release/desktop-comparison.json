@@ -1,0 +1,269 @@
+{
+  "phase": "signed-out desktop visual comparison; auth/config and OTP transport simulated",
+  "authenticated": false,
+  "activationProof": false,
+  "comparisonMethod": "Exact PNG Buffer.equals and SHA-256; no tolerance or image normalization",
+  "candidateGitSHA": "52d4e66daae3dccb7acc341d309051f3911c65c1",
+  "incumbentGitSHA": "7e90e0cb277f28b81dd55e7227ff745e628bd7f5",
+  "sourceTargets": [
+    {
+      "file": "client/src/pages/Home.tsx",
+      "candidateSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+      "incumbentSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+      "currentSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+      "unchanged": true,
+      "candidateMatches": 1,
+      "incumbentMatches": 1,
+      "candidateTransformed": true,
+      "incumbentTransformed": false
+    },
+    {
+      "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+      "candidateSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+      "incumbentSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+      "currentSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+      "unchanged": true,
+      "candidateMatches": 1,
+      "incumbentMatches": 1,
+      "candidateTransformed": true,
+      "incumbentTransformed": false
+    }
+  ],
+  "uiPathsChangedSinceCandidate": [],
+  "diskDeclarations": [
+    {
+      "file": "shared/landingContent.ts",
+      "exportedMobileFlagFalse": true
+    },
+    {
+      "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+      "exportedMobileFlagFalse": true
+    }
+  ],
+  "candidate": {
+    "total": 39,
+    "byViewport": [
+      {
+        "width": 390,
+        "height": 664,
+        "states": 13
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "states": 13
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "states": 13
+      }
+    ],
+    "failures": 0,
+    "pageErrors": 0,
+    "unexpectedAPICalls": 0,
+    "exactDimensions": true,
+    "retainedInputNodes": true,
+    "horizontalOverflow": 0
+  },
+  "incumbent": {
+    "total": 39,
+    "byViewport": [
+      {
+        "width": 390,
+        "height": 664,
+        "states": 13
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "states": 13
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "states": 13
+      }
+    ],
+    "failures": 0,
+    "pageErrors": 0,
+    "unexpectedAPICalls": 0,
+    "exactDimensions": true,
+    "retainedInputNodes": true,
+    "horizontalOverflow": 0
+  },
+  "desktopStatesCompared": 13,
+  "desktopStatesIdentical": 13,
+  "pairs": [
+    {
+      "state": "home",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/home-1280x800.png",
+      "incumbentFile": "switch-off/home-1280x800.png",
+      "candidateSHA256": "86ca7f440f871b29320a12baa371dfdd08e5e29119b0313d3e715f078580806c",
+      "incumbentSHA256": "86ca7f440f871b29320a12baa371dfdd08e5e29119b0313d3e715f078580806c",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "direct-role-choice",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/direct-role-choice-1280x800.png",
+      "incumbentFile": "switch-off/direct-role-choice-1280x800.png",
+      "candidateSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "incumbentSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "seeker-initial",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/seeker-initial-1280x800.png",
+      "incumbentFile": "switch-off/seeker-initial-1280x800.png",
+      "candidateSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "incumbentSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "more-methods-inline-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/more-methods-inline-desktop-1280x800.png",
+      "incumbentFile": "switch-off/more-methods-inline-desktop-1280x800.png",
+      "candidateSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "incumbentSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "referrer-initial",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/referrer-initial-1280x800.png",
+      "incumbentFile": "switch-off/referrer-initial-1280x800.png",
+      "candidateSHA256": "9bf87df060d2ad7e73f63f8997c86eeb552688719f31d64bbefc3a22cb68bbe0",
+      "incumbentSHA256": "9bf87df060d2ad7e73f63f8997c86eeb552688719f31d64bbefc3a22cb68bbe0",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "referrer-code",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/referrer-code-1280x800.png",
+      "incumbentFile": "switch-off/referrer-code-1280x800.png",
+      "candidateSHA256": "f8844e10283a1b876557a469b204944045bb1f03fae0770af96f9b6f312f4646",
+      "incumbentSHA256": "f8844e10283a1b876557a469b204944045bb1f03fae0770af96f9b6f312f4646",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "referrer-code-rejected",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/referrer-code-rejected-1280x800.png",
+      "incumbentFile": "switch-off/referrer-code-rejected-1280x800.png",
+      "candidateSHA256": "f1a8cf58c7448e457880d6d62a91f330723d72323b23fa6877aa9fa9b5e5eec3",
+      "incumbentSHA256": "f1a8cf58c7448e457880d6d62a91f330723d72323b23fa6877aa9fa9b5e5eec3",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "invalid-link",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/invalid-link-1280x800.png",
+      "incumbentFile": "switch-off/invalid-link-1280x800.png",
+      "candidateSHA256": "536b440870274230a594fd76a80e25950a865fbcb0c54dfc926392bcb51c18f5",
+      "incumbentSHA256": "536b440870274230a594fd76a80e25950a865fbcb0c54dfc926392bcb51c18f5",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "invalid-link-recovery",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/invalid-link-recovery-1280x800.png",
+      "incumbentFile": "switch-off/invalid-link-recovery-1280x800.png",
+      "candidateSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "incumbentSHA256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "send-error",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/send-error-1280x800.png",
+      "incumbentFile": "switch-off/send-error-1280x800.png",
+      "candidateSHA256": "84d50f4e56c26ed56c20c483078bd3ea014e49de18e2d18672d4db424a58a663",
+      "incumbentSHA256": "84d50f4e56c26ed56c20c483078bd3ea014e49de18e2d18672d4db424a58a663",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "send-network-failure",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/send-network-failure-1280x800.png",
+      "incumbentFile": "switch-off/send-network-failure-1280x800.png",
+      "candidateSHA256": "e285c15c41ba7e6919937258055e685a712392bc1f1ae3e8909264f9b36c1457",
+      "incumbentSHA256": "e285c15c41ba7e6919937258055e685a712392bc1f1ae3e8909264f9b36c1457",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "offline",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/offline-1280x800.png",
+      "incumbentFile": "switch-off/offline-1280x800.png",
+      "candidateSHA256": "062cf320e0798aa9c3e8cedcd3b836c4c272d355a556269d9004a8ff16050478",
+      "incumbentSHA256": "062cf320e0798aa9c3e8cedcd3b836c4c272d355a556269d9004a8ff16050478",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    },
+    {
+      "state": "seeker-code-reconnected",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "candidateFile": "candidate/seeker-code-reconnected-1280x800.png",
+      "incumbentFile": "switch-off/seeker-code-reconnected-1280x800.png",
+      "candidateSHA256": "83fd81c9e67d2a4f5ab3963661faaf01fba69c4d8abe5f383e669e3d3dd7be80",
+      "incumbentSHA256": "83fd81c9e67d2a4f5ab3963661faaf01fba69c4d8abe5f383e669e3d3dd7be80",
+      "pngBytesEqual": true,
+      "explanation": "Exact PNG bytes identical."
+    }
+  ],
+  "passed": true
+}

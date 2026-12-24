@@ -3,7 +3,7 @@
 // the alert text. No I/O here: watchdog/src/index.ts does the fetches, KV and
 // delivery. Alerts carry probe names, status codes and times only (packet rule 3).
 
-export type ProbeName = "home" | "ready" | "latency" | "catalog" | "signin-google" | "otp-send" | "email-code-send";
+export type ProbeName = "home" | "ready" | "latency" | "jobs" | "catalog" | "signin-google" | "otp-send" | "email-code-send";
 
 export interface ProbeSpec {
   readonly name: ProbeName;
@@ -15,11 +15,23 @@ export interface ProbeSpec {
 
 const MALFORMED = JSON.stringify({ email: "watchdog-probe" });
 
+/**
+ * Headers every probe sends. A POST probe carries the base URL's Origin so the
+ * login-CSRF guard (D-406) treats it like the same-origin browser request it is.
+ */
+export function probeRequestHeaders(spec: ProbeSpec, baseUrl: string): Record<string, string> {
+  const headers: Record<string, string> = { "User-Agent": "skipwait-watchdog", Accept: "application/json, text/html" };
+  if (spec.body) headers["Content-Type"] = "application/json";
+  if (spec.method === "POST") headers.Origin = new URL(baseUrl).origin;
+  return headers;
+}
+
 /** Every probe is read-only: none signs in, sends a code, writes a row or costs money. */
 export const PROBES: readonly ProbeSpec[] = [
   { name: "home", method: "GET", path: "/", redirect: "follow" },
   { name: "ready", method: "GET", path: "/api/health/ready", redirect: "follow" },
   { name: "latency", method: "GET", path: "/api/health/latency", redirect: "follow" },
+  { name: "jobs", method: "GET", path: "/api/health/jobs", redirect: "follow" },
   { name: "catalog", method: "GET", path: "/api/plans/catalog", redirect: "follow" },
   // No login_hint and no fresh=1, so the route builds the URL locally and calls no provider.
   { name: "signin-google", method: "GET", path: "/api/auth/workos/sign-in?provider=google", redirect: "manual" },
@@ -108,6 +120,10 @@ export function evaluateProbe(spec: ProbeSpec, fetched: Fetched, baseUrl: string
       const pass = fetched.status === 200 && typeof asJson?.dbRoundTripMs === "number";
       return outcome(pass, pass ? code : asJson ? (fetched.status === 200 ? `${code} no db` : code) : badBody(false));
     }
+    case "jobs": {
+      const pass = fetched.status === 200 && asJson?.ok === true;
+      return outcome(pass, pass ? code : asJson ? (fetched.status === 200 ? `${code} body` : code) : badBody(false));
+    }
     case "catalog": {
       const pass = fetched.status === 200 && asJson !== null;
       return outcome(pass, pass ? code : asJson ? code : badBody(false), pass && asJson ? { packsAvailable: countPacks(asJson) } : {});
@@ -181,6 +197,7 @@ export type Action =
   | { channel: "issue"; op: "open" | "close"; title: string; body: string };
 
 export const ISSUE_PREFIX = "SkipWait DOWN:";
+export const STATUS_REPO = "ayodhyamohanthy/skipwaitmanus";
 
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 /** The most recent Monday 03:30 UTC (09:00 IST) at or before nowMs. */

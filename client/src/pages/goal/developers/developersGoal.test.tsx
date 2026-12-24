@@ -3,8 +3,8 @@
 // docs/plans/D-048-admin.md). Tier 1 until the no-secret proof: whatever extra
 // field the server might send with an app (a secret, a token, a signing key),
 // the goal console renders only the fields it names, and the client secret
-// line stays "Not issued yet". Same calls as the kit console; loading, empty
-// and error states are honest; flag off, both kit pages render unchanged.
+// line stays "Not issued yet". The unconditional public entrypoints exercise
+// the real goal pages; loading, empty and error states remain honest.
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,19 +12,14 @@ import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { DOCUMENTED_MCP_TOOLS, MCP_ENDPOINT } from "@/components/developers/mcpTools";
 
-const { authState, flagState } = vi.hoisted(() => ({
+const { authState } = vi.hoisted(() => ({
   authState: { isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token") },
-  flagState: { on: true },
 }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => authState,
   useUser: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, user: authState.isSignedIn ? { primaryEmailAddress: { emailAddress: "dev@example.test" } } : null }),
   SignInButton: ({ children }: { children?: React.ReactNode }) => <div data-testid="sign-in-button">{children}</div>,
 }));
-vi.mock("@/lib/goalSurfaces", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/goalSurfaces")>();
-  return { ...actual, goalSurfaceOn: (id: string) => flagState.on && id === "developers" };
-});
 
 import Developers from "../../Developers";
 import DeveloperConsole from "../../DeveloperConsole";
@@ -50,7 +45,7 @@ function respond(reply: Reply) {
   return { ok: reply.status >= 200 && reply.status < 300, status: reply.status, json: async () => reply.body } as Response;
 }
 beforeEach(() => {
-  flagState.on = true; authState.isSignedIn = true;
+  authState.isSignedIn = true;
   server.apps = [app(1, "Trackwise", "test")]; server.listReplies = []; server.writeReply = null; server.calls = [];
   Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -80,13 +75,6 @@ const goalPage = (id: string) => document.querySelector(`[data-goal-page="${id}"
 const noSecretOnScreen = () => { for (const value of SECRET_VALUES) expect(document.body.textContent ?? "").not.toContain(value); for (const value of SECRET_VALUES) expect(document.body.innerHTML).not.toContain(value); };
 
 describe("goal /developers", () => {
-  it("flag off keeps the kit page", () => {
-    flagState.on = false;
-    render(<Router><Developers /></Router>);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Use skipwait.me from ChatGPT, Claude, or your own code");
-    expect(goalPage("developers")).toBeNull();
-  });
-
   it("opens on the goal with one black commit to connect an assistant, and fetches nothing", async () => {
     render(<Router><Developers /></Router>);
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Connect your assistant or build your app.");
@@ -96,6 +84,9 @@ describe("goal /developers", () => {
     expect(primaries()[0].getAttribute("href")).toBe("/connect-assistant");
     expect(screen.getByRole("link", { name: "Build an app" }).getAttribute("href")).toBe("/developer-console");
     expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("Open to every account")).toBeTruthy();
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
   });
 
   it("documents exactly the live MCP tools, the endpoint and the approval rule", async () => {
@@ -104,19 +95,49 @@ describe("goal /developers", () => {
     for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(within(table).getByText(tool)).toBeTruthy();
     expect(within(table).getAllByRole("row")).toHaveLength(DOCUMENTED_MCP_TOOLS.length + 1);
     expect(document.body.textContent).toContain(MCP_ENDPOINT);
-    expect(document.body.textContent).toContain("You approve every ask before it is sent");
+    // D-711: the copy states the live rule (approval by default; opt-in auto-send within the grant's limits)
+    // and the live grant REST surface, never the old universal approval claims.
+    expect(document.body.textContent).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(document.body.textContent).toContain("REST surface");
+    expect(document.body.textContent).not.toContain("You approve every send");
+    expect(document.body.textContent).not.toContain("Every ask it drafts waits for your approval");
+    expect(document.body.textContent).not.toContain("You approve every ask before it is sent");
+    expect(document.body.textContent).not.toContain("sent only after you approve it");
+    expect(document.body.textContent).not.toContain("Same tools, same limits");
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
+  });
+
+  // COPY-credit-words-pages (D-173, D-180, D-153, D-787): the public page speaks in referral words,
+  // never SkipWait's old "credit(s)" unit or the noun "ask".
+  it("speaks in referral words, never credits or the noun ask", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    expect(text).not.toMatch(/\ban ask\b|every ask|draft ask|spray asks/i);
+    expect(text).toContain("A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.");
+    expect(text).toContain("Same open-request slots and costs");
+    expect(text).toContain("Quality checks on every referral request");
+    expect(text).toContain("Bulk or spray requests");
+    expect(text).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(text).toContain(MCP_ENDPOINT);
+    for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(text).toContain(tool);
+  });
+
+  // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and
+  // screen-reader users need to reach it and hear what it is (axe scrollable-region-focusable).
+  it("makes the sideways-scrolling quick-start code reachable by keyboard and names it", async () => {
+    render(<Router><Developers /></Router>);
+    const code = await screen.findByRole("region", { name: "Quick start code" });
+    expect(code.tagName).toBe("PRE");
+    expect(code.getAttribute("tabindex")).toBe("0");
+    expect(code.className).toContain("focus-visible:shadow-g-focus");
+    expect(code.textContent).toContain("curl");
+    expect(code.textContent).toContain("tools/list");
   });
 });
 
 describe("goal /developer-console: list", () => {
-  it("flag off keeps the kit page", async () => {
-    flagState.on = false;
-    renderConsole();
-    expect(await screen.findByText("AI agent · Test mode")).toBeTruthy();
-    expect(goalPage("developer-console")).toBeNull();
-  });
-
   it("signed out: one next step to sign in, nothing fetched", async () => {
     authState.isSignedIn = false;
     renderConsole();
@@ -180,6 +201,8 @@ describe("goal /developer-console: app", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Trackwise");
     expect(screen.getByText("sw_app_test1")).toBeTruthy();
     expect(screen.getByTestId("goal-client-secret").textContent).toBe("Not issued yet");
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
     fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: " https://example.test/hooks " } });
     fireEvent.click(screen.getByRole("button", { name: "Save webhook" }));
     await waitFor(() => expect(server.calls.find(call => call.method === "PUT")).toEqual({ url: "/api/developer-apps/1/webhook", method: "PUT", body: { webhookUrl: "https://example.test/hooks" } }));
@@ -263,5 +286,35 @@ describe("goal /developer-console: app", () => {
     renderConsole("/developer-console?app=99");
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("App not found");
     expect(screen.getByRole("link", { name: "Your apps" }).getAttribute("href")).toBe("/developer-console");
+  });
+});
+
+describe("developer console: retained consumer contracts", () => {
+  it("keeps app deep links and browser-back navigation without issuing credentials", async () => {
+    const location = renderConsole();
+    const list = await screen.findByRole("list", { name: "Your apps" });
+    expect(screen.getByRole("link", { name: "dev@example.test" }).getAttribute("href")).toBe("/settings");
+    fireEvent.click(within(list).getByRole("button", { name: /Trackwise/ }));
+    expect(await screen.findByText("sw_app_test1")).toBeTruthy();
+    expect(screen.getByLabelText("Webhook URL")).toBeTruthy();
+    expect(screen.getByTestId("goal-client-secret").textContent).toBe("Not issued yet");
+    expect(screen.queryByRole("button", { name: "Rotate" })).toBeNull();
+    expect(location.history).toEqual(["/developer-console", "/developer-console?app=1"]);
+    fireEvent.click(screen.getByRole("link", { name: "Your apps" }));
+    expect(await screen.findByRole("list", { name: "Your apps" })).toBeTruthy();
+    expect(server.calls.filter(call => call.method !== "GET")).toEqual([]);
+  });
+
+  it("resubmits a rejected app as-is from its details URL, without creating another app", async () => {
+    server.apps = [app(1, "Trackwise", "rejected", { rejectReasons: ["Add a privacy policy link"] })];
+    const location = renderConsole("/developer-console?app=1&details=1");
+    fireEvent.click(await screen.findByRole("button", { name: "Submit for review" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Trackwise is in review" })).toBeTruthy();
+    expect(location.history?.at(-1)).toBe("/developer-console?app=1");
+    expect(server.calls.filter(call => call.method !== "GET")).toEqual([
+      { url: "/api/developer-apps/1/submit", method: "POST", body: undefined },
+    ]);
+    expect(screen.queryByText("Credentials")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
 });

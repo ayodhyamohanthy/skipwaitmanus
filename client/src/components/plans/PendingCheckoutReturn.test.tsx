@@ -15,6 +15,39 @@ describe("pending checkout return (GO-LIVE-1b)", () => {
   const getToken = async () => "token";
   const seedPass = () => window.sessionStorage.setItem("skipwait.pending-chargebee-checkout", JSON.stringify({ hostedPageId: "hp_1", role: "job_seeker", kind: "plan" }));
 
+  it("keeps recovery in the Goal presentation with one next-step action", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const { container } = render(<PendingCheckoutReturn role="job_seeker" getToken={getToken} />);
+    expect(container.querySelector(".g-scope")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your next step" })).toBeTruthy();
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    expect(container.querySelector(".workspace-empty, .brand-button, .empty-icon")).toBeNull();
+  });
+
+  it("retains a review receipt and stops retries without claiming activation", async () => {
+    seedPass();
+    const fetchMock = vi.fn(async () => ok({ status: "requires_review" }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PendingCheckoutReturn role="job_seeker" getToken={getToken} />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "We’re confirming your pass with the payment provider." })).toBeTruthy(), { timeout: 4_000 });
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout") ?? "null")).toEqual({ hostedPageId: "hp_1", role: "job_seeker", kind: "plan" });
+    expect(screen.queryByText("Your pass is active.")).toBeNull();
+  });
+
+  it("keeps the receipt after network failure and caps recovery at three attempts", async () => {
+    seedPass();
+    const fetchMock = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PendingCheckoutReturn role="job_seeker" getToken={getToken} />);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("heading", { name: "We’re confirming your payment." })).toBeTruthy();
+    expect(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout")).not.toBeNull();
+  });
+
   it("a pass checkout activates on return and says when it ends", async () => {
     seedPass();
     const fetchMock = vi.fn(async () => ok({ status: "activated", summary: { subscriptionCurrentTermEnd: "2026-11-20T00:00:00.000Z" } }));

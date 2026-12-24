@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
-// Goal /alerts (AYO-8, dark): goal line, next step = newest unread, needs-you
-// vs earlier hierarchy, mark-all-read, routing, flags-off kit control.
+// Released /alerts: goal line, next step = newest unread, needs-you vs earlier
+// hierarchy, mark-all-read and routing, without a surface override.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const authState = { isLoaded: true, isSignedIn: true };
+// ALERTS-ui: the digest switch is read live so this file covers off (the shipped value) and on.
+const alertsFlag = vi.hoisted(() => ({ on: false }));
+vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
+  ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
+  get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
+}));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ ...authState, userId: "u1", getToken: async () => "tok" }), SignInButton: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-const flagState = { on: true };
-vi.mock("@/lib/goalSurfaces", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/goalSurfaces")>();
-  return { ...actual, goalSurfaceOn: (id: string) => flagState.on && id === "alerts" };
-});
 vi.mock("@/hooks/usePersistFn", () => ({ usePersistFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "verified" }) }));
 vi.mock("@/components/alerts/SavedAlerts", () => ({ SavedAlerts: () => <div data-testid="saved-alerts" /> }));
@@ -38,10 +39,14 @@ vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit
     return { ok: serverState.ok, status: serverState.ok ? 200 : 500, json: async () => ({}) } as Response;
   }
   if (url === "/api/notifications") return { ok: true, status: 200, json: async () => ({ notifications: serverState.items }) } as Response;
+  if (url === "/api/seeker-job-alerts" && alertsFlag.on) return { ok: true, status: 200, json: async () => ({ alerts: [{ id: 4, query: "Backend Engineer", location: "Bengaluru", workMode: "remote", companySlug: null, paused: false, lastMatchedJobId: 0, lastSentAt: null, createdAt: "2026-12-01T00:00:00.000Z" }] }) } as Response;
   throw new Error("unexpected fetch " + url);
 }));
 
 import Alerts from "@/pages/Alerts";
+
+// Preload the real module without replacing the route's lazy component.
+beforeAll(async () => { await import("./goal/alerts/GoalAlerts"); });
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -49,7 +54,7 @@ function renderPage() {
 }
 
 describe("goal alerts", () => {
-  beforeEach(() => { authState.isLoaded = true; authState.isSignedIn = true; flagState.on = true; serverState.items = [...items]; serverState.ok = true; serverState.failOnce = []; serverState.block = null; serverState.readCalls = []; goMock.mockReset(); });
+  beforeEach(() => { alertsFlag.on = false; authState.isLoaded = true; authState.isSignedIn = true; serverState.items = [...items]; serverState.ok = true; serverState.failOnce = []; serverState.block = null; serverState.readCalls = []; goMock.mockReset(); });
   afterEach(() => { cleanup(); });
 
   it("opens on the goal with the newest unread as the next step", async () => {
@@ -121,10 +126,29 @@ describe("goal alerts", () => {
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
   });
 
-  it("flags off keeps the kit alerts", async () => {
-    flagState.on = false;
+  it("renders only the released goal page without a surface override", async () => {
     renderPage();
-    expect(await screen.findByText(/STAY IN THE LOOP/)).toBeTruthy();
-    expect(screen.queryByTestId("goal-alerts")).toBeNull();
+    expect(await screen.findByTestId("goal-alerts")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("See what needs you.");
+    expect(screen.queryByText("STAY IN THE LOOP")).toBeNull();
+  });
+
+  it("keeps the Saved view to watched companies while the digest switch is off", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Saved alerts" }));
+    expect(await screen.findByTestId("saved-alerts")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Watched companies" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Saved job searches/ })).toBeNull();
+  });
+
+  it("with the switch on, lists saved job searches above the watched companies", async () => {
+    alertsFlag.on = true;
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Saved alerts" }));
+    const searches = await screen.findByRole("region", { name: /Saved job searches/ });
+    expect(searches.textContent).toContain("Backend Engineer");
+    expect(screen.getByRole("heading", { name: "Watched companies" })).toBeTruthy();
+    expect(screen.getByTestId("saved-alerts")).toBeTruthy();
+    expect(searches.compareDocumentPosition(screen.getByTestId("saved-alerts")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

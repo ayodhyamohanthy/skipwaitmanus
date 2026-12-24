@@ -2,23 +2,23 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import BlockedPeople, { blockLabel } from "../components/settings/BlockedPeople";
+import { afterEach, describe, expect, it, vi } from "vitest";
+// D-048-K-kit: ported from the deleted kit BlockedPeople panel to the released
+// goal Settings > Privacy panel. The row-line case renders the row instead of
+// calling the (now private) label helper; every other assertion is unchanged.
+import { BlockedPeoplePanel } from "./goal/settings/privacyPanels";
 
-const { authState } = vi.hoisted(() => ({ authState: { isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token") } }));
+vi.mock("@/lib/trpc", () => ({ trpc: {} }));
 
-vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
-
-beforeEach(() => { authState.isSignedIn = true; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const ok = (json: unknown) => ({ ok: true, json: async () => json });
 const renderPanel = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><BlockedPeople /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><BlockedPeoplePanel getToken={async () => "test-token"} online /></QueryClientProvider>);
 };
 
-describe("BlockedPeople settings Panel", () => {
+describe("Blocked people settings panel", () => {
   it("lists blocks and removes one only after the server confirms the unblock", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "DELETE") return ok({ unblocked: true });
@@ -42,7 +42,7 @@ describe("BlockedPeople settings Panel", () => {
     expect(screen.getByText("Member · blocked · spam")).toBeTruthy();
   });
 
-  it("shows the kit empty state with no blocks", async () => {
+  it("shows the empty state with no blocks", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ blocks: [] })));
     renderPanel();
     expect(await screen.findByText("You haven't blocked anyone.")).toBeTruthy();
@@ -57,7 +57,9 @@ describe("BlockedPeople settings Panel", () => {
     expect(await screen.findByText("You haven't blocked anyone.")).toBeTruthy();
   });
 
-  it("builds the row line from what the server knows", () => {
-    expect(blockLabel({ id: 1, blockedUserId: 2, reason: "Asked for payment", createdAt: "not a date" })).toBe("Member · blocked · Asked for payment");
+  it("builds the row line from what the server knows", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ blocks: [{ id: 1, blockedUserId: 2, reason: "Asked for payment", createdAt: "not a date" }] })));
+    renderPanel();
+    expect(await screen.findByText("Member · blocked · Asked for payment")).toBeTruthy();
   });
 });

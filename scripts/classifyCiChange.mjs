@@ -45,8 +45,23 @@
  * default branch may take the fast path. A head that is empty against a twin
  * non-default base can still be substantive against `main`, and a retarget is
  * then a fresh `pull_request` run that decides again from its own pinned pair.
+ *
+ * CI-docs-light (D-542 (8), docs/plans/CI-speed-dec17.md). A second, separate
+ * answer: `docs_only=true` lets the build job and the component shards skip
+ * their heavy steps, while typecheck and the script tests still run. It is
+ * granted only after every guarantee above has already held for a NON-empty
+ * diff: a pull request event, two pinned SHAs, both reads succeeded and agree,
+ * the read came from a real merge base (L1), the base is the default branch
+ * (M1) and the event counts did not contradict the diff (H1). Then every
+ * changed path must pass `isDocsOnlyPath`, an ALLOW-list (never a deny-list):
+ * the queue file, documentation-type files under `docs/`, and Markdown at the
+ * root or under `design/` or `research/`. One path outside it, one path that is
+ * not a plain repository path, or one entry that is not a string runs the full
+ * suite. `--no-renames` already reports both sides of a move, so code moved
+ * into `docs/` still names its old path.
  */
-import { execFileSync } from "node:child_process";
+import { readGitOutput } from "./provenanceGitOutput.mjs";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 /** A pinned commit id: 40 or 64 lowercase hex characters. A branch name is not a SHA. */
@@ -57,6 +72,40 @@ const DIFF_OPTIONS = ["--no-renames", "--no-textconv", "--no-ext-diff"];
 
 /** The only comparison mode that may answer "empty": the pull request's own merge-base range. */
 export const TRUSTED_MODE = "merge-base";
+
+/** CI-docs-light: the queue file, the one non-Markdown file the docs-light path names on its own. */
+export const QUEUE_FILE = "docs/plans/assignments.json";
+
+/** One path segment: plain characters only, never empty, never `.`/`..`, never a hidden name. */
+const PLAIN_SEGMENT = /^[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*$/;
+const MAX_PATH_LENGTH = 1024;
+const MAX_PATH_DEPTH = 32;
+/** File types under `docs/` that no build, bundle, install or test runner executes. */
+const DOCS_EXTENSIONS = new Set(["md", "json", "png", "jpg", "jpeg", "webp", "gif", "txt"]);
+/** A package manifest is install input wherever it sits, so it is never documentation. */
+const INSTALL_MANIFESTS = new Set(["package.json", "package-lock.json"]);
+/** Top-level folders where Markdown, and only Markdown, is documentation. */
+const MARKDOWN_FOLDERS = new Set(["design", "research"]);
+
+/**
+ * CI-docs-light: is this one changed path documentation? An allow-list; any
+ * value that is not a plain repository path (absolute, `..`, `.`, empty or
+ * hidden segments, spaces, quotes, backslashes, git's quoted non-ASCII form,
+ * control characters, oversized) is not.
+ */
+export function isDocsOnlyPath(file) {
+  if (typeof file !== "string" || file.length === 0 || file.length > MAX_PATH_LENGTH) return false;
+  const segments = file.split("/");
+  if (segments.length > MAX_PATH_DEPTH || !segments.every((segment) => PLAIN_SEGMENT.test(segment))) return false;
+  if (file === QUEUE_FILE) return true;
+  const name = segments[segments.length - 1];
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return false;
+  const extension = name.slice(dot + 1);
+  if (segments[0] === "docs" && segments.length >= 2) return DOCS_EXTENSIONS.has(extension) && !INSTALL_MANIFESTS.has(name);
+  if (extension !== "md") return false;
+  return segments.length === 1 || MARKDOWN_FOLDERS.has(segments[0]);
+}
 
 /** A pinned commit id, or null when the value is not one. */
 export function parseSha(value) {
@@ -129,12 +178,12 @@ export function readGitDiff(base, head, run) {
 }
 
 function substantive(reason, changedFiles = null, mode = null) {
-  return { markerOnly: false, contradiction: false, reason, changedFiles, mode };
+  return { markerOnly: false, docsOnly: false, contradiction: false, reason, changedFiles, mode };
 }
 
 /** The event's own counts said zero, but the pinned diff says otherwise. That is a red job, not a full run. */
 function contradiction(reason, changedFiles, mode = null) {
-  return { markerOnly: false, contradiction: true, reason, changedFiles, mode };
+  return { markerOnly: false, docsOnly: false, contradiction: true, reason, changedFiles, mode };
 }
 
 /**
@@ -143,8 +192,40 @@ function contradiction(reason, changedFiles, mode = null) {
  * `eventClaimedEmpty` is the workflow's own evaluation of the event counts.
  * `baseIsDefaultBranch` is true only for a pull request opened against `main`.
  */
-export function decide({ eventName, base, head, diff, eventClaimedEmpty = false, baseIsDefaultBranch = false } = {}) {
+export function decide({ eventName, base, head, diff, eventClaimedEmpty = false, baseIsDefaultBranch = false, pushIsMain = false } = {}) {
   const mode = diff && typeof diff.mode === "string" ? diff.mode : null;
+  // CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, with the
+  // same trusted read and the same allow-list a docs-only pull request needs. This is the event that
+  // actually costs a cycle: a docs-only commit pushed to main used to run the whole matrix, and every
+  // full run on main also moves the deploy target forward. No other push, dispatch or re-run qualifies.
+  if (eventName === "push") {
+    if (!isTrue(pushIsMain)) return substantive("not a pull request, and not a push to main: every other push, dispatch and re-run runs the full required steps");
+    const pushBase = parseSha(base);
+    const pushHead = parseSha(head);
+    if (!pushBase || !pushHead) return substantive("the push's before or after is not a pinned commit SHA");
+    // A zero `before` is git's "no parent" (a created ref), not a commit this push changed anything from.
+    if (/^0+$/.test(pushBase)) return substantive("the push's before is the all-zero commit, so it names no parent to compare against");
+    if (pushBase === pushHead) return substantive("the push's before and after are the same commit");
+    if (!diff || diff.ok !== true || !Array.isArray(diff.files) || typeof diff.identical !== "boolean") {
+      return substantive(`the push diff could not be read: ${(diff && diff.reason) || "no result from the reader"}`);
+    }
+    const pushFiles = diff.files.filter((file) => typeof file === "string" && file.trim() !== "");
+    if (pushFiles.length === 0 || pushFiles.length !== diff.files.length || diff.identical) {
+      return substantive("the push diff is empty or its two reads disagree, so it is not trusted as documentation only");
+    }
+    const pushDocsOnly = mode === TRUSTED_MODE && diff.files.every((file) => isDocsOnlyPath(file));
+    if (pushDocsOnly) {
+      return {
+        markerOnly: false,
+        docsOnly: true,
+        contradiction: false,
+        reason: `${pushFiles.length} file(s) changed on a push to main, every one of them documentation on the allow-list`,
+        changedFiles: pushFiles.length,
+        mode,
+      };
+    }
+    return substantive(`${pushFiles.length} file(s) changed on a push to main`, pushFiles.length, mode);
+  }
   if (eventName !== "pull_request") {
     return substantive("not a pull request event: every push, dispatch and re-run runs the full required steps");
   }
@@ -168,7 +249,26 @@ export function decide({ eventName, base, head, diff, eventClaimedEmpty = false,
       mode,
     );
   }
-  if (!empty) return substantive(`${files.length} file(s) changed between the pinned base and head`, files.length, mode);
+  if (!empty) {
+    // CI-docs-light: the light path needs the same trusted read an empty answer
+    // needs (L1, M1), and every raw entry - not the filtered list - on the allow-list.
+    const docsOnly =
+      mode === TRUSTED_MODE &&
+      isTrue(baseIsDefaultBranch) &&
+      diff.files.length === files.length &&
+      diff.files.every((file) => isDocsOnlyPath(file));
+    if (docsOnly) {
+      return {
+        markerOnly: false,
+        docsOnly: true,
+        contradiction: false,
+        reason: `${files.length} file(s) changed, every one of them documentation on the allow-list`,
+        changedFiles: files.length,
+        mode,
+      };
+    }
+    return substantive(`${files.length} file(s) changed between the pinned base and head`, files.length, mode);
+  }
   // L1: an empty pinned pair is not proof that the pull request is empty.
   if (mode !== TRUSTED_MODE) {
     return substantive("no merge base resolved, so an empty pinned pair cannot prove the pull request is empty");
@@ -177,24 +277,62 @@ export function decide({ eventName, base, head, diff, eventClaimedEmpty = false,
   if (!isTrue(baseIsDefaultBranch)) {
     return substantive("the base is not the default branch, so an empty diff here is not an empty change to main");
   }
-  return { markerOnly: true, contradiction: false, reason: "no file changed between the pinned base and head", changedFiles: 0, mode };
+  return { markerOnly: true, docsOnly: false, contradiction: false, reason: "no file changed between the pinned base and head", changedFiles: 0, mode };
 }
 
 /** `git`, throwing on a non-zero exit with `status` set, so `readGitDiff` can tell 1 from a failure. */
 function gitRun(args) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return readGitOutput(args, { trim: false });
+}
+
+/** The test files outside `scripts/` that `vitest.config.ts` includes. */
+const NON_SCRIPT_TEST_FILE = /^(?:server\/.+\.(?:test|spec)\.ts|shared\/.+\.test\.ts|client\/src\/.+\.test\.tsx?)$/;
+/** A test that reads files from disk. */
+const READS_FILES = /\b(?:readFileSync|readFile|readdirSync|readdir|createReadStream|openSync)\b|new URL\(/;
+/** ...and names a doc: a Markdown file or the `docs` folder. */
+const NAMES_A_DOC = /\.md\b|\bdocs\b/;
+
+/**
+ * CI-docs-light: the tests the light path runs. `scripts/` (every script test:
+ * the decision register, the queue and the workflow pins) comes first, then
+ * every test outside it that reads files and names a doc, so a docs change that
+ * breaks a pin such as `shared/groupPlan.test.ts` (it reads a docs DDL) still
+ * fails before it lands. It is a deliberate superset: a test that cannot be read
+ * is kept, never dropped.
+ */
+export function selectDocsLightTests(files, read) {
+  const selected = [];
+  for (const file of files) {
+    if (typeof file !== "string" || !NON_SCRIPT_TEST_FILE.test(file)) continue;
+    let source;
+    try {
+      source = String(read(file));
+    } catch {
+      selected.push(file);
+      continue;
+    }
+    if (READS_FILES.test(source) && NAMES_A_DOC.test(source)) selected.push(file);
+  }
+  return ["scripts/", ...[...new Set(selected)].sort()];
 }
 
 /** Map a workflow environment onto the rule. An absent environment is substantive, never a crash. */
 export function classify(env = {}, read = readGitDiff) {
   const source = env ?? {};
   const eventName = typeof source.GITHUB_EVENT_NAME === "string" ? source.GITHUB_EVENT_NAME : "";
-  const base = parseSha(source.BASE_SHA);
-  const head = parseSha(source.HEAD_SHA);
   const eventClaimedEmpty = isTrue(source.EVENT_CLAIMED_EMPTY);
   const baseIsDefaultBranch = isTrue(source.BASE_IS_DEFAULT_BRANCH);
-  if (eventName !== "pull_request" || !base || !head || base === head) {
-    return decide({ eventName, base: source.BASE_SHA, head: source.HEAD_SHA, diff: { ok: false, reason: "not read" }, eventClaimedEmpty, baseIsDefaultBranch });
+  const pushIsMain = isTrue(source.PUSH_IS_MAIN);
+  // CI-docs-light-on-main: a push to main is read exactly like a pull request, from its own before/after pair.
+  // The pull request pair keeps its own names, so nothing about that read changed.
+  const isPush = eventName === "push";
+  const rawBase = isPush ? source.PUSH_BASE_SHA : source.BASE_SHA;
+  const rawHead = isPush ? source.PUSH_HEAD_SHA : source.HEAD_SHA;
+  const base = parseSha(rawBase);
+  const head = parseSha(rawHead);
+  const readable = eventName === "pull_request" || (isPush && pushIsMain);
+  if (!readable || !base || !head || base === head) {
+    return decide({ eventName, base: rawBase, head: rawHead, diff: { ok: false, reason: "not read" }, eventClaimedEmpty, baseIsDefaultBranch, pushIsMain });
   }
   let diff;
   try {
@@ -202,25 +340,39 @@ export function classify(env = {}, read = readGitDiff) {
   } catch (error) {
     diff = { ok: false, reason: describe(error) };
   }
-  return decide({ eventName, base, head, diff, eventClaimedEmpty, baseIsDefaultBranch });
+  return decide({ eventName, base, head, diff, eventClaimedEmpty, baseIsDefaultBranch, pushIsMain });
 }
 
 /**
  * The workflow entry point. Prints only `key=value` lines on stdout, so
  * `>> "$GITHUB_OUTPUT"` stays valid; everything human goes to stderr.
  *
- * Exit 0 means "decided": `marker_only=true` grants the fast path, `false` runs
+ * Exit 0 means "decided": `marker_only=true` grants the fast path,
+ * `docs_only=true` the docs-light path (CI-docs-light), and both `false` run
  * the full steps. Exit 1 is reserved for H1's contradiction - the event said
  * nothing changed and the pinned diff says otherwise - so the required job goes
  * red instead of passing on a false empty.
  */
 export function runCli(argv = [], env = process.env, read = readGitDiff, write = (chunk) => process.stdout.write(chunk)) {
+  if (argv.includes("--docs-light-tests")) {
+    // CI-docs-light: one test filter per line for the light Vitest step. Any
+    // failure exits 1, so that step goes red instead of running fewer tests.
+    try {
+      const tracked = readGitOutput(["ls-files", "-z"], { trim: false }).split("\0").filter(Boolean);
+      write(`${selectDocsLightTests(tracked, (file) => readFileSync(file, "utf8")).join("\n")}\n`);
+      return 0;
+    } catch (error) {
+      process.stderr.write(`classify-ci-change: could not list the docs-light tests: ${describe(error)}\n`);
+      return 1;
+    }
+  }
   const verdict = classify(env, read);
   const changed = typeof verdict.changedFiles === "number" ? String(verdict.changedFiles) : "unknown";
   const mode = typeof verdict.mode === "string" ? verdict.mode : "unread";
   write(
     [
       `marker_only=${verdict.markerOnly ? "true" : "false"}`,
+      `docs_only=${verdict.docsOnly ? "true" : "false"}`,
       `contradiction=${verdict.contradiction ? "true" : "false"}`,
       `mode=${mode}`,
       `reason=${verdict.reason.replace(/\s+/g, " ").trim()}`,
@@ -229,7 +381,7 @@ export function runCli(argv = [], env = process.env, read = readGitDiff, write =
     ].join("\n"),
   );
   process.stderr.write(
-    `classify-ci-change: ${verdict.contradiction ? "contradiction" : verdict.markerOnly ? "marker" : "substantive"} - ${verdict.reason}\n`,
+    `classify-ci-change: ${verdict.contradiction ? "contradiction" : verdict.markerOnly ? "marker" : verdict.docsOnly ? "docs-light" : "substantive"} - ${verdict.reason}\n`,
   );
   if (verdict.contradiction) {
     process.stderr.write(

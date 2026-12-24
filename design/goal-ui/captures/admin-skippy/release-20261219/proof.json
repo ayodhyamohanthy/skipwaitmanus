@@ -1,0 +1,139 @@
+{
+  "ranAt": "2026-12-18T23:58:10.855Z",
+  "origin": "http://127.0.0.1:3122",
+  "database": "skipwait_adminskip",
+  "switch": "SKIPPIE_ADMIN_ENABLED=true",
+  "guards": {
+    "signedOutAsk": 401,
+    "seekerAsk": 403,
+    "seekerCard": 403
+  },
+  "toolProbes": [
+    {
+      "question": "which job is overdue",
+      "status": 200,
+      "toolsUsed": [
+        "job_runs"
+      ],
+      "mode": "rules"
+    },
+    {
+      "question": "parked payments",
+      "status": 200,
+      "toolsUsed": [
+        "parked_payments"
+      ],
+      "mode": "rules"
+    },
+    {
+      "question": "sentry errors",
+      "status": 200,
+      "toolsUsed": [
+        "sentry_issues"
+      ],
+      "mode": "rules"
+    },
+    {
+      "question": "what version is deployed",
+      "status": 200,
+      "toolsUsed": [
+        "deploy_health"
+      ],
+      "mode": "rules"
+    }
+  ],
+  "widths": [
+    {
+      "width": 1280,
+      "height": 900,
+      "answerMode": "rules",
+      "toolsUsed": [
+        "money_check"
+      ],
+      "cardAction": "draft_pr_description",
+      "decision": "approve",
+      "secondDecisionStatus": 409,
+      "wrongAdminStatus": 404,
+      "axeViolations": [],
+      "overflow": 0,
+      "files": [
+        "admin-skippy-chat-1280.png",
+        "admin-skippy-card-1280.png",
+        "admin-skippy-card-approve-1280.png"
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "answerMode": "rules",
+      "toolsUsed": [
+        "money_check"
+      ],
+      "cardAction": "draft_pr_description",
+      "decision": "deny",
+      "secondDecisionStatus": 409,
+      "wrongAdminStatus": 404,
+      "axeViolations": [],
+      "overflow": 0,
+      "files": [
+        "admin-skippy-chat-390.png",
+        "admin-skippy-card-390.png",
+        "admin-skippy-card-deny-390.png"
+      ]
+    }
+  ],
+  "dailyCap": {
+    "accepted": 40,
+    "overCapStatus": 429
+  },
+  "audit": [
+    {
+      "action": "admin.skippie_ask",
+      "outcome": "success",
+      "count": 48
+    },
+    {
+      "action": "admin.skippie_card_approved",
+      "outcome": "success",
+      "count": 1
+    },
+    {
+      "action": "admin.skippie_card_approved",
+      "outcome": "denied",
+      "count": 3
+    },
+    {
+      "action": "admin.skippie_card_denied",
+      "outcome": "success",
+      "count": 1
+    },
+    {
+      "action": "admin.skippie_card_denied",
+      "outcome": "denied",
+      "count": 1
+    },
+    {
+      "action": "admin.skippie_card_denied_access",
+      "outcome": "denied",
+      "count": 1
+    },
+    {
+      "action": "admin.skippie_card_proposed",
+      "outcome": "success",
+      "count": 2
+    },
+    {
+      "action": "admin.skippie_denied",
+      "outcome": "denied",
+      "count": 1
+    }
+  ],
+  "checks": {
+    "liveReadToolsAnswer": true,
+    "lowRiskCardOnly": true,
+    "oneUseCards": true,
+    "wrongAdminRefused": true,
+    "axeClean": true,
+    "noHorizontalOverflow": true
+  }
+}

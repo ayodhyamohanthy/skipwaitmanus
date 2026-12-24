@@ -56,9 +56,11 @@ describe("company routing from Target Role URLs", () => {
     expect(verifiedEmployerDomainFromCandidates(candidates, ["acme.com", "linkedin.com"])).toBe("acme.com");
   });
 
-  it("uses LinkedIn's public job-posting representation and extracts its company card only as a verified-domain candidate", () => {
-    expect(publicEmployerPageUrls("https://www.linkedin.com/jobs/view/4448866119/?trackingId=example#details")).toEqual(["https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/4448866119"]);
-    expect(publicEmployerPageUrls("https://www.indeed.com/viewjob?jk=123")).toEqual(["https://www.indeed.com/viewjob?jk=123"]);
+  it("never builds page fetches for a forbidden host (LinkedIn, Indeed) and keeps an own-domain page", () => {
+    // JOBS-url-any: a host we may not read is never fetched to check, even through its public guest address.
+    expect(publicEmployerPageUrls("https://www.linkedin.com/jobs/view/4448866119/?trackingId=example#details")).toEqual([]);
+    expect(publicEmployerPageUrls("https://www.indeed.com/viewjob?jk=123")).toEqual([]);
+    expect(publicEmployerPageUrls("https://careers.acme.com/jobs/1")).toEqual(["https://careers.acme.com/jobs/1"]);
     const candidates = employerCandidatesFromJobPageHtml('<a class="topcard__org-name-link">Rubrik</a>');
     expect(candidates).toEqual(["rubrik"]);
     expect(verifiedEmployerDomainFromCandidates(candidates, ["rubrik.com", "linkedin.com"])).toBe("rubrik.com");

@@ -1,0 +1,92 @@
+import { isDemandEligibleSeeker } from "../shared/companyDemand";
+
+// D-637 (ADMIN-flow-health-funnel): the admin flow-health "Referral funnel" counts claims and
+// decisions from the durable request history, not the row's current shape.
+// - A personal-link ask carries referrerId from creation while pending (D-050), so referrerId
+//   cannot prove an employee acted.
+// - A pass, claim lapse, allocation lapse or step-back resets referrerId to null, so a real claim
+//   would vanish.
+// - A seeker withdrawal or an unclaimed expiry is not a referral decision, while a pass returns
+//   the request to pending.
+// Counts only: no person, email, request text or per-person row enters or leaves this module.
+//
+// `review` is the approval written by the claimed-request review route
+// (server/db.ts reviewReferralRequest) and is listed beside approve in the same way as
+// DECISION_ACTIONS and PUBLIC_PROOF_DECISION_ACTIONS.
+export const FLOW_HEALTH_CLAIM_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
+export const FLOW_HEALTH_DECISION_ACTIONS = ["approve", "review", "pass", "decline"] as const;
+/** Every transition action the funnel query reads; a superset of the decision actions. */
+export const FLOW_HEALTH_TRANSITION_ACTIONS = FLOW_HEALTH_CLAIM_ACTIONS;
+
+/** Legacy rows that ended in an employee decision before transition events existed. */
+export const FLOW_HEALTH_LEGACY_DECIDED_STATUSES = ["approved", "declined", "intro_made", "interview", "offer"] as const;
+
+const CLAIM_ACTIONS: ReadonlySet<string> = new Set(FLOW_HEALTH_CLAIM_ACTIONS);
+const DECISION_ACTIONS: ReadonlySet<string> = new Set(FLOW_HEALTH_DECISION_ACTIONS);
+const LEGACY_DECIDED_STATUSES: ReadonlySet<string> = new Set(FLOW_HEALTH_LEGACY_DECIDED_STATUSES);
+
+export type FlowHealthFunnelRequest = {
+  id: number;
+  status: string;
+  referrerId: number | null;
+  waitingForCoverage: boolean;
+  /** D-807: the real-ask scope fields the flow-health query already reads. */
+  companyDomain?: string | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
+
+export type FlowHealthFunnelTransition = {
+  referralRequestId: number;
+  action: string;
+};
+
+export type FlowHealthFunnel = {
+  requestsCreated: number;
+  requestsClaimed: number;
+  decisionsRecorded: number;
+  waitingForCoverage: number;
+};
+
+/**
+ * Build the four lifetime funnel numbers.
+ *
+ * - `requestsClaimed`: distinct requests a verified employee acted on — a claim, approve, review,
+ *   pass or decline transition, or a legacy decided status.
+ * - `decisionsRecorded`: distinct requests with a recorded approve, review, pass or decline
+ *   transition, or a legacy decided status. A withdrawal or unclaimed expiry never counts.
+ * - `waitingForCoverage`: pending requests whose row is waiting for company coverage (D-733).
+ * - Transitions for ids outside `requests` are ignored so filtered-out (sandbox) requests never count.
+ * - D-807: the real-ask scope (operator domains, admin accounts, suspended users and suspended
+ *   canonical people) is applied before every count, the same rule as the coverage-gap table and
+ *   the D-018 baseline (D-593/D-704/D-710).
+ */
+export function buildFlowHealthFunnel(
+  requests: readonly FlowHealthFunnelRequest[],
+  transitions: readonly FlowHealthFunnelTransition[],
+  operatorDomains: readonly string[] = [],
+): FlowHealthFunnel {
+  const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  const realRequests = requests.filter(request => !operator.has((request.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(request));
+  const requestIds = new Set(realRequests.map(request => request.id));
+  const claimed = new Set<number>();
+  const decided = new Set<number>();
+  for (const request of realRequests) {
+    if (LEGACY_DECIDED_STATUSES.has(request.status)) {
+      claimed.add(request.id);
+      decided.add(request.id);
+    }
+  }
+  for (const transition of transitions) {
+    if (!requestIds.has(transition.referralRequestId)) continue;
+    if (CLAIM_ACTIONS.has(transition.action)) claimed.add(transition.referralRequestId);
+    if (DECISION_ACTIONS.has(transition.action)) decided.add(transition.referralRequestId);
+  }
+  return {
+    requestsCreated: realRequests.length,
+    requestsClaimed: claimed.size,
+    decisionsRecorded: decided.size,
+    waitingForCoverage: realRequests.filter(request => request.status === "pending" && request.waitingForCoverage === true).length,
+  };
+}

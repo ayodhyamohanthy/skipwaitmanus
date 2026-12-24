@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+// REFER-conversation-rules (D-886, D-517 (4)): a rules request shows the poster's rules beside the
+// seeker's answers on the deciding conversation page, and the pass flow offers the rule-named
+// decline choices (phone GoalSheet and desktop GoalPassReasons), matching the queue.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ReferrerConversation, type ReferrerConversationProps } from "./ReferrerConversation";
+
+vi.mock("@/components/goal", async () => ({
+  ...await vi.importActual<typeof import("@/components/goal")>("@/components/goal"),
+  GoalAppShell: ({ children }: { children: React.ReactNode }) => <main className="g-scope">{children}</main>,
+  useOnlineStatus: () => true,
+}));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 77, getToken: async () => null, openSignIn: vi.fn() }),
+  useUser: () => ({ user: null }),
+  SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+}));
+vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
+vi.mock("@/pages/explore/CareersPageLink", () => ({ CareersPageLink: () => null }));
+
+const rules = [
+  { kind: "check" as const, text: "Meet every must-have in the job post" },
+  { kind: "ask" as const, text: "Tell me in one line why this role" },
+];
+const answers = [
+  { kind: "check" as const, met: true as const },
+  { kind: "ask" as const, answer: "I have shipped two payments platforms." },
+];
+const pending: NonNullable<ReferrerConversationProps["request"]> = {
+  id: 601, title: "Platform Engineer", pitch: "I build reliable systems.", candidateName: null,
+  targetRoleUrl: null, companyDomain: "example.com", companyName: "Example Works",
+  companyInitials: "EW", jobFunction: "Engineering", status: "pending", referrerId: null,
+  referrerMessage: null, createdAt: null, attachments: [], attachmentCount: 0,
+};
+const rulesRequest: NonNullable<ReferrerConversationProps["request"]> = { ...pending, rules, ruleAnswers: answers, rulesStillMatch: true };
+
+const onDeclineRule = vi.fn(async () => {});
+const props: ReferrerConversationProps = {
+  request: pending, role: "referrer-pending", viewerId: 77, failure: "", loading: false,
+  onReload: vi.fn(), returnPath: "/inbox", passed: false, ownName: null,
+  messages: [], messageError: "", referenceId: null, canMessage: false, draft: "", setDraft: vi.fn(),
+  sending: false, onSend: vi.fn(), onAccept: async () => {}, onPass: async () => {}, onDeclineRule,
+  onMarkReferred: async () => {}, onExtendReferredDeadline: async () => {}, onStepBack: async () => {},
+};
+
+function stubPhone(phone: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: phone && query === "(max-width: 640px)", media: query, addEventListener() {}, removeEventListener() {},
+  }));
+}
+
+beforeEach(() => {
+  onDeclineRule.mockClear();
+  stubPhone(false);
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "unavailable" }) };
+    return { ok: false, status: 404, json: async () => ({ error: "not found" }) };
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("REFER-conversation-rules (D-886): rules and rule-named decline on the conversation page", () => {
+  it("shows the poster's rules and the seeker's answers on the deciding conversation page", () => {
+    render(<ReferrerConversation {...props} request={rulesRequest} />);
+    const block = screen.getByTestId("post-rules-review");
+    expect(within(block).getByText("2 rules before asking")).toBeTruthy();
+    expect(within(block).getByText("Meet every must-have in the job post")).toBeTruthy();
+    expect(within(block).getByText("Seeker confirmed they meet this.")).toBeTruthy();
+    expect(within(block).getByText("Tell me in one line why this role")).toBeTruthy();
+    expect(within(block).getByText("Answer: “I have shipped two payments platforms.”")).toBeTruthy();
+  });
+
+  it("renders no rules block for a plain request", () => {
+    render(<ReferrerConversation {...props} />);
+    expect(screen.queryByTestId("post-rules-review")).toBeNull();
+  });
+
+  it("offers the rule-named decline choices in the phone pass sheet and calls onDeclineRule with the rule index", async () => {
+    stubPhone(true);
+    render(<ReferrerConversation {...props} request={rulesRequest} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const choices = await screen.findByTestId("post-rules-decline");
+    expect(within(choices).getByRole("button", { name: "Didn't follow: Meet every must-have in the job post" })).toBeTruthy();
+    expect(within(choices).getByRole("button", { name: "Didn't follow: Tell me in one line why this role" })).toBeTruthy();
+    expect(within(choices).getByRole("button", { name: "Not a fit for this role" })).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    fireEvent.click(within(choices).getByRole("button", { name: "Didn't follow: Tell me in one line why this role" }));
+    await waitFor(() => expect(onDeclineRule).toHaveBeenCalledWith(1));
+  });
+
+  it("offers the rule-named decline choices in the desktop pass popover", async () => {
+    render(<ReferrerConversation {...props} request={rulesRequest} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const choices = await screen.findByTestId("post-rules-decline");
+    expect(within(choices).getByRole("button", { name: "Didn't follow: Meet every must-have in the job post" })).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    fireEvent.click(within(choices).getByRole("button", { name: "Didn't follow: Meet every must-have in the job post" }));
+    await waitFor(() => expect(onDeclineRule).toHaveBeenCalledWith(0));
+  });
+
+  it("keeps the general pass reasons and no rule choices for a plain request", async () => {
+    stubPhone(true);
+    render(<ReferrerConversation {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    expect(screen.queryByTestId("post-rules-decline")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(7);
+  });
+
+  it("starts clean after Cancel and reopening the desktop pass popover", async () => {
+    render(<ReferrerConversation {...props} request={rulesRequest} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const first = await screen.findAllByRole("radio");
+    fireEvent.click(first[2]);
+    expect(first[2].getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryAllByRole("radio")).toHaveLength(0));
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const reopened = await screen.findAllByRole("radio");
+    expect(reopened.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByRole("button", { name: /^Pass$/ }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("a digit typed in the pre-accept question textarea is not swallowed and preselects no pass reason", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "can_ask", claimEventId: 500, replyDeadlineAt: "2027-01-01T00:00:00.000Z" }) };
+      return { ok: false, status: 404, json: async () => ({ error: "not found" }) };
+    }));
+    render(<ReferrerConversation {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask one anonymous question" }));
+    const textarea = screen.getByLabelText("Your question");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const radios = await screen.findAllByRole("radio");
+    expect(radios).toHaveLength(7);
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
+});

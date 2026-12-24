@@ -1,3 +1,5 @@
+import type * as ReferralTitleModule from "./referralTitle";
+vi.mock("./referralTitle", async original => ({ ...await original<typeof ReferralTitleModule>(), resolveReferralRoleTitle: vi.fn(async () => null) }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableColumns, getTableName, SQL, type SQL as SQLQuery } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";

@@ -1,11 +1,16 @@
 // Shared journey helpers (GATE-e2e-journeys, D-212). Every journey fails on any
 // page error or any 5xx response in any browser context it opens, and signs
 // people in only through the dev plane (/api/dev-auth/login) or the sessions
-// scripts/seed-test-accounts.ts minted (e2e/.auth/seed.json).
+// scripts/seed-test-accounts.ts minted (e2e/.auth/seed.json). The seeded
+// referrer is a plain test_seed session; the seeder confirmed its work email in
+// that same session through the real step-up send/verify handlers, with the
+// code captured locally (D-057 §0b.8a), so the referrer gate lets it act.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base, expect, type BrowserContext, type Page, type Request } from "playwright/test";
+import { pdfFixture } from "../server/fixtures/documents/pdf";
+import { BOTH_ROLES_COPY, BOTH_ROLES_PROMPT_DISMISS_PATH } from "../shared/bothRolesPrompt";
 
 export { expect };
 
@@ -26,7 +31,7 @@ type Fixtures = {
   breakage: string[];
   /** A fresh, watched, signed-out browser context. */
   newContext: () => Promise<BrowserContext>;
-  /** A watched page signed in as the seeded verified referrer at acme.example. */
+  /** A watched page signed in as the seeded verified referrer at acme.example, its session already stepped up. */
   referrerPage: Page;
 };
 
@@ -53,6 +58,12 @@ export const test = base.extend<Fixtures>({
   referrerPage: async ({ newContext, baseURL }, use) => {
     const context = await newContext();
     await context.addCookies([{ name: "app_session_id", value: seededCookie(SEEDED_REFERRER_EMAIL), url: baseURL! }]);
+    // The gate is unchanged: this session acts only because its own step-up proof exists. Fail loudly if it does not.
+    const access = await context.request.get("/api/company-referrals/access");
+    expect(access.status(), "the seeded referrer's /access").toBe(200);
+    const verdict = (await access.json()) as { verifiedCompanyAccess?: boolean; codeRequired?: boolean };
+    expect(verdict.verifiedCompanyAccess, "the seeded referrer is verified at acme.example").toBe(true);
+    expect(verdict.codeRequired, "the seeded referrer session has no step-up proof; re-run node scripts/e2e-server.mjs start").not.toBe(true);
     await use(await context.newPage());
   },
 });
@@ -81,7 +92,7 @@ export async function devSignIn(context: BrowserContext, name = "E2E Seeker"): P
  */
 export async function routeSignInThroughDevPlane(context: BrowserContext): Promise<{ signedIn: () => boolean; returnTo: () => string | null }> {
   let returnTo: string | null = null;
-  await context.route(/\/api\/auth\/workos\/sign-in(\?|$)/, async route => {
+  await context.route(/(?:\/api\/auth\/workos\/sign-in|\/sign-in)(?:\?|$)/, async route => {
     returnTo = new URL(route.request().url()).searchParams.get("returnTo");
     await devSignIn(context);
     await route.fulfill({ status: 302, headers: { location: returnTo ?? "/" } });
@@ -110,12 +121,15 @@ export async function writeAsk(page: Page, jobLink = acmeJobLink()): Promise<str
   return jobLink;
 }
 
+/** A tiny, structurally valid PDF the released upload checker accepts (UPLOAD_ACTIVE_CONTENT_CHECK). */
+export const resumePdfBuffer = () => pdfFixture();
+
 /** Attaches a tiny PDF resume through the composer's own file input. */
 export async function attachResume(page: Page) {
   await page.locator("[data-skipwait-screen='ask'] input[type=file]").first().setInputFiles({
     name: "e2e-resume.pdf",
     mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n"),
+    buffer: resumePdfBuffer(),
   });
 }
 
@@ -127,7 +141,7 @@ export function isAskPost(request: Request): boolean {
 export async function sendAsk(page: Page): Promise<{ body: Record<string, unknown>; status: number }> {
   const posted = page.waitForRequest(isAskPost);
   const answered = page.waitForResponse(response => isAskPost(response.request()));
-  await page.getByRole("button", { name: "Send ask" }).click();
+  await page.getByRole("button", { name: "Send referral request" }).click();
   const body = JSON.parse((await posted).postData() ?? "{}") as Record<string, unknown>;
   const response = await answered;
   return { body, status: response.status() };
@@ -139,6 +153,26 @@ export function expectCreated(status: number) {
   expect(status, "the ask was created").toBeLessThan(300);
 }
 
+/**
+ * Dismisses the first-request "Where do you work now?" sheet when this release
+ * offers it (BOTH_ROLES_PROMPT on), so unrelated journeys can continue past its
+ * modal layer. Returns false when the sheet does not appear.
+ */
+export async function dismissBothRolesPromptIfShown(page: Page): Promise<boolean> {
+  const sheet = page.getByTestId("both-roles-sheet");
+  try {
+    await sheet.waitFor({ state: "visible", timeout: 5_000 });
+  } catch {
+    return false;
+  }
+  const dismissed = page.waitForResponse(response => response.request().method() === "POST"
+    && new URL(response.url()).pathname === BOTH_ROLES_PROMPT_DISMISS_PATH);
+  await sheet.getByRole("button", { name: BOTH_ROLES_COPY.notNow, exact: true }).click();
+  expect((await dismissed).status(), "dismissing the both-roles sheet").toBe(200);
+  await expect(sheet).toHaveCount(0);
+  return true;
+}
+
 /** A signed-in seeker sends one ask to acme.example from /ask. */
 export async function seekerSendsAcmeAsk(context: BrowserContext): Promise<void> {
   await devSignIn(context);
@@ -148,23 +182,24 @@ export async function seekerSendsAcmeAsk(context: BrowserContext): Promise<void>
   await attachResume(page);
   const { status } = await sendAsk(page);
   expectCreated(status);
-  await expect(page.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
   await page.close();
 }
 
-/** The shell's balance chip, read as the screen labels it ("2 credits" / "2 referrals", D-180). */
+/** The shell's balance chip, read as the screen labels it ("2 referrals left", D-180, D-344). */
 export async function readBalance(page: Page): Promise<number> {
-  // GoalShell's pill: aria-label "<n> credits available. Open credit details".
-  const chip = page.getByRole("link", { name: /^\d+ (credits?|referrals?) available/i }).first();
+  // GoalShell's pill: aria-label "<n> referrals left. Open plan details" (D-344; it said
+  // "<n> credits available" before). The old wording still matches so a stale build reads too.
+  const chip = page.getByRole("link", { name: /^\d+ (credits?|referrals?) (available|left)\b/i }).first();
   await expect(chip).toBeVisible();
   const value = Number((await chip.innerText()).match(/\d+/)?.[0]);
   expect(Number.isFinite(value)).toBeTruthy();
   return value;
 }
 
-/** The compose screen's cost line ("Uses 1 credit ..."), read as the number it quotes. */
+/** The compose cost line names the amount deducted from the balance before Send. */
 export function costLine(page: Page) {
-  return page.getByText(/^Uses \d+ (credit|referral)s?\b/i).first();
+  return page.getByText(/^Uses \d+ from your balance\b/i).first();
 }
 
 export async function quotedCost(page: Page): Promise<number> {

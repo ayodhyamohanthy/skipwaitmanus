@@ -8,8 +8,23 @@ import { ASSISTANT_PLAN_REQUIRED_MESSAGE } from "../shared/assistant";
 import { COMPANY_CAP_REACHED, COMPANY_COVERAGE_CHANGED, SLOT_CAP_REACHED, companyCapCopy, slotsFullCopy, type OpenAskSlots } from "../shared/openAskSlots";
 import { SHOWCASE_HARD_CAP, type PlanEntitlements } from "../shared/planEntitlements";
 import { MAX_OPEN_ASKS_PER_COMPANY } from "../shared/planCatalog";
+import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { ASK_TTL_MS } from "../shared/referral";
 import { assignedAskNotHeldCondition } from "./heldAsk";
+import type { AcceptedAskCost } from "../shared/acceptedAskCost";
+
+export class AskPriceChangedError extends Error {
+  readonly code = "ask_price_changed";
+  constructor(readonly currentCost: AcceptedAskCost) {
+    super("Your referral balance changed. Nothing was sent or charged. Review the current cost and confirm again.");
+    this.name = "AskPriceChangedError";
+  }
+}
+
+export class ReferralPricingUnavailableError extends Error {
+  readonly code = "not_on_sale";
+  constructor() { super("Referral pricing is unavailable. Nothing was sent or charged. Refresh before trying again."); this.name = "ReferralPricingUnavailableError"; }
+}
 
 /**
  * The caller's open asks: pending and unexpired. Mirrors the expiry rules (D-061):
@@ -24,15 +39,22 @@ import { assignedAskNotHeldCondition } from "./heldAsk";
  */
 export function openAskCondition(userId: number, nowMs: number): SQL {
   const cutoff = new Date(nowMs - ASK_TTL_MS);
+  // D-174: with the ask clocks off nothing expires, so every pending ask that has reached a referrer
+  // (not waiting for coverage) keeps its slot until it is answered or withdrawn, whether or not any
+  // employee claimed it. Dropping only the age windows would leave the assigned-only clause and
+  // stop counting unclaimed asks (the "Open requests 0 of 3 beside 2 active requests" defect).
+  const open = ASK_NO_EXPIRY_ENABLED
+    ? undefined
+    : or(
+        and(isNotNull(referralRequests.referrerId), assignedAskNotHeldCondition()),
+        and(isNotNull(referralRequests.coverageVisibleAt), gt(referralRequests.coverageVisibleAt, cutoff)),
+        and(isNull(referralRequests.coverageVisibleAt), gt(referralRequests.createdAt, cutoff)),
+      );
   const condition = and(
     eq(referralRequests.jobSeekerId, userId),
     eq(referralRequests.status, "pending"),
     eq(referralRequests.waitingForCoverage, false),
-    or(
-      and(isNotNull(referralRequests.referrerId), assignedAskNotHeldCondition()),
-      and(isNotNull(referralRequests.coverageVisibleAt), gt(referralRequests.coverageVisibleAt, cutoff)),
-      and(isNull(referralRequests.coverageVisibleAt), gt(referralRequests.createdAt, cutoff)),
-    ),
+    open,
   );
   if (!condition) throw new Error("Open-ask condition could not be built");
   return condition;
@@ -57,7 +79,7 @@ export class CoverageOpenedUpError extends Error {
   readonly code = COMPANY_COVERAGE_CHANGED;
   readonly companyDomain: string;
   constructor(companyDomain: string) {
-    super("This company just opened up to referrals, so sending now uses its cost in credits. Nothing was sent and nothing was charged - check the live price and send again if it works for you.");
+    super("This company just opened up to referrals, so sending now uses its referral cost. Nothing was sent and nothing was charged - check the live price and send again if it works for you.");
     this.name = "CoverageOpenedUpError";
     this.companyDomain = companyDomain;
   }

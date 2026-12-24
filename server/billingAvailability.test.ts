@@ -1,3 +1,4 @@
+import { ITEM_PRICE_LOOKUP_TIMEOUT_MS } from "./chargebeeSubscriptionApi";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { planPrice, type CatalogPrice } from "../shared/billingCatalog";
 import { PROBE_DEADLINE_MS, availablePriceIds, clearPriceAvailabilityCache, isPriceAvailable, itemPriceAvailability, priceAvailability } from "./billingAvailability";
@@ -62,11 +63,12 @@ describe("billing availability", () => {
   });
 
   it("keeps the probe budget above the provider layer's own abort", () => {
-    // server/chargebeeSubscriptionApi.ts stops one item price lookup at 8s. A
-    // tighter app backstop would report a working but slow provider as
-    // "unknown" and make the catalog refuse prices it can actually read
-    // (a live cold resolve of the whole catalog measures 7.0-7.6s).
-    expect(PROBE_DEADLINE_MS).toBeGreaterThan(8_000);
+    // server/chargebeeSubscriptionApi.ts stops one item price lookup at
+    // ITEM_PRICE_LOOKUP_TIMEOUT_MS. A tighter app backstop would report a
+    // working but slow provider as "unknown" and make the catalog refuse prices
+    // it can actually read (a live cold resolve of the whole catalog measures
+    // 7.0-7.6s).
+    expect(PROBE_DEADLINE_MS).toBeGreaterThan(ITEM_PRICE_LOOKUP_TIMEOUT_MS);
   });
 
   it("reports unknown ids and saleable ids together for a whole catalog", async () => {
@@ -81,5 +83,39 @@ describe("billing availability", () => {
     expect([...report.available]).toEqual([start.itemPriceId]);
     expect([...report.unknown]).toEqual([prices[1].itemPriceId]);
     expect(await availablePriceIds(prices, { credentials, lookup: async () => liveStart })).toEqual(new Set([start.itemPriceId]));
+  });
+});
+
+describe("a retired item price is not a disagreement (billing-noise)", () => {
+  const catalogWarnings = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter(call => String(call[0]).includes("does not match the catalog"));
+
+  it("stays silent for an archived price and still says missing, because it can never be sold", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const archived: ProviderItemPrice = { ...liveStart, status: "archived", price: 100 } as ProviderItemPrice;
+    clearPriceAvailabilityCache();
+    await expect(itemPriceAvailability(start, { credentials, lookup: async () => archived })).resolves.toBe("missing");
+    expect(catalogWarnings(warn)).toEqual([]);
+  });
+
+  it("still warns for an active price that disagrees, and carries both sides", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const wrong: ProviderItemPrice = { ...liveStart, price: 100 } as ProviderItemPrice;
+    clearPriceAvailabilityCache();
+    await expect(itemPriceAvailability(start, { credentials, lookup: async () => wrong })).resolves.toBe("missing");
+    const call = catalogWarnings(warn)[0];
+    expect(call).toBeTruthy();
+    expect(call?.[1]).toEqual({
+      itemPriceId: start.itemPriceId,
+      expected: { currency: start.currency, amount: start.amount },
+      actual: { currency: liveStart.currency_code, price: 100, status: "active" },
+    });
+  });
+
+  it("says available and warns about nothing when an active price matches", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    clearPriceAvailabilityCache();
+    await expect(itemPriceAvailability(start, { credentials, lookup: async () => liveStart })).resolves.toBe("available");
+    expect(catalogWarnings(warn)).toEqual([]);
   });
 });

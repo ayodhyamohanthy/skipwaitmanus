@@ -1,0 +1,24 @@
+{
+  "id": "ASK-touch-targets",
+  "title": "The /ask page's text actions are below the 44x44 phone target rule: Add a piece of work is 121x16 at 390 and 222x36 at 320, Sign in is 42x44, and Add one in Settings and both Try again buttons have no 44px hit area (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-touch-targets.md",
+  "tier": 2,
+  "lane": "ask-touch-targets",
+  "branch": "agent/queue/ask-touch-targets",
+  "status": "todo",
+  "syncedTo": "D-1092",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/ask/PinnedWorkPicker.tsx",
+    "client/src/components/ask/EvidenceChoices.tsx",
+    "client/src/pages/explore/ask.pinnedWork.test.tsx",
+    "client/src/components/ask/evidenceChoices.test.tsx",
+    "design/goal-ui/captures/ask-touch-targets/",
+    "docs/plans/ASK-touch-targets.md",
+    "docs/plans/tasks/1379-ASK-touch-targets.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey request page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web ed5a98ad1), Playwright on https://skipwait.me/ask signed out at 390x844 and 320x568: Add a piece of work link 121x16 at 390 and 222x36 at 320, Sign in button 42x44 at both; code read main 23fbcf47c: client/src/components/ask/PinnedWorkPicker.tsx:56 Add a piece of work link font-semibold underline (no g-hit/min-h-11), :52 Try again min-h-11; client/src/components/ask/EvidenceChoices.tsx:67 Sign in min-h-11 (44 tall, 42 wide), :76 Try again, :80 Add one in Settings link; the AI-summary checkbox sits inside a 324x122 label so the label is the tap target; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these /ask text actions (board and open PRs checked 22 Dec 2026): SEEKER-dialog-trigger-state (D-1083, PR #4606) is dialog triggers, REFER-signin-touch-targets (D-1084, PR #4594) and REFER-workspace-nav-touch-targets (D-1092, PR #4645) are referrer surfaces, ASK-evidence-signed-out (done) added the signed-out evidence line, COPY-referral-words is copy only. Fix per packet docs/plans/ASK-touch-targets.md: give the Add a piece of work link, Add one in Settings link, Sign in button and both Try again buttons a 44px phone target (g-hit or min-h-11 inline-flex items-center / min-w-11), keeping copy, hrefs and behaviour unchanged; red-first assertions in client/src/pages/explore/ask.pinnedWork.test.tsx and client/src/components/ask/evidenceChoices.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-touch-targets.md."
+}

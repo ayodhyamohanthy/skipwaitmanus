@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See every message skipwait.me sends." } as const;
 
@@ -20,28 +22,29 @@ const TEMPLATES: readonly Template[] = [
   { name: "Work-email code", channel: "Email", trigger: "Sent when a referrer requests a one-time code. 6 digits, 10-minute expiry, 5 attempts.", subject: "Your skipwait.me verification code", body: ["Your skipwait.me verification code is ⟨6-digit code⟩. It expires in 10 minutes and works once.", "If you did not request it, ignore this email - nothing changes."], code: true },
   { name: "Password reset", channel: "Email", trigger: "Sent when someone asks to reset a password. Neutral reply: always “check your email”, whether the account exists or not. 1-hour single-use link.", subject: "Reset your skipwait.me password", body: ["You asked to reset your skipwait.me password. This link works for 1 hour, once: ⟨reset link⟩", "If you did not ask for this, ignore this email — nothing changes. Passwords are managed through secure sign-in; you can also continue with email from the sign-in page."], cta: "Reset link (in the email body)" },
   { name: "Welcome", channel: "Email", trigger: "Sent after first sign-in with the honest next step for the account type." },
-  { name: "Request claimed", channel: "Email + in-app", trigger: "A verified employee claims a pending ask. Seeker sees company domain only.", subject: "Your referral request was claimed — ⟨company⟩", body: ["A verified employee at ⟨company⟩ claimed your private referral request."] },
-  { name: "Ask accepted", channel: "Email + in-app", trigger: "A referrer accepts. Messaging opens; identities follow the accept rules.", subject: "Your referral was accepted — ⟨company⟩", body: ["A verified employee at ⟨company⟩ accepted your private referral request."], cta: "Open conversation" },
-  { name: "Ask passed", channel: "Email + in-app", trigger: "A referrer passes. The ask stays active for other employees; the slot is not freed.", subject: "Update on your referral request — ⟨company⟩", body: ["Your request at ⟨company⟩ remains visible to other verified employees."], cta: "Find another referrer" },
+  { name: "Request claimed", channel: "Email + in-app", trigger: "A verified employee claims a pending referral request. Seeker sees company domain only.", subject: "Your referral request was claimed — ⟨company⟩", body: ["A verified employee at ⟨company⟩ claimed your private referral request."] },
+  { name: "Referral accepted", channel: "Email + in-app", trigger: "A referrer accepts. Messaging opens; identities follow the accept rules.", subject: "Your referral was accepted — ⟨company⟩", body: ["A verified employee at ⟨company⟩ accepted your private referral request."], cta: "Open conversation" },
+  { name: "Referral passed", channel: "Email + in-app", trigger: "A referrer passes. The referral request stays active for other employees; the slot is not freed.", subject: "Update on your referral request — ⟨company⟩", body: ["Your request at ⟨company⟩ remains visible to other verified employees."], cta: "Find another referrer" },
   { name: "New message", channel: "In-app", trigger: "A private message arrives in an accepted conversation." },
-  { name: "Waiting for coverage", channel: "In-app", trigger: "An ask has no verified employees available yet at the company." },
-  { name: "Slot opened", channel: "Email", trigger: "A referrer opens capacity and waiting asks become reviewable.", subject: "Private referral review available at ⟨company⟩", body: ["A referral review is now available at ⟨company⟩", "A verified employee opened review capacity for your private request. This does not guarantee an introduction, interview, or hiring outcome."], cta: "View private request" },
+  { name: "Waiting for coverage", channel: "In-app", trigger: "A referral request has no verified employees available yet at the company." },
+  { name: "Slot opened", channel: "Email", trigger: "A referrer opens capacity and waiting referral requests become reviewable.", subject: "Private referral review available at ⟨company⟩", body: ["A referral review is now available at ⟨company⟩", "A verified employee opened review capacity for your private request. This does not guarantee an introduction, interview, or hiring outcome."], cta: "View private request" },
   { name: "Review ready", channel: "Email + Slack", trigger: "A private review link is prepared for a verified employee. Never includes candidate content.", subject: "Private referral review at ⟨company⟩", body: ["A private review is ready at ⟨company⟩", "Reviewing is optional and never costs you anything. Sign in with your verified company email before any decision is recorded.", "Opening this link never records a decision. Review and confirm on skipwait.me."], cta: "Open private review" },
   { name: "Re-verify reminder", channel: "Email", trigger: "A work-email verification approaches its re-check window." },
   { name: "Report outcome", channel: "In-app", trigger: "A safety report the user filed reaches resolved or dismissed.", push: "Update on your report", body: ["Our safety team reviewed your report and took action. Thank you for flagging it."] },
-  { name: "Payment receipt / failed", channel: "Email", trigger: "A credit purchase or subscription event confirms — or a payment fails with next steps." },
+  { name: "Payment receipt / failed", channel: "Email", trigger: "A purchase or subscription event confirms — or a payment fails with next steps." },
 ];
 
 const SENDER = "skipwait.me <noreply@skipwait.me>";
 
 export default function GoalEmails() {
+  useGoalPageTitle("emailPreviews");
   const [selected, setSelected] = useState<string>(TEMPLATES[0].name);
   const template: Template = TEMPLATES.find(item => item.name === selected) ?? TEMPLATES[0];
   const emailed = template.channel !== "In-app";
   return (
     <main data-skipwait-screen="emails" data-goal-page="emails" className="g-scope min-h-dvh bg-g-canvas px-5 py-8 font-g-sans text-g-ink">
       <header className="mx-auto flex max-w-6xl items-center justify-between py-4">
-        <Link href="/" className="inline-flex items-center" aria-label="skipwait.me home"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" /></Link>
+        <Link href="/" className="inline-flex items-center" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></Link>
         <span className="text-g-meta font-semibold text-g-ink-3">EMAIL & IN-APP TEMPLATES</span>
       </header>
       <div className="mx-auto max-w-6xl">
@@ -72,7 +75,7 @@ export default function GoalEmails() {
               {template.subject ? <p className="font-semibold text-g-ink">{template.subject}</p> : <p className="font-semibold text-g-ink">{template.name}</p>}
             </div>
             <div className="p-8">
-              <img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" />
+              <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" />
               {(template.body ?? [template.trigger]).map(line => <p key={line} className="mt-4 leading-relaxed text-g-ink">{line}</p>)}
               {template.body ? <p className="mt-4 leading-relaxed text-g-ink-3">Fired when: {template.trigger.replace(/^Sent when /, "")}</p> : null}
               <p className="mt-4 leading-relaxed text-g-ink-3">Sent by: {template.channel}</p>

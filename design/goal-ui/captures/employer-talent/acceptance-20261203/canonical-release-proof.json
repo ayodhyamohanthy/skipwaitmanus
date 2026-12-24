@@ -1,0 +1,33 @@
+{
+  "proofs": [
+    {
+      "surface": "api",
+      "url": "https://skipwait.me/api/health/ready",
+      "method": "GET",
+      "no_cache_request": true,
+      "cache_buster_used": true,
+      "fetched_at": "2026-12-03T07:23:50.435646+00:00",
+      "http_status": 200,
+      "canonical_host": "skipwait.me",
+      "ok": true,
+      "state": "ready",
+      "service": "skipwait-api",
+      "commitSha": "465888991abcd3099f10fb25a0d5999131e83967",
+      "matches_QA_release_identity": true
+    },
+    {
+      "surface": "web",
+      "url": "https://skipwait.me/",
+      "method": "GET",
+      "no_cache_request": true,
+      "cache_buster_used": true,
+      "fetched_at": "2026-12-03T07:23:49.933530+00:00",
+      "http_status": 200,
+      "canonical_host": "skipwait.me",
+      "git_commit": "39217177393472c7d279d8db11cf436ec491000c",
+      "matches_QA_release_identity": true
+    }
+  ],
+  "all_http200": true,
+  "api_ready": true
+}

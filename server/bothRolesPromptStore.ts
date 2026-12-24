@@ -1,0 +1,171 @@
+import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import type { getDb } from "./db";
+import { canonicalPeople, operationalActivityLogs, profiles, referralRequests, users } from "../drizzle/schema";
+import {
+  BOTH_ROLES_PROMPT_DISMISS_ACTION,
+  bothRolesPromptDismissMetadataSchema,
+  type BothRolesPromptDismissRequest,
+} from "../shared/bothRolesPrompt";
+import { drizzleOwnEmployerStore, type OwnEmployerDb } from "./ownEmployerGuard";
+
+export type BothRolesPromptDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+type BothRolesPromptReceipt = Pick<
+  typeof operationalActivityLogs.$inferSelect,
+  "action" | "actorUserId" | "outcome" | "resourceType" | "resourceId" | "metadata"
+>;
+
+export type BothRolesPromptStore = {
+  personUserIds(userId: number): Promise<readonly number[]>;
+  hasVerifiedWorkEmail(userIds: readonly number[]): Promise<boolean>;
+  firstRequestIds(userIds: readonly number[]): Promise<readonly number[]>;
+  dismissed(userIds: readonly number[], requestId: number): Promise<boolean>;
+  dismiss(input: BothRolesPromptDismissRequest & { userId: number }): Promise<"recorded" | "replayed" | "not_eligible">;
+};
+
+type DismissalScope = {
+  readonly personId: number | null;
+  readonly userIds: readonly number[];
+};
+
+function matchingResourceIds(scope: DismissalScope): readonly string[] {
+  return scope.personId === null
+    ? scope.userIds.map(userId => `user:${userId}`)
+    : [`person:${scope.personId}`];
+}
+
+/** Parse only a receipt whose scope matches this person's canonical rows. Malformed matches fail closed. */
+export function readBothRolesPromptDismissal(rows: readonly BothRolesPromptReceipt[], scope: DismissalScope, requestId: number): boolean {
+  const resourceIds = matchingResourceIds(scope);
+  for (const row of rows) {
+    const matchesScope = (row.resourceType === "both_roles_prompt" && row.resourceId !== null && resourceIds.includes(row.resourceId))
+      || (row.actorUserId !== null && scope.userIds.includes(row.actorUserId));
+    if (!matchesScope) continue;
+    const metadata = typeof row.metadata === "string" ? parseMetadata(row.metadata) : null;
+    if (row.action !== BOTH_ROLES_PROMPT_DISMISS_ACTION || row.outcome !== "success" || row.resourceType !== "both_roles_prompt" || metadata === null) {
+      throw new Error("Malformed both-role dismissal receipt");
+    }
+    if (metadata.requestId === requestId) return true;
+  }
+  return false;
+}
+
+function parseMetadata(raw: string) {
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return null; }
+  const parsed = bothRolesPromptDismissMetadataSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The store's read queries as builders, so tests can pin the SQL without a database. */
+export function bothRolesPromptQueries(db: OwnEmployerDb) {
+  return {
+    firstRequests: (userIds: readonly number[]) => db.select({ id: referralRequests.id }).from(referralRequests)
+      .where(inArray(referralRequests.jobSeekerId, [...userIds])).orderBy(asc(referralRequests.id)).limit(2),
+    dismissals: (userIds: readonly number[], resourceIds: readonly string[]) => db.select({
+      action: operationalActivityLogs.action,
+      actorUserId: operationalActivityLogs.actorUserId,
+      outcome: operationalActivityLogs.outcome,
+      resourceType: operationalActivityLogs.resourceType,
+      resourceId: operationalActivityLogs.resourceId,
+      metadata: operationalActivityLogs.metadata,
+    }).from(operationalActivityLogs).where(and(
+      eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_DISMISS_ACTION),
+      or(
+        inArray(operationalActivityLogs.actorUserId, [...userIds]),
+        inArray(operationalActivityLogs.resourceId, [...resourceIds]),
+      ),
+    )),
+  };
+}
+
+type LockedPerson = DismissalScope & { readonly active: boolean };
+
+async function lockedPerson(tx: Parameters<Parameters<BothRolesPromptDb["transaction"]>[0]>[0], userId: number): Promise<LockedPerson | null> {
+  const observed = (await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId })
+    .from(users).where(eq(users.id, userId)).limit(1))[0];
+  if (!observed) return null;
+
+  if (observed.canonicalPersonId === null) {
+    const account = (await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
+      .from(users).where(eq(users.id, userId)).limit(1).for("update"))[0];
+    if (!account || account.canonicalPersonId !== null) throw new Error("Canonical identity changed during prompt dismissal");
+    return { personId: null, userIds: [account.id], active: !account.suspended };
+  }
+
+  const person = (await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason })
+    .from(canonicalPeople).where(eq(canonicalPeople.id, observed.canonicalPersonId)).limit(1).for("update"))[0];
+  if (!person) throw new Error("Canonical identity is unavailable");
+  const accounts = await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
+    .from(users).where(eq(users.canonicalPersonId, person.id)).orderBy(asc(users.id)).for("update");
+  const actor = accounts.find(account => account.id === userId);
+  if (!actor || actor.canonicalPersonId !== person.id) throw new Error("Canonical identity changed during prompt dismissal");
+  return {
+    personId: person.id,
+    userIds: accounts.map(account => account.id),
+    active: !person.suspended && person.reviewReason === null && accounts.every(account => !account.suspended),
+  };
+}
+
+export function drizzleBothRolesPromptStore(db: BothRolesPromptDb): BothRolesPromptStore {
+  const person = drizzleOwnEmployerStore(db);
+  const queries = bothRolesPromptQueries(db);
+  return {
+    personUserIds: userId => person.personUserIds(userId),
+    async hasVerifiedWorkEmail(userIds) {
+      const rows = await person.verifiedWorkEmails(userIds);
+      return rows.some(row => row.workEmailVerifiedAt !== null && Boolean(row.workEmailDomain));
+    },
+    async firstRequestIds(userIds) {
+      if (userIds.length === 0) return [];
+      return (await queries.firstRequests(userIds)).map(row => row.id);
+    },
+    async dismissed(userIds, requestId) {
+      if (userIds.length === 0) return false;
+      const own = (await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userIds[0])).limit(1))[0];
+      const scope = { personId: own?.canonicalPersonId ?? null, userIds };
+      const rows = await queries.dismissals(userIds, matchingResourceIds(scope));
+      return readBothRolesPromptDismissal(rows, scope, requestId);
+    },
+    async dismiss(input) {
+      return db.transaction(async tx => {
+        const scope = await lockedPerson(tx, input.userId);
+        if (!scope?.active) return "not_eligible";
+        const requests = scope.userIds.length === 0 ? [] : await tx.select({ id: referralRequests.id })
+          .from(referralRequests).where(inArray(referralRequests.jobSeekerId, [...scope.userIds]))
+          .orderBy(asc(referralRequests.id)).limit(2);
+        if (requests.length === 0 || requests[0]?.id !== input.requestId) return "not_eligible";
+
+        const dismissalRows = await tx.select({
+          action: operationalActivityLogs.action,
+          actorUserId: operationalActivityLogs.actorUserId,
+          outcome: operationalActivityLogs.outcome,
+          resourceType: operationalActivityLogs.resourceType,
+          resourceId: operationalActivityLogs.resourceId,
+          metadata: operationalActivityLogs.metadata,
+        }).from(operationalActivityLogs).where(and(
+          eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_DISMISS_ACTION),
+          or(
+            inArray(operationalActivityLogs.actorUserId, [...scope.userIds]),
+            inArray(operationalActivityLogs.resourceId, [...matchingResourceIds(scope)]),
+          ),
+        ));
+        if (readBothRolesPromptDismissal(dismissalRows, scope, input.requestId)) return "replayed";
+        if (requests.length !== 1) return "not_eligible";
+
+        const verified = await tx.select({ userId: profiles.userId }).from(profiles)
+          .where(and(inArray(profiles.userId, [...scope.userIds]), isNotNull(profiles.workEmailVerifiedAt))).limit(1);
+        if (verified.length > 0) return "not_eligible";
+        await tx.insert(operationalActivityLogs).values({
+          actorUserId: input.userId,
+          action: BOTH_ROLES_PROMPT_DISMISS_ACTION,
+          outcome: "success",
+          resourceType: "both_roles_prompt",
+          resourceId: matchingResourceIds(scope)[0] ?? `user:${input.userId}`,
+          metadata: JSON.stringify({ version: 1, requestId: input.requestId }),
+        });
+        return "recorded";
+      }, { isolationLevel: "read committed" });
+    },
+  };
+}
