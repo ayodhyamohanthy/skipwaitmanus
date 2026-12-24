@@ -37363,6 +37363,42 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1220 CEO review: #4992 — measured 23 Dec 2026 on build 597bd3963, /explore?q=wipro at 390x844: logo fetch from commons.wikimedia.org took 6.24s / incomplete at ~5s / 5.04s; last network resource at 9.59s / 12.35s / 12.29s; longest single request on the page, longer than /api/search (1.35s, 4.22s) and /api/companies (2.10s). Code: server/companyDiscoveryRanking.ts:9,164-167 logoUrlOf builds the Commons Special:FilePath URL from Wikidata P154; server/companyDiscovery.ts:275-276 puts it on the discovered company; shared/companies.ts:249 carries logoUrl; client/src/pages/Explore.tsx:637-651 DiscoveredLogo renders <img src={logoUrl}> with initial fallback; functions/_middleware.ts:246 CSP img-src allows https:. Fix per packet: remove the third-party hotlink (same-origin proxy/cache, self-host, or lettered placeholder) so /explore makes zero requests to commons.wikimedia.org and the initial still shows when no logo is available. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-company-logos.md."
+    },
+    {
+      "id": "GROWTH-signup-attribution",
+      "title": "Signup attribution: store the journey campaign/channel on the account and split signups in admin (#4845)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-signup-attribution.md",
+      "tier": 2,
+      "lane": "growth-signup-attribution",
+      "branch": "agent/queue/growth-signup-attribution",
+      "status": "todo",
+      "syncedTo": "D-1223",
+      "dependsOn": [],
+      "owns": [
+        "drizzle/schema.ts",
+        "drizzle/deploy/0188_signup_attribution.sql",
+        "shared/signupAttribution.ts",
+        "shared/signupAttribution.test.ts",
+        "server/signupAttribution.ts",
+        "server/signupAttribution.test.ts",
+        "server/accountPreferences.ts",
+        "server/accountPreferences.test.ts",
+        "server/privateReferralRoutes.ts",
+        "server/privateReferralRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/lib/useSignupAttributionSync.ts",
+        "client/src/lib/useSignupAttributionSync.test.ts",
+        "client/src/App.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/GoalSignupAttributionPanel.tsx",
+        "client/src/pages/goal/admin-ops/GoalSignupAttributionPanel.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "docs/plans/GROWTH-signup-attribution.md",
+        "docs/plans/tasks/1452-GROWTH-signup-attribution.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1223 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
     }
   ]
 }
