@@ -98,6 +98,12 @@ async function main() {
 
 main().catch(error => {
   const message = String(error instanceof Error ? error.message : error);
-  console.error(`failed: ${token ? message.split(token).join("<redacted>") : message}`);
+  // The access token is never printed. If it somehow reached the error text the text is dropped rather than filtered:
+  // a redaction still carries the secret into the log call, which is what CodeQL's clear-text-logging rule reports
+  // (it flagged the split/join form on this file). Nothing derived from the environment reaches the log.
+  const printed = token && message.includes(token)
+    ? "<the error text contained the access token, so it is not printed>"
+    : message;
+  console.error(`failed: ${printed}`);
   process.exitCode = 1;
 });
