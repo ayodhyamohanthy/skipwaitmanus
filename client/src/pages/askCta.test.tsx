@@ -100,6 +100,15 @@ describe("Ask CTA next step and blocked recovery", () => {
     fireEvent.click(screen.getByRole("button",{name:"Send referral request"}));
     expect(await screen.findByText("Referral request sent to Wipro.")).toBeTruthy(); expect(posts(fetchMock)).toHaveLength(1);
   });
+  it("moves the tap to the missing field and says what is wrong there (#5415)", async () => {
+    const fetchMock = stub(); renderPage(); fillLink();
+    (Element.prototype as unknown as { scrollIntoView: () => void }).scrollIntoView = () => {};
+    fireEvent.click(screen.getByRole("button",{name:"Send referral request"}));
+    // The words have to be at the field the person lands on, not only beside the button they left. Re-query each
+    // time: this page re-renders on its own queries, so a node captured before the tap is already detached.
+    await waitFor(()=>expect((document.querySelector('[data-ask-send-field="reasons"]') as HTMLElement)?.textContent).toContain("Write your reasons first"));
+    expect(posts(fetchMock)).toHaveLength(0);
+  });
   it("shows offline guidance and never posts", async () => {
     Object.defineProperty(navigator,"onLine",{configurable:true,value:false});
     const fetchMock=stub();renderPage();fillLink();fillReasons();
