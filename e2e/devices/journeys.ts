@@ -254,7 +254,30 @@ async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expec
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
   const verdict = noShowWarningVerdict(expectation, { ready, online, visible });
-  if (!verdict.ok) throw new Error(`${role} no-show warning: ${verdict.reason}`);
+  if (verdict.ok) return;
+  // A missing warning is either the wrong surface (the sentence lives on another screen) or the flag being off for this
+  // account. Those are different findings, so the failure records what THIS screen holds and then what /ask holds, since
+  // /ask is where the component is mounted for a seeker.
+  const here = await noShowSurface(page);
+  let elsewhere = "not read";
+  if (role === "seeker") {
+    const back = page.url();
+    await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }).catch(() => {});
+    elsewhere = await noShowSurface(page);
+    await page.goto(back, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }).catch(() => {});
+  }
+  throw new Error(`${role} no-show warning: ${verdict.reason} [this screen: ${here}] [on /ask: ${elsewhere}]`);
+}
+
+/** What a screen holds of the no-show sentence: the component's testid, and any warning-shaped text it shows instead. */
+async function noShowSurface(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const testids = [...document.querySelectorAll("[data-testid^=\"no-show\"]")].map(element => `${element.getAttribute("data-testid")}${(element as HTMLElement).offsetParent === null ? "(hidden)" : ""}`);
+    const pattern = /no.?show|suspend|permanent|banned|waste|wasting/i;
+    const hits = [...document.querySelectorAll("p,li,span,div")].filter(element => element.children.length === 0 && pattern.test(element.textContent ?? ""))
+      .map(element => (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 90)).slice(0, 4);
+    return `testids=[${testids.join(" | ") || "none"}] warning_text=[${hits.join(" | ") || "none"}] path=${location.pathname}`;
+  }).catch(() => "unreadable");
 }
 
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
