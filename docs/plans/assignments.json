@@ -35479,10 +35479,12 @@
       "packet": "docs/plans/REFER-otp-landing-repeat.md",
       "tier": 2,
       "lane": "refer-otp-landing-repeat",
-      "branch": "agent/queue/refer-otp-landing-repeat",
+      "branch": "agent/queue/refer-otp-landing-repeat-live-20261224",
       "status": "todo",
       "syncedTo": "D-1144",
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-test-inbox-signin"
+      ],
       "epic": "ROADMAP",
       "owns": [
         "client/src/pages/goal/referrer/GoalReferrer.tsx",
