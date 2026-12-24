@@ -1041,3 +1041,19 @@ A check that inspects a config file must parse the structure it asserts on, neve
 ## A lane proves its branch contains current main before it reports a suite green (owner, 23 Dec 2026)
 
 A suite that passed on a branch cut from an older main proves the branch, not the merge. #5013's failing shard did not exist in the lane's tree, so its local run was green while CI's was red, and #4986 hit the same shape the same afternoon and cost a round trip to explain. Before reporting a suite green, merge current main into the branch and re-run: the proof is the merged head and the run on that head, never the local pass.
+
+## One branch, one PR: a branch never carries another unmerged branch's commits (owner, 24 Dec 2026)
+
+Three changes worked in one clone produced a stack: the consent commit, the chunk-reload commit on top of
+it, and the release-verify commit on top of that. Three PRs, three branches, and every branch contained
+its predecessor. Merging the middle PR landed all three commits, so the chunk-reload PR was already on
+main while its own check set was red and a lane was reporting it blocked; its own merge then recorded the
+head it already had, which reads like a push to main and was not one. Nobody pushed to main and no check
+was skipped - the commits rode in on a merge that was green for the merged head. The damage was to the
+record, and the record is how a lane proves what production contains.
+
+Cut every branch from `origin/main` and keep only its own change in it. A lane that needs two changes
+opens two PRs from main, in the order it wants them merged. A lane that finds its PR's commits already in
+main closes the PR and says which merge carried them, rather than merging a head that is already an
+ancestor: a merged PR whose merge commit is its own head is indistinguishable from a bypass when someone
+reads it later, and the next person to read it will spend the same hour deciding whether to trust main.
