@@ -122,6 +122,34 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 // 429 `cf-mitigated: challenge` to this client while curl on the same URL and body answered 200 (nvidia is the clean
 // pair: identical POST, 429 to Node, 200 with a total to curl). The read stays limited to the CXS search endpoint and
 // posting pages: no apply, no account, no form, nothing behind a login.
+// JOBS-phenom (D-1126, owner, 23 Dec 2026). Measured 23 Dec 2026 15:05-15:09 IST with the catalog's own client
+// identity (JOB_SOURCE_USER_AGENT, POST /widgets, the site's refineSearch body). All three answered 200 to that
+// client and to a browser UA, with the same totals, and none of the three disallows /widgets in robots.txt
+// (adobe and mastercard disallow */jobcart, */chatbot, */apply; cisco also disallows */px-widgets, which is a
+// different path from /widgets):
+//   careers.adobe.com       total 275,  first "Engineering Manager, Site Reliability & Developer Experience"
+//   careers.cisco.com       total 1304, first "Director, Pricing Strategy and Monetization (Remote)"
+//   careers.mastercard.com  total 486,  first "Sales Manager, Public Sector and Healthcare Services"
+// Every other zero-job employer probed the same day answered nothing at /widgets, so the list stays at three.
+export const ADMITTED_PHENOM_HOSTS = [
+  "careers.adobe.com",
+  "careers.cisco.com",
+  "careers.mastercard.com",
+] as const;
+export type AdmittedPhenomHost = (typeof ADMITTED_PHENOM_HOSTS)[number];
+
+let admittedPhenomHosts: readonly string[] = ADMITTED_PHENOM_HOSTS;
+
+/** Test seam only, mirroring the workday one: the reader's tests exercise a host production does not admit. */
+export function setAdmittedPhenomHostsForTests(hosts: readonly string[] | null): void {
+  admittedPhenomHosts = hosts ?? ADMITTED_PHENOM_HOSTS;
+}
+
+/** Exact host match, lowercased: no suffix match, no wildcard, no bare-domain admission. */
+export function phenomHostAdmitted(host: string): boolean {
+  return admittedPhenomHosts.some(entry => entry.toLowerCase() === host.toLowerCase());
+}
+
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
@@ -191,6 +219,9 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): a public, keyless postings API, admitted with its own
   // decision and proof (Freshworks, 114 postings) rather than as part of an older group.
   if (key === "smartrecruiters") return true;
+  // JOBS-phenom (D-1126, owner, 23 Dec 2026): the provider name carries no blanket permission; only an admitted
+  // career-site host does, and only the three measured on 23 Dec are on the list.
+  if (key === "phenom") return typeof host === "string" && phenomHostAdmitted(host);
   // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.

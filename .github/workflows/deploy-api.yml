@@ -435,6 +435,11 @@ jobs:
           NEWDB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
           NEWDB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
           TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
+          # PUSH-vapid-transport: the pair and the endpoint encryption key ride the version upload; unset
+          # keeps the existing Worker binding, so push stays exactly as it is.
+          PUSH_VAPID_PUBLIC_KEY: ${{ secrets.PUSH_VAPID_PUBLIC_KEY }}
+          PUSH_VAPID_PRIVATE_KEY: ${{ secrets.PUSH_VAPID_PRIVATE_KEY }}
+          PUSH_ENDPOINT_ENCRYPTION_KEY: ${{ secrets.PUSH_ENDPOINT_ENCRYPTION_KEY }}
           REVIEWER_RESET: ${{ inputs.reset_reviewer_passwords == true }}
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}

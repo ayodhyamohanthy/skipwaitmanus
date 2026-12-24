@@ -413,9 +413,14 @@ export const safetyReports = mysqlTable("safetyReports", {
   status: mysqlEnum("status", ["open", "under_review", "resolved", "dismissed"]).default("open").notNull(),
   severity: varchar("severity", { length: 8 }).default("normal").notNull(),
   dueAt: timestamp("dueAt"),
+  // NO-SHOW-ban (D-1131): the confirmed call a no-show report is about, and - while the
+  // reported account is suspended pending review - the moment that provisional hold lapses
+  // if nobody decides. A permanent ban has no lapse.
+  callId: int("callId"),
+  holdLapsesAt: timestamp("holdLapsesAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("safety_reports_reporter_idx").on(table.reporterUserId), index("safety_reports_status_idx").on(table.status)]);
+}, table => [index("safety_reports_reporter_idx").on(table.reporterUserId), index("safety_reports_status_idx").on(table.status), index("safety_reports_call_idx").on(table.callId)]);
 
 // Per-report case file (task 5 phase 1): reviewer notes and the audit trail. Admin-visible only.
 export const moderationEvents = mysqlTable("moderationEvents", {
@@ -438,6 +443,48 @@ export const moderationEvidence = mysqlTable("moderationEvidence", {
   sentAt: timestamp("sentAt").notNull(),
   capturedAt: timestamp("capturedAt").defaultNow().notNull(),
 }, table => [index("moderation_evidence_report_idx").on(table.reportId, table.seq)]);
+
+// NO-SHOW-ban (D-1131, 23 Dec 2026): the call both sides agreed, which is what a no-show is
+// measured against. Either side proposes; the other side confirms, and only a confirmed call
+// whose start time has passed can carry a no-show report. Attendance is recorded per side so a
+// report can never be the only statement on file. Additive, empty table.
+export const referralCalls = mysqlTable("referralCalls", {
+  id: int("id").autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),
+  proposedByUserId: int("proposedByUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  startsAt: timestamp("startsAt").notNull(),
+  minutes: int("minutes").notNull().default(15),
+  status: mysqlEnum("status", ["proposed", "confirmed", "declined", "cancelled"]).default("proposed").notNull(),
+  confirmedAt: timestamp("confirmedAt"),
+  seekerAttendance: mysqlEnum("seekerAttendance", ["pending", "attended", "missed"]).default("pending").notNull(),
+  referrerAttendance: mysqlEnum("referrerAttendance", ["pending", "attended", "missed"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  index("referral_calls_request_idx").on(table.referralRequestId, table.startsAt),
+  index("referral_calls_status_idx").on(table.status, table.startsAt),
+]);
+
+// NO-SHOW-ban (D-1131): what a permanent ban is enforced on. Only hashes are stored - the
+// banned person's email and mobile are normalised (one number, one key) and hashed with the
+// deployment pepper, so the table never holds an address in the clear. nameKey is recorded for
+// the reviewer and matched as a signal only: people share names, so a name alone never blocks a
+// sign-up. A row per identity, so one ban can block an email and a mobile independently.
+export const bannedIdentities = mysqlTable("bannedIdentities", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").references(() => users.id, { onDelete: "set null" }),
+  reportId: int("reportId").references(() => safetyReports.id, { onDelete: "set null" }),
+  emailHash: varchar("emailHash", { length: 64 }),
+  phoneHash: varchar("phoneHash", { length: 64 }),
+  nameKey: varchar("nameKey", { length: 120 }),
+  reason: varchar("reason", { length: 600 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  index("banned_identities_email_idx").on(table.emailHash),
+  index("banned_identities_phone_idx").on(table.phoneHash),
+  index("banned_identities_name_idx").on(table.nameKey),
+  index("banned_identities_user_idx").on(table.userId),
+]);
 
 // Per-account display preferences (queue task 25). NULL = use this device.
 export const accountPreferences = mysqlTable("accountPreferences", {

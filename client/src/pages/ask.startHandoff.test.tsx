@@ -13,6 +13,9 @@ import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
 import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
 import Ask from "./Ask";
+import GoalStart from "./goal/start/GoalStart";
+
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => null }));
 
 const { go, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -83,6 +86,19 @@ describe("the /start hand-off into the real ask form", () => {
     writeHandoff(Date.now());
     renderPage();
     await waitFor(() => expect(linkInput().value).toBe(LINK));
+  });
+
+  it("shows the link a fresh /start Continue confirmed, not an older saved prefill's job or reasons (D-1146)", async () => {
+    localStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "https://jobs.ashbyhq.com/airwallex/089c7a41-f382-4312-a24c-b98121cc132d", note: "I led the payments launch at my last company.", savedAt: Date.now() - 60_000 }));
+    window.history.replaceState({}, "", "/start");
+    const startView = render(<GoalStart />);
+    fireEvent.change(screen.getByLabelText("Target Role URL"), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    startView.unmount();
+    window.history.replaceState({}, "", "/ask");
+    renderPage();
+    await waitFor(() => expect(linkInput().value).toBe(LINK));
+    expect((screen.getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("");
   });
 
   it("keeps the session prefill ahead of the start draft", async () => {

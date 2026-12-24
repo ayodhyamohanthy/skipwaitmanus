@@ -6,6 +6,7 @@ import type { Express, Request, Response } from "express";
 import { requestIp } from "./passwordLimits";
 import { allowSignOut, SIGN_OUT_RATE_LIMITED } from "./signOutLimit";
 import { answerCodeLimit, checkSignInCode } from "./otpCheckAnswer";
+import { suspensionSignInNotice } from "../suspensionSignInNotice";
 import * as db from "../db";
 import { isWorkEmailDomain } from "../db";
 import { getSessionCookieOptions } from "./cookies";
@@ -151,11 +152,15 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
       // email, and a referrer stays anonymous until they accept. Existing names are untouched.
       const account = await db.resolveLoginIdentity({ provider: "work_email_otp", subject: email, openId: credentialInput, email, emailVerified: true, name: null, loginMethod: "otp_work_email" });
       // Do not refresh profile, sign-in timestamps, or identity state for a
-      // suspended account. Keep this response generic to avoid account-state
-      // disclosure from the OTP endpoint.
+      // suspended account. D-1131 amends the earlier generic refusal: the work-email code has
+      // just been verified, so the person controls the inbox and is the account holder, and the
+      // owner's rule is that a suspension is a consequence they must be told about - which rule,
+      // which call, and the appeal date - on the screen itself. Anyone who has not verified the
+      // code still gets the neutral refusal below.
       if (account.suspended) {
         otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "suspended", userId: account.id });
-        return res.status(403).json({ error: "We could not complete sign-in." });
+        const notice = await suspensionSignInNotice(account.id).catch(() => null);
+        return res.status(403).json({ error: notice?.message ?? "We could not complete sign-in." });
       }
       // A stored alias naming a different canonical owner is ambiguous ownership, never permission to re-issue it.
       if (existingAlias && (existingAlias.canonicalUserId !== account.id

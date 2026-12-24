@@ -81,6 +81,33 @@ jobs:
           gh api "repos/${{ github.repository }}/statuses/$SHA" -f state=pending -f context=release/verified \
             -f description="Checking the live release" -f target_url="$RUN_URL" >/dev/null
 
+      # REL-verify-race (owner, 24 Dec 2026): on 23 Dec release verify on ab7f81e24 (run 51348776994) failed six
+      # of eighteen checks at 13:54Z with chunk 404s - DeviceAutoPrompt-Ck4gD9aD.js, GoalNotFound-C3HjSNZx.js,
+      # GoalPostOpportunity-BMthMq4E.js - because Deploy Web started at 13:51:18Z was still mid-flight, and a
+      # second verify on the same commit passed. A document that changes under the measurement is not a release
+      # verdict, so this refuses to measure one, exactly as the devices lane already does.
+      - name: Refuse the run while production is being redeployed
+        if: steps.plan.outputs.action == 'verify'
+        shell: bash
+        run: |
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          first=$(read_sha || true)
+          echo "served sha: ${first:-unreadable}"
+          sleep 20
+          second=$(read_sha || true)
+          echo "served sha 20s later: ${second:-unreadable}"
+          if [ -z "$first" ] || [ -z "$second" ]; then
+            echo "::error::could not read the served sha; refusing to verify a release nobody can identify"
+            exit 1
+          fi
+          if [ "$first" != "$second" ]; then
+            echo "::error::production is being redeployed ($first -> $second); refusing to measure a moving document"
+            exit 1
+          fi
+
       - name: Smoke the live release
         id: smoke
         if: steps.plan.outputs.action == 'verify'

@@ -2,8 +2,8 @@
 // OPS-live-qa-runner (D-373 (3), packet docs/plans/OPS-live-qa-runner.md section 3): signed-in live QA without anyone
 // handing a password around. Run by .github/workflows/live-qa.yml after every production release and on demand.
 //
-// It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280 and
-// 390, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
+// It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280, 390
+// and 320, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
 // for seekers, and the Account menu, verifying Sign out without selecting it, capturing the menu, then pressing Escape.
 // It never submits a form, visits /admin or touches money.
 // Output: live-qa/<role>/<route>-<width>.png, alerts-saved-<width>.png, account-menu captures, live-qa/summary.json and a Markdown table.
@@ -31,7 +31,7 @@ export const ROUTES = Object.freeze({
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
-export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
+export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 }), Object.freeze({ width: 320, height: 640 })]);
 
 /** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
 export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
@@ -107,7 +107,7 @@ export function judgeRoute(r) {
   if (r.failedRequests.length) findings.push(`${r.failedRequests.length} request${r.failedRequests.length === 1 ? "" : "s"} answered 5xx`);
   const clientErrors = r.clientErrors ?? [];
   if (clientErrors.length) findings.push(`${clientErrors.length} request${clientErrors.length === 1 ? "" : "s"} answered 4xx: ${[...new Set(clientErrors)].join("; ")}`);
-  if (r.sideways) findings.push("scrolls sideways at 390");
+  if (r.sideways) findings.push(`scrolls sideways at ${r.width}`);
   if (r.finalPath && r.finalPath !== r.route && r.finalPath.startsWith("/sign-in")) findings.push(`redirected to ${r.finalPath}`);
   return { fails, findings };
 }
@@ -230,7 +230,7 @@ async function visit(page, role, route, viewport, current, io, redact) {
     current.status = response?.status() ?? null;
     current.title = redact(await page.title());
     current.finalPath = pathOf(page.url());
-    if (viewport.width === 390) current.sideways = Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
+    current.sideways = Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
     const file = path.join(io.outDir, role, captureName(route, viewport.width));
     const before = checkPreferences && await preferenceStateOf(page, current);
     await page.screenshot({ path: file, fullPage: true });
@@ -254,7 +254,7 @@ async function captureSavedAlerts(page, viewport, current, io) {
     await saved.getByRole("button", { name: "New alert", exact: true }).or(saved.getByRole("alert")).first().waitFor({ state: "visible", timeout: QUIET_TIMEOUT_MS });
     // Give the optional directory-name read time to finish; domains remain truthful if it cannot.
     await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
-    if (viewport.width === 390) current.sideways ||= Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
+    current.sideways ||= Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
     const file = path.join(io.outDir, "seeker", `alerts-saved-${viewport.width}.png`);
     await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
     current.savedAlertsCapture = path.relative(io.outDir, file);

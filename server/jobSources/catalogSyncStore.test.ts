@@ -5,7 +5,7 @@ import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, storedSourceEtag, type CatalogSourceActivity } from "./catalogSyncStore";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -182,6 +182,29 @@ describe("catalog publication ordering", () => {
     await syncOneSource(expected, store, NOW, async () => fullResponse('"next"', [3, 4]));
     expect(fixture.rows(catalogJobs).filter(job => !job.closedAt).map(job => job.externalId)).toEqual(["3", "4"]);
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: '"next"', lastCount: 2, lastFetchedAt: NOW });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): measured live on Genpact and Salesforce. The reader returned cursor:120, the
+// store ran it through the entity-tag parser, the parser dropped it, and the page then said "complete" over 120 of
+// 2,000 postings while the next sweep started at the top and never accumulated. The bug lived across the boundary
+// between the publication and the stored row, so this is the round trip, not either end of it.
+describe("a resume cursor survives the round trip into the stored row (JOBS-accumulate)", () => {
+  it("keeps our own cursor verbatim instead of dropping it as a non-entity-tag", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const jobs = [{ companyId: 3, sourceId: 7, externalId: "1", title: "Engineer", rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const, department: null, jobFunction: null, level: 5, applyUrl: "https://careers.example.test/jobs/1", snippet: "", publishedAt: null, employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey: null }];
+    await store.applyFetch(source, { notModified: false, jobs, etag: "cursor:120", whole: false }, NOW);
+    expect(fixture.rows(companyJobSources)[0].etag).toBe("cursor:120");
+  });
+
+  it("keeps a real entity-tag and refuses a value that is neither", () => {
+    expect(storedSourceEtag('W/"abc"')).toBe('W/"abc"');
+    expect(storedSourceEtag("cursor:120")).toBe("cursor:120");
+    expect(storedSourceEtag(" cursor:0 ")).toBe("cursor:0");
+    expect(storedSourceEtag("garbage")).toBeNull();
+    expect(storedSourceEtag(null)).toBeNull();
   });
 });
 
@@ -552,5 +575,26 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     const store = await createDrizzleCatalogSyncStore();
     expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([12, 11]);
     expect((await store.loadSources(new Date(NOW.getTime() + 2 * HOUR))).map(r => r.id)).toEqual([12, 11, 13]);
+  });
+
+  // JOBS-per-org-cadence (owner, 24 Dec 2026): a per-org board reads a posting page at a time (Deel's 218 measured
+  // 219 s, 91% of a sweep's four-minute pot), so it waits six hours and every other board stays hourly.
+  it("a per-org board waits six hours, and the run can name the one it did not read", async () => {
+    const perOrgRead = at(2);
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { ...source, id: 21, provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, lastCount: 218 },
+        { ...source, id: 22, provider: "careers_page", boardToken: "jobs.other.example", lastFetchedAt: at(7), lastCount: 12 },
+        { ...source, id: 23, lastFetchedAt: at(4), lastCount: 9 },
+      ].map(entry => ({ ...entry, createdAt: BEFORE, updatedAt: at(30 * 24) }))],
+      [catalogJobs, []],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    // Read two hours ago: not due. Seven hours ago: due. The greenhouse board four hours old is due hourly.
+    expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([22, 23]);
+    expect(await store.heldForCadence(NOW)).toEqual([
+      { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, nextDueAt: new Date(perOrgRead.getTime() + 6 * 60 * 60_000) },
+    ]);
   });
 });

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import React, { Component, Suspense, type ReactNode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { lazyWithReloadUsing, reloadOnceForStaleChunk, STALE_CHUNK_RELOAD_WINDOW_MS, type StaleChunkReloadDeps } from "./lazyWithReload";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lazyWithReloadUsing, reloadOnceForStaleChunk, resetStaleChunkGuardForTest, type StaleChunkReloadDeps } from "./lazyWithReload";
 
 afterEach(cleanup);
+beforeEach(() => resetStaleChunkGuardForTest());
 
 function fakeDeps(start = 1_000_000) {
   const store = new Map<string, string>();
@@ -33,22 +34,31 @@ async function renderLazy(Page: React.ComponentType) {
 }
 
 describe("reloadOnceForStaleChunk", () => {
-  it("reloads once, then not again inside the window, then again after it", () => {
+  it("reloads once in the tab session and never again, however long the tab lives", () => {
+    // CHUNK-reload-once: the old guard was a sixty-second window, so a file the deploy really did not serve
+    // reloaded the page every minute forever. The session flag is the guard, so the second failure is final.
     const { deps, reload, advance } = fakeDeps();
     expect(reloadOnceForStaleChunk(deps)).toBe(true);
-    advance(STALE_CHUNK_RELOAD_WINDOW_MS - 1);
     expect(reloadOnceForStaleChunk(deps)).toBe(false);
-    advance(1);
-    expect(reloadOnceForStaleChunk(deps)).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(2);
+    advance(24 * 60 * 60_000);
+    expect(reloadOnceForStaleChunk(deps)).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("never reloads without storage, or when storage throws, so it cannot loop", () => {
+  it("still reloads once when storage is refused, and never a second time (D-1110)", () => {
+    // A private-mode browser has no sessionStorage; refusing storage must not mean refusing the one reload that
+    // fixes a stale tab, and the in-memory flag still stops a loop inside that page.
     const reload = vi.fn();
+    expect(reloadOnceForStaleChunk({ now: () => 1, storage: () => null, reload })).toBe(true);
     expect(reloadOnceForStaleChunk({ now: () => 1, storage: () => null, reload })).toBe(false);
-    expect(reloadOnceForStaleChunk({ now: () => 1, storage: () => { throw new Error("SecurityError"); }, reload })).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads once when storage throws, and never a second time", () => {
+    const reload = vi.fn();
+    expect(reloadOnceForStaleChunk({ now: () => 1, storage: () => { throw new Error("SecurityError"); }, reload })).toBe(true);
     expect(reloadOnceForStaleChunk({ now: () => 1, storage: () => ({ getItem: () => null, setItem: () => { throw new Error("QuotaExceeded"); } }), reload })).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

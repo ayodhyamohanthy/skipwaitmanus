@@ -97,7 +97,8 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 - **Reading a run, and proving it.** The job summary carries the BrowserStack build name and one line per session: status, device, session id and the dashboard link. The artifact carries the screenshot of the first break.
 - **Every UI report names the session id it was checked in.** A claim that a screen was proven on a device carries the BrowserStack session id (or the build name when the whole run is the proof), so the owner can open the session himself. A report that says "tested on mobile" without a session id is not proof and is treated as unverified. Where to find it: the run's job summary line for the device, or Automate dashboard > the build named `skipwait-devices-<github run id>` > the session.
 - A device failure is a finding to report, not something to re-run until it goes green.
-- **Android is not there yet.** BrowserStack's Playwright endpoint answers Android real devices with HTTP 404 Invalid Command: Android Chrome needs the provider's Node SDK (`browserstack-node-sdk`) rather than the CDP route the iOS WebKit path uses. Until that lands, "default" is true for iOS only, and a lane that needs Android proof says so instead of implying coverage it does not have.
+- **Scratch output never goes in the repo root.** A capture (curl, `gh api`, a probe script) writes under `/tmp` or a gitignored path, and never `git add -A` after a capture. Twice on 23 Dec 2026 a lane committed captured GitHub 403 bodies into the root: `dF`-`dU.json` (removed from main by #4964) and `dV`-`e1.json`. `scripts/rootArtifacts.mjs` fails the suite when a tracked root file is one or two characters, or a root `.json` that is not one of the repo's own config files.
+- **Android runs through the provider's Node SDK, and stops at sign-in.** BrowserStack's Playwright endpoint answers Android real devices with HTTP 404 Invalid Command, so Android Chrome goes through `browserstack-node-sdk` (`e2e/devices/playwright.android.config.ts`, one real Galaxy S23 Ultra). It reaches `/reviewer-sign-in` with the right copy and then `locator.click` times out on "Sign in to review" (run 51295190412, session 7541f5d11f72abde0963df96b5289e8c85c8acb0). A probe of the click point showed the button itself on top, enabled, `pointer-events: auto` and `isHit` true, so it is not yet proven a product defect. Until the click lands, Android coverage is unverified and a lane that needs it says so instead of implying coverage it does not have.
 
 ### 2. Mobile screens are held to app standards
 
@@ -171,6 +172,22 @@ A published pass line is a floor we must clear to be acceptable. The median is w
 This applies to every domain above: performance, accessibility, code quality, marketing, sales, distribution, channels, markets, price, pitch and store presence.
 
 Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
+
+### A proven improvement is applied, not proposed (owner, 23 Dec 2026)
+
+**The owner's words:** "Always compare benchmarks scores conversions quality with quantitative data so we know what's the score of top leaderboard and where we are lacking" (phonemsg-01MAHSHE1B1QV07W486S60SQEW). "If something is proven to be working and backed by data . You can blindly use that for us" (phonemsg-01MAHSJJE0G8D37DJ6Q0BT76Z1). "Without asking" (phonemsg-01MAHSJN7X0YVYFS854MFYVN6M). "If something is off I will let you know but we should be competitive or top the benchmarks scores ranks percentages whatever we are comparing with ." (phonemsg-01MAHSMBKQPEFZTT6VVSE7J4CS).
+
+- When a measurement on our own instrument shows a change beats what we have, apply it without asking first. The evidence is the method in the rule above: the same tool, the same conditions, at least three runs, worst or median named, before and after recorded.
+- Asking is for a decision that is his by rule - money, prices, legal text, store fees, the frozen goal-focused decisions - not for a change the data has already settled.
+- The check runs the other way: if he disagrees with an applied change, he says so and it is reverted. Silence is not a veto and a question is not required.
+
+### Prove the set, the cause and the instrument (owner, 23 Dec 2026)
+
+Three rules, one shape: before anything is called missing, broken or measured, prove that the thing you looked at was the whole of it, that what you saw caused it, and that the instrument was pointed at it at the right moment. The issue that carried them is #4972.
+
+- **Absence is only evidence if the set is complete.** Before reporting that something is missing from a build, a bundle or a repository, name how the set was constructed and prove it complete. A grep over a partial graph returns nothing and looks identical to a true negative. **Why:** a module was reported folded out of a deployed bundle after a grep that followed only the `/ask` entry chunk's relative imports, while the file that referenced it was in the main bundle; the deployed chunk contained the label all along. **Caught by:** the rule itself, applied before the claim leaves the room - name the set, then state what would make it complete.
+- **A harness failure is not a fact about the product.** Before reporting that the product is broken because a test, a script or a capture failed, show that the harness measured the right thing at the right moment. An assertion on state the page changes asynchronously waits for the change instead of reading it, and any bug filed from a harness names the moment of measurement and how that moment was established. **Why:** a failing e2e read `page.url()` one beat after a click while the landing was still animating, and it looked like a dead handler. **Caught by:** the same test asserting the state it waits for, and the bug body carrying the moment.
+- **A measurement is only a measurement if its conditions are named.** The rule above and these two are the same rule in three shapes: prove the set, prove the cause, prove the instrument. A fourth shape tomorrow means the rule needs to be more general, not that this file needs another section.
 
 ## The pull is being found, not asking (owner, 23 Dec 2026)
 
@@ -1015,3 +1032,28 @@ installable PWA that opens offline on a real shell, no layout shift on load, and
 controls. The real-device pass is the proof of record for anything user-facing and is the default, not
 a final step; a lane that cannot run it says so and names the reason. Where a mobile rule and a frozen
 goal-focused rule disagree, the goal-focused rule wins and the disagreement is reported.
+
+## Checks read structure, never prose (owner, 23 Dec 2026)
+
+A check that inspects a config file must parse the structure it asserts on, never the raw text, because a comment will eventually contain the word it forbids. Three red mains in one night came from prose read as behaviour: the deploy gate matched "wrangler" inside a comment, the deploy-pages trigger pin matched workflow_run inside a comment, and the CI marker test matched a sentence. Read the block, the key, the parsed value, never the file.
+
+
+## A lane proves its branch contains current main before it reports a suite green (owner, 23 Dec 2026)
+
+A suite that passed on a branch cut from an older main proves the branch, not the merge. #5013's failing shard did not exist in the lane's tree, so its local run was green while CI's was red, and #4986 hit the same shape the same afternoon and cost a round trip to explain. Before reporting a suite green, merge current main into the branch and re-run: the proof is the merged head and the run on that head, never the local pass.
+
+## One branch, one PR: a branch never carries another unmerged branch's commits (owner, 24 Dec 2026)
+
+Three changes worked in one clone produced a stack: the consent commit, the chunk-reload commit on top of
+it, and the release-verify commit on top of that. Three PRs, three branches, and every branch contained
+its predecessor. Merging the middle PR landed all three commits, so the chunk-reload PR was already on
+main while its own check set was red and a lane was reporting it blocked; its own merge then recorded the
+head it already had, which reads like a push to main and was not one. Nobody pushed to main and no check
+was skipped - the commits rode in on a merge that was green for the merged head. The damage was to the
+record, and the record is how a lane proves what production contains.
+
+Cut every branch from `origin/main` and keep only its own change in it. A lane that needs two changes
+opens two PRs from main, in the order it wants them merged. A lane that finds its PR's commits already in
+main closes the PR and says which merge carried them, rather than merging a head that is already an
+ancestor: a merged PR whose merge commit is its own head is indistinguishable from a bypass when someone
+reads it later, and the next person to read it will spend the same hour deciding whether to trust main.

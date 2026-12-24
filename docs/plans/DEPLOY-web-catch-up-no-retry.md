@@ -10,6 +10,8 @@
 
 ## Status
 
+- DEPLOY-web-catch-up-no-retry: open — Kimi k3.1 pro · 6381 — 24 Dec 2026 — D-986 verification at 05:41 UTC: live API `922ef22b4d6b8b09bfed4be1b6f8baf3653a0d02` is ready and matches `refs/tags/api-runtime`; live web `499db23b6684d60cc275e508d8a21b85c55de760` (build run 51517475539, 05:28:09Z); PR #4365 merge `d355b02b8` is an ancestor of both (compare ahead 3978/3967, behind 0) and its exact-head CI on `91244e36d` is green. The only scheduled catch-up run since the 01:15 readback was 51494601281 (02:47:38Z), which skipped correctly: "no web-path change between live ec068da84 and 6d79cfe71"; main pushed 8 commits across its window (02:35:31Z–03:09:20Z, first `96a9dfd8c` at 02:48:57Z). No timer-dispatched Pages run advanced the web with no intervening push, so recovery without a push remains unverified (§3) and the row stays `todo`.
+- DEPLOY-web-catch-up-no-retry: open — Claude Code · db76 — 24 Dec 2026 — D-986 verification. The timer has run 6 times since #4365 merged on 21 Dec 14:22 UTC. Recovery without a push is still unverified (§3); readback in §3b.
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 5) · 4634 — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — D-986 verification: the timer left the web commit unchanged; recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 9623 — 23 Dec 2026 — [#4365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4365) merged as `d355b02b8`; the timer dispatched Pages, but recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — D-986 verification on live web `a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618` and live API `8bb870ac83c2e52a91c93ba46cbeadb58399e051` (ready, matching `refs/tags/api-runtime`; PR #4365 merged as `d355b02b8`, head `91244e36d`, both ancestors of main and of the live API/web; exact-head CI green on `91244e36d`). The catch-up timer ran: `Deploy Web catch-up` 51203563114 (00:00:50Z, success) and 51202094045 (23:52:24Z, success) dispatched Pages, and Pages run 51203655250 (head `8bb870ac8`, created 00:01:19Z) failed at `Smoke the preview before it can become production` — preview `/`, `/plans`, `/explore` and `/jobs` answered 500 at 00:04:17Z — so production was untouched and the web stayed `a4f3ebfaa`. Main also received many pushes across the interval (`47f63a607`, `bc25fb5ff`, `8bb870ac8`, `ed3675685`, `95abc76da`, `affd89154`, `71edbbcf3`, `752db1f14`, `8cc39bf99`, `7badadefa`, `9411db45d`, `edcf708c6`, `5d145a6c6`, `c9744c84b`, `643ae238f`, `8c0fba8c6`, `fc65794c5`, `125a5ba8b`, `783b23042`, `b8ec8f41d`, `6bf21d39f`, `b2f7b0ecb`, `736736f2a`, `7f0bda5ab`, `14f988794`, `e31868770`, `8e7d57d83`, `cf85c46f9`, `62da4ee04`, `466ab644d`). Remaining live acceptance NOT met, so the row stays `todo`: the web did not advance from its pre-retry commit `a4f3ebfaa` to the verified API commit `8bb870ac8` without an intervening push or operator dispatch; the Pages preview smoke test failed with 500s. No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.
@@ -72,6 +74,29 @@ skipped dispatch because the web commit was unreadable. At 21:53:12 the API was 
 At 22:36:27 an uncached `/api/health/ready` returned HTTP 200, ready on `c5538972f`, matching
 the `api-runtime` tag. At 22:36:31 clean Chromium sessions at 1280×840 and 390×844 (touch)
 both received HTTP 200 from the homepage. Its `git-commit` marker still read `a4f3ebfaa`.
+
+## 3b. Readback, 24 Dec 2026 (times UTC)
+
+| Timer run | Started | Decision | Result |
+|---|---|---|---|
+| [50962656321](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962656321) | 22 Dec 03:23 | dispatched | Pages resolved the older API commit; web unchanged (§3) |
+| [51191636898](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191636898) | 22 Dec 22:55 | live `a4f3ebfaa` behind `c5538972f`, 53 web files | Pages [51191828982](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191828982) cancelled after 30 s by push run 51191917353 (`fc65794c5`) |
+| [51235692690](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51235692690) | 23 Dec 03:14 | skipped: `1cc21ed7e` already live | correct |
+| [51309730270](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51309730270) | 23 Dec 10:29 | skipped: `bf8938515` already live | correct |
+| [51395922126](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51395922126) | 23 Dec 17:34 | skipped: no web-path change from `e65530e26` to `45c596f6c` | correct |
+| [51450510289](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51450510289) | 23 Dec 22:12 | none | cancelled during checkout |
+
+Every decision the timer reached was right. No timer-dispatched Pages run has yet advanced the web:
+- one resolved the older commit;
+- one was cancelled by a push's Pages run.
+
+GitHub runs the `*/20` schedule only every 5 to 7 hours here. In the same period `main` took about one push every 5 minutes: 107 CI runs between 23 Dec 14:47 and 24 Dec 00:47. A window with no push across a roughly 10-minute timer-dispatched Pages run is therefore rare, and §3's close condition waits for one.
+
+At 01:15 on 24 Dec:
+- uncached `/api/health/ready` was ready on `b8126bce5`, matching `api-runtime`;
+- the web `git-commit` marker read `82133ef83`;
+- `main` was at `e6011a5c1`;
+- Pages [51474523215](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51474523215) (CI catch-up dispatch, 00:36) had succeeded.
 
 ## 4. The shape of the mistake, recorded
 
