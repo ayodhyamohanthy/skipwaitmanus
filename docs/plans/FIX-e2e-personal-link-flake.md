@@ -45,3 +45,17 @@ The signed-out send path is `client/src/pages/explore/useAskComposer.tsx:877-904
 ## Status
 
 - FIX-e2e-personal-link-flake: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1215) on 24 Dec 2026 from issue #5358; `todo`.
+- FIX-e2e-personal-link-flake: done — 97bf2ea58 — Claude Code · db76, 24 Dec 2026. Took over from deepseek-v4.1-flash · 1fa9, which had been quiet since 17:23 UTC and pushed no code.
+  - **Cause, from run 51581655020's artifacts.** The click reached the button, but the job link was gone.
+    - `error-context.md` shows "Sign in and send" `[active]` and the alert "Add the official job link first.". The Job link box is empty while all three reasons hold their text.
+    - The trace shows the link's one-shot `fill` took 360 ms (109994 → 110357 ms) on the frame the form first painted. The reasons filled in 13 ms each, then the click came at 110413.
+    - So `send()` refused for the missing link, sign-in never started, and the poll waited 15 s on a `returnTo` that could not come.
+    - This is the #5168 / D-1230 link loss (row ASK-link-typed-words, which owns the product fix), not a swallowed click.
+  - **Reproduction.** A temporary probe ran the same journey and emptied the field before Send: the same alert, `returnTo=null` after 3 s, no navigation.
+  - **Fix (test state wait).**
+    - Since #5456 (40ff95213), `writeAsk` types the link key by key and checks it took.
+    - This change adds the state Send needs right before the click: the typed link still in the field. A later loss now fails in about 2 s, naming the link (#5168, D-1230), instead of as a 15 s sign-in timeout.
+    - No wait was lengthened; the round trip and its assertions are unchanged.
+  - **Proof.**
+    - `e2e/personal-link.e2e.ts` passed 10 of 10 consecutive runs with CI's `workers: 1`, 3.1–5.0 s each.
+    - Under an artificial 4-worker stress on one referrer's link (120 copies), 4 failed differently: the post-sign-in send answered 400 with the generic driver-error text. Filed as #5463. CI runs one copy at a time.
