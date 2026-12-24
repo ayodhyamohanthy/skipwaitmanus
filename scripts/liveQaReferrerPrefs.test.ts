@@ -6,7 +6,7 @@ import { REFERRER_AREAS } from "../shared/jobFunctions";
 import {
   FIXTURE_AREAS, HOME_SAVED_REASON, MODE, NEW_LIMIT, PREFS_ROUTES, PREFS_WIDTHS, SETUP_READY_HEADING, allowedCall, captureName,
   exitCodeOf, expectedNotificationLine, expectedSetupSummary, finalProblems, homeProblems, inboxOf, journalOf, markdownOf,
-  pageRequestAllowed, pageSettled, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, setupProblems, undoDecision,
+  pageQuiet, pageRequestAllowed, pageSettled, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, setupProblems, undoDecision,
 } from "./liveQaReferrerPrefs.mjs";
 import { IdentityDrift, makeAccountApi, recoverFromJournal, runHoldGate, runPrefsFixture, runReferrerPrefs } from "./live-qa-referrer-prefs.mjs";
 
@@ -170,6 +170,14 @@ describe("the mode's fixed shape", () => {
     expect(pageSettled({ hasMain: false, screen: null, busy: false, checking: false })).toBe(false);
     expect(pageSettled({ hasMain: true, screen: "referrer-home", busy: false, checking: false })).toBe(true);
     expect(pageSettled({ hasMain: true, screen: "referrer-setup", busy: false, checking: false })).toBe(true);
+  });
+
+  it("waits for the lazy below-the-fold panels: quiet needs main present, no busy section and no site request in flight", () => {
+    // D-1181: the home's lazy panels mount after the main content and fetch their own reads; the capture must wait.
+    expect(pageQuiet({ hasMain: true, busy: false, inFlight: 0 })).toBe(true);
+    expect(pageQuiet({ hasMain: true, busy: true, inFlight: 0 })).toBe(false);
+    expect(pageQuiet({ hasMain: true, busy: false, inFlight: 1 })).toBe(false);
+    expect(pageQuiet({ hasMain: false, busy: false, inFlight: 0 })).toBe(false);
   });
 });
 
