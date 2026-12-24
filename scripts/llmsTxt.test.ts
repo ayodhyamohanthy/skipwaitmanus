@@ -748,7 +748,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`GET /api/agent/v1/credits` returns the grant owner's own job-seeker summary");
     expect(line).toContain("`GET /api/agent/v1/credits/ledger` returns the grant owner's own job-seeker credit history");
     expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
-    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout and refund stay person-only");
+    expect(line).toContain("`role=referrer` and every purchase, checkout and refund stay person-only");
+  });
+
+  it("documents the agent billing-receipts route and the truthful acting sentence (D-443, D-1200)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own payment receipts through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/billing/receipts"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/billing/receipts`");
+    expect(line).toContain("`GET /api/agent/v1/billing/receipts` returns the grant owner's own job-seeker payment receipts");
+    expect(line).toContain("newest first, the same settled `credited` or `refunded` rows the person's own `GET /api/billing/receipts?role=job_seeker` answers");
+    expect(line).toContain("`id`, `provider`, `amount` in minor units, `currency`, `tokenCount`, `status`, `providerInvoiceId` and `createdAt`");
+    expect(line).toContain("any live grant, read-only, no charge or credit movement");
+    expect(line).toContain("never another account's receipt and never a `role=referrer` receipt");
+    expect(line).toContain("`role=referrer` and every purchase, checkout and refund stay person-only");
+    expect(line).not.toContain("payment receipts and every purchase");
   });
 
   it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {
@@ -941,6 +958,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("sort alone");
     expect(line).toContain("narrowing filter");
     expect(line).toContain("universal search");
+  });
+
+  it("documents the agent smart-pitch route and the truthful acting sentence (D-443, AGENT-ACT-smart-pitch)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("generating that person's own resume-based starting draft through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/smart-pitch"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/smart-pitch`");
+    expect(line).toContain("`POST /api/agent/v1/smart-pitch` needs the `draft` scope");
+    expect(line).toContain("`{ attachmentId, targetRoleUrl, companyDomain? }`");
+    expect(line).toContain("reads only the grant owner's own uploaded resume");
+    expect(line).toContain("returns `{ draft }`");
+    expect(line).toContain("same person-owned resume check, AI path, durable per-person cap and deterministic fallback as the person's own **Generate a starting draft**");
+    expect(line).toContain("audit log records only the attachment id and `pdfUsed`, never the draft text, resume content, file name or company domain");
   });
 
   it("documents the agent request reviewState field and its limits (D-1157)", () => {

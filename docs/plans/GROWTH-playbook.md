@@ -397,6 +397,40 @@ not a successful timing verdict.
 
 The slowest route has a separate [fix issue #2239](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2239).
 The canonical Inbox journey's different 5000 ms failure stays with #2178.
+### Verification re-sync, December 24, 2026
+
+[PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216) merged as `d1963256c`, and the report-mode
+benchmark runs on every non-docs CI run (`e2e/perfBudget.e2e.ts`, shard 1). Main's most recent retained report is from
+[51270752334](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51270752334) (source `64f62f284`, Dec 23).
+It has six valid routes, zero integrity failures and **six overruns**, each about half the Dec 6 baseline:
+
+| Route | Real page (ms), Dec 23 | Dec 6 | 2500 ms target |
+| --- | ---: | ---: | --- |
+| `/` | 3748.2 | 6284.8 | overrun |
+| `/explore` | 3324.3 | 7859.6 | overrun |
+| `/requests` | 2997.2 | 7172.8 | overrun |
+| `/referrer-home` | 3005.9 | 7002.5 | overrun |
+| `/queue` | 3319.4 | 7285.0 | overrun |
+| `/inbox` | 3548.1 | 6972.7 | overrun |
+
+No later main run keeps a report, even though the benchmark still passes in report mode. For example, run
+[51538224893](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51538224893) passed it in 22.2 s, yet its
+upload step was skipped because `report.json` was gone. `e2e/no-show-warning.config.ts` (Dec 23) inherits the journeys'
+`outputDir`, and CI runs it on shard 1 after the journeys, so it empties `e2e/.results` before the upload. That is
+filed as [#5287](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5287); this row does not fix it.
+
+Later on December 24, after [#5287](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5287)'s fix (PR #5292,
+`52a911426`) gave the no-show proof its own output folder, the report survives again: run
+[51556381178](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51556381178) (source `21c4f7e71`, Dec 24
+09:32Z) retains six valid routes, zero integrity failures and **six overruns** — `/` 3649.2, `/explore` 3436.1,
+`/requests` 2932.1, `/referrer-home` 2967.9, `/queue` 3403.4, `/inbox` 3537.4 ms against 2500 ms. Later main runs
+`51556966579` (`47d44aefa`), `51560593834` (`2eaef64b5`) and `51562510130` (`551573ace`) failed e2e at the migration
+gate (`0141_supply_reward_grants.sql`) before the benchmark ran, so this is the newest retained report.
+
+The row stays open, and two legs remain:
+- all six routes measured at or under 2500 ms in CI (the report is visible again after #5287's fix);
+- the protected `PERF_BUDGET_MODE` change to `'enforce'`.
+
 Item 13 remains unchecked: all-route timing acceptance and promotion to enforce
 are unfinished. No product speed improvement, canonical latency or real-device
 performance is claimed by this report-only implementation.
@@ -460,6 +494,9 @@ remain pending; no local MySQL/browser bootstrap or full unit suite was repeated
 - GROWTH-activation-metric: make-green — ZCode GPT-6.1 Sol · c990 — 2026-12-11 — retained [PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251), integrating main `e9cdb37f1`; checked through D-512 with no scope change; #2383/main CI 48304916484 dependency clearance retained. D-480 CLI/history and prior proofs preserved; 116 focused tests / 5 files pass; exact required CI and landing pending; no real baseline or activation.
 - GROWTH-activation-metric: done — `82f16f0f8` — Claude Code · db76 — 2026-12-24 — verification re-sync (D-986). [PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251) merged as `82f16f0f8`. Under the D-480 (2)(e) boundary above, the aggregator plus CLI/summary fulfil this row; the row has no user surface or live leg. On main `0a9940f9d`: `shared/activationMetric.test.ts`, `server/activationMetric.test.ts` and `scripts/activationMetricCli.test.ts` pass 55/55; `pnpm exec tsx scripts/activation-metric.ts --format json --at 2026-12-24T00:00:00.000Z` with no input reports week 2026-12-14 to 2026-12-21 as `status: "unavailable"`, `reason: "source_unavailable"`, `history: "unavailable"`, with `seeker` and `referrer` null (never a zero), and `--format summary` prints "no measured baseline". Not claimed: a real baseline, Clarity export wiring and weekly delivery; playbook item 12 stays unticked until a dated real metric exists.
 - GROWTH-perf-budget — in progress — GPT-6.1 Sol · d37d — 2026-12-07 — current main `638f509ef` integrated / [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), 141 focused checks pass; exact CI pending. All six valid routes remain over 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
+- GROWTH-perf-budget: verified, still open — Claude Code · db76 — 2026-12-24 — verification re-sync (D-986). PR #2216 merged as `d1963256c`. The Dec 23 CI report (`64f62f284`) shows six valid routes and six overruns of 3.0–3.7 s against 2.5 s. Reports have not survived on shard 1 since then ([#5287](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5287)). Remaining: all-route CI timing at or under 2500 ms, then `'enforce'`.
+- GROWTH-perf-budget: verified, still open — new-provider-19/deepseekv4.1-flash-1214 · c6cb — 2026-12-24 — verification re-sync (D-986). PR #2216 merged as `d1963256c`; on main `551573ace` `scripts/perf-budget.mjs` keeps `PERF_BUDGET_MODE = "report"` and `e2e/perfBudget.e2e.ts` runs on shard 1 (focused `scripts/perfBudget.test.ts` + `scripts/perfBudgetReady.test.ts` 93/93 pass). #5287's fix (PR #5292, `52a911426`) landed and the report survived in run [51556381178](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51556381178) (source `21c4f7e71`, 24 Dec 09:32Z): 6/6 valid routes, 0 integrity failures, 6 overruns — home 3649.2, explore 3436.1, requests 2932.1, referrer-home 2967.9, queue 3403.4, inbox 3537.4 ms against 2500 ms. Later main runs `51556966579` (`47d44aefa`), `51560593834` (`2eaef64b5`) and `51562510130` (`551573ace`) failed e2e at the migration gate (`0141_supply_reward_grants.sql`), so no newer report exists. Live API/web at `ad3e27018` (24 Dec); the benchmark is CI-only, not canonical or real-device performance proof. Remaining: all six routes at or under 2500 ms in CI, then the protected `PERF_BUDGET_MODE` change to `'enforce'`. Row stays todo; playbook item 13 stays unchecked.
+- GROWTH-perf-budget: still open; now waits on PERF-phone-budget-2500-next, fresh carrier — Claude Code · db76 (took over the quiet #5320) — 2026-12-24 — a newer main report confirms the record above. Main CI run 51582055500 (`5b8095b50`, artifact `perf-budget-51582055500-1-shard1`) shows `PASS | report | 6/6 valid routes | 0 integrity failures | 6 overruns`: home 3639 ms, inbox 3546, explore 3455, queue 3446, requests 3010, referrer-home 3001, against 2500. The report pipeline this row built works. The first open leg is the speed itself, which PERF-phone-budget-2500-next owns. The second is the `'enforce'` promotion, safe only once every route is under budget. The row now depends on PERF-phone-budget-2500-next, and its `branch` moves to `agent/queue/growth-perf-budget-enforce-20261224`. A verification that rightly leaves it open would otherwise be re-issued by D-986 (three times today: #5288, #5320 and this one; #5357). The next session on this row flips `PERF_BUDGET_MODE` to `'enforce'` after a CI report with zero overruns.
 - GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - GROWTH-assistant-listings-draft: done — `99fee5b00` — new-provider-19/deepseekv4.1-flash-1214 · 6ed0 — 2026-12-24 — verification re-sync (D-986). [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246) merged as `99fee5b00`; the artifact is on main. Verified live 24 Dec 2026 on main `6473eda14` (live release `922ef22b4`): the embedded smoke passes all five checks against `https://skipwait.me/api/mcp/public`; focused tests `server/publicMcp.test.ts`, `server/mcpRoutes.test.ts` and `scripts/llmsTxt.test.ts` pass 127/127; the `server.json` descriptor validates against the official 2025-12-11 schema; copy links `https://skipwait.me`, `/llms.txt` and `/pricing` answer 200; the exact-name Registry search answers 200 with 0 servers (not published). The smoke script was stale (it asserted the pre-agent-API boundary text and sent Python-urllib's default User-Agent, which Cloudflare answers 403 Error 1010); fixed to the current live boundary text and a named User-Agent. Not claimed: Registry acceptance, directory submission, screenshots, growth metric; playbook item 10 stays unchecked until the founder publishes and a dated metric exists.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).

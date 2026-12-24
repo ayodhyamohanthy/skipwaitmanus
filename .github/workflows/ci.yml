@@ -112,6 +112,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/decisionIdCollision.mjs
+      # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
+      # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
+      # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
+      # request that adds the migration rather than on the deploy that ships it. The same script runs in the e2e replay,
+      # which is why the failure surfaced there first - after merge.
+      - name: Deploy migrations keep the guarded form
+        run: bash scripts/lint-deploy-migrations.sh
 
   check:
     name: typecheck
