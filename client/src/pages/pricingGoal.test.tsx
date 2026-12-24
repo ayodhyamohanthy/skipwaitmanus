@@ -114,6 +114,12 @@ describe("goal /pricing (D-048-p3-pricing)", () => {
     expect(within(rules).getByText(CREDIT_RULE)).toBeTruthy();
   });
 
+  it("gives the inline Shipping and Hire links a 44px phone hit area (SEEKER-touch-targets)", () => {
+    render(<Pricing />);
+    expect(screen.getByRole("link", { name: "Shipping & delivery" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Hire on skipwait.me" }).className).toContain("g-hit");
+  });
+
   it("says referrals, never credits or the noun ask (D-173, D-180)", () => {
     render(<Pricing />);
     const text = pageText();
