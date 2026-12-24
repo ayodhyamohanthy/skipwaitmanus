@@ -13,7 +13,69 @@
 import type { DiscoveredCompanyRef } from "../../shared/discoveredJobs";
 import type { BoardIo } from "../discoveredJobBoards";
 import { detectCareersSite } from "../careersSite";
+import { careerIo, permittedCareerRead } from "./careerRead";
+import { jobPageCandidates, readJsonLdJobs } from "../careersSiteJsonLd";
 import type { FetchJobBoardResult } from "./greenhouse";
+
+/**
+ * JOBS-careers-page-per-org (D-1127, owner, 24 Dec 2026): a board host that serves one sitemap per employer, such as
+ * jobs.deel.com/deel/sitemap.xml, names no careers page on the apex domain, so the careers-site probe correctly
+ * answers "none" for it. Its job pages are still public, robots-permitted and carry schema.org JobPosting, so this
+ * reader enumerates them from that sitemap and reads them through the same parser the probe uses.
+ *
+ * 250 pages is the cap: above it the read is refused with the real count, never truncated, because a truncated list
+ * would silently close real openings. A page that cannot be read refuses the whole read for the same reason - the
+ * refusal names how many were reached so an administrator can see why.
+ */
+export const PER_ORG_SITEMAP_JOB_MAX = 250;
+export const PER_ORG_SITEMAP_DEADLINE_MS = 90_000;
+
+/** The sitemap paths a per-org board host publishes, from its own robots.txt convention (`/<orgSlug>/sitemap.xml`). */
+export function perOrgSitemapCandidates(host: string): string[] {
+  if (!host.startsWith("jobs.")) return [];
+  const apexLabel = host.slice("jobs.".length).split(".")[0];
+  if (!apexLabel) return [];
+  return Array.from(new Set([apexLabel])).map(label => `https://${host}/${label}/sitemap.xml`);
+}
+
+function sitemapLocs(xml: string): string[] {
+  const out: string[] = [];
+  for (const match of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) out.push(match[1]);
+  return out;
+}
+
+async function readPerOrgSitemapJobs(host: string, io: BoardIo): Promise<FetchJobBoardResult | null> {
+  const candidates = perOrgSitemapCandidates(host);
+  if (!candidates.length) return null;
+  // The org slug names the employer on its own board ("deel" for jobs.deel.com), which is what a posting's
+  // hiringOrganization has to match; the host alone would never match a company name.
+  const orgSlug = host.slice("jobs.".length).split(".")[0];
+  const company: DiscoveredCompanyRef = { name: orgSlug, domain: host };
+  for (const sitemapUrl of candidates) {
+    const page = await permittedCareerRead(io, sitemapUrl, "text");
+    if (!page.ok || !("text" in page)) continue;
+    // A per-org board sitemap lists job pages by definition, and its paths ("/deel/job-details/<id>/overview") are
+    // not the /jobs/ shapes jobPageCandidates looks for, so the same host plus a "job" path is the test here.
+    const jobPages = sitemapLocs(page.text).filter(loc => {
+      try { const url = new URL(loc); return url.hostname === host && /job/i.test(url.pathname); } catch { return false; }
+    }).slice(0, PER_ORG_SITEMAP_JOB_MAX * 2);
+    if (!jobPages.length) continue;
+    const harvest = await readJsonLdJobs(io, jobPages, company, {
+      nowMs: Date.now(), deadlineAt: Date.now() + PER_ORG_SITEMAP_DEADLINE_MS, max: PER_ORG_SITEMAP_JOB_MAX,
+    });
+    if (harvest.status === "complete" && harvest.jobs.length) {
+      return { ok: true, notModified: false, jobs: harvest.jobs, bytes: 0, etag: null };
+    }
+    if (harvest.status === "too_many") {
+      return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${harvest.pages} job pages, more than the ${PER_ORG_SITEMAP_JOB_MAX} this reader reads in one pass` };
+    }
+    if (harvest.status === "incomplete") {
+      return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${jobPages.length} job pages but they could not all be read now (${harvest.reason}), so a partial list is not published` };
+    }
+    return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${jobPages.length} job page(s) and none carried schema.org JobPosting data` };
+  }
+  return null;
+}
 
 /** A hostname, not a URL: the source's token is the company's own host. */
 const HOSTNAME = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
@@ -48,7 +110,12 @@ export async function fetchCareersPageJobBoard(
   const company: DiscoveredCompanyRef = { name: host, domain: host };
   const site = await detectCareersSite(company, opts.io ? { io: opts.io } : {});
   if (site.schemaJobs) return { ok: true, notModified: false, jobs: site.schemaJobs, bytes: 0, etag: null };
-  if (site.state === "none") return { ok: true, notModified: false, jobs: [], bytes: 0, etag: null };
+  if (site.state === "none") {
+    // D-1127: the apex names no careers page, so try the board host's own per-org sitemap before calling it empty.
+    const perOrg = await readPerOrgSitemapJobs(host, opts.io ?? careerIo);
+    if (perOrg) return perOrg;
+    return { ok: true, notModified: false, jobs: [], bytes: 0, etag: null };
+  }
   // The reader's own line travels with the refusal: "http_error" alone told an administrator nothing about why a
   // real careers page (career.spendesk.com, 10 open roles) produced no jobs.
   return { ok: false, reason: "http_error", ...(site.detail ? { detail: site.detail } : {}) };
