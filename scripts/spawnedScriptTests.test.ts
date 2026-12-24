@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { isVitestTestFile, mentionsOf, relativeImportsOf, selectSpawnedTests } from "./spawnedScriptTests.mjs";
+import { isVitestTestFile, mentionsOf, relativeImportsOf, selectSpawnedTests, spawnsProcess } from "./spawnedScriptTests.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = path.join(ROOT, "scripts", "spawnedScriptTests.mjs");
@@ -49,7 +49,7 @@ describe("how a test names the script it runs", () => {
     "scripts/a.test.ts": 'spawnSync(process.execPath, ["./tool.mjs"]);',
     "server/b.test.ts": 'spawnSync(process.execPath, [path.join(ROOT, "../scripts/tool.mjs")]);',
     "server/c.test.ts": 'execFileSync("sh", ["scripts/other.sh"]);',
-    "scripts/d.test.ts": 'const SUBJECT = path.join(ROOT, "scripts", "tool.mjs");',
+    "scripts/d.test.ts": 'const SUBJECT = path.join(ROOT, "scripts", "tool.mjs");\nconst run = () => spawnSync(process.execPath, [SUBJECT]);',
   };
 
   it("resolves ./x, scripts/x, ../scripts/x and a bare name joined onto the test's folder", () => {
@@ -99,6 +99,40 @@ describe("what the spawned process loads", () => {
     const { exists } = fake({ "scripts/a.ts": "", "scripts/b.mjs": "", "shared/c.ts": "", "client/src/d.tsx": "", "scripts/e/index.ts": "" });
     const source = 'import "./a";\nimport x from "./b.mjs";\nexport * from "@shared/c";\nconst d = await import("@/d");\nconst e = require("./e");\nimport y from "vitest";';
     expect(relativeImportsOf(source, "scripts/x.test.ts", exists).sort()).toEqual(["client/src/d.tsx", "scripts/a.ts", "scripts/b.mjs", "scripts/e/index.ts", "shared/c.ts"]);
+  });
+
+  it("follows a script that a spawned script itself spawns", () => {
+    const tree = {
+      "scripts/outer.mjs": 'import { spawnSync } from "node:child_process";\nspawnSync(process.execPath, ["scripts/inner.mjs"]);',
+      "scripts/inner.mjs": "export {};",
+      "scripts/o.test.ts": 'execFileSync(process.execPath, ["scripts/outer.mjs"]);',
+    };
+    expect(selectSpawnedTests({ changed: ["scripts/inner.mjs"], ...fake(tree) })).toEqual(["scripts/o.test.ts"]);
+  });
+
+  it("adds nothing for a script only named in a comment or a string no process runs", () => {
+    // shared/jobLevel.ts names scripts/relevel-catalog.ts in a comment; without this rule every test importing
+    // it was selected whenever server/db.ts (which that script imports) changed.
+    const tree = {
+      "scripts/relevel.ts": 'import "../server/db.ts";',
+      "server/db.ts": "export {};",
+      "shared/level.ts": "// rebuilt by scripts/relevel.ts\nexport const level = 1;",
+      "client/src/x.test.ts": 'import { level } from "@shared/level";',
+      "scripts/y.test.ts": "// see scripts/relevel.ts\nexpect(1).toBe(1);",
+      "scripts/namer.mjs": "// next it would call scripts/relevel.ts\nexport {};",
+      "scripts/z.test.ts": 'spawnSync(process.execPath, ["scripts/namer.mjs"]);\nconst match = /x/.exec("x");',
+    };
+    expect(selectSpawnedTests({ changed: ["server/db.ts"], ...fake(tree) })).toEqual([]);
+    expect(selectSpawnedTests({ changed: ["scripts/relevel.ts"], ...fake(tree) })).toEqual([]);
+    expect(selectSpawnedTests({ changed: ["scripts/namer.mjs"], ...fake(tree) })).toEqual(["scripts/z.test.ts"]);
+  });
+
+  it("knows a process call from a regular expression's exec", () => {
+    expect(spawnsProcess('const m = /x/.exec(text);', "scripts/a.ts")).toBe(false);
+    for (const call of ["spawnSync(", "childProcess.spawnSync (", "execFileSync(", "spawn(", "fork(", "exec(", "execSync(", "execFile(", "new Worker("]) {
+      expect(spawnsProcess(`${call}"node")`, "scripts/a.ts"), call).toBe(true);
+    }
+    expect(spawnsProcess("echo hi\n", "scripts/a.sh")).toBe(true);
   });
 
   it("survives an import cycle", () => {
