@@ -37398,7 +37398,7 @@
       "lane": "ask-link-typed-words",
       "branch": "agent/queue/ask-link-typed-words",
       "status": "todo",
-      "syncedTo": "D-1224",
+      "syncedTo": "D-1229",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -37410,10 +37410,10 @@
         "client/src/pages/askCta.test.tsx",
         "client/src/pages/explore/sendProblemField.test.tsx",
         "docs/plans/ASK-link-typed-words.md",
-        "docs/plans/tasks/1455-ASK-link-typed-words.json",
+        "docs/plans/tasks/1458-ASK-link-typed-words.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1224 CEO review: main CI run 51621649779 on b5bebda33, e2e journeys (shard 2/4), e2e/pre-accept-question.e2e.ts:115 at 390 failed at sendAsk(page) with 'No ask request was sent. Beside Send the page says: nothing (no guidance and no error were rendered)'. Trace: fill resolved the input with data-ask-send-field=\"link\" and set https://careers.acme.example/jobs/my1rgmm810-product-designer; blur then resolved <input value=\"\">; failure snapshot shows the link field empty and focused with the alert 'Add the official job link first.'; test timed out waiting for the POST. Same class as #5169 (landing search box, fixed in GlobalLandingHero.tsx by re-reading window.__swLandingQuery in useLayoutEffect) and #5168 (explore drawer). readSendProblem (e2e/fixtures.ts) looks for [data-testid=\"ask-send-error\"], which exists only in AskDrawer.tsx:216; Ask.tsx:205 sendError div has no test id, so the instrumentation reports 'nothing' on /ask. Fix per packet docs/plans/ASK-link-typed-words.md: reproduce twice at 390 on the local e2e server, find the start-up step that resets the composer's url state and make the typed link survive it; add data-testid=\"ask-send-error\" to Ask.tsx:205; red-first tests. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ASK-link-typed-words.md."
+      "note": "D-1229 CEO review: main CI run 51621649779 on b5bebda33, e2e journeys (shard 2/4), e2e/pre-accept-question.e2e.ts:115 at 390 failed at sendAsk(page) with 'No ask request was sent. Beside Send the page says: nothing (no guidance and no error were rendered)'. Trace: fill resolved the input with data-ask-send-field=\"link\" and set https://careers.acme.example/jobs/my1rgmm810-product-designer; blur then resolved <input value=\"\">; failure snapshot shows the link field empty and focused with the alert 'Add the official job link first.'; test timed out waiting for the POST. Same class as #5169 (landing search box, fixed in GlobalLandingHero.tsx by re-reading window.__swLandingQuery in useLayoutEffect) and #5168 (explore drawer). readSendProblem (e2e/fixtures.ts) looks for [data-testid=\"ask-send-error\"], which exists only in AskDrawer.tsx:216; Ask.tsx:205 sendError div has no test id, so the instrumentation reports 'nothing' on /ask. Fix per packet docs/plans/ASK-link-typed-words.md: reproduce twice at 390 on the local e2e server, find the start-up step that resets the composer's url state and make the typed link survive it; add data-testid=\"ask-send-error\" to Ask.tsx:205; red-first tests. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ASK-link-typed-words.md."
     }
   ]
 }
