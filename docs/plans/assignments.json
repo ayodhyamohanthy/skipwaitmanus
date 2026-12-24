@@ -432,10 +432,12 @@
       "packet": "docs/plans/SEARCH-universal.md",
       "tier": 2,
       "lane": "search-universal",
-      "branch": "agent/queue/search-universal-links",
+      "branch": "agent/queue/search-universal-links-20261224",
       "status": "todo",
       "syncedTo": "D-1142",
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-device-cloud"
+      ],
       "owns": [
         "client/src/pages/Explore.tsx",
         "client/src/pages/explore/**",
