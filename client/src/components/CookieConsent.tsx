@@ -145,6 +145,11 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
   // BUG-2387: after each layout in a floating place, move on if that place covers the page's first step.
+  // CONSENT-visible (owner, 24 Dec 2026): on a phone the notice no longer yields at all. Measured on the live
+  // landing at 18:49 on 23 Dec at 390x844: the notice sat at document y 4291-4323 in a 4,331px page, so a
+  // first-time visitor never saw it, never chose, and analytics never fired for mobile arrivals. It stays a
+  // fixed bottom sheet there - anchored to the bottom edge, the page still scrolls and stays usable, and the
+  // two choices dismiss it - and only a wide window keeps the BUG-2387 yielding below.
   const [place, setPlace] = useState<CookiePlace>("default");
   const [lift, setLift] = useState(0);
   const [measureRun, setMeasureRun] = useState(0);
@@ -152,6 +157,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     if (!visible || variant !== "card" || place === "flow") return;
     const node = bannerRef.current;
     if (!node) return;
+    // A phone keeps the pinned sheet: it is the only place a first-time visitor can see the notice without
+    // scrolling to the end of the page, and covering the foot of the first screen is the price of being seen.
+    if (!isWideWindow()) return;
     let watching = true;
     const yieldToFirstStep = () => {
       if (!watching) return;
