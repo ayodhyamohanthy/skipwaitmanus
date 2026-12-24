@@ -6,7 +6,7 @@
 | Lane / branch | `ci-changed-script-tests` / `agent/queue/ci-changed-script-tests` |
 | Packet | `docs/plans/CI-changed-script-tests.md` |
 | Depends on | none |
-| Checked | main `828fa1c50`, D-1214 |
+| Checked | main `828fa1c50`, D-1223 |
 
 ## Why
 
@@ -36,4 +36,4 @@ A branch push runs `pnpm vitest run --changed="$BASE_SHA"` (`.github/workflows/c
 
 ## Status
 
-- CI-changed-script-tests: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1214) on 24 Dec 2026 from issue #5350; `todo`.
+- CI-changed-script-tests: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1223) on 24 Dec 2026 from issue #5350; `todo`.

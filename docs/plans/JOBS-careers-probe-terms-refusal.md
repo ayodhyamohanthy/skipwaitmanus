@@ -6,7 +6,7 @@
 | Lane / branch | `jobs-careers-probe-terms-refusal` / `agent/queue/jobs-careers-probe-terms-refusal` |
 | Packet | `docs/plans/JOBS-careers-probe-terms-refusal.md` |
 | Depends on | none |
-| Checked | main `828fa1c50`, D-1213 |
+| Checked | main `828fa1c50`, D-1222 |
 
 ## Why
 
@@ -34,4 +34,4 @@ Live 24 Dec 2026 (issue #5381): `GET /api/careers-site?name=Wipro&domain=wipro.c
 
 ## Status
 
-- JOBS-careers-probe-terms-refusal: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1213) on 24 Dec 2026 from issue #5381; `todo`.
+- JOBS-careers-probe-terms-refusal: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1222) on 24 Dec 2026 from issue #5381; `todo`.
