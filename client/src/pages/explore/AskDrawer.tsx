@@ -29,6 +29,7 @@ import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/Evi
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -213,6 +214,12 @@ export function AskDrawer(props: AskDrawerProps) {
       ) : null}
       {props.creditRecovery ? <Link href="/plans" className="inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
       {props.error ? <div data-testid="ask-send-error" className="mt-1"><GoalFieldError role="alert">{props.error}</GoalFieldError></div> : null}
+      {/* D-1141: the no-show consequence at the sheet's own commit surface, in the same words /ask shows and the
+          server enforces (shared/noShowPolicy.ts). It sits in the footer above Send rather than in the scrolling
+          body: the footer is the only part of the sheet on screen when a thumb reaches the button, and the body
+          scrolls, so a warning in the body is one a person can send without ever passing it (issue #5322). Same
+          component as /ask, so the two surfaces cannot say different consequences for the same act. */}
+      <NoShowConsequence role="seeker" className="mt-3 text-pretty text-g-meta text-g-ink-3" />
       <div className="mt-4 flex items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-[1fr_2fr]">
         {props.onSaveDraft ? (
           <GoalButton variant="ghost" touch="large" busy={props.draftState === "saving"} busyLabel="Saving…" onClick={props.onSaveDraft}>
