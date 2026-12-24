@@ -45,4 +45,4 @@ No price, money, login, identity, privacy or legal-text change. No new dependenc
 
 ## Status
 
-- JOBS-page-cls: in review — Claude Code · db76 — 2026-12-24 — branch agent/queue/jobs-page-cls. Cause found and fixed (see Findings); the same-harness local build measures CLS 0.1512 on main and 0.0056 with the fix. Acceptance 3 (three cache-busted live runs under 0.1) is measured after the web deploy.
+- JOBS-page-cls: in review — Claude Code · db76 — 2026-12-24 — branch agent/queue/jobs-page-cls, PR [#5413](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5413). Cause found and fixed (see Findings); the same-harness local build measures CLS 0.1512 on main and 0.0056 with the fix. Acceptance 3 (three cache-busted live runs under 0.1) is measured after the web deploy.
