@@ -698,7 +698,7 @@
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "D-1181 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo. D-1191 (24 Dec): unblock ruling. The fixture landed (#5211) and stopped at 9 New demo-seeker requests; its limit rises to 10 on a reopened branch. This row stays open and #4843 stays draft until the four captures and both SHAs are linked and inspected.",
+      "note": "D-1181 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo. D-1191 (24 Dec): unblock ruling. The fixture landed (#5211) and stopped at 9 New demo-seeker requests; its limit rises to 10 on a reopened branch. This row stays open and #4843 stays draft until the four captures and both SHAs are linked and inspected. D-1192/D-1193 (24 Dec): #4843 merged as 6276bbf6c (settle past the sign-in screen, CI green on 3b27da09a). Fixture run 51539121739 on main 6276bbf6c (web/API c8702c18a) passed /referrer-setup at 1280 and 390 and failed /referrer-home on the lazy below-the-fold panels; QA-referrer-prefs-fixture reopened on agent/queue/qa-referrer-prefs-fixture-3. Remaining: inspect and link all four captures with both SHAs on #4843.",
       "epic": "P0-referrer-prefs"
     },
     {
@@ -36925,7 +36925,7 @@
       "packet": "docs/plans/QA-referrer-prefs-fixture.md",
       "tier": 1,
       "lane": "qa-referrer-prefs-fixture",
-      "branch": "agent/queue/qa-referrer-prefs-fixture-2",
+      "branch": "agent/queue/qa-referrer-prefs-fixture-3",
       "status": "todo",
       "syncedTo": "D-1191",
       "dependsOn": [],
@@ -36940,7 +36940,7 @@
         "docs/plans/tasks/1408-QA-referrer-prefs-fixture.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only. D-1191 (24 Dec): landed in #5211; its first dispatch (run 51517411929) stopped at 9 New requests, over the limit of two. Reopened on agent/queue/qa-referrer-prefs-fixture-2 to raise NEW_LIMIT to 10 (every other D-1181 limit unchanged), then dispatch once on main and link the four captures for the P0 builder.",
+      "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only. D-1191 (24 Dec): landed in #5211; its first dispatch (run 51517411929) stopped at 9 New requests, over the limit of two. Reopened on agent/queue/qa-referrer-prefs-fixture-2 to raise NEW_LIMIT to 10 (every other D-1181 limit unchanged), then dispatch once on main and link the four captures for the P0 builder. D-1192/D-1193 (24 Dec): reopened on agent/queue/qa-referrer-prefs-fixture-3. The 24 Dec dispatch (run 51539121739, main 6276bbf6c, web/API c8702c18a) prepared 4 New requests and restored them, passed /referrer-setup at 1280 and 390, and failed /referrer-home at both widths because the below-the-fold lazy panels (Roles you refer for, Bring a colleague, Your referral link, Your referral tracker) mount after the main content and are still fetching when the capture reads the page. settle must wait for them: no section busy and no site request in flight for a quiet window. Then dispatch once on main and link the four captures with web/API SHAs for the P0 builder.",
       "epic": "P0-referrer-prefs"
     },
     {
