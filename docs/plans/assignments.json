@@ -21206,7 +21206,7 @@
       "tier": 1,
       "lane": "trust-scoring-contracts",
       "branch": "agent/queue/trust-scoring-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
