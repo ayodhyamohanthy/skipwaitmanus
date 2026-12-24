@@ -99,6 +99,16 @@ export const agentDraftInputSchema = z.strictObject({
 });
 export type AgentDraftInput = z.infer<typeof agentDraftInputSchema>;
 
+/** D-443 (2), AGENT-ACT-smart-pitch: the same resume-grounded starting draft the ask composer offers. */
+export const agentSmartPitchInputSchema = z.strictObject({
+  attachmentId: z.number().int().positive(),
+  targetRoleUrl: z.string().trim().min(1).max(2048),
+  companyDomain: z.string().trim().regex(/^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/i).optional(),
+});
+export type AgentSmartPitchInput = z.infer<typeof agentSmartPitchInputSchema>;
+export const agentSmartPitchResultSchema = z.strictObject({ draft: z.string().min(1).max(4000) });
+export type AgentSmartPitchResult = z.infer<typeof agentSmartPitchResultSchema>;
+
 export const setAgentAutoSendInputSchema = z.strictObject({
   enabled: z.boolean(),
 });
@@ -983,6 +993,10 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-smart-pitch: generating the resume-based starting draft needs the `draft` scope. */
+  smartPitchScope: "This agent cannot draft a starting pitch",
+  /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
+  smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */

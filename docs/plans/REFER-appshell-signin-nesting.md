@@ -100,3 +100,4 @@ environment key or dependency changes.
 
 - Registered by CEO review (D-085; D-515 stand-in), 24 Dec 2026, main `35010f472`, live web
   `83e303ed2`; build pending.
+- in progress — new-provider-19/deepseekv4.1-flash-1214 · e410 — 2026-12-24 — branch agent/queue/refer-appshell-signin-nesting

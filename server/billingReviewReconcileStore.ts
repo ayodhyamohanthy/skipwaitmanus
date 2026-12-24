@@ -1,6 +1,6 @@
 // The Drizzle side of PAY-invoice-reconcile: the narrow store the runner needs, built on the same outbox table.
 import { and, asc, eq, isNull, or } from "drizzle-orm";
-import { resolveBillingEnvironment } from "./chargebeeEnvironment";
+import { resolveChargebeeRuntime, type ChargebeeRuntime } from "./chargebeeEnvironment";
 import { bandedFoundingMemberships, billingReviewOutbox, tokenBalances, users } from "../drizzle/schema";
 import { getDb } from "./db";
 import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
@@ -46,18 +46,38 @@ export async function heldTermFor(db: Db, subscriptionId: string): Promise<HeldT
  * carry. Read with the same credentials and site selection the rest of billing uses; an unreadable answer returns null
  * and the row simply stays parked for the reason it was parked for.
  */
+/**
+ * The site and key for this process, or null when billing is not configured. Both come from the one resolver the rest of
+ * billing uses, because BILLING_ENV selects the credential set process-wide: live reads CHARGEBEE_LIVE_SITE with
+ * CHARGEBEE_LIVE_API_KEY, test reads CHARGEBEE_SITE with CHARGEBEE_API_KEY.
+ *
+ * This used to take the site from BILLING_ENV and then read the key from CHARGEBEE_API_KEY regardless. On the live Worker
+ * that variable is not set at all, so every read returned null before a request was made and the parked row said the
+ * provider could not be read when in fact the provider was never asked. Read-only either way: this file only ever GETs.
+ */
+function chargebeeRuntimeOrNull(env: NodeJS.ProcessEnv): ChargebeeRuntime | null {
+  try {
+    return resolveChargebeeRuntime(undefined, env);
+  } catch {
+    return null;
+  }
+}
+
 export async function invoiceTruthFromChargebee(invoiceId: string, env: NodeJS.ProcessEnv = process.env): Promise<InvoiceTruth | null> {
-  const site = resolveBillingEnvironment(env) === "live" ? env.CHARGEBEE_LIVE_SITE : env.CHARGEBEE_SITE;
-  const apiKey = env.CHARGEBEE_API_KEY;
-  if (!site?.trim() || !apiKey) return null;
-  const authorization = `Basic ${Buffer.from(`${apiKey}:`).toString("base64")}`;
-  const response = await fetch(`https://${site}.chargebee.com/api/v2/invoices/${encodeURIComponent(invoiceId)}`, {
+  const runtime = chargebeeRuntimeOrNull(env);
+  if (!runtime) return { unread: "billing credentials are not configured for this environment" };
+  const authorization = `Basic ${Buffer.from(`${runtime.apiKey}:`).toString("base64")}`;
+  const response = await fetch(`https://${runtime.site}.chargebee.com/api/v2/invoices/${encodeURIComponent(invoiceId)}`, {
     headers: { Authorization: authorization },
     signal: AbortSignal.timeout(8_000),
   }).catch(() => null);
-  if (!response?.ok) return null;
+  // Each of these answers "unread", never "empty": the caller writes it into the row's lastError, and the status the
+  // provider did send is the most useful thing an operator can be given.
+  if (!response) return { unread: "the provider did not answer within 8s" };
+  if (!response.ok) return { unread: `the provider answered ${response.status}${response.statusText ? ` ${response.statusText}` : ""}` };
   const invoice = (await response.json().catch(() => ({})))?.invoice as Record<string, unknown> | undefined;
-  if (!invoice || invoice.id !== invoiceId) return null;
+  if (!invoice) return { unread: "the provider answered without an invoice body" };
+  if (invoice.id !== invoiceId) return { unread: `the provider answered with invoice ${String(invoice.id)} instead of ${invoiceId}` };
   const total = Number(invoice.total);
   return {
     subscriptionId: typeof invoice.subscription_id === "string" && invoice.subscription_id.length > 0 ? invoice.subscription_id : undefined,
@@ -77,11 +97,10 @@ export async function invoiceTruthFromChargebee(invoiceId: string, env: NodeJS.P
  * unreadable answer returns null and the row stays parked rather than being closed on a guess.
  */
 export async function chargebeeCustomerEmail(customerId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  const site = resolveBillingEnvironment(env) === "live" ? env.CHARGEBEE_LIVE_SITE : env.CHARGEBEE_SITE;
-  const apiKey = env.CHARGEBEE_API_KEY;
-  if (!site?.trim() || !apiKey) return null;
-  const authorization = `Basic ${Buffer.from(`${apiKey}:`).toString("base64")}`;
-  const response = await fetch(`https://${site}.chargebee.com/api/v2/customers/${encodeURIComponent(customerId)}`, {
+  const runtime = chargebeeRuntimeOrNull(env);
+  if (!runtime) return null;
+  const authorization = `Basic ${Buffer.from(`${runtime.apiKey}:`).toString("base64")}`;
+  const response = await fetch(`https://${runtime.site}.chargebee.com/api/v2/customers/${encodeURIComponent(customerId)}`, {
     headers: { Authorization: authorization },
     signal: AbortSignal.timeout(8_000),
   }).catch(() => null);

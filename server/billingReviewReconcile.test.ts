@@ -213,3 +213,39 @@ describe("PAY-invoice-reconcile runner", () => {
     expect(resolved[0].note).toContain("wallet:tokenBalances#42");
   });
 });
+
+// A read that failed and a read that found nothing are different facts. The row's lastError has to be able to say which
+// one it is, or an operator cannot tell a broken credential from an account that holds nothing.
+describe("PAY-invoice-reconcile: an unread provider is not an empty account", () => {
+  const NO_SUBSCRIPTION = { invoiceId: "1", amount: 22900, currency: "INR", parkedReason: "unpriced_amount" };
+
+  it("says why the provider could not be read instead of implying the account is empty", () => {
+    const decision = decideInvoiceResolution(NO_SUBSCRIPTION, null, { customer: { read: false, unread: "the provider answered 401 Unauthorized" } });
+    expect(decision.status).toBe("stay");
+    expect(decision.status === "stay" && decision.reason).toBe("no_subscription_on_invoice");
+    expect(decision.status === "stay" && decision.note).toContain("401 Unauthorized");
+  });
+
+  it("still closes an invoice that bought nothing when the account really is empty", () => {
+    const decision = decideInvoiceResolution(NO_SUBSCRIPTION, null, { customer: { read: true, customerId: "cus_1", held: null, catalogPlan: null } });
+    expect(decision.status).toBe("settle");
+  });
+
+  it("carries the provider's own words into the row the runner parks", async () => {
+    const parked: Array<{ id: number; reason: string; note: string }> = [];
+    const outcome = await reconcileParkedInvoices({
+      listPending: async () => [{
+        id: 21,
+        payload: JSON.stringify({ version: 1, classification: "unapplied", trigger: "subscription", evidence: { reason: "unapplied_event", detail: "unmatched_invoice invoice=1 amount=22900 INR reason=unpriced_amount", eventId: "ev_invoice_1" } }),
+      }],
+      heldTerm: async () => null,
+      invoiceTruth: async () => ({ unread: "the provider answered 401 Unauthorized" }),
+      customerTerm: async () => null,
+      catalogPlan: async () => null,
+      stayParked: async (id, input) => { parked.push({ id, reason: input.reason, note: input.note }); },
+      resolve: async () => { throw new Error("must not resolve"); },
+    });
+    expect(outcome.stayed).toBe(1);
+    expect(parked[0]?.note).toContain("401 Unauthorized");
+  });
+});
