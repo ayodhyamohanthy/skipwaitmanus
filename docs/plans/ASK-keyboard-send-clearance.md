@@ -1,0 +1,56 @@
+# ASK-keyboard-send-clearance: the Android send button sits under the sticky bottom nav while the keyboard is open
+
+| Field | Value |
+|---|---|
+| Task / tier | `ASK-keyboard-send-clearance` / Tier 2 |
+| Lane / branch | `ask-keyboard-send-clearance` / `agent/queue/ask-keyboard-send-clearance` |
+| Packet | `docs/plans/ASK-keyboard-send-clearance.md` |
+| Checked | main `a9e91d0e1`, D-1198 |
+| Depends on | none |
+| Issue | [#5219](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5219) |
+
+## Why
+
+On Android, with the ask composer focused, the **"Send referral request" button's lower 36 of 48 px sit under the sticky bottom navigation**. A thumb aiming at the bottom of the button — where a thumb goes — hits the navigation instead. Measured on a real Samsung Galaxy S23 Ultra, Chrome 13.0, production build `922ef22b4` (run 51519200888):
+
+- `scrollY=960`, layout viewport `384x692`, visual viewport `384x382` with `top=310` — the soft keyboard is open.
+- focused element: the composer `textarea`.
+- send button: **229x48 at y 625-673**.
+- sticky bottom navigation: **y 637-693** — overlap **637-673**, the button's lower 36 of 48 px.
+
+The send action is the product's core action. The same overlap must be checked on the sign-in form and on any other screen with a sticky bottom nav and a keyboard-open action; the issue notes the sign-in click timed out on the same device before it was worked around by submitting with Enter.
+
+## What to build (`owns`)
+
+1. **Clear the keyboard-open action.** While the soft keyboard is open on a phone (the visual viewport is shorter than the layout viewport, or the composer field is focused), the sticky bottom navigation must not overlap the composer's send action: either hide the bottom nav while the keyboard is open, or lift the composer/send action clear of it. Keep the bottom nav on every other phone screen and keep the desktop layout unchanged.
+2. **Check the sign-in form and any other sticky-bottom-nav + keyboard-open action** for the same overlap.
+3. **Red-first tests** in `client/src/components/goal/goalShell.focusClearance.test.tsx` and `client/src/pages/ask.test.tsx` (and `client/src/pages/GoalSignIn.test.tsx` if the sign-in form changes): the keyboard-open state hides or clears the bar; the bar stays when the keyboard is closed; the send action is clear of the bar.
+4. **Real-device proof** on BrowserStack (Galaxy S23 Ultra, Chrome) at 360 and 390: the send button's full height is clear of the bottom nav with the keyboard open, and the sign-in form's action is clear too. Record the session id in the packet Status.
+5. **Packet Status** and the row's `status`/`done — <sha>` line.
+
+No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change.
+
+Owns: `client/src/components/goal/GoalShell.tsx`, `client/src/pages/Ask.tsx`, `client/src/pages/explore/AskDrawer.tsx`, `client/src/components/goal/GoalDrawer.tsx`, `client/src/index.css`, `client/src/components/goal/goalShell.focusClearance.test.tsx`, `client/src/pages/ask.test.tsx`, `client/src/pages/GoalSignIn.test.tsx`, `design/goal-ui/captures/ask-keyboard-send-clearance/`, `docs/plans/ASK-keyboard-send-clearance.md`, `docs/plans/tasks/1430-ASK-keyboard-send-clearance.json`, `docs/plans/assignments.json`.
+
+## 10/10 precheck (D-437)
+
+- **A person on Android with the keyboard open:** the send button's full height is clear of the bottom nav and a thumb can tap it; the sign-in form's action is clear too.
+- **Truth:** the bottom nav stays on every other phone screen; the desktop layout is unchanged; no copy changes.
+- **Failure stays honest:** the keyboard-open detection fails safe (the bar stays when the viewport is unknown), and the real-device proof records the before/after boxes.
+- **No new cost or risk:** a layout/clearance change in the shell and composer; no new dependency, service or key.
+
+## Acceptance
+
+- Red-first tests fail before the change and pass after; `pnpm check` passes.
+- Real-device BrowserStack proof at 360 and 390 shows the send button clear of the bottom nav with the keyboard open (session id in the packet Status).
+- Required CI green on the exact head (D-082); after deploy, a matching live QA/device run shows no overlap; the QA filer closes #5219 on that pass (D-409).
+
+## Sources
+
+- Issue [#5219](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5219); run 51519200888; production build `922ef22b4`.
+- Code read main `a9e91d0e1`: `client/src/components/goal/GoalShell.tsx:348`; `client/src/pages/Ask.tsx:224`; `client/src/pages/explore/AskDrawer.tsx:229`; `client/src/components/goal/GoalDrawer.tsx:51`; `client/src/components/goal/goalShell.focusClearance.test.tsx`.
+- D-1199, D-1193, D-437, D-434, D-200, D-085.
+
+## Status
+
+- ASK-keyboard-send-clearance: todo — registered by CEO review (D-1199) — 2026-12-24.
