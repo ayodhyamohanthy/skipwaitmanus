@@ -12,6 +12,15 @@ One real device per session, the journey driven by the repo's own Playwright tes
 
 Each rule below is written as **What** (the platform's own requirement, in one line) and **How it is checked** (the observable a device session can assert). Rules marked *(journey)* are asserted by the seeker and referrer journeys today; the rest are checked per device class when that class joins the matrix, and a rule with no check yet is listed as unverified rather than assumed.
 
+**What the device does, and what the runner does (owner, 24 Dec 2026).** Every step a person can take is
+driven on the device: navigation, taps, typing, and the form's own submit. Three HTTP calls that the journey
+makes as the signed-in account - the `auth.me` identity readback, and minting and revoking the invite link -
+are executed by the runner through the browser context's own request, which carries that device session's
+cookie jar. It is the same session against the same endpoint, and the assertions are unchanged, but the device
+did not make the call: a reading of these rows says so rather than assuming the device did. The alternative was
+running them inside the device, where BrowserStack's WebKit answers the async script with Selenium status 13
+UnknownError while the device is demonstrably signed in (/plans, "Welcome, Demo. You're signed in.").
+
 ## iOS (Safari, iPhone and iPad) - Apple Human Interface Guidelines
 
 1. **Safe areas.** *What:* content and controls stay clear of the notch, the Dynamic Island and the home indicator; the page sets `viewport-fit=cover` and pads with `env(safe-area-inset-*)`. *How:* on a notched device, the header's last control and the footer's first control are fully visible with the page scrolled to each end; a bottom bar sits above the home indicator, not under it. *(journey: the ask composer's send control and the inbox row are both reachable and unobstructed.)*
