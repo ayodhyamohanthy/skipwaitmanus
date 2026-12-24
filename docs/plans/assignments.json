@@ -679,7 +679,7 @@
       "tier": 2,
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1191",
       "dependsOn": [
         "QA-referrer-prefs-fixture"
@@ -698,7 +698,7 @@
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "D-1181 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo. D-1191 (24 Dec): unblock ruling. The fixture landed (#5211) and stopped at 9 New demo-seeker requests; its limit rises to 10 on a reopened branch. This row stays open and #4843 stays draft until the four captures and both SHAs are linked and inspected. D-1192/D-1193 (24 Dec): #4843 merged as 6276bbf6c (settle past the sign-in screen, CI green on 3b27da09a). Fixture run 51539121739 on main 6276bbf6c (web/API c8702c18a) passed /referrer-setup at 1280 and 390 and failed /referrer-home on the lazy below-the-fold panels; QA-referrer-prefs-fixture reopened on agent/queue/qa-referrer-prefs-fixture-3. Remaining: inspect and link all four captures with both SHAs on #4843.",
+      "note": "D-1181 (0ad1c0db8): #2536 is live (7acc7e0f9); #4816 was docs only. Keep #4843 in draft with the builder. Runs 51263246067 and 51275259400 showed two waiting and the Roles wizard at both widths. After QA-referrer-prefs-fixture, inspect and link all four signed-in captures for proof item 7: saved idle home with Edit referral settings and Ready summary with Edit and Go to referrer home at 1280 and 390. Record web/API SHAs. Report gaps as review and keep todo. D-1191 (24 Dec): unblock ruling. The fixture landed (#5211) and stopped at 9 New demo-seeker requests; its limit rises to 10 on a reopened branch. This row stays open and #4843 stays draft until the four captures and both SHAs are linked and inspected. D-1192/D-1193 (24 Dec): #4843 merged as 6276bbf6c (settle past the sign-in screen, CI green on 3b27da09a). Fixture run 51539121739 on main 6276bbf6c (web/API c8702c18a) passed /referrer-setup at 1280 and 390 and failed /referrer-home on the lazy below-the-fold panels; QA-referrer-prefs-fixture reopened on agent/queue/qa-referrer-prefs-fixture-3. Remaining: inspect and link all four captures with both SHAs on #4843. Proof item 7 verified by fixture run 51548562263 on main 35010f472 (web 83e303ed2, API 4b96c13d1): all four 1280/390 captures passed (saved-preferences home with Edit referral settings and 0 waiting; Ready setup summary with Edit and Go to referrer home); restoration verified; evidence linked on #4843 comment 8027124066. Row done.",
       "epic": "P0-referrer-prefs"
     },
     {
