@@ -453,13 +453,15 @@ describe("targets under the phone's bottom bar are re-measured after scrolling (
 });
 
 describe("the referrer checks make and clean up their own demo request (QA-a11y-precision)", () => {
-  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string };
+  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string; debit?: boolean };
   type Reply = { status: number; body: unknown };
-  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows.
-  function sandbox(options: { free?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
+  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows,
+  // and the D-393/D-458 sandbox top-up that replenishes the demo seeker's free bucket at request creation.
+  function sandbox(options: { free?: number; purchased?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
     const rows: Row[] = [...(options.leftovers ?? [])];
     const ledger: { id: number; kind: string; credits: number; bucket: string; reference: { type: string; id: string }; createdAt: string }[] = [];
     let free = options.free ?? 3;
+    const purchased = options.purchased ?? 0;
     let nextId = 900;
     let documents = 0;
     let lostCreate = Boolean(options.loseFirstCreateReply);
@@ -468,7 +470,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const entry = (kind: string, credits: number, ref: string) => ledger.push({ id: ledger.length + 1, kind, credits, bucket: "cycle", reference: { type: "referral_request", id: ref }, createdAt: "2026-12-03T00:00:00.000Z" });
     const api = {
       get: async (target: string): Promise<Reply> => {
-        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: 0, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free } } } };
+        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free + purchased, ledger: { balance: free + purchased } } } };
         if (target === "/api/companies/wipro") return { status: 200, body: { company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } } };
         if (target === "/api/company-referrals/mine") return { status: 200, body: { requests: rows.map(({ key: _key, ...row }) => row) } };
         if (target.startsWith("/api/credits/ledger")) return { status: 200, body: { entries: ledger } };
@@ -481,7 +483,15 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
           const key = headers?.["Idempotency-Key"] ?? "";
           let row = rows.find(item => item.key === key);
           if (!row) {
-            row = { id: nextId++, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key };
+            const id = nextId++;
+            // D-393/D-458: the sandbox seeker's free bucket is topped up to the room its pending requests leave.
+            const held = rows.filter(item => item.status === "pending" && item.debit).length;
+            const topUp = Math.max(0, Math.max(1, 3 - held) - free);
+            if (topUp > 0) {
+              free += topUp;
+              ledger.push({ id: ledger.length + 1, kind: "admin_adjustment", credits: topUp, bucket: "cycle", reference: { type: "sandbox_topup", id: String(id) }, createdAt: "2026-12-03T00:00:00.000Z" });
+            }
+            row = { id, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key, debit: true };
             rows.push(row);
             free -= 1;
             entry("credit_spend", -1, `${row.id}#1`);
@@ -502,7 +512,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     };
     return { api, rows, posts, ledger };
   }
-  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com" });
+  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com", debit: status === "pending" });
 
   it("creates one covered demo request from the free allowance and withdraws it, leaving none and proving both ledger keys", async () => {
     const server = sandbox();
@@ -539,11 +549,26 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(server.posts.filter(target => target.endsWith("/withdraw"))).toEqual(["/api/company-referrals/40/withdraw"]);
   });
 
-  it("spends nothing and creates nothing without a free allowance", async () => {
-    const server = sandbox({ free: 0 });
+  it("creates the demo request when pending sandbox requests hold the free allowance, because the server tops up the sandbox free bucket", async () => {
+    // Three other pending sandbox requests hold all three free credits; the a11y sweep leaves them alone.
+    const others: Row[] = [41, 42, 43].map(id => ({ id, status: "pending", pitch: "QA-network-other run", companyDomain: "wipro.com", debit: true }));
+    const server = sandbox({ free: 0, leftovers: others });
     const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0003" });
+    expect(created.problems).toEqual([]);
+    expect(created.id).toBe(900);
+    expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43, 900]);
+    const cleanup = await withdrawA11yDemoRequests(server.api, { proveLedgerFor: created.id });
+    expect(cleanup.problems).toEqual([]);
+    expect(cleanup.withdrawn).toEqual([900]);
+    expect(cleanup.ledger.map((row: { reference: { id: string } }) => row.reference.id)).toEqual(["900#1", "900#refund#1"]);
+    expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43]);
+  });
+
+  it("sends nothing when the demo seeker's wallet is not free-only", async () => {
+    const server = sandbox({ purchased: 1 });
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0004" });
     expect(created.id).toBeNull();
-    expect(created.problems.join(" ")).toMatch(/free-only allowance/);
+    expect(created.problems.join(" ")).toMatch(/free-only/);
     expect(server.posts).toEqual([]);
   });
 

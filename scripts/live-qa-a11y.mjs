@@ -8,7 +8,7 @@ import {
   EXPLORE_SEARCH_INPUT, SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
   moneyProblems, seekerRequests, transitionProblems, trpcJson, uploadedAttachment,
 } from "./liveQaJourneyContracts.mjs";
-import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
+import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 
@@ -56,9 +56,11 @@ const isDemoRow = row => row.pitch === A11Y_DEMO_NOTE && row.companyDomain === S
 
 /**
  * QA-a11y-precision (#1950): one pending demo request for the referrer checks, made the way the journeys run makes
- * its sandbox requests (scripts/live-qa-journeys.mjs): the demo seeker's free-only allowance, the validated sandbox
+ * its sandbox requests (scripts/live-qa-journeys.mjs): the demo seeker's free-only wallet, the validated sandbox
  * company, a demo resume and an idempotency key, so a lost reply replays the same request instead of a second one.
- * Nothing is uploaded or sent unless the free allowance and the company check pass. api: { get, post } -> { status, body }.
+ * Nothing is uploaded or sent unless the free-only wallet and the company check pass. The free bucket may be 0
+ * while other pending sandbox requests hold the allowance: the server tops up the sandbox seeker's free bucket at
+ * creation (D-393/D-458), so the wallet must be free-only, not currently holding a credit. api: { get, post } -> { status, body }.
  */
 export async function createA11yDemoRequest(api, { key } = {}) {
   const result = { id: null, problems: [] };
@@ -67,7 +69,7 @@ export async function createA11yDemoRequest(api, { key } = {}) {
   try {
     const wallet = await api.get("/api/credits/summary");
     const before = wallet.status === 200 ? freeWallet(wallet.body) : null;
-    if (!before || before.free < MIN_CREDITS) return fail("the demo request needs the demo seeker's free-only allowance; nothing was sent or bought");
+    if (!before) return fail("the demo request needs the demo seeker's free-only wallet; nothing was sent or bought");
     const directory = await api.get(`/api/companies/${SANDBOX_COMPANY.slug}`);
     if (directory.status !== 200 || !directoryCompany(directory.body)) return fail("the validated sandbox company is required; nothing was sent");
     const upload = await api.post("/api/documents", RESUME);
