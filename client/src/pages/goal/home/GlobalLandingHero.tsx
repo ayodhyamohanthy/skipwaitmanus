@@ -221,7 +221,7 @@ export function LandingMotionToggle() {
   );
 }
 
-export function LandingHero() {
+export function LandingHero({ island = false }: { island?: boolean } = {}) {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
   useLandingIntroState();
@@ -268,7 +268,7 @@ export function LandingHero() {
           <p className="mt-4 text-g-meta text-g-ink-3" data-testid="landing-search-wordmark-lead">
             Search open roles at these companies and ask; your request waits free until an employee joins.
           </p>
-          <HeroLogoSlot company={company} present={presentWordmarks} />
+          <HeroLogoSlot company={company} present={presentWordmarks} islandId={island ? "sw-island-wordmarks" : undefined} />
           {/* Offer search presets only once there are words, never alongside a posting. */}
           {bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
@@ -283,11 +283,11 @@ export function LandingHero() {
             </div>
           ) : null}
         </div>
-        <LandingGlobe pick={pick} />
+        <LandingGlobe pick={pick} island={island} />
       </div>
       <div className="sw-hero-footer">
         <p className="sw-qualifier">{copy.qualifier.map(line => <span key={line}>{line}</span>)}</p>
-        <LandingMotionToggle />
+        {island ? <div id="sw-island-motion" /> : <LandingMotionToggle />}
       </div>
     </section>
   );
