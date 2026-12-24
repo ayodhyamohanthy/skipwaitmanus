@@ -48,7 +48,9 @@ const placeSchema = z.object({ address: z.union([z.string().max(500), z.object({
 const postingSchema = z.object({
   title: z.string().trim().min(1).max(300), url: link.optional(), description: longText.optional(), datePosted: z.string().max(40).optional(),
   validThrough: z.string().max(40).optional(), hiringOrganization: z.union([organizationSchema, z.string().max(300)]).optional(),
-  jobLocationType: z.union([z.string().max(40), z.array(z.string().max(40))]).optional(), jobLocation: z.union([placeSchema, z.array(placeSchema).max(50)]).optional(),
+  jobLocationType: z.union([z.string().max(40), z.array(z.string().max(40))]).optional(), // D-1127: a remote posting can name a place for every country it hires in. 50 was a sample-size guess, and a
+  // Deel role listing 60 countries threw the whole posting away. 250 is still a cap, not an invitation.
+  jobLocation: z.union([placeSchema, z.array(placeSchema).max(250)]).optional(),
   employmentType: z.unknown().optional(),
   baseSalary: z.unknown().optional(),
 });
@@ -134,12 +136,15 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
       }
       const url = careerLinkSchema.safeParse(posting.url ? new URL(posting.url, pageUrl).href : pageUrl);
       const places = posting.jobLocation ? (Array.isArray(posting.jobLocation) ? posting.jobLocation : [posting.jobLocation]) : [];
+      // D-1127: the first place is the posting's headline location. Without it a board that names places only in
+      // jobLocation publishes every job as "Not specified" (server/db.ts:2823 reads rawLocation).
+      const placeTexts = Array.from(new Set(places.map(placeText).filter(Boolean)));
       const modes = Array.isArray(posting.jobLocationType) ? posting.jobLocationType : [posting.jobLocationType ?? ""];
       const employmentType = jsonLdEmploymentType(posting.employmentType);
       const salary = jsonLdSalary(posting.baseSalary);
       jobs.push(careerJob({
         id: jobs.length ? `${pageUrl}#${jobs.length + 1}` : pageUrl, title: posting.title, url: url.success ? url.data : pageUrl,
-        locations: Array.from(new Set(places.map(placeText).filter(Boolean))), mode: modes.includes("TELECOMMUTE") ? "remote" : null,
+        locations: placeTexts, location: placeTexts[0] ?? null, mode: modes.includes("TELECOMMUTE") ? "remote" : null,
         description: posting.description, date: posting.datePosted,
         ...(employmentType ? { employmentType } : {}),
         ...(salary ? { salary: { min: salary.salaryMin, max: salary.salaryMax, currency: salary.salaryCurrency, period: salary.salaryPeriod } } : {}),
@@ -150,7 +155,13 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
   };
   for (const script of Array.from(html.matchAll(/<script\b([^>]{0,2000})>([\s\S]*?)<\/script\b[^>]*>/gi))) {
     if (!/\btype\s*=\s*["']application\/ld\+json["']/i.test(script[1])) continue;
-    visit(jsonSchema.parse(JSON.parse(script[2])), 0);
+    const parsed = JSON.parse(script[2]);
+    // D-1127: a block that is not an object or an array (a bare null or a scalar) cannot hold a posting, so it is
+    // skipped rather than throwing the page away. Deel has pages with exactly that as a second block, and one bad
+    // block used to discard the whole page - and with it, by the harvest's rule, the whole board. Malformed JSON
+    // still throws: that is a page we cannot read honestly.
+    if (parsed === null || typeof parsed !== "object") continue;
+    visit(jsonSchema.parse(parsed), 0);
   }
   return jobs;
 }

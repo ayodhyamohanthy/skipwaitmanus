@@ -14,7 +14,8 @@ import type { DiscoveredCompanyRef } from "../../shared/discoveredJobs";
 import type { BoardIo } from "../discoveredJobBoards";
 import { detectCareersSite } from "../careersSite";
 import { careerIo, perOrgCareerIo, permittedCareerRead } from "./careerRead";
-import { jobPageCandidates, readJsonLdJobs } from "../careersSiteJsonLd";
+import { parseJobPage } from "../careersSiteJsonLd";
+import type { NormalizedCatalogJob } from "./greenhouse";
 import type { FetchJobBoardResult } from "./greenhouse";
 
 /**
@@ -44,6 +45,42 @@ function sitemapLocs(xml: string): string[] {
   return out;
 }
 
+/** How many pages this path reads at once: four, because the fetch is the cost and the interval already paces them. */
+export const PER_ORG_READ_CONCURRENCY = 4;
+
+/**
+ * Read a list of job pages with bounded overlap. A 404/410 is a closed posting and is skipped; any other failure
+ * counts as a failure, so a partial list is refused rather than published short.
+ */
+async function readPagesInFlight(
+  io: BoardIo, pages: string[], company: DiscoveredCompanyRef, concurrency: number, onRefused: () => void,
+): Promise<{ jobs: NormalizedCatalogJob[]; read: number; failed: number }> {
+  const jobs = new Map<string, NormalizedCatalogJob>();
+  let cursor = 0, read = 0, failed = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor++;
+      if (index >= pages.length) return;
+      const url = pages[index];
+      const page = await permittedCareerRead(io, url, "text");
+      if (!page.ok) {
+        if (page.reason === "http_error" && (page.status === 404 || page.status === 410)) { read += 1; continue; }
+        if (page.reason === "http_error" && (page.status === 429 || page.status === 403)) onRefused();
+        failed += 1;
+        continue;
+      }
+      if (!("text" in page)) { failed += 1; continue; }
+      try {
+        const found = parseJobPage(page.text, url, Date.now(), company);
+        read += 1;
+        for (const job of found) if (!jobs.has(job.applyUrl)) jobs.set(job.applyUrl, job);
+      } catch { failed += 1; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
+  return { jobs: Array.from(jobs.values()), read, failed };
+}
+
 async function readPerOrgSitemapJobs(host: string, fallbackIo: BoardIo): Promise<FetchJobBoardResult | null> {
   const candidates = perOrgSitemapCandidates(host);
   if (!candidates.length) return null;
@@ -65,25 +102,14 @@ async function readPerOrgSitemapJobs(host: string, fallbackIo: BoardIo): Promise
       try { const url = new URL(loc); return url.hostname === host && /job/i.test(url.pathname); } catch { return false; }
     }).slice(0, PER_ORG_SITEMAP_JOB_MAX * 2);
     if (!jobPages.length) continue;
-    const harvest = await readJsonLdJobs({
-      text: async (url: string, host: string) => {
-        const result = await permittedCareerRead(io, url, "text");
-        if (!result.ok && result.reason === "http_error" && (result.status === 429 || result.status === 403)) slowed();
-        return result;
-      },
-      json: (url: string, host: string) => io.json(url, host),
-      leverPace: io.leverPace,
-    }, jobPages, company, {
-      nowMs: Date.now(), deadlineAt: Date.now() + PER_ORG_SITEMAP_DEADLINE_MS, max: PER_ORG_SITEMAP_JOB_MAX, pagesAreJobPages: true,
-    });
-    if (harvest.status === "complete" && harvest.jobs.length) {
+    // D-1127: four pages in flight, not 218 in series. The interval stays as it is; only the overlap changes, and the
+    // first 429 or 403 drops the rest of the read back to the serial default (slowed()).
+    const harvest = await readPagesInFlight(io, jobPages, company, PER_ORG_READ_CONCURRENCY, () => slowed());
+    if (harvest.jobs.length && !harvest.failed) {
       return { ok: true, notModified: false, jobs: harvest.jobs, bytes: 0, etag: null };
     }
-    if (harvest.status === "too_many") {
-      return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${harvest.pages} job pages, more than the ${PER_ORG_SITEMAP_JOB_MAX} this reader reads in one pass` };
-    }
-    if (harvest.status === "incomplete") {
-      return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${jobPages.length} job pages but they could not all be read now (${harvest.reason}), so a partial list is not published` };
+    if (harvest.failed) {
+      return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${jobPages.length} job pages; ${harvest.read} were read, ${harvest.failed} could not be, so a partial list is not published` };
     }
     return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${jobPages.length} job page(s) and none carried schema.org JobPosting data` };
   }
