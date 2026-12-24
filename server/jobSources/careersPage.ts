@@ -13,7 +13,7 @@
 import type { DiscoveredCompanyRef } from "../../shared/discoveredJobs";
 import type { BoardIo } from "../discoveredJobBoards";
 import { detectCareersSite } from "../careersSite";
-import { careerIo, permittedCareerRead } from "./careerRead";
+import { careerIo, perOrgCareerIo, permittedCareerRead } from "./careerRead";
 import { jobPageCandidates, readJsonLdJobs } from "../careersSiteJsonLd";
 import type { FetchJobBoardResult } from "./greenhouse";
 
@@ -44,23 +44,36 @@ function sitemapLocs(xml: string): string[] {
   return out;
 }
 
-async function readPerOrgSitemapJobs(host: string, io: BoardIo): Promise<FetchJobBoardResult | null> {
+async function readPerOrgSitemapJobs(host: string, fallbackIo: BoardIo): Promise<FetchJobBoardResult | null> {
   const candidates = perOrgSitemapCandidates(host);
   if (!candidates.length) return null;
+  // D-1127: two requests a second is asked for only here. The first 429 or 403 drops the rest of the read back to the
+  // default one per second rather than pushing through a refusal.
+  let io = perOrgCareerIo;
+  const slowed = () => { io = fallbackIo; };
   // The org slug names the employer on its own board ("deel" for jobs.deel.com), which is what a posting's
   // hiringOrganization has to match; the host alone would never match a company name.
   const orgSlug = host.slice("jobs.".length).split(".")[0];
   const company: DiscoveredCompanyRef = { name: orgSlug, domain: host };
   for (const sitemapUrl of candidates) {
     const page = await permittedCareerRead(io, sitemapUrl, "text");
-    if (!page.ok || !("text" in page)) continue;
+    if (!page.ok) { if (page.reason === "http_error" && (page.status === 429 || page.status === 403)) slowed(); continue; }
+    if (!("text" in page)) continue;
     // A per-org board sitemap lists job pages by definition, and its paths ("/deel/job-details/<id>/overview") are
     // not the /jobs/ shapes jobPageCandidates looks for, so the same host plus a "job" path is the test here.
     const jobPages = sitemapLocs(page.text).filter(loc => {
       try { const url = new URL(loc); return url.hostname === host && /job/i.test(url.pathname); } catch { return false; }
     }).slice(0, PER_ORG_SITEMAP_JOB_MAX * 2);
     if (!jobPages.length) continue;
-    const harvest = await readJsonLdJobs(io, jobPages, company, {
+    const harvest = await readJsonLdJobs({
+      text: async (url: string, host: string) => {
+        const result = await permittedCareerRead(io, url, "text");
+        if (!result.ok && result.reason === "http_error" && (result.status === 429 || result.status === 403)) slowed();
+        return result;
+      },
+      json: (url: string, host: string) => io.json(url, host),
+      leverPace: io.leverPace,
+    }, jobPages, company, {
       nowMs: Date.now(), deadlineAt: Date.now() + PER_ORG_SITEMAP_DEADLINE_MS, max: PER_ORG_SITEMAP_JOB_MAX, pagesAreJobPages: true,
     });
     if (harvest.status === "complete" && harvest.jobs.length) {
