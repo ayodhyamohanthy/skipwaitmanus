@@ -23,7 +23,7 @@ function fakeDeps(start = 1_000_000, options: { online?: boolean } = {}) {
   return {
     deps, reload,
     advance: (ms: number) => { clock += ms; },
-    goOnline: () => { isOnline = true; for (const callback of [...listeners]) callback(); },
+    goOnline: () => { isOnline = true; for (const callback of Array.from(listeners)) callback(); },
   };
 }
 
