@@ -67,6 +67,17 @@ async function mintInviteLink(page: Page, requestId: number): Promise<{ url: str
   return { url: body.url, token: body.token };
 }
 
+/**
+ * The mint's refusal, when the ask cannot hold a link. `createAskInvite` mints only for an ask that is still waiting
+ * (`status="pending"`, `waitingForCoverage`, no referrer), and refuses everything else with the typed 409
+ * `ask_not_waiting`; this reads that answer instead of treating it as a broken mint.
+ */
+async function mintRefusal(page: Page, requestId: number): Promise<{ status: number; error: string }> {
+  const answer = await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link`, { method: "POST" });
+  const body = answer.body as { error?: string } | null;
+  return { status: answer.status, error: body?.error ?? "no reason given" };
+}
+
 /** Revokes the link this run minted, so the table holds nothing after the run that it did not hold before. */
 async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
   await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link/revoke`, { method: "POST" }).catch(() => {});
@@ -274,6 +285,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   ];
   const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
   let requestId: number | null = null;
+  /** The send's own answer: an ask is either waiting for coverage or covered at creation, and only a waiting one can
+   * hold an invite link. Read from the 201 below, never assumed. */
+  let coverageStatus = "unknown";
   let accepted = false;
   let sendTapped = false;
   let failure: Error | null = null;
@@ -398,6 +412,26 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
         { timeout: STEP_TIMEOUT },
       );
+      // A click that times out cannot say whether the control was missing, renamed or disabled - all three read the
+      // same - so the state it is in is recorded first: every control whose text says send, whether it is disabled,
+      // the composer's own guidance line, the connection and the cost line. A failing run then names its state.
+      const sendState = await page.evaluate(() => {
+        const shown = (element: Element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+        const controls = [...document.querySelectorAll("button,a")]
+          .filter(element => shown(element) && /send/i.test((element.textContent ?? "").trim()));
+        const guidance = document.querySelector('[data-testid="ask-send-guidance"]');
+        const cost = document.querySelector('[data-testid="goal-ask-cost"]');
+        return {
+          labels: controls.map(element => `${element.tagName.toLowerCase()}${(element as HTMLButtonElement).disabled ? "[disabled]" : ""} "${(element.textContent ?? "").trim().slice(0, 40)}"`),
+          guidance: (guidance?.textContent ?? "").trim().slice(0, 120),
+          cost: (cost?.textContent ?? "").trim().slice(0, 80),
+          online: navigator.onLine,
+        };
+      }).catch(() => ({ labels: [], guidance: "", cost: "", online: false }));
+      measured.taken.push({ name: "ask.send_control", value: sendState.labels.join(" | ") || "none" });
+      measured.taken.push({ name: "ask.send_guidance", value: sendState.guidance || "none" });
+      measured.taken.push({ name: "ask.cost_line_at_send", value: sendState.cost || "none" });
+      measured.taken.push({ name: "ask.online", value: String(sendState.online) });
       sendTapped = true;
       await page.getByRole("button", { name: "Send referral request", exact: true }).click();
       const response = await sent;
@@ -406,6 +440,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         throw new Error(`the send answered ${response.status()} without a request id`);
       }
       requestId = body.requestId as number;
+      coverageStatus = typeof body?.coverageStatus === "string" ? body.coverageStatus : "unknown";
+      measured.taken.push({ name: "ask.coverage_status", value: coverageStatus });
       // The send's own proof is the 201 with a request id, read above. The confirmation is a heading on the desktop flow
       // and not on the phone's (run 51286994802 spent a referral, created the request, and landed back on /explore), so
       // the heading is reported rather than required - asserting it would fail a send that worked.
@@ -424,6 +460,22 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // a navigation"), so land on a settled page before minting through the app's own endpoint.
       await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      // WHY THIS IS NOT ALWAYS A MINT (24 Dec 2026). The demo seeker's ask to a company that has a page is a sandbox
+      // request, and a sandbox request's only reachable referrer is the demo referrer, so coverage is "covered" at
+      // creation (server/db.ts) and the ask is inserted with waitingForCoverage=false. createAskInvite refuses anything
+      // that is not waiting with 409 ask_not_waiting (server/askInvites.ts), and /requests never shows the invite sheet
+      // for such an ask (client/src/pages/MyRequests.tsx). The earlier assertion assumed a waiting ask this seed cannot
+      // produce; it now asserts the guard instead of failing on it.
+      if (coverageStatus !== "waiting_for_company_coverage") {
+        const refusal = await mintRefusal(page, requestId as number);
+        measured.taken.push({ name: "invite.refusal_status", value: String(refusal.status) });
+        measured.taken.push({ name: "invite.refusal_error", value: refusal.error });
+        measured.taken.push({ name: "invite.skipped", value: "ask_covered" });
+        if (refusal.status !== 409 || refusal.error !== "ask_not_waiting") {
+          throw new Error(`a covered ask must refuse a link with 409 ask_not_waiting, and this one answered ${refusal.status} ${refusal.error}`);
+        }
+        return;
+      }
       const invite = await mintInviteLink(page, requestId as number);
       try {
         await page.goto(invite.url, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
