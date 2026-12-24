@@ -21,7 +21,22 @@ function liveApiIdentity(e) {
     return report("unknown", `API commit: ${isSha(live) ? live : "unreadable"}; api-runtime: ${isSha(tag) ? tag : "unreadable"}`);
   }
   if (live === tag) return report("green", `API serves api-runtime ${tag}`);
-  if (e.liveApiIsAncestor === false) return report("red", `API serves ${live}, which api-runtime ${tag} does not contain`);
+  if (e.liveApiIsAncestor === false) {
+    // PICKER-release-ahead-grace (D-1210, issue #5368): Deploy API serves its target before acceptance moves the
+    // marker, so a descendant of api-runtime inside the newest Deploy API run's head is a rollout ahead of the marker
+    // while that run is still going, within the same bounded window an ancestor gets. Once the run has finished, a
+    // live API the tag still does not contain is an unaccepted or out-of-pipeline release: red, as before. Anything
+    // off the tag's line, or outside the running deploy, stays red at once.
+    const running = typeof e.deployApi?.status === "string" && e.deployApi.status !== "completed";
+    if (e.liveApiAheadInDeploy === true && running) {
+      const ahead = `API serves ${live}, ahead of api-runtime ${tag} while Deploy API is still running (the marker moves after acceptance)`;
+      if (minutes === null) return report("unknown", ahead);
+      const stalled = minutes >= API_GRACE_MINUTES;
+      return { state: stalled ? "red" : "unknown",
+        detail: `${ahead}; ${stalled ? "rollout stalled" : "rolling out"}, ${minutes} min into a ${API_GRACE_MINUTES} min window` };
+    }
+    return report("red", `API serves ${live}, which api-runtime ${tag} does not contain`);
+  }
   if (e.liveApiIsAncestor !== true) return report("unknown", `API ancestry unreadable: ${live} vs api-runtime ${tag}`);
 
   const relation = `API serves ancestor ${live} of api-runtime ${tag}`;
