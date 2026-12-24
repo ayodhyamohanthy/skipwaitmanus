@@ -1,13 +1,13 @@
 {
   "id": "PICKER-red-main-starvation",
-  "title": "Red main's fix is never handed out while commits keep landing on it: running-after-red only waits, so fix-main is offered only in the minutes between main CI runs (D-1221)",
+  "title": "Red main's fix is never handed out while commits keep landing on it: running-after-red only waits, so fix-main is offered only in the minutes between main CI runs (D-1222)",
   "row": "ROADMAP",
   "packet": "docs/plans/PICKER-red-main-starvation.md",
   "tier": 2,
   "lane": "picker-red-main-starvation",
   "branch": "agent/queue/picker-red-main-starvation",
   "status": "todo",
-  "syncedTo": "D-1221",
+  "syncedTo": "D-1222",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
