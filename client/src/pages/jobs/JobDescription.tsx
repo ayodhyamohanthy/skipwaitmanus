@@ -10,6 +10,7 @@ import {
   type JobDescriptionBlock, type JobDescriptionResponse, type JobDescriptionUnavailableReason,
 } from "@shared/jobDescription";
 import { GoalButton } from "@/components/goal";
+import { readJobPagePreload } from "./jobPagePreload";
 
 /** null: the server does not offer a description for this job (switched off, closed or unknown). */
 export async function fetchJobDescription(jobId: number, signal?: AbortSignal): Promise<JobDescriptionResponse | null> {
@@ -59,6 +60,10 @@ function readTime(readAt: string): string {
 /** The panel's one description query; JobDescription draws it and the detail panel reads whether it has answered. */
 function useJobDescriptionQuery(jobId: number) {
   const enabled = JOB_FULL_DESCRIPTION_ENABLED && jobDescriptionIdSchema.safeParse(jobId).success;
+  // PERF-job-page-description-lcp (D-1214): the served job page preloads this job's description, so the
+  // first paint shows it instead of a loading line while the client fetch runs.
+  const preloaded = readJobPagePreload().description;
+  const initial = preloaded && preloaded.jobId === jobId ? preloaded : undefined;
   const query = useQuery({
     queryKey: ["job-description", jobId] as const,
     queryFn: ({ signal }) => fetchJobDescription(jobId, signal),
@@ -66,6 +71,8 @@ function useJobDescriptionQuery(jobId: number) {
     retry: false,
     staleTime: JOB_DESCRIPTION_CACHE_TTL_MS,
     refetchOnWindowFocus: false,
+    initialData: initial,
+    initialDataUpdatedAt: initial ? Date.now() : undefined,
   });
   return { enabled, query };
 }
