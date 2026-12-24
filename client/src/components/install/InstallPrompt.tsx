@@ -3,7 +3,7 @@ import { Share } from "lucide-react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalSheet } from "@/components/goal/GoalSheet";
 
-import { INSTALL_SUCCESS_EVENT } from "@/lib/appBadge";
+import { INSTALL_SUCCESS_EVENT, takePendingInstallSuccess } from "@/lib/appBadge";
 import {
   INSTALL_OFFERED_KEY,
   MOBILE_INSTALL_BAR,
@@ -70,7 +70,8 @@ export function InstallPrompt({ enabled = MOBILE_INSTALL_PROMPT }: { enabled?: b
   useEffect(() => {
     if (!enabled) return;
     const phone = window.matchMedia("(max-width: 640px)");
-    let succeeded = false;
+    // #5167 (D-1179): a success from before this mounted (DeferredChrome mounts it late) still counts, once.
+    let succeeded = takePendingInstallSuccess();
     let offered = false;
     let installed = isInstalledApp();
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -87,7 +88,7 @@ export function InstallPrompt({ enabled = MOBILE_INSTALL_PROMPT }: { enabled?: b
       setMode(next);
     };
     offerRef.current = offer;
-    const success = () => { succeeded = true; offer(); };
+    const success = () => { takePendingInstallSuccess(); succeeded = true; offer(); };
     const appInstalled = () => { installed = true; setMode(null); };
     const resize = () => { if (!phone.matches) setMode(null); else offer(); };
     const observer = new MutationObserver(offer);
@@ -96,6 +97,7 @@ export function InstallPrompt({ enabled = MOBILE_INSTALL_PROMPT }: { enabled?: b
     window.addEventListener("appinstalled", appInstalled);
     window.addEventListener("online", offer);
     phone.addEventListener("change", resize);
+    if (succeeded) offer();
     return () => {
       observer.disconnect();
       offerRef.current = () => undefined;
