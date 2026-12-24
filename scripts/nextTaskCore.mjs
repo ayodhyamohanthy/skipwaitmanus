@@ -1344,12 +1344,13 @@ export const isRegistrationLanding = report =>
 
 /**
  * D-1125: the merge commit a landed report names ("PR #4705 merged as 07441e860", "PR #5124 merged
- * bfd6d78da", "PR #5113 merged (5afa0151a", "PR #5100 (merge `7acbfee44`, ...)"). Null when the note
- * names no merge; the caller then keeps today's state (fail-open).
+ * bfd6d78da", "PR #5113 merged (5afa0151a", "PR #5100 (merge `7acbfee44`, ...)"), and since D-1212 the
+ * same forms with "into main" or "to main" after the verb ("PR #5324 merged into main as c6b04863d").
+ * Null when the note names no merge; the caller then keeps today's state (fail-open).
  */
 export function reportMergeSha(note) {
   if (typeof note !== "string") return null;
-  const match = /\bmerged?\s+(?:as\s+)?\(?`?([0-9a-f]{7,40})\b/i.exec(note)
+  const match = /\bmerged?\s+(?:(?:into|to)\s+main\s+)?(?:as\s+)?\(?`?([0-9a-f]{7,40})\b/i.exec(note)
     ?? /\bmerge\s+commit\s+`?([0-9a-f]{7,40})\b/i.exec(note);
   return match ? match[1] : null;
 }

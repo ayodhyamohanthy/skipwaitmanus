@@ -2472,6 +2472,11 @@ describe("D-1125: a docs-only merge landing is not the row's landing", () => {
     expect(core.reportMergeSha("PR #5113 merged (5afa0151a, 23 Dec 21:31Z)")).toBe("5afa0151a");
     expect(core.reportMergeSha("PR #5100 (merge `7acbfee44`, head `70ca43e6d`)")).toBe("7acbfee44");
     expect(core.reportMergeSha("PR #4420 merged: fixed the row")).toBeNull();
+    // D-1212: the EXPLORE-real-device-paint verifier's exact note, and the other "into/to main" forms.
+    expect(core.reportMergeSha("Docs-only PR #5324 merged into main as c6b04863d; row stays todo")).toBe("c6b04863d");
+    expect(core.reportMergeSha("PR #5330 merged into main (`abc1234`, 24 Dec)")).toBe("abc1234");
+    expect(core.reportMergeSha("PR #5331 merged to main as abc1234")).toBe("abc1234");
+    expect(core.reportMergeSha("PR #5332 merged into main: fixed the row")).toBeNull();
     expect(core.reportMergeSha("")).toBeNull();
     expect(core.reportMergeSha(null)).toBeNull();
     expect(core.isDocsOnlyLanding({ status: "landed", mergeDocsOnly: true })).toBe(true);

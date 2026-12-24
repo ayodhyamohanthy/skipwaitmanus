@@ -5,7 +5,7 @@
 | Task / tier | `QA-admin-flow-health` / Tier 2 |
 | Lane / branch | `qa-admin-flow-health` / `agent/queue/qa-admin-flow-health` |
 | Packet | `docs/plans/QA-admin-flow-health.md` |
-| Checked | main `6c83b2ed2`, D-1213 (CEO review, 24 Dec 2026) |
+| Checked | main `6c83b2ed2`, D-1217 (CEO review, 24 Dec 2026) |
 | Depends on | none |
 
 ## Why
@@ -50,8 +50,8 @@ No other files are owned. No server, API shape, schema, migration, route, switch
 
 - `SEEKER-wait-ui` blocked report `9ee3ed79c` (deepseek-v4.1-flash · 0d9f, 24 Dec 2026) and packet `docs/plans/SEEKER-wait-expectation.md` Status.
 - `client/src/App.tsx:408` (`/admin/flow-health`), `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`, `GoalResponseTimePanel.tsx`, `GoalFlowBaselinePanel.tsx`.
-- `.github/workflows/live-qa.yml` modes; `scripts/live-qa-privacy.mjs` (admin demo sign-in precedent); D-542, D-438, D-1028, D-1213.
+- `.github/workflows/live-qa.yml` modes; `scripts/live-qa-privacy.mjs` (admin demo sign-in precedent); D-542, D-438, D-1028, D-1217.
 
 ## Status
 
-- QA-admin-flow-health: todo — registered by CEO review (D-1213) — 2026-12-24.
+- QA-admin-flow-health: todo — registered by CEO review (D-1217) — 2026-12-24.
