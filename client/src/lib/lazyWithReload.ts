@@ -6,8 +6,14 @@ import { needsReload } from "@/lib/staleChunkError";
 // instead of showing "Something went wrong". A second failure inside a minute is a real outage, not a stale tab:
 // it reaches the error boundary as before, so the page can never reload in a loop.
 
+// CHUNK-reload-once (owner, 24 Dec 2026): the guard is the tab's session, not a minute. A file the deploy
+// really did not serve would reload the page every minute forever under the old window; once per session, the
+// second failure reaches the error boundary and stays there, which is what "cannot loop" has to mean.
 const RELOAD_KEY = "sw-stale-chunk-reload-at";
-export const STALE_CHUNK_RELOAD_WINDOW_MS = 60_000;
+/** Clears the in-memory half of the guard. Test-only: the flag is otherwise per page load. */
+export function resetStaleChunkGuardForTest(): void {
+  reloadedInThisPageAt = 0;
+}
 
 export type StaleChunkReloadDeps = {
   readonly now: () => number;
@@ -58,24 +64,23 @@ export function staleChunkReloadStarted(): boolean {
   return reloadedInThisPageAt > 0;
 }
 
-/** Starts one reload for a stale page file and returns true, or returns false when one already ran in the window. */
+/**
+ * Starts one reload for a stale page file and returns true, or returns false when this tab session has already
+ * had its one. The session flag is the whole guard: a chunk the deploy genuinely does not serve fails again
+ * after the reload, and that second failure must reach the error screen rather than reload on a timer.
+ */
 export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps): boolean {
-  const now = deps.now();
+  if (reloadedInThisPageAt > 0) return false;
   try {
     const storage = deps.storage();
     if (storage) {
-      const last = Number(storage.getItem(RELOAD_KEY));
-      if (last > 0 && now - last < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
-      storage.setItem(RELOAD_KEY, String(now));
-    } else {
-      // No storage: the in-memory flag is the only proof available, and it is enough for one reload per page.
-      if (reloadedInThisPageAt > 0 && now - reloadedInThisPageAt < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+      if (storage.getItem(RELOAD_KEY) !== null) return false;
+      storage.setItem(RELOAD_KEY, String(deps.now()));
     }
   } catch {
-    // Storage exists but threw (quota, policy). The in-memory flag still guards the loop.
-    if (reloadedInThisPageAt > 0 && now - reloadedInThisPageAt < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+    // Storage exists but threw (quota, policy): the in-memory flag below still limits this page to one reload.
   }
-  reloadedInThisPageAt = now;
+  reloadedInThisPageAt = deps.now() || 1;
   deps.reload();
   return true;
 }
