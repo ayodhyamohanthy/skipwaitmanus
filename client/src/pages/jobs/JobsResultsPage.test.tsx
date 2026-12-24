@@ -9,6 +9,7 @@ import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { jobsResultsQuerySchema, splitLeadingRemoteQuery } from "@shared/jobsResults";
 import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
+import { resetJobPagePreloadForTest } from "./jobPagePreload";
 
 const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
 // ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
@@ -52,7 +53,16 @@ beforeEach(() => {
   // No country default here (D-514): these cases pin the page itself; jobsLocationDefault.test.tsx pins the default.
   localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
-afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
+afterEach(() => {
+  cleanup();
+  client.clear();
+  go.mockClear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  onlineManager.setOnline(true);
+  resetJobPagePreloadForTest();
+  document.querySelectorAll("script[data-skipwait-job-page], script[data-skipwait-job-description]").forEach(node => node.remove());
+});
 
 describe("catalog jobs goal page", () => {
   it("keeps the existing signed-out sign-in action in the discovery header", async () => {
@@ -1173,5 +1183,36 @@ describe("D-1029: /jobs reads loc as a ranked place", () => {
   it("does not count loc as an active filter or save it in a search alert", () => {
     expect(jobsAlertFilters({ q: "dev", loc: "Bengaluru", location: undefined, industry: undefined }))
       .toEqual({ query: "dev", location: null, workMode: null, omitted: [] });
+  });
+});
+
+describe("preloaded job page (PERF-job-page-description-lcp)", () => {
+  it("renders the preloaded job detail on first paint without waiting for the list or the direct read", () => {
+    window.history.replaceState(null, "", "/jobs/7-platform-engineer-7");
+    const preloaded = resultJob(7, { title: "Preloaded Role", snippet: "Preloaded summary text." });
+    const script = document.createElement("script");
+    script.type = "application/json";
+    script.setAttribute("data-skipwait-job-page", "");
+    script.textContent = JSON.stringify(preloaded);
+    document.head.appendChild(script);
+    const description = {
+      state: "available", jobId: 7, companyName: "Synthetic Co", sourceUrl: "https://careers.synthetic.example/jobs/7",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [{ type: "paragraph", text: "Preloaded description paragraph." }],
+    };
+    const descriptionScript = document.createElement("script");
+    descriptionScript.type = "application/json";
+    descriptionScript.setAttribute("data-skipwait-job-description", "");
+    descriptionScript.textContent = JSON.stringify(description);
+    document.head.appendChild(descriptionScript);
+    resetJobPagePreloadForTest();
+    const fetchMock = vi.fn((_input: RequestInfo | URL) => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(screen.getByRole("heading", { name: "Preloaded Role", level: 2 })).toBeTruthy();
+    expect(screen.getByText("Preloaded summary text.")).toBeTruthy();
+    expect(screen.getByText("Preloaded description paragraph.")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/jobs/7"))).toBe(false);
+    document.querySelectorAll("script[data-skipwait-job-description]").forEach(node => node.remove());
   });
 });

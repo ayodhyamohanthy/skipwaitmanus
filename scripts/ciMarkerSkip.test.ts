@@ -355,9 +355,12 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // `vitest\.config|vitest\.setup` among the paths that run the journeys) runs no
     // vitest, so only an invocation counts: the word itself, not a file name.
     const vitestLines = runnable.split("\n").filter(invokesVitest);
+    // CI-changed-script-tests (D-1225): on a branch push, the tests that run a changed script as a process
+    // (scripts/ciChangedScriptTests.mjs) run after --changed in the same shard; they add files, never a filter.
     expect(vitestLines).toEqual([
       `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
+      `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
       LIGHT_VITEST,
     ]);
   });
