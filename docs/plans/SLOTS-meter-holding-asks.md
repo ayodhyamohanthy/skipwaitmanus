@@ -33,7 +33,7 @@ The issue's own reading says the asks wait for coverage, but `openAskCondition` 
 ## Status
 
 - SLOTS-meter-holding-asks: todo — registered by CEO review (D-1202) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
-- SLOTS-meter-holding-asks: in progress — deepseek-v4.1-flash · 27e4 — 2026-12-24 — the meter counts only slot-holding asks: `getOpenAskSlots` and the idempotent replay response report `open: 0` for the sandbox demo seeker (D-393 (a), zero slot limit, "slot meter never reads full"), matching the fresh-create response; waiting asks (D-061) and expired-unswept asks are already excluded by the same `openAskCondition` predicate the cap gate uses; red-first tests in `server/db.openAskSlots.test.ts`, `client/src/components/requests/requestModel.test.ts` and `client/src/pages/myRequests.goal.test.tsx`; exact-head CI and live `/requests` proof after landing still unverified.
+- SLOTS-meter-holding-asks: in progress — deepseek-v4.1-flash · 27e4 — 2026-12-24 — the meter counts only slot-holding asks: `getOpenAskSlots` and the idempotent replay response report `open: 0` for the sandbox demo seeker (D-393 (a), zero slot limit, "slot meter never reads full"), matching the fresh-create response; waiting asks (D-061) and expired-unswept asks are already excluded by the same `openAskCondition` predicate the cap gate uses; red-first tests in `server/db.openAskSlots.test.ts`, `client/src/components/requests/requestModel.test.ts` and `client/src/pages/myRequests.goal.test.tsx`; [PR #5347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5347) (commit 91dbeba94); exact-head CI and live `/requests` proof after landing still unverified.
 
 ### Check-first findings (24 Dec 2026, `deepseek-v4.1-flash · 27e4`)
 
