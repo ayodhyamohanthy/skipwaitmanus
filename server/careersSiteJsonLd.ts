@@ -37,11 +37,16 @@ export function jobPageCandidates(urls: string[], domain: string): string[] {
 }
 
 const text = z.string().max(20_000);
+// JOBS-careers-page-per-org (D-1127, 24 Dec 2026): a posting description is not a title. Deel's pages run past
+// 20,000 characters on a handful of roles, and the shared 20k cap made zod reject the whole block, which threw that
+// page away and (by the harvest's own rule) refused the whole board. The long form is kept in full; nothing is
+// truncated, and every other field keeps the tight cap.
+const longText = z.string().max(200_000);
 const link = z.string().max(2_000);
 const organizationSchema = z.object({ name: text.optional(), sameAs: z.union([link, z.array(link)]).optional(), url: link.optional() });
 const placeSchema = z.object({ address: z.union([z.string().max(500), z.object({ addressLocality: text.optional(), addressRegion: text.optional(), addressCountry: z.union([text, z.object({ name: text.optional() })]).optional() })]).optional() });
 const postingSchema = z.object({
-  title: z.string().trim().min(1).max(300), url: link.optional(), description: text.optional(), datePosted: z.string().max(40).optional(),
+  title: z.string().trim().min(1).max(300), url: link.optional(), description: longText.optional(), datePosted: z.string().max(40).optional(),
   validThrough: z.string().max(40).optional(), hiringOrganization: z.union([organizationSchema, z.string().max(300)]).optional(),
   jobLocationType: z.union([z.string().max(40), z.array(z.string().max(40))]).optional(), jobLocation: z.union([placeSchema, z.array(placeSchema).max(50)]).optional(),
   employmentType: z.unknown().optional(),
