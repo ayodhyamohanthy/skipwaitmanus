@@ -48,3 +48,13 @@ fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 ## Status
 
 - FIX-stepup-confirm-flake: registered by CEO review (D-515 stand-in, uncovered bug issues focus; D-1216) on 24 Dec 2026 from issue #5355; `todo`.
+- FIX-stepup-confirm-flake: done — d632754a3 — Claude Code · db76, 24 Dec 2026. Took over from deepseekv4.1-flash · 5c9a, which had been quiet since 17:34 UTC and pushed no code.
+  - **Race.** Two readers check `/access` on `/queue`, and both answers can land while the code is being typed:
+    - the page's own reader (`useReferrerAccess()`);
+    - the shell's deferred reader (`GoalAppShell`, `useReferrerAccess({ defer: true })`). With `staleTime: 0`, it re-checks right after idle or first paint.
+  - A probe with call stacks showed 2 `/access` calls by the time the Code field appears. 300 ms later, Confirm was gone.
+  - The fixture answered every call after the first with `verified`. That made the shell's routine re-check look like the post-Confirm check, so whenever it rendered before the test read Confirm (full-suite load), the step-up form was replaced.
+  - **Product: not a bug.** A re-check that returns the same verdict keeps the form and the half-typed code. Now pinned: `a re-check with the same verdict keeps the half-typed code`.
+  - **Red first.** 1f3dbbaab makes that re-check land before Confirm on every run, by invalidating the query and waiting for it to settle. With the old fixture it failed 5 of 5 ("Unable to find a label with the text of: Code").
+  - **Fix.** d632754a3: the fixture answers in the server's order, `code_required` until `/api/referrer/step-up/verify` succeeds and `verified` after.
+  - **Proof.** The focused file passed 3 of 3 tests on each of 10 consecutive runs. The full `client/src/pages` suite passed (363 files, 4289 tests), and `pnpm check` passed. Only the test file changed: no copy, product code or dependency.
