@@ -12,13 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReachModule from "@shared/reach";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { setMobileAppShellForTests } from "@shared/mobileApp";
 import JobExplorer from "../../JobExplorer";
 import OpportunityWall from "../../OpportunityWall";
 import GoalWall, { GOAL_PAGE as WALL_GOAL } from "./GoalWall";
 import GoalJobs, { GOAL_PAGE as JOBS_GOAL } from "./GoalJobs";
 
 const { auth, go, reach, getToken } = vi.hoisted(() => ({ auth: { isSignedIn: false }, go: vi.fn(), reach: { enabled: false }, getToken: vi.fn<() => Promise<string | null>>() }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, getToken }), SignInButton: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, getToken }), useUser: () => ({ user: null }), SignInButton: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@shared/reach", async original => ({ ...await original<typeof ReachModule>(), get REACH_TELEMETRY_ENABLED() { return reach.enabled; } }));
 vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/", go] }));
@@ -519,6 +520,21 @@ describe("goal /jobs", () => {
     expect(readReferralDraft()?.targetUrl).toBe("https://jobs.example.org/data-engineer");
     expect(localStorage.getItem("bridge-target-url")).toBe("https://jobs.example.org/data-engineer");
     expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("gives the phone app-shell Roles nav link a 44px hit area (SEEKER-touch-targets)", async () => {
+    stubJobs();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    setMobileAppShellForTests(true);
+    try {
+      render(<GoalJobs />);
+      await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
+      const roles = document.querySelector('nav[aria-label="Discover"] a[href="/jobs"]') as HTMLElement;
+      expect(roles?.textContent).toBe("Roles");
+      expect(roles?.className).toContain("g-hit");
+    } finally {
+      setMobileAppShellForTests(null);
+    }
   });
 
   it("D-1026: an alias answer says which company it resolved to above the catalog results", async () => {
