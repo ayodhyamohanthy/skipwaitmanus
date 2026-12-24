@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "fix-e2e-personal-link-flake",
   "branch": "agent/queue/fix-e2e-personal-link-flake",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1215",
   "dependsOn": [],
   "epic": "ROADMAP",
