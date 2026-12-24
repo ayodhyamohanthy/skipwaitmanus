@@ -147,8 +147,20 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
   // not_found asks whether that opening-only page exists; it renders through Pages with its own client data.
   if (route.lookup.kind === "directory" && result.document.state === "not_found") {
     const openingPage = await checkUnlistedOpeningPage(route.lookup.slug, deps, deadlineMs);
-    if (openingPage === "page") return deps.originFetch(request);
-    if (openingPage === "unavailable") return degradedOrStale(request, route.lookup, lastGood.get(documentKey));
+    if (openingPage.kind === "page") return deps.originFetch(request);
+    if (openingPage.kind === "redirect") {
+      // EXPLORE-clean-slugs (D-1195): a retired slug answers 301 to the address that replaced it, so a link
+      // shared or indexed before the rename still lands on the company. Only the safe action context rides along.
+      const location = safeDirectoryRedirectPath(`/explore/${openingPage.slug}`, url);
+      if (location !== null) {
+        return new Response(null, {
+          status: 301,
+          headers: { location: new URL(location, CANONICAL_ORIGIN).toString(), "cache-control": "public, max-age=300" },
+        });
+      }
+      return degradedOrStale(request, route.lookup, lastGood.get(documentKey));
+    }
+    if (openingPage.kind === "unavailable") return degradedOrStale(request, route.lookup, lastGood.get(documentKey));
   }
   return respondWithDocument(request, result.document, result.evaluatedAtMs, deps, deadlineMs);
 }
@@ -169,12 +181,54 @@ function containerDocumentRequest(lookup: CompanySeoLookup): Request {
   });
 }
 
-type UnlistedOpeningPageCheck = "page" | "absent" | "unavailable";
+type UnlistedOpeningPageCheck =
+  | { kind: "page" }
+  | { kind: "absent" }
+  | { kind: "unavailable" }
+  | { kind: "redirect"; slug: string };
 
 function companyPageRequest(slug: string): Request {
   return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}`, {
     method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
   });
+}
+
+function companyAliasRequest(slug: string): Request {
+  return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}/alias`, {
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+  });
+}
+
+/** EXPLORE-clean-slugs (D-1195): the current slug a retired address answers to, or null when the alias read
+ *  fails, is malformed, or names the slug already requested (never redirect a page to itself). */
+async function readRetiredSlugAlias(
+  slug: string,
+  deps: CompanySeoEdgeDeps,
+  deadlineMs: number,
+): Promise<string | null> {
+  let response: Response;
+  try {
+    response = await fetchWithDeadline(deps.containerFetch, companyAliasRequest(slug), deadlineMs);
+  } catch {
+    return null;
+  }
+  if (response.status !== 200 || mediaType(response.headers.get("content-type")) !== JSON_TYPE) {
+    await discardBody(response);
+    return null;
+  }
+  const declared = response.headers.get("content-length");
+  if (declared !== null && Number(declared) > COMPANY_SEO_MAX_BYTES) {
+    await discardBody(response);
+    return null;
+  }
+  const text = await readBoundedText(response, COMPANY_SEO_MAX_BYTES);
+  if (text === null) return null;
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return null; }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const alias = (value as { slug?: unknown }).slug;
+  if (typeof alias !== "string" || alias === slug || !companySlugSchema.safeParse(alias).success) return null;
+  return alias;
 }
 
 /** D-536: /api/companies/:slug is the single gate for a real company page (listed, renamed or opening-only). */
@@ -187,27 +241,31 @@ async function checkUnlistedOpeningPage(
   try {
     response = await fetchWithDeadline(deps.containerFetch, companyPageRequest(slug), deadlineMs);
   } catch {
-    return "unavailable";
+    return { kind: "unavailable" };
   }
   if (response.status === 404 || response.status === 400) {
     await discardBody(response);
-    return "absent";
+    return { kind: "absent" };
   }
   if (response.status !== 200 || mediaType(response.headers.get("content-type")) !== JSON_TYPE) {
     await discardBody(response);
-    return "unavailable";
+    return { kind: "unavailable" };
   }
   const declared = response.headers.get("content-length");
   if (declared !== null && Number(declared) > COMPANY_SEO_MAX_BYTES) {
     await discardBody(response);
-    return "unavailable";
+    return { kind: "unavailable" };
   }
   const text = await readBoundedText(response, COMPANY_SEO_MAX_BYTES);
-  if (text === null) return "unavailable";
+  if (text === null) return { kind: "unavailable" };
   let value: unknown;
-  try { value = JSON.parse(text); } catch { return "unavailable"; }
+  try { value = JSON.parse(text); } catch { return { kind: "unavailable" }; }
   const parsed = companyDetailResponseSchema.safeParse(value);
-  return parsed.success && parsed.data.company.slug === slug ? "page" : "unavailable";
+  if (!parsed.success) return { kind: "unavailable" };
+  if (parsed.data.company.slug === slug) return { kind: "page" };
+  // The company read answers a retired address with the company that replaced it; ask which slug replaced it.
+  const alias = await readRetiredSlugAlias(slug, deps, deadlineMs);
+  return alias === null ? { kind: "unavailable" } : { kind: "redirect", slug: alias };
 }
 
 /** The clock the container's answer is judged by. A document the container generated while handling this
