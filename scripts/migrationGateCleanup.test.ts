@@ -589,6 +589,7 @@ test("[DB-2] deploy-owned tables drop after the primary push and before both mig
     "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147
     "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153
     "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139
+    "supplyRewardGrants", // 0141
     "referralCircleMembers", "referralCircles", // 0165
     "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162
     "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173
