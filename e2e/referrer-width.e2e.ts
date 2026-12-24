@@ -49,6 +49,11 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
       const request = route.request();
       const url = new URL(request.url());
       const json = (body: object, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // Cloudflare Web Analytics beacon (client/index.html, 33f9eb080): an intentional production script, not
+      // app traffic. Answer it locally so this signed-out regression stays hermetic and does not count it.
+      if (url.origin === "https://static.cloudflareinsights.com" && url.pathname === "/beacon.min.js") {
+        return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
+      }
       if (url.origin !== ORIGIN) {
         unexpected.push(`Blocked external ${request.method()} ${url.origin}${url.pathname}`);
         return route.abort("blockedbyclient");

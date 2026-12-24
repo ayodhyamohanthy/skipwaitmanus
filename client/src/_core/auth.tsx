@@ -1,4 +1,5 @@
 import React, { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import { NoShowBanContext } from "@/lib/noShowBan";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 import { AuthKitProvider as WorkOSAuthKitProvider, useAuth as useWorkOSAuth } from "@workos-inc/authkit-react";
 import { setGlobalAccessToken } from "./accessToken";
@@ -157,7 +158,9 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     [isLoaded, signedIn, getToken, signOut, user, openSignIn],
   );
 
-  return <CompatContext.Provider value={value}>{children}<Suspense fallback={null}><DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></Suspense></CompatContext.Provider>;
+  // D-1141: the no-show warning travels with the session, from the server's own answer, so the copy
+  // a person reads and the rule that would suspend them are the same read of the same switch.
+  return <CompatContext.Provider value={value}><NoShowBanContext.Provider value={serverUser?.noShowBan === true}>{children}</NoShowBanContext.Provider><Suspense fallback={null}><DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></Suspense></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {

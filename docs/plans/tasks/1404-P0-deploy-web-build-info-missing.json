@@ -1,0 +1,25 @@
+{
+  "id": "P0-deploy-web-build-info-missing",
+  "title": "Deploy Web fails on every run because the workflow runs scripts/writeBuildInfo.mjs on a target checkout that predates the script (incident #4891, live release red lights 3, 4, 7)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-deploy-web-build-info-missing.md",
+  "tier": 2,
+  "lane": "p0-deploy-web-build-info-missing",
+  "branch": "agent/queue/p0-deploy-web-build-info-missing",
+  "status": "todo",
+  "syncedTo": "D-1143",
+  "dependsOn": [],
+  "priority": "P0",
+  "priorityBy": "D-1143",
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    "scripts/writeBuildInfo.mjs",
+    "scripts/writeBuildInfo.test.ts",
+    "scripts/deployWebCatchUp.test.ts",
+    "scripts/deployPagesBuildInfo.test.ts",
+    "docs/plans/P0-deploy-web-build-info-missing.md",
+    "docs/plans/tasks/1404-P0-deploy-web-build-info-missing.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, 23 Dec 2026; D-212, D-520 (5), D-085): Deploy Web run 51260249824 on 6795b307e failed at Build web app with Cannot find module scripts/writeBuildInfo.mjs. The workflow file on main checks out the resolved target sha (live API b0c1d9476) and runs node scripts/writeBuildInfo.mjs, but the script was added in PR #4895 (ed3acc723, f925a9c88), not an ancestor of b0c1d9476. Live API is b0c1d9476, live web ae88c1517, live release red on lights 3, 4 and 7 (incident #4891 open), holding every landing under D-212. No board row or open PR covers it. Fix per packet docs/plans/P0-deploy-web-build-info-missing.md: run the build-info writer from the workflow's own checkout (or git show $GITHUB_SHA:scripts/writeBuildInfo.mjs) so it writes dist/public/build-info.json from the build env regardless of the target tree, audit the other scripts run after the target checkout for the same skew, add a focused regression test, red-first against a commit without the script. No change to build output, VITE_* flags, prices, money, login, identity, privacy, legal text, target resolution or the release gate. Packet docs/plans/P0-deploy-web-build-info-missing.md."
+}

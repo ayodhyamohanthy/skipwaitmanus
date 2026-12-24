@@ -34,7 +34,9 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
   const onReferrerSurface = referrerSurface || isReferrerSurfacePath(path);
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
-  const access = useReferrerAccess();
+  // EXPLORE-real-device-paint (D-1168, issue 4994): the verdict is not needed for the first paint, so the
+  // shell starts its read after the first paint instead of competing with the page's first-paint assets.
+  const access = useReferrerAccess({ defer: true });
   // D-057 (§0b.8c): a server-verified referrer whose session is code_required keeps
   // the referrer navigation; the surfaces themselves show the in-place step-up.
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
@@ -72,7 +74,6 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
-      showAlerts={isLoaded && Boolean(isSignedIn)}
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
       // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
       // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision

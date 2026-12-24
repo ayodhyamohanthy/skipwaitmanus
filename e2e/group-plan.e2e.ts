@@ -25,6 +25,7 @@ import {
 import { readGroupPlanFlags } from "../server/groupPlanFlags";
 import { createGroupPlanGrantStore } from "../server/groupPlanGrantStore";
 import { grantGroupAllocation } from "../server/groupPlanGrants";
+import { createGroupPlanRecoveryService, createGroupPlanRecoveryStore, GROUP_CANCELLATION_ACTION } from "../server/groupPlanRecovery";
 import { providerComponentSchema, type ProviderComponent } from "../shared/groupPlanPayment";
 import {
   buildGroupPlanQaApp, checkoutBody, createMockGroupPlanProvider, createQaWorld, extractClaimToken, GROUP_QA_ORIGIN,
@@ -737,3 +738,114 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
     await world.cleanup();
   }
 });
+
+// D-1148 / #4955: the provider term starts at payment, but the included cycle starts at claim.
+for (const { delayHours, replaced } of [{ delayHours: 0 }, { delayHours: 6 }, { delayHours: 6, replaced: true }]) {
+  test(`GROUP-provider: cancellation ${replaced ? "spares a replacement cycle" : "expires included units once"} (claim delay ${delayHours}h)`, async () => {
+    const world = await createQaWorld();
+    const { fx, suffix, actors: { candidateA } } = world;
+    const mock = createMockGroupPlanProvider();
+    const termStart = new Date("2026-12-19T10:00:00Z");
+    const termEnd = new Date("2027-01-19T10:00:00Z");
+    const clock: QaClock = { now: termStart };
+    const auditIds: string[] = [];
+    try {
+      const qa = buildGroupPlanQaApp(world, mock, { clock });
+      const order = await purchaseOrder(qa, world, {
+        kind: "initial", checkoutIntentId: `qa_cancel_${suffix}`,
+        recipients: [{ email: candidateA.email, plan: "early_to_mid", extras: [{ level: "mid", quantity: 2 }] }],
+      });
+      const plan = order.components.find(row => row.purpose === "plan");
+      const extras = order.components.find(row => row.purpose === "referrals");
+      if (!plan || !extras) throw new Error("Expected a recurring seat and a one-time purchase");
+      const subscriptionId = `sub_${suffix}`;
+      expect(await settleComponent(qa, mock, toProviderComponent(plan), {
+        invoiceId: `inv_plan_${suffix}`, eventId: `evt_plan_${suffix}`, subscriptionId, termStart, termEnd, paidAt: termStart,
+      })).toMatchObject({ owned: true, result: { status: "partially_paid" } });
+      expect(await settleComponent(qa, mock, toProviderComponent(extras), {
+        invoiceId: `inv_extra_${suffix}`, eventId: `evt_extra_${suffix}`, paidAt: termStart,
+      })).toMatchObject({ owned: true, result: { status: "settled" } });
+
+      const [activation] = await fx.select().from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.destination, candidateA.email));
+      const email = mock.emails.find(row => row.to === candidateA.email);
+      if (!activation || !email) throw new Error("Paid seat missing its activation email");
+      const { allocationId } = activation;
+      auditIds.push(String(activation.id), allocationId);
+      const delay = delayHours * 3_600_000;
+      const claimedAt = new Date(termStart.getTime() + delay);
+      clock.now = claimedAt;
+      await request(qa.app).post(`/api/group/claim/${extractClaimToken(email)}`).set(qaHeaders("candidateA")).send({}).expect(200);
+      const grant = await grantGroupAllocation(createGroupPlanGrantStore(fx), { allocationId, now: clock.now });
+      expect(grant.status).toBe("grant");
+      expect(await allocationsOf(world, order.orderId)).toMatchObject([{ id: allocationId, state: "active", paidAt: termStart, claimedAt }]);
+      expect((await componentsOf(world, order.orderId)).find(row => row.id === plan.id)).toMatchObject({ termStart, termEnd });
+
+      const owner = eq(bandedReferralBalances.userId, candidateA.userId);
+      const readSeat = async () => {
+        const [wallet] = await fx.select().from(tokenBalances)
+          .where(and(eq(tokenBalances.userId, candidateA.userId), eq(tokenBalances.role, "job_seeker")));
+        const balances = await fx.select().from(bandedReferralBalances).where(owner).orderBy(bandedReferralBalances.level);
+        const receipts = await fx.select().from(groupPlanGrantReceipts).where(eq(groupPlanGrantReceipts.allocationId, allocationId))
+          .orderBy(groupPlanGrantReceipts.grantKind, groupPlanGrantReceipts.level);
+        const ledger = await fx.select().from(tokenTransactions).where(eq(tokenTransactions.userId, candidateA.userId)).orderBy(tokenTransactions.id);
+        return { wallet, balances, receipts, ledger };
+      };
+      // Negative control: another cycle owns these balances, even though the old receipts still exist.
+      if (replaced) await fx.update(bandedReferralBalances).set({ includedCycleKey: `replacement:${suffix}` }).where(owner);
+      const before = await readSeat();
+      expect(before.wallet).toMatchObject({ monthlyCreditsRemaining: 3, subscriptionCurrentTermStart: claimedAt,
+        subscriptionCurrentTermEnd: new Date(termEnd.getTime() + delay) });
+      expect(before.balances).toMatchObject([
+        { level: "early", includedRemaining: 3, purchasedRemaining: 0 },
+        { level: "mid", includedRemaining: 1, purchasedRemaining: 2 },
+      ]);
+      expect(before.receipts).toMatchObject([
+        { grantKind: "included", level: "early", remainingUnits: 3n, revokedUnits: 0n },
+        { grantKind: "included", level: "mid", remainingUnits: 1n, revokedUnits: 0n },
+        { grantKind: "purchased", level: "mid", remainingUnits: 2n, revokedUnits: 0n },
+      ]);
+
+      const subscription = mock.subscriptions.get(subscriptionId);
+      if (!subscription) throw new Error("Missing settled subscription");
+      expect(subscription.currentTermStart).toEqual(termStart);
+      mock.subscriptions.set(subscriptionId, { ...subscription, status: "cancelled", nextBillingAt: null, resourceVersion: 2 });
+      clock.now = new Date(claimedAt.getTime() + DAY_MS);
+      const recovery = createGroupPlanRecoveryService({ store: createGroupPlanRecoveryStore(fx), ...mock.reads, now: () => clock.now });
+      const { site, environment } = GROUP_QA_SITE;
+      const cancel = () => recovery.recoverCancelledSubscription({ site, environment, subscriptionId });
+      const first = await cancel();
+      const after = await readSeat();
+      const repeated = await cancel();
+      const replay = await readSeat();
+      expect([before, after, replay].map(seat => seat.balances.reduce((sum, row) => sum + row.includedRemaining, 0)))
+        .toEqual(replaced ? [4, 4, 4] : [4, 0, 0]);
+      expect(first).toEqual({ allocations: 1, endedIncludedUnits: replaced ? 0 : 4 });
+      expect(repeated).toEqual({ allocations: 1, endedIncludedUnits: 0 });
+      expect(replay).toEqual(after);
+      if (replaced) {
+        expect(after).toEqual(before);
+        return;
+      }
+      expect(after.wallet?.monthlyCreditsRemaining).toBe(3);
+      expect(after.balances).toMatchObject(before.balances.map(({ level, purchasedRemaining }) =>
+        ({ level, purchasedRemaining, includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null })));
+      expect(after.receipts).toEqual(before.receipts.map(row => row.grantKind === "included"
+        ? { ...row, remainingUnits: 0n, revokedUnits: row.grantedUnits } : row));
+      expect(before.ledger).toHaveLength(3);
+      expect(after.ledger).toHaveLength(5);
+      expect(after.ledger.slice(0, 3)).toEqual(before.ledger);
+      const grants = before.ledger.filter(row => row.kind === "plan_grant");
+      expect(grants).toHaveLength(2);
+      for (const row of grants) {
+        expect(row.sourceCycleKey).toHaveLength(16);
+        expect(after.ledger.find(entry => entry.kind === "plan_credit_expiry" && entry.source === row.source))
+          .toMatchObject({ referenceType: "group_plan_cancellation", sourceCycleKey: row.sourceCycleKey, tokenCount: -row.tokenCount });
+      }
+    } finally {
+      await world.cleanup();
+      // These system events have no actor, so the fixture's user-scoped cleanup cannot see them.
+      if (auditIds.length) await fx.delete(operationalActivityLogs).where(and(inArray(operationalActivityLogs.resourceId, auditIds),
+        inArray(operationalActivityLogs.action, ["group.claim.bound", "group.claim.denied", GROUP_CANCELLATION_ACTION])));
+    }
+  });
+}

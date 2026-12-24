@@ -1,6 +1,12 @@
 // JOBS-catalog-sync-scale (D-503 (5)): the production store and run on real MySQL. A publication writes only
 // the jobs that changed, many rows a statement, and a run keeps hundreds of boards fresh inside its budget.
 // No application server and no live provider; the worker owns a random database, never the URL's schema.
+//
+// This fixture builds its schema by hand, from the deploy migrations listed below, and nothing here knows when the
+// app's schema moves past it. So: when a deploy migration adds or changes a column the sync selects, add that file to
+// the list in the fixture. Missing one does not fail a schema check - it fails later, at runtime, as
+// "Unknown column 'x' in 'field list'" with every board in the run counted as failed, which is what 0185 cost the
+// whole e2e lane on 23 Dec 2026 before it was listed here.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";

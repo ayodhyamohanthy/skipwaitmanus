@@ -55,6 +55,7 @@ const storagePut = r2Configured() ? r2StoragePut : process.env.BUILT_IN_FORGE_AP
 // Forge presigned GET, or DB blobs — matching the storagePut selection above.
 const storageGetBytes = r2Configured() ? r2StorageGetBytes : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY ? forgeStorageGetBytes : dbStorageGetBytes;
 import * as db from "../db";
+import { applyAgentRequestReviewState } from "../agentRequestReviewState";
 import { publicCatalogJobs } from "../testCatalogJobs";
 import { getReferralFlowBaseline } from "../flowBaseline";
 import { sql } from "drizzle-orm";
@@ -69,6 +70,7 @@ import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askI
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
+import { createLazyCompanyReferralDemandStore, registerCompanyReferralDemandRoutes } from "../companyReferralDemandRoutes";
 import { alertChannelsFeatureGateMiddleware, registerAlertChannelsRoutes } from "../alertChannelsRoutes";
 import { companyResponseTimeFeatureGateMiddleware, registerCompanyResponseTimeRoutes } from "../companyResponseTimeRoutes";
 import { registerWhatsAppWebhookRoutes } from "../whatsappAlertWebhook";
@@ -134,6 +136,10 @@ import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
+import { registerNoShowRoutes } from "../noShowRoutes";
+import { noShowBanEnabled } from "../noShowGate";
+import { decideNoShowReport as runNoShowDecision } from "../noShowService";
+import { createNoShowStore, listReferralCalls } from "../noShowStore";
 import { issueModerationDecisionAndNotify, listModerationAppealQueue, mergeApprovalQueue, registerAppealRoutes, resolveModerationAppeal } from "../appeals";
 import { registerBlocksRoutes } from "../blocksRoutes";
 import { createCardValidationPageForUser, reconcileCardValidationFromProvider } from "../cardValidation";
@@ -399,6 +405,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
   // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // KEYWORD-demand (owner, 23 Dec 2026): "refer me here" at a company with no referrer yet, and the
+  // admin ranking that turns it into where to recruit the first referrer.
+  registerCompanyReferralDemandRoutes(app, { resolveIdentity, store: createLazyCompanyReferralDemandStore() });
   // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
   registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SEEKER-wait-backend (D-438): private first-visibility answer cohorts; COMPANY_RESPONSE_TIME_ENABLED=false
@@ -571,7 +580,13 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveBearer: token => resolveAgentBearer(token, { store: { findGrantByKeyHash: agentGrantStore.findGrantByKeyHash, isPaused: agentGrantStore.isPaused, touchGrantLastUsed: agentGrantStore.touchLastUsed, verifyLegacyBearer: db.verifyAssistantBearer }, allowed: db.hasAssistantAccess }),
     recordActivity: db.recordOperationalActivity,
     searchJobs: publicCatalogJobs(db.listJobs),
-    listRequests: async userId => (await db.listReferralRequests(userId)).filter(row => row.jobSeekerId === userId),
+    // D-1157: only the grant-backed list_my_requests branch attaches reviewState and filters
+    // foreign/blocked rows before the MCP 25-row cap; legacy sw_ tokens keep the old output.
+    listRequests: async (userId, options) => {
+      const rows = (await db.listReferralRequests(userId)).filter(row => row.jobSeekerId === userId);
+      if (!options?.grant) return rows;
+      return applyAgentRequestReviewState({ ownerUserId: userId, rows, nowMs: Date.now() });
+    },
     listAlerts: userId => db.listSeekerAlerts(userId),
     listResumes: userId => db.listMyUnattachedResumes(userId),
     proposeAsk: (userId, input, grant) => db.proposeAssistantAsk(userId, input, grant),
@@ -610,7 +625,21 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAskDraftRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerProfileRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, getMyProfile: db.getMyProfile, updateMyProfile: db.updateMyProfile, listMyWorkItems: db.listMyWorkItems, createWorkItem: db.createWorkItem, updateWorkItem: db.updateWorkItem, deleteWorkItem: db.deleteWorkItem, getPublicProfileByHandle: db.getPublicProfileByHandle });
   // Safety reports and company suggestions intake.
-  registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  // NO-SHOW-ban (D-1141): the switch is read once, here, from server/noShowGate.ts, and both the
+  // admin decision and the routes below take their answer from it - neither reads the variable itself.
+  // With it off the admin Resolve/Dismiss buttons keep their existing behaviour (no ladder to run) and
+  // registerNoShowRoutes registers nothing at all.
+  const noShowBanOn = noShowBanEnabled();
+  registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport,
+    getSafetyReportForDecision: noShowBanOn ? db.getSafetyReportForDecision : undefined,
+    decideNoShowReport: noShowBanOn ? async input => {
+      const result = await runNoShowDecision({ store: await createNoShowStore() }, input.reviewerUserId, {
+        reportId: input.reportId, reportedUserId: input.reportedUserId, reporterUserId: input.reporterUserId, outcome: input.outcome, note: input.note,
+      });
+      if (!result.ok) throw new Error(result.error);
+      return result.value;
+    } : undefined, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  registerNoShowRoutes(app, { resolveIdentity, store: createNoShowStore, recordActivity: db.recordOperationalActivity, listCalls: listReferralCalls });
   // Self-serve user blocks: block by member or by referral conversation.
   registerBlocksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
 

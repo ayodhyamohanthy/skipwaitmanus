@@ -68,6 +68,13 @@ const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
 
+/** The Alerts door: the bottom-bar tab when the shell offers one, else the header control. */
+async function alertsControl(page: Page): Promise<Locator> {
+  const barTab = tab(page, "Alerts");
+  if ((await barTab.count()) > 0) return barTab.first();
+  return page.locator("header").getByRole("link", { name: "Alerts", exact: true }).first();
+}
+
 /** A finger tap at the control's centre: unlike a scripted click, it never scrolls the page first. */
 async function tap(page: Page, target: Locator) {
   await expect(target).toBeVisible();
@@ -169,14 +176,14 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   // the value was lost, and prove the field holds it before waiting on the button.
   if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
   await expect(companyInput).toHaveValue(companyName);
-  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
   try {
     await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => {
-      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
+      const button = Array.from(document.querySelectorAll('[data-testid="search-dual-bar"] button')).find(element => (element.textContent ?? "").trim() === "Search");
       const describedBy = button?.getAttribute("aria-describedby") ?? "";
       const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
       const input = document.querySelector<HTMLInputElement>('input[aria-label="Job title, company or job link"]');
@@ -308,7 +315,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectKeyboardFocusOnTabs(page);
 
         // Detail screens: Alerts and Roles get a back arrow that returns to Find in place.
-        await page.locator("header").getByRole("link", { name: "Alerts", exact: true }).click();
+        // The journey asserts the back arrow, not which chrome carries the Alerts door: the newer shell
+        // makes it a bottom-bar tab, this branch's shell keeps it as the header control.
+        await tap(page, await alertsControl(page));
         await expect(page).toHaveURL(`${ORIGIN}/alerts`);
         await phoneScreen(page, info, `seeker-alerts-${viewport.width}`, [topBack(page)]);
         await markDocument(page, "alerts");

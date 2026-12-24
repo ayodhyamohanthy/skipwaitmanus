@@ -55,7 +55,7 @@ import { VOUCH_EVIDENCE_ENABLED } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError } from "./vouchEvidenceStore";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
-import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, companySlugFromDomain } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
 import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, isWorkEmailDomain, resolveAskJobContext } from "./db";
@@ -296,6 +296,13 @@ export type PrivateReferralRouteDeps = {
 };
 
 /** A database driver message (query text and bound params) must never reach a client. */
+/**
+ * A state the person is simply in, not a failure: the referral is not accepted yet, or the request is not
+ * this account's. These were 500s because the pattern only matched "after approval" while the database
+ * throws "after the referral is accepted", so a normal early press looked like a server fault.
+ */
+const SHARE_CARD_NOT_ELIGIBLE = /only available after (?:approval|the referral is accepted)|not part of this private referral/i;
+
 export function isDriverErrorMessage(message: unknown): boolean {
   return typeof message === "string" && /^Failed query:|\bparams:|\bER_[A-Z_]{3,}\b|\bsql(?:State|Message)\b|You have an error in your SQL syntax/i.test(message);
 }
@@ -1433,7 +1440,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const link = await deps.getOrCreateReferrerFastTrackLink(identity.account.id);
       const origin = publicOutboundOrigin(req);
       const url = `${origin}/fast/${encodeURIComponent(link.linkCode)}`;
-      const vanityUrl = `${origin}/refer/${encodeURIComponent(link.companyDomain.split(".")[0] || link.companyDomain)}/${encodeURIComponent(link.vanityAlias)}`;
+      const vanityUrl = `${origin}/refer/${encodeURIComponent(companySlugFromDomain(link.companyDomain))}/${encodeURIComponent(link.vanityAlias)}`;
       record({ actorUserId: identity.account.id, action: "referrer_fast_track.link_accessed", outcome: "success", resourceType: "referrer_fast_track", companyDomain: link.companyDomain, metadata: { active: link.isActive } });
       res.set("Cache-Control", "private, no-store");
       // D-089.server (§4.6): the screen name the referrer chose, only while the switch is on.
@@ -1533,7 +1540,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const shareUrl = `${publicOutboundOrigin(req)}/share-card/${encodeURIComponent(card.shareToken)}`;
       record({ actorUserId: identity.account.id, action: "referral_share_card.created", outcome: "success", resourceType: "referral_share_card", resourceId: requestId, companyDomain: card.companyDomain, metadata: { status: card.status } });
       res.set("Cache-Control", "private, no-store"); res.status(201).json({ shareToken: card.shareToken, shareUrl, companyDomain: card.companyDomain, status: "accepted" });
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not create a share card"; res.status(/only available after approval|not part of this private referral/i.test(message) ? 403 : 500).json({ error: message }); }
+    } catch (error) { const message = error instanceof Error ? error.message : "We could not create a share card"; res.status(SHARE_CARD_NOT_ELIGIBLE.test(message) ? 403 : 500).json({ error: message }); }
   });
   app.delete("/api/referral-share-cards/:requestId", async (req, res) => {
     try {
@@ -1543,7 +1550,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const result = await (deps.revokeReferralShareCard ?? revokeReferralShareCard)(identity.account.id, requestId);
       record({ actorUserId: identity.account.id, action: "referral_share_card.revoked", outcome: "success", resourceType: "referral_share_card", resourceId: requestId, metadata: { revoked: result.revoked } });
       res.set("Cache-Control", "private, no-store"); res.json(result);
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not remove that share card"; res.status(/only available after approval|not part of this private referral/i.test(message) ? 403 : 500).json({ error: message }); }
+    } catch (error) { const message = error instanceof Error ? error.message : "We could not remove that share card"; res.status(SHARE_CARD_NOT_ELIGIBLE.test(message) ? 403 : 500).json({ error: message }); }
   });
   app.get("/api/referral-share-cards/public/:shareToken", async (req, res) => {
     try {

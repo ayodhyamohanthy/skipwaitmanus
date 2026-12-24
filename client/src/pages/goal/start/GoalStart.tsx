@@ -11,12 +11,13 @@ import { useAuth } from "@/_core/auth";
 import { AccountMenu } from "@/components/AccountMenu";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { readAskPrefill, saveAskPrefill } from "@/lib/askPrefill";
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
 import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
-import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, type CompanyCoverageResponse } from "@shared/companyCoverage";
+import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, normalizeCoverageDomain, type CompanyCoverageResponse } from "@shared/companyCoverage";
 import { trackClarityEvent } from "@/lib/clarity";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
@@ -109,7 +110,7 @@ export default function GoalStart() {
   // names, read before the resume step so nobody spends a resume and a sign-in on a company where
   // no verified employee can review the request yet. One public read; a failure leaves the page
   // exactly as it is today (the preview has already named the employer).
-  const coverageDomain = previewIsCurrent && previewHasSafeEmployer ? (preview?.companyDomain ?? "").trim().toLowerCase() : "";
+  const coverageDomain = previewIsCurrent && previewHasSafeEmployer ? normalizeCoverageDomain(preview?.companyDomain ?? "") : "";
   const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
   const previewReason = preview ? sentence(preview.reason) : "";
   const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
@@ -133,7 +134,26 @@ export default function GoalStart() {
     return () => controller.abort();
   }, [coverageDomain]);
   useEffect(() => { if (coverage) trackClarityEvent(`step1_coverage_shown.${coverage.state}`); }, [coverage]);
-  const begin = () => { if (!canBegin) return; const normalizedTargetUrl = normalizeTargetRoleUrl(targetUrl); if (normalizedTargetUrl !== normalizeTargetRoleUrl(readReferralDraft()?.targetUrl || "")) localStorage.removeItem("bridge-target-compensation"); localStorage.setItem("bridge-name", name || localStorage.getItem("bridge-name") || "Candidate"); localStorage.setItem("bridge-target-url", normalizedTargetUrl); localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: normalizedTargetUrl, confirmedDomain: confirmedDomain.trim().toLowerCase() })); saveReferralDraft({ name, targetUrl: normalizedTargetUrl }); const next = fastTrackCode ? `/request?fast=${encodeURIComponent(fastTrackCode)}` : fastTrackCompanySlug && fastTrackAlias ? `/request?referCompany=${encodeURIComponent(fastTrackCompanySlug)}&referAlias=${encodeURIComponent(fastTrackAlias)}` : "/request"; go(next); };
+  const begin = () => {
+    if (!canBegin) return;
+    const normalizedTargetUrl = normalizeTargetRoleUrl(targetUrl);
+    if (normalizedTargetUrl !== normalizeTargetRoleUrl(readReferralDraft()?.targetUrl || "")) localStorage.removeItem("bridge-target-compensation");
+    localStorage.setItem("bridge-name", name || localStorage.getItem("bridge-name") || "Candidate");
+    localStorage.setItem("bridge-target-url", normalizedTargetUrl);
+    localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: normalizedTargetUrl, confirmedDomain: confirmedDomain.trim().toLowerCase() }));
+    saveReferralDraft({ name, targetUrl: normalizedTargetUrl });
+    // START-fresh-link-wins (D-1146): the link the seeker just confirmed on /start is their latest explicit choice, so it
+    // replaces any older saved ask prefill (which /ask would otherwise show, from an earlier abandoned request). The
+    // older prefill's company, discovery, opportunity and fast-track fields belong to another link and are dropped;
+    // the saved resume reference always carries, and the reasons carry only when the normalized link is unchanged.
+    const existing = readAskPrefill();
+    const sameLink = Boolean(existing && normalizeTargetRoleUrl(existing.targetRoleUrl) === normalizedTargetUrl);
+    saveAskPrefill({
+      companySlug: null,
+      targetRoleUrl: normalizedTargetUrl,
+      note: sameLink ? existing?.note ?? "" : "",
+      ...(existing?.resumeId !== undefined && existing.resumeFileName !== undefined ? { resumeId: existing.resumeId, resumeFileName: existing.resumeFileName } : {}),
+    }); const next = fastTrackCode ? `/request?fast=${encodeURIComponent(fastTrackCode)}` : fastTrackCompanySlug && fastTrackAlias ? `/request?referCompany=${encodeURIComponent(fastTrackCompanySlug)}&referAlias=${encodeURIComponent(fastTrackAlias)}` : "/request"; go(next); };
 
   return (
     <main data-skipwait-screen="onboarding" data-testid="goal-start" className="g-scope flex min-h-dvh flex-col bg-g-surface px-4 text-g-ink gdesk:px-6">

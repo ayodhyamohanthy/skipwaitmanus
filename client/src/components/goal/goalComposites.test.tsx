@@ -91,7 +91,8 @@ describe("GoalShell", () => {
     expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-cols-[minmax(0,1fr)]");
     expect(screen.getByTestId("beta-badge").parentElement?.className).toContain("max-gdesk:hidden");
     expect(screen.getAllByTestId("goal-give-referral").length).toBe(2);
-    expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+    // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
   });
 
   it("allows the phone balance failure to wrap while keeping Retry fully reachable", () => {
@@ -114,7 +115,8 @@ describe("GoalShell", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.getByTestId("goal-shell").className).not.toContain("88px");
     expect(screen.getByRole("banner").className).not.toContain("88px");
-    expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+    // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
   });
 
   it("renders no credits pill when credits is null", () => {

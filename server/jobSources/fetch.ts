@@ -132,6 +132,34 @@ export async function fetchGuardedWorkdayJobs(
   }
 }
 
+/**
+ * JOBS-phenom (D-1126, owner, 23 Dec 2026): a phenom career site answers its posting list on a POST to `/widgets`,
+ * the same call its own search page makes. Same guard as every other job-source read - one allowlisted host, https,
+ * no redirect, the 20-second timeout, the byte cap, the pinned dispatcher - and a path that can only be `/widgets`,
+ * so nothing a caller typed can reach another endpoint on that host.
+ */
+export async function fetchGuardedPhenomWidgets(
+  url: string,
+  body: string,
+  opts: GuardedFetchOptions & { maxBytes?: number }
+): Promise<GuardedJobBoardJsonResult> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
+  const allowed = Array.isArray(opts.allowedHost) ? opts.allowedHost.includes(parsed.hostname) : parsed.hostname === opts.allowedHost;
+  if (!allowed || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search
+    || parsed.pathname !== "/widgets") {
+    return { ok: false, reason: "refused_host" };
+  }
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });
+  if (!res.ok) return res;
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(res.body.toString("utf8")), bytes: res.bytes, etag: null };
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+}
+
 export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {
   const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });
   if (!res.ok) return res;
