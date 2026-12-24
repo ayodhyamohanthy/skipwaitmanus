@@ -1,6 +1,6 @@
 # ASK-send-clear-of-nav: the Android send button sits under the sticky bottom nav while the composer is focused
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1194](../decisions/D-1194.md) · `agent/queue/ask-send-clear-of-nav` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1196](../decisions/D-1196.md) · `agent/queue/ask-send-clear-of-nav` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On an Android phone the seeker types in the composer with the keyboard open and taps Send; the bottom third of the button shares a band with the navigation. A thumb aiming at the bottom of the button hits the nav. The core action must be fully reachable while typing.
 
@@ -27,4 +27,4 @@ Code: the send button is rendered in `client/src/pages/explore/AskDrawer.tsx:229
 
 ## Status
 
-- ASK-send-clear-of-nav: todo — registered by CEO review (D-1194) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- ASK-send-clear-of-nav: todo — registered by CEO review (D-1196) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.

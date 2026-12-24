@@ -592,9 +592,9 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-test-inbox-signin",
-      "branch": "agent/queue/qa-test-inbox-signin",
+      "branch": "agent/queue/qa-test-inbox-signin-2",
       "status": "todo",
-      "syncedTo": "D-518",
+      "syncedTo": "D-1194",
       "dependsOn": [
         "QA-sandbox-email-transport"
       ],
@@ -613,7 +613,7 @@
         ".env.example",
         "AGENTS.md"
       ],
-      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync.",
+      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync. D-1194 (24 Dec, CEO review): reopened on agent/queue/qa-test-inbox-signin-2 for the runner build — run resend in one link cell per role, capture per-send clocks in a list instead of overwriting the first send's clocks, and correct the JOURNEY_PLAN comment; the live proof on a stable release stays the row's acceptance.",
       "epic": "P0-email-code"
     },
     {
@@ -36941,12 +36941,42 @@
       "epic": "P0-referrer-prefs"
     },
     {
+      "id": "SEEKER-touch-targets",
+      "title": "The seeker journey's remaining text links are below the 44x44 phone target rule: /explore demand links 350x20 and 358x36, /jobs Roles 33x44, cookie notice Privacy 40x15, /pricing Shipping & delivery 350x36 and Hire on skipwait.me 117x16, /sign-in Terms 36x15 and Privacy Policy 79x15 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-touch-targets.md",
+      "tier": 2,
+      "lane": "seeker-touch-targets",
+      "branch": "agent/queue/seeker-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1192",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/demand/CompanyDemandList.tsx",
+        "client/src/pages/goal/discovery/DiscoveryFrame.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/pages/goal/pricing/GoalPricing.tsx",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/components/demand/companyDemand.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "design/goal-ui/captures/seeker-touch-targets/",
+        "docs/plans/SEEKER-touch-targets.md",
+        "docs/plans/tasks/1429-SEEKER-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web 922ef22b), Playwright on https://skipwait.me signed out at 390x844 and 320x568: /explore demand links A few people are asking for a referral at Sigmoid. 350x20 at 390 and Request a referral with a job link from its careers site. 358x36 at 390 and 272x36 at 320; /jobs Roles nav link 33x44; / cookie notice Privacy link 40x15; /pricing Shipping & delivery 350x36 at 390 and 116x16 at 320 and Hire on skipwait.me 117x16; /sign-in Terms 36x15 and Privacy Policy 79x15; code read main b1b224ea4: client/src/components/demand/CompanyDemandList.tsx:17,53 seeker links text-g-ink underline underline-offset-2 (EmployeeLine :31 already has max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center from REFER-company-verify-link), client/src/pages/goal/discovery/DiscoveryFrame.tsx:34 Roles inline-flex min-h-11 items-center (33 wide), client/src/components/CookieConsent.tsx:29 Privacy underline, client/src/pages/goal/pricing/GoalPricing.tsx:34,109,115 LINK on Shipping & delivery and Hire on skipwait.me, client/src/pages/goal/sign-in/GoalSignInPage.tsx:62,163,213 LINK on Terms and Privacy Policy; the repo's 44px mechanisms are .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these links (board and open PRs checked 24 Dec 2026): PUBLIC-chrome-touch-targets (done, PR #5124) covered the public header logo, GoalStaticFrame footer, LandingFooter, breadcrumb, guide related-reading links and the cookie bar choices, not the cookie notice Privacy link, the pricing inline links, the sign-in Terms/Privacy links, the demand links or the Roles nav; ASK-touch-targets (done, PR #4666) is /ask; EXPLORE-company-touch-targets (done) is the company page; REFER-workspace-nav-touch-targets (done) is the referrer nav. Fix per packet docs/plans/SEEKER-touch-targets.md: give those links a 44px phone target (g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center / min-w-11), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in the named test files; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-touch-targets.md."
+    },
+    {
       "id": "SLOTS-meter-holding-asks",
       "title": "The /requests meter counts asks the plan cap exempts, so a seeker reads \"Open requests 13 of 3\" while the gate correctly allows the ask (#5214)",
       "row": "ROADMAP",
       "packet": "docs/plans/SLOTS-meter-holding-asks.md",
       "tier": 2,
-      "syncedTo": "D-1193",
+      "syncedTo": "D-1195",
       "lane": "slots-meter-holding-asks",
       "branch": "agent/queue/slots-meter-holding-asks",
       "status": "todo",
@@ -36965,7 +36995,7 @@
         "docs/plans/SLOTS-meter-holding-asks.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1193 CEO review: #5214 — the QA seeker's /requests read \"Open requests 11 of 3\" then \"13 of 3\" while the plan gate allowed the ask. Owner decision (24 Dec 2026, #5214): count only slot-holding asks in the meter; check expiry reconciliation (reconcileExpiredPendingReferrals / isAskExpired) first; a separate waiting line is welcome if cheap; do not relabel the meter as something other than a plan limit. MyRequests.tsx:166 prints slots.open of slots.cap; server/db.ts:4261 getOpenAskSlots counts with openAskCondition (server/planGates.ts:40); the cap check at server/db.ts:3284 skips sandbox and waiting asks. Confirm from the live rows whether the QA seeker's asks are waiting or sandbox-covered before choosing the count."
+      "note": "D-1195 CEO review: #5214 — the QA seeker's /requests read \"Open requests 11 of 3\" then \"13 of 3\" while the plan gate allowed the ask. Owner decision (24 Dec 2026, #5214): count only slot-holding asks in the meter; check expiry reconciliation (reconcileExpiredPendingReferrals / isAskExpired) first; a separate waiting line is welcome if cheap; do not relabel the meter as something other than a plan limit. MyRequests.tsx:166 prints slots.open of slots.cap; server/db.ts:4261 getOpenAskSlots counts with openAskCondition (server/planGates.ts:40); the cap check at server/db.ts:3284 skips sandbox and waiting asks. Confirm from the live rows whether the QA seeker's asks are waiting or sandbox-covered before choosing the count."
     },
     {
       "id": "ASK-send-clear-of-nav",
@@ -36973,7 +37003,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ASK-send-clear-of-nav.md",
       "tier": 2,
-      "syncedTo": "D-1194",
+      "syncedTo": "D-1196",
       "lane": "ask-send-clear-of-nav",
       "branch": "agent/queue/ask-send-clear-of-nav",
       "status": "todo",
@@ -36993,7 +37023,7 @@
         "docs/plans/ASK-send-clear-of-nav.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1194 CEO review: #5219 — real device Samsung Galaxy S23 Ultra, Chrome 13.0, page build 922ef22b4, run 51519200888: with the composer focused and the keyboard open (visual viewport 384x382 top=310), the send button is 229x48 at y 625-673 and the sticky bottom nav is y 637-693, so the button's lower 36 of 48 px share the nav's band. Send button: client/src/pages/explore/AskDrawer.tsx:229 in the GoalDrawer footer (GoalDrawer.tsx:51,63); bottom nav: client/src/components/goal/GoalShell.tsx:347-368 (max-gdesk:sticky max-gdesk:bottom-0 max-gdesk:z-20, h-14). Fix the layout so Send is clear of the nav while composing; keep desktop and the drawer's other actions unchanged; real-device proof with session id."
+      "note": "D-1196 CEO review: #5219 — real device Samsung Galaxy S23 Ultra, Chrome 13.0, page build 922ef22b4, run 51519200888: with the composer focused and the keyboard open (visual viewport 384x382 top=310), the send button is 229x48 at y 625-673 and the sticky bottom nav is y 637-693, so the button's lower 36 of 48 px share the nav's band. Send button: client/src/pages/explore/AskDrawer.tsx:229 in the GoalDrawer footer (GoalDrawer.tsx:51,63); bottom nav: client/src/components/goal/GoalShell.tsx:347-368 (max-gdesk:sticky max-gdesk:bottom-0 max-gdesk:z-20, h-14). Fix the layout so Send is clear of the nav while composing; keep desktop and the drawer's other actions unchanged; real-device proof with session id."
     },
     {
       "id": "REFER-signin-duplicate-button",
@@ -37001,7 +37031,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-signin-duplicate-button.md",
       "tier": 2,
-      "syncedTo": "D-1195",
+      "syncedTo": "D-1197",
       "lane": "refer-signin-duplicate-button",
       "branch": "agent/queue/refer-signin-duplicate-button",
       "status": "todo",
@@ -37014,7 +37044,7 @@
         "docs/plans/REFER-signin-duplicate-button.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1195 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture)."
+      "note": "D-1197 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture)."
     },
     {
       "id": "LANDING-search-typed-words",
@@ -37022,7 +37052,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-search-typed-words.md",
       "tier": 2,
-      "syncedTo": "D-1196",
+      "syncedTo": "D-1198",
       "lane": "search-typed-words",
       "branch": "agent/queue/search-typed-words",
       "status": "todo",
@@ -37036,7 +37066,7 @@
         "docs/plans/LANDING-search-typed-words.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1196 CEO review: #5169 — main CI mobile-app-shell-release.e2e.ts \"signed out: search to a company, then /jobs and back\" failed 23 Dec 2026 (a7e2ae0a4, d75023ba4, 206bfb18f, f0f974662) and 24 Dec run 51507435064 on 6c925c566: URL stayed /, box empty and invalid, \"Enter a job title or paste a job link.\", no search request. ARIA snapshot run 51316296641 (390x664): textbox \"Job title or job link\" [invalid] with no value. Not reproduced locally (10 runs at 6x CPU throttling passed). Most likely window: the prerendered snapshot to React hand-over — GlobalLandingHero reads window.__swLandingQuery only as useLandingBar's initial state (GlobalLandingHero.tsx:234); DeviceAutoPrompt's later One Tap steps are not ruled out. Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+      "note": "D-1198 CEO review: #5169 — main CI mobile-app-shell-release.e2e.ts \"signed out: search to a company, then /jobs and back\" failed 23 Dec 2026 (a7e2ae0a4, d75023ba4, 206bfb18f, f0f974662) and 24 Dec run 51507435064 on 6c925c566: URL stayed /, box empty and invalid, \"Enter a job title or paste a job link.\", no search request. ARIA snapshot run 51316296641 (390x664): textbox \"Job title or job link\" [invalid] with no value. Not reproduced locally (10 runs at 6x CPU throttling passed). Most likely window: the prerendered snapshot to React hand-over — GlobalLandingHero reads window.__swLandingQuery only as useLandingBar's initial state (GlobalLandingHero.tsx:234); DeviceAutoPrompt's later One Tap steps are not ruled out. Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
     },
     {
       "id": "EXPLORE-drawer-job-link",
@@ -37044,7 +37074,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-drawer-job-link.md",
       "tier": 2,
-      "syncedTo": "D-1197",
+      "syncedTo": "D-1199",
       "lane": "explore-drawer-job-link",
       "branch": "agent/queue/explore-drawer-job-link",
       "status": "todo",
@@ -37063,7 +37093,7 @@
         "docs/plans/EXPLORE-drawer-job-link.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1197 CEO review: #5168 — main CI mobile-app-shell-release.e2e.ts (and mobile-install-release.e2e.ts) sendRequestFromFind failed 23 Dec 2026 (aa98d6741, 348d27cab, 6e51ddc46): the drawer opened with textbox \"Job link\" empty, three reasons filled, résumé attached, alert \"Add the official job link first.\" (run 51430513053, phone 360x780). Not reproduced locally (390x664, link held; delaying /api/ask-drafts, /api/profile/setup, /api/seeker/verified-employers and /api/work-items by 1.5 s each still held). State lives in useAskComposer.tsx (draft/prefill writes around lines 529-583, setUrl). Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+      "note": "D-1199 CEO review: #5168 — main CI mobile-app-shell-release.e2e.ts (and mobile-install-release.e2e.ts) sendRequestFromFind failed 23 Dec 2026 (aa98d6741, 348d27cab, 6e51ddc46): the drawer opened with textbox \"Job link\" empty, three reasons filled, résumé attached, alert \"Add the official job link first.\" (run 51430513053, phone 360x780). Not reproduced locally (390x664, link held; delaying /api/ask-drafts, /api/profile/setup, /api/seeker/verified-employers and /api/work-items by 1.5 s each still held). State lives in useAskComposer.tsx (draft/prefill writes around lines 529-583, setUrl). Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
     }
   ]
 }

@@ -1,6 +1,6 @@
 # REFER-signin-duplicate-button: /reviewer-sign-in renders two live "Sign in to review" buttons
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1195](../decisions/D-1195.md) · `agent/queue/refer-signin-duplicate-button` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1197](../decisions/D-1197.md) · `agent/queue/refer-signin-duplicate-button` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A screen-reader or keyboard user on `/reviewer-sign-in` hears and tabs through the same button twice; a reviewer may press the wrong one. One accessible control per action.
 
@@ -25,4 +25,4 @@ The source has one `Sign in to review` (`client/src/pages/goal/sign-in/GoalRevie
 
 ## Status
 
-- REFER-signin-duplicate-button: todo — registered by CEO review (D-1195) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- REFER-signin-duplicate-button: todo — registered by CEO review (D-1197) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.

@@ -1,6 +1,6 @@
 # LANDING-search-typed-words: the landing search box loses typed words during start-up on a phone
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1196](../decisions/D-1196.md) · `agent/queue/search-typed-words` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1198](../decisions/D-1198.md) · `agent/queue/search-typed-words` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A visitor types a job title or link into the landing bar on a phone and presses Search; the words vanish, the box is marked invalid and nothing happens. They retype or leave. The bar must keep what they typed through the snapshot-to-React hand-over.
 
@@ -26,4 +26,4 @@ Not reproduced locally: 10 runs at 6x CPU throttling passed and React had mounte
 
 ## Status
 
-- LANDING-search-typed-words: todo — registered by CEO review (D-1196) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- LANDING-search-typed-words: todo — registered by CEO review (D-1198) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.

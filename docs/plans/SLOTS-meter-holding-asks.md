@@ -1,6 +1,6 @@
 # SLOTS-meter-holding-asks: the /requests meter counts asks the plan cap exempts
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1193](../decisions/D-1193.md) · `agent/queue/slots-meter-holding-asks` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · L6.** [D-1195](../decisions/D-1195.md) · `agent/queue/slots-meter-holding-asks` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on `/requests` reads "Open requests 13 of 3" and fears their plan is broken or they owe something. The meter should tell them how many of their plan's slots are in use, matching the gate that actually enforces the cap. Uncertainty reduction (Hirsh) and honest money copy (D-153).
 
@@ -32,4 +32,4 @@ The issue's own reading says the asks wait for coverage, but `openAskCondition` 
 
 ## Status
 
-- SLOTS-meter-holding-asks: todo — registered by CEO review (D-1193) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
+- SLOTS-meter-holding-asks: todo — registered by CEO review (D-1195) — DeepSeek V4.1 Flash 1214 · b1ee — 2026-12-24 — no implementation yet.
