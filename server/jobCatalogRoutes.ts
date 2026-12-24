@@ -16,6 +16,7 @@ import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
+import { PER_ORG_SITEMAP_DEADLINE_MS } from "./jobSources/careersPage";
 import { createDrizzleCatalogSyncStore, boardCursorOffset, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
 import { jobPlaceFacets } from "./jobPlaceFacets";
@@ -139,6 +140,20 @@ async function readBoardOnce(input: { provider: string; boardToken: string; evid
  * act on, not an exception.
  */
 export const BOARD_READ_TIMEOUT_MS = 20_000;
+
+/**
+ * How long the repoint route waits for the board it is about to adopt (D-1127, owner, 24 Dec 2026).
+ *
+ * A per-org careers_page board is read one posting page at a time on its own host, so proving it answers takes
+ * minutes where every other provider answers in one request: Deel's 218 postings measured 219 s. The route's
+ * twenty-second default refused a board that reads perfectly well, which is the same bug the sweep's per-org path
+ * had. Only careers_page gets the longer deadline; every other provider keeps BOARD_READ_TIMEOUT_MS, and the
+ * refusal always quotes the deadline it actually applied. A request the proxy cuts before the deadline leaves the
+ * row unchanged, and the sweep still reads the board.
+ */
+export function boardReadTimeoutFor(provider: string): number {
+  return provider === "careers_page" ? PER_ORG_SITEMAP_DEADLINE_MS : BOARD_READ_TIMEOUT_MS;
+}
 async function readBoardWithin(
   read: Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>,
   timeoutMs: number,
@@ -526,7 +541,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     const unchanged = source.provider === next.provider && source.boardToken === next.boardToken && source.evidenceUrl === next.evidenceUrl;
     const read = await readBoardWithin(
       (deps.readBoard ?? readBoardOnce)({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl }),
-      deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
+      deps.boardReadTimeoutMs ?? boardReadTimeoutFor(next.provider),
     );
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
