@@ -18414,7 +18414,7 @@
       "id": "REL-verify-moving-main",
       "title": "Release verification under a busy deploy queue: verify the live release when web and API match their expected deploy heads, and treat a mid-smoke switch as inconclusive instead of skipping every run (D-951)",
       "lane": "rel-verify-moving-main",
-      "branch": "agent/queue/rel-verify-moving-main",
+      "branch": "agent/queue/rel-verify-moving-main-pending-20261224",
       "owns": [
         ".github/workflows/release-verify.yml",
         ".github/workflows/release-verify-catch-up.yml",
@@ -24153,7 +24153,7 @@
     {
       "row": "EXPLORE-clean-slugs",
       "packet": "docs/plans/EXPLORE-clean-slugs.md",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-clean-slugs",
       "title": "Explore company pages carry clean slugs, and every hashed slug 301s to the clean one",
@@ -24722,7 +24722,7 @@
       "row": "TECH-board-token-case",
       "packet": "docs/plans/TECH-board-token-case.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-board-token-case",
       "title": "A job link keeps its employer when the board token's case differs",
