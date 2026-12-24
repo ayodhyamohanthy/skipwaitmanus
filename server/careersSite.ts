@@ -153,9 +153,11 @@ function refuseListedHosts(io: BoardIo, refused: Map<string, RefusedCareerHost>)
     refused.set(entry.host, entry);
     return { ok: false, reason: "refused_host", detail: refusalSentence(entry) };
   };
+  // A permitted read returns the inner read's own promise, adding no await: the probe's background reads keep the
+  // order they had before this guard, so a lookup's answer still finds the careers-site check where it was.
   return {
-    text: async (url, host) => refusal(host) ?? io.text(url, host),
-    json: async (url, host) => refusal(host) ?? io.json(url, host),
+    text: (url, host) => { const refused = refusal(host); return refused ? Promise.resolve(refused) : io.text(url, host); },
+    json: (url, host) => { const refused = refusal(host); return refused ? Promise.resolve(refused) : io.json(url, host); },
     leverPace: io.leverPace,
   };
 }
