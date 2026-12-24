@@ -269,7 +269,20 @@ describe("live QA referrer-prefs mode", () => {
     expect(upload).toContain("live-qa/referrer-prefs/recovery.json");
     expect(upload).not.toMatch(/journal|runner\.temp|RUNNER_TEMP|\*\*/);
     expect(job.indexOf("- name: Recover from the journal")).toBeLessThan(job.indexOf("- name: Upload referrer preferences evidence"));
-    expect(job).toMatch(/permissions:\n {6}contents: read\n {4}timeout-minutes:/);
-    expect(job).not.toMatch(/issues: write|qa-file-bugs|GH_TOKEN/);
+    expect(job).toMatch(/permissions:\n {6}actions: read\n {6}contents: read\n {4}timeout-minutes:/);
+    expect(job).not.toMatch(/issues: write|qa-file-bugs/);
+  });
+
+  it("holds before any sign-in after an earlier run that wrote and did not prove its recovery", () => {
+    const gate = step("Hold after an unrecovered run");
+    expect(gate).toContain("run: node scripts/live-qa-referrer-prefs.mjs --gate");
+    expect(gate).toContain("GH_TOKEN: ${{ github.token }}");
+    expect(gate).toContain("REFERRER_PREFS_RESTORED_RUN: ${{ vars.REFERRER_PREFS_RESTORED_RUN }}");
+    expect(gate).not.toMatch(/REVIEWER_|secrets\./);
+    expect(job.split("GH_TOKEN").length - 1).toBe(1);
+    expect(job.indexOf("- name: Hold after an unrecovered run")).toBeLessThan(job.indexOf("- name: Mask the demo passwords"));
+    // The job and step names the gate reads in earlier runs (scripts/liveQaReferrerPrefs.mjs).
+    expect(job).toContain("- name: Prepare, capture and restore\n");
+    expect(job).toContain("- name: Recover from the journal\n");
   });
 });

@@ -6,9 +6,9 @@ import { REFERRER_AREAS } from "../shared/jobFunctions";
 import {
   FIXTURE_AREAS, HOME_SAVED_REASON, MODE, NEW_LIMIT, PREFS_ROUTES, PREFS_WIDTHS, SETUP_READY_HEADING, allowedCall, captureName,
   exitCodeOf, expectedNotificationLine, expectedSetupSummary, finalProblems, homeProblems, inboxOf, journalOf, markdownOf,
-  pageRequestAllowed, preferencesOf, preflight, recheckProblems, releaseProblems, setupProblems, undoDecision,
+  pageRequestAllowed, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, setupProblems, undoDecision,
 } from "./liveQaReferrerPrefs.mjs";
-import { IdentityDrift, makeAccountApi, recoverFromJournal, runPrefsFixture, runReferrerPrefs } from "./live-qa-referrer-prefs.mjs";
+import { IdentityDrift, makeAccountApi, recoverFromJournal, runHoldGate, runPrefsFixture, runReferrerPrefs } from "./live-qa-referrer-prefs.mjs";
 
 type Prefs = { referralCapacity: number; preferAreas: string[]; preferLevels: string[]; referrerVisibility: "anon" | "named"; notifyNewAsk: boolean; notifyDigest: boolean; paused: boolean };
 type Reply = { status: number; body: unknown };
@@ -742,5 +742,86 @@ describe("the live entry point fails closed", () => {
     });
     expect(code).toBe(0);
     expect(JSON.parse(files.get("out/referrer-prefs/recovery.json") ?? "{}").restoration).toBe("not-needed");
+  });
+});
+
+describe("hold after an unrecovered run (packet step 5: stop further fixture runs until restoration is verified)", () => {
+  const step = (name: string, conclusion: string | null) => ({ name, conclusion });
+  const job = (conclusion: string | null, steps: { name: string; conclusion: string | null }[] | undefined) => ({ jobs: [{ name: "live-qa", conclusion: "skipped", steps: [] }, { name: "referrer-prefs", conclusion, ...(steps ? { steps } : {}) }] });
+  const ran = (prep: string | null, recover: string | null) => job(prep === "success" && recover === "success" ? "success" : "failure", [step("Hold after an unrecovered run", "success"), step("Prepare, capture and restore", prep), step("Recover from the journal", recover)]);
+  const held = job("failure", [step("Hold after an unrecovered run", "failure"), step("Prepare, capture and restore", "skipped"), step("Recover from the journal", "skipped")]);
+  const otherMode = { jobs: [{ name: "live-qa", conclusion: "success", steps: [] }, { name: "referrer-prefs", conclusion: "skipped", steps: [] }] };
+
+  it("reads each earlier run's referrer-prefs job", () => {
+    expect(runVerdict(otherMode)).toBe("none");
+    expect(runVerdict({ jobs: [{ name: "live-qa", conclusion: "success", steps: [] }] })).toBe("none");
+    expect(runVerdict(held)).toBe("none");
+    expect(runVerdict(ran("success", "success"))).toBe("recovered");
+    expect(runVerdict(ran("failure", "success"))).toBe("recovered");
+    expect(runVerdict(ran("cancelled", "success"))).toBe("recovered");
+    expect(runVerdict(ran("failure", "failure"))).toBe("unrecovered");
+    expect(runVerdict(ran("cancelled", "cancelled"))).toBe("unrecovered");
+    expect(runVerdict(ran(null, null))).toBe("unrecovered");
+    expect(runVerdict(job("failure", undefined))).toBe("unrecovered");
+    expect(runVerdict({ jobs: "nope" })).toBe("unreadable");
+    expect(runVerdict(null)).toBe("unreadable");
+  });
+
+  const API = "https://api.github.com/repos/fixture-owner/fixture-repo/actions";
+  const gate = (pages: Record<string, unknown>, restoredRun = "") => {
+    const asked: string[] = [];
+    const lines: string[] = [];
+    return {
+      asked, lines,
+      result: runHoldGate({
+        repository: "fixture-owner/fixture-repo", currentRunId: "900", restoredRun,
+        fetchJson: async (url: string) => { asked.push(url); if (!(url in pages)) throw new Error("not found"); return pages[url]; },
+        appendSummary: async (text: string) => { lines.push(text); }, log: () => {},
+      }),
+    };
+  };
+  const RUNS = `${API}/workflows/live-qa.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=100`;
+  const jobsOf = (id: number) => `${API}/runs/${id}/jobs?per_page=100`;
+
+  it("lets a run start when the newest earlier referrer-prefs run proved its recovery", async () => {
+    const { result, asked } = gate({ [RUNS]: { workflow_runs: [{ id: 900 }, { id: 880 }, { id: 870 }, { id: 860 }] }, [jobsOf(880)]: otherMode, [jobsOf(870)]: ran("failure", "success"), [jobsOf(860)]: ran("failure", "failure") });
+    expect((await result).code).toBe(0);
+    expect(asked).toEqual([RUNS, jobsOf(880), jobsOf(870)]);
+  });
+
+  it("holds after a run that wrote and did not prove recovery, including behind runs the hold itself stopped", async () => {
+    const { result, lines } = gate({ [RUNS]: { workflow_runs: [{ id: 890 }, { id: 870 }] }, [jobsOf(890)]: held, [jobsOf(870)]: ran("cancelled", null) });
+    const { code, hold } = await result;
+    expect(code).toBe(1);
+    expect(hold).toBe(870);
+    expect(lines.join("")).toContain("https://github.com/fixture-owner/fixture-repo/actions/runs/870");
+    expect(lines.join("")).toContain("REFERRER_PREFS_RESTORED_RUN");
+  });
+
+  it("resumes only for the exact run whose restoration was verified by hand", async () => {
+    const pages = { [RUNS]: { workflow_runs: [{ id: 870 }] }, [jobsOf(870)]: ran("failure", "failure") };
+    expect((await gate(pages, "870").result).code).toBe(0);
+    expect((await gate(pages, "869").result).code).toBe(1);
+    expect((await gate(pages, " 870").result).code).toBe(1);
+  });
+
+  it("fails closed when earlier runs or their jobs cannot be read", async () => {
+    expect((await gate({}).result).code).toBe(1);
+    expect((await gate({ [RUNS]: { workflow_runs: [{ id: 870 }] } }).result).code).toBe(1);
+    expect((await gate({ [RUNS]: { workflow_runs: [{ id: 870 }] }, [jobsOf(870)]: { jobs: 3 } }).result).code).toBe(1);
+    expect((await gate({ [RUNS]: { runs: [] } }).result).code).toBe(1);
+  });
+
+  it("starts when no earlier run of this mode exists", async () => {
+    expect((await gate({ [RUNS]: { workflow_runs: [] } }).result).code).toBe(0);
+  });
+
+  it("refuses malformed repository or run identity before any request", async () => {
+    for (const [repository, currentRunId] of [["fixture-owner/fixture-repo/../x", "900"], ["fixture-owner", "900"], ["fixture-owner/fixture-repo", "9x"]]) {
+      const asked: string[] = [];
+      const { code } = await runHoldGate({ repository, currentRunId, restoredRun: "", fetchJson: async (url: string) => { asked.push(url); return {}; }, appendSummary: async () => {}, log: () => {} });
+      expect(code).toBe(1);
+      expect(asked).toEqual([]);
+    }
   });
 });
