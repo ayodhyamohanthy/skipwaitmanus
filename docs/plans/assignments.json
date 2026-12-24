@@ -9258,13 +9258,14 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-1213",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
       "branch": "agent/queue/seeker-wait-ui-20261224",
       "dependsOn": [
-        "SEEKER-wait-backend"
+        "SEEKER-wait-backend",
+        "QA-admin-flow-health"
       ],
       "owns": [
         "client/src/components/requests/CompanyResponseTime.tsx",
@@ -20139,8 +20140,8 @@
       "tier": 1,
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui-journeys-20261224",
-      "status": "todo",
-      "syncedTo": "D-751",
+      "status": "owner",
+      "syncedTo": "D-1213",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -34416,8 +34417,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
-      "syncedTo": "D-999",
-      "status": "todo",
+      "syncedTo": "D-1213",
+      "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -34439,7 +34440,9 @@
         "docs/plans/JOBS-engine.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md."
+      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md.",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "the live readback needs an operator to create a Swedish public-agency company and a verified jobtech source on live, and the owner's ruling on §3.17's no-referral door; the owner holds the admin session"
     },
     {
       "id": "REFER-queue-decline-race-copy",
@@ -37240,6 +37243,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1212 (2), (3)(b): reportMergeSha returns null on 'PR #5324 merged into main as c6b04863d' (a docs-only merge), so isDocsOnlyLanding fails open and D-942 handed EXPLORE-real-device-paint a false 'mark it done' re-sync. Read 'merged into main as <sha>', 'merged into main (<sha>' and 'merged to main as <sha>'; red-first test with the 9427 note; every existing form unchanged."
+    },
+    {
+      "id": "QA-admin-flow-health",
+      "title": "A Live QA mode opens the signed-in /admin/flow-health panel as the QA admin demo, so SEEKER-wait-ui's remaining admin-panel leg has a carrier",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-admin-flow-health.md",
+      "tier": 2,
+      "lane": "qa-admin-flow-health",
+      "branch": "agent/queue/qa-admin-flow-health",
+      "status": "todo",
+      "syncedTo": "D-1213",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-admin-flow-health.mjs",
+        "scripts/liveQaAdminFlowHealth.mjs",
+        "scripts/liveQaAdminFlowHealth.test.ts",
+        "docs/plans/QA-admin-flow-health.md",
+        "docs/plans/tasks/1444-QA-admin-flow-health.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1213 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md."
     }
   ]
 }
