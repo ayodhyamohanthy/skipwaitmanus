@@ -44,4 +44,4 @@ Keep the existing rules:
 
 ## Status
 
-- PICKER-report-merge-into-main: todo — registered by the EXPLORE-real-device-paint unblock (D-1212) — Claude Code · db76 — 2026-12-24.
+- PICKER-report-merge-into-main: in review — Claude Code · db76 — 2026-12-24 — branch agent/queue/picker-report-merge-into-main, PR [#5400](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5400). Red first (`expected null to be 'c6b04863d'`), then `scripts/nextTask.test.ts` 216 passed and `pnpm check` clean. Registered by the EXPLORE-real-device-paint unblock (D-1212).
