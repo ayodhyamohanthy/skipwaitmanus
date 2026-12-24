@@ -79,8 +79,9 @@ const subdomainSlug = (host: string, suffix: string): string | null => {
   return label.includes(".") || RESERVED_SUBDOMAINS.has(label) ? null : slugOf(label);
 };
 
-/** One URL's board, if it is a board link, embed or API on a known ATS host. */
-function boardOf(url: URL, pageUrl: string): Omit<AtsDetection, "count"> | null {
+/** One URL's board, if it is a board link, embed or API on a known ATS host.
+ * Detection normalizes slugs; catalog routing may supply its case-preserving path-token validator. */
+export function boardOf(url: URL, pageUrl: string, pathTokenOf: (value: string | undefined | null) => string | null = slugOf): Omit<AtsDetection, "count"> | null {
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   const host = url.hostname.toLowerCase();
   if (RECRUITEE_NON_TENANT_HOSTS.has(host)) return null;
@@ -93,25 +94,25 @@ function boardOf(url: URL, pageUrl: string): Omit<AtsDetection, "count"> | null 
   const parts = segments(url);
   if (host === "boards.greenhouse.io" || host === "job-boards.greenhouse.io" || host === "boards.eu.greenhouse.io" || host === "job-boards.eu.greenhouse.io") {
     const eu = host.includes(".eu.");
-    const slug = parts[0] === "embed" ? slugOf(url.searchParams.get("for")) : slugOf(parts[0]);
+    const slug = parts[0] === "embed" ? pathTokenOf(url.searchParams.get("for")) : pathTokenOf(parts[0]);
     if (!slug || slug === "embed") return null;
     return { provider: "greenhouse", slug, boardUrl: `https://job-boards.${eu ? "eu." : ""}greenhouse.io/${slug}`, ...(eu ? { region: "eu" as const } : {}) };
   }
   if (host === "boards-api.greenhouse.io" && parts[0] === "v1" && parts[1] === "boards") {
-    const slug = slugOf(parts[2]);
+    const slug = pathTokenOf(parts[2]);
     return slug ? { provider: "greenhouse", slug, boardUrl: `https://job-boards.greenhouse.io/${slug}` } : null;
   }
   if (host === "jobs.lever.co" || host === "jobs.eu.lever.co" || ((host === "api.lever.co" || host === "api.eu.lever.co") && parts[0] === "v0" && parts[1] === "postings")) {
     const eu = host.includes(".eu.");
-    const slug = slugOf(host.startsWith("api.") ? parts[2] : parts[0]);
+    const slug = pathTokenOf(host.startsWith("api.") ? parts[2] : parts[0]);
     return slug ? { provider: "lever", slug, boardUrl: `https://jobs.${eu ? "eu." : ""}lever.co/${slug}`, ...(eu ? { region: "eu" as const } : {}) } : null;
   }
   if (host === "jobs.ashbyhq.com" || (host === "api.ashbyhq.com" && parts[0] === "posting-api" && parts[1] === "job-board")) {
-    const slug = slugOf(host === "jobs.ashbyhq.com" ? parts[0] : parts[2]);
+    const slug = pathTokenOf(host === "jobs.ashbyhq.com" ? parts[0] : parts[2]);
     return slug ? { provider: "ashby", slug, boardUrl: `https://jobs.ashbyhq.com/${slug}` } : null;
   }
   if (host === "apply.workable.com") {
-    const slug = parts[0] === "j" || parts[0] === "api" ? null : slugOf(parts[0]);
+    const slug = parts[0] === "j" || parts[0] === "api" ? null : pathTokenOf(parts[0]);
     return slug ? { provider: "workable", slug, boardUrl: `https://apply.workable.com/${slug}/` } : null;
   }
   const tenant = (provider: AtsProvider, suffix: string, board: (slug: string) => string): Omit<AtsDetection, "count"> | null => {
@@ -142,7 +143,7 @@ function boardOf(url: URL, pageUrl: string): Omit<AtsDetection, "count"> | null 
   }
   if (host.endsWith(".breezy.hr")) return tenant("breezy", ".breezy.hr", slug => `https://${slug}.breezy.hr`);
   if (host === "jobs.smartrecruiters.com" || host === "careers.smartrecruiters.com" || (host === "api.smartrecruiters.com" && parts[0] === "v1" && parts[1] === "companies")) {
-    const slug = slugOf(host.startsWith("api.") ? parts[2] : parts[0]);
+    const slug = pathTokenOf(host.startsWith("api.") ? parts[2] : parts[0]);
     return slug ? { provider: "smartrecruiters", slug, boardUrl: `https://jobs.smartrecruiters.com/${slug}` } : null;
   }
   return null;

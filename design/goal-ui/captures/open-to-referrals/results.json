@@ -1,0 +1,110 @@
+[
+  {
+    "state": "seeker-optin",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-preview",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-on",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-cards",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-interest",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-inbox",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-accept",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-pending",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "admin-metrics",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-optin",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-preview",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-on",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-cards",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-interest",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-inbox",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-accept",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-pending",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "admin-metrics",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  }
+]

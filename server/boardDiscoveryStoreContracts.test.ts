@@ -1,5 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  boardDiscoveryAdvanceWalkInputSchema, boardDiscoveryAdvanceWalkResultSchema, boardDiscoveryWalkCollectionSchema,
+  boardDiscoveryWalkStateSchema,
   boardDiscoveryCandidateAuthoritySchema, boardDiscoveryCandidateClaimSchema,
   boardDiscoveryCandidateProofAuthoritySchema, boardDiscoveryCandidateProofResultSchema,
   boardDiscoveryClaimDueCandidatesInputSchema, boardDiscoveryCommitPageInputSchema,
@@ -16,6 +18,7 @@ import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
 import { boardDiscoveryFailureCodeSchema } from "./boardDiscoveryRows";
 
 const now = "2026-12-07T12:00:00.000Z";
+const emptyWalk = { collections: [], finished: false } as const;
 const expiresAt = "2026-12-07T12:01:00.000Z";
 const owner = "0123456789abcdef0123456789abcdef";
 const scope = { host: "jobs.personio.de", matchType: "domain" } as const;
@@ -75,22 +78,23 @@ describe("board discovery durable operation contracts", () => {
 
   it("distinguishes missing progress from a validated stored cursor and admits only closed read outcomes", () => {
     const cursor = requestAuthority().cursor;
-    expect(boardDiscoveryReadProgressResultSchema.parse({ status: "progress", cursor: null }))
-      .toEqual({ status: "progress", cursor: null });
-    expect(BoardDiscoveryReadProgressResultSchema.parse({ status: "progress", cursor })).toEqual({ status: "progress", cursor });
+    expect(boardDiscoveryReadProgressResultSchema.parse({ status: "progress", cursor: null, walk: emptyWalk }))
+      .toEqual({ status: "progress", cursor: null, walk: emptyWalk });
+    expect(BoardDiscoveryReadProgressResultSchema.parse({ status: "progress", cursor, walk: emptyWalk }))
+      .toEqual({ status: "progress", cursor, walk: emptyWalk });
     for (const outcome of [
       { status: "off" }, { status: "policy_disallowed", source: "wikidata" },
       { status: "invalid_input" }, { status: "storage_error", code: "board_discovery_storage_invalid" },
     ]) expect(boardDiscoveryReadProgressResultSchema.safeParse(outcome).success).toBe(true);
     for (const outcome of [
-      { status: "progress" }, { status: "progress", cursor: { ...cursor, source: "wikidata" } },
-      { status: "progress", cursor: { ...cursor, collectionEndpoint: "https://attacker.com/index" } },
-      { status: "progress", cursor, request }, { status: "off", cursor: null },
+      { status: "progress", walk: emptyWalk }, { status: "progress", cursor: { ...cursor, source: "wikidata" }, walk: emptyWalk },
+      { status: "progress", cursor: { ...cursor, collectionEndpoint: "https://attacker.com/index" }, walk: emptyWalk },
+      { status: "progress", cursor, walk: emptyWalk, request }, { status: "off", cursor: null },
     ]) expect(boardDiscoveryReadProgressResultSchema.safeParse(outcome).success).toBe(false);
   });
 
   it("uses read progress only to choose a reservation expectation and never as dispatch authority", () => {
-    const progress = BoardDiscoveryReadProgressResultSchema.parse({ status: "progress", cursor: requestAuthority().cursor });
+    const progress = BoardDiscoveryReadProgressResultSchema.parse({ status: "progress", cursor: requestAuthority().cursor, walk: emptyWalk });
     if (progress.status !== "progress" || progress.cursor === null) throw new Error("Expected existing progress");
     const { cursor } = progress;
     expect(boardDiscoveryReserveRequestInputSchema.safeParse({
@@ -103,8 +107,8 @@ describe("board discovery durable operation contracts", () => {
     }).success).toBe(false);
   });
 
-  it("keeps activation off and gives every operation an explicit off and storage outcome", () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+  it("is released and gives every operation an explicit off and storage outcome", () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     for (const schema of Object.values(boardDiscoveryStoreResultSchemas)) {
       expect(schema.safeParse({ status: "off" }).success).toBe(true);
       expect(schema.safeParse({ status: "storage_error", code: "board_discovery_storage_invalid" }).success).toBe(true);
@@ -211,6 +215,51 @@ describe("board discovery durable operation contracts", () => {
       { candidate: { ...candidateState(), boardUrl: "https://acme.jobs.personio.com" } },
       { candidate: { ...candidateState(), outcome: "identity_conflict", conflictBoardUrl: "https://acme.jobs.personio.com", leaseOwner: null, leaseUntil: null } },
     ]) expect(boardDiscoveryCandidateAuthoritySchema.safeParse({ ...authority, ...patch }).success).toBe(false);
+  });
+
+  it("records each walked collection's candidates, proven boards and admissions, newest first, and only a finished walk says so (D-616)", () => {
+    const walkCollection = (id: string, over: Record<string, unknown> = {}) => ({
+      collection: { id, endpoint: `https://index.commoncrawl.org/${id}-index` },
+      ordinal: Number(id.slice(8, 12)) * 100 + Number(id.slice(13)),
+      candidates: 5, provenBoards: 2, admissions: 1, state: "complete", ...over,
+    });
+    const first = walkCollection("CC-MAIN-2026-47");
+    expect(boardDiscoveryWalkCollectionSchema.parse(first)).toEqual(first);
+    for (const patch of [
+      { ordinal: 202646 }, { provenBoards: 6 }, { admissions: 3 }, { candidates: 1 }, { state: "pending" }, { extra: true },
+    ]) expect(boardDiscoveryWalkCollectionSchema.safeParse({ ...first, ...patch }).success, JSON.stringify(patch)).toBe(false);
+    const reading = walkCollection("CC-MAIN-2026-46", { state: "reading", candidates: 0, provenBoards: 0, admissions: 0 });
+    const empty = { collections: [], finished: false };
+    expect(boardDiscoveryWalkStateSchema.parse({ collections: [first, reading], finished: false })).toEqual({ collections: [first, reading], finished: false });
+    for (const walk of [
+      { collections: [reading, first], finished: false }, { collections: [{ ...first, state: "reading" }, reading], finished: false },
+      { ...empty, finished: true }, { collections: [first, first], finished: false }, { collections: [first], finished: false, extra: true },
+    ]) expect(boardDiscoveryWalkStateSchema.safeParse(walk).success, JSON.stringify(walk)).toBe(false);
+
+    const input = { source: "common_crawl", month: "2026-12", scope, owner, now, cursorVersion: 3 } as const;
+    expect(boardDiscoveryAdvanceWalkInputSchema.parse(input)).toEqual(input);
+    expect(boardDiscoveryAdvanceWalkInputSchema.safeParse({ ...input, month: "2026-11" }).success).toBe(false);
+    const cursor = requestAuthority().cursor;
+    const unpinned = { ...cursor, state: "pending", collectionId: null, collectionEndpoint: null, totalPages: null,
+      nextPage: 0, dataDispatches: 0, retryCount: 0 } as const;
+    expect(boardDiscoveryAdvanceWalkResultSchema.parse({ status: "waiting" })).toEqual({ status: "waiting" });
+    const ready = { status: "ready", join: null, cursor: unpinned, walk: { collections: [first], finished: false } };
+    expect(boardDiscoveryAdvanceWalkResultSchema.parse(ready)).toEqual(ready);
+    const joined = { status: "ready", join: reading.collection,
+      cursor: { ...cursor, state: "pending", collectionId: reading.collection.id, collectionEndpoint: reading.collection.endpoint,
+        totalPages: null, nextPage: 0, dataDispatches: 0, retryCount: 0 },
+      walk: { collections: [first, reading], finished: false } };
+    expect(boardDiscoveryAdvanceWalkResultSchema.parse(joined)).toEqual(joined);
+    for (const bad of [
+      { ...joined, walk: { collections: [first], finished: false } }, { ...joined, join: null },
+      { ...joined, cursor: unpinned }, { ...ready, cursor: { ...unpinned, collectionId: collection.id, collectionEndpoint: collection.endpoint } },
+    ]) expect(boardDiscoveryAdvanceWalkResultSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+
+    const metadata = { ...request, kind: "metadata", page: null, collection: null, totalPages: null, dataDispatches: 0 };
+    expect(boardDiscoveryCommitPageInputSchema.safeParse({ request: metadata, now, result: { kind: "metadata", collection }, walk: { finished: true } }).success).toBe(true);
+    for (const walk of [{ finished: false }, { finished: true, extra: true }, true]) {
+      expect(boardDiscoveryCommitPageInputSchema.safeParse({ request: metadata, now, result: { kind: "metadata", collection }, walk }).success).toBe(false);
+    }
   });
 
   it("keeps proof preparation distinct from admission and guards the exact persisted proof in the existing transaction", () => {

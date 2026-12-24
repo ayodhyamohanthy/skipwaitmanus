@@ -9,11 +9,43 @@ import { ASK_INVITE_STATE_COPY, type AskInviteClaimOutcome, type AskInviteLandin
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BYOR_LINK } from "@/lib/flags";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { useRoute } from "wouter";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 const FAILURE_COPY = "We couldn’t open this referral request link. Try again in a moment.";
+// INVITE-entry-clarity (QUALITY-ten.md, D-528): an offline reader is told to reconnect;
+// a permanent link state never becomes a retryable connection problem.
+const OFFLINE_LOAD_COPY = "You’re offline. Reconnect to open this referral request, then try again.";
+const OFFLINE_CLAIM_COPY = "You’re offline. Reconnect, then take this referral request again.";
+
+/** The page reads the browser's own connectivity so its advice matches the global banner. */
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => { window.removeEventListener("online", goOnline); window.removeEventListener("offline", goOffline); };
+  }, []);
+  return online;
+}
+
+/** Work mode and location are one fact when they say the same thing; show it once, keep both when they differ. */
+export function publicFactsOf(facts: readonly (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const shown: string[] = [];
+  for (const fact of facts) {
+    const value = typeof fact === "string" ? fact.trim() : "";
+    if (!value) continue;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    shown.push(value);
+  }
+  return shown;
+}
 
 function useNoIndex(): void {
   useEffect(() => {
@@ -65,7 +97,7 @@ function SignInAction({ token, companyName }: { token: string; companyName: stri
   return (
     <div className="grid gap-2">
       <p className="text-g-meta text-g-ink-2">Sign in with a verified work email at {companyName || "this company"} to take this referral request.</p>
-      <GoalButton asChild variant="primary"><a href={referrerSignInHref(`/r/${token}`)}>Use your company email</a></GoalButton>
+      <GoalButton asChild variant="primary"><a href={referDoorHref(`/r/${token}`)}>Use your company email</a></GoalButton>
     </div>
   );
 }
@@ -96,6 +128,7 @@ export default function AskInviteLink() {
   const [, params] = useRoute("/r/:token");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const getTokenRef = usePersistFn(getToken);
+  const online = useOnline();
   const token = params?.token ?? "";
   const [invite, setInvite] = useState<AskInviteLanding | null>(null);
   const [loading, setLoading] = useState(BYOR_LINK);
@@ -140,7 +173,7 @@ export default function AskInviteLink() {
     return () => { active = false; };
   }, [getTokenRef, isLoaded, isSignedIn, token]);
 
-  const signInHref = referrerSignInHref(`/r/${token}`);
+  const signInHref = referDoorHref(`/r/${token}`);
   const claim = async () => {
     if (!token || claiming) return;
     setClaiming(true);
@@ -184,7 +217,7 @@ export default function AskInviteLink() {
     return <PageFrame><section role="status" aria-busy="true" className="mx-auto max-w-xl rounded-g-tile border border-g-hairline bg-g-surface p-5 gdesk:p-7"><h1 className="text-g-heading text-g-ink">Opening this referral request…</h1><p className="mt-2 text-g-body text-g-ink-2">Checking that this referral request link is still available.</p></section></PageFrame>;
   }
   if (loadError || !invite) {
-    return <PageFrame><section className="mx-auto max-w-xl rounded-g-tile border border-g-hairline bg-g-surface p-5 gdesk:p-7"><h1 className="text-g-heading text-g-ink">Referral request unavailable</h1><p role="alert" className="mt-2 text-g-body text-g-ink-2">{FAILURE_COPY}</p><GoalButton variant="ghost" className="mt-3" onClick={() => window.location.reload()}>Try again</GoalButton></section></PageFrame>;
+    return <PageFrame><section className="mx-auto max-w-xl rounded-g-tile border border-g-hairline bg-g-surface p-5 gdesk:p-7"><h1 className="text-g-heading text-g-ink">Referral request unavailable</h1><p role="alert" className="mt-2 text-g-body text-g-ink-2">{online ? FAILURE_COPY : OFFLINE_LOAD_COPY}</p>{online ? <GoalButton variant="ghost" className="mt-3" onClick={() => window.location.reload()}>Try again</GoalButton> : null}</section></PageFrame>;
   }
 
   if (claimOutcome) {
@@ -197,7 +230,7 @@ export default function AskInviteLink() {
   }
 
   const canClaim = isSignedIn && invite.lockedFileCount !== null;
-  const publicFacts = [invite.jobFunction, invite.workMode, invite.location].filter((value): value is string => Boolean(value));
+  const publicFacts = publicFactsOf([invite.jobFunction, invite.workMode, invite.location]);
   return (
     <PageFrame>
       <section className="mx-auto max-w-xl rounded-g-tile border border-g-hairline bg-g-surface p-5 gdesk:p-7">
@@ -216,7 +249,7 @@ export default function AskInviteLink() {
             {claimError === "work_email" ? <><p role="status" className="text-g-meta text-g-ink-2">Use a verified work email at {invite.companyName || "this company"} to take this referral request.</p><GoalButton asChild variant="ghost"><a href={signInHref}>Sign in with your work email</a></GoalButton></> : null}
             {claimError === "code_required" ? <ClaimStepUp onVerified={retryClaim} /> : null}
             {claimError === "account_unavailable" ? <p role="status" className="text-g-meta text-g-ink-2">This account can’t take this referral request right now.</p> : null}
-            {claimError === "retry" ? <p role="alert" className="text-g-meta text-g-ink-2">We couldn’t take this referral request. It has not been changed; try again.</p> : null}
+            {claimError === "retry" ? <p role="alert" className="text-g-meta text-g-ink-2">{online ? "We couldn’t take this referral request. It has not been changed; try again." : OFFLINE_CLAIM_COPY}</p> : null}
           </div>
         ) : null}
       </section>

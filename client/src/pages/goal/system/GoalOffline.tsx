@@ -1,10 +1,12 @@
 import { RefreshCw, WifiOff } from "lucide-react";
 import { readReferralDraft } from "@/lib/pwaContinuity";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "You're offline." } as const;
 
 export default function GoalOffline() {
+  useGoalPageTitle("offline");
   const draft = typeof window !== "undefined" ? readReferralDraft() : null;
   const hasDraft = Boolean(draft?.targetUrl);
   return (

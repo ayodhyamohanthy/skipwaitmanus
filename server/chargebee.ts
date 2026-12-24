@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { resolvePlanItemPrice, type BillablePlanId, type BillingPeriod } from "../shared/billingCatalog";
 import { buyerUserIdFromGifter, normalizeGiftEmail } from "../shared/giftSubscriptions";
+import { publicCheckoutUrl } from "./chargebeeCheckoutHost";
 
 export type TokenRole = "job_seeker" | "referrer";
 
@@ -349,7 +350,8 @@ export async function createChargebeeCheckout(input: { itemPriceId: ChargebeeTok
   const checkoutUrl = hostedPage?.url ?? hostedPage?.checkout_url;
   const hostedPageId = hostedPage?.id;
   if (typeof checkoutUrl !== "string" || typeof hostedPageId !== "string") throw new Error("Chargebee returned an incomplete hosted checkout");
-  return { checkoutUrl, hostedPageId, checkoutIntentId, customerId: typeof hostedPage?.customer?.id === "string" ? hostedPage.customer.id : undefined };
+  // BILLING-checkout-host: the browser must land on our billing domain, never the raw provider origin.
+  return { checkoutUrl: publicCheckoutUrl(checkoutUrl), hostedPageId, checkoutIntentId, customerId: typeof hostedPage?.customer?.id === "string" ? hostedPage.customer.id : undefined };
 }
 
 export async function scheduleChargebeeSubscriptionCancellation(input: { subscriptionId: string; site?: string; apiKey?: string }) {

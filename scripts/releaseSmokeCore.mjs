@@ -8,6 +8,7 @@ export const DEPLOY_API_WORKFLOW = "Deploy API (Cloudflare Containers)";
 export const DEPLOY_WEB_WORKFLOW = "Deploy Web (Cloudflare Pages)";
 export const DEPLOY_WORKFLOWS = [DEPLOY_API_WORKFLOW, DEPLOY_WEB_WORKFLOW];
 export const STATUS_CONTEXT = "release/verified";
+export const WEB_TARGET_CONTEXT = "release/web-target";
 export const INCIDENT_LABEL = "incident";
 export const RELEASE_INCIDENT_PREFIX = "Release not verified: ";
 
@@ -129,13 +130,46 @@ export function checkCatalog(response) {
   return result(name, true, `${CATALOG_KEYS.length} keys`);
 }
 
-export function checkSitemap(response) {
+/** The live origin whose sitemap index children must stay same-origin (D-545, D-598). */
+export const SITEMAP_ORIGIN = "https://skipwait.me";
+
+function sitemapChildLocs(body) {
+  const locs = [];
+  const re = /<loc>\s*([^<]*?)\s*<\/loc>/gi;
+  let match;
+  while ((match = re.exec(body))) locs.push(match[1]);
+  return locs;
+}
+
+export function checkSitemap(response, origin = SITEMAP_ORIGIN) {
   const name = "/sitemap.xml answers";
   const failed = transportFailed(name, response);
   if (failed) return failed;
   if (response.status !== 200) return result(name, false, statusDetail(response));
-  if (!/<urlset[\s>]/.test(String(response.body))) return result(name, false, "no <urlset>");
-  return result(name, true, "status 200");
+  const body = String(response.body);
+  if (/<urlset[\s>]/.test(body)) return result(name, true, "status 200");
+  if (!/<sitemapindex[\s>]/.test(body)) return result(name, false, "no <urlset>");
+  const locs = sitemapChildLocs(body);
+  if (!locs.length) return result(name, false, "no child sitemap");
+  let expectedHost;
+  try {
+    expectedHost = new URL(origin).host;
+  } catch {
+    expectedHost = new URL(SITEMAP_ORIGIN).host;
+  }
+  for (const raw of locs) {
+    const loc = raw.trim();
+    if (!/^https?:\/\//i.test(loc)) return result(name, false, "invalid sitemap child");
+    let url;
+    try {
+      url = new URL(loc);
+    } catch {
+      return result(name, false, "invalid sitemap child");
+    }
+    if (url.host !== expectedHost) return result(name, false, "foreign sitemap child");
+    if (!loc.endsWith(".xml")) return result(name, false, "non-XML sitemap child");
+  }
+  return result(name, true, `status 200, sitemap index (${locs.length} children)`);
 }
 
 export function checkSignedOut(response) {
@@ -156,15 +190,34 @@ export function checkAdminGate(response) {
   return result(name, true, "status 302");
 }
 
-/** Console lines the browser prints for a response this smoke expects: the signed-out 401s. */
+const FEDCM_NO_ACCOUNT_LINE = "Provider's accounts list is empty.";
+
+/**
+ * Console lines the browser prints for expected states: the signed-out 401s,
+ * and Chrome's own FedCM line, "Provider's accounts list is empty.", when a
+ * signed-out visitor has no Google account to offer One Tap (D-172). Page code
+ * cannot suppress that line; like the 401 line it reports the browser's
+ * expected no-account state, not a page failure.
+ */
 export function isExpectedConsoleError(text) {
-  return /^Failed to load resource: the server responded with a status of 401\b/.test(String(text));
+  const line = String(text);
+  return /^Failed to load resource: the server responded with a status of 401\b/.test(line) || line === FEDCM_NO_ACCOUNT_LINE;
 }
+
+/**
+ * Google's sign-in library logs the FedCM rejection that follows the line
+ * above. Chrome gives other FedCM failures (such as Google's accounts endpoint
+ * not answering) the same NetworkError text, so this line alone does not prove
+ * the no-account state: it is expected only on a page whose console also holds
+ * the browser's exact no-account line (#2835, #2892, #2896).
+ */
+const GSI_NO_ACCOUNT_REJECTION_LINE = "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.";
 
 /**
  * One signed-out page load. Fails on a page error, any 5xx response, a request
  * that never completed on this origin, or a console error other than the
- * browser's own line for an expected 401.
+ * browser's own lines for an expected 401 or the FedCM no-account state, and
+ * Google's log of that same rejection when the no-account line is present.
  */
 export function evaluatePage({ route, pageErrors = [], responses = [], consoleErrors = [], navigationError = null }) {
   const name = `page ${route} loads clean`;
@@ -174,8 +227,11 @@ export function evaluatePage({ route, pageErrors = [], responses = [], consoleEr
   for (const res of responses) {
     if (res.status >= 500) problems.push(`${res.status} ${templatePath(res.url)}`);
   }
+  const noGoogleAccount = consoleErrors.some(text => String(text) === FEDCM_NO_ACCOUNT_LINE);
   for (const text of consoleErrors) {
-    if (!isExpectedConsoleError(text)) problems.push(`console: ${String(text).slice(0, 160)}`);
+    if (isExpectedConsoleError(text)) continue;
+    if (noGoogleAccount && String(text) === GSI_NO_ACCOUNT_REJECTION_LINE) continue;
+    problems.push(`console: ${String(text).slice(0, 160)}`);
   }
   if (problems.length) return result(name, false, problems.slice(0, 4).join("; "));
   return result(name, true, `${responses.length} responses`);
@@ -220,6 +276,27 @@ export function expectedWebSha(runs) {
 }
 
 /**
+ * REL-web-target-verify: the commit a Deploy Web run deployed, from the
+ * release/web-target status the workflow records on the run's head commit.
+ * After REL-web-follows-api a run deploys the API's commit (the target), not
+ * its own head_sha. The newest success whose description is a 40-hex sha;
+ * anything else is null so the caller falls back to the run head.
+ */
+export function webTargetOf(statuses) {
+  if (!Array.isArray(statuses)) return null;
+  const at = status => {
+    const ms = Date.parse(status?.created_at ?? status?.updated_at ?? "");
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  let newest = null;
+  for (const status of statuses) {
+    if (!status || status.context !== WEB_TARGET_CONTEXT || status.state !== "success" || !isSha(status.description)) continue;
+    if (!newest || at(status) >= at(newest)) newest = status;
+  }
+  return newest ? newest.description : null;
+}
+
+/**
  * API: the commit refs/tags/api-runtime points to, from `git ls-remote origin
  * refs/tags/api-runtime`. deploy-api.yml moves that tag only after a verified
  * runtime deploy. An annotated tag lists its commit on the ^{} line.
@@ -239,14 +316,61 @@ export function expectedApiSha(lsRemoteOutput) {
 const ACTIVE = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 
 /**
+ * D-951: allow a verification while a deploy run is queued or running when the
+ * live web and API already equal their expected heads. Setting this false is the
+ * one-line rollback to the previous all-supersede guard (D-240/D-551).
+ */
+export const VERIFY_SETTLED_LIVE = true;
+
+/**
+ * D-951: the live site already serves the expected web and API heads, so a
+ * queued or running deploy has not moved it yet. A verification may run without
+ * smoking a moving site (D-240); the smoke re-reads both SHAs after the checks
+ * and ends inconclusive if either changed.
+ */
+export function liveReleaseSettled({ liveWebSha, liveApiSha, webSha, apiSha }) {
+  if (!VERIFY_SETTLED_LIVE) return false;
+  return isSha(liveWebSha) && isSha(liveApiSha) && isSha(webSha) && isSha(apiSha)
+    && liveWebSha === webSha && liveApiSha === apiSha;
+}
+
+/**
+ * D-951: the post-smoke verdict. A deploy that switched the live web or API SHA
+ * during the smoke makes the result inconclusive (no status, no incident); a
+ * real failure with unchanged SHAs keeps the existing "Release not verified" path.
+ */
+export function smokeVerdict({ ok, expectedWebSha, expectedApiSha, liveWebSha, liveApiSha }) {
+  const unchanged = isSha(liveWebSha) && isSha(liveApiSha)
+    && liveWebSha === expectedWebSha && liveApiSha === expectedApiSha;
+  if (!unchanged) return "inconclusive";
+  return ok ? "verified" : "failed";
+}
+
+/**
+ * Any queued, waiting, pending, requested or running deploy run on main (D-551).
+ * The live site can change under a smoke while one is active, so a dispatched
+ * verification is superseded rather than smoking a moving site (D-240).
+ */
+export function activeDeployRun(runs) {
+  for (const run of runs || []) {
+    if (!ACTIVE.has(run.status)) continue;
+    if (!DEPLOY_WORKFLOWS.includes(run.name) || run.head_branch !== "main") continue;
+    return run;
+  }
+  return null;
+}
+
+/**
  * A verification triggered by a deploy run is superseded when a newer run of
  * the same deploy workflow is still going (its completion triggers its own
  * verification), or when a run of the other deploy workflow is still going:
  * the live site would change under the smoke, and that run's completion
- * triggers a fresh verification too.
+ * triggers a fresh verification too. D-951: when the live release is already
+ * settled at the expected heads, the newer run has not moved it yet, so it does
+ * not supersede.
  */
-export function supersededBy(trigger, runs) {
-  if (!trigger) return null;
+export function supersededBy(trigger, runs, { liveSettled = false } = {}) {
+  if (!trigger || liveSettled) return null;
   const triggerTime = runTime(trigger);
   for (const run of runs || []) {
     if (run.id === trigger.id || !ACTIVE.has(run.status)) continue;
@@ -273,15 +397,24 @@ export function supersededBy(trigger, runs) {
  *   any incident by the web SHA the live release was expected to serve, so two
  *   completions over the same live SHAs share one incident.
  */
-export function planVerification({ event, trigger = null, dispatchSha = null, runs = [], apiTagOutput = "" }) {
-  const webSha = expectedWebSha(runs);
+export function planVerification({ event, trigger = null, dispatchSha = null, runs = [], apiTagOutput = "", liveWebSha = null, liveApiSha = null, webTarget = null }) {
+  // REL-web-target-verify: the deployed target the Pages run recorded on its head commit, else the run head.
+  const webSha = isSha(webTarget) ? webTarget : expectedWebSha(runs);
   const apiSha = expectedApiSha(apiTagOutput);
+  const settled = liveReleaseSettled({ liveWebSha, liveApiSha, webSha, apiSha });
   let statusSha;
   if (event === "workflow_dispatch") {
+    // D-551: a dispatched verification (for example the release-verify catch-up) must
+    // not smoke the live site while a deploy run is queued or running. D-951: when the
+    // live web and API already equal the expected heads, the deploy has not moved the
+    // live release yet, so the verification may run; the smoke re-reads both SHAs after
+    // the checks and ends inconclusive if either changed.
+    const active = activeDeployRun(runs);
+    if (active && !settled) return { action: "superseded", reason: `${active.name} run ${active.id} is ${active.status}` };
     statusSha = dispatchSha;
   } else if (event === "workflow_run") {
     if (!trigger) return { action: "skip", reason: "no triggering deploy run" };
-    const newer = supersededBy(trigger, runs);
+    const newer = supersededBy(trigger, runs, { liveSettled: settled });
     if (newer) return { action: "superseded", reason: `${newer.name} run ${newer.id} is ${newer.status}` };
     if (trigger.conclusion !== "success") {
       const reason = `${trigger.name} ended ${trigger.conclusion} at ${String(trigger.head_sha || "unknown").slice(0, 8)}; checking what is live, no status on that commit`;
@@ -289,7 +422,9 @@ export function planVerification({ event, trigger = null, dispatchSha = null, ru
       if (!apiSha) return { action: "fail", reason: "refs/tags/api-runtime not found", statusSha: null, incidentSha: webSha, webSha, apiSha };
       return { action: "verify", reason, statusSha: null, incidentSha: webSha, webSha, apiSha };
     }
-    statusSha = trigger.head_sha;
+    // REL-web-target-verify: release/verified goes on the deployed web target (the live web SHA the picker
+    // reads), not on the run's head, which may be newer than what the run deployed.
+    statusSha = webSha;
   } else {
     return { action: "skip", reason: `unsupported event ${event}` };
   }

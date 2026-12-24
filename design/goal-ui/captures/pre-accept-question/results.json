@@ -1,0 +1,110 @@
+[
+  {
+    "state": "referrer-answered",
+    "width": 320,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-asked",
+    "width": 320,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-can-ask",
+    "width": 320,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-compose",
+    "width": 320,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-answered",
+    "width": 320,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-question",
+    "width": 320,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-answered",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-asked",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-can-ask",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-compose",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-answered",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-question",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-answered",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-asked",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-can-ask",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-compose",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-answered",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-question",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  }
+]

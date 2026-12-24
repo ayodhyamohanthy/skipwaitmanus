@@ -6,6 +6,7 @@ vi.mock("./sentry", () => ({
 }));
 
 import { apiFetch, apiRouteTemplate, reportQueryCacheError, resetApiFetchReportsForTests } from "./apiFetch";
+import { isApiErrorReported, markApiErrorReported } from "./apiResponse";
 
 const fetchMock = vi.fn();
 
@@ -146,6 +147,24 @@ describe("reportQueryCacheError (REL-client-capture, main.tsx handlers)", () => 
     reportQueryCacheError(Object.assign(new Error("Please login (10001)"), { data: { httpStatus: 401 } }), "query");
     reportQueryCacheError(Object.assign(new Error("Not found"), { data: { httpStatus: 404 } }), "mutation");
     reportQueryCacheError(Object.assign(new Error("Bad request"), { status: 400 }), "query");
+    expect(captured).toHaveLength(0);
+  });
+
+  it("skips an error whose owning request already reported it without dropping other failures", () => {
+    const error = Object.assign(new Error("Search hit a problem on our side."), { status: 503 });
+    expect(markApiErrorReported(error)).toBe(error);
+    expect(isApiErrorReported(error)).toBe(true);
+    expect(isApiErrorReported(new Error(error.message))).toBe(false);
+    expect(isApiErrorReported(null)).toBe(false);
+    reportQueryCacheError(error, "query");
+    reportQueryCacheError(error, "mutation");
+    expect(captured).toHaveLength(0);
+    reportQueryCacheError(new Error("another failure"), "query");
+    expect(captured).toHaveLength(1);
+  });
+
+  it("does not report caller cancellation", () => {
+    reportQueryCacheError(new DOMException("Cancelled", "AbortError"), "query");
     expect(captured).toHaveLength(0);
   });
 

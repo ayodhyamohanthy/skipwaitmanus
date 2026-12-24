@@ -114,7 +114,7 @@ export const HOSTED_JOB_PLATFORMS = [
   // Host-specific entries where the parent domain is the vendor's own company.
   "keka.com", "darwinbox.in", "darwinbox.com", "zohorecruit.com", "zohorecruit.in", "zohorecruit.eu",
   "jobs.zoho.com", "taleo.net", "successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu",
-  "oraclecloud.com", "myworkdaysite.com", "freshteam.com",
+  "oraclecloud.com", "myworkdaysite.com", "freshteam.com", "jobs.personio.de", "jobs.personio.com",
 ];
 
 /**

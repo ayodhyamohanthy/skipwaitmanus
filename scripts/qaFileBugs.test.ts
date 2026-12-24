@@ -26,6 +26,15 @@ describe("bugsFromSummary", () => {
     for (const text of ["1280", "390", "document answered 502", "500 /api/x", "400 GET /api/y", "boom", "scrolls sideways at 390", "a".repeat(8), "b".repeat(8)]) expect(bugs[0].body).toContain(text);
   });
 
+  it("names the width in a 320 sideways finding instead of saying 390", () => {
+    const bugs = bugsFromSummary(summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [
+      route({ route: "/messages", width: 320, sideways: true }),
+    ] }]));
+    expect(bugs).toHaveLength(1);
+    expect(bugs[0].body).toContain("- **320px** (document 200):\n  - scrolls sideways at 320");
+    expect(bugs[0].body).not.toContain("scrolls sideways at 390");
+  });
+
   it("files a sign-in failure for the role, and nothing for its routes", () => {
     const bugs = bugsFromSummary(summary([{ role: "referrer", signIn: { ok: false, status: 401, message: "secrets do not match" }, routes: [] }]));
     expect(bugs.map(b => [b.key, b.title])).toEqual([[keyOf("referrer", "sign-in"), "Live QA: referrer sign-in fails (401)"]]);
@@ -33,6 +42,86 @@ describe("bugsFromSummary", () => {
 
   it("files a run-level bug when no summary was written", () => {
     expect(bugsFromSummary(null).map(b => b.key)).toEqual([keyOf("run", "no-summary")]);
+  });
+
+  it("files the /run and /release bugs but no per-route cascade or unattempted sign-in bug when the network run aborted before measuring (BUG-3630, BUG-3636)", () => {
+    const bugs = bugsFromSummary(summary([
+      {
+        role: "network-public", signIn: { ok: true }, routes: [
+          { route: "/run", width: 390, status: null, fails: ["Network QA could not complete; no passing proof"] },
+          { route: "/release", width: 390, status: null, fails: ["Exact ready releases were missing or changed during QA"] },
+          { route: "/", width: 390, status: null, fails: ["Required network check did not run"] },
+          { route: "/explore", width: 390, status: null, fails: ["Required network check did not run"] },
+          { route: "/offline", width: 390, status: null, fails: ["Required network check did not run"] },
+        ],
+      },
+      { role: "network-seeker", signIn: { ok: false, status: null, message: "Demo sign-in was not verified" }, routes: [] },
+    ]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/run"), keyOf("network-public", "/release")]);
+    expect(bugs.some(b => b.title.includes("Required network check did not run"))).toBe(false);
+    expect(bugs.some(b => b.key === keyOf("network-seeker", "sign-in"))).toBe(false);
+  });
+
+  it("still files a real seeker sign-in failure when the run did not abort", () => {
+    const bugs = bugsFromSummary(summary([
+      { role: "network-public", signIn: { ok: true }, routes: [{ route: "/", width: 390, status: 200, fails: [] }] },
+      { role: "network-seeker", signIn: { ok: false, status: 401, message: "secrets do not match" }, routes: [] },
+    ]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-seeker", "sign-in")]);
+  });
+
+  it("still files a per-route bug when a measured route fails without a run abort", () => {
+    const bugs = bugsFromSummary(summary([{
+      role: "network-public", signIn: { ok: true }, routes: [
+        { route: "/", width: 390, status: 200, fails: ["LCP 5200 ms exceeds 4000 ms"] },
+        { route: "/explore", width: 390, status: 200, fails: [] },
+      ],
+    }]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/")]);
+  });
+
+  it("files only the a11y seeker sign-in bug, not the referrer /inbox and /demo-request cascade, when the demo seeker cannot sign in (BUG-4257)", () => {
+    const cascade = "this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)";
+    const bugs = bugsFromSummary(summary([
+      { role: "a11y-public", signIn: { ok: true, status: null }, routes: [] },
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "the repository secrets do not match the live release" }, routes: [] },
+      {
+        role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+          { route: "/inbox", width: 1280, status: 200, fails: [] },
+          { route: "/inbox", width: 1280, status: 200, fails: [cascade] },
+          { route: "/inbox", width: 390, status: 200, fails: [] },
+          { route: "/inbox", width: 390, status: 200, fails: [cascade] },
+          { route: "/demo-request", width: 0, status: null, fails: ["the demo seeker was not signed in (the repository secrets do not match the live release), so no demo request was made"] },
+        ],
+      },
+    ]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("a11y-seeker", "sign-in")]);
+  });
+
+  it("still files a real a11y-referrer /inbox failure and a non-sign-in /demo-request failure", () => {
+    const made = bugsFromSummary(summary([
+      { role: "a11y-seeker", signIn: { ok: true, status: 200 }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: ["button Accept has no accessible name"] },
+      ] },
+    ]));
+    expect(made.map(b => b.key)).toEqual([keyOf("a11y-referrer", "/inbox")]);
+    const mixed = bugsFromSummary(summary([
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "the repository secrets do not match the live release" }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: ["this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)"] },
+        { route: "/inbox", width: 390, status: 200, fails: ["button Accept has no accessible name"] },
+      ] },
+    ]));
+    expect(mixed.map(b => b.key)).toEqual([keyOf("a11y-seeker", "sign-in"), keyOf("a11y-referrer", "/inbox")]);
+    const setup = bugsFromSummary(summary([
+      { role: "a11y-seeker", signIn: { ok: true, status: 200 }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: ["this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)"] },
+        { route: "/demo-request", width: 0, status: null, fails: ["the demo request needs the demo seeker's free-only allowance; nothing was sent or bought"] },
+      ] },
+    ]));
+    expect(setup.map(b => b.key)).toEqual([keyOf("a11y-referrer", "/demo-request")]);
   });
 });
 
@@ -84,5 +173,18 @@ describe("planIssueActions", () => {
     const clean = summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]);
     expect(planIssueActions({ summary: clean, openIssues: [open(keyOf("run", "no-summary"), 3)], runUrl: RUN }))
       .toEqual([expect.objectContaining({ kind: "close", number: 3 })]);
+  });
+
+  it("keeps the a11y-referrer /inbox and /demo-request issues open when the demo seeker could not sign in (BUG-4257)", () => {
+    const cascade = "this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)";
+    const down = summary([
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "the repository secrets do not match the live release" }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: [cascade] },
+        { route: "/demo-request", width: 0, status: null, fails: ["the demo seeker was not signed in (the repository secrets do not match the live release), so no demo request was made"] },
+      ] },
+    ]);
+    const actions = planIssueActions({ summary: down, openIssues: [open(keyOf("a11y-referrer", "/inbox"), 4257), open(keyOf("a11y-referrer", "/demo-request"), 4258)], runUrl: RUN });
+    expect(actions.some(action => action.kind === "close")).toBe(false);
   });
 });

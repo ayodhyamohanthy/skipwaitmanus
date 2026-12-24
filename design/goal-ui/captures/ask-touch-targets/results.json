@@ -1,0 +1,132 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "generatedAt": "2026-12-22T08:07:23.965Z",
+  "results": [
+    {
+      "route": "ask",
+      "path": "/ask",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "ask-320.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Add a piece of work",
+          "box": {
+            "width": 221.8,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 221.8,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in",
+          "box": {
+            "width": 42.4,
+            "height": 44
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "ask",
+      "path": "/ask",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "ask-390.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Add a piece of work",
+          "box": {
+            "width": 121.3,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 121.3,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in",
+          "box": {
+            "width": 42.4,
+            "height": 44
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "ask",
+      "path": "/ask",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "ask-1280.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Add a piece of work",
+          "box": {
+            "width": 121.3,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 121.3,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in",
+          "box": {
+            "width": 42.4,
+            "height": 44
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    }
+  ]
+}

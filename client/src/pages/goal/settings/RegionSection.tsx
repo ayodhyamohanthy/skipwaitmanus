@@ -11,7 +11,7 @@ import { browserPaymentRoute } from "@/lib/paymentRoute";
 import { Link } from "wouter";
 import { InlineError, InlineLink, Section } from "./settingsParts";
 import { GoalLanguagePicker, regionFootnote } from "@/components/goal/GoalLanguagePicker";
-import { visibleLanguages } from "@shared/languages";
+import { selectableLanguages } from "@/lib/i18nStore";
 
 const DATE_FORMAT_LABELS: Record<DateFormat, string> = { dmy: "8 Oct 2026", mdy: "Oct 8, 2026", iso: "2026-10-08" };
 
@@ -42,6 +42,7 @@ export default function RegionSection() {
   const { isSignedIn, getToken } = useAuth();
   const prefs = useDisplayPrefs();
   const [error, setError] = useState("");
+  const languages = selectableLanguages();
   const zone = deviceZone();
   const currency = browserPaymentRoute();
   const dateSample = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(new Date());
@@ -72,7 +73,7 @@ export default function RegionSection() {
       <Section title="Language & region">
         <div className="mt-4 grid gap-4 gdesk:grid-cols-2">
           <div>
-            {visibleLanguages().length >= 2 ? (
+            {languages.length >= 2 ? (
               <GoalLanguagePicker variant="settings" />
             ) : (
               <>
@@ -105,7 +106,7 @@ export default function RegionSection() {
           </label>
         </div>
         {error ? <InlineError>{error}</InlineError> : null}
-        <p className="mt-4 text-g-meta text-g-ink-2">{regionFootnote(visibleLanguages().length)} Billing from another country? Switch it on <InlineLink href="/plans">Plans</InlineLink>.</p>
+        <p className="mt-4 text-g-meta text-g-ink-2">{regionFootnote(languages.length)} Billing from another country? Switch it on <InlineLink href="/plans">Plans</InlineLink>.</p>
         <p className="mt-2 text-g-meta text-g-ink-3">This changes how dates are printed only. It never changes when anything expires or what anyone is charged.</p>
       </Section>
     </>

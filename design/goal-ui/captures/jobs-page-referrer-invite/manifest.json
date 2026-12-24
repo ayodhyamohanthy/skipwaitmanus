@@ -1,0 +1,330 @@
+{
+  "kind": "synthetic-jobs-page-referrer-invite-fixture",
+  "generatedAt": "2026-12-21T08:10:29.841Z",
+  "source": "dist/public production build with synthetic API fixtures; signed-out and signed-in views, no real account, request send or payment",
+  "fixture": {
+    "company": "Northstar Labs",
+    "noReferrer": {
+      "id": 9001,
+      "companySlug": "northstar-labs",
+      "companyName": "Northstar Labs",
+      "title": "Senior Product Designer",
+      "locations": [
+        "Remote"
+      ],
+      "workMode": "remote",
+      "department": "Design",
+      "jobFunction": "Design",
+      "level": 5,
+      "applyUrl": "https://careers.northstarlabs.example/jobs/9001",
+      "snippet": "Shape the tools teams use every day, with a small product group and a direct line to customers.",
+      "publishedAt": "2026-12-19T08:10:22.839Z",
+      "referrerPresence": "none",
+      "employmentType": "full_time",
+      "postedSalary": null
+    },
+    "withReferrers": {
+      "id": 9002,
+      "companySlug": "northstar-labs",
+      "companyName": "Northstar Labs",
+      "title": "Staff Product Designer",
+      "locations": [
+        "Remote"
+      ],
+      "workMode": "remote",
+      "department": "Design",
+      "jobFunction": "Design",
+      "level": 5,
+      "applyUrl": "https://careers.northstarlabs.example/jobs/9002",
+      "snippet": "Lead product design across two teams, with a clear path from discovery to shipped work.",
+      "publishedAt": "2026-12-16T08:10:22.839Z",
+      "referrerPresence": "present",
+      "employmentType": "full_time",
+      "postedSalary": null
+    },
+    "results": {
+      "jobs": [
+        {
+          "id": 9001,
+          "companySlug": "northstar-labs",
+          "companyName": "Northstar Labs",
+          "title": "Senior Product Designer",
+          "locations": [
+            "Remote"
+          ],
+          "workMode": "remote",
+          "department": "Design",
+          "jobFunction": "Design",
+          "level": 5,
+          "applyUrl": "https://careers.northstarlabs.example/jobs/9001",
+          "snippet": "Shape the tools teams use every day, with a small product group and a direct line to customers.",
+          "publishedAt": "2026-12-19T08:10:22.839Z",
+          "referrerPresence": "none",
+          "employmentType": "full_time",
+          "postedSalary": null
+        },
+        {
+          "id": 9002,
+          "companySlug": "northstar-labs",
+          "companyName": "Northstar Labs",
+          "title": "Staff Product Designer",
+          "locations": [
+            "Remote"
+          ],
+          "workMode": "remote",
+          "department": "Design",
+          "jobFunction": "Design",
+          "level": 5,
+          "applyUrl": "https://careers.northstarlabs.example/jobs/9002",
+          "snippet": "Lead product design across two teams, with a clear path from discovery to shipped work.",
+          "publishedAt": "2026-12-16T08:10:22.839Z",
+          "referrerPresence": "present",
+          "employmentType": "full_time",
+          "postedSalary": null
+        }
+      ],
+      "total": 2,
+      "nextOffset": null,
+      "facets": {
+        "locations": {
+          "Remote": 2
+        },
+        "companies": [
+          {
+            "slug": "northstar-labs",
+            "name": "Northstar Labs",
+            "count": 2
+          }
+        ],
+        "workModes": {
+          "remote": 2
+        },
+        "levels": {
+          "5": 2
+        },
+        "functions": {
+          "Design": 2
+        },
+        "posted": {
+          "week": 2
+        },
+        "employmentTypes": {
+          "full_time": 2
+        },
+        "postedSalary": {
+          "posted": 0
+        },
+        "referrer": {
+          "verified": 0
+        },
+        "industries": {}
+      }
+    },
+    "signedInUser": {
+      "id": 701,
+      "name": "Priya Example",
+      "email": "priya@example.org",
+      "role": "user",
+      "loginMethod": "email",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "lastSignedIn": "2026-12-20T09:00:00.000Z"
+    }
+  },
+  "captures": [
+    {
+      "scenario": "job detail: company with no referrer",
+      "width": 1280,
+      "height": 900,
+      "path": "/jobs/9001-senior-product-designer",
+      "finalPath": "/jobs/9001-senior-product-designer",
+      "file": "no-referrer-1280.png",
+      "invitationText": "Work at Northstar Labs? Verify your work email to help.",
+      "invitationHref": "/refer",
+      "note": "Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+      "shareText": "Know someone at Northstar Labs? Share this page so your request reaches them sooner.",
+      "shareControlText": "Copy job link",
+      "invitationBox": {
+        "top": 644,
+        "bottom": 688,
+        "left": 583,
+        "right": 983,
+        "inside": true
+      },
+      "shareBox": {
+        "top": 748,
+        "bottom": 788,
+        "left": 583,
+        "right": 1092,
+        "inside": true
+      },
+      "evidence": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "offerAside": "Work at Northstar Labs? Verify your work email to help.Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+        "sharePrompt": "Know someone at Northstar Labs? Share this page so your request reaches them sooner."
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/jobs/9001/description",
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": []
+    },
+    {
+      "scenario": "job detail: signed-in account with work email unverified",
+      "width": 1280,
+      "height": 900,
+      "path": "/jobs/9001-senior-product-designer",
+      "finalPath": "/jobs/9001-senior-product-designer",
+      "file": "signed-in-1280.png",
+      "signedIn": true,
+      "invitationText": "Work at Northstar Labs? Verify your work email to help.",
+      "invitationHref": "/verify",
+      "note": "Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+      "shareText": "Know someone at Northstar Labs? Share this page so your request reaches them sooner.",
+      "shareControlText": "Copy job link",
+      "invitationBox": {
+        "top": 644,
+        "bottom": 688,
+        "left": 583,
+        "right": 983,
+        "inside": true
+      },
+      "shareBox": {
+        "top": 748,
+        "bottom": 788,
+        "left": 583,
+        "right": 1092,
+        "inside": true
+      },
+      "evidence": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "offerAside": "Work at Northstar Labs? Verify your work email to help.Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+        "sharePrompt": "Know someone at Northstar Labs? Share this page so your request reaches them sooner."
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/jobs/9001/description"
+      ],
+      "pageErrors": []
+    },
+    {
+      "scenario": "job detail: company with referrers (probe)",
+      "width": 1280,
+      "height": 900,
+      "path": "/jobs/9002-staff-product-designer",
+      "finalPath": "/jobs/9002-staff-product-designer",
+      "invitationText": "Work at Northstar Labs? Verify your work email to help.",
+      "invitationHref": "/refer",
+      "noteVisible": true,
+      "sharePromptVisible": false,
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/jobs/9002/description",
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": []
+    },
+    {
+      "scenario": "job detail: company with no referrer",
+      "width": 390,
+      "height": 844,
+      "path": "/jobs/9001-senior-product-designer",
+      "finalPath": "/jobs/9001-senior-product-designer",
+      "file": "no-referrer-390.png",
+      "invitationText": "Work at Northstar Labs? Verify your work email to help.",
+      "invitationHref": "/refer",
+      "note": "Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+      "shareText": "Know someone at Northstar Labs? Share this page so your request reaches them sooner.",
+      "shareControlText": "Copy job link",
+      "invitationBox": {
+        "top": 473,
+        "bottom": 521,
+        "left": 16,
+        "right": 374,
+        "inside": true
+      },
+      "shareBox": {
+        "top": 601,
+        "bottom": 641,
+        "left": 16,
+        "right": 374,
+        "inside": true
+      },
+      "evidence": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "offerAside": "Work at Northstar Labs? Verify your work email to help.Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+        "sharePrompt": "Know someone at Northstar Labs? Share this page so your request reaches them sooner."
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability",
+        "GET /api/jobs/9001/description"
+      ],
+      "pageErrors": []
+    },
+    {
+      "scenario": "job detail: signed-in account with work email unverified",
+      "width": 390,
+      "height": 844,
+      "path": "/jobs/9001-senior-product-designer",
+      "finalPath": "/jobs/9001-senior-product-designer",
+      "file": "signed-in-390.png",
+      "signedIn": true,
+      "invitationText": "Work at Northstar Labs? Verify your work email to help.",
+      "invitationHref": "/verify",
+      "note": "Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+      "shareText": "Know someone at Northstar Labs? Share this page so your request reaches them sooner.",
+      "shareControlText": "Copy job link",
+      "invitationBox": {
+        "top": 473,
+        "bottom": 521,
+        "left": 16,
+        "right": 374,
+        "inside": true
+      },
+      "shareBox": {
+        "top": 601,
+        "bottom": 641,
+        "left": 16,
+        "right": 374,
+        "inside": true
+      },
+      "evidence": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "offerAside": "Work at Northstar Labs? Verify your work email to help.Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+        "sharePrompt": "Know someone at Northstar Labs? Share this page so your request reaches them sooner."
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/jobs/9001/description"
+      ],
+      "pageErrors": []
+    },
+    {
+      "scenario": "job detail: company with referrers (probe)",
+      "width": 390,
+      "height": 844,
+      "path": "/jobs/9002-staff-product-designer",
+      "finalPath": "/jobs/9002-staff-product-designer",
+      "invitationText": "Work at Northstar Labs? Verify your work email to help.",
+      "invitationHref": "/refer",
+      "noteVisible": true,
+      "sharePromptVisible": false,
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability",
+        "GET /api/jobs/9002/description"
+      ],
+      "pageErrors": []
+    }
+  ]
+}

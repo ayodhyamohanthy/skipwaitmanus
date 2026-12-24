@@ -79,6 +79,143 @@ export async function releaseFoundingPlace(db: Db, input: { site: BandedSite; ch
   });
 }
 
+export type GroupFoundingSeatReservation = {
+  readonly checkoutIntentId: string;
+  readonly planId: PlanFamilyId;
+};
+export type GroupFoundingReservationResult =
+  | { readonly status: "reserved" }
+  | { readonly status: "existing" }
+  | { readonly status: "full"; readonly planId: PlanFamilyId }
+  | { readonly status: "key_used" };
+
+/**
+ * GROUP-checkout seats: reserve every seat atomically, locking each needed
+ * (site, plan) counter FOR UPDATE in the established order before memberships.
+ * One group checkout can hold several seats; each seat has its own derived
+ * key. A group membership row never copies a shared group subscription id
+ * into `subscriptionId` (the consumer unique index is per consumer plan).
+ */
+export async function reserveGroupFoundingPlaces(db: Db, input: {
+  site: BandedSite;
+  reservations: readonly GroupFoundingSeatReservation[];
+  now: Date;
+  expiresAt: Date;
+  replayNotBefore: Date;
+}): Promise<GroupFoundingReservationResult> {
+  const keys = input.reservations.map(reservation => reservation.checkoutIntentId);
+  if (keys.length === 0 || new Set(keys).size !== keys.length) throw new Error("Group founding reservations need distinct nonempty keys");
+  const seatCounts = new Map<PlanFamilyId, number>();
+  for (const reservation of input.reservations) {
+    if (!PLAN_FAMILY_IDS.includes(reservation.planId)) throw new Error("Unknown group founding plan");
+    seatCounts.set(reservation.planId, (seatCounts.get(reservation.planId) ?? 0) + 1);
+  }
+  const plans = PLAN_FAMILY_IDS.filter(planId => seatCounts.has(planId));
+  if (plans.length !== seatCounts.size) throw new Error("Unknown group founding plan");
+  return db.transaction(async tx => {
+    // Established counter order: every (site, plan) counter row first, in PLAN_FAMILY
+    // order, before any membership row is locked or counted.
+    const locked = new Map<PlanFamilyId, {
+      counter: typeof bandedFoundingCounters.$inferSelect;
+      stale: (typeof bandedFoundingMemberships.$inferSelect)[];
+      reserved: number;
+    }>();
+    const counters = new Map<PlanFamilyId, typeof bandedFoundingCounters.$inferSelect>();
+    for (const planId of plans) {
+      const counterKey = and(eq(bandedFoundingCounters.site, input.site), eq(bandedFoundingCounters.planId, planId));
+      const [counter] = await tx.select().from(bandedFoundingCounters).where(counterKey).limit(1).for("update");
+      if (!counter) throw new Error(`Founding counter for ${input.site}/${planId} is missing (migration 0123 seeds it)`);
+      counters.set(planId, counter);
+    }
+    const existing = await tx.select().from(bandedFoundingMemberships)
+      .where(and(eq(bandedFoundingMemberships.site, input.site), inArray(bandedFoundingMemberships.checkoutIntentId, keys)))
+      .for("update");
+    if (existing.length > 0) {
+      const byKey = new Map(existing.map(row => [row.checkoutIntentId, row]));
+      const live = input.reservations.every(reservation => {
+        const row = byKey.get(reservation.checkoutIntentId);
+        return row !== undefined && row.planId === reservation.planId && row.status === "reserved"
+          && row.expiresAt.getTime() > input.now.getTime() && row.createdAt.getTime() >= input.replayNotBefore.getTime();
+      });
+      return live && existing.length === keys.length ? { status: "existing" } : { status: "key_used" };
+    }
+    for (const planId of plans) {
+      const counter = counters.get(planId)!;
+      const rows = await tx.select().from(bandedFoundingMemberships).where(and(
+        eq(bandedFoundingMemberships.site, input.site), eq(bandedFoundingMemberships.planId, planId),
+        eq(bandedFoundingMemberships.status, "reserved"),
+      )).for("update");
+      const stale = rows.filter(row => row.expiresAt.getTime() <= input.now.getTime());
+      const reserved = counter.reservedCount - stale.length;
+      if (reserved < 0) throw inconsistent(input.site, planId);
+      const cap = planFamilyEntry(planId).foundingCap;
+      if (counter.issuedCount + reserved + (seatCounts.get(planId) ?? 0) > cap) {
+        return { status: "full", planId };
+      }
+      locked.set(planId, { counter, stale, reserved });
+    }
+    for (const planId of plans) {
+      const lock = locked.get(planId)!;
+      const needed = seatCounts.get(planId) ?? 0;
+      if (lock.stale.length > 0) {
+        await tx.update(bandedFoundingMemberships).set({ status: "released", releasedAt: input.now })
+          .where(and(inArray(bandedFoundingMemberships.id, lock.stale.map(row => row.id)),
+            eq(bandedFoundingMemberships.status, "reserved")));
+      }
+      await tx.update(bandedFoundingCounters).set({ reservedCount: lock.reserved + needed, updatedAt: input.now })
+        .where(and(eq(bandedFoundingCounters.site, input.site), eq(bandedFoundingCounters.planId, planId)));
+    }
+    for (const reservation of input.reservations) {
+      await tx.insert(bandedFoundingMemberships).values({
+        site: input.site, planId: reservation.planId, userId: null,
+        checkoutIntentId: reservation.checkoutIntentId, subscriptionId: null, status: "reserved",
+        expiresAt: input.expiresAt, createdAt: input.now,
+      });
+    }
+    return { status: "reserved" };
+  });
+}
+
+/** Release only matching reserved group seats; issued places stay permanent. */
+export async function releaseGroupFoundingPlaces(db: Db, input: {
+  site: BandedSite;
+  reservations: readonly GroupFoundingSeatReservation[];
+  now: Date;
+}): Promise<{ released: number }> {
+  if (input.reservations.length === 0) return { released: 0 };
+  const keys = input.reservations.map(reservation => reservation.checkoutIntentId);
+  if (new Set(keys).size !== keys.length) throw new Error("Group founding release needs distinct keys");
+  const plans = PLAN_FAMILY_IDS.filter(planId => input.reservations.some(reservation => reservation.planId === planId));
+  return db.transaction(async tx => {
+    const counters = new Map<PlanFamilyId, typeof bandedFoundingCounters.$inferSelect>();
+    for (const planId of plans) {
+      const counterKey = and(eq(bandedFoundingCounters.site, input.site), eq(bandedFoundingCounters.planId, planId));
+      const [counter] = await tx.select().from(bandedFoundingCounters).where(counterKey).limit(1).for("update");
+      if (!counter) throw new Error(`Founding counter for ${input.site}/${planId} is missing (migration 0123 seeds it)`);
+      counters.set(planId, counter);
+    }
+    const rows = await tx.select().from(bandedFoundingMemberships)
+      .where(and(eq(bandedFoundingMemberships.site, input.site), inArray(bandedFoundingMemberships.checkoutIntentId, keys)))
+      .for("update");
+    const requested = new Map(input.reservations.map(reservation => [reservation.checkoutIntentId, reservation.planId]));
+    let released = 0;
+    for (const planId of plans) {
+      const matching = rows.filter(row => row.status === "reserved" && row.planId === planId
+        && requested.get(row.checkoutIntentId) === planId);
+      if (matching.length === 0) continue;
+      const counter = counters.get(planId)!;
+      if (counter.reservedCount < matching.length) throw inconsistent(input.site, planId);
+      await tx.update(bandedFoundingMemberships).set({ status: "released", releasedAt: input.now })
+        .where(and(inArray(bandedFoundingMemberships.id, matching.map(row => row.id)),
+          eq(bandedFoundingMemberships.status, "reserved")));
+      await tx.update(bandedFoundingCounters).set({ reservedCount: counter.reservedCount - matching.length, updatedAt: input.now })
+        .where(and(eq(bandedFoundingCounters.site, input.site), eq(bandedFoundingCounters.planId, planId)));
+      released += matching.length;
+    }
+    return { released };
+  });
+}
+
 /** Places a new buyer could take now: the cap less issued places and unexpired reservations (the real count, never invented). */
 export async function foundingPlacesLeft(db: Db, site: BandedSite, now: Date): Promise<Record<PlanFamilyId, number>> {
   const counters = await db.select().from(bandedFoundingCounters).where(eq(bandedFoundingCounters.site, site));

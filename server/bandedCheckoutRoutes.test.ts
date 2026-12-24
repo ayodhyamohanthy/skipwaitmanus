@@ -1,12 +1,12 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BANDED_REFUSALS, bandedOfferResponseSchema, checkoutResponseSchema } from "../shared/subscriptionManagement";
 import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
 import { planFeeMinor } from "../shared/planFamily";
 import { REFERRER_PURCHASE_REFUSED_CODE } from "../shared/referrerPurchases";
 import { bandedCheckoutIntentId } from "./bandedCheckout";
-import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
+import { BANDED_DEMO_RUNTIME_UNWIRED, BANDED_OFFER_UNAVAILABLE, BANDED_OFFER_UNWIRED, BANDED_PLAN_CHECKOUT_INTENT_FAILED, BANDED_PLAN_CHECKOUT_START_FAILED, BANDED_REFERRAL_CHECKOUT_FAILED, registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import { registerChargebeeRoutes } from "./chargebeeRoutes";
 import { fakeBandedDeps, KEY } from "./bandedCheckout.fixtures";
 
@@ -120,6 +120,38 @@ describe("banded plan checkout route", () => {
     expect(deps.createSubscriptionIntent).not.toHaveBeenCalled();
   });
 
+  it("names a provider failure in the server log while the buyer still reads the plain sentence", async () => {
+    const checkout = fakeBandedDeps({ createPlanPage: vi.fn(async () => { throw new Error("provider down"); }) });
+    const { app, deps } = appWith({ checkout });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await request(app).post("/api/chargebee/banded/plan-checkout").send(planBody);
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual({ error: "Unable to start the secure plan checkout. Nothing has been charged." });
+    const line = logged.mock.calls.find(([label]) => label === "[Chargebee] banded plan checkout error");
+    expect(line?.[1]).toMatchObject({ code: BANDED_PLAN_CHECKOUT_START_FAILED, stage: "start", userId: 7, error: "Error", message: "provider down" });
+    expect(deps.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: 7, action: "billing.banded_checkout_failed", outcome: "failure" }));
+    logged.mockRestore();
+  });
+
+  it("names an intent write failure differently from a provider failure", async () => {
+    // The route refuses a member who already holds a banded plan before it reaches the intent write
+    // (server/bandedCheckout.ts:146, `membership.activeSubscription || membership.bandedPlan`), and appWith's
+    // default checkout reports a plan. This fixture reports none, and the assertions below pin that: if the
+    // default ever comes back, the 409 returns and this test stops being about the intent write.
+    const membership = vi.fn(async () => ({ bandedPlan: null, activeSubscription: false }));
+    const { app, deps } = appWith({ checkout: fakeBandedDeps({ membership }), createSubscriptionIntent: vi.fn(async () => { throw new Error("intent write failed"); }) });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await request(app).post("/api/chargebee/banded/plan-checkout").send(planBody);
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual({ error: "Unable to start the secure plan checkout. Nothing has been charged." });
+    const line = logged.mock.calls.find(([label]) => label === "[Chargebee] banded plan checkout error");
+    expect(line?.[1]).toMatchObject({ code: BANDED_PLAN_CHECKOUT_INTENT_FAILED, stage: "intent", userId: 7, message: "intent write failed" });
+    // The gate saw a member with no plan, which is what let the request reach the intent write at all.
+    expect(membership).toHaveBeenCalled();
+    expect(await membership.mock.results[0]?.value).toEqual({ bandedPlan: null, activeSubscription: false });
+    logged.mockRestore();
+  });
+
   it("answers 503 when the server has not wired banded checkout at all", async () => {
     vi.stubEnv("BANDED_SALES_ENABLED", "true");
     const { app } = appWith({ checkout: undefined });
@@ -148,6 +180,26 @@ describe("banded extra-referral checkout route", () => {
     expect(res.status).toBe(409);
     expect(res.body.code).toBe(BANDED_REFUSALS.outsideBand);
   });
+
+  it("names a referral checkout failure in the server log while the buyer still reads the plain sentence", async () => {
+    // The extra-referral route requires a plan member, and refuses with no_plan otherwise, so this fixture must
+    // report a banded plan. The assertions at the end pin that: if the fixture stops reporting one, the request is
+    // refused before the provider call and this test stops being about the catch.
+    const membership = vi.fn(async () => ({ bandedPlan: "early_to_mid", activeSubscription: false }));
+    const checkout = fakeBandedDeps({ membership, createReferralPage: vi.fn(async () => { throw new Error("provider down"); }) });
+    const { app, deps } = appWith({ checkout });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await request(app).post("/api/chargebee/banded/referral-checkout").send(cartBody);
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual({ error: "Unable to start the secure checkout. Nothing has been charged." });
+    const line = logged.mock.calls.find(([label]) => label === "[Chargebee] banded referral checkout error");
+    expect(line?.[1]).toMatchObject({ code: BANDED_REFERRAL_CHECKOUT_FAILED, stage: "start", userId: 7, error: "Error", message: "provider down" });
+    expect(deps.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: 7, action: "billing.banded_referral_checkout_failed", outcome: "failure" }));
+    // The gate saw a plan member, which is what let the request reach the provider call at all.
+    expect(membership).toHaveBeenCalled();
+    expect(await membership.mock.results[0]?.value).toEqual({ bandedPlan: "early_to_mid", activeSubscription: false });
+    logged.mockRestore();
+  });
 });
 
 describe("banded offer while on sale", () => {
@@ -169,10 +221,70 @@ describe("banded offer while on sale", () => {
     expect(checkout.foundingPlacesLeft).toHaveBeenCalledWith("test", expect.any(Date));
   });
 
+  // BANDED-offer-503-branch (23 Dec 2026): a 503 has to say which branch fired, or the alert cannot be read.
+  it("names the missing wiring when this process has no banded checkout", async () => {
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { app } = appWith({ checkout: undefined });
+    const res = await request(app).get("/api/chargebee/banded/offer");
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_OFFER_UNWIRED);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(logged.mock.calls.some(([message, fields]) => message === "[Chargebee] banded offer 503" && (fields as { code?: string })?.code === BANDED_OFFER_UNWIRED)).toBe(true);
+    logged.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it("names the provider path when the offer read fails, and keeps the same words", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const checkout = fakeBandedDeps({ foundingPlacesLeft: vi.fn(async () => { throw new Error("provider down"); }) });
+    const { app } = appWith({ checkout });
+    const res = await request(app).get("/api/chargebee/banded/offer");
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_OFFER_UNAVAILABLE);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(logged.mock.calls.some(([message, fields]) => message === "[Chargebee] banded offer error" && (fields as { code?: string })?.code === BANDED_OFFER_UNAVAILABLE)).toBe(true);
+    logged.mockRestore();
+  });
+
   it("answers a signed-out visitor without a member plan", async () => {
     const { app } = appWith({ resolveIdentity: vi.fn(async () => undefined) });
     const res = await request(app).get("/api/chargebee/banded/offer");
     expect(res.status).toBe(200);
     expect(res.body.memberPlan).toBeNull();
+  });
+});
+
+describe("demo checkout with the TEST keys missing (BANDED-demo-runtime-unwired, 24 Dec 2026)", () => {
+  // The live 502: DEMO_TEST_BILLING_ENABLED on in production with CHARGEBEE_SITE/CHARGEBEE_API_KEY unset for the
+  // reviewer demo seeker. resolveBillingRuntimeForAccount throws, so the route used to answer 502 through its catch-all.
+  const demoIdentity = { account: { id: 128, email: "seeker@reviewer.skipwait.me", name: "Demo Seeker" } };
+  const unwire = () => {
+    vi.stubEnv("DEMO_TEST_BILLING_ENABLED", "true");
+    vi.stubEnv("CHARGEBEE_SITE", "");
+    vi.stubEnv("CHARGEBEE_API_KEY", "");
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("answers 503 banded_demo_runtime_unwired on the plan checkout, not a 502, and calls no provider", async () => {
+    unwire();
+    const checkout = fakeBandedDeps({ salesEnabled: () => false });
+    const { app } = appWith({ checkout, resolveIdentity: vi.fn(async () => demoIdentity) });
+    const res = await request(app).post("/api/chargebee/banded/plan-checkout").send(planBody);
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_DEMO_RUNTIME_UNWIRED);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(checkout.createPlanPage).not.toHaveBeenCalled();
+  });
+
+  it("answers the same on the referral checkout", async () => {
+    unwire();
+    const checkout = fakeBandedDeps({ salesEnabled: () => false });
+    const { app } = appWith({ checkout, resolveIdentity: vi.fn(async () => demoIdentity) });
+    const res = await request(app).post("/api/chargebee/banded/referral-checkout").send(cartBody);
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe(BANDED_DEMO_RUNTIME_UNWIRED);
+    expect(res.body.error).toMatch(/Nothing has been charged/);
+    expect(checkout.createReferralPage).not.toHaveBeenCalled();
   });
 });

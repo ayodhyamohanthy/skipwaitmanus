@@ -1,26 +1,40 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import type { FormEvent, MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
-import { HeroLogoSlot } from "./HeroLogoSlot";
+import { HeroLogoSlot, useLandingWordmarks } from "./HeroLogoSlot";
+import { LandingBar } from "./LandingBar";
 import { LandingGlobe } from "./LandingGlobe";
+import { pickForLink } from "./linkPick";
+import { useGlobalPaste } from "./useGlobalPaste";
+import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
 
 /**
- * The global landing's header and hero, matching the owner's approved concept (Dec 7 2026) element by
- * element: the 101px header with the plain BETA tag, "Give a referral" nav and the outlined Sign in; the
- * two-line h1 with the rotating wordmark slot; the single outlined search bar; Explore left / referrer
- * link right; the decorative globe; and the hero footer with the qualifier line and the motion control.
+ * The global landing's header and hero, matching the owner's approved concept (Dec 7 2026): the 101px
+ * header with the plain BETA tag, "Give a referral" nav and the outlined Sign in; the two-line h1 with the
+ * wordmark slot; the globe; and the hero footer with the qualifier line and the motion control.
+ * Since LANDING-link-first (D-508, owner, Dec 10 2026: "prioritize url pasting for referral", "i want next
+ * to 0 text and visual") the hero holds one field for titles and direct job links, a pasted
+ * link's company finishes the heading, and the eyebrow and the two support lines are gone.
  * The same pieces render in GoalLandingV9, GoalMobileLanding and the prerendered snapshot, so the three
- * cannot drift. referrerSignInHref keeps the founder-locked work-email referrer sign-in (D-030).
+ * cannot drift. Both referral actions point at /refer (REFER-door, D-508 (2), D-511): the referrer meets the
+ * policy question and the five employer-rules points before any work email, and /refer opens the unchanged
+ * work-email sign-in through referrerSignInHref() (D-030, founder-locked).
  */
 
-function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
+function navLinks(copy: { navHowItGoes: string; navFairRules: string; navPricing: string; navPlans: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
   return [
     { href: "#how-it-goes", label: copy.navHowItGoes },
     { href: "#fair-rules", label: copy.navFairRules },
-    { href: referrerSignInHref(), label: copy.navGiveReferral, referrer: true },
+    // SCORECARD-nav-shell (21 Dec 2026): Pricing and Plans were footer-only, so a phone visitor on
+    // the landing could not reach the price at all. They are the page's own words in each locale.
+    { href: "/pricing", label: copy.navPricing },
+    { href: "/plans", label: copy.navPlans },
+    { href: REFER_DOOR_ROUTE, label: copy.navGiveReferral, referrer: true },
   ];
 }
 
@@ -75,50 +89,67 @@ export function LandingHeader() {
   );
 }
 
+/**
+ * REGISTRATION-door (D-709): the landing had no account door for a new visitor — the header's only
+ * account control is "Sign in", which reads as a door for people who already have an account. This
+ * is that door, in the hero's own action-helper row, pointing at the same seeker side of /sign-in
+ * so there is one signup flow, not a second one.
+ */
+export function LandingCreateAccountLink({ className = "" }: { className?: string }) {
+  const { global: copy } = useLandingContent();
+  return (
+    <Link href="/sign-in" data-testid="landing-create-account" className={`sw-referrer-link ${className}`}>
+      {copy.createAccountLink}
+    </Link>
+  );
+}
+
 export function LandingReferrerLink({ className = "" }: { className?: string }) {
   const { global: copy } = useLandingContent();
   return (
-    <Link href={referrerSignInHref()} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
+    <Link href={REFER_DOOR_ROUTE} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
       {copy.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
     </Link>
   );
 }
 
-function LandingSearchForm() {
-  const { global: copy } = useLandingContent();
-  const [, setLocation] = useLocation();
-  // A visitor can type into the prerendered snapshot's identical form while
-  // the bundle is still loading; mounting must not eat that input. The
-  // snapshot's inline script mirrors the value and focus into these globals.
-  const boot = () => (typeof window === "undefined" ? {} : window) as { __swLandingQuery?: string; __swLandingFocus?: boolean };
-  const [q, setQ] = useState(() => boot().__swLandingQuery ?? "");
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (boot().__swLandingFocus) {
-      inputRef.current?.focus();
-      boot().__swLandingFocus = false;
-    }
-  }, []);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const term = q.trim();
-    setLocation(term ? `/explore?q=${encodeURIComponent(term)}` : "/explore");
-  };
-  // BUG-1989: the same real GET form, search field and marked black commit as the prerendered snapshot, so
-  // the page keeps one identifiable next step after mount for people, screen readers and agents.
-  return (
-    <form className="sw-search-form" role="search" aria-label="Company search" action="/explore" method="get" onSubmit={submit} data-testid="goal-next-step">
-      <label className="sw-sr" htmlFor="landing-company-search">{copy.seekerPlaceholder}</label>
-      <div className="sw-search-bar">
-        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder={copy.seekerPlaceholder} maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
-        <button className="sw-primary" type="submit" data-g-primary="true">{copy.seekerSubmit}</button>
-      </div>
-    </form>
-  );
-}
+/** What the prerendered snapshot's inline script recorded before the bundle mounted (scripts/prerender-public-pages.tsx). */
+type BootWindow = { __swLandingQuery?: string; __swLandingFocus?: boolean };
+const boot = () => (typeof window === "undefined" ? {} : window) as BootWindow;
 
 type Connection = { saveData?: boolean };
 type MotionState = "pre" | "running" | "paused" | "reduced" | "saver";
+
+/**
+ * LANDING-intro-state (owner, 23 Dec 2026): `data-landing-motion` is the ambient motion STATE - "running" or
+ * "paused", which the footer's pause control and index.css both depend on - so it stays "running" for as long as
+ * the globe's drift loops run, and that is forever by design. Anything that needs "the intro has finished" must
+ * read a signal that means exactly that, so this sets `data-landing-intro="running"` while the hero's finite
+ * intro animations (sw-globe-in, sw-settle) are still playing and removes it when the last of them finishes.
+ *
+ * QA measured the difference on live 23 Dec: at 27.7s `sw-settle` and `sw-globe-in` were finished while
+ * `sw-earth-drift` and `sw-orbit-drift` were still going, so a reader of `data-landing-motion` waits forever on
+ * a page that is fully usable. The cap is a floor, not a deadline: if `getAnimations` is missing or an animation
+ * never reports finished, the attribute still clears, because a state that can stick is the bug this exists for.
+ */
+const INTRO_CLEAR_CAP_MS = 4_000;
+function useLandingIntroState() {
+  useEffect(() => {
+    const root = document.documentElement;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false) return undefined;
+    root.dataset.landingIntro = "running";
+    const clear = () => { delete root.dataset.landingIntro; };
+    const finite = (document.getAnimations?.() ?? []).filter(animation => {
+      const timing = animation.effect?.getComputedTiming?.();
+      return timing ? timing.iterations !== Infinity : false;
+    });
+    let live = finite.length;
+    if (!live) clear();
+    for (const animation of finite) animation.finished.then(() => { live -= 1; if (live <= 0) clear(); }, () => { live -= 1; if (live <= 0) clear(); });
+    const cap = window.setTimeout(clear, INTRO_CLEAR_CAP_MS);
+    return () => { window.clearTimeout(cap); clear(); };
+  }, []);
+}
 
 /**
  * The hero footer's motion control (concept: glyph Ⅱ/▷ + a label that says the state). Hidden until the
@@ -192,26 +223,77 @@ export function LandingMotionToggle() {
 
 export function LandingHero() {
   const { global: copy } = useLandingContent();
+  const [, setLocation] = useLocation();
+  useLandingIntroState();
+  // LANDING-hero-referrer-presence (D-592): only wordmarks whose company has a verified referrer rotate;
+  // null while the public read is unanswered, so the slot holds its neutral text rather than guessing.
+  const presentWordmarks = useLandingWordmarks();
+  // Recover the snapshot's text and focus. The value alone determines the action.
+  const bar = useLandingBar({
+    copy,
+    initialValue: boot().__swLandingQuery ?? "",
+    onSearch: query => setLocation(searchHref(query)),
+    // The commit hands over and sends nothing: the request form opens with the link filled in.
+    onRequest: url => setLocation(requestFormHref(url)),
+  });
+  const { accept, inputRef } = bar;
+  // BUG-5169: the snapshot's mirror script writes window.__swLandingQuery on every input event, so a
+  // keystroke can land after this render read the initial value but before React commits the landing
+  // over the snapshot DOM. Re-read it once after mount while the field is still untouched, so the
+  // words the visitor typed are not dropped at the hand-over.
+  useLayoutEffect(() => {
+    const typed = boot().__swLandingQuery;
+    if (typeof typed === "string" && typed !== bar.value) bar.change(typed);
+    // Only at mount: once the snapshot DOM is gone, the field's own state is the truth.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (boot().__swLandingFocus) {
+      inputRef.current?.focus();
+      boot().__swLandingFocus = false;
+    }
+  }, [inputRef]);
+  // Paste anywhere on the page: a job link lands in the bar. Anything else is left alone.
+  useGlobalPaste(pasted => {
+    if (!isDeliberateLink(pasted)) return false;
+    accept(pasted);
+    inputRef.current?.focus({ preventScroll: true });
+    return true;
+  });
+  const pick = useMemo(() => (bar.link ? pickForLink(bar.link, copy.globeJobOn) : null), [bar.link, copy.globeJobOn]);
+  const company = pick ? { label: pick.company ?? copy.slotUnknownCompany, logo: pick.logo, known: pick.company !== null } : null;
   return (
     <section className="sw-width sw-hero" aria-labelledby="landing-heading">
       <div className="sw-hero-grid">
         <div className="sw-copy">
-          <p className="sw-eyebrow">{copy.eyebrow}</p>
           <h1 className="sw-heading" id="landing-heading">
             <span className="sw-heading-line">{copy.h1Lines[0]} </span>
             <span className="sw-heading-line">{copy.h1Lines[1]} </span>
-            <span className="sw-sr">{copy.h1Sr}</span>
+            {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2)). */}
+            <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
           </h1>
-          <HeroLogoSlot />
-          <p className="sw-support">{copy.support}</p>
-          <p className="sw-choice">{copy.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
-          <LandingSearchForm />
-          <div className="sw-action-helper">
-            <p className="sw-before-signin">{copy.beforeSignin}</p>
-            <LandingReferrerLink />
-          </div>
+          <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<><LandingCreateAccountLink /><LandingReferrerLink /></>} />
+          {/* 23 Dec 2026: the wordmarks leave the hero and sit in the search section, under a line that
+              is true whether or not any of them has a verified referrer today. */}
+          <p className="mt-4 text-g-meta text-g-ink-3" data-testid="landing-search-wordmark-lead">
+            Search open roles at these companies and ask; your request waits free until an employee joins.
+          </p>
+          <HeroLogoSlot company={company} present={presentWordmarks} />
+          {/* Offer search presets only once there are words, never alongside a posting. */}
+          {bar.query && copy.tryChips ? (
+            <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
+              <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
+              {copy.tryChips.map((label, index) => {
+                // SEARCH-try-chips (D-758): a preset opens its destination; it never fills the literal label.
+                const chip = SEARCH_TRY_CHIPS.find(item => item.label === label) ?? SEARCH_TRY_CHIPS[index];
+                return chip ? (
+                  <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => setLocation(chip.href)}>{label}</button>
+                ) : null;
+              })}
+            </div>
+          ) : null}
         </div>
-        <LandingGlobe />
+        <LandingGlobe pick={pick} />
       </div>
       <div className="sw-hero-footer">
         <p className="sw-qualifier">{copy.qualifier.map(line => <span key={line}>{line}</span>)}</p>

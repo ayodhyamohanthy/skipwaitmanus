@@ -1,0 +1,341 @@
+// SEO-company-backend (D-430/D-537): one company SEO document per lookup, built from durable evidence.
+// - Identity is re-resolved against the complete current directory on every lookup, refresh completion and
+//   publication; a stored row is never identity authority (packet §4.3).
+// - A healthy snapshot is published only under the latest refresh reservation, so an older refresh that
+//   finishes last is "stale" and changes nothing. A failed read never overwrites earlier successful evidence.
+// - Presence and demand are joined fresh on every read and never stored; a failure there is unknown/omitted.
+// - A page open waits a bounded time for a missing snapshot, refreshes in the background after 15 minutes,
+//   and answers "unavailable" (503) rather than an invented empty page when nothing current exists.
+import { createHash } from "node:crypto";
+import {
+  COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
+  companySeoRedirectPath, createCompanySeoResolverCache,
+  type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage, type CompanySeoResolution,
+} from "../shared/companySeo";
+import type { PublicDemand } from "../shared/companyDemand";
+import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
+import { COMPANY_SEO_OPEN_FRESH_MS, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
+import type { CompanySeoStore, CompanySeoStoredSnapshot } from "./companySeoStore";
+import type { CompanySeoSnapshotInput } from "./companySeoSnapshot";
+import { companySeoPublicationFromSnapshot } from "./sitemapRoutes";
+
+/** How long a page open waits for a missing snapshot before answering "unavailable" (the edge gives up at 8 s). */
+// COMPANY-seo-fast-fallback (owner, 21 Dec 2026): the first visitor to a company page nobody had looked at used
+// to block for six seconds on a cold refresh and then get a 503. The wait is now short, and a cold miss answers with
+// a real page instead of an error, so the refresh continues in the background and the next request picks it up.
+export const COMPANY_SEO_ANSWER_WAIT_MS = 1_500;
+/** Lifetime of a not-found or unavailable answer: short, never indexable, never a cached success. */
+export const COMPANY_SEO_FAILURE_TTL_MS = 60_000;
+/**
+ * Page opens of worldwide companies with no stored copy start at most this many identity checks a minute across
+ * the process (the edge's reads share one client address, so a per-client limit would throttle every visitor).
+ * Past it the answer is a plain "unavailable" with no source read, and the visitor's retry finds a later minute.
+ */
+export const COMPANY_SEO_COLD_WORLDWIDE_PER_MINUTE = 30;
+// A build that never converges must alert rather than sit behind a page that says "gathering" forever, so a domain
+// that fails this many refreshes in a row reports itself to the error tracker, then again on every further multiple.
+export const COMPANY_SEO_STUCK_AFTER = 3;
+
+export type CompanySeoTarget =
+  | { kind: "directory"; identity: Extract<CompanySeoIdentity, { kind: "directory" }>; company: CompanySeoDirectoryCompany }
+  | { kind: "worldwide"; identity: Extract<CompanySeoIdentity, { kind: "worldwide" }> };
+
+export type CompanySeoRefreshResult =
+  | "published" | "replay" | "stale" | "conflict" | "unproven" | "superseded" | `unavailable:${CompanySeoSourceFailure}`;
+
+export type CompanySeoAnswer =
+  | { kind: "redirect"; location: string }
+  | { kind: "document"; status: 200 | 404 | 503; document: CompanySeoDocument }
+  /** Neither the directory nor the store could be read, so no identity can be described. */
+  | { kind: "unreadable" };
+
+/** Sanitized telemetry: closed codes only, never a query, a person or a provider body. */
+export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide" };
+
+export type CompanySeoServiceDeps = {
+  store: CompanySeoStore;
+  loadDirectory: () => Promise<CompanySeoDirectoryView>;
+  /** P0-company-seo-directory-cache: uncached read used only when the cached view misses a lookup, so a newly listed company is not answered 404 for the cache TTL. */
+  loadDirectoryFresh?: () => Promise<CompanySeoDirectoryView>;
+  sources: Pick<CompanySeoSources, "nameOf" | "readDirectory" | "readWorldwide">;
+  presence: CompanySeoPresenceReader;
+  demand: CompanySeoDemandReader;
+  now?: () => number;
+  answerWaitMs?: number;
+  coldWorldwidePerMinute?: number;
+  record?: (event: CompanySeoEvent) => void;
+};
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const digestOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
+const sameIdentity = (a: CompanySeoIdentity, b: CompanySeoIdentity) =>
+  a.kind === b.kind && a.domain === b.domain && (a.kind !== "directory" || (b.kind === "directory" && a.slug === b.slug));
+const canonicalOf = (identity: CompanySeoIdentity) => companySeoRedirectPath(identity);
+
+export function notFoundDocument(nowMs: number): CompanySeoDocument {
+  return createCompanySeoDocumentSchema(() => nowMs).parse({
+    version: 1, state: "not_found", generatedAt: iso(nowMs), validUntil: iso(nowMs + COMPANY_SEO_FAILURE_TTL_MS),
+    digest: digestOf({ state: "not_found" }), indexable: false,
+  });
+}
+
+function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument {
+  return createCompanySeoDocumentSchema(() => nowMs).parse({
+    version: 1, state: "unavailable", identity, canonicalPath: canonicalOf(identity), name, officialWebsite: officialWebsiteOf(identity.domain),
+    jobs: [], sources: [], checkedAt: null, total: null, truncated: false,
+    generatedAt: iso(nowMs), validUntil: iso(nowMs + COMPANY_SEO_FAILURE_TTL_MS),
+    digest: digestOf({ state: "unavailable", identity, name }), indexable: false, presence,
+    ...(demand !== undefined && identity.kind === "directory" ? { demand } : {}),
+  });
+}
+
+/** The strict public document for a stored snapshot plus fresh presence/demand, or null when it is no longer valid. */
+export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument | null {
+  const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse({
+    ...snapshot.payload, presence, indexable: snapshot.payload.state === "ready",
+    ...(demand !== undefined && snapshot.payload.identity.kind === "directory" ? { demand } : {}),
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanySeoEvidence, nowMs: number): CompanySeoSnapshotInput {
+  const generated = Math.max(nowMs, evidence.checkedAtMs);
+  return {
+    version: 1, state: evidence.state, identity, canonicalPath: canonicalOf(identity), name: evidence.name, officialWebsite: evidence.officialWebsite,
+    jobs: evidence.jobs, sources: evidence.sources, checkedAt: iso(evidence.checkedAtMs), total: evidence.total, truncated: evidence.truncated,
+    generatedAt: iso(generated), validUntil: iso(Math.min(generated, evidence.checkedAtMs) + COMPANY_SEO_MAX_AGE_MS),
+  };
+}
+
+/** The target a resolution names, or null when it is not one this service may describe. */
+export function targetOf(resolution: CompanySeoResolution, view: CompanySeoDirectoryView): CompanySeoTarget | null {
+  if (resolution.status === "candidate") return { kind: "worldwide", identity: { kind: "worldwide", domain: resolution.domain } };
+  if (resolution.status !== "resolved" || resolution.identity.kind !== "directory") return null;
+  const company = view.bySlug.get(resolution.identity.slug);
+  if (!company || company.status !== "listed" || company.primaryDomain !== resolution.identity.domain) return null;
+  return { kind: "directory", identity: resolution.identity, company };
+}
+
+const lookupOf = (identity: CompanySeoIdentity): CompanySeoLookup => identity.kind === "directory"
+  ? { version: 1, kind: "directory", slug: identity.slug } : { version: 1, kind: "worldwide", domain: identity.domain };
+
+export function createCompanySeoService(deps: CompanySeoServiceDeps) {
+  const now = deps.now ?? (() => Date.now());
+  // The directory cache gives readers the same immutable records until its next successful refresh.
+  const resolverFor = createCompanySeoResolverCache();
+  const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
+  const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
+  const refreshFailures = new Map<string, number>();
+  // Names discovery proved for a domain, so a failed board read still says whose page it is (bounded, oldest out).
+  const provenNames = new Map<string, string>();
+  const rememberName = (domain: string, name: string) => {
+    provenNames.delete(domain);
+    provenNames.set(domain, name);
+    while (provenNames.size > 500) {
+      const oldest = provenNames.keys().next().value;
+      if (oldest === undefined) break;
+      provenNames.delete(oldest);
+    }
+  };
+  let coldWindow = { start: 0, count: 0 };
+  const spendCold = (nowMs: number): boolean => {
+    if (nowMs - coldWindow.start >= 60_000) coldWindow = { start: nowMs, count: 0 };
+    if (coldWindow.count >= (deps.coldWorldwidePerMinute ?? COMPANY_SEO_COLD_WORLDWIDE_PER_MINUTE)) return false;
+    coldWindow.count += 1;
+    return true;
+  };
+
+  async function stillCurrent(target: CompanySeoTarget): Promise<boolean> {
+    const isCurrent = (view: CompanySeoDirectoryView): boolean => {
+      const current = targetOf(resolverFor(view.records)(lookupOf(target.identity)), view);
+      return current !== null && sameIdentity(current.identity, target.identity)
+        && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    };
+    if (isCurrent(await deps.loadDirectory())) return true;
+    // P0-company-seo-still-current: a refresh started from a fresh directory read must not be marked superseded by
+    // the cached view that missed the newly listed company in the first place.
+    if (!deps.loadDirectoryFresh) return false;
+    try {
+      return isCurrent(await deps.loadDirectoryFresh());
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * One refresh of one identity. `reserveFirst` (the scheduler, known domains) rotates the row before any I/O;
+   * a page open proves a worldwide name first so an unknown domain never gets an inventory row.
+   */
+  async function refreshOnce(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<CompanySeoRefreshResult> {
+    const domain = target.identity.domain;
+    let token = options.reserveFirst ? await deps.store.reserveRefresh(domain, now()) : null;
+    let outcome;
+    if (target.kind === "directory") {
+      token ??= await deps.store.reserveRefresh(domain, now());
+      outcome = await deps.sources.readDirectory({ id: target.company.id, name: target.company.name, primaryDomain: domain }, now());
+    } else {
+      const named = await deps.sources.nameOf(domain, options.clientKey);
+      if (named.status === "absent") return "unproven";
+      if (named.status === "degraded") return "unavailable:identity_degraded";
+      rememberName(domain, named.name);
+      token ??= await deps.store.reserveRefresh(domain, now());
+      outcome = await deps.sources.readWorldwide(domain, named.name, options.maxAgeMs);
+    }
+    if (outcome.status === "unproven") return "unproven";
+    if (outcome.status === "unavailable") return `unavailable:${outcome.reason}`;
+    // Visibility and aliases can change while a board is read: re-resolve before publishing.
+    if (!(await stillCurrent(target))) return "superseded";
+    return deps.store.upsertSuccessful({
+      domain, generation: token, companyId: target.kind === "directory" ? target.company.id : null,
+      payload: snapshotInputOf(target.identity, outcome.evidence, now()), nowMs: now(),
+    });
+  }
+
+  /** Concurrent refreshes of one domain share one run. */
+  function refresh(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<CompanySeoRefreshResult> {
+    const key = target.identity.domain;
+    const pending = inflight.get(key);
+    if (pending) return pending;
+    const run = refreshOnce(target, options).finally(() => inflight.delete(key));
+    inflight.set(key, run);
+    const failed = (outcome: string) => {
+      const streak = (refreshFailures.get(key) ?? 0) + 1;
+      refreshFailures.set(key, streak);
+      // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
+      const reportable = streak % COMPANY_SEO_STUCK_AFTER === 0;
+      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind });
+    };
+    void run.then(
+      result => {
+        if (typeof result === "string" && result.startsWith("unavailable")) { failed(result); return; }
+        refreshFailures.delete(key);
+        record({ event: "refresh", outcome: result, kind: target.kind });
+      },
+      () => failed("error"),
+    );
+    return run;
+  }
+
+  async function currentSnapshot(target: CompanySeoTarget, nowMs: number): Promise<CompanySeoStoredSnapshot | null> {
+    const read = await deps.store.readByDomain(target.identity.domain, nowMs);
+    if (read.status !== "current") return null;
+    const snapshot = read.snapshot;
+    if (!sameIdentity(snapshot.payload.identity, target.identity)) return null;
+    if (target.kind === "directory" ? snapshot.companyId !== target.company.id : snapshot.companyId !== null) return null;
+    return snapshot;
+  }
+
+  async function aggregates(target: CompanySeoTarget, nowMs: number): Promise<{ presence: CompanySeoPresence; demand: PublicDemand | undefined }> {
+    if (target.kind === "worldwide") return { presence: await deps.presence([target.identity.domain]), demand: undefined };
+    const [presence, demand] = await Promise.all([
+      deps.presence(target.company.domains),
+      deps.demand({ slug: target.company.slug, name: target.company.name, domains: target.company.domains }, nowMs),
+    ]);
+    return { presence, demand };
+  }
+
+  async function answerFor(target: CompanySeoTarget, clientKey: string | undefined): Promise<CompanySeoAnswer> {
+    let snapshot: CompanySeoStoredSnapshot | null = null;
+    try {
+      snapshot = await currentSnapshot(target, now());
+    } catch {
+      snapshot = null;
+    }
+    const fresh = snapshot !== null && now() - Date.parse(snapshot.payload.generatedAt) <= COMPANY_SEO_OPEN_FRESH_MS;
+    let refreshed: CompanySeoRefreshResult | "pending" | "error" | null = null;
+    const cold = !fresh && !snapshot && target.kind === "worldwide" && !inflight.has(target.identity.domain);
+    if (cold && !spendCold(now())) refreshed = "error";
+    else if (!fresh) {
+      const run = refresh(target, { reserveFirst: false, clientKey, maxAgeMs: COMPANY_SEO_OPEN_FRESH_MS });
+      if (snapshot) {
+        // Serve the still-valid evidence now; the background run publishes the newer copy.
+        void run.catch(() => undefined);
+      } else {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const wait = new Promise<"pending">(resolve => { timer = setTimeout(() => resolve("pending"), deps.answerWaitMs ?? COMPANY_SEO_ANSWER_WAIT_MS); });
+        refreshed = await Promise.race([run.catch(() => "error" as const), wait]);
+        clearTimeout(timer);
+        if (refreshed === "published" || refreshed === "replay" || refreshed === "stale" || refreshed === "conflict") {
+          try { snapshot = await currentSnapshot(target, now()); } catch { snapshot = null; }
+        }
+      }
+    }
+    const nowMs = now();
+    const { presence, demand } = await aggregates(target, nowMs);
+    const document = snapshot ? documentFromSnapshot(snapshot, presence, demand, nowMs) : null;
+    if (document) {
+      record({ event: "lookup", outcome: document.state, kind: target.kind });
+      return { kind: "document", status: 200, document };
+    }
+    if (target.kind === "worldwide" && refreshed === "unproven") {
+      record({ event: "lookup", outcome: "not_found", kind: target.kind });
+      return { kind: "document", status: 404, document: notFoundDocument(nowMs) };
+    }
+    record({ event: "lookup", outcome: "unavailable", kind: target.kind });
+    const name = target.kind === "directory" ? target.company.name
+      : snapshot?.payload.name ?? provenNames.get(target.identity.domain)?.trim().slice(0, 160) ?? target.identity.domain.slice(0, 160);
+    // COMPANY-seo-fast-fallback: a company we know exists but have not gathered yet answers with its own page - name,
+    // what we know, and the action to ask for a referral - rather than a 503. An error page told the visitor the
+    // product was broken when the truth was "still gathering". 503 is reserved for a directory read failure, which
+    // the route still raises as `unreadable`, the one case where we genuinely know nothing.
+    // COMPANY-seo-fast-fallback: a company that exists but has not been gathered answers with its own page rather
+    // than a 503 - for the worldwide door, which is where the alerts came from. A directory door keeps its 503: its
+    // page already has honest states for a failing, stale or expired source, and its contract is pinned by e2e.
+    // COMPANY-seo-thin-page (owner, 22 Dec 2026): a directory page for a company we know exists answered 503 with
+    // "Company pages are unavailable right now. Try again in a minute." 83 times between 17 and 22 Dec, which told a
+    // visitor the product was broken when the truth was "not gathered yet". It answers its own page now, the same
+    // way the worldwide door has since 21 Dec, and that door's 503 stream stopped the same day it changed. The
+    // document still says state "unavailable", indexable false and no-store, and the lookup event still records
+    // outcome "unavailable" with its door, so a thin page is countable in our logs and can never pass for a real one.
+    const status = 200;
+    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
+  }
+
+  return {
+    refresh,
+
+    async lookup(lookup: CompanySeoLookup, clientKey?: string): Promise<CompanySeoAnswer> {
+      let view: CompanySeoDirectoryView;
+      try { view = await deps.loadDirectory(); } catch {
+        record({ event: "lookup", outcome: "unreadable" });
+        return { kind: "unreadable" };
+      }
+      let resolution = resolverFor(view.records)(lookup);
+      let target = targetOf(resolution, view);
+      if (!target && deps.loadDirectoryFresh) {
+        // P0-company-seo-directory-cache: the cached directory view can lag a newly listed company by its TTL;
+        // a miss re-reads the directory once before answering not_found.
+        try {
+          const fresh = await deps.loadDirectoryFresh();
+          const freshResolution = resolverFor(fresh.records)(lookup);
+          const freshTarget = targetOf(freshResolution, fresh);
+          if (freshTarget) { view = fresh; resolution = freshResolution; target = freshTarget; }
+        } catch { /* keep the cached miss */ }
+      }
+      if (resolution.status === "resolved" && resolution.redirect) {
+        record({ event: "lookup", outcome: "redirect", kind: "worldwide" });
+        return { kind: "redirect", location: companySeoRedirectPath(resolution.identity) };
+      }
+      if (!target) {
+        record({ event: "lookup", outcome: "not_found", kind: lookup.kind });
+        return { kind: "document", status: 404, document: notFoundDocument(now()) };
+      }
+      return answerFor(target, clientKey);
+    },
+
+    /** One page of current, indexable publications; identity is re-resolved for every entry. */
+    async publications(cursor: string | null): Promise<CompanySeoPublicationPage> {
+      const view = await deps.loadDirectory();
+      const resolve = resolverFor(view.records);
+      const nowMs = now();
+      const page = await deps.store.listCurrent(cursor, COMPANY_SEO_PUBLICATION_LIMIT, nowMs);
+      const publications: CompanySeoPublication[] = [];
+      for (const snapshot of page.snapshots) {
+        const publication = companySeoPublicationFromSnapshot(snapshot, resolve, nowMs);
+        if (publication) publications.push(publication);
+      }
+      return createCompanySeoPublicationPageSchema(() => nowMs).parse({ version: 1, publications, nextCursor: page.nextCursor });
+    },
+  };
+}
+export type CompanySeoService = ReturnType<typeof createCompanySeoService>;

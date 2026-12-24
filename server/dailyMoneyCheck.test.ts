@@ -1,9 +1,11 @@
 // D-065 daily money check: the job reconciles, reports, and never writes.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, subscriptionEvents, tokenTransactions } from "../drizzle/schema";
+import { bandedCheckoutIntents, employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, subscriptionEvents, tokenTransactions } from "../drizzle/schema";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, REFERRAL_TIMERS_SINCE } from "../shared/referral";
 import { listRecentPayments, PROVIDER_RECON_MAX_PAGES, type ProviderPayment } from "./chargebeeAccountApi";
-import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDoublyReversedSpends, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
+import { currentChargebeeSite } from "./chargebeeApi";
+import { bandedRuntime, type BandedCheckoutDeps } from "./bandedCheckout";
+import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDoublyReversedSpends, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, listUnmatchedRefunds, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
 import { DAY_MS, LINK_OWNER, NOW as KIT_NOW, allocatedSlot, askRow, claimEvent, daysAgo, seedHeldAsks, spendRow, store } from "./heldAsk.testkit";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), sendEmail: vi.fn(), recordActivity: vi.fn() }));
@@ -61,6 +63,28 @@ describe("daily-money-check (D-065)", () => {
     expect(output).toEqual({ processed: 3, failed: 0 });
     expect(sent).toEqual([]);
     expect(activity).toEqual([]);
+  });
+
+  it("flags a TEST-marked ledger row on a non-demo account as an incident (D-393 (4))", async () => {
+    const { deps, sent } = makeDeps({
+      listDemoTestLedgerRows: vi.fn(async () => [
+        { id: 42, userId: 77, kind: "purchase", referenceId: "demo-test:inv_1:early", email: "real@example.com" },
+      ]),
+    });
+    await runJob(deps);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(sent[0]!.text).toContain("demo_test_ledger_on_non_demo_account: ledger row #42 (user #77, purchase)");
+  });
+
+  it("keeps the demo seeker's own TEST-marked ledger rows out of real findings (D-393 (4))", async () => {
+    const { deps, sent } = makeDeps({
+      listDemoTestLedgerRows: vi.fn(async () => [
+        { id: 43, userId: 9, kind: "plan_grant", referenceId: "demo-test:sub_test:early:1", email: "  SEEKER@reviewer.skipwait.me " },
+      ]),
+    });
+    await runJob(deps);
+    expect(sent).toEqual([]);
   });
 
   it("wallet mismatches and integrity faults reach the owner email with their detail", async () => {
@@ -708,12 +732,12 @@ describe("provider payment reconciliation (D-100.provider-recon)", () => {
   });
   const HOUR = 3_600_000;
 
-  it("R1: while PROVIDER_RECON_ENABLED is false the job never asks Chargebee and reports nothing", async () => {
+  it("R1: with providerReconEnabled false the job never asks Chargebee and reports nothing (rollback)", async () => {
     const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
     const listReceiptsPaidSince = vi.fn(async () => []);
     const { deps, sent } = makeDeps({ listProviderPaymentsSince, listReceiptsPaidSince });
-    await runJob(deps);
-    expect(PROVIDER_RECON_ENABLED).toBe(false);
+    await createDailyMoneyCheck(deps, { providerReconEnabled: false })({ nowMs: NOW.getTime(), windowKey: "2026-10-19T02:00Z" });
+    expect(PROVIDER_RECON_ENABLED).toBe(true);
     expect(listProviderPaymentsSince).not.toHaveBeenCalled();
     expect(listReceiptsPaidSince).not.toHaveBeenCalled();
     expect(sent).toEqual([]);
@@ -740,6 +764,42 @@ describe("provider payment reconciliation (D-100.provider-recon)", () => {
     });
     await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
     expect(sent).toEqual([]);
+  });
+
+  it("D-707: a clean coverage read is a note, not a finding, so the day's check does not email on its own", async () => {
+    const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
+    const readProviderReceiptsSince = vi.fn(async () => ({ receipts: [receipt()], packInvoiceIds: ["inv_1"], unusableInvoiceIds: [], unverifiablePacks: 0, employerRows: 0, giftRows: 0, subscriptionPaidEvents: 0 }));
+    const { deps, sent } = makeDeps({ listProviderPaymentsSince, readProviderReceiptsSince });
+    const output = await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
+    expect(readProviderReceiptsSince).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([]);
+    expect(output.failed).toBe(0);
+    expect(output.notes?.some(line => line.startsWith("provider_recon_coverage:"))).toBe(true);
+  });
+
+  it("D-707: a real coverage gap stays a finding and the email names the coverage line with its counts", async () => {
+    const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
+    const readProviderReceiptsSince = vi.fn(async () => ({ receipts: [receipt()], packInvoiceIds: ["inv_1"], unusableInvoiceIds: [], unverifiablePacks: 2, employerRows: 0, giftRows: 0, subscriptionPaidEvents: 0 }));
+    const { deps, sent } = makeDeps({ listProviderPaymentsSince, readProviderReceiptsSince });
+    const output = await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
+    expect(output.failed).toBe(0);
+    expect(output.notes ?? []).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(sent[0]!.text).toContain("provider_recon_coverage:");
+    expect(sent[0]!.text).toContain("2 pack row(s) lack usable paid evidence");
+  });
+
+  it("D-707: a clean coverage line is listed as informational beside a real finding, never counted", async () => {
+    const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
+    const readProviderReceiptsSince = vi.fn(async () => ({ receipts: [receipt()], packInvoiceIds: ["inv_1"], unusableInvoiceIds: [], unverifiablePacks: 0, employerRows: 0, giftRows: 0, subscriptionPaidEvents: 0 }));
+    const { deps, sent } = makeDeps({ listProviderPaymentsSince, readProviderReceiptsSince, listParkedPayments: vi.fn(async () => [{ id: 77, amount: 99, currency: "INR", reconciliationReason: "unmatched", createdAt: NOW } as never]) });
+    await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(sent[0]!.text).toContain("parked payment: #77");
+    expect(sent[0]!.text).toContain("Coverage (informational, not counted as findings):");
+    expect(sent[0]!.text).toContain("provider_recon_coverage:");
   });
 
   it("R2c: a payment two minutes old whose webhook has not arrived yet is not a finding (F3)", async () => {
@@ -892,6 +952,7 @@ describe("provider payment reconciliation (D-100.provider-recon)", () => {
               currency_code: second ? "usd" : "inr",
               date: 1700000000,
               status: "success",
+              subscription_id: second ? undefined : "sub_1",
               customer_id: "c_1",
               card: { last4: "4242" },
               linked_invoices: second ? [] : [{ invoice_id: "inv_1", applied_amount: 9900, applied_at: 1700000000, invoice_status: "paid" }],
@@ -904,7 +965,7 @@ describe("provider payment reconciliation (D-100.provider-recon)", () => {
     try {
       const payments = await listRecentPayments({ site: "fixture-test", apiKey: "k" }, { since: new Date("2026-10-18T02:00:00Z"), until: new Date("2026-10-19T01:00:00Z") });
       expect(payments).toEqual([
-        { id: "txn_1", amount: 9900, currency: "INR", status: "success", date: new Date(1700000000 * 1000), applications: [{ invoiceId: "inv_1", amount: 9900 }] },
+        { id: "txn_1", amount: 9900, currency: "INR", status: "success", date: new Date(1700000000 * 1000), subscriptionId: "sub_1", applications: [{ invoiceId: "inv_1", amount: 9900 }] },
         { id: "txn_2", amount: 499, currency: "USD", status: "success", date: new Date(1700000000 * 1000), applications: [] },
       ]);
       expect(calls).toHaveLength(2);
@@ -1057,21 +1118,42 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     id: "txn_paid", amount: 10900, currency: "INR", status: "success", date: paidAt,
     applications: [{ invoiceId: "inv_paid", amount: 10900 }], ...overrides,
   });
+  const bandedIntent = (overrides: Partial<typeof bandedCheckoutIntents.$inferSelect> = {}): typeof bandedCheckoutIntents.$inferSelect => ({
+    id: 1, site: "test", checkoutIntentId: "bp_fixture", userId: 7, kind: "plan", planId: "early_to_mid",
+    billingRoute: "IN", currency: "INR", expectedTotal: 49900, fingerprint: "f".repeat(64), cart: {},
+    hostedPageId: "hp_banded", invoiceId: null, subscriptionId: "sub_banded", status: "fulfilled",
+    failureReason: null, createdAt: paidAt, updatedAt: paidAt, expiresAt: new Date(paidAt.getTime() + 6 * HOUR),
+    replayDeadline: new Date(paidAt.getTime() + HOUR), lastCheckedAt: paidAt, fulfilledAt: paidAt, ...overrides,
+  });
+  function providerFetch(payments: ProviderPayment[], expectUrl?: string) {
+    return vi.fn(async (url: string, init?: RequestInit) => {
+      expect(String(url)).toContain(expectUrl ?? "https://fixture-test.chargebee.com/api/v2/transactions?");
+      expect(init?.method).toBe("GET");
+      return Response.json({ list: payments.map(row => ({ transaction: {
+        id: row.id, amount: row.amount, currency_code: row.currency, status: row.status, date: row.date.getTime() / 1000,
+        ...(row.subscriptionId ? { subscription_id: row.subscriptionId } : {}),
+        linked_invoices: row.applications.map(link => ({ invoice_id: link.invoiceId, applied_amount: link.amount })),
+      } })) });
+    });
+  }
   async function runDefault(payments: ProviderPayment[] = [providerPayment()]) {
-    const fetchMock = vi.fn(async () => Response.json({ list: payments.map(row => ({ transaction: {
-      id: row.id, amount: row.amount, currency_code: row.currency, status: row.status, date: row.date.getTime() / 1000,
-      linked_invoices: row.applications.map(link => ({ invoice_id: link.invoiceId, applied_amount: link.amount })),
-    } })) }));
+    const fetchMock = providerFetch(payments);
     vi.stubGlobal("fetch", fetchMock);
-    const tables = [paymentFulfillments, operationalActivityLogs, employerPaymentFulfillments, giftSubscriptionFulfillments, subscriptionEvents, tokenTransactions];
+    const tables = [paymentFulfillments, operationalActivityLogs, employerPaymentFulfillments, giftSubscriptionFulfillments, subscriptionEvents, tokenTransactions, bandedCheckoutIntents];
     const before = tables.map(table => store.rows(table));
     const output = await createDailyMoneyCheck(undefined, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "h1-default" });
     expect(output.failed).toBe(0);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(tables.map(table => store.rows(table))).toEqual(before);
-    // Existing daily-check alert delivery/activity are the only permitted effects.
-    expect(mocks.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.daily_money_check_alert" }));
-    return String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    // Existing daily-check alert delivery/activity are the only permitted effects. A run with nothing
+    // to report sends no owner email; its coverage line comes back as a note instead.
+    const emailed = String(mocks.sendEmail.mock.calls[0]?.[0].text ?? "");
+    if (emailed) {
+      expect(mocks.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.daily_money_check_alert" }));
+    } else {
+      expect(mocks.recordActivity).not.toHaveBeenCalled();
+    }
+    return [emailed, ...(output.notes ?? [])].filter(Boolean).join("\n");
   }
   const comparisonFinding = /provider_payment_unrecorded|provider_amount_mismatch|receipt_without_provider_payment|provider_recon_unavailable/;
 
@@ -1238,15 +1320,163 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     expect(text).not.toMatch(/provider_amount_mismatch|provider_payment_unrecorded|receipt_without_provider_payment/);
   });
 
-  it("R32: the default production switch prevents provider and receipt reads", async () => {
+  it("R32: rollback disables provider and receipt reads while the release switch is on", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     store.failReads(subscriptionEvents);
-    const output = await createDailyMoneyCheck()({ nowMs: NOW.getTime(), windowKey: "h1-off" });
-    expect(PROVIDER_RECON_ENABLED).toBe(false);
+    const output = await createDailyMoneyCheck(undefined, { providerReconEnabled: false })({ nowMs: NOW.getTime(), windowKey: "h1-off" });
+    expect(PROVIDER_RECON_ENABLED).toBe(true);
     expect(output.failed).toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.sendEmail).not.toHaveBeenCalled();
     expect(mocks.recordActivity).not.toHaveBeenCalled();
+  });
+
+  it("H1a: the production check reads the live site the banded checkout charges and covers plan and extra-referral invoices", async () => {
+    vi.stubEnv("BILLING_ENV", "live");
+    vi.stubEnv("CHARGEBEE_LIVE_SITE", "skipwait-live");
+    vi.stubEnv("CHARGEBEE_LIVE_API_KEY", "live-key");
+    vi.stubEnv("CHARGEBEE_LIVE_WEBHOOK_SECRET", "live-secret");
+    expect(currentChargebeeSite()).toMatchObject({ environment: "live", site: "skipwait-live" });
+    expect(bandedRuntime({} as BandedCheckoutDeps)).toMatchObject({ environment: "live", site: "skipwait-live" });
+    const planAt = new Date(NOW.getTime() - 10 * HOUR);
+    store.reset([[bandedCheckoutIntents, [
+      bandedIntent({ id: 1, site: "live", checkoutIntentId: "bp_live_plan", kind: "plan", planId: "early_to_mid", subscriptionId: "sub_live_plan", expectedTotal: 49900, fulfilledAt: planAt }),
+      bandedIntent({ id: 2, site: "live", checkoutIntentId: "br_live_extra", kind: "referral", planId: "early_to_mid", invoiceId: "inv_live_extra", subscriptionId: null, expectedTotal: 29900, fulfilledAt: planAt }),
+    ]]]);
+    const payments: ProviderPayment[] = [
+      { id: "txn_live_plan", amount: 49900, currency: "INR", status: "success", date: planAt, subscriptionId: "sub_live_plan", applications: [{ invoiceId: "inv_live_plan", amount: 49900 }] },
+      { id: "txn_live_extra", amount: 29900, currency: "INR", status: "success", date: planAt, applications: [{ invoiceId: "inv_live_extra", amount: 29900 }] },
+    ];
+    const fetchMock = providerFetch(payments, "https://skipwait-live.chargebee.com/api/v2/transactions?");
+    vi.stubGlobal("fetch", fetchMock);
+    const before = store.rows(bandedCheckoutIntents);
+    const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-live" });
+    expect(output.failed).toBe(0);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const text = [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].join("\n");
+    expect(text).toContain("reading Chargebee live site skipwait-live");
+    expect(text).toContain("comparing Chargebee legacy packs, banded plans and extra-referral invoices");
+    expect(text).toContain("1 banded plan row(s) and 1 extra-referral row(s) read");
+    expect(text).toContain("0 unknown-kind invoice(s), 0 unusable evidence invoice(s)");
+    expect(text).toContain("0 site mismatch(es)");
+    expect(text).not.toMatch(comparisonFinding);
+    expect(store.rows(bandedCheckoutIntents)).toEqual(before);
+  });
+
+  it("H1b: a banded intent stamped with another site than the check reads is a finding, never silence", async () => {
+    store.reset([[bandedCheckoutIntents, [
+      bandedIntent({ id: 7, site: "live", checkoutIntentId: "br_wrong_site", kind: "referral", planId: null, invoiceId: "inv_wrong_site", subscriptionId: null, expectedTotal: 29900, fulfilledAt: paidAt }),
+      bandedIntent({ id: 8, site: "live", checkoutIntentId: "bp_wrong_site", kind: "plan", planId: "early_to_mid", subscriptionId: "sub_wrong_site", fulfilledAt: paidAt }),
+    ]]]);
+    const fetchMock = providerFetch([{ id: "txn_wrong_site", amount: 29900, currency: "INR", status: "success", date: paidAt, applications: [{ invoiceId: "inv_wrong_site", amount: 29900 }] }]);
+    vi.stubGlobal("fetch", fetchMock);
+    const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-site-mismatch" });
+    expect(output.failed).toBe(0);
+    const text = String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    expect(text).toContain("provider_recon_site_mismatch: banded referral checkout intent #7 (br_wrong_site) is stamped live, but this check reads the test site fixture-test; it was not compared");
+    expect(text).toContain("provider_recon_site_mismatch: banded plan checkout intent #8 (bp_wrong_site) is stamped live");
+    expect(text).toContain("2 site mismatch(es)");
+    expect(text).toContain("skipped 1 provider payment(s) covering 1 invoice(s) (1 unknown-kind invoice(s), 0 unusable evidence invoice(s))");
+    expect(text).not.toContain("provider_payment_unrecorded");
+  });
+
+  it("H1c: a banded plan invoice is covered through its subscription and a different paid amount is a finding", async () => {
+    store.reset([[bandedCheckoutIntents, [bandedIntent({ id: 3, checkoutIntentId: "bp_plan_mismatch", subscriptionId: "sub_plan_2", expectedTotal: 49900, currency: "INR", fulfilledAt: paidAt })]]]);
+    const fetchMock = providerFetch([{ id: "txn_plan_2", amount: 39900, currency: "INR", status: "success", date: paidAt, subscriptionId: "sub_plan_2", applications: [{ invoiceId: "inv_plan_2", amount: 39900 }] }]);
+    vi.stubGlobal("fetch", fetchMock);
+    const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-plan-mismatch" });
+    expect(output.failed).toBe(0);
+    const text = [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].join("\n");
+    expect(text).toContain("1 banded plan row(s) and 0 extra-referral row(s) read");
+    expect(text).toContain("0 unknown-kind invoice(s), 0 unusable evidence invoice(s)");
+    expect(text).toContain("provider_amount_mismatch: invoice inv_plan_2 is recorded as 49900 INR, Chargebee payment txn_plan_2 says 39900 INR");
+  });
+
+  it("H1d: a fulfilled banded plan with no successful provider payment is a missing-receipt finding", async () => {
+    store.reset([[bandedCheckoutIntents, [bandedIntent({ id: 4, checkoutIntentId: "bp_plan_missing", subscriptionId: "sub_plan_missing", expectedTotal: 49900, currency: "INR", fulfilledAt: paidAt })]]]);
+    const fetchMock = providerFetch([]);
+    vi.stubGlobal("fetch", fetchMock);
+    const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-plan-missing" });
+    expect(output.failed).toBe(0);
+    const text = [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].join("\n");
+    expect(text).toContain("receipt_without_provider_payment: banded plan subscription sub_plan_missing (49900 INR) is recorded as fulfilled, but Chargebee lists no successful payment for it in the window");
+    expect(text).toContain("1 banded plan row(s)");
+  });
+
+  it("H1e: an extra-referral receipt with no Chargebee payment is a missing-receipt finding", async () => {
+    store.reset([[bandedCheckoutIntents, [bandedIntent({ id: 5, checkoutIntentId: "br_extra_missing", kind: "referral", planId: null, invoiceId: "inv_extra_missing", subscriptionId: null, expectedTotal: 29900, currency: "INR", fulfilledAt: paidAt })]]]);
+    const fetchMock = providerFetch([]);
+    vi.stubGlobal("fetch", fetchMock);
+    const text = await runDefault([]);
+    expect(text).toContain("receipt_without_provider_payment: invoice inv_extra_missing (29900 INR) is recorded as paid, but Chargebee lists no successful payment for it in the window");
+    expect(text).toContain("1 extra-referral row(s) read");
+  });
+
+  it("H1f: an invoice matching no pack or banded receipt is reported as an unknown-kind count, never silently skipped", async () => {
+    const text = await runDefault([{ id: "txn_unknown", amount: 1234, currency: "INR", status: "success", date: paidAt, applications: [{ invoiceId: "inv_unknown_a", amount: 700 }, { invoiceId: "inv_unknown_b", amount: 534 }] }]);
+    expect(text).toContain("skipped 1 provider payment(s) covering 2 invoice(s) (2 unknown-kind invoice(s), 0 unusable evidence invoice(s))");
+    expect(text).not.toMatch(comparisonFinding);
+  });
+
+  it("H1g: a truncated banded receipt read is reported as provider_recon_unavailable", async () => {
+    const overflow = RECEIPT_RECON_BATCH + 1;
+    store.reset([[bandedCheckoutIntents, Array.from({ length: overflow }, (_, i) => bandedIntent({ id: i + 1, checkoutIntentId: `br_trunc_${i}`, kind: "referral", planId: null, invoiceId: `inv_trunc_${i}`, subscriptionId: null, fulfilledAt: paidAt }))]]);
+    const fetchMock = providerFetch([]);
+    vi.stubGlobal("fetch", fetchMock);
+    const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-truncated" });
+    expect(output.failed).toBe(0);
+    const text = String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    expect(text).toContain("provider_recon_unavailable");
+    expect(text).toContain("provider_recon_truncated");
+    expect(text).not.toContain("provider_payment_unrecorded");
+  });
+});
+
+describe("MONEY-check-unmatched-refund-scan: unmatched refunds over the in-memory database (D-803)", () => {
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const refundLog = (id: number, over: Record<string, unknown> = {}) => ({
+    id, actorUserId: null, action: "billing.refund_needs_review", outcome: "failure",
+    resourceType: "chargebee_invoice", resourceId: `inv_${id}`, companyDomain: null,
+    metadata: JSON.stringify({ eventId: `ev_${id}`, reason: "refund_unmatched", paymentId: null }),
+    createdAt: new Date("2026-10-18T11:00:00Z"), ...over,
+  });
+  const parkedRefund = (id: number) => refundLog(id, {
+    resourceType: "payment_fulfillment", resourceId: String(id),
+    metadata: JSON.stringify({ reason: "refund_partial", eventId: `ev_${id}`, invoiceId: `inv_${id}`, refundAmount: 500, refundCurrency: "INR", amount: 9900, currency: "INR", tokenCount: 4 }),
+  });
+
+  it("reports only invoice-level rows with no positive paymentId, never a payment-level parked refund", async () => {
+    store.reset([[operationalActivityLogs, [
+      // A matched refund parked for review: payment-level row, metadata without paymentId (server/db.ts park()).
+      parkedRefund(1),
+      // The invoice-level unmatched marker: resourceType chargebee_invoice, paymentId null.
+      refundLog(2),
+      // An invoice-level matched row: paymentId 7.
+      refundLog(3, { metadata: JSON.stringify({ eventId: "ev_3", reason: "refund_partial", paymentId: 7 }) }),
+    ]]]);
+    const { deps, sent } = makeDeps({ listUnmatchedRefunds });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "2026-10-18T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("unmatched refund: log #2 (inv_2");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #1");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #3");
+  });
+
+  it("still reports an unmatched refund written after 500 matched rows", async () => {
+    const rows = Array.from({ length: 500 }, (_, index) => parkedRefund(index + 1));
+    rows.push(refundLog(501));
+    store.reset([[operationalActivityLogs, rows]]);
+    const { deps, sent } = makeDeps({ listUnmatchedRefunds });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "2026-10-18T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("unmatched refund: log #501 (inv_501");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #1 ");
   });
 });

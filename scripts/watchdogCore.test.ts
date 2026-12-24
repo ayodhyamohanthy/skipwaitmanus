@@ -9,6 +9,7 @@ import {
   evaluateProbe,
   initialState,
   parseState,
+  probeRequestHeaders,
   roundFailed,
   settle,
   weeklyDue,
@@ -360,5 +361,64 @@ describe("content", () => {
       expect(t).not.toContain("<");
       expect(t, t).toMatch(allowed);
     }
+  });
+});
+
+// OPS-status-probes (D-717, D-019, D-153): the probe POSTs carry the trusted Origin the
+// login-CSRF guard asks for, so the healthy email-code route answers its expected 400.
+describe("probe request headers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("adds Origin to POST probes and not to GET probes", () => {
+    expect(probeRequestHeaders(spec("email-code-send"), BASE)).toEqual({
+      "User-Agent": "skipwait-watchdog",
+      Accept: "application/json, text/html",
+      "Content-Type": "application/json",
+      Origin: "https://skipwait.me",
+    });
+    expect(probeRequestHeaders(spec("otp-send"), "https://skipwait.me/status").Origin).toBe("https://skipwait.me");
+    for (const name of ["home", "ready", "latency", "jobs", "catalog", "signin-google"] as const) {
+      const headers = probeRequestHeaders(spec(name), BASE);
+      expect(headers.Origin, name).toBeUndefined();
+      expect(headers["Content-Type"], name).toBeUndefined();
+    }
+  });
+
+  it("runWatchdog sends Origin on the email-code-send probe and its 400 keeps the state up", async () => {
+    const calls: Array<{ url: string; method: string; headers: Headers }> = [];
+    const response = (body: unknown, status: number, headers: Record<string, string> = {}) =>
+      new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, method: init?.method ?? "GET", headers: new Headers(init?.headers) });
+      const path = new URL(url).pathname;
+      if (path === "/") return new Response('<html><head><meta name="git-commit" content="abc" /></head></html>', { status: 200, headers: { "Content-Type": "text/html" } });
+      if (path === "/api/health/ready") return response({ ok: true, state: "ready" }, 200);
+      if (path === "/api/health/latency") return response({ ok: true, dbRoundTripMs: 50 }, 200);
+      if (path === "/api/health/jobs") return response({ ok: true }, 200);
+      if (path === "/api/plans/catalog") return response({ packs: [] }, 200);
+      if (path === "/api/auth/workos/sign-in") return new Response("", { status: 302, headers: { location: okLocation } });
+      if (path === "/api/auth/otp/send") return response({ error: "Enter a valid work email address" }, 400);
+      if (path === "/api/auth/workos/email-code/send") {
+        // The real route's login-CSRF guard answers 403 without a trusted Origin.
+        if (new Headers(init?.headers).get("Origin") !== "https://skipwait.me") {
+          return response({ error: "This request did not come from skipwait.me. Refresh the page and try again." }, 403);
+        }
+        return response({ error: "Enter a valid email address" }, 400);
+      }
+      return new Response("unexpected", { status: 500 });
+    }));
+    let saved = "";
+    await runWatchdog({
+      WATCHDOG_STATE: {
+        get: async () => null,
+        put: async (_key: string, value: string) => { saved = value; },
+      },
+      WATCHDOG_BASE_URL: BASE,
+    });
+    const email = calls.find(c => new URL(c.url).pathname === "/api/auth/workos/email-code/send");
+    expect(email?.method).toBe("POST");
+    expect(email?.headers.get("Origin")).toBe("https://skipwait.me");
+    expect(parseState(saved, Date.now())).toMatchObject({ state: "up", failing: [] });
   });
 });

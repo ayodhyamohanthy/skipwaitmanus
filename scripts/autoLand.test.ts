@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, prNumberOf, releaseHoldLine, runAutoLand } from "./autoLand.mjs";
+import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, prNumberOf, releaseHoldLine, runAutoLand, UPDATE_BEHIND_BRANCHES } from "./autoLand.mjs";
 
 // PICKER-auto-land (D-371): green, in-sync task pull requests land on their own.
 const SHA = "a".repeat(40);
@@ -68,9 +68,24 @@ describe("runAutoLand", () => {
   const c = (number: number, quietHours: number | null = 3) => ({ id: `T${number}`, number, branch: `agent/queue/t${number}`, sha: SHA, quietHours });
   const pr = (number: number, extra: object = {}) => ({ ...base, head: { ref: `agent/queue/t${number}`, sha: SHA }, ...extra });
 
-  it("marks a draft ready, updates a behind branch and turns auto-merge on", async () => {
+  it("does not update a branch only because it is behind main (D-542: the up-to-date rule is off)", async () => {
+    expect(UPDATE_BEHIND_BRANCHES).toBe(false);
     const h = harness({ 1: pr(1, { draft: true, mergeable_state: "behind" }) });
     const r = await runAutoLand([c(1)], h.io);
+    expect(h.calls).toEqual(["read 1", "ready N", "auto N"]);
+    expect(r).toEqual([{ id: "T1", number: 1, outcome: "queued", detail: "ready, auto-merge on" }]);
+  });
+
+  it("still reports a conflicting branch to its holder without updating it", async () => {
+    const h = harness({ 5: pr(5, { mergeable_state: "dirty" }) });
+    const r = await runAutoLand([c(5)], h.io);
+    expect(h.calls).toEqual(["read 5"]);
+    expect(r[0]).toEqual({ id: "T5", number: 5, outcome: "conflict", detail: "merge conflict with main; the holder merges main" });
+  });
+
+  it("with updateBehind on, marks a draft ready, updates a behind branch and turns auto-merge on", async () => {
+    const h = harness({ 1: pr(1, { draft: true, mergeable_state: "behind" }) });
+    const r = await runAutoLand([c(1)], h.io, { updateBehind: true });
     expect(h.calls).toEqual(["read 1", "ready N", "update 1 a", "auto N"]);
     expect(r).toEqual([{ id: "T1", number: 1, outcome: "queued", detail: "ready, updated with main, auto-merge on" }]);
     expect(h.lines).toEqual(["auto-land: T1 #1 queued (ready, updated with main, auto-merge on)"]);
@@ -121,7 +136,7 @@ describe("runAutoLand", () => {
 
   it("never merges a behind or draft PR over REST", async () => {
     const h = harness({ 13: pr(13, { mergeable_state: "behind" }) }, { auto: "GitHub GraphQL answered 403" });
-    const r = await runAutoLand([c(13)], h.io);
+    const r = await runAutoLand([c(13)], h.io, { updateBehind: true });
     expect(r[0].outcome).toBe("error");
     expect(h.calls).toEqual(["read 13", "update 13 a", "auto N"]);
   });
@@ -150,7 +165,7 @@ describe("release hold (D-376)", () => {
 
   it("lands only a registered release fix while the live release is red", () => {
     expect(ids(red)).toEqual(["FIX", "INC"]);
-    expect(releaseHoldLine(red)).toBe(`live release ${REL.slice(0, 8)} is red on lights 5, 7; only a registered release fix lands (D-212, D-376)`);
+    expect(releaseHoldLine(red)).toBe(`live release ${REL.slice(0, 8)} is red on lights 5, 7; only a registered release fix or a documentation-only pull request lands (D-212, D-376, D-520 (5))`);
   });
   it("adds no hold for a green or unreadable release, or for a red light on another SHA", () => {
     expect(ids(green)).toEqual(["FIX", "INC", "OTHER"]);
@@ -161,6 +176,66 @@ describe("release hold (D-376)", () => {
   });
   it("lands nothing while red when no row is a registered fix", () => {
     expect(autoLandCandidates({ rows: rows.slice(2), tasks, prCi, release: red })).toEqual([]);
+  });
+});
+
+// BUG-3150: GitHub computes mergeability lazily, so the first read after main moves can answer "unknown";
+// when auto-merge then fails on a now-clean PR, one re-read settles it and the REST merge fallback lands it.
+describe("mergeability re-read (BUG-3150)", () => {
+  const base = { state: "open", merged: false, draft: false, node_id: "N", auto_merge: null };
+  const c = (number: number) => ({ id: `T${number}`, number, branch: `agent/queue/t${number}`, sha: SHA, quietHours: 3 });
+  const pr = (number: number, extra: object = {}) => ({ ...base, head: { ref: `agent/queue/t${number}`, sha: SHA }, mergeable_state: "clean", ...extra });
+  const autoError = "GraphQL refused (403); REST route failed: GitHub /pulls/40/ccr/auto_merge answered 422";
+  function harness(readings: Array<object | Error>) {
+    const calls: string[] = [];
+    let reads = 0;
+    const io = {
+      readPull: async (n: number) => {
+        calls.push(`read ${n}`);
+        const next = readings[Math.min(reads, readings.length - 1)];
+        reads += 1;
+        if (next instanceof Error) throw next;
+        return next;
+      },
+      markReady: async () => {},
+      updateBranch: async () => {},
+      enableAutoMerge: async () => { calls.push("auto"); throw new Error(autoError); },
+      mergeNow: async (n: number, sha: string) => { calls.push(`merge ${n} ${sha.slice(0, 1)}`); },
+      log: () => {},
+    };
+    return { io, calls };
+  }
+
+  it("re-reads an unknown first read and merges now when the PR is clean and not a draft", async () => {
+    const h = harness([pr(40, { mergeable_state: "unknown" }), pr(40)]);
+    const r = await runAutoLand([c(40)], h.io);
+    expect(r).toEqual([{ id: "T40", number: 40, outcome: "queued", detail: "merged" }]);
+    expect(h.calls).toEqual(["read 40", "auto", "read 40", "merge 40 a"]);
+  });
+
+  it("does not re-read a PR whose first read was already clean or behind", async () => {
+    const clean = harness([pr(41)]);
+    expect((await runAutoLand([c(41)], clean.io))[0].detail).toBe("merged");
+    expect(clean.calls).toEqual(["read 41", "auto", "merge 41 a"]);
+    const behind = harness([pr(42, { mergeable_state: "behind" })]);
+    expect((await runAutoLand([c(42)], behind.io))[0].outcome).toBe("error");
+    expect(behind.calls).toEqual(["read 42", "auto"]);
+  });
+
+  it.each([
+    ["still unknown", [pr(43, { mergeable_state: "unknown" }), pr(43, { mergeable_state: "unknown" })]],
+    ["behind", [pr(43, { mergeable_state: "unknown" }), pr(43, { mergeable_state: "behind" })]],
+    ["dirty", [pr(43, { mergeable_state: "unknown" }), pr(43, { mergeable_state: "dirty" })]],
+    ["a draft", [pr(43, { mergeable_state: "unknown" }), pr(43, { draft: true })]],
+    ["closed", [pr(43, { mergeable_state: "unknown" }), pr(43, { state: "closed" })]],
+    ["merged", [pr(43, { mergeable_state: "unknown" }), pr(43, { merged: true })]],
+    ["moved to another head", [pr(43, { mergeable_state: "unknown" }), pr(43, { head: { ref: "agent/queue/t43", sha: OTHER } })]],
+    ["unreadable", [pr(43, { mergeable_state: "unknown" }), new Error("read failed")]],
+  ])("keeps the auto-merge error and never merges when the re-read is %s", async (_name, readings) => {
+    const h = harness(readings);
+    const r = await runAutoLand([c(43)], h.io);
+    expect(r).toEqual([{ id: "T43", number: 43, outcome: "error", detail: autoError }]);
+    expect(h.calls).toEqual(["read 43", "auto", "read 43"]);
   });
 });
 
@@ -190,7 +265,7 @@ describe("cloud route (D-373 (4))", () => {
 
   it("marks a quiet draft ready and turns auto-merge on over REST when GraphQL is refused", async () => {
     const h = io({ 30: pr(30, { draft: true, mergeable_state: "behind" }) });
-    const r = await runAutoLand([c(30)], h.io);
+    const r = await runAutoLand([c(30)], h.io, { updateBehind: true });
     expect(r).toEqual([{ id: "T30", number: 30, outcome: "queued", detail: "ready, updated with main, auto-merge on" }]);
     expect(h.calls).toEqual([
       "graphql ready", "POST /pulls/30/ccr/ready_for_review {}",
@@ -220,5 +295,41 @@ describe("cloud route (D-373 (4))", () => {
   it("always asks for a merge commit, never squash or rebase", () => {
     expect(CLOUD_ROUTES.autoMerge(7)).toEqual({ method: "PUT", path: "/pulls/7/ccr/auto_merge", body: { merge_method: "merge" } });
     expect(CLOUD_ROUTES.ready(7)).toEqual({ method: "POST", path: "/pulls/7/ccr/ready_for_review", body: {} });
+  });
+});
+
+// D-548, PICKER-superseded-bug-pr: a superseded or closed-and-reopened pull request is never a landing candidate.
+describe("autoLand: superseded or reopened pull requests (D-548)", () => {
+  const tasks = [task("A"), task("B"), task("C"), task("D")];
+  const prCi = new Map(tasks.map(t => [t.branch, { state: "green", sha: SHA }]));
+  const rows = tasks.map((t, i) => ({ id: t.id, state: "pr-green", health: "green", pr: url(31 + i) }));
+
+  it("skips a reopened PR, a superseded PR and a report recording Superseded; a normal green PR still qualifies", () => {
+    const prFacts = new Map<string, Record<string, unknown>>([
+      ["agent/queue/a", { reopened: true }],
+      ["agent/queue/b", { superseded: true }],
+    ]);
+    const withReport = rows.map(r => r.id === "C" ? { ...r, report: { status: "green", who: "X", note: "Superseded: PR #2877 landed the same fix; closed." } } : r);
+    expect(autoLandCandidates({ rows: withReport, tasks, prCi, prFacts }).map(c => c.id)).toEqual(["D"]);
+    expect(autoLandCandidates({ rows, tasks, prCi, prFacts }).map(c => c.id)).toEqual(["C", "D"]);
+  });
+
+  it("never enables auto-merge on a superseded or reopened PR read live", async () => {
+    const base = { state: "open", merged: false, draft: false, node_id: "N", mergeable_state: "clean", auto_merge: null };
+    const calls: string[] = [];
+    const io = {
+      readPull: async (n: number) => ({ ...base, head: { ref: `agent/queue/t${n}`, sha: SHA }, ...(n === 1 ? { body: "Superseded by #2877. Closing this duplicate." } : { reopened: true }) }),
+      markReady: async () => { calls.push("ready"); },
+      updateBranch: async () => { calls.push("update"); },
+      enableAutoMerge: async () => { calls.push("auto"); },
+      mergeNow: async () => { calls.push("merge"); },
+      log: () => {},
+    };
+    const candidates = [1, 2].map(n => ({ id: `T${n}`, number: n, branch: `agent/queue/t${n}`, sha: SHA, quietHours: 3 }));
+    const r = await runAutoLand(candidates, io);
+    expect(r.map(x => x.outcome)).toEqual(["skipped", "skipped"]);
+    expect(r[0].detail).toContain("superseded");
+    expect(r[1].detail).toContain("reopened");
+    expect(calls).toEqual([]);
   });
 });

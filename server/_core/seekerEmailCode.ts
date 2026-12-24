@@ -1,10 +1,13 @@
 import type { Express, Request, Response } from "express";
 import { COOKIE_NAME } from "@shared/const";
+import { suspensionSignInNotice } from "../suspensionSignInNotice";
 import { PASSWORD_AUTH_COPY } from "@shared/passwordAuth";
 import { resolveLoginIdentity } from "../db";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import { workEmailOtpService } from "../workEmailOtp";
-import { isTrustedAuthPost } from "./authPostGuard";
+import { sandboxSeekerAdmitted, type SandboxEmailTransportConfig } from "../sandboxEmailTransport";
+import { configuredPublicOrigin, isTrustedAuthPost } from "./authPostGuard";
+import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 import { requestIp } from "./passwordLimits";
@@ -41,6 +44,8 @@ type Deps = {
   enabled?: boolean;
   /** D-081: an address at a verified referrer domain is a referrer work email, never a seeker email login. */
   standing?: (email: string) => Promise<PasswordEmailStanding>;
+  /** QA-sandbox-email-transport (D-516): server-controlled transport admission for the exact fixed sandbox seeker only. */
+  sandboxTransport?: SandboxEmailTransportConfig;
 };
 
 const defaultStanding = async (email: string) => (await import("../passwordAccountLookup")).passwordEmailStanding(email);
@@ -65,9 +70,13 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
     const email = normalizeEmail(req.body?.email);
     if (!EMAIL.test(email) || email.length > 320) return res.status(400).json({ error: "Enter a valid email address" });
     try {
-      if ((await standing(email)) === "referrer_work_email") { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
+      if ((await standing(email)) === "referrer_work_email" && !sandboxSeekerAdmitted(email, deps.sandboxTransport)) { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
+      // D-1101: the emailed link returns the seeker to the page that asked for sign-in. An absent, malformed or
+      // external value is ignored (today's link) and never shown as an error.
+      const origin = configuredPublicOrigin() ?? `${req.protocol}://${req.get("host") ?? "localhost"}`;
+      const returnTo = safeSignInReturnTo(req.body?.returnTo, origin);
       // P0-email-code-server (D-491 (2)): the visitor's own address, never the container's.
-      const result = await service.sendCode(email, { ip: requestIp(req), seeker: true, plane: "s" });
+      const result = await service.sendCode(email, { ip: requestIp(req), seeker: true, plane: "s", ...(returnTo ? { returnTo } : {}) });
       if (result.sent) { event(req, "success", { reason: "check_email" }); return res.set("Cache-Control", "no-store").json({ sent: true }); }
       event(req, result.reason === "rate_limited" ? "denied" : "failure", { reason: result.reason === "rate_limited" ? "rate_limited" : result.reason === "invalid_domain" || result.reason === "invalid_email" ? "invalid_request" : result.reason === "not_configured" ? "unavailable" : "provider_error" });
       if (result.reason === "rate_limited") {
@@ -92,13 +101,19 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
     const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
     if (!EMAIL.test(email) || email.length > 320 || !/^\d{6}$/.test(code)) return res.status(400).json({ error: "Enter the six-digit code from your email" });
     try {
-      if (enabled && (await standing(email)) === "referrer_work_email") { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
+      if (enabled && (await standing(email)) === "referrer_work_email" && !sandboxSeekerAdmitted(email, deps.sandboxTransport)) { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
       const checked = await checkSignInCode(service, email, code, { ip: requestIp(req), seeker: true });
       if (checked.status === "rate_limited" || checked.status === "locked") { event(req, "denied", { reason: checked.status }); answerCodeLimit(res, checked); return; }
       if (checked.status !== "ok") { event(req, "failure", { reason: "wrong_code" }); return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." }); }
       const openId = `emailcode_${email}`;
       const account = await resolveLoginIdentity({ provider: "email_code", subject: email, openId, email, emailVerified: true, name: email.split("@")[0], loginMethod: "email_code" });
-      if (account.suspended) { event(req, "denied", { reason: "suspended", userId: account.id }); return res.status(403).json({ error: "We could not complete sign-in. Contact support@skipwait.me." }); }
+      if (account.suspended) {
+        event(req, "denied", { reason: "suspended", userId: account.id });
+        // D-1141: the code was just verified, so this person controls the inbox; tell them the rule,
+        // the call and the appeal date here rather than only in an email.
+        const notice = await suspensionSignInNotice(account.id).catch(() => null);
+        return res.status(403).json({ error: notice?.message ?? "We could not complete sign-in. Contact support@skipwait.me." });
+      }
       const token = await sdk.createSessionToken(account.openId, { name: account.name ?? email, authTime: Math.floor(Date.now() / 1000) });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       event(req, "success", { userId: account.id });

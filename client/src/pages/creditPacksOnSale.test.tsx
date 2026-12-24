@@ -26,11 +26,12 @@ describe("credit packs are paused", () => {
 
   it("ships with the flag off", () => { expect(CREDIT_PACKS_ON_SALE).toBe(false); });
 
-  it("/premium shows the paused state: no quantity picker, no pay button, support link", async () => {
+  it("/premium sends seekers to /plans while legacy packs are paused: no quantity picker, no pay button, support link", async () => {
     window.history.pushState({}, "", "/premium?role=job_seeker");
     vi.stubGlobal("fetch", vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ summary: { totalAvailable: 3 } }) })));
     render(<Premium />);
-    expect(await screen.findByText("Extra referral requests are paused.")).toBeTruthy();
+    expect(await screen.findByText("Extra referrals come with a plan.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See plans and prices" }).getAttribute("href")).toBe("/plans");
     expect(screen.queryByLabelText("Number of credits to add")).toBeNull();
     expect(screen.queryAllByRole("button", { name: /pay/i })).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Contact Support" })).toBeTruthy();

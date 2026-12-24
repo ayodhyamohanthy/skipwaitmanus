@@ -4,7 +4,8 @@
 
 import { z } from "zod";
 import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
-import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
+import { secondRouteBoardIo } from "./secondRoute";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import { stripHtml } from "./ashby";
 import type { fetch as undiciFetch } from "undici";
 
@@ -46,6 +47,13 @@ const leverPostingSchema = z.object({
     .nullable()
     .optional(),
   workplaceType: z.string().nullable().optional(),
+  // JOBS-search-scale: the posting's own structured salary range, when published.
+  salaryRange: z.object({
+    min: z.number().nullable().optional(),
+    max: z.number().nullable().optional(),
+    currency: z.string().nullable().optional(),
+    interval: z.string().nullable().optional(),
+  }).nullable().optional(),
   description: z.string().optional(),
   descriptionPlain: z.string().optional(),
   additionalPlain: z.string().optional(),
@@ -95,6 +103,13 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       ? item.descriptionPlain
       : stripHtml(item.description ?? "");
 
+    const salary = catalogSalaryFields({
+      min: item.salaryRange?.min, max: item.salaryRange?.max,
+      currency: item.salaryRange?.currency, period: item.salaryRange?.interval,
+    });
+
+    const employmentType = catalogEmploymentTypeFromSource(item.categories?.commitment);
+    const hasSalary = salary.salaryMin !== null || salary.salaryMax !== null;
     return {
       externalId: item.id,
       title: item.text,
@@ -102,9 +117,12 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: item.categories?.department || item.categories?.team || null,
-      applyUrl: item.applyUrl || item.hostedUrl,
+      // The hosted posting page carries the full description, not the /apply form (issue #3054, D-562).
+      applyUrl: item.hostedUrl,
       snippet: snippetSource.slice(0, 400),
       publishedAt,
+      ...(employmentType ? { employmentType } : {}),
+      ...(hasSalary ? salary : {}),
     };
   });
 }
@@ -144,7 +162,15 @@ export async function fetchLeverJobBoard(
 
   const url = `https://${host}/v0/postings/${encodeURIComponent(token)}?mode=json`;
   const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
-  if (!res.ok || res.notModified) return res;
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readLeverPageBoard, toFetchFailure } = await import("./providerPageFallback");
+    if (!opts.skipCrawlDelay) await waitLeverCrawlDelay();
+    const page = await readLeverPageBoard(secondRouteBoardIo(opts.fetchImpl), token, host === LEVER_EU_API_HOST ? "eu" : undefined);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
 
   const parsed = leverBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };

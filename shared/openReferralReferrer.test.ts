@@ -24,11 +24,11 @@ const receipt = {
 };
 
 describe("referrer open-referral API contracts", () => {
-  it("names the three private paths without activating the feature or pilot", () => {
+  it("names the three private paths and ships released for every listed company", () => {
     expect(OPEN_REFERRAL_CARDS_PATH).toBe("/api/open-referrals/referrer/cards");
     expect(OPEN_REFERRAL_ROLES_PATH).toBe("/api/open-referrals/referrer/roles");
     expect(OPEN_REFERRAL_INTEREST_PATH).toBe("/api/open-referrals/referrer/interests");
-    expect(OPEN_TO_REFERRALS_ENABLED).toBe(false);
+    expect(OPEN_TO_REFERRALS_ENABLED).toBe(true);
     expect(OPEN_REFERRAL_PILOT_COMPANIES).toEqual([]);
   });
 

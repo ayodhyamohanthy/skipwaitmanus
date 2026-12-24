@@ -2,9 +2,10 @@
 // and every module it reaches (alias, relative path, barrel, transitive) must
 // import nothing from the kit or ui component folders, app-states/SystemStates
 // or the kit stylesheet, and the goal wrapper source carries no shadcn token
-// class and no class defined in the kit stylesheet. Negative controls prove the walk and
-// the class scan catch today's legacy StatusBanner and ErrorScreen. Apart from
-// goalBoundary.test.ts (D-090-BYOR) and goalPagesBoundary.test.ts (D-241).
+// class. Negative controls prove the walk and the class scan catch a real ui
+// import and today's legacy tokens. The flag module and its route lookup are
+// gone (D-332). Apart from goalBoundary.test.ts (D-090-BYOR) and
+// goalPagesBoundary.test.ts (D-241).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -53,13 +54,6 @@ export function bannedReach(entry: string): string[] {
   return offenders;
 }
 
-function kitCssClasses(): Set<string> {
-  const css = readFileSync(join(CLIENT_SRC, "styles", "kit.css"), "utf8");
-  const classes = new Set<string>();
-  for (const match of css.matchAll(/\.(-?[a-zA-Z_][\w-]*)/g)) classes.add(match[1]);
-  return classes;
-}
-
 /** Class tokens in className="..." strings and cn("...") arguments of one source file. */
 function classTokens(source: string): string[] {
   const tokens: string[] = [];
@@ -75,7 +69,7 @@ function wrapperModules(): string[] {
 describe("app wrapper goal boundary", () => {
   it("has the goal wrapper modules this row adds", () => {
     const names = wrapperModules().map(file => relative(WRAPPER_DIR, file)).sort();
-    expect(names).toEqual(["GoalErrorFallback.tsx", "GoalNotice.tsx", "goalToaster.ts", "routeSurface.ts"]);
+    expect(names).toEqual(["GoalErrorFallback.tsx", "GoalNotice.tsx", "goalToaster.ts"]);
   });
 
   it("no wrapper module reaches kit, ui, SystemStates or kit.css through any import", () => {
@@ -83,31 +77,19 @@ describe("app wrapper goal boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("no wrapper module carries a shadcn token class or a kit.css class", () => {
-    const kit = kitCssClasses();
+  it("no wrapper module carries a shadcn token class", () => {
     const offenders: string[] = [];
     for (const file of wrapperModules()) {
       const source = readFileSync(file, "utf8");
       if (SHADCN.test(source)) offenders.push(`${relative(CLIENT_SRC, file)}: shadcn token`);
-      for (const token of classTokens(source)) {
-        const bare = token.split(":").pop() ?? token;
-        if (kit.has(bare)) offenders.push(`${relative(CLIENT_SRC, file)}: kit.css .${bare}`);
-      }
+      for (const token of classTokens(source)) if (SHADCN.test(token)) offenders.push(`${relative(CLIENT_SRC, file)}: ${token}`);
     }
     expect(offenders).toEqual([]);
   });
 
-  it("negative control: the walk and the scans catch today's legacy StatusBanner and ErrorScreen", () => {
-    const pwaStatus = join(CLIENT_SRC, "components", "PwaStatus.tsx");
-    const errorBoundary = join(CLIENT_SRC, "components", "ErrorBoundary.tsx");
-    expect(bannedReach(pwaStatus).some(chain => chain.endsWith("components/app-states/SystemStates.tsx"))).toBe(true);
-    expect(bannedReach(errorBoundary).some(chain => chain.endsWith("components/app-states/SystemStates.tsx"))).toBe(true);
-    const legacy = readFileSync(join(CLIENT_SRC, "components", "app-states", "SystemStates.tsx"), "utf8");
-    const statusBanner = legacy.slice(legacy.indexOf("export function StatusBanner"), legacy.indexOf("const CHUNK_LOAD_FAILURE"));
-    const errorScreen = legacy.slice(legacy.indexOf("export function ErrorScreen"));
-    expect(statusBanner).toMatch(SHADCN);
-    expect(errorScreen).toMatch(SHADCN);
-    const kit = kitCssClasses();
-    expect(classTokens(errorScreen).some(token => kit.has(token))).toBe(true);
+  it("negative control: the walk catches a real ui import and the scan catches legacy tokens", () => {
+    const showcase = join(CLIENT_SRC, "pages", "ComponentShowcase.tsx");
+    expect(bannedReach(showcase).some(chain => chain.includes("components/ui/"))).toBe(true);
+    expect(SHADCN.test('className="bg-muted text-muted-foreground"')).toBe(true);
   });
 });

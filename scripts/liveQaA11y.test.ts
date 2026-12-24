@@ -1,11 +1,30 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, SEARCH, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
+const root = path.resolve(__dirname, "..");
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
+
+const SEEKER_ROUTES_COVERED = ["/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"];
+
+describe("signed-in route coverage (QA-seeker-routes-live-coverage)", () => {
+  it("scans the safe seeker routes signed in at 1280 and 390, keeping /requests and /ask", () => {
+    for (const route of ["/requests", "/ask", ...SEEKER_ROUTES_COVERED]) expect(SIGNED_IN.seeker).toContain(route);
+  });
+
+  it("lists only static safe routes: never /admin and never a parameterized path that needs a run-owned id", () => {
+    const routes = [...PUBLIC, ...Object.values(SIGNED_IN).flat()];
+    expect(routes.some(route => route.startsWith("/admin"))).toBe(false);
+    expect(routes.some(route => /(?:^|\/):/.test(route))).toBe(false);
+    const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
+    for (const route of [...SIGNED_IN.seeker, ...SIGNED_IN.referrer]) expect(app, route).toContain(`path="${route}"`);
+  });
+});
 
 describe("accessibility scan admission", () => {
   it("fails serious and critical rules with route, width and actionable selectors", () => {
@@ -82,6 +101,25 @@ describe("keyboard-only step safety", () => {
     expect(fixture.presses).toEqual(["Tab"]);
   });
 
+  // Issue #3729: reduced motion sets transition-duration: .01ms on every element, which activates the initial
+  // transition-property: all; the focus ring's box-shadow is still transparent on the first frame after Tab.
+  // The walk waits for the focused element's finite animations before measuring the snapshot.
+  it("waits for the focus ring transition before measuring the snapshot (issue #3729)", async () => {
+    let settled = false;
+    const presses: string[] = [];
+    const page = {
+      keyboard: { press: async (key: string) => { presses.push(key); } },
+      locator: () => ({ count: async () => 1, evaluate: async () => true }),
+      evaluate: async (fn: unknown) => {
+        if (typeof fn === "function" && String(fn).includes("getAnimations")) { settled = true; return true; }
+        return { selector: "#commit", visible: true, focusVisible: settled, insideDialog: true };
+      },
+    };
+    const result = await keyboardStep(page, { selector: "#commit", maxTabs: 4 });
+    expect(result.ok).toBe(true);
+    expect(presses).toEqual(["Tab"]);
+  });
+
   it("rejects focus behind an open dialog without activating the target", async () => {
     const fixture = keyboardFixture([{ selector: "#background", insideDialog: false }, { selector: "#dialog-commit" }]);
     const result = await keyboardStep(fixture.page, { selector: "#dialog-commit", maxTabs: 4 });
@@ -111,7 +149,7 @@ describe("primary action names", () => {
   // and Playwright's includeHidden reads it into the name anyway (checked in Chromium with Playwright 1.63, #2064).
   type Control = { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean; shownText?: string; fullName?: string };
   function pageFor(controls: Control[]) {
-    const queries: { name?: string; includeHidden?: boolean }[] = [];
+    const queries: { name?: string | RegExp; includeHidden?: boolean }[] = [];
     return {
       queries,
       locator: () => ({
@@ -119,19 +157,20 @@ describe("primary action names", () => {
         nth: (index: number) => ({
           isVisible: async () => controls[index].visible !== false,
           evaluate: async () => ({ text: controls[index].text, shownText: controls[index].shownText ?? controls[index].text, role: controls[index].role }),
-          and: (query: { role: string; name?: string; exact?: boolean; includeHidden?: boolean }) => ({
+          and: (query: { role: string; name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({
             count: async () => {
               queries.push({ name: query.name, includeHidden: query.includeHidden });
               const control = controls[index];
               if (query.role !== control.role || control.hiddenFromTree && query.includeHidden !== true) return 0;
               if (query.name === undefined) return 1;
               const name = query.includeHidden ? control.fullName ?? control.accessibleName : control.accessibleName;
-              return query.exact && query.name === name ? 1 : 0;
+              const matches = query.name instanceof RegExp ? query.name.test(name) : query.name === name;
+              return matches ? 1 : 0;
             },
           }),
         }),
       }),
-      getByRole: (role: string, options: { name?: string; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
+      getByRole: (role: string, options: { name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
     };
   }
 
@@ -161,6 +200,26 @@ describe("primary action names", () => {
 
   it("still reports a mismatched primary behind an open sheet", async () => {
     const problems = await primaryNameProblems(pageFor([{ text: "Find your company", accessibleName: "Search", role: "button", hiddenFromTree: true }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
+
+  it("accepts an icon-only primary whose accessible name is non-empty (D-543 / #2541)", async () => {
+    const page = pageFor([{ text: "", shownText: "→", accessibleName: "Request a referral", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("accepts an icon-only primary behind an open sheet by its own non-empty name", async () => {
+    const page = pageFor([{ text: "", shownText: "→", accessibleName: "Request a referral", role: "button", hiddenFromTree: true }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("still reports an icon-only primary with no accessible name", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "", shownText: "→", accessibleName: "", role: "button" }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
+
+  it("still reports visible words whose aria-label differs", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "Request a referral", shownText: "Request a referral", accessibleName: "Send request", role: "button" }]));
     expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
   });
 
@@ -394,13 +453,15 @@ describe("targets under the phone's bottom bar are re-measured after scrolling (
 });
 
 describe("the referrer checks make and clean up their own demo request (QA-a11y-precision)", () => {
-  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string };
+  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string; debit?: boolean };
   type Reply = { status: number; body: unknown };
-  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows.
-  function sandbox(options: { free?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
+  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows,
+  // and the D-393/D-458 sandbox top-up that replenishes the demo seeker's free bucket at request creation.
+  function sandbox(options: { free?: number; purchased?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
     const rows: Row[] = [...(options.leftovers ?? [])];
     const ledger: { id: number; kind: string; credits: number; bucket: string; reference: { type: string; id: string }; createdAt: string }[] = [];
     let free = options.free ?? 3;
+    const purchased = options.purchased ?? 0;
     let nextId = 900;
     let documents = 0;
     let lostCreate = Boolean(options.loseFirstCreateReply);
@@ -409,7 +470,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const entry = (kind: string, credits: number, ref: string) => ledger.push({ id: ledger.length + 1, kind, credits, bucket: "cycle", reference: { type: "referral_request", id: ref }, createdAt: "2026-12-03T00:00:00.000Z" });
     const api = {
       get: async (target: string): Promise<Reply> => {
-        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: 0, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free } } } };
+        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free + purchased, ledger: { balance: free + purchased } } } };
         if (target === "/api/companies/wipro") return { status: 200, body: { company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } } };
         if (target === "/api/company-referrals/mine") return { status: 200, body: { requests: rows.map(({ key: _key, ...row }) => row) } };
         if (target.startsWith("/api/credits/ledger")) return { status: 200, body: { entries: ledger } };
@@ -422,7 +483,15 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
           const key = headers?.["Idempotency-Key"] ?? "";
           let row = rows.find(item => item.key === key);
           if (!row) {
-            row = { id: nextId++, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key };
+            const id = nextId++;
+            // D-393/D-458: the sandbox seeker's free bucket is topped up to the room its pending requests leave.
+            const held = rows.filter(item => item.status === "pending" && item.debit).length;
+            const topUp = Math.max(0, Math.max(1, 3 - held) - free);
+            if (topUp > 0) {
+              free += topUp;
+              ledger.push({ id: ledger.length + 1, kind: "admin_adjustment", credits: topUp, bucket: "cycle", reference: { type: "sandbox_topup", id: String(id) }, createdAt: "2026-12-03T00:00:00.000Z" });
+            }
+            row = { id, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key, debit: true };
             rows.push(row);
             free -= 1;
             entry("credit_spend", -1, `${row.id}#1`);
@@ -443,7 +512,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     };
     return { api, rows, posts, ledger };
   }
-  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com" });
+  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com", debit: status === "pending" });
 
   it("creates one covered demo request from the free allowance and withdraws it, leaving none and proving both ledger keys", async () => {
     const server = sandbox();
@@ -480,11 +549,26 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(server.posts.filter(target => target.endsWith("/withdraw"))).toEqual(["/api/company-referrals/40/withdraw"]);
   });
 
-  it("spends nothing and creates nothing without a free allowance", async () => {
-    const server = sandbox({ free: 0 });
+  it("creates the demo request when pending sandbox requests hold the free allowance, because the server tops up the sandbox free bucket", async () => {
+    // Three other pending sandbox requests hold all three free credits; the a11y sweep leaves them alone.
+    const others: Row[] = [41, 42, 43].map(id => ({ id, status: "pending", pitch: "QA-network-other run", companyDomain: "wipro.com", debit: true }));
+    const server = sandbox({ free: 0, leftovers: others });
     const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0003" });
+    expect(created.problems).toEqual([]);
+    expect(created.id).toBe(900);
+    expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43, 900]);
+    const cleanup = await withdrawA11yDemoRequests(server.api, { proveLedgerFor: created.id });
+    expect(cleanup.problems).toEqual([]);
+    expect(cleanup.withdrawn).toEqual([900]);
+    expect(cleanup.ledger.map((row: { reference: { id: string } }) => row.reference.id)).toEqual(["900#1", "900#refund#1"]);
+    expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43]);
+  });
+
+  it("sends nothing when the demo seeker's wallet is not free-only", async () => {
+    const server = sandbox({ purchased: 1 });
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0004" });
     expect(created.id).toBeNull();
-    expect(created.problems.join(" ")).toMatch(/free-only allowance/);
+    expect(created.problems.join(" ")).toMatch(/free-only/);
     expect(server.posts).toEqual([]);
   });
 
@@ -549,9 +633,11 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
       },
     };
     class Axe { constructor(_options: { page: unknown }) {} withTags() { return this; } withRules() { return this; } async analyze() { return { violations: [] }; } }
-    const run = (passwords: Record<string, string>) => runA11y({
-      passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000,
-      fetchText: async (url: string) => url.endsWith("/api/health/ready") ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) }) : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+    const steadyRelease = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+      : `<meta name="git-commit" content="${"b".repeat(40)}">`;
+    const run = (passwords: Record<string, string>, fetchText: (url: string) => Promise<string> = steadyRelease) => runA11y({
+      passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000, fetchText,
     });
     return { events, signIns, run };
   }
@@ -565,7 +651,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(summary.demoRequest).toEqual(expect.objectContaining({ id: 900, swept: [40], withdrawn: [900], remaining: [], ledgerKeys: ["900#1", "900#refund#1"] }));
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
       "seeker /api/company-referrals/40/withdraw", "seeker /api/company-referrals",
-      "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+      "referrer inbox", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
     ]);
     expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
@@ -581,6 +667,91 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(events).toEqual([]);
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
     expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
-    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(3);
+  });
+
+  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280, 390 and 320 with no failure and no write beyond the run-owned demo request", async () => {
+    const server = sandbox();
+    const { events, run } = runnerFixture(server);
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    const seeker = summary.roles.find((role: { role: string }) => role.role === "a11y-seeker");
+    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390, 320].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
+    expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
+      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+    ]);
+  });
+
+  // LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release.
+  const sha = letter => letter.repeat(40);
+  const releaseFetch = ({ api = [], web = [] }: { api?: string[]; web?: string[] }) => {
+    let apiReads = 0, webReads = 0;
+    const fetchText = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: api[Math.min(apiReads++, api.length - 1)] ?? sha("a") })
+      : `<meta name="git-commit" content="${web[Math.min(webReads++, web.length - 1)] ?? sha("b")}">`;
+    return { fetchText, reads: () => ({ api: apiReads, web: webReads }) };
+  };
+
+  it("retries the whole scan when the web release moved mid-run and passes on the stable second attempt", async () => {
+    const server = sandbox();
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ web: [sha("b"), sha("c"), sha("c"), sha("c")] });
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(release.reads()).toEqual({ api: 4, web: 4 });
+    expect(signIns).toHaveLength(4);
+    expect(summary.release).toEqual({ api: sha("a"), web: sha("c") });
+    expect(summary.roles[0].routes.some(entry => entry.route === "/release")).toBe(false);
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
+  });
+
+  it("retries when the API release moved mid-run and passes on the stable second attempt", async () => {
+    const server = sandbox();
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ api: [sha("a"), sha("d"), sha("d"), sha("d")] });
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(release.reads()).toEqual({ api: 4, web: 4 });
+    expect(signIns).toHaveLength(4);
+    expect(summary.release).toEqual({ api: sha("d"), web: sha("b") });
+    expect(summary.roles[0].routes.some(entry => entry.route === "/release")).toBe(false);
+  });
+
+  it("D-848: records an inconclusive run and files no bugs when the release keeps moving through every attempt", async () => {
+    const server = sandbox();
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ web: ["b", "c", "d", "e", "f", "g"].map(sha) });
+    const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(code).toBe(0);
+    expect(release.reads()).toEqual({ api: 6, web: 6 });
+    expect(signIns).toHaveLength(6);
+    expect(summary.release.web).toBe(sha("f"));
+    expect(summary.inconclusive).toBe(true);
+    expect(summary.roles).toEqual([]);
+    expect(planIssueActions({ summary, openIssues: [], runUrl: "https://example.test/run" })).toEqual([]);
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
+  });
+
+  it("never retries when the previous attempt's demo request cleanup was not proved", async () => {
+    const server = sandbox();
+    const originalPost = server.api.post;
+    server.api.post = async (target: string, body?: Record<string, unknown>, headers?: Record<string, string>) =>
+      target.endsWith("/withdraw") ? { status: 409, body: { error: "conflicts with the current state" } } : originalPost(target, body, headers);
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ web: [sha("b"), sha("c"), sha("c"), sha("c")] });
+    const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(code).toBe(1);
+    expect(release.reads()).toEqual({ api: 2, web: 2 });
+    expect(signIns).toHaveLength(2);
+    const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
+    const demoProblem = referrer.routes.find((entry: { route: string }) => entry.route === "/demo-request");
+    expect(demoProblem?.fails.some((text: string) => /could not be withdrawn/.test(text))).toBe(true);
+    expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+  });
+});
+
+describe("seeker journey search selector (BUG-4915)", () => {
+  it("matches the /explore combobox accessible name", () => {
+    const explore = readFileSync(path.join(root, "client/src/pages/Explore.tsx"), "utf8");
+    const label = /role="combobox"[\s\S]{0,200}?aria-label="([^"]+)"/.exec(explore)?.[1];
+    expect(label).toBeTruthy();
+    expect(SEARCH).toContain(`aria-label="${label}"`);
   });
 });

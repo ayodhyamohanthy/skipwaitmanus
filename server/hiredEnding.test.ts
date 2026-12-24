@@ -37,7 +37,7 @@ const alertTitlesFor = (user: number) => store.rows(notifications).filter(notice
 
 /** The live sequence: the referrer accepts and marks Referred; the seeker records the interview, then Hired. */
 async function hiredBySeeker() {
-  await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+  await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
   await updateReferralProgress(REFERRER, { requestId: REQUEST_ID, status: "intro_made" });
   await updateReferralProgress(SEEKER, { requestId: REQUEST_ID, status: "interview" });
   await updateReferralProgress(SEEKER, { requestId: REQUEST_ID, status: "closed" });
@@ -109,7 +109,7 @@ describe("the alert names the outcome", () => {
   });
 
   it("tells the seeker 'Hired' when the referrer records it", async () => {
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     await updateReferralProgress(REFERRER, { requestId: REQUEST_ID, status: "closed" });
 
     const titles = alertTitlesFor(SEEKER);

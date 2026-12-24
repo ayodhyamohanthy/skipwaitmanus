@@ -114,7 +114,7 @@ describe("Group Plan candidate consent contracts", () => {
     { expiresAt: createdAt }, { expiresAt: before },
     { state: "approved", approvedAt: before }, { state: "approved", approvedAt: expiresAt },
     { state: "approved", approvedAt: "2026-11-26T10:11:00.000Z" },
-    { documentIds: [] }, { documentIds: [301, 301] }, { documentIds: [0] },
+    { documentIds: [301, 301] }, { documentIds: [0] },
     { documentIds: [1.5] }, { documentIds: [2_147_483_648] },
     { documentIds: Array.from({ length: 21 }, (_, index) => index + 1) },
     { candidateMessage: " " }, { candidateMessage: "a".repeat(ASK_NOTE_MAX_LENGTH + 1) },
@@ -124,6 +124,16 @@ describe("Group Plan candidate consent contracts", () => {
     { delegationRevision: 0 }, { delegationRevision: 2_147_483_648 }, { state: "auto_send" },
   ])("rejects invalid send binding %#", patch => {
     expect(sendApprovalSchema.safeParse({ ...approval, ...patch }).success).toBe(false);
+  });
+  // GROUP-send (§4.5): the buyer never chooses files, so a proposal is stored with none; approval evidence
+  // (approved, executing, sent, or review after approval) always carries the candidate's own selection.
+  it.each(["proposed", "denied", "expired", "requires_review"])("allows no documents before approval evidence: %s", state => {
+    expect(sendApprovalSchema.safeParse({ ...approval, state, documentIds: [] }).success).toBe(true);
+  });
+  it.each(["approved", "executing", "sent", "requires_review"])("refuses approval evidence without documents: %s", state => {
+    const value = { ...approval, state, approvedAt, requestId: state === "sent" ? 401 : null };
+    expect(sendApprovalSchema.safeParse(value).success).toBe(true);
+    expect(sendApprovalSchema.safeParse({ ...value, documentIds: [] }).success).toBe(false);
   });
   it.each(["acceptedCost", "quoteFingerprint", "idempotencyKey", "documentIds", "candidateMessage", "approvedAt", "requestId"])(
     "requires send binding %s", field => {
@@ -196,12 +206,13 @@ describe("Group Plan candidate consent contracts", () => {
     expect(groupPlanBuyerProposalSchema.safeParse({ ...buyerProposal, state: "approved" }).success).toBe(false);
     expect(groupPlanBuyerProposalSchema.safeParse({ ...buyerProposal, updatedAt: before }).success).toBe(false);
   });
-  it("keeps candidate view bound to the full approval contract without extra data", () => {
-    expect(groupPlanCandidateProposalSchema).toBe(sendApprovalSchema);
-    expect(groupPlanCandidateProposalSchema.parse(approval)).toEqual(approval);
-    for (const field of ["autoSend", "apiKey", "resumeBytes", "referrerId"]) {
-      expect(groupPlanCandidateProposalSchema.safeParse({ ...approval, [field]: "private" }).success).toBe(false);
+  it("keeps the candidate view bound to the approval contract without the buyer id or idempotency key", () => {
+    const { buyerId: _buyerId, idempotencyKey: _idempotencyKey, ...candidate } = approval;
+    expect(groupPlanCandidateProposalSchema.parse(candidate)).toEqual(candidate);
+    for (const field of ["buyerId", "idempotencyKey", "autoSend", "apiKey", "resumeBytes", "referrerId"]) {
+      expect(groupPlanCandidateProposalSchema.safeParse({ ...candidate, [field]: "private" }).success).toBe(false);
     }
+    expect(groupPlanCandidateProposalSchema.safeParse(approval).success).toBe(false);
   });
   it.each([
     [false, false, true], [true, false, true], [true, true, true], [false, true, false],

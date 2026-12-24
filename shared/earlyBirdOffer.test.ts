@@ -30,10 +30,10 @@ afterEach(() => {
 });
 
 describe("early bird offer visibility", () => {
-  it("starts off and links only to the existing plan comparison", () => {
-    expect(EARLY_BIRD_OFFER_ENABLED).toBe(false);
+  it("is switched on for release and links only to the existing plan comparison", () => {
+    expect(EARLY_BIRD_OFFER_ENABLED).toBe(true);
     expect(CLAIM_OFFER_HREF).toBe("/plans?offer=early-bird");
-    expect(shouldShowClaimOffer({ ...eligibleVisitor, enabled: EARLY_BIRD_OFFER_ENABLED })).toBe(false);
+    expect(shouldShowClaimOffer({ ...eligibleVisitor, enabled: EARLY_BIRD_OFFER_ENABLED })).toBe(true);
   });
 
   const truthTable = Array.from({ length: 16 }, (_, mask) => ({
@@ -129,12 +129,12 @@ describe("truthful catalog-derived early bird copy", () => {
 });
 
 describe("documented source-controlled switch", () => {
-  it("matches the example's false value and documents no environment override", () => {
+  it("matches the example's true value and documents no environment override", () => {
     const example = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
     expect(example.match(/^EARLY_BIRD_OFFER_ENABLED=(.*)$/m)?.[1]).toBe(String(EARLY_BIRD_OFFER_ENABLED));
-    expect(example).toMatch(/# OFFER-early-bird-contracts[^\n]*source constant in shared\/earlyBirdOffer\.ts\.\r?\n# Not read from the environment and never forwarded to the Worker\/container; release changes the constant\.\r?\nEARLY_BIRD_OFFER_ENABLED=false/);
+    expect(example).toMatch(/# OFFER-early-bird-release[^\n]*source-controlled EARLY_BIRD_OFFER_ENABLED in shared\/earlyBirdOffer\.ts is true\.\r?\n# Not read from the environment and never forwarded to the Worker\/container; set the constant false to roll back\.\r?\nEARLY_BIRD_OFFER_ENABLED=true/);
     const source = readFileSync(new URL("./earlyBirdOffer.ts", import.meta.url), "utf8");
-    expect(source).toMatch(/export const EARLY_BIRD_OFFER_ENABLED = false;/);
+    expect(source).toMatch(/export const EARLY_BIRD_OFFER_ENABLED = true;/);
     expect(source).not.toMatch(/process\.env|import\.meta\.env/);
   });
 });

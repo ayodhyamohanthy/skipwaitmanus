@@ -23,7 +23,8 @@ import { eq } from "drizzle-orm";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { COOKIE_NAME } from "@shared/const";
-import { profiles, users } from "../drizzle/schema";
+import { jobs, profiles, referralRequests, referralTransitionEvents, users } from "../drizzle/schema";
+import { SANDBOX_DOMAIN, SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { getDb, recordOperationalActivity } from "../server/db";
 import { sdk } from "../server/_core/sdk";
 import { resolveDevIdentity } from "../server/_core/devAuth";
@@ -109,6 +110,62 @@ export async function seedTestAccounts(deps: SeedDeps, options: { reset?: boolea
   if (options.afterSeed) await options.afterSeed(seeded);
   log("\nCookies expire in 30 minutes. Re-run to rotate. See docs/QA_PAYMENTS.md for the payment loop.");
   return seeded;
+}
+
+/** The fixed D-393 reviewer accounts; only these two are touched by reset-demo-accounts.ts. */
+export const DEMO_ACCOUNTS = [
+  { role: "seeker", openId: "reviewer_seeker", email: SANDBOX_SEEKER_EMAIL, name: "Demo seeker" },
+  { role: "referrer", openId: "reviewer_referrer", email: SANDBOX_REFERRER_EMAIL, name: "Demo referrer" },
+] as const;
+
+/** The one labelled sandbox journey shown to reviewers after a reset; never real data (D-086/D-087). */
+export const DEMO_JOURNEY = {
+  jobTitle: "Demo referral — Product Designer",
+  companyDomain: SANDBOX_DOMAIN,
+  location: "Remote",
+  seniority: "Mid",
+  employmentType: "Full-time",
+  workMode: "Remote",
+  description: "Labelled sandbox demo journey for the SkipWait reviewer accounts. This is not a real company, job or referral.",
+  personalPitch: "Demo journey (sandbox): I'd like to be referred for this Product Designer role. This is labelled sandbox data, not a real request.",
+  referrerMessage: "Demo referral submitted (sandbox). This is the labelled demo journey, not a real company referral.",
+  referenceId: "DEMO-SANDBOX-REFERRED",
+} as const;
+
+export type DemoJourneyIds = { seekerUserId: number; referrerUserId: number; jobId: number };
+export type DemoJourneyEventIds = { requestId: number; referrerUserId: number };
+
+const demoCreatedAt = (now: Date) => new Date(now.getTime() - 2 * 60 * 60_000);
+const demoClaimedAt = (now: Date) => new Date(now.getTime() - 105 * 60_000);
+const demoApprovedAt = (now: Date) => new Date(now.getTime() - 75 * 60_000);
+const demoReferredAt = (now: Date) => new Date(now.getTime() - 30 * 60_000);
+
+export function demoJourneyJobRow(now: Date): typeof jobs.$inferInsert {
+  const createdAt = demoCreatedAt(now);
+  return {
+    title: DEMO_JOURNEY.jobTitle, referralRoleTitle: DEMO_JOURNEY.jobTitle, isPrivateReferral: true,
+    company: DEMO_JOURNEY.companyDomain, location: DEMO_JOURNEY.location, seniority: DEMO_JOURNEY.seniority,
+    employmentType: DEMO_JOURNEY.employmentType, workMode: DEMO_JOURNEY.workMode, description: DEMO_JOURNEY.description,
+    targetRoleUrl: null, compatibilityHint: "Demo sandbox journey", publishedAt: createdAt, createdAt, updatedAt: createdAt,
+  };
+}
+
+export function demoJourneyRequestRow(ids: DemoJourneyIds, now: Date): typeof referralRequests.$inferInsert {
+  const createdAt = demoCreatedAt(now);
+  return {
+    jobId: ids.jobId, jobSeekerId: ids.seekerUserId, referrerId: ids.referrerUserId,
+    personalPitch: DEMO_JOURNEY.personalPitch, status: "intro_made", revision: 3, waitingForCoverage: false,
+    coverageVisibleAt: createdAt, referrerMessage: DEMO_JOURNEY.referrerMessage,
+    createdAt, updatedAt: demoReferredAt(now),
+  };
+}
+
+export function demoJourneyEventRows(ids: DemoJourneyEventIds, now: Date): Array<typeof referralTransitionEvents.$inferInsert> {
+  return [
+    { referralRequestId: ids.requestId, operationKey: `claim:${ids.referrerUserId}`, actorUserId: ids.referrerUserId, action: "claim", fromStatus: "pending", resultingStatus: "pending", resultingRevision: 1, createdAt: demoClaimedAt(now) },
+    { referralRequestId: ids.requestId, operationKey: `review:${ids.referrerUserId}:approved`, actorUserId: ids.referrerUserId, action: "review", fromStatus: "pending", resultingStatus: "approved", resultingRevision: 2, vouchBasis: "profile_match", createdAt: demoApprovedAt(now) },
+    { referralRequestId: ids.requestId, operationKey: `progress:${ids.referrerUserId}:intro_made`, actorUserId: ids.referrerUserId, action: "progress", fromStatus: "approved", resultingStatus: "intro_made", resultingRevision: 3, referenceId: DEMO_JOURNEY.referenceId, createdAt: demoReferredAt(now) },
+  ];
 }
 
 /** The local e2e harness: NODE_ENV=test and a localhost database (scripts/e2e-server.mjs refuses any other host). */

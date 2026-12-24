@@ -1,0 +1,284 @@
+{
+  "base": "http://127.0.0.1:63024",
+  "generatedAt": "2026-12-22T17:43:49.396Z",
+  "results": [
+    {
+      "route": "explore-wipro",
+      "path": "/explore/wipro",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "explore-wipro-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Company dashboard",
+          "href": "/company/claim",
+          "box": {
+            "width": 128.5,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 128.5,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Work at Wipro? Verify your work email",
+          "href": "/refer",
+          "box": {
+            "width": 234.9,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 234.9,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "explore-wipro",
+      "path": "/explore/wipro",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "explore-wipro-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Company dashboard",
+          "href": "/company/claim",
+          "box": {
+            "width": 128.5,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 128.5,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Work at Wipro? Verify your work email",
+          "href": "/refer",
+          "box": {
+            "width": 234.9,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 234.9,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "explore-wipro",
+      "path": "/explore/wipro",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "explore-wipro-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Company dashboard",
+          "href": "/company/claim",
+          "box": {
+            "width": 128.5,
+            "height": 16
+          },
+          "gHit": false,
+          "effective": {
+            "width": 128.5,
+            "height": 16
+          },
+          "pass": false
+        },
+        {
+          "tag": "a",
+          "label": "Work at Wipro? Verify your work email",
+          "href": "/refer",
+          "box": {
+            "width": 234.9,
+            "height": 20
+          },
+          "gHit": false,
+          "effective": {
+            "width": 234.9,
+            "height": 20
+          },
+          "pass": false
+        }
+      ],
+      "failures": [
+        {
+          "tag": "a",
+          "label": "Company dashboard",
+          "href": "/company/claim",
+          "box": {
+            "width": 128.5,
+            "height": 16
+          },
+          "gHit": false,
+          "effective": {
+            "width": 128.5,
+            "height": 16
+          },
+          "pass": false
+        },
+        {
+          "tag": "a",
+          "label": "Work at Wipro? Verify your work email",
+          "href": "/refer",
+          "box": {
+            "width": 234.9,
+            "height": 20
+          },
+          "gHit": false,
+          "effective": {
+            "width": 234.9,
+            "height": 20
+          },
+          "pass": false
+        }
+      ],
+      "overflow": 0
+    },
+    {
+      "route": "explore-demand-list",
+      "path": "/explore",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "explore-demand-list-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Verify your work email to help people asking there.",
+          "href": "/refer",
+          "box": {
+            "width": 288,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 288,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "explore-demand-list",
+      "path": "/explore",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "explore-demand-list-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Verify your work email to help people asking there.",
+          "href": "/refer",
+          "box": {
+            "width": 308.1,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 308.1,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "explore-demand-list",
+      "path": "/explore",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "explore-demand-list-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Verify your work email to help people asking there.",
+          "href": "/refer",
+          "box": {
+            "width": 308.1,
+            "height": 16
+          },
+          "gHit": false,
+          "effective": {
+            "width": 308.1,
+            "height": 16
+          },
+          "pass": false
+        }
+      ],
+      "failures": [
+        {
+          "tag": "a",
+          "label": "Verify your work email to help people asking there.",
+          "href": "/refer",
+          "box": {
+            "width": 308.1,
+            "height": 16
+          },
+          "gHit": false,
+          "effective": {
+            "width": 308.1,
+            "height": 16
+          },
+          "pass": false
+        }
+      ],
+      "overflow": 0
+    }
+  ]
+}

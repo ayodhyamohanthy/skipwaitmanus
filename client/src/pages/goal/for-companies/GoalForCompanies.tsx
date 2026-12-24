@@ -8,17 +8,18 @@
 // - Employer wording (§4 rule 1a, D-153/D-173/D-180): no "credit"/"credits"
 //   and no noun "ask"/"asks". Employers never buy referrals (D-006, D-040);
 //   the only paid placement is a labeled Featured listing.
-// - D-040 fairness: no outcome promise. The company list makes no
-//   availability claim (D-176): it names the listed companies only.
+// - D-040 fairness: no outcome promise. §2.17 (D-323): the page names no
+//   employer and shows no brand list; a neutral note explains that public
+//   company pages are not an endorsement or partnership.
 // - One black commit: the demo request, which opens an email to the team and
 //   submits nothing silently (no demo backend exists yet).
 import { ArrowRight, Check } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
-import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
+import { GoalButton, GoalField, GoalNextStep } from "@/components/goal";
 import { EMPLOYER_PLANS, employerPlanPriceLabel } from "@/components/employer/employerPlans";
-import { useCompanyDirectory } from "@/lib/companyDirectory";
 import { REFERRERS_NEVER_PAID } from "@shared/moneyCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Hire through people who know the work." } as const;
 
@@ -48,26 +49,11 @@ const FAIR = [
 
 const INPUT = "h-(--g-control-h) w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";
 
-function CompanyList() {
-  const directory = useCompanyDirectory();
+function CompanyPagesNote() {
   return (
-    <section aria-labelledby="goal-for-companies-list" className="border border-g-hairline bg-g-surface">
-      <h2 id="goal-for-companies-list" className="px-5 pt-5 text-g-label text-g-ink max-gdesk:px-4">Companies on skipwait.me</h2>
-      {directory.data ? (
-        directory.data.companies.length ? (
-          <ul className="flex flex-wrap gap-2 px-5 py-4 max-gdesk:px-4">
-            {directory.data.companies.map(item => (
-              <li key={item.slug} className="border border-g-hairline px-3 py-1.5 text-g-small text-g-ink">{item.name}</li>
-            ))}
-          </ul>
-        ) : (
-          <GoalEmptyState title="No companies are listed yet" body="Book a demo and we'll set up your company page with you." />
-        )
-      ) : directory.isError ? (
-        <GoalErrorState title="We couldn't load the companies" body="Nothing else on this page depends on it." retry={{ label: "Try again", onClick: () => { void directory.refetch(); } }} />
-      ) : (
-        <GoalSkeletonRows density="queue" count={2} className="py-4" />
-      )}
+    <section aria-labelledby="goal-for-companies-company-pages" className="border border-g-hairline bg-g-surface p-5">
+      <h2 id="goal-for-companies-company-pages" className="text-g-label text-g-ink">Company pages</h2>
+      <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">SkipWait has public pages for companies, built from public information such as careers pages and job listings. A page does not mean the company works with SkipWait, and it is not an endorsement: employees verify with their own work email, choose whether to refer, and can always decline.</p>
     </section>
   );
 }
@@ -86,6 +72,25 @@ function Plans() {
         ))}
       </div>
       <p className="text-g-meta text-g-ink-3">Every plan starts with a conversation; there is no self-serve checkout yet.</p>
+    </section>
+  );
+}
+
+/**
+ * EMPLOYER-self-serve-door: this page used to offer one way in, a demo request
+ * that opens the visitor's mail app. An employer ready to post today had no
+ * self-serve door at all, although /employer has existed and been live. This is
+ * a quiet link, not a second black commit: the demo request stays the page's
+ * single primary action (goal page contract).
+ */
+function SelfServeDoor() {
+  return (
+    <section aria-labelledby="goal-for-companies-self-serve" className="border border-g-hairline bg-g-surface p-5">
+      <h2 id="goal-for-companies-self-serve" className="text-g-label text-g-ink">Ready to post a role?</h2>
+      <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">
+        <a href="/employer" className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Open an employer account</a>{" "}
+        and post an urgent role. Sponsoring it afterwards is optional and always labeled as a paid placement.
+      </p>
     </section>
   );
 }
@@ -125,6 +130,7 @@ function DemoRequest() {
 }
 
 export default function GoalForCompanies() {
+  useGoalPageTitle("forCompanies");
   return (
     <div data-goal-page="for-companies">
       <GoalStaticFrame>
@@ -135,7 +141,8 @@ export default function GoalForCompanies() {
             <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">Employees verify with their own work email and choose who to refer. You get referrals with context, and your team stays in control.</p>
           </section>
           <DemoRequest />
-          <CompanyList />
+          <SelfServeDoor />
+          <CompanyPagesNote />
           <section aria-labelledby="goal-for-companies-benefits" className="grid gap-3">
             <h2 id="goal-for-companies-benefits" className="text-g-label text-g-ink">What you get</h2>
             <div className="grid gap-3 gdesk:grid-cols-3">

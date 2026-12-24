@@ -5,12 +5,13 @@
 // re-checks the verdict and the surface opens for the same account.
 import { useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Mail } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
 import type { CompanyAccess } from "@/components/referrer-home/referrerData";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { confirmStepUpCode, sendStepUpCode } from "@/lib/referrerStepUpApi";
+import { REFERRER_WORK_EMAIL_RENEWAL_PATH, REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH } from "@shared/emailSignIn";
 import { GoalButton } from "./GoalButton";
 import { GoalField, GoalTextInput } from "./GoalField";
 
@@ -29,6 +30,53 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
   const [busy, setBusy] = useState<"" | "send" | "confirm">("");
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  // D-494/D-529: a stale work-email password session gets one next step, the one-click confirm email.
+  const [renewal, setRenewal] = useState<"code" | "needed">("code");
+  const [renewalSent, setRenewalSent] = useState(false);
+  const [renewalBusy, setRenewalBusy] = useState(false);
+  const [renewalError, setRenewalError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await fetchToken();
+        const response = await fetch(REFERRER_WORK_EMAIL_RENEWAL_PATH, {
+          method: "GET", credentials: "include", signal: controller.signal,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!response.ok) return;
+        const body: unknown = await response.json().catch(() => null);
+        if (!cancelled && body && typeof body === "object" && (body as { renewalRequired?: unknown }).renewalRequired === true) setRenewal("needed");
+      } catch { /* an older server or no network: the code step-up still works */ }
+    })();
+    return () => { cancelled = true; controller.abort(); };
+  }, [fetchToken]);
+
+  const sendRenewalLink = async () => {
+    if (renewalBusy) return;
+    setRenewalBusy(true); setRenewalError("");
+    try {
+      const token = await fetchToken();
+      const response = await fetch(REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({}),
+      });
+      const body: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = body && typeof body === "object" ? (body as { error?: unknown }).error : undefined;
+        setRenewalError(typeof message === "string" ? message : "We could not send the email. Try again in a moment.");
+        return;
+      }
+      setRenewalSent(true);
+    } catch {
+      setRenewalError("You seem to be offline. Check your connection and try again. Nothing was sent.");
+    } finally {
+      setRenewalBusy(false);
+    }
+  };
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -55,6 +103,24 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
     // The verdict re-checks and the surface opens in place for this same account.
     await queryClient.invalidateQueries({ queryKey: referrerAccessKey(userId ?? null) });
   };
+
+  if (renewal === "needed") {
+    return (
+      <section data-skipwait-screen="referrer-work-email-renewal" aria-labelledby={`${emailId}-title`} className="g-scope mx-auto grid w-full max-w-[520px] gap-5 px-4 py-8 gdesk:py-12">
+        <div className="grid gap-2">
+          <p className="flex items-center gap-2 text-g-meta text-g-ink-3"><BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />Verified at {company}</p>
+          <h2 id={`${emailId}-title`} className="text-g-heading text-g-ink">Confirm you still work at {company}.</h2>
+          <p className="text-g-body text-g-ink-2">We&apos;ll email a one-click link to your work email. Tapping it confirms you still work there; your requests and history stay as they are.</p>
+        </div>
+        {renewalSent ? <p role="status" className="text-g-small text-g-ink-2">Check your work email for the one-click link. It works once and expires in 10 minutes.</p> : null}
+        {renewalError ? <p role="alert" className="rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson">{renewalError}</p> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <GoalButton type="button" variant="primary" busy={renewalBusy} busyLabel="Sending link" onClick={() => { void sendRenewalLink(); }}>{renewalSent ? "Send the link again" : "Email me a confirmation link"}</GoalButton>
+          <GoalButton type="button" variant="ghost" onClick={() => { setRenewal("code"); setRenewalError(""); }}>Use a code instead</GoalButton>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section data-skipwait-screen="referrer-step-up" aria-labelledby={`${emailId}-title`} className="g-scope mx-auto grid w-full max-w-[520px] gap-5 px-4 py-8 gdesk:py-12">

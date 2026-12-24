@@ -34,7 +34,7 @@ describe("D-174: money copy with the ask clocks off", () => {
   it("the refund detail names only the withdrawal, not a 7-day close", () => {
     const line = askCostLine({ open: true, balance: 2, cost: 1 });
     banned(line.detail);
-    expect(line.detail).toContain("withdraw before anyone picks it up");
+    expect(line.detail).toContain("withdraw before any verified employee picks it up or passes");
   });
 });
 

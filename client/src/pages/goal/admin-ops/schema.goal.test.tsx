@@ -160,4 +160,58 @@ describe("goal /admin/schema (D-048-p3-admin-ops)", () => {
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  // The live schema snapshot carries 1,874 per-statement results. The page used to render every
+  // one inside a grid whose auto track grew to the longest unbroken key (~732 px in a 324 px panel),
+  // pushing the 390 phone layout 359 px sideways and the document to ~156k px tall.
+  const LONG_KEY = `table:${"veryLongAllowlistCheckKey".repeat(18)}:columns`;
+  const LONG_STATEMENT = `ALTER TABLE ${"very_long_table_name_".repeat(12)} ADD COLUMN x INT`;
+  const BIG = {
+    reconciled: false,
+    firstError: LONG_STATEMENT,
+    results: [
+      ...Array.from({ length: 60 }, (_, i) => ({ statement: `check-key-${i}:${LONG_KEY}`, ok: true })),
+      { statement: LONG_STATEMENT, ok: false, error: LONG_STATEMENT },
+      ...Array.from({ length: 190 }, (_, i) => ({ statement: `check-key-${i + 60}:${LONG_KEY}`, ok: true })),
+    ],
+  };
+
+  it("constrains the result list and wraps long statements so they cannot widen the phone layout", async () => {
+    stub({ status: reply(BIG) });
+    renderPage(<GoalAdminSchema />);
+    await screen.findByText("Not fully reconciled");
+    const failedList = screen.getByTestId("schema-results-failed");
+    expect(failedList.className).toContain("min-w-0");
+    for (const item of within(failedList).getAllByRole("listitem")) expect(item.className).toContain("min-w-0");
+    const statement = within(failedList).getByTestId("schema-statement");
+    expect(statement.textContent).toBe(LONG_STATEMENT);
+    expect(statement.className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("puts the summary and failures first and keeps every passed statement reachable without rendering all at once", async () => {
+    stub({ status: reply(BIG) });
+    renderPage(<GoalAdminSchema />);
+    await screen.findByText("Not fully reconciled");
+    const summary = screen.getByTestId("schema-results-summary");
+    expect(summary.textContent).toContain("251 statements checked");
+    expect(summary.textContent).toContain("250 ran");
+    expect(summary.textContent).toContain("1 failed");
+    const lists = screen.getAllByRole("list");
+    expect(within(lists[0]!).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(lists[0]!).getByTestId("schema-statement").textContent).toBe(LONG_STATEMENT);
+    // Passed checks are collapsed behind a named toggle until asked for.
+    expect(screen.queryByText(/^check-key-249:/)).toBeNull();
+    const show = screen.getByRole("button", { name: "Show 250 passed statements" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(show);
+    expect(screen.getByRole("button", { name: "Hide passed statements" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByTestId("schema-statement")).toHaveLength(1 + 100);
+    expect(screen.getByTestId("schema-results-passed").className).toContain("min-w-0");
+    fireEvent.click(screen.getByRole("button", { name: /Show more passed statements/ }));
+    expect(screen.getAllByTestId("schema-statement")).toHaveLength(1 + 200);
+    fireEvent.click(screen.getByRole("button", { name: /Show more passed statements/ }));
+    expect(screen.getAllByTestId("schema-statement")).toHaveLength(1 + 250);
+    expect(screen.queryByRole("button", { name: /Show more passed statements/ })).toBeNull();
+    expect(screen.getAllByTestId("schema-statement").some(node => node.textContent === `check-key-249:${LONG_KEY}`)).toBe(true);
+  });
 });

@@ -10,6 +10,7 @@ import {
   decide,
   evaluateProbe,
   parseState,
+  probeRequestHeaders,
   roundFailed,
   settle,
   type Action,
@@ -42,7 +43,7 @@ async function probe(spec: ProbeSpec, baseUrl: string): Promise<Fetched> {
     const response = await fetch(new URL(spec.path, baseUrl).toString(), {
       method: spec.method,
       redirect: spec.redirect,
-      headers: { "User-Agent": "skipwait-watchdog", Accept: "application/json, text/html", ...(spec.body ? { "Content-Type": "application/json" } : {}) },
+      headers: probeRequestHeaders(spec, baseUrl),
       ...(spec.body ? { body: spec.body } : {}),
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });

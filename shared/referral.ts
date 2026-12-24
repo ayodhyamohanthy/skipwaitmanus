@@ -20,6 +20,14 @@ export const referralStatusLabels: Record<ReferralStatus, string> = {
 export const referralStatusSteps: ReferralStatus[] = ["pending", "approved", "intro_made", "interview", "offer", "closed"];
 
 export const postApprovalReferralStatuses = ["approved", "intro_made", "interview", "offer", "closed"] as const;
+/**
+ * D-719/D-757: the referrer's decision transitions. Accept is written as `approve` by
+ * oneClickReviewReferralRequest and as `review` by reviewReferralRequest (both to approved);
+ * the voluntary decline is `pass`, and a rules-post decline (D-517 (4)) is `decline`.
+ * Claim, expire, lapse and other events are not decisions.
+ */
+export const REFERRAL_DECISION_ACTIONS = ["approve", "review", "pass", "decline"] as const;
+export type ReferralDecisionAction = (typeof REFERRAL_DECISION_ACTIONS)[number];
 export const referralProgressUpdateStatuses = ["intro_made", "interview", "offer", "closed"] as const;
 export type ReferralProgressUpdateStatus = (typeof referralProgressUpdateStatuses)[number];
 

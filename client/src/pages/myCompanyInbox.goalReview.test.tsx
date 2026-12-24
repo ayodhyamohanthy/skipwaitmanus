@@ -16,8 +16,17 @@ import MyCompanyInbox from "./MyCompanyInbox";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 import { setDeviceNativeForTests } from "@/lib/deviceNative";
 
-const { go, getToken, authState } = vi.hoisted(() => ({
+const { go, getToken, authState, accessState } = vi.hoisted(() => ({
   authState: { signedIn: true },
+  accessState: {
+    status: "verified" as "verified" | "unverified",
+    access: {
+      verified: true,
+      domain: "quillmint.example",
+      companyName: "Quillmint" as string | null,
+      companyInitials: "Q" as string | null,
+    },
+  },
   go: vi.fn(),
   getToken: vi.fn().mockResolvedValue("quillmint-test-token"),
 }));
@@ -52,15 +61,7 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
-  useReferrerAccess: () => ({
-    status: "verified",
-    access: {
-      verified: true,
-      domain: "quillmint.example",
-      companyName: "Quillmint",
-      companyInitials: "Q",
-    },
-  }),
+  useReferrerAccess: () => accessState,
 }));
 vi.mock("@/components/AccountMenu", () => ({
   AccountMenu: () => <div>Account</div>,
@@ -120,6 +121,11 @@ function stubFetch(
     ? new Promise<void>(() => {})
     : null;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return response({ state: "unavailable" });
+    // VOUCH-evidence (D-572) shared evidence read: this fixture has no evidence.
+    const evidenceId = url.match(/\/api\/company-referrals\/(\d+)\/evidence$/)?.[1];
+    if (evidenceId) return response({ requestId: Number(evidenceId), pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
     if (url.includes("/one-click-review") && init?.method === "POST") {
       if (options.reviewPromise) return options.reviewPromise;
       if (
@@ -133,7 +139,7 @@ function stubFetch(
         );
       }
       reviewSettled = true;
-      return response(options.review ?? { status: "approved" });
+      return response(options.review ?? { status: "approved", vouchBasis: "known_work", replayed: false });
     }
     if (url.includes("/preview")) {
       if (options.previewAttempts) {
@@ -192,6 +198,7 @@ async function openFirstAsk(waitForPreview = true) {
 function acceptThroughStep(presses = 1) {
   fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
   const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("radio", { name: "I know their work" }));
   fireEvent.click(within(step).getByRole("checkbox"));
   const accept = within(step).getByRole("button", { name: "Accept" });
   for (let press = 0; press < presses; press += 1) fireEvent.click(accept);
@@ -211,6 +218,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   authState.signedIn = true;
+  accessState.status = "verified";
+  accessState.access = { verified: true, domain: "quillmint.example", companyName: "Quillmint", companyInitials: "Q" };
   setDeviceNativeForTests(null);
   Object.defineProperty(navigator, "vibrate", { configurable: true, value: originalVibrate });
 });
@@ -260,7 +269,7 @@ describe("Quillmint company inbox goal review", () => {
     ).toHaveLength(1));
     expect(accept.getAttribute("aria-disabled")).toBe("true");
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(([url]) =>
@@ -283,7 +292,8 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch({ requests: [baseItem, secondItem] });
     await openFirstAsk();
     fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
-    expect(screen.getByTestId("goal-sheet")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the pass sheet loads on demand, so wait for its chunk.
+    expect(await screen.findByTestId("goal-sheet")).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "j" });
     expect(document.getElementById("ask-role")?.textContent).toBe("Product Designer");
@@ -314,7 +324,7 @@ describe("Quillmint company inbox goal review", () => {
       )
     ).toHaveLength(1));
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
   });
 
   it("announces a one-click-review error in the selected detail, not only in the hidden mobile list", async () => {
@@ -337,12 +347,25 @@ describe("Quillmint company inbox goal review", () => {
     ).toBeNull();
   });
 
-  it("routes signed-out referrers to sign-in without requesting a private inbox", async () => {
+  it("routes signed-out referrers to the referrer work-email sign-in for /queue without requesting a private inbox", async () => {
     authState.signedIn = false;
     const fetchMock = stubFetch();
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: "Use company email" }));
-    expect(go).toHaveBeenCalledWith("/sign-in");
+    const action = await screen.findByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/sign-in");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
+  });
+
+  it("sends a signed-in unverified referrer to /verify from the Add work email action", async () => {
+    accessState.status = "unverified";
+    accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
+    const fetchMock = stubFetch();
+    render(<Queue />);
+    expect(await screen.findByText("Verify your work email.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
+    expect(go).toHaveBeenCalledWith("/verify");
+    expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
 

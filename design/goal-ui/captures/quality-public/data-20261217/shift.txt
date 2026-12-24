@@ -1,0 +1,12 @@
+/how-to-ask-for-a-referral first difference at -1 
+  prerender: 0 HEADER Explore companiesPricingFor co | 18 NAV Explore companiesPricingFor co 
+  app:       0 HEADER Explore companiesPricingFor co | 18 NAV Explore companiesPricingFor co
+  slow-4G CLS [ '0.0101', '[[2232,0.0004],[2303,0.0096]]' ]
+/contact first difference at 18 
+  prerender: 630 A +91 95130 64808 | 691 LI Email: [email protected] | 694 A [email protected] | 749 SECTION 2. Response timeWe reply to em 
+  app:       630 A +91 95130 64808 | 691 LI Email: support@skipwait.me | 694 A support@skipwait.me | 749 SECTION 2. Response timeWe reply to em
+  slow-4G CLS [ '0.0001', '[[2584,0.0001]]' ]
+/referral-request-message-template first difference at -1 
+  prerender: 0 HEADER Explore companiesPricingFor co | 18 NAV Explore companiesPricingFor co 
+  app:       0 HEADER Explore companiesPricingFor co | 18 NAV Explore companiesPricingFor co
+  slow-4G CLS [ '0.0152', '[[2154,0.0001],[2176,0.0151]]' ]

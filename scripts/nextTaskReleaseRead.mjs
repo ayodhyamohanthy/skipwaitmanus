@@ -1,6 +1,6 @@
 // Read-only D-212 observations; every provider boundary is parsed before use.
 import { z } from "zod";
-import { readGitCommitMeta } from "./releaseSmokeCore.mjs";
+import { readGitCommitMeta, webTargetOf } from "./releaseSmokeCore.mjs";
 import { releaseLights } from "./nextTaskReleaseCore.mjs";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -10,6 +10,7 @@ const runs = z.object({ workflow_runs: z.array(run) });
 const issue = z.object({ number: z.number().int().positive(), title: z.string(), state: z.literal("open"),
   pull_request: z.object({}).optional() });
 const statuses = z.object({ sha, statuses: z.array(z.object({ context: z.string(), state: z.string(),
+  description: z.string().nullable().optional(),
   created_at: z.string().datetime(), updated_at: z.string().datetime() })) });
 const pull = z.object({ number: z.number().int().positive(), merged_at: z.string().nullable(), merge_commit_sha: sha.nullable(),
   head: z.object({ sha, ref: z.string() }), base: z.object({ ref: z.string(), repo: z.object({ full_name: z.string() }) }) });
@@ -23,8 +24,9 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     try { return await read(); }
     catch { warn(`next-task: live release ${source} unreadable; light is unknown, not a landing hold`); return null; }
   };
-  const publicText = async (route, allowed = [200]) => {
-    const res = await fetchImpl(`https://skipwait.me${route}`, { redirect: "error", cache: "no-store", signal });
+  const now = Date.now();
+  const publicText = async (route, allowed = [200], headers) => {
+    const res = await fetchImpl(`https://skipwait.me${route}`, { redirect: "error", cache: "no-store", headers, signal });
     if (!allowed.includes(res.status)) throw new Error("public health response unavailable");
     const body = await res.text();
     if (body.length > 1_000_000) throw new Error("public health response too large");
@@ -50,7 +52,13 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
       if (ref.object.type === "commit") return ref.object.sha;
       return z.object({ object: z.object({ type: z.literal("commit"), sha }) }).parse(await get(`/git/tags/${ref.object.sha}`)).object.sha;
     }),
-    safe("API identity", async () => z.object({ commitSha: sha }).parse(JSON.parse(await publicText("/api/health"))).commitSha),
+    safe("API identity", async () => {
+      // D-1064: a cached commit can misidentify the instance during a rollout.
+      const body = await publicText(`/api/health?cb=${now}`, [200], {
+        "cache-control": "no-cache", pragma: "no-cache", accept: "application/json",
+      });
+      return z.object({ commitSha: sha }).parse(JSON.parse(body)).commitSha;
+    }),
     safe("web identity", async () => sha.parse(readGitCommitMeta(await publicText("/")))),
     openIssues("incident", "/issues?state=open&labels=incident", () => true),
     safe("job heartbeats", async () => z.object({ ok: z.boolean() }).parse(JSON.parse(await publicText("/api/health/jobs", [200, 503])))),
@@ -82,9 +90,33 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     // D-370: CI is the evidence; a successful review step alone never proves it.
     return { landed, checks: ci };
   }) : null;
-  const [downIssues, verified, governance] = await Promise.all([downIssuesRead, verifiedRead, governanceRead]);
-  return releaseLights({ mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
-    expectedApi, expectedWeb: newest((webRuns ?? []).filter(r => r.status === "completed" && r.conclusion === "success"))?.head_sha,
-    liveApi, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
+  // REL-web-target-verify: after REL-web-follows-api a Pages run deploys the API's commit (the target), not its
+  // head_sha. The workflow records the target as release/web-target on the run's head commit; fall back to the
+  // head when the status is absent (runs before this change) or unreadable.
+  const newestWeb = newest((webRuns ?? []).filter(r => r.status === "completed" && r.conclusion === "success"));
+  const webTargetRead = newestWeb ? safe("release/web-target", async () => {
+    const data = statuses.parse(await get(`/commits/${newestWeb.head_sha}/status?per_page=100`));
+    if (data.sha !== newestWeb.head_sha) throw new Error("status SHA mismatch");
+    return webTargetOf(data.statuses);
+  }) : null;
+  const [downIssues, verified, governance, webTarget] = await Promise.all([downIssuesRead, verifiedRead, governanceRead, webTargetRead]);
+  const liveApiIsAncestor = !expectedApi || !liveApi || liveApi === expectedApi ? null : await safe("API ancestry", () => {
+    if (tryGit("merge-base", "--is-ancestor", liveApi, expectedApi) === "") return true;
+    // tryGit returns null for both a negative predicate and a Git error. A commit
+    // outside the tag proves divergence even when the histories have no common root.
+    const outside = tryGit("rev-list", "-1", `${expectedApi}..${liveApi}`);
+    return sha.safeParse(outside).success ? false : null;
+  });
+  // PICKER-release-ahead-grace (D-1210, issue #5368): Deploy API serves its target before its acceptance step moves
+  // the marker, so for a minute or two the live API is ahead of api-runtime. Proven only when the tag is an ancestor
+  // of the live commit and the live commit is in the newest Deploy API run's head (the run that may be rolling it
+  // out). tryGit's "" proves each; null (no, or a Git error) proves nothing and the old red stands.
+  const deployHead = newest(apiRuns ?? [])?.head_sha;
+  const contains = (older, newer) => tryGit("merge-base", "--is-ancestor", older, newer) === "";
+  const liveApiAheadInDeploy = liveApiIsAncestor === false && Boolean(deployHead)
+    && contains(expectedApi, liveApi) && (liveApi === deployHead || contains(liveApi, deployHead));
+  return releaseLights({ now, mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
+    expectedApi, expectedWeb: webTarget ?? newestWeb?.head_sha,
+    liveApi, liveApiIsAncestor, liveApiAheadInDeploy, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
     downIssues: downIssues.issues, downIssuesComplete: downIssues.complete, jobs: jobHealth });
 }

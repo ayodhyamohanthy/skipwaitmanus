@@ -1,0 +1,251 @@
+{
+  "kind": "synthetic-refer-door-referrer-pages-fixture",
+  "generatedAt": "2026-12-21T01:30:27.678Z",
+  "captures": [
+    {
+      "scenario": "referrer-signed-out",
+      "width": 1280,
+      "path": "/referrer",
+      "linkHref": "/refer?returnTo=%2Freferrer",
+      "dialogBeforeClick": 0,
+      "before": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "after": {
+        "path": "/refer",
+        "search": "?returnTo=%2Freferrer",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Freferrer",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "referrer-signed-out-1280-before.png",
+        "referrer-signed-out-1280-after.png"
+      ]
+    },
+    {
+      "scenario": "verify-signed-out",
+      "width": 1280,
+      "path": "/verify",
+      "linkHref": "/refer?returnTo=%2Fverify",
+      "dialogBeforeClick": 0,
+      "before": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "after": {
+        "path": "/refer",
+        "search": "?returnTo=%2Fverify",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Fverify",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "verify-signed-out-1280-before.png",
+        "verify-signed-out-1280-after.png"
+      ]
+    },
+    {
+      "scenario": "post-opportunity-signed-out",
+      "width": 1280,
+      "path": "/post-opportunity",
+      "linkHref": "/refer?returnTo=%2Fpost-opportunity",
+      "dialogBeforeClick": 0,
+      "before": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "after": {
+        "path": "/refer",
+        "search": "?returnTo=%2Fpost-opportunity",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Fpost-opportunity",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "post-opportunity-signed-out-1280-before.png",
+        "post-opportunity-signed-out-1280-after.png"
+      ]
+    },
+    {
+      "scenario": "landing-footer",
+      "width": 1280,
+      "path": "/",
+      "linkHref": "/refer",
+      "overflowX": false,
+      "viewport": 1280,
+      "document": 1280,
+      "unmocked": [],
+      "optionalNotFound": [],
+      "pageErrors": [],
+      "screenshots": [
+        "landing-footer-1280.png"
+      ]
+    },
+    {
+      "scenario": "how-it-works",
+      "width": 1280,
+      "path": "/how-it-works",
+      "linkHref": "/refer",
+      "overflowX": false,
+      "viewport": 1280,
+      "document": 1280,
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/public-proof",
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "how-it-works-1280.png"
+      ]
+    },
+    {
+      "scenario": "referrer-signed-out",
+      "width": 390,
+      "path": "/referrer",
+      "linkHref": "/refer?returnTo=%2Freferrer",
+      "dialogBeforeClick": 0,
+      "before": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "after": {
+        "path": "/refer",
+        "search": "?returnTo=%2Freferrer",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Freferrer",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "referrer-signed-out-390-before.png",
+        "referrer-signed-out-390-after.png"
+      ]
+    },
+    {
+      "scenario": "verify-signed-out",
+      "width": 390,
+      "path": "/verify",
+      "linkHref": "/refer?returnTo=%2Fverify",
+      "dialogBeforeClick": 0,
+      "before": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "after": {
+        "path": "/refer",
+        "search": "?returnTo=%2Fverify",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Fverify",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "verify-signed-out-390-before.png",
+        "verify-signed-out-390-after.png"
+      ]
+    },
+    {
+      "scenario": "post-opportunity-signed-out",
+      "width": 390,
+      "path": "/post-opportunity",
+      "linkHref": "/refer?returnTo=%2Fpost-opportunity",
+      "dialogBeforeClick": 0,
+      "before": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "after": {
+        "path": "/refer",
+        "search": "?returnTo=%2Fpost-opportunity",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Fpost-opportunity",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "post-opportunity-signed-out-390-before.png",
+        "post-opportunity-signed-out-390-after.png"
+      ]
+    },
+    {
+      "scenario": "landing-footer",
+      "width": 390,
+      "path": "/",
+      "linkHref": "/refer",
+      "overflowX": false,
+      "viewport": 390,
+      "document": 390,
+      "unmocked": [],
+      "optionalNotFound": [],
+      "pageErrors": [],
+      "screenshots": [
+        "landing-footer-390.png"
+      ]
+    },
+    {
+      "scenario": "how-it-works",
+      "width": 390,
+      "path": "/how-it-works",
+      "linkHref": "/refer",
+      "overflowX": false,
+      "viewport": 390,
+      "document": 390,
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/public-proof"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "how-it-works-390.png"
+      ]
+    }
+  ]
+}

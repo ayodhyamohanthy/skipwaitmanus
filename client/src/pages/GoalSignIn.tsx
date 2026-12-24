@@ -7,6 +7,7 @@ import { ReferrerOtpSignIn } from "@/components/ReferrerOtpSignIn";
 import { GoalSeekerSignIn } from "@/components/goal/GoalSeekerSignIn";
 import { safeReturnTo } from "@/lib/referrerSignIn";
 import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
+import { recordConfirmedPasskeyRemoval } from "@/pages/goal/sign-in/passkeyOfferPolicy";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
 import { QueryClient, useQuery } from "@tanstack/react-query";
@@ -74,6 +75,7 @@ export function PasskeyManagement() {
         setError("We could not confirm removal. Reload the list to check whether the passkey is still saved before trying again.");
         return;
       }
+      recordConfirmedPasskeyRemoval(credentialId);
       setConfirmId(null); setNotice("Passkey removed. It can no longer sign in to SkipWait.");
       await credentials.refetch();
     } catch {
@@ -126,9 +128,9 @@ type Intent = "seeker" | "referrer";
 const INTENT_RETURN_TO: Readonly<Record<Intent, string>> = { seeker: "/explore", referrer: "/referrer-setup" };
 
 const INTENT_COPY: Readonly<Record<Intent, { goal: string; sub: string; kicker: string }>> = {
-  seeker: { kicker: "SIGN IN", goal: "Get referred.", sub: "Sign in to send your ask - or keep exploring first, no account needed." },
+  seeker: { kicker: "SIGN IN", goal: "Get referred.", sub: "Sign in to send your referral request - or keep exploring first, no account needed." },
   // FOUNDER-LOCKED (Oct 16 2026): referrers sign in with a work-email OTP only.
-  referrer: { kicker: "SIGN IN", goal: "Help the right person in.", sub: "Your work email verifies your company and stays private. You choose every ask." },
+  referrer: { kicker: "SIGN IN", goal: "Help the right person in.", sub: "Your work email verifies your company and stays private. You choose every referral request." },
 };
 
 /** Goal-UI sign-in (doctrine: opens with the goal, one commit per step, ink on
@@ -141,7 +143,7 @@ export default function GoalSignIn() {
   const referrerReturnTo = typeof window !== "undefined" ? safeReturnTo(new URLSearchParams(window.location.search).get("returnTo"), INTENT_RETURN_TO.referrer) : INTENT_RETURN_TO.referrer;
   const requestedReturnTo = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("returnTo") : null;
   const seekerReturnTo = typeof window !== "undefined" ? seekerSignInReturnTo(requestedReturnTo, window.location.origin) : INTENT_RETURN_TO.seeker;
-  if (intent === "seeker" && new URLSearchParams(search).get("passkeys") === "manage") return <div data-skipwait-screen="passkey-management" className="g-scope min-h-screen bg-g-canvas px-5 py-12 font-g-sans text-g-ink"><main className="mx-auto max-w-[520px]"><PasskeyManagement /></main></div>;
+  if (intent === "seeker" && new URLSearchParams(search).get("passkeys") === "manage") return <div data-skipwait-screen="passkey-management" className="g-scope min-h-screen bg-g-canvas px-5 py-12 font-g-sans text-g-ink"><main id="main-content" tabIndex={-1} className="mx-auto max-w-[520px] outline-none"><PasskeyManagement /></main></div>;
   const copy = INTENT_COPY[intent];
   return (
     <div data-skipwait-screen="sign-in" className="min-h-screen bg-white font-g-sans text-g-ink">
@@ -151,7 +153,7 @@ export default function GoalSignIn() {
           <Link href="/" className="inline-flex items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink"><ArrowLeft className="h-3.5 w-3.5" /> Back to home</Link>
         </div>
       </header>
-      <main className="mx-auto max-w-[520px] px-5 py-12 gdesk:py-20">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[520px] px-5 py-12 outline-none gdesk:py-20">
         <p className="flex items-center gap-2 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3"><span className="h-1.5 w-1.5 rounded-full bg-g-ink" aria-hidden="true" />{copy.kicker}</p>
         <h1 className="mt-4 text-[40px] font-semibold leading-[1.02] tracking-[-0.045em] gdesk:text-[56px]">{copy.goal}</h1>
         <p className="mt-4 text-g-body leading-[1.6] text-g-ink-2">{copy.sub}</p>

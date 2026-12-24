@@ -5,7 +5,7 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
  * Pages only a referrer uses. A signed-out person there is sent to the work-email sign-in
  * (FOUNDER-LOCKED login rule: referrers never see personal email, password or social options).
  */
-const REFERRER_SURFACES = ["/referrer", "/referrer-home", "/referrer-setup", "/verify", "/queue", "/post-opportunity", "/email-review"] as const;
+const REFERRER_SURFACES = ["/referrer", "/referrer-home", "/referrer-setup", "/verify", "/queue", "/post-opportunity", "/email-review", "/drives/new", "/verified-history"] as const;
 
 export type SignInRedirectLocation = { readonly pathname: string; readonly search: string; readonly hash: string; readonly origin: string };
 

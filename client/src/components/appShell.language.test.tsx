@@ -73,7 +73,6 @@ describe("D-093 shell language mounts", () => {
         account={{ initials: "" }}
         languagePicker={<span data-testid="actual-language-picker">English</span>}
         alertsHref="/alerts"
-        showAlerts={false}
       >
         <p>Page content</p>
       </ActualGoalShell>,

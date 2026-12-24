@@ -5,11 +5,11 @@ import { z } from "zod";
 import { discoveredCompanyRefSchema } from "./discoveredJobs";
 
 /**
- * Off until SEARCH-careers-site-release: while false nothing reads a company's own site for its careers page
- * (no check from the worldwide jobs lookup, no hourly refresh), GET /api/careers-site answers 404 and the
- * company page renders no careers link. False is the one-line rollback.
+ * On since SEARCH-careers-site-release: the careers-site check reads a company's own site for its official
+ * careers page (also from the worldwide jobs lookup and the hourly refresh), GET /api/careers-site answers it
+ * and the company page renders "Open <company>'s careers page". False is the one-line rollback.
  */
-export const CAREERS_SITE_ENABLED = false;
+export const CAREERS_SITE_ENABLED = true;
 
 /** Careers-page lookups one client may make per minute. */
 export const CAREERS_SITE_RATE_LIMIT = 30;

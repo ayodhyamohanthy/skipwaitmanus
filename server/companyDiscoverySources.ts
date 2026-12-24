@@ -8,15 +8,31 @@ const USER_AGENT = "SkipWait/1.0 (https://skipwait.me; company discovery)";
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php";
 const entityId = z.string().regex(/^Q\d+$/);
-const entityClaim = z.object({ mainsnak: z.object({ datavalue: z.object({ value: z.object({ id: entityId }).passthrough().optional() }) }) });
-const textClaim = z.object({ mainsnak: z.object({ datavalue: z.object({ value: z.string() }).optional() }) });
+const statementRank = z.enum(["preferred", "normal", "deprecated"]);
+const itemValue = z.object({ id: entityId }).passthrough();
+// A novalue/somevalue snak carries no datavalue (e.g. Nvidia's P749 parent claim, D-500): tolerate it
+// here and let ranking skip that claim; any datavalue that is present keeps its strict shape.
+const itemMainsnak = z.object({ datavalue: z.object({ value: itemValue }).passthrough().optional() }).passthrough();
+const itemClaim = z.object({ rank: statementRank.optional(), mainsnak: itemMainsnak }).passthrough();
+const textValue = z.object({ value: z.string() }).passthrough();
+const textMainsnak = z.object({ datavalue: z.object({ value: z.string() }).passthrough().optional() }).passthrough();
+const textClaim = z.object({ rank: statementRank.optional(), mainsnak: textMainsnak }).passthrough();
+const labelValue = z.object({ value: z.string() }).passthrough();
+const sitelink = z.object({ site: z.string().optional(), title: z.string().optional() }).passthrough();
 const entitiesSchema = z.object({
   entities: z.record(z.string(), z.object({
-    labels: z.record(z.string(), z.object({ value: z.string() })).optional(),
-    descriptions: z.record(z.string(), z.object({ value: z.string() })).optional(),
-    sitelinks: z.object({ enwiki: z.object({ title: z.string().min(1).max(300) }).optional() }).optional(),
-    claims: z.object({ P31: z.array(entityClaim).optional(), P856: z.array(textClaim).optional(), P154: z.array(textClaim).optional() }).optional(),
-  })),
+    labels: z.record(z.string(), labelValue).optional(),
+    descriptions: z.record(z.string(), labelValue).optional(),
+    aliases: z.record(z.string(), z.array(labelValue)).optional(),
+    sitelinks: z.record(z.string(), sitelink).optional(),
+    claims: z.object({
+      P31: z.array(itemClaim).optional(),
+      P749: z.array(itemClaim).optional(),
+      P137: z.array(itemClaim).optional(),
+      P856: z.array(textClaim).optional(),
+      P154: z.array(textClaim).optional(),
+    }).passthrough().optional(),
+  }).passthrough()),
 });
 const companySearchSchema = z.object({ query: z.object({ search: z.array(z.object({ title: entityId })).max(8) }) });
 const articleLinksSchema = z.object({
@@ -40,9 +56,13 @@ async function readSource(fetchImpl: DiscoveryFetch, url: string) {
   return response.json();
 }
 
-/** One source-validated entity batch, with the sitelink bound to the entity itself. */
+/** One source-validated entity batch: labels, aliases, sitelinks and ranked claims for every requested entity. */
 export async function readDiscoveryEntities(fetchImpl: DiscoveryFetch, ids: readonly string[]) {
-  const query = new URLSearchParams({ action: "wbgetentities", ids: ids.slice(0, 8).join("|"), props: "claims|labels|descriptions|sitelinks", sitefilter: "enwiki", languages: "en", format: "json" });
+  const query = new URLSearchParams({
+    action: "wbgetentities", ids: ids.slice(0, 8).join("|"),
+    props: "claims|labels|aliases|descriptions|sitelinks",
+    languages: "en|mul", languagefallback: "1", format: "json",
+  });
   return entitiesSchema.parse(await readSource(fetchImpl, `${WIKIDATA_API}?${query}`)).entities;
 }
 

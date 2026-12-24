@@ -8,8 +8,8 @@
 // PRIVACY-own-employer-guard keeps the sheet's promise true: a person's requests never reach their own employer.
 import { z } from "zod";
 
-/** The switch. Off until the release row compares the flows (D-414 (5)); while off the route answers 404 and no UI renders. */
-export const BOTH_ROLES_PROMPT = false;
+/** The switch. On since MOBILE-both-prompt-release (D-538); false is the rollback: while off the route answers 404 and no UI renders. */
+export const BOTH_ROLES_PROMPT = true;
 
 export const BOTH_ROLES_PROMPT_PATH = "/api/account/both-roles-prompt";
 export const BOTH_ROLES_PROMPT_DISMISS_PATH = `${BOTH_ROLES_PROMPT_PATH}/dismiss`;

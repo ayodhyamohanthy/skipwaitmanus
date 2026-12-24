@@ -10,6 +10,9 @@ import { parseGreenhouseJobs, type NormalizedCatalogJob } from "./jobSources/gre
 import { parseAshbyJobs } from "./jobSources/ashby";
 import { parseLeverJobs, waitLeverCrawlDelay } from "./jobSources/lever";
 import { careerIo } from "./jobSources/careerRead";
+import { isSourceAdmitted } from "./jobSources/sourceAdmission";
+import { secondRouteBoardIo } from "./jobSources/secondRoute";
+import { readAshbyPageBoard, readGreenhousePageBoard, readLeverPageBoard, type PageBoardResult } from "./jobSources/providerPageFallback";
 
 export const BOARD_PAGE_MAX_BYTES = 4 * 1024 * 1024;
 
@@ -86,24 +89,59 @@ export function leverPageEvidence(html: string): { name?: string; website?: stri
 
 const greenhouseBoardSchema = z.object({ name: z.string().max(300) });
 
+function pageProbe(
+  provider: "greenhouse" | "ashby" | "lever",
+  boardUrl: string,
+  page: Extract<PageBoardResult, { ok: true }>,
+): BoardProbe {
+  return {
+    status: "found", provider, boardUrl, jobs: page.jobs,
+    evidence: {
+      ...(page.name ? { name: page.name } : {}),
+      ...(page.website ? { website: page.website } : {}),
+      jobHosts: jobHostsOf(page.jobs),
+    },
+  };
+}
+
 async function probeGreenhouse(io: BoardIo, token: string): Promise<BoardProbe> {
   const host = "boards-api.greenhouse.io";
+  const pageIo = io === guardedBoardIo ? secondRouteBoardIo() : io;
   const board = await io.json(`https://${host}/v1/boards/${token}`, host);
-  if (!board.ok) return absentOrFailed(board);
+  if (!board.ok) {
+    const page = await readGreenhousePageBoard(pageIo, token);
+    return page.ok ? pageProbe("greenhouse", `https://job-boards.greenhouse.io/${token}`, page) : absentOrFailed(board);
+  }
   const meta = greenhouseBoardSchema.safeParse(board.payload);
-  if (!meta.success) return { status: "failed", reason: "invalid_payload" };
+  if (!meta.success) {
+    const page = await readGreenhousePageBoard(pageIo, token);
+    return page.ok ? pageProbe("greenhouse", `https://job-boards.greenhouse.io/${token}`, page) : { status: "failed", reason: "invalid_payload" };
+  }
   const list = await io.json(`https://${host}/v1/boards/${token}/jobs`, host);
-  if (!list.ok) return absentOrFailed(list);
+  if (!list.ok) {
+    const page = await readGreenhousePageBoard(pageIo, token);
+    return page.ok ? pageProbe("greenhouse", `https://job-boards.greenhouse.io/${token}`, page) : absentOrFailed(list);
+  }
   const jobs = parseJobs(parseGreenhouseJobs, list.payload);
-  if (!jobs) return { status: "failed", reason: "invalid_payload" };
+  if (!jobs) {
+    const page = await readGreenhousePageBoard(pageIo, token);
+    return page.ok ? pageProbe("greenhouse", `https://job-boards.greenhouse.io/${token}`, page) : { status: "failed", reason: "invalid_payload" };
+  }
   return { status: "found", provider: "greenhouse", boardUrl: `https://job-boards.greenhouse.io/${token}`, jobs, evidence: { name: meta.data.name, jobHosts: jobHostsOf(jobs) } };
 }
 
 async function probeAshby(io: BoardIo, token: string): Promise<BoardProbe> {
+  const pageIo = io === guardedBoardIo ? secondRouteBoardIo() : io;
   const list = await io.json(`https://api.ashbyhq.com/posting-api/job-board/${token}`, "api.ashbyhq.com");
-  if (!list.ok) return absentOrFailed(list);
+  if (!list.ok) {
+    const page = await readAshbyPageBoard(pageIo, token);
+    return page.ok ? pageProbe("ashby", `https://jobs.ashbyhq.com/${token}`, page) : absentOrFailed(list);
+  }
   const jobs = parseJobs(parseAshbyJobs, list.payload);
-  if (!jobs) return { status: "failed", reason: "invalid_payload" };
+  if (!jobs) {
+    const page = await readAshbyPageBoard(pageIo, token);
+    return page.ok ? pageProbe("ashby", `https://jobs.ashbyhq.com/${token}`, page) : { status: "failed", reason: "invalid_payload" };
+  }
   const boardUrl = `https://jobs.ashbyhq.com/${token}`;
   const page = await io.text(boardUrl, "jobs.ashbyhq.com");
   if (!page.ok) return { status: "failed", reason: `evidence_${page.reason}` };
@@ -113,11 +151,23 @@ async function probeAshby(io: BoardIo, token: string): Promise<BoardProbe> {
 async function probeLever(io: BoardIo, token: string, region?: "eu"): Promise<BoardProbe> {
   const api = region === "eu" ? "api.eu.lever.co" : "api.lever.co";
   const site = region === "eu" ? "jobs.eu.lever.co" : "jobs.lever.co";
+  const paced = (base: BoardIo): BoardIo => ({
+    json: async (url, host) => { await base.leverPace(); return base.json(url, host); },
+    text: async (url, host) => { await base.leverPace(); return base.text(url, host); },
+    leverPace: base.leverPace,
+  });
+  const pageIo = io === guardedBoardIo ? secondRouteBoardIo() : paced(io);
   await io.leverPace();
   const list = await io.json(`https://${api}/v0/postings/${token}?mode=json`, api);
-  if (!list.ok) return absentOrFailed(list);
+  if (!list.ok) {
+    const page = await readLeverPageBoard(pageIo, token, region);
+    return page.ok ? pageProbe("lever", `https://${site}/${token}`, page) : absentOrFailed(list);
+  }
   const jobs = parseJobs(parseLeverJobs, list.payload);
-  if (!jobs) return { status: "failed", reason: "invalid_payload" };
+  if (!jobs) {
+    const page = await readLeverPageBoard(pageIo, token, region);
+    return page.ok ? pageProbe("lever", `https://${site}/${token}`, page) : { status: "failed", reason: "invalid_payload" };
+  }
   const boardUrl = `https://${site}/${token}`;
   await io.leverPace();
   const page = await io.text(boardUrl, site);
@@ -128,6 +178,8 @@ async function probeLever(io: BoardIo, token: string, region?: "eu"): Promise<Bo
 /** Read one board. A missing board is "absent"; any other failure is "failed" (never read as absent). */
 export async function probeBoard(io: BoardIo, target: BoardTarget): Promise<BoardProbe> {
   if (!BOARD_TOKEN.test(target.token)) return { status: "failed", reason: "invalid_input" };
+  // D-524: an unadmitted provider is denied before any provider I/O.
+  if (!isSourceAdmitted(target.provider)) return { status: "failed", reason: "invalid_input" };
   try {
     if (target.provider === "greenhouse") return await probeGreenhouse(io, target.token);
     if (target.provider === "ashby") return await probeAshby(io, target.token);

@@ -1,0 +1,9 @@
+Company SEO edge probe, 2026-12-17T22:59:54Z
+https://skipwait.me/explore/wipro -> 200
+https://skipwait.me/explore/reviewer -> 503
+https://skipwait.me/explore/no-such-company-zzz -> 503
+https://skipwait.me/api/company-seo/directory/no-such-company-zzz -> 404
+https://skipwait.me/companies/no-such-domain-zzz.com -> 503
+https://skipwait.me/companies/no-such-domain-zzz.example -> 404
+api-release 7cfe1908782e113adfc41df07893eb584fac0ad0
+web-release 7cfe1908782e113adfc41df07893eb584fac0ad0

@@ -11,10 +11,11 @@ import { BANDED_REFUSALS, bandedReferralQuote, bandedReferralCheckoutRequestSche
 import { REFERRER_PURCHASE_REFUSED_CODE } from "@shared/referrerPurchases";
 import PlansV2 from "@/pages/PlansV2";
 import { money } from "./format";
-import { BANDED_OFFER_PATH, BANDED_PLAN_CHECKOUT_PATH, BANDED_REFERRAL_CHECKOUT_PATH, BANDED_REFUSAL_COPY, useBandedSales } from "./bandedSales";
+import { BANDED_OFFER_ERROR, BANDED_OFFER_PATH, BANDED_OFFER_TIMEOUT, BANDED_OFFER_TIMEOUT_MS, BANDED_PLAN_CHECKOUT_PATH, BANDED_REFERRAL_CHECKOUT_PATH, BANDED_REFUSAL_COPY, fetchBandedOffer, useBandedSales } from "./bandedSales";
 
 const redirect = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/chargebeeCheckout", () => ({ openChargebeeCheckout: redirect }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, userId: null, getToken: async () => null, openSignIn: vi.fn() }) }));
 
 const auth = { isSignedIn: true, getToken: vi.fn(async () => "test-token"), openSignIn: vi.fn() };
 
@@ -52,15 +53,24 @@ function routes(table: Record<string, Handler>) {
 }
 const posts = (fetchMock: ReturnType<typeof routes>, path: string) =>
   fetchMock.mock.calls.filter(([url, init]) => String(url) === path && init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
+function expectOnlyOfferReads(fetchMock: ReturnType<typeof routes>, count: number) {
+  expect(fetchMock).toHaveBeenCalledTimes(count);
+  for (const [url, init] of fetchMock.mock.calls) {
+    expect([url, init?.method ?? "GET"]).toEqual([BANDED_OFFER_PATH, "GET"]);
+  }
+}
+async function advance(ms: number) {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+}
 const card = (label: string) => screen.getByRole("region", { name: label });
-const buyIn = (label: string) => within(card(label)).queryByRole("button", { name: /^Buy / });
+const buyIn = (label: string) => within(card(label)).queryByRole("button", { name: /^(?:Buy|Claim) / });
 
 beforeEach(() => {
   auth.isSignedIn = true;
   auth.openSignIn.mockClear();
   redirect.mockClear();
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.history.pushState({}, "", "/"); });
 
 describe("BANDED-ui: the offer decides what /plans sells", () => {
   it("off: the server says not on sale, so every card keeps the honest not-on-sale state and nothing can be bought", async () => {
@@ -68,7 +78,7 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     show();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await waitFor(() => expect(screen.getAllByText("Checkout not switched on yet").length).toBe(PLAN_FAMILY.length));
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
     expect(screen.queryByRole("link", { name: /Apply/ })).toBeNull();
     expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
   });
@@ -80,38 +90,107 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("loading: while the offer is checked no card offers a button", () => {
+  // P0-plans-cart (22 Dec 2026): the plans and their prices are static, so a slow availability read must not
+  // remove the only way to a cart. The card offers its action at once and says the check is still running.
+  it("loading: every buyable card offers its action and says the check is still running", () => {
     routes({ [BANDED_OFFER_PATH]: () => new Promise<Response>(() => undefined) });
     show();
-    expect(screen.getAllByText("Checking whether this plan is on sale…").length).toBe(PLAN_FAMILY.length);
-    // BUG-1760: the page's one button is the phone-only "How plans work" disclosure; no card offers one.
-    for (const plan of PLAN_FAMILY) expect(within(screen.getByRole("region", { name: plan.label })).queryAllByRole("button")).toEqual([]);
-    expect(screen.queryAllByRole("button").map(button => button.textContent)).toEqual(["How plans work"]);
+    expect(screen.getAllByText("Checking availability…").length).toBe(PLAN_FAMILY.filter(plan => !plan.byApplication).length);
+    expect(buyIn("Early to Mid")).toBeTruthy();
+    expect(buyIn("Mid to Senior")).toBeTruthy();
+    // By application never needed the check: it keeps its Apply link.
+    expect(within(card("Senior to Executive")).getByRole("link", { name: "Apply" })).toBeTruthy();
+    expect(screen.queryAllByText("Checkout not switched on yet")).toEqual([]);
+    // One black commit on the page (DESIGN.md rule 1), on the featured plan while the answer is unknown.
+    expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
+    expect(document.querySelector("[data-g-primary]")?.textContent).toBe("Claim Mid to Senior");
   });
 
-  it("error: an unavailable offer shows a plain error with a retry that loads the live offer", async () => {
-    routes({ [BANDED_OFFER_PATH]: (_init, call) => (call === 1 ? json(503, { error: "Plan checkout is not available right now." }) : json(200, onSale())) });
+  it("loading: the buyer reaches the hosted checkout without waiting for the availability answer", async () => {
+    const fetchMock = routes({
+      [BANDED_OFFER_PATH]: () => new Promise<Response>(() => undefined),
+      [BANDED_PLAN_CHECKOUT_PATH]: () => json(200, HOSTED),
+    });
+    show("INR");
+    fireEvent.click(buyIn("Early to Mid")!);
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith(HOSTED.checkoutUrl));
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)[0]).toMatchObject({ planId: "early_to_mid", billingCountry: "IN" });
+  });
+
+  it("retries the GET 1.5 seconds after a 503 without showing a temporary failure", async () => {
+    vi.useFakeTimers();
+    auth.getToken.mockClear();
+    const first = Promise.withResolvers<Response>();
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: (_init, call) => call === 1 ? first.promise : json(200, onSale(null, { early_to_mid: 411 })) });
     show();
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("We couldn’t check whether these plans are on sale.");
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    await advance(800);
+    first.resolve(json(503, {}));
+    await advance(1_499);
+    expectOnlyOfferReads(fetchMock, 1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(within(card("Early to Mid")).getByText("Checking availability…")).toBeTruthy();
+    await advance(1);
+    expectOnlyOfferReads(fetchMock, 2);
+    await advance(BANDED_OFFER_TIMEOUT_MS);
+    expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid").textContent).toBe("411");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expectOnlyOfferReads(fetchMock, 2);
+    expect(auth.getToken).toHaveBeenCalledTimes(1);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.credentials).toBe("include");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-token");
+    }
+  });
+
+  it("stops after two 503s, keeps Claim and lets the buyer retry manually", async () => {
+    vi.useFakeTimers();
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: (_init, call) => call <= 2 ? json(503, {}) : json(200, onSale()) });
+    show();
+    await advance(1_501);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("We couldn’t check availability just now.");
+    expect(alert.textContent).toContain("You can still claim a plan");
+    expect(buyIn("Early to Mid")?.textContent).toBe("Claim Early to Mid");
+    expect(within(card("Early to Mid")).getByText("We check availability again before you pay.")).toBeTruthy();
+    await advance(BANDED_OFFER_TIMEOUT_MS);
+    expectOnlyOfferReads(fetchMock, 2);
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    await advance(1);
+    expectOnlyOfferReads(fetchMock, 3);
+    expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("network failure: a thrown fetch says so in plain words and offers a retry", async () => {
-    routes({ [BANDED_OFFER_PATH]: () => { throw new TypeError("Failed to fetch"); } });
+  it("error: the buyer still reaches the hosted checkout, and the server's refusal lands in the card", async () => {
+    const fetchMock = routes({
+      [BANDED_OFFER_PATH]: () => json(503, { error: "Plan checkout is not available right now." }),
+      [BANDED_PLAN_CHECKOUT_PATH]: () => json(409, { code: BANDED_REFUSALS.foundingFull, error: "Founding places are taken." }),
+    });
+    vi.useFakeTimers();
+    show();
+    await advance(1_501);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.click(within(card("Early to Mid")).getByRole("button", { name: "Claim Early to Mid" }));
+    await advance(1);
+    expect(within(card("Early to Mid")).getByText(BANDED_REFUSAL_COPY.founding_full)).toBeTruthy();
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toHaveLength(1);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("network failure: a thrown fetch says so in plain words, keeps the action and offers a retry", async () => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => { throw new TypeError("Failed to fetch"); } });
     show();
     const alert = await screen.findByRole("alert");
+    expectOnlyOfferReads(fetchMock, 1);
     expect(alert.textContent).toContain("We couldn’t reach skipwait.me. Check your connection and try again.");
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(buyIn("Early to Mid")).toBeTruthy();
   });
 
   it("on sale: plan cards buy, Senior to Executive shows Apply with no checkout, places left come from the offer", async () => {
     const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale(null, { early_to_mid: 412, mid_to_senior: 9, senior_to_executive: 3 })) });
     show();
-    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy());
     expect(buyIn("Mid to Senior")).toBeTruthy();
     expect(buyIn("Senior to Executive")).toBeNull();
     const apply = within(card("Senior to Executive")).getByRole("link", { name: "Apply" });
@@ -128,7 +207,7 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
   it("cap full: a band with no founding places left says so, with no buy", async () => {
     routes({ [BANDED_OFFER_PATH]: () => json(200, onSale(null, { mid_to_senior: 0 })) });
     show();
-    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy());
     expect(within(card("Mid to Senior")).getByText("Founding places for this plan are taken")).toBeTruthy();
     expect(buyIn("Mid to Senior")).toBeNull();
     expect(within(card("Mid to Senior")).queryByTestId("places-left-mid_to_senior")).toBeNull();
@@ -181,14 +260,36 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(keys[2]).not.toBe(keys[1]);
   });
 
-  it("signed out: Buy opens seeker sign-in and posts nothing", async () => {
+  it("signed out: Buy opens seeker sign-in with the chosen plan and posts nothing", async () => {
     auth.isSignedIn = false;
     const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()) });
     show();
     await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
     fireEvent.click(buyIn("Early to Mid")!);
     expect(auth.openSignIn).toHaveBeenCalledTimes(1);
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/plans?claim=early_to_mid" });
     expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toEqual([]);
+  });
+
+  it("signed out: the claim return keeps the existing offer query", async () => {
+    auth.isSignedIn = false;
+    window.history.pushState({}, "", "/plans?offer=early-bird");
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()) });
+    show();
+    await waitFor(() => expect(buyIn("Mid to Senior")).toBeTruthy());
+    fireEvent.click(buyIn("Mid to Senior")!);
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/plans?offer=early-bird&claim=mid_to_senior" });
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toEqual([]);
+  });
+
+  it("a 401 on a plan checkout opens sign-in with the same claim return", async () => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()), [BANDED_PLAN_CHECKOUT_PATH]: () => json(401, { error: "Sign in required" }) });
+    show();
+    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    fireEvent.click(buyIn("Early to Mid")!);
+    expect(await within(card("Early to Mid")).findByText(/Sign in to continue/)).toBeTruthy();
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/plans?claim=early_to_mid" });
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toHaveLength(1);
   });
 
   // REL-plans-signed-out-token (incident #1439): a signed-out offer read must not ask WorkOS for a token. The SDK
@@ -325,14 +426,93 @@ describe("BANDED-ui: every refusal code has one plain line", () => {
 
   it("an outage, a rejected body and a provider failure each say nothing was charged", async () => {
     for (const [status, pattern] of [[503, /Payments are not available right now/], [400, /Refresh the page/], [502, /couldn’t open the secure checkout/]] as const) {
-      routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()), [BANDED_PLAN_CHECKOUT_PATH]: () => json(status, { error: "server words" }) });
+      const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()), [BANDED_PLAN_CHECKOUT_PATH]: () => json(status, { error: "server words" }) });
       show();
       await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
       fireEvent.click(buyIn("Early to Mid")!);
       const line = await within(card("Early to Mid")).findByText(pattern);
       expect(line.textContent).toContain("Nothing has been charged.");
+      expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toHaveLength(1);
       cleanup();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+// SCORECARD-plans-check (owner, 21 Dec 2026): /plans was live with every card stuck on "Checking whether
+// this plan is on sale…" because the offer read never settled. A check that cannot answer must end in a
+// sentence a person can act on, so the read is abandoned and answered as a failure.
+describe("the offer read has one ten-second deadline", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+
+  it.each([1, 2])("abandons a hanging GET on attempt %i at the original deadline and never retries a timeout", async attempt => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: (init, call) => call < attempt ? json(503, {}) : new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }) });
+    const failed = vi.fn();
+    void fetchBandedOffer(async () => null).catch(failed);
+    await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS - 1);
+    expect(failed).not.toHaveBeenCalled();
+    expectOnlyOfferReads(fetchMock, attempt);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: BANDED_OFFER_TIMEOUT }));
+    expect(fetchMock.mock.calls[attempt - 1][1]?.signal?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS);
+    expectOnlyOfferReads(fetchMock, attempt);
+  });
+
+  it("does not wait for a retry that would start exactly at the deadline", async () => {
+    const first = Promise.withResolvers<Response>();
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => first.promise });
+    const failed = vi.fn();
+    void fetchBandedOffer(async () => null).catch(failed);
+    await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS - 1_500);
+    first.resolve(json(503, {}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: BANDED_OFFER_ERROR }));
+    await vi.advanceTimersByTimeAsync(1_500);
+    expectOnlyOfferReads(fetchMock, 1);
+  });
+
+  it("does not send a retry if the tab wakes after the deadline but before its timeout callback", async () => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(503, {}) });
+    const failed = vi.fn();
+    void fetchBandedOffer(async () => null).catch(failed);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.setSystemTime(Date.now() + BANDED_OFFER_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expectOnlyOfferReads(fetchMock, 1);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: BANDED_OFFER_TIMEOUT }));
+  });
+
+  it("times out a stuck token and never sends a request when it arrives late", async () => {
+    const token = Promise.withResolvers<string>();
+    const fetchMock = routes({});
+    const failed = vi.fn();
+    void fetchBandedOffer(() => token.promise).catch(failed);
+    await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: BANDED_OFFER_TIMEOUT }));
+    token.resolve("late-token");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the deadline running while reading the response body", async () => {
+    const response = json(200, onSale());
+    vi.spyOn(response, "json").mockReturnValue(new Promise(() => undefined));
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => response });
+    const failed = vi.fn();
+    void fetchBandedOffer(async () => null).catch(failed);
+    await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: BANDED_OFFER_TIMEOUT }));
+    expectOnlyOfferReads(fetchMock, 1);
+  });
+
+  it.each([502, 200])("does not retry a non-503 failure or malformed offer (HTTP %i)", async status => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(status, {}) });
+    const failed = expect(fetchBandedOffer(async () => null)).rejects.toThrow(BANDED_OFFER_ERROR);
+    await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS);
+    await failed;
+    expectOnlyOfferReads(fetchMock, 1);
   });
 });

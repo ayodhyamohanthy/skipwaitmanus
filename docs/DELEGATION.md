@@ -76,7 +76,10 @@ handles real money: a mistake reaches real users.
      the new commit (no fresh full local gate just because main moved: the
      Oct 23 merge-policy amendment) and land again; never force-push. Watch
      main's CI and both deploys to the end, run the live check, set your
-     status line to "done — <sha>" with the evidence block.
+     status line to "done — <sha>" in the same pull request, and send the
+     live evidence in your `--report` note. A merged pull request is already
+     done for the picker: never open a follow-up pull request only to mark a
+     row done or record evidence (D-520 (4)).
    - Never push to main while main's CI is red (stop and report), while a
      check on your commit is failing, skipped or still running, or with
      --no-verify. If main goes red after your landing, revert or fix your
@@ -94,6 +97,14 @@ handles real money: a mistake reaches real users.
 ### 4a. Starting any model: the owner says `build`, `resume`, `continue` or `next` (D-083, D-085)
 Every agent entry doc tells an agent that all four words mean one thing: run `node scripts/next-task.mjs --claim "<your model name>"` and do only what it prints. If the name has no ` · <session>` part, the picker adds a unique session tag (for example `Qwen 3 · k3f9`) and prints it. Use exactly that full name for `--heartbeat`, `--report`, `--fixed`, `--verdict` and when you resume: on resume, read your name from the holder column of the board (`--status`); never invent a new one, or your own half-built work sits idle. Two sessions never share a name, but sessions of one model are one model for reviews: a session of a model that built or fixed the work neither reviews nor lands it (D-151).
 
+**Priority first (D-509, owner, Dec 10 2026).** On every run the picker gives each open row a level and hands out the highest level that has eligible work:
+- **P0:** a note carrying `Fixes release:` or `Fixes incident:`, a title that starts with "P0", and the rows those depend on. The red-main fix is P0 too.
+- **P1:** a row a decision of the last 14 days names under `Affects tasks:`, a release row whose builds are done, and the rows those depend on.
+- **P3:** the v1.1 and v2 rows of `docs/plans/ROADMAP-versions.md`, `D-048-K-*`, and rows at `architect` or `owner`.
+- **P2:** every other open row.
+
+Passes 2 to 4 below order the work inside one level. A lower level is handed out only when nothing above it is eligible, and work ahead of a hold comes after every level's ready work (a held P0 row's build-ahead counts as P0). `--status` and every claim print the count per level, each open row shows its level and rule, and each pick prints its own. A row may carry `"priority"` only with `"priorityBy": "D-nnn"`; it never lowers a computed P0. Details: `docs/plans/PICKER-priority.md`.
+
 The script reads the shared order from `docs/plans/assignments.json` on `origin/main`, the decision register `docs/DECISIONS.md` from the same ref (a register it cannot parse stops the picker, exactly as a broken task list does), main's CI and each task pull request's CI from GitHub, and the local clone, then decides (a task whose dependency is not done gets no work at all from any of these passes, D-134: no build, takeover, make-green, review, findings fix, packet or landing; the board shows it as waiting, it never holds its lane, and your claim on it stays yours, kept alive by `--heartbeat`, until the dependency is done. A task whose `syncedTo` trails a register entry that names it under `Affects tasks:` is out of sync and is held in exactly the same way, D-202):
 1. **Red `main` first**, fixed by one agent only. The fixer works on the lock branch itself (`agent/queue/fix-main-<sha8>`) and opens the fix pull request from it, so its commits keep the lock alive; its holder gets it back instead of waiting on itself. Because `main` is red, landing the fix is the one push D-082 allows, once every check on that commit is green. One fix-main lock at a time: a newer red commit while someone is on the fix does not open a second one.
 2. **Your own unfinished work** (a build, a review, findings to fix, a landing, a packet). Except: pending work ranked above your own task with nobody on it (a review, findings to fix, a red pull request whose owner is quiet, a landing, a half-built claim quiet for 2 hours, an unblock for the CEO) is handed to you first. You push your own work first (the picker enforces it), and your own claim stays yours for 2 hours.
@@ -110,7 +121,7 @@ The script reads the shared order from `docs/plans/assignments.json` on `origin/
 
 Exit codes: 0 work to do (claimed, continue, or the CEO review), 2 STOP (GitHub unreadable: main's CI, the pull-request list or a task pull request's CI), 3 SYNC FIRST (your own work is not on origin), 4 WAIT, 5 NOTHING TO PICK, 6 requested task NOT ELIGIBLE (nothing claimed).
 
-`node scripts/next-task.mjs --claim "<session name>" --task <id>` restricts the normal pick to that task (D-353 (2)). Red-main, dependency, lane, ownership, avoidance, decision-sync and review/provenance checks still apply. An ineligible request prints its reason and claims nothing; a lost claim race rechecks that same task. Without `--claim`, `--as "<session name>" --task <id>` is a read-only preview.
+`node scripts/next-task.mjs --claim "<session name>" --task <id>` restricts the normal pick to that task (D-353 (2)). Red-main, dependency, lane, ownership, avoidance, decision-sync and review/provenance checks still apply. An ineligible request prints its reason and claims nothing. A lost claim race drops the named row and takes the next eligible row, and says so: **the named row is a preference, not a promise**. A session that lost the race has work available and should be handed it, not sent back to ask again (PICKER-no-clone-lock, owner, 21 Dec 2026). Without `--claim`, `--as "<session name>" --task <id>` is a read-only preview.
 
 A claim is the task's branch on `origin`, an empty marker commit: the first push wins and a second agent's push is refused. Without `--claim` the script only shows the pick.
 

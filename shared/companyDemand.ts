@@ -77,12 +77,19 @@ export function isLiveDemandRow(row: DemandRow, nowMs: number): boolean {
   );
 }
 
-/** Nothing about an excluded person is published, whatever else the row says. */
-function countsAsDemand(row: DemandRow, nowMs: number): boolean {
-  if (!isLiveDemandRow(row, nowMs)) return false;
+/** D-086 (2) / D-710: an admin account or a suspended person is never live demand on any surface. */
+export type DemandEligibility = { role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+
+export function isDemandEligibleSeeker(row: DemandEligibility): boolean {
   if (row.role === "admin") return false;
   if (row.userSuspended === true || row.personSuspended === true) return false;
   return true;
+}
+
+/** Nothing about an excluded person is published, whatever else the row says. */
+function countsAsDemand(row: DemandRow, nowMs: number): boolean {
+  if (!isLiveDemandRow(row, nowMs)) return false;
+  return isDemandEligibleSeeker(row);
 }
 
 /** The person behind a row: the canonical person when known, the login otherwise. */

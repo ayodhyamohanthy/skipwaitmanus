@@ -1,0 +1,23 @@
+{
+  "id": "REFER-copy-failure-message",
+  "title": "Referrer copy buttons fail silently when the clipboard is unavailable: GoalWallLink Copy link / Copy share line and GoalCreateDrive Copy drive link show no message on failure (D-019, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-copy-failure-message.md",
+  "tier": 2,
+  "lane": "refer-copy-failure-message",
+  "branch": "agent/queue/refer-copy-failure-message",
+  "status": "todo",
+  "syncedTo": "D-998",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+    "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+    "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+    "client/src/pages/goal/drives/referralDrives.test.tsx",
+    "docs/plans/REFER-copy-failure-message.md",
+    "docs/plans/tasks/1337-REFER-copy-failure-message.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer journey copy; D-019, D-437, D-153, D-434, D-200, D-085): code read 21 Dec 2026 (main 8b7e3208d): client/src/pages/goal/wall-link/GoalWallLink.tsx:75-77 catches navigator.clipboard.writeText failure and sets copied to null, so the Copy link (:108) and Copy share line (:119) buttons show no message at all; client/src/pages/goal/drives/GoalCreateDrive.tsx:190-199 catches and sets copied false, so the Copy drive link button (:241) stays Copy drive link with no message; the sibling GoalReferralLinkPanel.tsx:124 already shows Copy is unavailable in this browser. Select the link above and copy it. Fix per packet docs/plans/REFER-copy-failure-message.md: in GoalWallLink.tsx add a copyError state (link | line | null), clear it before each attempt, set copied(kind) on success and on failure set copied(null) and copyError(kind), and render Copy is unavailable in this browser. Select the link and copy it. / Select the line and copy it. beside the buttons; in GoalCreateDrive.tsx add a copyFailed state, set it on failure and render Copy is unavailable in this browser. Select the drive link and copy it. beside Copy drive link; red-first tests in GoalWallLink.test.tsx and referralDrives.test.tsx (clipboard rejects -> plain message; clipboard resolves -> existing copied confirmation). Registered without a new decision row because the register parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo is D-998. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-copy-failure-message.md."
+}

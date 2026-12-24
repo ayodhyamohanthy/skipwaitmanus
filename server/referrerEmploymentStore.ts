@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { identityLinkAudits, profiles, referrerContinuityIntents, referrerEmploymentEvents, verifiedLoginAliases, workEmailOtpReceipts } from "../drizzle/schema";
+import { identityLinkAudits, profiles, referrerContinuityIntents, referrerEmploymentEvents, verifiedLoginAliases, webPushEvents, workEmailOtpReceipts } from "../drizzle/schema";
+import { revokePushBindingsTx, withPushRecipientGate } from "./pushNotificationStore";
 import { continuityResultSchema, continuityStateSchema, employmentDispositionSchema, type ContinuityState, type EmploymentDisposition } from "../shared/referrerContinuity";
 import { claimVerifiedIdentityEmailTx, continuityOwnerSnapshot, type ContinuityTx } from "./identityEmailOwnership";
 import { commitContinuityIntentTx, readContinuityEmploymentTx, readContinuityIntentTx, type ContinuityContext } from "./referrerContinuityStore";
@@ -53,6 +54,10 @@ function receiptPredicate(context: ContinuityContext, digest: string, fingerprin
  * plaintext legacy receipt or a caller-supplied proof as attestation. */
 export async function commitEmploymentChangeTx(tx: ContinuityTx, context: ContinuityContext,
   input: { intentId: string; email: string; receipt: string } | { intentId: string; email: string; receiptDigest: string } | { intentId: string }, handBack: EmploymentHandBack) {
+  // PUSH-integration: the recipient gate is the first lock in this transaction,
+  // so the employment change serializes against dispatch before hand-back and
+  // the other session/business locks below.
+  return withPushRecipientGate(tx as never, [context.source.sourcePersonId], async () => {
   const work = "email" in input ? { email: input.email, digest: "receipt" in input ? employmentReceiptDigest(input.receipt) : input.receiptDigest, fingerprint: workEmailStorageKeys(input.email).write } : null;
   if (work) {
     const receipt = (await tx.select().from(workEmailOtpReceipts).where(receiptPredicate(context, work.digest, work.fingerprint)).limit(1))[0];
@@ -63,7 +68,7 @@ export async function commitEmploymentChangeTx(tx: ContinuityTx, context: Contin
   }
   const intent = await readContinuityIntentTx(tx, context, { intentId: input.intentId });
   if (!intent) throw new ContinuityRefusalError("proof_invalid");
-  if (intent.state === "committed") return { intent, changed: false };
+  if (intent.state === "committed") return { intent, changed: false, disposition: null as EmploymentDisposition | null, handedBackCompanyDomain: null as string | null };
   if (intent.state !== "proven" || (work ? intent.proof?.kind !== "work_email_otp" || intent.proof.workEmailFingerprint !== work.fingerprint
     || intent.proof.receiptDigest !== work.digest || intent.proof.workEmailDomain !== work.email.split("@")[1] : intent.proof?.kind !== "gap")) throw new ContinuityRefusalError("proof_invalid");
   const snapshot = await requireEmploymentRecoveryTx(tx, context, !work);
@@ -82,6 +87,11 @@ export async function commitEmploymentChangeTx(tx: ContinuityTx, context: Contin
     userId: context.source.sourceUserId, personId: context.source.sourcePersonId, companyDomain: snapshot.current.companyDomain,
     employmentVersion: snapshot.current.employmentVersion, nextEmploymentVersion: version, operationId: intent.operationId, now: context.now, reason: "employment_change",
   }));
+  // Old-company device bindings and pending push events are cancelled atomically
+  // with the hand-back; an already handed-off provider message is not recalled.
+  await revokePushBindingsTx(tx as never, { canonicalPersonId: context.source.sourcePersonId, now: context.now });
+  await tx.update(webPushEvents).set({ state: "suppressed", outcome: "suppressed", admittedAt: null })
+    .where(and(eq(webPushEvents.canonicalPersonId, context.source.sourcePersonId), eq(webPushEvents.state, "pending")));
   const history = await readContinuityHistoryTx(tx, context.source.sourceUserId);
   const state: ContinuityState = continuityStateSchema.parse({ version: 1, personalLogin: snapshot.linked ? "linked" : "absent",
     employment: work ? "verified" : "gap", companyDomain: work ? work.email.split("@")[1] : null, companyName: null, companyInitials: null,
@@ -119,7 +129,8 @@ export async function commitEmploymentChangeTx(tx: ContinuityTx, context: Contin
   else await tx.insert(profiles).values({ userId: context.source.sourceUserId, ...patch });
   await tx.insert(identityLinkAudits).values({ canonicalPersonId: context.source.sourcePersonId, canonicalUserId: context.source.sourceUserId,
     action: work ? "employment.changed" : "employment.gap", evidence: JSON.stringify({ operationId: intent.operationId, employmentVersion: version, disposition }), createdAt: context.now });
-  return { intent: committed, changed: true };
+  return { intent: committed, changed: true, disposition, handedBackCompanyDomain: snapshot.current.companyDomain };
+  }, context.now);
 }
 
 /** Existing referrer action/delivery callers acquire this before request locks.

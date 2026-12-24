@@ -1,4 +1,5 @@
 import { OPEN_REFERRAL_POLICY_VERSION } from "../shared/openToReferrals";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import {
   openReferralMetricsQuerySchema, openReferralMetricsReportSchema, openReferralMetricsSnapshotSchema,
   type OpenReferralMetric, type OpenReferralMetricsQuery, type OpenReferralMetricsReason,
@@ -146,7 +147,7 @@ export function buildOpenReferralMetrics(input: OpenReferralMetricsQuery, snapsh
   // Cards-viewed outbox rows identify the seeker consent, not a viewing referrer; they are deliberately absent.
   const activityInterests = unique(s.interests, row => row.id).filter(row => real(row.seekerPersonId) && real(row.referrerPersonId)
     && row.seekerPersonId !== row.referrerPersonId && scoped(row.companyId) && time(row.createdAt) < end);
-  const actions = [...transitions.filter(row => ["approve", "review", "pass"].includes(row.action)).map(row => ({ personId: row.actorPersonId, at: time(row.createdAt) })),
+  const actions = [...transitions.filter(row => (REFERRAL_DECISION_ACTIONS as readonly string[]).includes(row.action)).map(row => ({ personId: row.actorPersonId, at: time(row.createdAt) })),
     ...activityInterests.map(row => ({ personId: row.referrerPersonId, at: time(row.createdAt) }))].filter(row => row.at >= start - 2 * WEEK);
   const activityReasons = [...interestReasons, ...reasons([[s.transitions === null, "transitions_unavailable"], [s.requests === null, "requests_unavailable"]])];
   const active = (from: number, to: number) => activityReasons.length ? null : distinct(actions.filter(row => row.at >= from && row.at < to).map(row => row.personId));

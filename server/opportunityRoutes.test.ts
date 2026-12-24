@@ -5,7 +5,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { companyOpportunitiesResponseSchema, myOpportunitiesResponseSchema } from "../shared/companyOpportunities";
-import type { PublicCompany } from "../shared/companies";
+import { companyDetailResponseSchema, type PublicCompany } from "../shared/companies";
 import { registerCompanyDirectoryRoutes } from "./companyDirectoryRoutes";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 
@@ -250,3 +250,29 @@ function publicPost(over: Record<string, unknown> = {}) {
 function ownerPost(over: Record<string, unknown> = {}) {
   return { ...publicPost(), isActive: true, expired: false, renewable: false, ...over };
 }
+
+describe("D-536 unlisted-domain opening company page", () => {
+  const reviewerPost = {
+    id: 501, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "QA Walk-in Role",
+    targetRoleUrl: null, location: "Pune", compensation: null,
+    walkInAt: "2026-12-17T09:00:00.000Z", walkInEndsAt: "2026-12-17T13:00:00.000Z",
+    postedAt: "2026-12-16T10:00:00.000Z", expiresAt: "2027-01-15T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+
+  it("answers the factual company and the opening for an unlisted posting domain", async () => {
+    const { app } = directoryApp({
+      getCompanyDirectoryEntry: async (slug: string) => (slug === "acme" ? acme : undefined),
+      listCompanyDirectory: async () => ({ companies: [acme] }),
+      listUnlistedOpeningPosts: async () => [reviewerPost],
+      getDomainReferrerPresence: async () => "none",
+    });
+    const list = await request(app).get("/api/companies/reviewer/opportunities");
+    expect(list.status).toBe(200);
+    expect(list.headers["cache-control"]).toBe("public, max-age=60");
+    expect(companyOpportunitiesResponseSchema.parse(list.body)).toEqual({ opportunities: [reviewerPost] });
+    const detail = await request(app).get("/api/companies/reviewer");
+    expect(detail.status).toBe(200);
+    const parsed = companyDetailResponseSchema.parse(detail.body);
+    expect(parsed.company).toMatchObject({ slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS", domains: ["reviewer.skipwait.me"], industry: "", location: "", functions: [], blurb: "", referrerPresence: "none" });
+  });
+});

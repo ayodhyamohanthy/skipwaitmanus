@@ -9,7 +9,8 @@ vi.mock("../shared/askNoExpiry", async importOriginal => ({
 }));
 import type { SQL as SQLQuery } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { profiles, referralAttachments, referralRequests, tokenBalances } from "../drizzle/schema";
+import { profiles, referralAttachments, referralRequests, tokenBalances, users } from "../drizzle/schema";
+import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { companyReferralFingerprint, createCompanyReferralRequest, getOpenAskSlots, resolveEmployerDomainFromTargetUrl } from "./db";
 import { OpenAskSlotCapError } from "./planGates";
@@ -25,8 +26,8 @@ const OTHER = 8;
 const URL_ = "https://careers.acme.com/jobs/123";
 
 type Row = Record<string, unknown>;
-/** events: referralTransitionEvents (claims); slots: referralAvailabilitySlots (queue allocations); referrers: profiles (coverage). */
-let tables: { wallets: Row[]; requests: Row[]; events: Row[]; slots: Row[]; referrers: Row[] };
+/** events: referralTransitionEvents (claims); slots: referralAvailabilitySlots (queue allocations); referrers: profiles (coverage); users: the seeker's own row (sandbox identity, D-393). */
+let tables: { wallets: Row[]; requests: Row[]; events: Row[]; slots: Row[]; referrers: Row[]; users: Row[] };
 let sideEffects: string[];
 let lockedReads: string[];
 
@@ -59,11 +60,20 @@ function isOpenAsk(condition: SQLQuery, row: Row): boolean {
   return row.coverageVisibleAt != null ? asMs(row.coverageVisibleAt) > asMs(visibilityCutoff) : asMs(row.createdAt) > asMs(creationCutoff);
 }
 
-/** The per-company cap query (D-006) appends `jobs`.`company` = ? after the open-ask predicate's params; the plan slot count passes no company. */
+/**
+ * The per-company cap query (D-006) appends `jobs`.`company` in (?, ...) after the open-ask predicate's params: one
+ * parameter per domain of the listed company's family (AUDIT-domain-family-routing), a single one for an unlisted
+ * domain. The plan slot count passes no company.
+ */
 function companyMatches(condition: SQLQuery, row: Row): boolean {
   const { sql, params } = dialect.sqlToQuery(condition);
-  if (!sql.includes("`jobs`.`company` = ?")) return true;
-  return String(row.company).toLowerCase() === String(params[params.length - 1]).toLowerCase();
+  const family = sql.match(/`jobs`\.`company` in \(([?, ]+)\)/);
+  if (!family) {
+    if (sql.includes("`jobs`.`company`")) throw new Error(`Unexpected company filter: ${sql}`);
+    return true;
+  }
+  const domains = params.slice(params.length - family[1].split("?").length + 1).map(value => String(value).toLowerCase());
+  return domains.includes(String(row.company).toLowerCase());
 }
 
 /** PRIVACY-own-employer-guard reads the seeker's own profiles by `userId in (...)`; the coverage query (no userId filter) still sees every referrer. */
@@ -77,6 +87,7 @@ function rowsOf(table: unknown): Row[] {
   if (table === referralRequests) return tables.requests;
   if (table === profiles) return tables.referrers;
   if (table === referralAttachments) return [];
+  if (table === users) return tables.users;
   return [];
 }
 
@@ -97,7 +108,7 @@ function project(rows: Row[], projection?: Row): Row[] {
 function fixtureDatabase() {
   const select = (projection?: Row) => ({
     from: (table: unknown) => {
-      const label = table === tokenBalances ? "wallet" : table === referralRequests ? "requests" : table === profiles ? "referrers" : table === referralAttachments ? "attachments" : "other";
+      const label = table === tokenBalances ? "wallet" : table === referralRequests ? "requests" : table === profiles ? "referrers" : table === referralAttachments ? "attachments" : table === users ? "users" : "other";
       const where = (condition: SQLQuery) => {
         if (projection && "open" in projection) return chain(() => [{ open: rowsOf(table).filter(row => isOpenAsk(condition, row) && companyMatches(condition, row)).length }], `${label}-count`);
         return chain(() => project((label === "referrers" ? profilesFor(condition, rowsOf(table)) : rowsOf(table)).filter(row => label === "attachments" || label === "other" || label === "referrers" || matchesEq(condition, row)), projection), label);
@@ -128,7 +139,7 @@ const PAST_CAP = /resume documents are unavailable/;
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
-  tables = { wallets: [wallet(SEEKER), wallet(OTHER, "momentum")], requests: [], events: [], slots: [], referrers: [eligibleReferrer()] };
+  tables = { wallets: [wallet(SEEKER), wallet(OTHER, "momentum")], requests: [], events: [], slots: [], referrers: [eligibleReferrer()], users: [{ id: SEEKER, email: "seeker@example.test", canonicalPersonId: null }, { id: OTHER, email: "other@example.test", canonicalPersonId: null }] };
   sideEffects = [];
   lockedReads = [];
   mocks.createPool.mockResolvedValue({});
@@ -260,11 +271,47 @@ describe("open-ask slot cap at ask creation", () => {
     expect(replay).toMatchObject({ replayed: true, requestId: tables.requests[2].id, slots: { open: 3, cap: 3, full: true } });
     expect(sideEffects).toEqual([]);
   });
+
+  it("the demo seeker's replay reports no slots held either (D-393: the slot meter never reads full)", async () => {
+    const companyDomain = await resolveEmployerDomainFromTargetUrl(URL_);
+    if (!companyDomain) throw new Error("fixture URL must resolve");
+    tables.users = [{ id: SEEKER, email: SANDBOX_SEEKER_EMAIL, canonicalPersonId: null }, { id: OTHER, email: "other@example.test", canonicalPersonId: null }];
+    const input = { targetRoleUrl: URL_, personalPitch: "I shipped the approvals redesign this role describes.", attachmentIds: [41], idempotencyKey: "replayed-sandbox-key-0001" };
+    tables.requests = [ask(), ask(), ask({ idempotencyKey: input.idempotencyKey, requestFingerprint: companyReferralFingerprint(input, companyDomain) })];
+    const replay = await send(input.idempotencyKey);
+    expect(replay).toMatchObject({ replayed: true, sandbox: true, slots: { open: 0, cap: 3, full: false } });
+    expect(sideEffects).toEqual([]);
+  });
 });
 
 describe("open-ask slots read model", () => {
   it("reports the caller's open asks against the plan cap", async () => {
     tables.requests = [ask(), ask({ status: "approved", referrerId: 501 }), ask({ createdAt: new Date(Date.now() - 8 * DAY) })];
     expect(await getOpenAskSlots(SEEKER)).toEqual({ plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null });
+  });
+
+  it("counts only slot-holding asks: waiting asks are not in the number (D-061)", async () => {
+    tables.requests = [ask({ waitingForCoverage: true }), ask({ waitingForCoverage: true, coverageHeldAt: new Date() }), ask(), ask({ referrerId: 501, coverageVisibleAt: new Date() })];
+    expect(await getOpenAskSlots(SEEKER)).toEqual({ plan: "free", planLabel: "Free", open: 2, cap: 3, full: false, nextPlan: null });
+  });
+
+  it("an expired ask never swept does not inflate the number; the gate agrees (D-061)", async () => {
+    // No sweep ran: the row is still pending, eight days past its 7-day shelf life.
+    tables.requests = [ask(), ask(), ask({ createdAt: new Date(Date.now() - 8 * DAY) })];
+    expect(await getOpenAskSlots(SEEKER)).toEqual({ plan: "free", planLabel: "Free", open: 2, cap: 3, full: false, nextPlan: null });
+    // The create gate counts the same two asks: the third ask is allowed past the cap and fails only on the fixture document.
+    await expect(send()).rejects.toThrow(PAST_CAP);
+  });
+
+  it("the sandbox demo seeker's asks hold no plan slot though they are covered, so the meter never reads full (D-393 (a))", async () => {
+    tables.users = [{ id: SEEKER, email: SANDBOX_SEEKER_EMAIL, canonicalPersonId: null }, { id: OTHER, email: "other@example.test", canonicalPersonId: null }];
+    // Every QA run sends another covered sandbox ask (issue #5214 read "Open requests 13 of 3").
+    tables.requests = Array.from({ length: 13 }, () => ask());
+    expect(await getOpenAskSlots(SEEKER)).toEqual({ plan: "free", planLabel: "Free", open: 0, cap: 3, full: false, nextPlan: null });
+  });
+
+  it("reads 3 of 3 at the cap and no more", async () => {
+    tables.requests = [ask(), ask(), ask()];
+    expect(await getOpenAskSlots(SEEKER)).toEqual({ plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, nextPlan: null });
   });
 });

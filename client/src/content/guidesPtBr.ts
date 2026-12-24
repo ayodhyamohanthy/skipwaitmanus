@@ -29,7 +29,7 @@ const PT_BR_HOW_TO_ASK: PtBrGuide = {
       heading: "Como pedir a alguém para indicar você na empresa dela?",
       paragraphs: [
         "Envie uma mensagem curta que nomeie uma única vaga, inclua o link da vaga, dê um motivo pelo qual você se encaixa, anexe seu currículo e deixe claro que a pessoa pode dizer não.",
-        "É isso, esse é todo o pedido. Os passos abaixo mostram como fazer cada parte, e /referral-request-message-template tem um texto que você pode copiar.",
+        "É isso, esse é todo o pedido. Os passos abaixo mostram como fazer cada parte, e [Modelo de mensagem para pedir uma indicação](/referral-request-message-template) tem um texto que você pode copiar.",
       ],
     },
     {
@@ -50,7 +50,7 @@ const PT_BR_HOW_TO_ASK: PtBrGuide = {
     {
       heading: "O que a mensagem deve dizer?",
       paragraphs: [
-        "Nomeie a vaga, inclua o link, dê um motivo pelo qual você se encaixa, anexe seu currículo e diga claramente que não há problema em recusar. Há uma versão pronta para editar em /referral-request-message-template.",
+        "Nomeie a vaga, inclua o link, dê um motivo pelo qual você se encaixa, anexe seu currículo e diga claramente que não há problema em recusar. Há uma versão pronta para editar em [Modelo de mensagem para pedir uma indicação](/referral-request-message-template).",
         "Envie pelo canal que a pessoa já usa com você. Para alguém próximo, pode ser mensagem de texto ou e-mail. Para um contato mais fraco, uma mensagem curta no LinkedIn funciona.",
       ],
     },
@@ -81,7 +81,7 @@ const PT_BR_HOW_TO_ASK: PtBrGuide = {
     {
       heading: "Uma forma de pedir sem ter um contato",
       paragraphs: [
-        "No skipwait.me você pode enviar uma solicitação de indicação privada para uma vaga específica. Somente funcionários verificados daquela empresa a veem, seu nome fica oculto até que um indicador aceite, os indicadores nunca são pagos e um funcionário verificado sempre pode recusar. Você tem 3 indicações grátis por mês, e o custo aparece antes do envio. Leia o que é o skipwait.me em /what-is-skipwait.",
+        "No skipwait.me você pode enviar uma solicitação de indicação privada para uma vaga específica. Somente funcionários verificados daquela empresa a veem, seu nome fica oculto até que um indicador aceite, os indicadores nunca são pagos e um funcionário verificado sempre pode recusar. Você tem 3 indicações grátis por mês, e o custo aparece antes do envio. Leia o que é o skipwait.me em [O que é o skipwait.me](/what-is-skipwait).",
       ],
     },
   ],

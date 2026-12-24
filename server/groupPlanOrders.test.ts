@@ -50,6 +50,37 @@ describe("Group buyer boundary", () => {
     for (const changed of changes) expect(groupPlanDraftFingerprint(changed)).not.toBe(original);
     expect(groupPlanDraftFingerprint({ ...order, recipients: [...order.recipients] })).toBe(original);
   });
+  it("cancels a draft, is idempotent, and refuses anything past draft", async () => {
+    const scope = { userId: 17, site: "group-proof", environment: "test" } as const;
+    const makeStore = (state: GroupPlanOrder["state"]) => {
+      const rows = new Map([[id, { ...order, state }]]);
+      const store = {
+        async withGroup(_scope: unknown, _groupId: string | null, run: (tx: unknown) => Promise<unknown>) {
+          return run({
+            groupId: id,
+            async findOrder(orderId: string) { return rows.get(orderId)!; },
+            async replaceDraft(next: GroupPlanOrder) { rows.set(next.id, next); },
+            async allocations() { return []; },
+          });
+        },
+      } as unknown as GroupPlanStore;
+      return { store, rows };
+    };
+    const draft = makeStore("draft");
+    const service = createGroupPlanOrders(draft.store, { enabled: () => true, now: () => instant });
+    expect((await service.cancelDraft(scope, id, id)).state).toBe("cancelled");
+    expect(draft.rows.get(id)!.state).toBe("cancelled");
+    // Cancelling a cancelled draft is a no-op, not an error.
+    expect((await service.cancelDraft(scope, id, id)).state).toBe("cancelled");
+    // Past draft a buyer may already hold allocations, so the cancel refuses and changes nothing.
+    for (const state of ["quoted", "paid", "complete"] as const) {
+      const past = makeStore(state);
+      const pastService = createGroupPlanOrders(past.store, { enabled: () => true, now: () => instant });
+      await expect(pastService.cancelDraft(scope, id, id)).rejects.toMatchObject({ code: "invalid_transition", status: 409 });
+      expect(past.rows.get(id)!.state).toBe(state);
+    }
+  });
+
   it("refuses disabled create/update before database work", async () => {
     let reads = 0;
     const store: GroupPlanStore = { async withGroup() { reads += 1; throw new Error("database must not run"); } };

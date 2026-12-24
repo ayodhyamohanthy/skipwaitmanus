@@ -1,0 +1,65 @@
+{
+  "route": "/developers",
+  "baseURL": "http://127.0.0.1:49523",
+  "viewports": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "region": {
+        "tagName": "PRE",
+        "role": "region",
+        "label": "Quick start code",
+        "tabIndex": "0",
+        "scrollWidth": 452,
+        "clientWidth": 348,
+        "overflowX": "auto",
+        "textStart": "curl https://skipwait.me/api/mcp \\\n  -H "
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "keyboard": {
+        "tabsToRegion": 9,
+        "focused": true,
+        "matchesFocusVisible": true,
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+        "scrollLeftAfterArrows": 104
+      },
+      "screenshot": "developers-390.png"
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "region": {
+        "tagName": "PRE",
+        "role": "region",
+        "label": "Quick start code",
+        "tabIndex": "0",
+        "scrollWidth": 726,
+        "clientWidth": 726,
+        "overflowX": "auto",
+        "textStart": "curl https://skipwait.me/api/mcp \\\n  -H "
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "keyboard": {
+        "tabsToRegion": 10,
+        "focused": true,
+        "matchesFocusVisible": true,
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+        "scrollLeftAfterArrows": 0
+      },
+      "screenshot": "developers-1280.png"
+    }
+  ],
+  "head": "55182d641"
+}

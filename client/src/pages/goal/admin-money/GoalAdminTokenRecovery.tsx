@@ -8,6 +8,7 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { AdminMoneyGoalFrame, AdminMoneyHeading } from "./AdminMoneyGoalFrame";
 import { MONEY_GOAL_LINE } from "./adminMoneyCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: MONEY_GOAL_LINE } as const;
 
@@ -15,6 +16,7 @@ type RecoveryUser = { id: number; name: string | null; email: string | null };
 type Adjustment = { id: number; recipientUserId: number; recipientName: string | null; recipientEmail: string | null; role: "job_seeker" | "referrer"; tokenCount: number; caseReference: string; reason: string; createdAt: string };
 
 export default function GoalAdminTokenRecovery() {
+  useGoalPageTitle("adminTokenRecovery");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [query, setQuery] = useState(""); const [users, setUsers] = useState<RecoveryUser[]>([]); const [selected, setSelected] = useState<RecoveryUser | null>(null);
   const [role, setRole] = useState<"job_seeker" | "referrer">("job_seeker"); const [tokenCount, setTokenCount] = useState(1); const [caseReference, setCaseReference] = useState(""); const [reason, setReason] = useState(""); const [confirmed, setConfirmed] = useState(false);

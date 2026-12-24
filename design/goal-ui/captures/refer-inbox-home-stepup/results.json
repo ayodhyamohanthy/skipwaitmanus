@@ -1,0 +1,46 @@
+[
+  {
+    "screen": "inbox-stepup",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [],
+    "checks": []
+  },
+  {
+    "screen": "referrer-home-stepup",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [],
+    "checks": []
+  },
+  {
+    "screen": "inbox-stepup",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [],
+    "checks": []
+  },
+  {
+    "screen": "referrer-home-stepup",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [],
+    "checks": []
+  }
+]

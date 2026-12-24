@@ -1,10 +1,13 @@
-import { useSyncExternalStore } from "react";
+import { lazy, Suspense, useSyncExternalStore } from "react";
 import { useAuth } from "@/_core/auth";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { landingShownBeforeMount } from "@/lib/signedInHint";
 import GoalLandingV9 from "./GoalLandingV9";
 import GoalMobileLanding from "./goal/home/GoalMobileLanding";
-import HomeSignedIn from "./goal/home/HomeSignedIn";
+
+// PERF-phone-budget-2500-next: the signed-in router (and its referrer-access read) is not part of the
+// signed-out landing's first paint; loading it on demand keeps it out of the landing's preload graph.
+const HomeSignedIn = lazy(() => import("./goal/home/HomeSignedIn"));
 
 // The goal UI's phone breakpoint: `max-gdesk:` is width < 641px (client/src/index.css --breakpoint-gdesk).
 const PHONE_QUERY = "(max-width: 640.98px)";
@@ -41,6 +44,9 @@ export function HomeView({ mobileLandingEnabled }: { mobileLandingEnabled: boole
   const { isLoaded, isSignedIn } = useAuth();
   const phone = useIsPhone();
   const landingVisible = isLoaded ? !isSignedIn : landingShownBeforeMount();
+  // D-715: the landing event is fired when consent is granted (cookieConsent.ts), not on this mount:
+  // the mount happens while the banner is up, and a pre-consent event is dropped by design. Keeping a
+  // call here would double-count every visitor who arrives with consent already stored.
   if (landingVisible) return mobileLandingEnabled && phone ? <GoalMobileLanding /> : <GoalLandingV9 />;
-  return <HomeSignedIn />;
+  return <Suspense fallback={null}><HomeSignedIn /></Suspense>;
 }

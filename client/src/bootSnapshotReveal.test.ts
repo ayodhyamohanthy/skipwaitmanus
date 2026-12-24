@@ -9,9 +9,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const TEMPLATE = readFileSync(path.resolve(__dirname, "../index.html"), "utf8");
 
-function boot(url: string, canonical: string | null) {
+function boot(url: string, canonical: string | null, nowMs?: number) {
   const html = canonical === null ? TEMPLATE.replace(/<link rel="canonical"[^>]*>/, "") : TEMPLATE.replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${canonical}" />`);
-  const dom = new JSDOM(html.replace(/<script type="module"[\s\S]*?<\/script>/g, ""), { url, runScripts: "dangerously" });
+  const dom = new JSDOM(html.replace(/<script type="module"[\s\S]*?<\/script>/g, ""), {
+    url,
+    runScripts: "dangerously",
+    beforeParse(window: Window) { if (nowMs !== undefined) window.performance.now = () => nowMs; },
+  });
   return dom.window.document.documentElement;
 }
 
@@ -44,6 +48,22 @@ describe("boot snapshot reveal (BOOT-no-wrong-snapshot)", () => {
   it("keeps the old behaviour when no canonical link is present", async () => {
     const root = boot("https://skipwait.me/requests", null);
     await new Promise(resolve => setTimeout(resolve, 2700));
+    expect(root.classList.contains("sw-boot")).toBe(false);
+  }, 10_000);
+
+  it("measures the 2.5s failsafe from navigation start when a blocking stylesheet delayed the boot script (Refs #2879)", async () => {
+    // The inline script runs after a slow stylesheet at ~3s navigation time: the remaining delay is zero,
+    // so the page's own snapshot is shown at once instead of staying blank until 5.5s.
+    const root = boot("https://skipwait.me/explore/wipro", "https://skipwait.me/explore/wipro", 3000);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(root.classList.contains("sw-boot")).toBe(false);
+  });
+
+  it("still waits until 2.5s from navigation start when the boot script runs immediately", async () => {
+    const root = boot("https://skipwait.me/explore/wipro", "https://skipwait.me/explore/wipro", 0);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(root.classList.contains("sw-boot")).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 2650));
     expect(root.classList.contains("sw-boot")).toBe(false);
   }, 10_000);
 });

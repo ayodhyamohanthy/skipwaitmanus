@@ -1,7 +1,7 @@
-// Scheduled job "first-look-release": the poster's 48-hour head start no
+// Scheduled job "first-look-release": the poster's 24-hour head start no
 // longer waits for anyone to read.
 //
-// D-022: an ask written from a post goes to the poster alone for 48 hours.
+// D-022/D-220: an ask written from a post goes to the poster alone for 24 hours.
 // When that window lapses without a decision, this job finds the lapsed asks
 // (pending, unclaimed, with an expired first look) in bounded oldest-first
 // batches and hands each to releaseFirstLookForRequest, which re-checks every
@@ -20,6 +20,16 @@ import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 export const FIRST_LOOK_RELEASE_BATCH = 200;
 
 export type LapsedFirstLook = { id: number };
+
+/**
+ * D-517 (4): a request written through a post with rules stays with that post's
+ * poster and is never released to colleagues. The request stores the rules
+ * version the seeker answered; the post stores its rules version. Either mark
+ * makes the request poster-only, so the sweep skips it.
+ */
+export function isRulesRequest(askRulesVersion?: string | null): boolean {
+  return typeof askRulesVersion === "string" && askRulesVersion.trim().length > 0;
+}
 
 export type FirstLookReleaseDeps = {
   listLapsed: (now: Date, limit: number) => Promise<LapsedFirstLook[]>;
@@ -47,6 +57,8 @@ export async function listLapsedFirstLooks(now: Date, limit: number): Promise<La
       isNull(referralRequests.referrerId),
       isNotNull(referralRequests.firstLookReferrerId),
       lte(referralRequests.firstLookUntil, now),
+      // D-517 (4): a request that answered a post's rules stays with the poster and is never released to colleagues.
+      isNull(referralRequests.askRulesVersion),
       ...firstLookShelfLifeCondition(now),
     ))
     .orderBy(asc(referralRequests.firstLookUntil), asc(referralRequests.id))

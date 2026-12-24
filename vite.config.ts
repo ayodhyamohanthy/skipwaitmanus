@@ -6,6 +6,7 @@ import path from "node:path";
 import { execSync } from "node:child_process";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import { resolveCompanyTypeaheadFlag } from "./vite.typeahead-flag";
+import { collectSwPrecacheAssets } from "./scripts/swPrecache";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
 // =============================================================================
@@ -152,7 +153,26 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const productionPlugins = [react(), tailwindcss(), gitCommitMetaPlugin(), swBuildStampPlugin()];
+/**
+ * ANALYTICS-dead-placeholder (issue #102): Vite's env hook leaves an undefined placeholder in
+ * the built HTML. The optional Umami loader reads these two values and returns early when they
+ * are empty, so an unset build ships empty strings instead of dead analytics placeholders.
+ * Real values are already substituted by Vite and stay untouched.
+ */
+export function stripUnsetAnalyticsPlaceholders(html: string): string {
+  return html.replaceAll("%VITE_ANALYTICS_ENDPOINT%", "").replaceAll("%VITE_ANALYTICS_WEBSITE_ID%", "");
+}
+
+function analyticsPlaceholderPlugin(): Plugin {
+  return {
+    name: "skipwait-analytics-placeholders",
+    transformIndexHtml(html) {
+      return stripUnsetAnalyticsPlaceholders(html);
+    },
+  };
+}
+
+const productionPlugins = [react(), tailwindcss(), gitCommitMetaPlugin(), analyticsPlaceholderPlugin(), swBuildStampPlugin()];
 const developmentPlugins = [
   ...productionPlugins,
   jsxLocPlugin(),
@@ -194,23 +214,11 @@ function swBuildStampPlugin(): Plugin {
       const file = path.resolve(PROJECT_ROOT, "dist/public/sw.js");
       if (!fs.existsSync(file)) return;
       // Precache what the offline screen needs to render: the entry assets plus the lazy
-      // Offline chunk and the chunks it imports, so a first visit followed by no signal still works.
+      // Offline chunk and the chunks it imports (including its dynamic GoalOffline import),
+      // so a first visit followed by no signal still works (BUG-4520).
       const root = path.resolve(PROJECT_ROOT, "dist/public");
-      const assetsDir = path.join(root, "assets");
-      const html = fs.existsSync(path.join(root, "index.html")) ? fs.readFileSync(path.join(root, "index.html"), "utf8") : "";
-      const urls = new Set<string>(Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), m => m[1]));
-      const queue = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).filter(f => /^Offline-.*\.js$/.test(f)) : [];
-      for (const url of Array.from(urls)) if (url.endsWith(".js")) queue.push(path.basename(url));
-      const seen = new Set<string>();
-      while (queue.length) {
-        const name = queue.pop()!;
-        if (seen.has(name) || !fs.existsSync(path.join(assetsDir, name))) continue;
-        seen.add(name);
-        urls.add(`/assets/${name}`);
-        const code = fs.readFileSync(path.join(assetsDir, name), "utf8");
-        for (const m of Array.from(code.matchAll(/\bfrom\s*["']\.\/([^"']+\.js)["']/g))) queue.push(m[1]);
-      }
-      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SW_BUILD__", stamp).replace("[]/*__SW_ASSETS__*/", JSON.stringify(Array.from(urls))));
+      const urls = collectSwPrecacheAssets(root);
+      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SW_BUILD__", stamp).replace("[]/*__SW_ASSETS__*/", JSON.stringify(urls)));
     },
   };
 }
