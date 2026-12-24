@@ -494,7 +494,10 @@ jobs:
             echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" 2>/dev/null) || { echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0; }
-          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml)'; then
+          # A change to this workflow runs the journeys too: it decides how they run, so a green that skipped them
+          # proves nothing about it (CI-mysql-pull, 24 Dec 2026: this change was classified as not reaching a journey
+          # and every shard skipped, so its own first run proved nothing).
+          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml)'; then
             echo "ui_relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "A branch change that touches none of client/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
