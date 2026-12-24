@@ -1,6 +1,6 @@
 # TECH-product-origin — a skipwait.tech page describes itself
 
-Status: todo · lane `tech-product-origin` · branch `agent/instinct/tech-seo-host`
+Status: done — 9f08da287 — verification re-sync (D-986) by DeepSeek V4.1 Flash 1214 · b98e — 2026-12-24 — branch `agent/architect/tech-seo-host`
 
 ## 1. Why
 
@@ -35,3 +35,12 @@ exactly today's markup and headers. No redirect changes, no CSP change, no asset
   on `.tech`, and internal absolute links on `.tech`.
 - `https://skipwait.me/` returns the same bytes it returns today.
 - `www.skipwait.tech` behaves like the bare `.tech`.
+
+## Status
+
+- TECH-product-origin: done — 9f08da287 — verification re-sync (D-986) by DeepSeek V4.1 Flash 1214 · b98e — 2026-12-24 — [PR #2609](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2609) (head `agent/instinct/tech-seo-host`, merged as `9f08da287` on 16 Dec 2026) is an ancestor of main `8ef30e749` and is live (live web `ad3e27018`). Every acceptance leg passes, checked on the live site 24 Dec 2026:
+  - `https://skipwait.tech/` returns `<link rel="canonical" href="https://skipwait.tech/">`, `<meta property="og:url" content="https://skipwait.tech/">`, `<title>`/`og:title`/`og:site_name` on `.tech`, JSON-LD `url` entries on `.tech`, hreflang alternates on `.tech`, 19 absolute `https://skipwait.tech/` links and 0 `https://skipwait.me/` links.
+  - `https://www.skipwait.tech/` returns the same `.tech` markup: canonical `https://skipwait.tech/`, `og:url` `https://skipwait.tech/`, 19 `.tech` links and 0 `.me` links.
+  - `https://skipwait.me/` keeps its own markup: canonical `https://skipwait.me/`, `og:url` `https://skipwait.me/`, title/`og:site_name` on `.me`, 19 `.me` links and 0 `.tech` links.
+  - Code on main: `shared/publicOrigin.ts` (`publicOrigin`, `rewriteOriginForHost`), `functions/_middleware.ts:397` rewrites HTML for product hosts, `client/src/lib/seo.ts:10-14` uses the same rule after hydration; `shared/publicOrigin.test.ts` covers `.tech`, `www.skipwait.tech`, `.me`, `www.skipwait.me`, localhost and the title/wordmark rule.
+  - Nothing remains unverified on this row. No runtime change.

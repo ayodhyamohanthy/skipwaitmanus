@@ -112,6 +112,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/decisionIdCollision.mjs
+      # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
+      # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
+      # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
+      # request that adds the migration rather than on the deploy that ships it. The same script runs in the e2e replay,
+      # which is why the failure surfaced there first - after merge.
+      - name: Deploy migrations keep the guarded form
+        run: bash scripts/lint-deploy-migrations.sh
 
   check:
     name: typecheck
@@ -437,19 +444,11 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: e2e
-          MYSQL_DATABASE: skipwait
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=30
+    # CI-mysql-pull (owner, 24 Dec 2026): the mysql service container is started as a step instead, because the
+    # runner pulls a service image exactly once with no retry. Run 22749 at 01:47Z failed e2e shard 1/4 on
+    # `docker pull mysql:8.0` answered with a Cloudflare challenge, without running a single test. Same image,
+    # same env, same port and the same health check, with bounded backoff around the pull and a readiness wait
+    # we own. The runner is a fresh VM per job, so the container needs no teardown step.
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
       VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
@@ -502,12 +501,45 @@ jobs:
             echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" 2>/dev/null) || { echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0; }
-          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml)'; then
+          # CI-ui-relevant (owner, 24 Dec 2026): this list decides whether a branch push runs the journeys, so a path
+          # that can change how they run has to be on it, or the green that follows proves nothing. ci.yml was
+          # missing and skipped every shard on its own change; the rest are the same trap:
+          #   scripts/e2e      the harness (e2e-server.mjs) and the shard plan (e2eShardPlan.mjs) the job runs
+          #   tsconfig         the build the browser is pointed at
+          #   vitest.config    the unit lane's config, so a change there is not silent either
+          #   vitest.setup     the same, for the setup file
+          # Not here on purpose: docs/, server/, .github/workflows/*.yml other than this one. They do not decide
+          # whether a journey runs, and adding them would make every push pay for four shards.
+          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml|scripts/e2e|tsconfig|vitest\.config|vitest\.setup)'; then
             echo "ui_relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "A branch change that touches none of client/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
             echo "ui_relevant=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Start MySQL (retry the pull, never fail a shard on the registry)
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        env:
+          MYSQL_IMAGE: mysql:8.0
+        run: |
+          set -euo pipefail
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$MYSQL_IMAGE"; then pulled=1; break; fi
+            delay=$(( attempt * 10 ))
+            echo "::warning::docker pull $MYSQL_IMAGE failed (attempt $attempt of 5); retrying in ${delay}s"
+            sleep "$delay"
+          done
+          if [ "$pulled" != 1 ]; then echo "::error::docker pull $MYSQL_IMAGE failed after 5 attempts"; exit 1; fi
+          docker run -d --name e2e-mysql \
+            -e MYSQL_ROOT_PASSWORD=e2e -e MYSQL_DATABASE=skipwait \
+            -p 3306:3306 \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e" --health-interval=5s --health-timeout=5s --health-retries=30 \
+            "$MYSQL_IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec e2e-mysql mysqladmin ping -h 127.0.0.1 -pe2e --silent >/dev/null 2>&1; then echo "MySQL is ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::MySQL did not become ready within 120s"; docker logs e2e-mysql | tail -50; exit 1
       - uses: pnpm/action-setup@v4
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
       - uses: actions/setup-node@v4
@@ -695,23 +727,38 @@ jobs:
       fail-fast: false
       matrix:
         id: ${{ fromJSON(needs.capture-plan.outputs.matrix) }}
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: e2e
-          MYSQL_DATABASE: skipwait
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=30
+    # CI-mysql-pull (owner, 24 Dec 2026): the mysql service container is started as a step instead, because the
+    # runner pulls a service image exactly once with no retry. Run 22749 at 01:47Z failed e2e shard 1/4 on
+    # `docker pull mysql:8.0` answered with a Cloudflare challenge, without running a single test. Same image,
+    # same env, same port and the same health check, with bounded backoff around the pull and a readiness wait
+    # we own. The runner is a fresh VM per job, so the container needs no teardown step.
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
     steps:
       - uses: actions/checkout@v4
+      - name: Start MySQL (retry the pull, never fail a shard on the registry)
+        env:
+          MYSQL_IMAGE: mysql:8.0
+        run: |
+          set -euo pipefail
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$MYSQL_IMAGE"; then pulled=1; break; fi
+            delay=$(( attempt * 10 ))
+            echo "::warning::docker pull $MYSQL_IMAGE failed (attempt $attempt of 5); retrying in ${delay}s"
+            sleep "$delay"
+          done
+          if [ "$pulled" != 1 ]; then echo "::error::docker pull $MYSQL_IMAGE failed after 5 attempts"; exit 1; fi
+          docker run -d --name e2e-mysql \
+            -e MYSQL_ROOT_PASSWORD=e2e -e MYSQL_DATABASE=skipwait \
+            -p 3306:3306 \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e" --health-interval=5s --health-timeout=5s --health-retries=30 \
+            "$MYSQL_IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec e2e-mysql mysqladmin ping -h 127.0.0.1 -pe2e --silent >/dev/null 2>&1; then echo "MySQL is ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::MySQL did not become ready within 120s"; docker logs e2e-mysql | tail -50; exit 1
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

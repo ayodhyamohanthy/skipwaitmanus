@@ -107,7 +107,16 @@ export function renderPublicPage(
   template: string,
   route: PublicRoute,
   markup: string,
-  options: { prependBody?: string; extraJsonLd?: ReadonlyArray<Record<string, unknown>> } = {},
+  options: {
+    prependBody?: string;
+    extraJsonLd?: ReadonlyArray<Record<string, unknown>>;
+    /**
+     * PERF-hero-static-island: markup for the hero island, a container outside #root that paints before
+     * React mounts. `canonical` is the only path the island belongs to, so the boot guard can drop it on
+     * every other route this document is served for.
+     */
+    island?: { markup: string; canonical: string };
+  } = {},
 ): string {
   const fullTitle = route.seoTitle ?? `${route.title} — skipwait.me`;
   const canonical = canonicalUrl(route.route);
@@ -126,6 +135,11 @@ export function renderPublicPage(
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${canonical}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${escapedTitle}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
+    .replace(/<div id="sw-hero-island"[^>]*>\s*<\/div>/, (tag: string): string => {
+      if (!options.island) return tag;
+      const canonical = escapeHtml(options.island.canonical);
+      return `<div id="sw-hero-island" data-sw-island="hero" data-sw-island-canonical="${canonical}">${options.island.markup}</div>`;
+    })
     .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${options.prependBody ?? ""}${markup}</div>`)
     .replace("</head>", () => `${alternates}${jsonLdScript(pageJsonLd(route, options.extraJsonLd ?? []))}</head>`);
 
