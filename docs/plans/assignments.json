@@ -592,9 +592,9 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-test-inbox-signin",
-      "branch": "agent/queue/qa-test-inbox-signin",
+      "branch": "agent/queue/qa-test-inbox-signin-2",
       "status": "todo",
-      "syncedTo": "D-518",
+      "syncedTo": "D-1194",
       "dependsOn": [
         "QA-sandbox-email-transport"
       ],
@@ -613,7 +613,7 @@
         ".env.example",
         "AGENTS.md"
       ],
-      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync.",
+      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync. D-1194 (24 Dec, CEO review): reopened on agent/queue/qa-test-inbox-signin-2 for the runner build — run resend in one link cell per role, capture per-send clocks in a list instead of overwriting the first send's clocks, and correct the JOURNEY_PLAN comment; the live proof on a stable release stays the row's acceptance.",
       "epic": "P0-email-code"
     },
     {
@@ -2555,7 +2555,9 @@
         "docs/plans/JOBS-global-search.md"
       ],
       "note": "Packet §4.7 (D-501). Any public figure carries its live source and time (D-088); copy never claims all jobs.",
-      "epic": "JOBS-global-search"
+      "epic": "JOBS-global-search",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The last acceptance legs are the signed-in live admin panel/API response, account change/recovery, keyboard/screen-reader checks and 1280/390/320 captures, plus the Monday ops email (no test email sent). They need one administrator session on production and a test send of the existing Monday email; the owner holds the admin login and the repository secrets, and no live QA mode signs in to /admin or sends the ops email."
     },
     {
       "id": "AUTH-password-everyone",
@@ -21414,7 +21416,7 @@
       "tier": 3,
       "lane": "growth-assistant-listings-draft",
       "branch": "agent/queue/growth-assistant-listings-draft",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -22120,7 +22122,7 @@
       "tier": 1,
       "lane": "clarify-contracts",
       "branch": "agent/queue/clarify-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -22251,7 +22253,7 @@
       "tier": 2,
       "lane": "autofill-contracts-backend",
       "branch": "agent/queue/autofill-contracts-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -22334,7 +22336,7 @@
       "tier": 2,
       "lane": "unfurl-invite-links",
       "branch": "agent/queue/unfurl-invite-links",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -24198,14 +24200,14 @@
     {
       "row": "EXPLORE-alias-redirect",
       "packet": "docs/plans/EXPLORE-alias-redirect.md",
-      "syncedTo": "D-513",
+      "syncedTo": "D-1195",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "EXPLORE-alias-redirect",
       "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
       "tier": 2,
       "lane": "explore-alias-redirect",
-      "branch": "agent/instinct/explore-alias-redirect",
+      "branch": "agent/queue/explore-alias-redirect-edge",
       "dependsOn": [],
       "owns": [
         "docs/plans/EXPLORE-alias-redirect.md",
@@ -24213,9 +24215,12 @@
         "server/companySlugAliases.ts",
         "server/companyDirectoryRoutes.ts",
         "server/companyDirectoryRoutes.test.ts",
-        "functions/explore/[slug].ts"
+        "functions/explore/[slug].ts",
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "server/companySeoEdge.smoke.ts"
       ],
-      "note": "0149 renamed the slugs; the public page is composed by the Pages Function, which must redirect the retired address itself."
+      "note": "0149 renamed the slugs. PR #2503 added the alias API and the Pages Function alias 301, but the edge (src/companySeoEdge.ts) serves /explore/* first and answers 503 for a retired slug. D-1195 re-carriers the remaining edge alias 301 build to agent/queue/explore-alias-redirect-edge."
     },
     {
       "row": "EXPLORE-slug-leftovers",
@@ -24341,7 +24346,7 @@
       "row": "JOBS-greenhouse-over-cap",
       "packet": "docs/plans/JOBS-greenhouse-over-cap.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOBS-greenhouse-over-cap",
       "title": "A Greenhouse board over the 25 MB cap is re-read without descriptions instead of failing",
@@ -24361,7 +24366,7 @@
       "row": "SEARCH-legacy-url-redirects",
       "packet": "docs/plans/SEARCH-legacy-url-redirects.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-legacy-url-redirects",
       "title": "Retired site paths answer 301 with the page that replaced them instead of 404",
@@ -24381,7 +24386,7 @@
       "row": "SEARCH-sitemap-catalog-jobs",
       "packet": "docs/plans/SEARCH-sitemap-catalog-jobs.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-sitemap-catalog-jobs",
       "title": "The sitemap lists the catalog's open roles, and a job link renders the role by id",
@@ -24583,7 +24588,7 @@
       "row": "SEARCH-job-pages",
       "packet": "docs/plans/SEARCH-job-pages.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-job-pages",
       "title": "Job query URLs leave the sitemap now, and job pages get real paths worth indexing",
@@ -34646,7 +34651,9 @@
       "status": "owner",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the row waits on owner-admin verification of the bounded create, which is not recorded as done."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the row waits on owner-admin verification of the bounded create, which is not recorded as done. | P1-job-source-create-bounded: takeover — DeepSeek V4.1 Flash 1214 · cc45 — 2026-12-24 — branch agent/bug/job-source-create-bounded has only claim/takeover commits and no diff vs main; PR #4332 (52177a7d5) already carries the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON with tests in server/jobCatalogRoutes.test.ts. Nothing left to build without the owner: the remaining live admin check is one POST /api/admin/job-sources for a slow board answering 422 within 20 s and writing nothing. Row stays owner. | P1-job-source-create-bounded: takeover — Buffy · 3127 — 2026-12-24 — PR #4332 merge 52177a7d5 is on main; `server/jobCatalogRoutes.ts` carries BOARD_READ_TIMEOUT_MS 20 s, 422 board_unproven and 500 create_failed JSON, and `server/jobCatalogRoutes.test.ts` passes 67/67 on this branch. Nothing left to build: the only remaining leg is the owner admin POST for a slow board (422 within 20 s, writes nothing), so under D-1028 the row carries `needsAccess: admin-session` and is no longer handed for build-ahead. Row stays owner.",
+      "needsAccess": "admin-session",
+      "needsAccessReason": "The only remaining acceptance leg is one live admin POST /api/admin/job-sources for a slow board that answers 422 within 20 s and writes nothing. It needs an administrator session on production; the owner holds the admin login and no live QA mode signs in to /admin or posts a job source."
     },
     {
       "id": "P1-phone-menu-panel-viewport",
@@ -36880,7 +36887,7 @@
       "syncedTo": "D-1179",
       "lane": "install-success-before-mount",
       "branch": "agent/queue/install-success-before-mount-2",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/lib/appBadge.ts",
@@ -36935,6 +36942,36 @@
       ],
       "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only. D-1191 (24 Dec): landed in #5211; its first dispatch (run 51517411929) stopped at 9 New requests, over the limit of two. Reopened on agent/queue/qa-referrer-prefs-fixture-2 to raise NEW_LIMIT to 10 (every other D-1181 limit unchanged), then dispatch once on main and link the four captures for the P0 builder.",
       "epic": "P0-referrer-prefs"
+    },
+    {
+      "id": "SEEKER-touch-targets",
+      "title": "The seeker journey's remaining text links are below the 44x44 phone target rule: /explore demand links 350x20 and 358x36, /jobs Roles 33x44, cookie notice Privacy 40x15, /pricing Shipping & delivery 350x36 and Hire on skipwait.me 117x16, /sign-in Terms 36x15 and Privacy Policy 79x15 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-touch-targets.md",
+      "tier": 2,
+      "lane": "seeker-touch-targets",
+      "branch": "agent/queue/seeker-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1193",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/demand/CompanyDemandList.tsx",
+        "client/src/pages/goal/discovery/DiscoveryFrame.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/pages/goal/pricing/GoalPricing.tsx",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/components/demand/companyDemand.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "design/goal-ui/captures/seeker-touch-targets/",
+        "docs/plans/SEEKER-touch-targets.md",
+        "docs/plans/tasks/1429-SEEKER-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web 922ef22b), Playwright on https://skipwait.me signed out at 390x844 and 320x568: /explore demand links A few people are asking for a referral at Sigmoid. 350x20 at 390 and Request a referral with a job link from its careers site. 358x36 at 390 and 272x36 at 320; /jobs Roles nav link 33x44; / cookie notice Privacy link 40x15; /pricing Shipping & delivery 350x36 at 390 and 116x16 at 320 and Hire on skipwait.me 117x16; /sign-in Terms 36x15 and Privacy Policy 79x15; code read main b1b224ea4: client/src/components/demand/CompanyDemandList.tsx:17,53 seeker links text-g-ink underline underline-offset-2 (EmployeeLine :31 already has max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center from REFER-company-verify-link), client/src/pages/goal/discovery/DiscoveryFrame.tsx:34 Roles inline-flex min-h-11 items-center (33 wide), client/src/components/CookieConsent.tsx:29 Privacy underline, client/src/pages/goal/pricing/GoalPricing.tsx:34,109,115 LINK on Shipping & delivery and Hire on skipwait.me, client/src/pages/goal/sign-in/GoalSignInPage.tsx:62,163,213 LINK on Terms and Privacy Policy; the repo's 44px mechanisms are .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these links (board and open PRs checked 24 Dec 2026): PUBLIC-chrome-touch-targets (done, PR #5124) covered the public header logo, GoalStaticFrame footer, LandingFooter, breadcrumb, guide related-reading links and the cookie bar choices, not the cookie notice Privacy link, the pricing inline links, the sign-in Terms/Privacy links, the demand links or the Roles nav; ASK-touch-targets (done, PR #4666) is /ask; EXPLORE-company-touch-targets (done) is the company page; REFER-workspace-nav-touch-targets (done) is the referrer nav. Fix per packet docs/plans/SEEKER-touch-targets.md: give those links a 44px phone target (g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center / min-w-11), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in the named test files; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-touch-targets.md."
     }
   ]
 }

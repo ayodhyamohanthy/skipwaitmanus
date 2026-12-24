@@ -1,4 +1,4 @@
-import express from"express";import request from"supertest";import{describe,expect,it,vi}from"vitest";import{registerJobLinkPreviewRoutes}from"./jobLinkPreviewRoutes";import{isPublicAddress,previewJobLink}from"./jobLinkPreview";import{verifiedEmployerDomainFromCandidates}from"./employerRouting";
+import express from"express";import request from"supertest";import{describe,expect,it,vi}from"vitest";import{registerJobLinkPreviewRoutes}from"./jobLinkPreviewRoutes";import{isPublicAddress,looksLikeJobsIndexUrl,previewJobLink}from"./jobLinkPreview";import{verifiedEmployerDomainFromCandidates}from"./employerRouting";
 describe("job-link preview",()=>{it.each(["127.0.0.1","10.0.0.1","169.254.1.1","::1","fc00::1","::ffff:127.0.0.1","::ffff:10.0.0.1","::ffff:169.254.169.254","::ffff:100.64.0.1","64:ff9b::7f00:1","[::1]","[fd00::1]"])("blocks %s",a=>expect(isPublicAddress(a)).toBe(false));it.each(["93.184.216.34","2606:2800:220:1:248:1893:25c8:1946"])("still allows public %s",a=>expect(isPublicAddress(a)).toBe(true));it("shares final resolver and does not mutate",async()=>{const resolve=vi.fn(async()=>"acme.com"),mutate=vi.fn();const app=express();registerJobLinkPreviewRoutes(app,{resolveEmployerDomainFromTargetUrl:resolve,preview:async(url,r)=>({canonicalUrl:url,status:"fresh",employerConfidence:"direct-domain",companyDomain:await r(url),reason:"ok",recoveryAction:"continue"})});const response=await request(app).post("/api/job-link/preview").send({url:"https://careers.acme.com/jobs/1"});expect(response.body.companyDomain).toBe("acme.com");expect(resolve).toHaveBeenCalledOnce();expect(mutate).not.toHaveBeenCalled();expect(response.headers["cache-control"]).toBe("public, max-age=120");expect(Object.keys(response.body).sort()).toEqual(["canonicalUrl","companyDomain","employerConfidence","reason","recoveryAction","status"].sort())});it("fails prefix evidence closed",()=>{for(const [c,d]of[["meta","metaverse.com"],["check","checkout.com"],["stripe","stripetest.com"]])expect(verifiedEmployerDomainFromCandidates([c],[d])).toBeUndefined();expect(verifiedEmployerDomainFromCandidates(["acme"],["acme.com","acme.io"])).toBeUndefined()});it("marks unresolved as ambiguous before resume",async()=>{const result=await previewJobLink("https://jobs.lever.co/meta/1",async()=>undefined);expect(result.employerConfidence).toMatch(/ambiguous|unreachable/);expect(result.recoveryAction).toMatch(/Confirm|Check/)})});
 
 describe("preview coalescing",()=>{it("shares fetch and resolver work for identical public URLs",async()=>{const {resetJobLinkPreviewCache}=await import("./jobLinkPreview");resetJobLinkPreviewCache();let release!:()=>void;const gate=new Promise<void>(r=>release=r);const fetcher=vi.fn(async()=>{await gate;return{canonicalUrl:"https://careers.coalesce.test/1",body:""}});const resolve=vi.fn(async()=>"coalesce.test");const a=previewJobLink("https://careers.coalesce.test/1",resolve,fetcher);const b=previewJobLink("https://careers.coalesce.test/1",resolve,fetcher);release();await Promise.all([a,b]);expect(fetcher).toHaveBeenCalledOnce();expect(resolve).toHaveBeenCalledOnce()});it("removes rejected promises so a retry can run",async()=>{const {resetJobLinkPreviewCache}=await import("./jobLinkPreview");resetJobLinkPreviewCache();const resolve=vi.fn(async()=>{throw Error("resolver")});const fetcher=vi.fn(async()=>{throw Error("network")});await previewJobLink("https://careers.retry.test/1",resolve,fetcher);resetJobLinkPreviewCache();await previewJobLink("https://careers.retry.test/1",resolve,fetcher);expect(fetcher).toHaveBeenCalledTimes(2)});it("uses only a normalized public URL as its cache key and public fields as values",async()=>{const {resetJobLinkPreviewCache}=await import("./jobLinkPreview");resetJobLinkPreviewCache();const result=await previewJobLink("https://careers.public.test/1#private-token",async()=>"public.test",async()=>({canonicalUrl:"https://careers.public.test/1",body:""}));expect(result.canonicalUrl).toBe("https://careers.public.test/1");expect(JSON.stringify(result)).not.toMatch(/token|user|auth/i)})});
@@ -75,5 +75,42 @@ describe("job-link preview funnel visit counter (D-937)", () => {
     expect((await request(throwing).post("/api/job-link/preview").send(validBody)).status).toBe(200);
     const rejecting = await makeApp(async () => { throw new Error("counter down"); });
     expect((await request(rejecting).post("/api/job-link/preview").send(validBody)).status).toBe(200);
+  });
+});
+
+// EXTENSION-jobs-list (owner, Dec 24 2026): his careers.atherenergy.com/jobs click answered "We could not reach this
+// job link", which blames a link that opens fine. A bare jobs index is named as one; a posting never is.
+describe("a jobs list is not a broken link", () => {
+  it.each([
+    "https://careers.atherenergy.com/jobs",
+    "https://careers.atherenergy.com/jobs/",
+    "https://boards.greenhouse.io/stripe",
+    "https://www.linkedin.com/jobs",
+    "https://acme.com/careers",
+  ])("reads %s as a jobs index", url => expect(looksLikeJobsIndexUrl(url)).toBe(true));
+
+  it("never calls a bare host a jobs list, because a home page is not a list", () => {
+    expect(looksLikeJobsIndexUrl("https://jobs.lever.co")).toBe(false);
+    expect(looksLikeJobsIndexUrl("https://acme.com")).toBe(false);
+  });
+
+  it.each([
+    "https://careers.atherenergy.com/jobs/12345",
+    "https://boards.greenhouse.io/stripe/jobs/4567",
+    "https://www.linkedin.com/jobs/view/4446365088",
+    "https://acme.com/careers/senior-product-designer",
+    "https://jobs.lever.co/stripe/1a2b3c4d-1111-2222-3333-444455556666",
+  ])("still reads %s as one posting", url => expect(looksLikeJobsIndexUrl(url)).toBe(false));
+
+  it("names the list instead of blaming the link, and keeps the seeker's next step", async () => {
+    const result = await previewJobLink("https://careers.atherenergy.com/jobs", async () => undefined, async () => { throw Error("blocked"); });
+    expect(result.reason).toBe("This link is a jobs list, not one job posting.");
+    expect(result.recoveryAction).toBe("Open the role you want, then paste its link.");
+  });
+
+  it("keeps the honest reach failure for a posting link that cannot be reached", async () => {
+    const result = await previewJobLink("https://careers.no-such-company-zzz987.com/jobs/12345", async () => undefined, async () => { throw Error("dns"); });
+    expect(result.reason).toBe("We could not reach this job link.");
+    expect(result.recoveryAction).toBe("Check the link and try again.");
   });
 });

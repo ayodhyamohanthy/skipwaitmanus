@@ -64,6 +64,52 @@ export function pageRequestAllowed({ method, url, isNavigation, origin }) {
     && (!isNavigation || (parsed.origin === origin && PREFS_ROUTES.includes(pathname)));
 }
 
+/**
+ * BUG-5265: a request as a diagnosis may name it. Our own origin keeps the path with every numeric segment masked and
+ * no query; another origin keeps its host only; an address that cannot be read says so. Never an id or a token.
+ */
+export function requestLabel(method, url, origin) {
+  let parsed;
+  try { parsed = new URL(url); } catch { return `${method} (unreadable)`; }
+  if (parsed.origin !== origin) return `${method} ${parsed.host}`;
+  return `${method} ${parsed.pathname.replace(/\/\d+(?=\/|$)/g, "/:id")}`;
+}
+
+/** Our own API calls still open when a capture is judged, longest wait first, at most five, labelled with their wait. */
+export function pendingApiRequests(open, origin, nowMs) {
+  return open
+    .filter(entry => { try { const url = new URL(entry.url); return url.origin === origin && url.pathname.startsWith("/api/"); } catch { return false; } })
+    .sort((a, b) => a.startedMs - b.startedMs)
+    .slice(0, 5)
+    .map(entry => `${requestLabel(entry.method, entry.url, origin)} ${Math.max(0, Math.round(nowMs - entry.startedMs))}ms`);
+}
+
+/**
+ * The names of the busy elements inside a page's main element: the heading it is labelled by, else its test id, else
+ * its label, else its tag. Self-contained, because it runs in the page (`locator.evaluate`).
+ */
+export function busySectionsIn(main) {
+  const names = [];
+  for (const element of main.querySelectorAll('[aria-busy="true"]')) {
+    const labelledBy = element.getAttribute("aria-labelledby");
+    const heading = labelledBy ? element.ownerDocument.getElementById(labelledBy)?.textContent : null;
+    const name = (heading || element.getAttribute("data-testid") || element.getAttribute("aria-label") || element.tagName.toLowerCase())
+      .trim().replace(/\s+/g, " ").slice(0, 60);
+    if (name && !names.includes(name)) names.push(name);
+    if (names.length === 5) break;
+  }
+  return names;
+}
+
+const loadingProblem = facts => {
+  const detail = [
+    ...(Array.isArray(facts.busy) && facts.busy.length ? [`busy: ${facts.busy.join(", ")}`] : []),
+    ...(facts.checking ? ["the next step still says it is checking"] : []),
+    ...(Array.isArray(facts.pending) && facts.pending.length ? [`waiting on: ${facts.pending.join(", ")}`] : []),
+  ];
+  return detail.length ? `the page was still loading (${detail.join("; ")})` : "the page was still loading";
+};
+
 /** Capture file names: route and width only, never a request id or a person. */
 export function captureName(route, width) {
   if (!PREFS_ROUTES.includes(route) || !PREFS_WIDTHS.some(viewport => viewport.width === width)) throw new Error("referrer prefs: invalid capture name");
@@ -250,11 +296,20 @@ export function releaseProblems(start, current) {
   return current?.web === start.web && current?.api === start.api ? [] : ["the web or API release changed during the run; the proof was discarded"];
 }
 
+/**
+ * Whether the page's main element is past the sign-in screen and finished loading. The sign-in screen renders
+ * before the auth read resolves and carries neither loading marker, so waiting only on those returned early and
+ * captured the loading state (D-1181).
+ */
+export function pageSettled({ hasMain, screen, busy, checking }) {
+  return Boolean(hasMain) && !String(screen ?? "").endsWith("-sign-in") && !busy && !checking;
+}
+
 function pageProblems(facts, route) {
   if (facts.status !== 200) return [`the page answered ${facts.status ?? "nothing"}`];
   if (facts.redirected) return ["the page was reached through a redirect"];
   if (facts.path !== route) return [`the page ended on another path, not ${route}`];
-  if (facts.loading) return ["the page was still loading"];
+  if (facts.loading) return [loadingProblem(facts)];
   return facts.alerts ? ["an error showed on the page"] : [];
 }
 
@@ -370,6 +425,10 @@ export function markdownOf(summary) {
     `- Changes: ${summary.changes.areas} area list, ${summary.changes.saves} saves; restoration ${summary.restoration}`,
   ];
   for (const entry of summary.captures) lines.push(`- ${entry.route} at ${entry.width}: ${entry.ok ? "PASS" : `FAIL (${entry.problems.join("; ") || "no capture"})`}${entry.file ? ` · ${entry.file}` : ""}`);
+  if (summary.blockedPageRequests) {
+    const paths = Array.isArray(summary.blockedPageRequestPaths) && summary.blockedPageRequestPaths.length ? ` (${summary.blockedPageRequestPaths.join(", ")})` : "";
+    lines.push(`- Blocked page requests: ${summary.blockedPageRequests}${paths}`);
+  }
   for (const problem of summary.problems) lines.push(`- **FAIL:** ${problem}`);
   return `${lines.join("\n")}\n`;
 }
