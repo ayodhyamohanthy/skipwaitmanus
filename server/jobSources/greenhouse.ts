@@ -146,7 +146,9 @@ export type FetchJobBoardResult =
   // JOBS-accumulate: `whole` says whether this read reached the end of the board. A reader that does not set it read
   // the board whole; a reader that stopped partway sets it false, because a publication must not close a posting the
   // read could never have seen.
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean }
+  // `whole` says this read reached the end of the board in one pass; `passComplete` says a pass over the board has
+  // now landed, which is what lets a company page say "complete" and keep saying it while the next pass runs.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean }
   | { ok: true; notModified: true; bytes: 0; etag: string }
   // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
   // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
