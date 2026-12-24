@@ -52,8 +52,10 @@ export function useDeferredInstallPrompt(enabled = true): InstallEvent | null {
   useEffect(() => {
     if (!enabled) { setEvent(null); return undefined; }
     const update = () => setEvent(peekDeferredInstallPrompt());
+    // Refs #5167: subscribe before the read, so a beforeinstallprompt that fires during mount is not missed.
+    const unsubscribe = subscribeInstallPrompt(update);
     update();
-    return subscribeInstallPrompt(update);
+    return unsubscribe;
   }, [enabled]);
   return enabled ? event : null;
 }
