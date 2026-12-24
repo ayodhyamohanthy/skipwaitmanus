@@ -144,3 +144,14 @@ change to the person route or contracts.
 
 - Registered by CEO review (D-085; D-515 stand-in), 24 Dec 2026, main `a9e91d0e1`, live web
   `c8702c18a`, live API `83e303ed2`; build pending.
+- AGENT-ACT-billing-receipts: done — 1cff6ec1b — DeepSeek V4.1 Flash 1214 · da27 — 2026-12-24 —
+  branch `agent/queue/agent-act-billing-receipts`. Added `GET /api/agent/v1/billing/receipts`
+  (any live grant, 60/min, no-store, `agent.billing_receipts_read` event with outcome only) reading
+  the grant owner's own job-seeker receipts through `listMyPaymentReceipts(userId, "job_seeker", 50)`;
+  `agentBillingReceiptSchema`/`agentBillingReceiptsResponseSchema` and
+  `AGENT_ERROR.billingReceiptsUnavailable` in `shared/seekerAgents.ts`; `billingReceipts` dep wired in
+  `server/seekerAgentDeps.ts` with the no-database guard; `client/public/llms.txt` lines 51 and 66
+  updated (person-only sentence now "`role=referrer` and every purchase, checkout and refund stay
+  person-only") and pinned in `scripts/llmsTxt.test.ts`. Red-first
+  `server/seekerAgentBillingReceipts.test.ts` 13/13; related agent route suites 47/47; scoped `tsc`
+  clean. Live check on the deployed release is unverified (pending deploy).

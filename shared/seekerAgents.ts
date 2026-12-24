@@ -760,6 +760,26 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
+ * receipts as the agent route returns them — the same rows the person's `GET /api/billing/receipts`
+ * answers for `role=job_seeker` (newest first, `credited` or `refunded` only, `amount` in minor
+ * units, dates ISO strings), never another account's receipt, a referrer receipt or a card detail.
+ */
+export const agentBillingReceiptSchema = z.strictObject({
+  id: z.number().int().positive(),
+  provider: z.string().min(1).max(32),
+  amount: z.number().int().min(0),
+  currency: z.string().regex(/^[A-Za-z]{3}$/),
+  tokenCount: z.number().int().min(0),
+  status: z.enum(["credited", "refunded"]),
+  providerInvoiceId: z.string().max(255).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentBillingReceipt = z.infer<typeof agentBillingReceiptSchema>;
+export const agentBillingReceiptsResponseSchema = z.strictObject({ receipts: z.array(agentBillingReceiptSchema) });
+export type AgentBillingReceiptsResponse = z.infer<typeof agentBillingReceiptsResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-privacy-requests: the grant owner's own privacy requests as the agent route
  * lists them — the same rows the person's GET /api/privacy/requests answers (dates ISO strings),
  * never another account's request, requester name, email or reviewer id.
@@ -1053,4 +1073,6 @@ export const AGENT_ERROR = {
   subscriptionCancelScope: "This agent cannot cancel your plan",
   /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */
   subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the payment-receipts store is unavailable right now. */
+  billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
 } as const;
