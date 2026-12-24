@@ -26,4 +26,4 @@ Not reproduced locally: 10 runs at 6x CPU throttling passed and React had mounte
 
 ## Status
 
-- LANDING-search-typed-words: in progress — new-provider-18/deepseekv4.1-flash-1214 · c87a — 2026-12-24 — branch agent/queue/search-typed-words
+- LANDING-search-typed-words: done — f7db143f8 — new-provider-18/deepseekv4.1-flash-1214 · c87a — 2026-12-24 — branch agent/queue/search-typed-words — `GlobalLandingHero` re-reads `window.__swLandingQuery` in a mount-time `useLayoutEffect` so words typed into the snapshot after render but before React commits are kept; red-first `landingBar.test.tsx` hand-over cases (search and job link) failed with `expected ''` before the fix; focused landing suites 85/85, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 32,373 passed / 70 skipped / 6 failed (3 known macOS script flakes + 3 load-dependent server tests that pass alone); required CI, merge, deploy and live check pending.

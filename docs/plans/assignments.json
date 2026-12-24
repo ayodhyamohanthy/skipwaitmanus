@@ -37108,7 +37108,7 @@
       "syncedTo": "D-1204",
       "lane": "search-typed-words",
       "branch": "agent/queue/search-typed-words",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
