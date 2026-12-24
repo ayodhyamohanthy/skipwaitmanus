@@ -102,6 +102,11 @@ output changes).
 
 ## Status
 
+- PERF-jobs-lcp-live: done — 9b3e00f04 — Claude Code · db76 — 24 Dec 2026. Resync on the D-409 closure that the last landed report (DeepSeek V4.1 Flash · 91f3) was waiting for. The official `network-public` Live QA run [51471065042](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51471065042) ran at 00:14 UTC on web and API `3029efd60`, which contains #4191's `9b3e00f04` and #3618's `c3da55d03`. At 390, `/jobs` measured:
+  - LCP 2824 ms (limit 4000);
+  - commit-usable 4568 ms (limit 5000).
+
+  The QA filer closed [#4987](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987) on that pass; #3633, the D-925 key, had closed on 20 Dec. Earlier samples on 23 Dec failed (4204, 4260 and 4324 ms), so a later failure reopens #4987 through the filer.
 - PERF-jobs-lcp: done — c3da55d03 — Claude Code · db76 — 24 Dec 2026. The live leg was met by the official signed-in `network-public` Live QA run [51471065042](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51471065042) (00:14 UTC), on web and API `3029efd60`, which contains #3618's merge `c3da55d03` and #4191's `9b3e00f04`. At 390, `/jobs` returned 200 with no fails:
   - LCP 2824 ms (limit 4000);
   - commit-usable 4568 ms (limit 5000).
