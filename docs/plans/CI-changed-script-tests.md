@@ -36,6 +36,14 @@ A branch push runs `pnpm vitest run --changed="$BASE_SHA"` (`.github/workflows/c
 
 ## Status
 
+- CI-changed-script-tests: done — 28311fd3e — Claude Code · db76 — 2026-12-24 — PR #5444 merged as `28311fd3e`.
+  - **Leg 1: an e2e-server-only change.** I replayed the merged CI step locally on a scratch commit that changed only `scripts/e2e-server.mjs`.
+    - `--changed` alone found "No test files found".
+    - The selector printed "Tests that run a changed script as a process: scripts/ciChangedScriptTests.test.ts scripts/migrationGateCleanup.test.ts", and both ran (80 passed).
+  - **Leg 2: a real pull-request run.** PR #5451's unit job (run 51641931330, shard 1/3) printed "Tests that run a changed script as a process: scripts/migrationGateCleanup.test.ts" after `--changed`, and ran it in the same shard (61 passed).
+    - PR #5451 changed server modules that the spawned e2e server loads, which is the documented "what the spawned script itself loads" rule.
+    - Shards 2/3 and 3/3 ran the step and selected nothing.
+  - **Issue.** #5350 is closed with this proof.
 - CI-changed-script-tests: in review — Claude Code · db76 — 2026-12-24 — branch agent/queue/ci-changed-script-tests.
   - **What changed.**
     - `scripts/ciChangedScriptTests.mjs --base <commit>` lists the vitest test files that run a changed script as a process:
