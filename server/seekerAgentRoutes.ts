@@ -98,6 +98,8 @@ import {
   agentSavedRolesResponseSchema,
   agentSavedRoleResultSchema,
   type AgentSavedRole,
+  agentAskDraftSchema,
+  agentAskDraftResponseSchema,
   AGENT_RESUME_MIME_TYPES,
   agentResumeSchema,
   agentResumesResponseSchema,
@@ -224,6 +226,7 @@ import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
 import { COMPANY_SLUG_PATTERN } from "../shared/companies";
+import { askDraftInputSchema, type AskDraft, type AskDraftInput } from "../shared/askDraft";
 import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
 import {
@@ -626,6 +629,17 @@ export type SeekerAgentRouteDeps = {
     ready(): boolean;
     admit(attempt: { accountId: number; key: string; input: ReasonsCoachInput }): Promise<ReasonsCoachBudgetAdmission>;
     call(request: { capability: ReasonsCoachCapability; accountId: number; input: ReasonsCoachInput }): Promise<ReasonsCoachCallResult>;
+  };
+  /**
+   * D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's own saved ask draft store
+   * (`getAskDraft`, `saveAskDraft`, `deleteAskDraft` in server/askDrafts.ts), always on the grant
+   * owner's user id, so the one-draft-per-account upsert and the idempotent delete stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  askDraft?: {
+    get(userId: number): Promise<AskDraft | null>;
+    save(userId: number, input: AskDraftInput): Promise<AskDraft>;
+    clear(userId: number): Promise<void>;
   };
   /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
@@ -2480,6 +2494,77 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   };
   app.put("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(true));
   app.delete("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(false));
+
+  // ---- AGENT-ACT-ask-draft (D-443 (2), D-1223): the person's own saved ask draft ----
+  // The same one-row-per-account store the person's /api/ask-drafts routes and the /ask composer use.
+  // Any live grant reads; saving or discarding needs the existing `draft` scope. The write body is the
+  // person's own strict schema and sentence. A draft is never sent and never moves credits. Audit detail
+  // never names the company slug, job link, note text or updated-at.
+  const askDraftLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const askDraftView = (draft: AskDraft | null) => agentAskDraftResponseSchema.parse({
+    draft: draft ? agentAskDraftSchema.parse({ companySlug: draft.companySlug, targetRoleUrl: draft.targetRoleUrl, note: draft.note, updatedAt: draft.updatedAt }) : null,
+  });
+
+  app.get("/api/agent/v1/ask-draft", askDraftLimit, async (req, res) => {
+    const action = "agent.ask_draft_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    try {
+      if (!deps.askDraft) throw new Error("ask draft store not wired");
+      const view = askDraftView(await deps.askDraft.get(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/ask-draft", askDraftLimit, async (req, res) => {
+    const action = "agent.ask_draft_save";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askDraftScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.askDraftScope });
+    }
+    const parsed = askDraftInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: "Check the job link and note, then try again" });
+    }
+    try {
+      if (!deps.askDraft) throw new Error("ask draft store not wired");
+      const view = askDraftView(await deps.askDraft.save(grant.userId, parsed.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/ask-draft", askDraftLimit, async (req, res) => {
+    const action = "agent.ask_draft_discard";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askDraftScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.askDraftScope });
+    }
+    try {
+      if (!deps.askDraft) throw new Error("ask draft store not wired");
+      await deps.askDraft.clear(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(agentAskDraftResponseSchema.parse({ draft: null }));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+    }
+  });
 
   // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
   // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link

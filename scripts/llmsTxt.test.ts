@@ -994,6 +994,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("audit log never records the reasons, role title, company name, questions or key");
   });
 
+  it("documents the agent saved ask-draft route and the truthful acting sentence (D-443, D-1223, AGENT-ACT-ask-draft)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading, saving and discarding that person's own saved ask draft through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/ask-draft"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/ask-draft`");
+    expect(line).toContain("`GET /api/agent/v1/ask-draft` lets any live grant read the grant owner's own saved ask draft");
+    expect(line).toContain("`PUT` or `DELETE /api/agent/v1/ask-draft` needs the `draft` scope");
+    expect(line).toContain("`PUT` takes the strict body `{ companySlug, targetRoleUrl, note }` (`note` up to 600 characters; anything else is refused with status 400 and the person's own sentence)");
+    expect(line).toContain("one draft per account, so a save replaces the previous draft");
+    expect(line).toContain("a draft is never sent and never moves credits");
+    expect(line).toContain("the audit log never records the company, job link, note or time");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
