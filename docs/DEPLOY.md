@@ -16,7 +16,7 @@ The gate waits for pending CI for up to 45 minutes and missing CI for up to 10 m
 
 **Web target status (REL-web-target-verify, D-212):** after the live `git-commit` matches the deployed target, `deploy-pages.yml` records `release/web-target` on the run's `head_sha` (state success, description = target SHA). The picker and release verification use the newest successful Pages run's recorded target as the expected web SHA, falling back to the run head if absent. `release/verified` remains a separate status on the deployed target.
 
-**API half of light 5 (D-1119):** `/api/health` names one instance. An exact `api-runtime` match is green. A proven ancestor is `unknown` for the first 60 minutes from the newest Deploy API run's `created_at` on `main`, then red if still behind. Proven divergence is red immediately; missing evidence is `unknown`. This grace period does not change web identity, `release/verified` or landing holds.
+**API half of light 5 (D-1119):** `/api/health` names one instance. An exact `api-runtime` match is green. A proven ancestor is `unknown` for the first 60 minutes from the newest Deploy API run's `created_at` on `main`, then red if still behind. **D-1210:** Deploy API serves its target before acceptance moves the tag, so a live API that descends from the tag and is inside the newest Deploy API run's head gets the same window, but only while that run is still running. After the run finishes, or outside its head, it is red at once. Any other proven divergence is red immediately; missing evidence is `unknown`. This grace period does not change web identity, `release/verified` or landing holds.
 
 ### Retry a normal release
 
