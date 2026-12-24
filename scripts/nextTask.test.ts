@@ -2555,6 +2555,21 @@ describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request m
     expect(rows[0]).toMatchObject({ id: "A", state: "verify (merged PR)", health: "progress" });
   });
 
+  it("tells the verifier to move a row that stays open to a fresh carrier, so the same verification is not handed out again (D-1209, #5357)", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001 } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("If the row stays open, in the same commit move its \"branch\" to the fresh carrier agent/queue/a-20261221");
+    expect(text).toContain("pull request #4001 on agent/queue/a would otherwise hand this same verification out again");
+    expect(text).toContain("add that row to \"dependsOn\"");
+    expect(text).toContain("reports it blocked instead of rebuilding");
+    // The done path is unchanged: only an open row moves.
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    // A missing or malformed date never invents one.
+    const undated = renderPick(picked as never, { who: "DeepSeek · r1", date: "", claimed: true, register: registerOf([]) });
+    expect(undated).toContain("the fresh carrier agent/queue/a-<yyyymmdd>");
+  });
+
   it("keeps today's state on an unreadable lookup and never invents a verification re-sync", () => {
     const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: { unreadable: true } }]] });
     expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
