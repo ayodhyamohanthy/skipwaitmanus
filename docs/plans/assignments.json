@@ -7129,7 +7129,7 @@
       "packet": "docs/plans/FLYWHEEL.md",
       "tier": 1,
       "lane": "flywheel-supply-migration",
-      "branch": "agent/queue/flywheel-supply-migration",
+      "branch": "agent/queue/flywheel-supply-migration-model-20261224",
       "status": "todo",
       "syncedTo": "D-503",
       "dependsOn": [
