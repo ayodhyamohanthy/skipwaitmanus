@@ -261,7 +261,7 @@ jobs:
           retention-days: 14
 
   # QA-referrer-prefs-fixture (D-1181, D-492 proof item 7): manual dispatch of protected main only. Prepares the fixed
-  # D-393 demo referrer (the job-area list only when empty, Save on at most two original New requests), captures
+  # D-393 demo referrer (the job-area list only when empty, Save on at most ten original New requests (D-1191)), captures
   # /referrer-home and /referrer-setup at 1280 and 390, and restores everything it changed. The journal stays in the
   # runner's private temp directory and is never uploaded; the always() step reconciles from it after a crash,
   # timeout or cancellation, and a later run holds until an unrecovered one is restored by hand. Only route/width

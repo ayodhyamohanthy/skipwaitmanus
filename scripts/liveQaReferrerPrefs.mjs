@@ -6,8 +6,8 @@ import { z } from "zod";
 import { isSha } from "./releaseSmokeCore.mjs";
 
 export const MODE = "referrer-prefs";
-/** More New requests than this and the run stops before any write (D-1181): it never sweeps the queue. */
-export const NEW_LIMIT = 2;
+/** More New requests than this and the run stops before any write (D-1181, raised from two to ten by D-1191): it never sweeps the queue. */
+export const NEW_LIMIT = 10;
 /** The one area set on an empty list: shared/jobFunctions.ts REFERRER_AREAS[0], pinned by the tests. */
 export const FIXTURE_AREAS = Object.freeze(["Engineering"]);
 export const PREFS_ROUTES = Object.freeze(["/referrer-home", "/referrer-setup"]);
