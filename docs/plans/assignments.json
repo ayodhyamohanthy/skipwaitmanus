@@ -34967,7 +34967,7 @@
       "packet": "docs/plans/DEPLOY-web-catch-up-no-retry.md",
       "tier": 1,
       "lane": "release-readiness",
-      "branch": "agent/bug/web-catch-up-no-retry",
+      "branch": "agent/bug/web-catch-up-no-retry-20261224",
       "status": "todo",
       "dependsOn": [],
       "owns": [
