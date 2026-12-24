@@ -499,6 +499,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // Every device in the full run stopped at or just after this button: Android times out clicking it, ios-small
       // waits 45 s for a response that never comes, ios-large gets through. The payload is captured on the way out, the
       // same way the sign-in capture is, so the next run says which of those it is.
+      // A person taps Send with the keyboard up; the automation needs the layout to hold still first. The sign-in form
+      // learned the same lesson (#5199): blur the focused field, let the keyboard go, then act. The capture below stays,
+      // because making the click work must not hide the layout problem it was found in (issue #5219).
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+      await page.waitForTimeout(400);
       try {
         await page.getByRole("button", { name: "Send referral request", exact: true }).click();
       } catch (error) {
