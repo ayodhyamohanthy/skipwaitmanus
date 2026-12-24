@@ -17,7 +17,7 @@ on:
         description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), or request-sharing (D-507 dark pre-release probe; reads only)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
@@ -258,6 +258,82 @@ jobs:
         with:
           name: live-qa-referrer-journey-${{ steps.referrer_journey.outputs.web_sha || github.run_id }}
           path: live-qa/referrer-journey/
+          retention-days: 14
+
+  # QA-referrer-prefs-fixture (D-1181, D-492 proof item 7): manual dispatch of protected main only. Prepares the fixed
+  # D-393 demo referrer (the job-area list only when empty, Save on at most two original New requests), captures
+  # /referrer-home and /referrer-setup at 1280 and 390, and restores everything it changed. The journal stays in the
+  # runner's private temp directory and is never uploaded; the always() step reconciles from it after a crash,
+  # timeout or cancellation, and a later run holds until an unrecovered one is restored by hand. Only route/width
+  # captures and counts-only summaries are uploaded.
+  referrer-prefs:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-prefs' && github.ref == 'refs/heads/main'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Hold after an unrecovered run
+        # Packet step 5: no run starts while an earlier one changed the demo referrer without proving its recovery,
+        # until restoration is verified by hand and the repository variable names that run.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REFERRER_PREFS_RESTORED_RUN: ${{ vars.REFERRER_PREFS_RESTORED_RUN }}
+        run: node scripts/live-qa-referrer-prefs.mjs --gate
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prepare, capture and restore
+        id: prefs
+        timeout-minutes: 15
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-referrer-prefs.mjs
+      - name: Recover from the journal
+        # Every outcome of the run step but skipped (failure, timeout, cancellation) reconciles from the journal.
+        if: ${{ always() && steps.prefs.outcome != 'skipped' }}
+        timeout-minutes: 5
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-referrer-prefs.mjs --recover
+      - name: Upload referrer preferences evidence
+        if: ${{ always() && steps.prefs.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referrer-prefs-${{ github.run_id }}
+          path: |
+            live-qa/referrer-prefs/referrer-home-1280.png
+            live-qa/referrer-prefs/referrer-home-390.png
+            live-qa/referrer-prefs/referrer-setup-1280.png
+            live-qa/referrer-prefs/referrer-setup-390.png
+            live-qa/referrer-prefs/summary.json
+            live-qa/referrer-prefs/recovery.json
+          if-no-files-found: warn
           retention-days: 14
 
   # QA-seeker-journey-live: exact demo actors, actual UI send/withdraw, run-bound cleanup and keyed ledger.
