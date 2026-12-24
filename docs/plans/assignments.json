@@ -26684,7 +26684,7 @@
       "tier": 2,
       "lane": "fix-red-main-install-bar-shown",
       "branch": "agent/queue/fix-main-95bc74cf",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-575",
       "dependsOn": [],
       "owns": [
