@@ -14,9 +14,9 @@ import { ACCOUNTS, ORIGIN, redactor, signInMessage } from "./live-qa-signed-in.m
 import { trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
-  FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, captureName, earlierRunsOf, exitCodeOf,
-  finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, pageRequestAllowed, preferencesOf,
-  preflight, recheckProblems, releaseProblems, runVerdict, saveTarget, sameList, seekerRowsOf, setupProblems, undoCall, undoDecision, verifyPrepared,
+  FIXTURE_AREAS, MODE, PREFS_ROUTES, PREFS_WIDTHS, RESTORED_VARIABLE, TARGETS, accessOf, allowedCall, anyWriteSent, busySectionsIn, captureName, earlierRunsOf,
+  exitCodeOf, finalProblems, homeBundleOf, homeProblems, inboxOf, journalOf, markdownOf, newSummary, ownApiRequest, pageRequestAllowed, pendingApiRequests, preferencesOf,
+  preflight, recheckProblems, releaseProblems, requestLabel, runVerdict, saveTarget, sameList, seekerRowsOf, settleProgress, setupProblems, undoCall, undoDecision, verifyPrepared,
 } from "./liveQaReferrerPrefs.mjs";
 
 const TIMEOUT = 30_000;
@@ -66,13 +66,21 @@ export function makeAccountApi({ request, origin, audience, expectedEmail, timeo
   };
 }
 
-/** Browser traffic on the referrer context: reads only, navigation only to the two routes of `origin`. */
+/**
+ * Browser traffic on the referrer context: reads only, navigation only to the two routes of `origin`. What it refuses
+ * is counted and, for the first ten distinct requests, named without ids or queries (BUG-5265), so a page that waits on
+ * a refused call says which one.
+ */
 export async function installPageGuard(context, origin) {
-  const blocked = { count: 0 };
+  const blocked = { count: 0, paths: [] };
   await context.route("**/*", async route => {
     const request = route.request();
     const allowed = pageRequestAllowed({ method: request.method(), url: request.url(), isNavigation: request.isNavigationRequest(), origin });
-    if (!allowed) blocked.count += 1;
+    if (!allowed) {
+      blocked.count += 1;
+      const label = requestLabel(request.method(), request.url(), origin);
+      if (blocked.paths.length < 10 && !blocked.paths.includes(label)) blocked.paths.push(label);
+    }
     await (allowed ? route.continue() : route.abort());
   });
   return blocked;
@@ -82,20 +90,49 @@ const text = async locator => ((await locator.count()) ? (await locator.first().
 const links = async locator => Promise.all((await locator.all()).map(async link => ({ text: (await link.innerText().catch(() => "")).trim(), href: await link.getAttribute("href") })));
 const countOf = value => (value !== null && /^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
-async function settle(page, timeout) {
-  // Loaded once no skeleton is busy and the next step no longer says it is checking; otherwise reported as loading.
-  await page.waitForFunction(() => {
-    const main = document.querySelector("main[data-goal-page]");
-    return Boolean(main) && !main.querySelector('[aria-busy="true"]') && !/We are checking/.test(main.textContent ?? "");
-  }, null, { timeout }).catch(() => {});
+async function settle(page, timeout, apiInFlight) {
+  // Settled once the quiet state has held continuously for a quiet window: the page is past the sign-in screen (the
+  // auth read resolved), main is present, no skeleton is busy, the next step no longer says it is checking and no
+  // same-origin /api/ request is in flight; otherwise reported as loading (D-1181). The sign-in screen renders before
+  // auth resolves and has neither loading marker. The home's below-the-fold panels mount lazily after the main
+  // content and fetch their own reads about 175 ms later, so a single first quiet moment mistook the gap between the
+  // two waves for "loaded" (BUG-5290).
+  const deadline = Date.now() + timeout;
+  let quietSince = null;
+  for (;;) {
+    const state = await page.evaluate(() => {
+      const main = document.querySelector("main[data-goal-page]");
+      return {
+        hasMain: Boolean(main),
+        screen: main?.getAttribute("data-skipwait-screen") ?? null,
+        busy: Boolean(main?.querySelector('[aria-busy="true"]')),
+        checking: /We are checking/.test(main?.textContent ?? ""),
+      };
+    }).catch(() => null);
+    const now = Date.now();
+    const next = settleProgress({ state, apiInFlight: apiInFlight(), nowMs: now, quietSinceMs: quietSince });
+    quietSince = next.quietSinceMs;
+    if (next.settled) break;
+    if (now >= deadline) break;
+    await page.waitForTimeout(100);
+  }
   await page.waitForTimeout(400);
+}
+
+/** Loading, with what is busy and whether the next step still says it is checking (BUG-5265). The rule is unchanged. */
+async function loadingOf(main, next) {
+  const named = (await main.count()) ? await main.first().evaluate(busySectionsIn).catch(() => null) : [];
+  // A page that cannot be read for names still counts its busy elements, exactly as before.
+  const busy = named ?? ((await main.locator('[aria-busy="true"]').count()) > 0 ? ["unnamed"] : []);
+  const checking = /We are checking/.test((await text(next)) ?? "");
+  return { loading: busy.length > 0 || checking, busy, checking };
 }
 
 async function readHomeFacts(page) {
   const main = page.locator('main[data-goal-page="referrer-home"]');
   const next = main.locator('section[aria-labelledby="goal-next-step-heading"]');
   return {
-    loading: (await main.locator('[aria-busy="true"]').count()) > 0 || /We are checking/.test((await text(next)) ?? ""),
+    ...(await loadingOf(main, next)),
     reason: (await text(next.locator("> p")))?.trim() ?? null,
     primary: (await next.locator("[data-g-primary]").allInnerTexts()).map(value => value.trim()),
     editLinks: await links(next.getByRole("link", { name: "Edit referral settings", exact: true })),
@@ -111,7 +148,7 @@ async function readSetupFacts(page) {
   const paragraphs = ready.locator("> p");
   const current = await text(main.locator('ol[aria-label="Setup progress"] li[aria-current="step"] .sr-only'));
   return {
-    loading: (await main.locator('[aria-busy="true"]').count()) > 0 || /We are checking/.test((await text(next)) ?? ""),
+    ...(await loadingOf(main, next)),
     currentStep: current?.replace(/^Current step:\s*/, "").trim() || null,
     rolesWizard: (await next.getByRole("heading", { name: "Which roles can you judge?" }).count()) > 0,
     saved: (await text(paragraphs.nth(0)))?.trim() === "Saved",
@@ -128,10 +165,17 @@ export function makePageAdapter({ context, origin, outDir, timeout = TIMEOUT }) 
   return {
     visit: async (route, viewport, file) => {
       const page = await context.newPage();
+      // BUG-5265: what is still open when the page is judged, so "still loading" names what it waited for.
+      const open = new Map();
+      page.on("request", request => open.set(request, Date.now()));
+      page.on("requestfinished", request => open.delete(request));
+      page.on("requestfailed", request => open.delete(request));
+      // BUG-5290: the settle's in-flight count is our own API calls only, not assets, other origins or page reads.
+      const apiInFlight = () => [...open.keys()].filter(request => ownApiRequest(request.url(), origin)).length;
       try {
         await page.setViewportSize(viewport);
         const response = await page.goto(new URL(route, origin).href, { waitUntil: "domcontentloaded", timeout });
-        await settle(page, timeout);
+        await settle(page, timeout, apiInFlight);
         const url = new URL(page.url());
         const facts = {
           path: url.origin === origin ? url.pathname : null, status: response?.status() ?? null,
@@ -139,6 +183,10 @@ export function makePageAdapter({ context, origin, outDir, timeout = TIMEOUT }) 
           alerts: await page.locator('[role="alert"]:visible').count(),
           ...(route === "/referrer-home" ? await readHomeFacts(page) : await readSetupFacts(page)),
         };
+        if (facts.loading) {
+          const now = Date.now();
+          facts.pending = pendingApiRequests([...open].map(([request, startedMs]) => ({ method: request.method(), url: request.url(), startedMs })), origin, now);
+        }
         await mkdir(outDir, { recursive: true });
         await page.screenshot({ path: path.join(outDir, file), fullPage: true });
         facts.captured = true;
@@ -472,6 +520,7 @@ export async function runReferrerPrefs({
         const pages = makePageAdapter({ context, origin: ORIGIN, outDir: root });
         result = await runPrefsFixture({ seeker, referrer, pages, release: () => releaseOf(fetchText, ORIGIN), journal, signal, log });
         result.summary.blockedPageRequests = blocked.count;
+        result.summary.blockedPageRequestPaths = blocked.paths;
       } catch (error) {
         const summary = newSummary();
         summary.problems.push(error instanceof Stop ? error.message : "the browser or the demo accounts could not be prepared; nothing was changed");

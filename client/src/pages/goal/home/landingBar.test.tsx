@@ -91,7 +91,37 @@ describe("the landing's Try: presets (D-758)", () => {
   });
 });
 
+// BUG-5169: the prerendered snapshot's mirror script writes window.__swLandingQuery on every input
+// event. Rendering this after LandingHero simulates the visitor's keystroke arriving while React is
+// still rendering the landing, before its commit replaces the snapshot DOM.
+function TypedIntoSnapshotDuringRender({ words }: { words: string }) {
+  (window as { __swLandingQuery?: string }).__swLandingQuery = words;
+  return null;
+}
+
 describe("the landing bar's handover", () => {
+  it.each([
+    ["Stripe analyst", "/explore?q=Stripe%20analyst"],
+    [GREENHOUSE, `/ask?jobUrl=${encodeURIComponent(GREENHOUSE)}`],
+  ])("keeps %s typed into the snapshot while React was still rendering, before its commit", (words, href) => {
+    const memory = memoryLocation({ path: "/", record: true });
+    const boot = window as { __swLandingQuery?: string };
+    const view = render(
+      <Router hook={memory.hook}>
+        <LandingHero />
+        <TypedIntoSnapshotDuringRender words={words} />
+      </Router>,
+    );
+    try {
+      const input = view.getByTestId("landing-bar-input") as HTMLInputElement;
+      expect(input.value).toBe(words);
+      act(() => { fireEvent.submit(view.getByTestId("goal-next-step")); });
+      expect(memory.history?.at(-1)).toBe(href);
+    } finally {
+      delete boot.__swLandingQuery;
+    }
+  });
+
   it("hands a pasted job link to the request form as /ask?jobUrl=, and sends nothing itself", () => {
     const { type, submit, last } = mount();
     type(`${GREENHOUSE}?utm_source=newsletter`);

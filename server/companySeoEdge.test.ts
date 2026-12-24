@@ -615,6 +615,69 @@ describe("directory company door with the feature on", () => {
   });
 });
 
+describe("EXPLORE-clean-slugs retired directory address at the edge (D-1195)", () => {
+  const retired = "cedarworks-com-0123456789abcdef";
+  const retiredUrl = `https://skipwait.me/explore/${retired}`;
+  const renamed = {
+    slug: "cedarworks", name: "Cedarworks", initials: "CW", industry: "", location: "",
+    functions: [], blurb: "", domains: ["cedarworks.com"], referrerPresence: "none",
+  };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+    status, headers: { "content-type": "application/json; charset=utf-8" },
+  });
+  function retiredDeps(aliasResponse: () => Response) {
+    const containerFetch = vi.fn(async (request: Request) => {
+      if (request.url === `https://skipwait.me/api/companies/${retired}`) return json({ company: renamed });
+      if (request.url === `https://skipwait.me/api/companies/${retired}/alias`) return aliasResponse();
+      return jsonResponse(notFound(), 404);
+    });
+    return { ...makeDeps({ containerFetch }), containerFetch };
+  }
+
+  it("answers 301 to the renamed /explore address for a retired slug instead of 503", async () => {
+    const { deps, containerFetch, originFetch } = retiredDeps(() => json({ slug: "cedarworks" }));
+    const response = await handleCompanySeoEdge(new Request(retiredUrl), deps);
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("https://skipwait.me/explore/cedarworks");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(await response.text()).toBe("");
+    expect(originFetch).not.toHaveBeenCalled();
+    expect(containerFetch.mock.calls.map(call => (call[0] as Request).url)).toEqual([
+      `https://skipwait.me/api/company-seo/directory/${retired}`,
+      `https://skipwait.me/api/companies/${retired}`,
+      `https://skipwait.me/api/companies/${retired}/alias`,
+    ]);
+    for (const [request] of containerFetch.mock.calls) {
+      expect((request as Request).headers.get("cookie")).toBeNull();
+      expect((request as Request).headers.get("authorization")).toBeNull();
+    }
+  });
+
+  it("keeps only the safe action context on the retired-slug 301", async () => {
+    const { deps } = retiredDeps(() => json({ slug: "cedarworks" }));
+    const response = await handleCompanySeoEdge(new Request(`${retiredUrl}?open=1&post=42&next=https://evil.example`), deps);
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("https://skipwait.me/explore/cedarworks?open=1&post=42");
+  });
+
+  it.each([
+    ["answers 404", () => json({ error: "not found" }, 404)],
+    ["answers 500", () => new Response("nope", { status: 500 })],
+    ["answers non-JSON", () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } })],
+    ["answers a malformed slug", () => json({ slug: "Cedar Works" })],
+    ["answers the requested slug itself", () => json({ slug: retired })],
+    ["throws", () => { throw new Error("container down"); }],
+  ])("keeps the honest 503 when the alias read %s", async (_label, aliasResponse) => {
+    const { deps, originFetch } = retiredDeps(aliasResponse as () => Response);
+    const response = await handleCompanySeoEdge(new Request(retiredUrl), deps);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(originFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("unsafe container answers fail closed", () => {
   it.each([
     ["wrong status", () => new Response(JSON.stringify(ready()), { status: 500, headers: { "content-type": "application/json" } })],

@@ -1429,6 +1429,39 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
     OR (status <> _utf8mb4'sent' AND sentAt IS NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  // FLYWHEEL-supply-migration (0141, D-473): supply reward grants; read-only readiness metadata.
+  { table: "supplyRewardGrants", createSql: `CREATE TABLE IF NOT EXISTS supplyRewardGrants (
+  id INT NOT NULL AUTO_INCREMENT,
+  inviterCanonicalPersonId INT NOT NULL,
+  inviterUserId INT NOT NULL,
+  joinerCanonicalPersonId INT NOT NULL,
+  joinerUserId INT NOT NULL,
+  companyKey VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  companyDomain VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  invitationId INT NOT NULL,
+  status ENUM('pending_first_decision','unlocked','capped','expired') NOT NULL DEFAULT 'pending_first_decision',
+  grantedMonthKey VARCHAR(7) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  unitsGranted INT NOT NULL DEFAULT 3,
+  unitsRemaining INT NOT NULL DEFAULT 0,
+  unlockedAt DATETIME(3) NULL,
+  expiresAt DATETIME(3) NULL,
+  unlockTransitionEventId INT NULL,
+  createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updatedAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY supply_reward_company_uq (inviterCanonicalPersonId, companyKey),
+  UNIQUE KEY supply_reward_joiner_uq (joinerCanonicalPersonId),
+  UNIQUE KEY supply_reward_invitation_uq (invitationId),
+  KEY supply_reward_available_idx (inviterCanonicalPersonId, status, expiresAt),
+  KEY supply_reward_month_idx (inviterCanonicalPersonId, grantedMonthKey),
+  KEY supply_reward_inviter_user_idx (inviterUserId),
+  KEY supply_reward_joiner_user_idx (joinerUserId),
+  CONSTRAINT supply_reward_inviter_person_fk FOREIGN KEY (inviterCanonicalPersonId) REFERENCES canonicalPeople (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_inviter_user_fk FOREIGN KEY (inviterUserId) REFERENCES users (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_joiner_person_fk FOREIGN KEY (joinerCanonicalPersonId) REFERENCES canonicalPeople (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_joiner_user_fk FOREIGN KEY (joinerUserId) REFERENCES users (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_invitation_fk FOREIGN KEY (invitationId) REFERENCES companyCoverageInvitations (id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
@@ -2144,6 +2177,24 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "askReconfirmEmailOutbox", column: "failureCode", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
   { table: "askReconfirmEmailOutbox", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   { table: "askReconfirmEmailOutbox", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  // FLYWHEEL-supply-migration (0141, D-473).
+  { table: "supplyRewardGrants", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "supplyRewardGrants", column: "inviterCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "inviterUserId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "joinerCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "joinerUserId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "companyKey", definition: "VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "supplyRewardGrants", column: "companyDomain", definition: "VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "supplyRewardGrants", column: "invitationId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "status", definition: "ENUM('pending_first_decision','unlocked','capped','expired') NOT NULL DEFAULT 'pending_first_decision'" },
+  { table: "supplyRewardGrants", column: "grantedMonthKey", definition: "VARCHAR(7) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "supplyRewardGrants", column: "unitsGranted", definition: "INT NOT NULL DEFAULT 3" },
+  { table: "supplyRewardGrants", column: "unitsRemaining", definition: "INT NOT NULL DEFAULT 0" },
+  { table: "supplyRewardGrants", column: "unlockedAt", definition: "DATETIME(3) NULL" },
+  { table: "supplyRewardGrants", column: "expiresAt", definition: "DATETIME(3) NULL" },
+  { table: "supplyRewardGrants", column: "unlockTransitionEventId", definition: "INT NULL" },
+  { table: "supplyRewardGrants", column: "createdAt", definition: "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)" },
+  { table: "supplyRewardGrants", column: "updatedAt", definition: "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -2469,6 +2520,15 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_request_uq", columns: "`requestId`" },
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_recipient_idx", columns: "`recipientUserId`,`createdAt`", nonUnique: true },
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_claim_idx", columns: "`status`,`nextAttemptAt`,`leaseExpiresAt`", nonUnique: true },
+  // FLYWHEEL-supply-migration (0141, D-473).
+  { table: "supplyRewardGrants", name: "PRIMARY", columns: "`id`" },
+  { table: "supplyRewardGrants", name: "supply_reward_company_uq", columns: "`inviterCanonicalPersonId`,`companyKey`" },
+  { table: "supplyRewardGrants", name: "supply_reward_joiner_uq", columns: "`joinerCanonicalPersonId`" },
+  { table: "supplyRewardGrants", name: "supply_reward_invitation_uq", columns: "`invitationId`" },
+  { table: "supplyRewardGrants", name: "supply_reward_available_idx", columns: "`inviterCanonicalPersonId`,`status`,`expiresAt`", nonUnique: true },
+  { table: "supplyRewardGrants", name: "supply_reward_month_idx", columns: "`inviterCanonicalPersonId`,`grantedMonthKey`", nonUnique: true },
+  { table: "supplyRewardGrants", name: "supply_reward_inviter_user_idx", columns: "`inviterUserId`", nonUnique: true },
+  { table: "supplyRewardGrants", name: "supply_reward_joiner_user_idx", columns: "`joinerUserId`", nonUnique: true },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -2647,6 +2707,12 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   // WAIT-reconfirm-email (0175, D-060/D-061/D-631).
   { table: "askReconfirmEmailOutbox", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
   { table: "askReconfirmEmailOutbox", column: "recipientUserId", referencedTable: "users", referencedColumn: "id" },
+  // FLYWHEEL-supply-migration (0141, D-473): cascading parent deletes match existing account/request deletion.
+  { table: "supplyRewardGrants", column: "inviterCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "inviterUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "joinerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "joinerUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "invitationId", referencedTable: "companyCoverageInvitations", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.
