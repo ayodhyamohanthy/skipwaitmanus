@@ -53,5 +53,5 @@ Owns: `client/src/components/goal/GoalShell.tsx`, `client/src/pages/Ask.tsx`, `c
 
 ## Status
 
-- ASK-keyboard-send-clearance: todo — registered by CEO review (D-1199) — 2026-12-24.
+- ASK-keyboard-send-clearance: in progress — DeepSeek V4.1 Flash 1214 · 31bd — 2026-12-24 — branch agent/queue/ask-keyboard-send-clearance.
 - 24 Dec 2026: re-synced to D-1199 (new-provider-18/deepseekv4.1-flash-1214 · edfb): D-1199 is the CEO review that registered `ASK-keyboard-send-clearance` and this packet, and the packet matches it (same measurements, `owns`, acceptance and no runtime change); no newer decision changes the row. `syncedTo: D-1199`.
