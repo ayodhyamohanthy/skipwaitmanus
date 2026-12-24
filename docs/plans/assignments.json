@@ -24763,7 +24763,7 @@
       "row": "TECH-title-follows-host",
       "packet": "docs/plans/TECH-title-follows-host.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-title-follows-host",
       "title": "A .tech page titles itself skipwait.tech, not skipwait.me",
