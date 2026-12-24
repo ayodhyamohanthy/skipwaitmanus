@@ -313,6 +313,10 @@ jobs:
         # and the deploy gate only ever ships a commit whose own CI passed, so the guarantee is unchanged.
         # --changed walks the import graph from the diff, so a shared module pulls in every test that imports it,
         # and an unreadable base falls back to the full shard rather than to a fast green.
+        # CI-changed-script-tests (D-1225, issue #5350): a test that runs a script as a child process never imports
+        # it, so --changed misses it (PR #5329 changed scripts/e2e-server.mjs, passed, and broke main). The
+        # selection script lists those tests for the same base; it adds tests, never removes one, and a failed
+        # selection fails this step under set -e.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         env:
           FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -323,6 +327,12 @@ jobs:
             pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else
             pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
+            spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
+            if [ -n "$spawned" ]; then
+              mapfile -t spawned_tests <<< "$spawned"
+              echo "Tests that run a changed script as a process: ${spawned_tests[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"
+            fi
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
       # every script test (the decision register, the queue, these workflow

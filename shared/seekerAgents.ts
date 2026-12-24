@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
+import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
+import { COMPANY_SLUG_PATTERN } from "./companies";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
@@ -558,6 +560,21 @@ export const agentSavedRoleResultSchema = z.strictObject({ saved: z.boolean() })
 export type AgentSavedRoleResult = z.infer<typeof agentSavedRoleResultSchema>;
 
 /**
+ * D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's one saved ask draft as the agent sees it — the
+ * same four fields the person's own GET /api/ask-drafts returns, never the user id. The write body is the
+ * person's own strict `askDraftInputSchema` (shared/askDraft.ts), not a copy.
+ */
+export const agentAskDraftSchema = z.strictObject({
+  companySlug: z.string().regex(COMPANY_SLUG_PATTERN),
+  targetRoleUrl: z.string().max(2048),
+  note: z.string().max(ASK_DRAFT_NOTE_LIMIT),
+  updatedAt: z.iso.datetime(),
+});
+export type AgentAskDraft = z.infer<typeof agentAskDraftSchema>;
+export const agentAskDraftResponseSchema = z.strictObject({ draft: agentAskDraftSchema.nullable() });
+export type AgentAskDraftResponse = z.infer<typeof agentAskDraftResponseSchema>;
+
+/**
  * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
  * accept, and the agent's view of one resume — the same fields the person's resume list returns,
  * never the file bytes or another account's rows.
@@ -997,6 +1014,14 @@ export const AGENT_ERROR = {
   smartPitchScope: "This agent cannot draft a starting pitch",
   /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
   smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-reasons-coach: sharpening the person's own three reasons needs the `draft` scope. */
+  reasonsCoachScope: "This agent cannot use the reasons coach",
+  /** D-443 (2), AGENT-ACT-reasons-coach: the same sentence the person's own "Sharpen this" shows when coaching is unavailable. */
+  reasonsCoachUnavailable: "Coaching is unavailable right now. Your reasons have not changed.",
+  /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): saving or discarding the person's saved ask draft needs the `draft` scope. */
+  askDraftScope: "This agent cannot change your saved draft",
+  /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's saved ask draft store is unavailable right now. */
+  askDraftUnavailable: "Your saved draft is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */

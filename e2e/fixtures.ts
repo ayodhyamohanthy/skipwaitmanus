@@ -113,7 +113,14 @@ export function acmeJobLink(): string {
 /** Fills the /ask composer: job link and three reasons. */
 export async function writeAsk(page: Page, jobLink = acmeJobLink()): Promise<string> {
   const link = page.getByLabel("Job link");
-  await link.fill(jobLink);
+  // Refs #5168: in CI the link's one-shot `fill` (one CDP Input.insertText, an IME commit) was lost now and
+  // then when it ran on the frame the form first painted while its first data committed. No trace frame or
+  // snapshot shows the text in the field and no composer path clears it; in failing runs the field's focus
+  // ring paints only after the fill returns, in passing runs at once. Key presses are how a person enters a
+  // link and avoid the IME commit; the check names a lost link in seconds instead of a 120 s wait at Send.
+  await link.clear();
+  await link.pressSequentially(jobLink);
+  await expect(link, "the job link field holds the link that was typed (#5168)").toHaveValue(jobLink);
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);
   await page.getByPlaceholder(/Another result/).fill(REASONS[1]);
