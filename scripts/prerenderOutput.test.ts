@@ -254,6 +254,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     expect(referrerHome).toContain("<title>Referrer home — skipwait.me</title>");
     expect(referrerHome).toContain('<meta name="robots" content="noindex, follow" />');
     expect(referrerHome).toContain('<link rel="canonical" href="https://skipwait.me/referrer-home" />');
+    // Refs #5089: the snapshot heading carries the same display classes as the React H1, so the snapshot
+    // is the LCP and the later React H1 is not a larger repaint on slow 4G.
+    expect(referrerHome).toContain('<h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1>');
   });
 
   it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {
@@ -326,6 +329,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
+      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
+      for (const weight of [400, 500, 600, 700]) {
+        expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
+      }
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -849,6 +858,21 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
       },
     });
   }
+  function bootJobs(fonts?: FontLoader, nowMs?: number) {
+    const html = TEMPLATE
+      .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
+      .replace('<link rel="canonical" href="https://skipwait.me/" />', '<link rel="canonical" href="https://skipwait.me/jobs" />')
+      .replace('<div id="root"></div>', '<div id="root"><main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p></main></div>');
+    return new JSDOM(html, {
+      url: "https://skipwait.me/jobs",
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+      beforeParse(window: Window) {
+        if (fonts) Object.defineProperty(window.document, "fonts", { configurable: true, value: fonts });
+        if (nowMs !== undefined) window.performance.now = () => nowMs;
+      },
+    });
+  }
   const settle = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
   const hidden = (window: Window) => window.document.documentElement.classList.contains("sw-boot");
 
@@ -899,6 +923,15 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
     await settle(700);
     expect(hidden(dom.window)).toBe(true);
     await settle(1300);
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("Refs #4987: caps the /jobs snapshot font wait at the 2.5 s navigation deadline", async () => {
+    // The streamed /jobs snapshot can arrive after a slow stylesheet; its font wait must not run past
+    // 2.5 s navigation time, or the snapshot stays hidden until React mounts and the React H1 is the LCP.
+    const dom = bootJobs({ load: () => new Promise(() => {}) }, 2000);
+    await settle(700);
     expect(hidden(dom.window)).toBe(false);
     dom.window.close();
   });

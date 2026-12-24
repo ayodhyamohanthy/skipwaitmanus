@@ -464,6 +464,20 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect([...applied].sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
+  it("JOBS-per-org-cadence: a per-org board held back by its six-hour interval is reported, never counted as read", async () => {
+    const heldAt = new Date(T.getTime() - 2 * 3_600_000);
+    const held = { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: heldAt, nextDueAt: new Date(heldAt.getTime() + 6 * 3_600_000) };
+    const { store, applied } = storeOf([row(1, "greenhouse")]);
+    const out = await createJobCatalogSync({ ...store, async heldForCadence() { return [held]; } }, () => true,
+      { read: async source => notModified(source), gapMs: 0 })(context);
+    // The board it did read is processed; the one it did not read is named, and says when it is next due.
+    expect(out.processed).toBe(1);
+    expect(applied).toEqual([1]);
+    expect(out.notes).toEqual([
+      `per-org cadence: 1 board not read this sweep (careers_page jobs.deel.com, last read ${heldAt.toISOString()}, due ${held.nextDueAt.toISOString()})`,
+    ]);
+  });
+
   it("a 429 ends that provider's reads for the run, marks nothing, and leaves the other providers running", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "ashby"), row(5, "ashby")];
     const asked: number[] = [];

@@ -7,6 +7,7 @@
       "e2e/catalog-sync-scale.e2e.ts",
       "e2e/company-seo-migration.e2e.ts",
       "e2e/company-seo-store.e2e.ts",
+      "e2e/explore-drawer-back.e2e.ts",
       "e2e/jobs-results.e2e.ts",
       "e2e/open-referrals-migration.e2e.ts",
       "e2e/open-referrals-referrer.e2e.ts",
@@ -33,6 +34,7 @@
       "e2e/withdraw.e2e.ts"
     ],
     "2": [
+      "e2e/agent-request-review-state.e2e.ts",
       "e2e/alert-channels-release.e2e.ts",
       "e2e/ask-cost.e2e.ts",
       "e2e/banded-checkout.e2e.ts",

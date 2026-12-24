@@ -456,6 +456,32 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+$/);
   });
 
+  // Measured live on Salesforce, 23 Dec 2026 18:00Z: the sixteenth window reached the end of a 1,193-posting board,
+  // the read reported itself whole because it had finished, and the publication closed the 863 postings the previous
+  // windows had collected. The page then said complete over 96. A finished accumulation is not a whole board.
+  it("does not report a resumed read that reaches the end as a whole board", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    // The last window of an accumulation: resuming at 1180 and reading one page reaches the board's 1,193, so the walk
+    // ends here. The rows this window does not contain are held from the previous windows, not gone.
+    const fetchImpl = (async () => page(1193, full(1181))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:1180" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    // The walk is over, so the cursor clears; but the read is not whole, so nothing may be closed on it.
+    expect(result.ok && result.etag).toBeNull();
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  it("reports a single pass that starts at the top and reaches the end as whole", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const fetchImpl = (async () => page(3, [posting(1), posting(2), posting(3)])) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, sleep: async () => {} });
+    expect(result.ok && result.etag).toBeNull();
+    expect(result.ok && result.notModified === false && result.whole).toBe(true);
+  });
+
   it("resumes from the cursor instead of reading the top again", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     const bodies: string[] = [];

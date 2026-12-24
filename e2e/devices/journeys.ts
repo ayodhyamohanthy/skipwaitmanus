@@ -19,13 +19,30 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
-import { SANDBOX_COMPANY } from "../../scripts/liveQaJourneyContracts.mjs";
+import { SANDBOX_COMPANY, trpcJson } from "../../scripts/liveQaJourneyContracts.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 import { focusWalk, offlineNavigation, pageAudit, performance, report, tapTargets, watchPerformance } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
+import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
+
+/**
+ * DEVICE-driver (owner, 24 Dec 2026): an HTTP call the journey makes as the signed-in browser must not run inside
+ * the device. On BrowserStack's WebKit the driver answers an async script that fetches with Selenium status 13
+ * UnknownError, while the device is demonstrably signed in - /plans, "Welcome, Demo. You're signed in." - and
+ * every iOS and tablet run died there for eight hours without reaching a product step. The context's own request
+ * carries that same context's cookie jar, so the session under test is the same session; only the executor changes.
+ */
+async function asSignedIn(page: Page, pathname: string, init: { method?: string } = {}): Promise<{ status: number; body: unknown }> {
+  const response = await page.context().request.fetch(`${ORIGIN}${pathname}`, {
+    method: init.method ?? "GET",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    failOnStatusCode: false,
+  });
+  return { status: response.status(), body: await response.json().catch(() => null) };
+}
 
 export function password(role: "seeker" | "referrer" | "suspended"): string {
   const env = role === "seeker" ? "REVIEWER_SEEKER_PASSWORD" : role === "referrer" ? "REVIEWER_REFERRER_PASSWORD" : "REVIEWER_SUSPENDED_PASSWORD";
@@ -41,12 +58,7 @@ export function password(role: "seeker" | "referrer" | "suspended"): string {
  * say whether the token survived the landing.
  */
 async function mintInviteLink(page: Page, requestId: number): Promise<{ url: string; token: string }> {
-  const answer = await page.evaluate(async id => {
-    const response = await fetch(`/api/company-referrals/${id}/invite-link`, {
-      method: "POST", credentials: "include", headers: { "content-type": "application/json" },
-    });
-    return { status: response.status, body: await response.json().catch(() => null) };
-  }, requestId);
+  const answer = await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link`, { method: "POST" });
   const body = answer.body as { url?: string; token?: string; error?: string } | null;
   if (answer.status !== 201 || !body?.url || !body?.token) {
     throw new Error(`the invite link was not minted: HTTP ${answer.status} ${body?.error ?? "no reason given"}`);
@@ -56,9 +68,7 @@ async function mintInviteLink(page: Page, requestId: number): Promise<{ url: str
 
 /** Revokes the link this run minted, so the table holds nothing after the run that it did not hold before. */
 async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
-  await page.evaluate(async id => {
-    await fetch(`/api/company-referrals/${id}/invite-link/revoke`, { method: "POST", credentials: "include" });
-  }, requestId).catch(() => {});
+  await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link/revoke`, { method: "POST" }).catch(() => {});
 }
 
 /** What the screen holds that would mean the row's handler ran: a sheet, its text, the path, the drawer copy. */
@@ -206,10 +216,44 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
-  await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+  // A real Android device keeps the soft keyboard open after the password is filled, and the click's hit test then
+  // lands on the page behind the button: on the S23 Ultra <main>, the next-step <section> and the lead paragraph
+  // each "intercepted pointer events" for 30 s while the button itself was visible, enabled and stable. Enter
+  // submits through the form's own onSubmit and needs no hit test. The click stays as the fallback, after the
+  // keyboard is put away, so a device whose Enter does not submit is still driven the way a person would.
   const home = role === "seeker" ? "/plans" : "/referrer-home";
-  await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+  const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
+    .then(() => true).catch(() => false);
+  await page.getByLabel("Password", { exact: true }).press("Enter");
+  if (!(await arrived(8_000))) {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+    await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+    await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+  }
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
+}
+
+/**
+ * P0-device-no-show-state (D-1165): require the authenticated auth.me readback for the role and a matching
+ * noShowBan before checking its ready form. Missing identity or conflicting state fails; the warning copy
+ * and the rule come from the same server read.
+ */
+async function verifyRoleIdentity(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation): Promise<void> {
+  const answer = await asSignedIn(page, "/api/trpc/auth.me");
+  if (answer.status !== 200) throw new Error(`the ${role} auth.me readback answered ${answer.status}`);
+  verifyNoShowIdentity(expectation, trpcJson(answer.body), ACCOUNTS[role].email);
+}
+
+/**
+ * P0-device-no-show-state (D-1165): check the warning at a real decision point. The caller has already
+ * asserted the ready form (job link, reasons, resume and cost for the seeker; the accept group for the
+ * referrer); a loading, empty, failed or offline screen cannot prove absence.
+ */
+async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
+  const online = await page.evaluate(() => navigator.onLine).catch(() => false);
+  const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
+  const verdict = noShowWarningVerdict(expectation, { ready, online, visible });
+  if (!verdict.ok) throw new Error(`${role} no-show warning: ${verdict.reason}`);
 }
 
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
@@ -219,6 +263,7 @@ export type JourneyResult = { failure: Error | null; leftovers: string[]; reques
  * verdict and the report; this function owns only the journey.
  */
 export async function runAskAndAccept(page: Page, info: TestInfo): Promise<JourneyResult> {
+  const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
   const reasons = [
     `QA device ${randomUUID()} I build and operate reliable services, and I test their recovery paths.`,
     "I explain technical decisions clearly and review changes carefully.",
@@ -262,6 +307,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
+      await verifyRoleIdentity(page, "seeker", expectation);
     });
     await collect("plans", () => performance(page));
     await collect("plans", () => tapTargets(page, minimumTarget));
@@ -340,8 +386,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
       // The one price the seeker is shown, before anything is spent.
       await expect(page.getByTestId("goal-ask-cost")).toContainText("Uses 1 from your balance", { timeout: STEP_TIMEOUT });
-      // D-1141: the no-show consequence is on the screen where the seeker commits, on a real device.
-      await expect(page.getByTestId("no-show-consequence-seeker")).toBeVisible({ timeout: STEP_TIMEOUT });
+      // D-1141/D-1165: the no-show consequence is on the screen where the seeker commits, on a real device,
+      // and absent when the switch is off. Checked after the form and cost load, before Send.
+      const seekerReady = await page.getByTestId("goal-ask-cost").isVisible().catch(() => false);
+      await checkNoShowWarning(page, "seeker", expectation, seekerReady);
       const sent = page.waitForResponse(
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
         { timeout: STEP_TIMEOUT },
@@ -395,6 +443,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
+      await verifyRoleIdentity(page, "referrer", expectation);
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
@@ -407,8 +456,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
       await expect(group).toBeVisible({ timeout: STEP_TIMEOUT });
-      // D-1141: and the same consequence is on the referrer's accept step, because the ladder runs both ways.
-      await expect(page.getByTestId("no-show-consequence-referrer")).toBeVisible({ timeout: STEP_TIMEOUT });
+      // D-1141/D-1165: and the same consequence is on the referrer's accept step, because the ladder runs
+      // both ways. Checked inside the ready acceptance step, before Accept.
+      const referrerReady = await group.isVisible().catch(() => false);
+      await checkNoShowWarning(page, "referrer", expectation, referrerReady);
       await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
       await group.getByRole("group", { name: "How do you know this person?" })
         .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
@@ -484,6 +535,8 @@ export type SuspendedJourneyResult = { failure: Error | null };
  * asked for.
  */
 export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<SuspendedJourneyResult> {
+  const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
+  if (expectation !== "on") throw new Error("the suspended-account journey runs only when NO_SHOW_EXPECTED=on");
   let failure: Error | null = null;
   try {
     await step(page, info, "suspended-sign-in", async () => {

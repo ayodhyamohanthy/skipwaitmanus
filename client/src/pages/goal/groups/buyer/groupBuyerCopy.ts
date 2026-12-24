@@ -46,7 +46,7 @@ export const ORDER_STATE_LABEL: Record<GroupPlanOrderState, string> = {
 
 export const ALLOCATION_STATE_LABEL: Record<GroupPlanAllocationState, string> = {
   awaiting_payment: "Waiting for payment",
-  paid: "Paid — activation email sent",
+  paid: "Paid — waiting for the candidate to claim",
   claimed: "Candidate claimed",
   activating: "Activating benefits",
   active: "Benefits active",
@@ -57,7 +57,7 @@ export const ALLOCATION_STATE_LABEL: Record<GroupPlanAllocationState, string> = 
 
 export const ALLOCATION_PROGRESS: Record<GroupPlanAllocationState, string> = {
   awaiting_payment: "We update this seat when the payment provider confirms the payment.",
-  paid: "Paid. We email the candidate to claim their seat; our team retries a failed activation email.",
+  paid: "We email the candidate to claim their seat; our team retries a failed activation email.",
   claimed: "The candidate claimed their seat. Their full monthly term starts now.",
   activating: "The candidate claimed their seat; we are activating their benefits.",
   active: "The candidate's benefits are active for this monthly term.",

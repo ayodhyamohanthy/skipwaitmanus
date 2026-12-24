@@ -929,4 +929,31 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("requesting account deletion stays in the person's own signed-in session (D-774)");
     expect(line).toContain("returns 404 when the agent switch is off");
   });
+
+  it("documents the public MCP locationMode choices, defaults and counts (D-1158)", () => {
+    const line = text.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp/public") && entry.includes("search_referrals"));
+    expect(line).toBeDefined();
+    expect(line).toContain("locationMode");
+    expect(line).toContain("`rank`");
+    expect(line).toContain("`filter`");
+    expect(line).toContain("locationTotal");
+    expect(line).toContain("locationMatch");
+    expect(line).toContain("sort alone");
+    expect(line).toContain("narrowing filter");
+    expect(line).toContain("universal search");
+  });
+
+  it("documents the agent request reviewState field and its limits (D-1157)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
+    expect(line).toBeDefined();
+    expect(line).toContain("reviewState");
+    expect(line).toContain("`waiting`");
+    expect(line).toContain("`under_review`");
+    expect(line).toContain("`null`");
+    expect(line).toContain("48-hour claim");
+    expect(line).toContain("never names the employee");
+    expect(line).toContain("promises no acceptance or referral");
+    expect(line).toContain("omits foreign and blocked rows before its 25-row cap and `truncated` count");
+    expect(line).toContain("legacy `sw_` tokens keep the old output without `reviewState`");
+  });
 });

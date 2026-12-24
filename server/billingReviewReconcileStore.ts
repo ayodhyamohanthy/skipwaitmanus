@@ -1,5 +1,5 @@
 // The Drizzle side of PAY-invoice-reconcile: the narrow store the runner needs, built on the same outbox table.
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { resolveBillingEnvironment } from "./chargebeeEnvironment";
 import { bandedFoundingMemberships, billingReviewOutbox, tokenBalances } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -74,9 +74,15 @@ export function createDrizzleReconcileStore(database: () => Promise<Db | null> =
   return {
     async listPending(limit) {
       const db = await require();
+      // Pending rows, and accepted rows that were closed without any evidence of what closed them. The retry job emails
+      // a parked row and marks it accepted; if that happens before this sweep, an accepted-but-unevidenced row is the
+      // same silence in a different place, so it is answered here too rather than being skipped forever.
       const rows = await db.select({ id: billingReviewOutbox.id, payload: billingReviewOutbox.payload })
         .from(billingReviewOutbox)
-        .where(eq(billingReviewOutbox.status, "pending"))
+        .where(or(
+          eq(billingReviewOutbox.status, "pending"),
+          and(eq(billingReviewOutbox.status, "accepted"), isNull(billingReviewOutbox.resolution)),
+        ))
         .orderBy(asc(billingReviewOutbox.id))
         .limit(limit);
       return rows;
@@ -98,14 +104,20 @@ export function createDrizzleReconcileStore(database: () => Promise<Db | null> =
         resolution: input.note.slice(0, 200),
         resolvedAt: input.at,
         updatedAt: input.at,
-      }).where(and(eq(billingReviewOutbox.id, id), eq(billingReviewOutbox.status, "pending")));
+      }).where(and(eq(billingReviewOutbox.id, id), or(
+        eq(billingReviewOutbox.status, "pending"),
+        and(eq(billingReviewOutbox.status, "accepted"), isNull(billingReviewOutbox.resolution)),
+      )));
     },
     async stayParked(id, input) {
       const db = await require();
       await db.update(billingReviewOutbox).set({
         lastError: `${input.reason}: ${input.note}`.slice(0, 80),
         updatedAt: input.at,
-      }).where(and(eq(billingReviewOutbox.id, id), eq(billingReviewOutbox.status, "pending")));
+      }).where(and(eq(billingReviewOutbox.id, id), or(
+        eq(billingReviewOutbox.status, "pending"),
+        and(eq(billingReviewOutbox.status, "accepted"), isNull(billingReviewOutbox.resolution)),
+      )));
     },
   };
 }

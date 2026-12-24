@@ -58,7 +58,7 @@ import { REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
 import { referralContactErrors, referralContactFromInput } from "@shared/referrerAskView";
 import type { AskContactState } from "@/components/ask/AskContactFields";
 import { parseOpportunityAskSearch, type OpportunityAskSearch } from "@shared/companyOpportunities";
-import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, normalizeTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
 import type { AskCostRetry, AskResume, AskSentView } from "./AskDrawer";
 import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend";
@@ -374,6 +374,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   };
   const [url, setUrl] = useState("");
   const [reasons, setReasons] = useState<WhyMeReasons>(["", "", ""]);
+  // D-1162: the seeker's own edits, including a deliberately cleared field, outrank a late account draft.
+  const reasonsEdited = useRef(false);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<ResumeDoc | null>(() => prefill?.resumeId && prefill.resumeFileName ? { id: prefill.resumeId, fileName: prefill.resumeFileName } : null);
   const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
@@ -542,11 +544,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setDraftState("idle");
   };
 
-  // A saved draft fills only what is still empty for the company it was written for.
+  // D-1162: a saved draft fills only untouched fields, and its reasons only for the same normalized role.
+  // A job the seeker picked (/jobs, a company door, a pasted link) keeps its own company, link and words;
+  // the account draft never lends an older role's reasons to a different posting, or refills a field the
+  // seeker deliberately cleared.
   useEffect(() => {
     if (!remoteDraft || !company || remoteDraft.companySlug !== company.slug) return;
     setUrl(current => current || remoteDraft.targetRoleUrl);
-    setReasons(current => (current.some(reason => reason.trim()) ? current : splitWhyMe(remoteDraft.note)));
+    const sameRole = !url.trim() || normalizeTargetRoleUrl(url) === normalizeTargetRoleUrl(remoteDraft.targetRoleUrl);
+    if (!sameRole) return;
+    setReasons(current => (reasonsEdited.current || current.some(reason => reason.trim()) ? current : splitWhyMe(remoteDraft.note)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remoteDraft, company]);
 
   // /ask restores the handoff even without a directory match. Other surfaces
@@ -1187,6 +1195,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     resumeError: resumeError || (attempted && isSignedIn && !resumeView ? "Add your resume. It’s shared only after a referrer accepts." : ""),
     reasons,
     onReasonChange: (index, value) => {
+      reasonsEdited.current = true;
       setReasons(current => [index === 0 ? value : current[0], index === 1 ? value : current[1], index === 2 ? value : current[2]]);
       setDraftState("idle");
     },

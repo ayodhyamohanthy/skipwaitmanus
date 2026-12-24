@@ -42,6 +42,27 @@ const notConfigured = { error: "Plan checkout is not available right now. Nothin
 export const BANDED_OFFER_UNWIRED = "banded_offer_unwired";
 export const BANDED_OFFER_UNAVAILABLE = "banded_offer_unavailable";
 
+/**
+ * BANDED-checkout-502-identity (24 Dec 2026): the plan checkout's catch-all answered every failure with the same
+ * sentence and left nothing behind that named the cause, so one live 502 on 24 Dec could not be explained after the
+ * fact. The buyer's words and the status are unchanged. The log line now carries the stage, a code, and the error's
+ * name and message, the shape the offer route above already uses, so the next 502 names itself.
+ */
+export const BANDED_PLAN_CHECKOUT_START_FAILED = "banded_plan_checkout_start_failed";
+export const BANDED_PLAN_CHECKOUT_INTENT_FAILED = "banded_plan_checkout_intent_failed";
+/**
+ * BANDED-referral-checkout-502-identity (24 Dec 2026): the extra-referral checkout had the identical blind catch as
+ * the plan checkout, so its 502 also named nothing. One code, because this route has a single stage: the provider
+ * page. The buyer's words and the status are unchanged.
+ */
+export const BANDED_REFERRAL_CHECKOUT_FAILED = "banded_referral_checkout_failed";
+
+/** The server-side identity of a thrown failure. Logged, never sent to the buyer. */
+function failureFacts(error: unknown): { error: string; message: string } {
+  if (error instanceof Error) return { error: error.name || "Error", message: error.message };
+  return { error: typeof error, message: String(error) };
+}
+
 function customerOf(identity: ChargebeeIdentity) {
   const [firstName, ...rest] = (identity.account.name ?? "").trim().split(/\s+/);
   return { email: identity.primaryEmail?.emailAddress ?? identity.account.email ?? undefined, firstName: firstName || undefined, lastName: rest.join(" ") || undefined };
@@ -135,6 +156,9 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
   });
 
   app.post("/api/chargebee/banded/plan-checkout", async (req, res) => {
+    // Which half threw is what names the 502: the provider page, or the intent write after it.
+    let stage: "start" | "intent" = "start";
+    let actorUserId: number | undefined;
     try {
       const probe = await demoIdentity(req);
       const demo = probe ? isDemoTestBillingAccount(probe.account) : false;
@@ -142,6 +166,7 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       const identity = probe ?? await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in before choosing a plan" });
       const userId = identity.account.id;
+      actorUserId = userId;
       if (isReferrerPurchaseRefused(req.body?.role)) {
         record({ actorUserId: userId, action: "billing.banded_checkout_refused", outcome: "denied", resourceType: "banded_checkout", metadata: { kind: "plan", reason: REFERRER_PURCHASE_REFUSED_CODE } });
         return res.status(403).json({ error: REFERRER_PURCHASE_REFUSED_ERROR, code: REFERRER_PURCHASE_REFUSED_CODE });
@@ -155,18 +180,23 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
         refused(userId, "plan", started);
         return res.status(started.status).json(refusalBody(started));
       }
+      // Everything past this line is the intent write, so a throw here is named differently from a provider failure.
+      stage = "intent";
       // Written after the page exists, as for every plan checkout; if this write fails the
       // reservation simply expires, and a retry with the same key reopens the same page.
       await deps.createSubscriptionIntent({ hostedPageId: started.checkout.hostedPageId, checkoutIntentId: started.checkoutIntentId, userId, role: "job_seeker", plan: started.price.plan, itemPriceId: started.price.itemPriceId, amount: started.price.amount, currency: started.price.currency });
       record({ actorUserId: userId, action: "billing.banded_checkout_started", outcome: "success", resourceType: "subscription_intent", resourceId: started.checkout.hostedPageId, metadata: { kind: "plan", plan: started.price.plan, amount: started.price.amount, currency: started.price.currency, site: started.site, demoTest: demo } });
       return res.json({ checkoutUrl: started.checkout.checkoutUrl, hostedPageId: started.checkout.hostedPageId });
     } catch (error) {
-      console.error("[Chargebee] banded plan checkout error", error);
+      const code = stage === "intent" ? BANDED_PLAN_CHECKOUT_INTENT_FAILED : BANDED_PLAN_CHECKOUT_START_FAILED;
+      console.error("[Chargebee] banded plan checkout error", { code, stage, userId: actorUserId, ...failureFacts(error) }, error);
+      record({ actorUserId, action: "billing.banded_checkout_failed", outcome: "failure", resourceType: "banded_checkout", metadata: { kind: "plan", stage, code } });
       return res.status(502).json({ error: "Unable to start the secure plan checkout. Nothing has been charged." });
     }
   });
 
   app.post("/api/chargebee/banded/referral-checkout", async (req, res) => {
+    let actorUserId: number | undefined;
     try {
       const probe = await demoIdentity(req);
       const demo = probe ? isDemoTestBillingAccount(probe.account) : false;
@@ -174,6 +204,7 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       const identity = probe ?? await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in before buying referral requests" });
       const userId = identity.account.id;
+      actorUserId = userId;
       if (isReferrerPurchaseRefused(req.body?.role)) {
         record({ actorUserId: userId, action: "billing.banded_checkout_refused", outcome: "denied", resourceType: "banded_checkout", metadata: { kind: "referral", reason: REFERRER_PURCHASE_REFUSED_CODE } });
         return res.status(403).json({ error: REFERRER_PURCHASE_REFUSED_ERROR, code: REFERRER_PURCHASE_REFUSED_CODE });
@@ -189,7 +220,8 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       record({ actorUserId: userId, action: "billing.banded_checkout_started", outcome: "success", resourceType: "banded_referral_checkout", resourceId: started.started.checkout.hostedPageId, metadata: { kind: "referral", quantity: started.started.quote.quantity, subtotal: started.started.quote.subtotal, discount: started.started.quote.discount, total: started.started.quote.total, currency: started.started.quote.currency, levels: started.started.quote.lines.map(line => `${line.level}:${line.quantity}`).join(","), site: started.started.site, checkoutIntentId: started.started.checkoutIntentId, demoTest: demo } });
       return res.json({ checkoutUrl: started.started.checkout.checkoutUrl, hostedPageId: started.started.checkout.hostedPageId });
     } catch (error) {
-      console.error("[Chargebee] banded referral checkout error", error);
+      console.error("[Chargebee] banded referral checkout error", { code: BANDED_REFERRAL_CHECKOUT_FAILED, stage: "start", userId: actorUserId, ...failureFacts(error) }, error);
+      record({ actorUserId, action: "billing.banded_referral_checkout_failed", outcome: "failure", resourceType: "banded_checkout", metadata: { kind: "referral", stage: "start", code: BANDED_REFERRAL_CHECKOUT_FAILED } });
       return res.status(502).json({ error: "Unable to start the secure checkout. Nothing has been charged." });
     }
   });

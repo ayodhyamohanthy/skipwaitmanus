@@ -123,8 +123,12 @@ const NO_VERDICT = new Set(["cancelled", "skipped"]);
 // How many green CI runs on main the same-tree search looks at, newest first, before refusing. Bounded
 // because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
 const SAME_TREE_CANDIDATES = 10;
-// How many green main runs the ancestor-suite search looks at before refusing.
-const ANCESTOR_CANDIDATES = 10;
+// How many green main runs the ancestor-suite search looks at before refusing. Raised from ten to twenty-five on
+// 24 Dec 2026 (owner decision): a night of consecutive docs-classified merges pushed the nearest commit that had
+// actually run the suites outside ten, so every deploy in that stretch was refused even though a qualifying
+// ancestor existed a little further back. The window is how far back the search looks, never what it accepts - the
+// ancestor must still have run both lanes with only documentation changed since.
+const ANCESTOR_CANDIDATES = 25;
 
 /**
  * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is
@@ -266,6 +270,10 @@ export async function ancestorSuiteEvidence({ gh, sha, jobsByRun }) {
     .filter(r => r.status === "completed" && r.conclusion === "success" && r.head_sha !== sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
     .sort((a, b) => b.id - a.id)
     .slice(0, ANCESTOR_CANDIDATES);
+  // GATE-ancestor-diagnostics (owner, 24 Dec 2026): a refusal that only says "none of the last 25 qualifies"
+  // reads like a broken search when the real cause is a code commit whose CI is still queued. Keep the nearest
+  // ancestor that did run the suites, and what stands between it and the target, so the refusal can name them.
+  let nearest = null;
   for (const r of green) {
     if (!descends(await compare(gh, r.head_sha, sha))) continue;
     const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
@@ -278,11 +286,46 @@ export async function ancestorSuiteEvidence({ gh, sha, jobsByRun }) {
     if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
     const files = await gh.compareFiles(r.head_sha, sha);
     // The compare API caps its file list; a truncated read cannot prove the rest is documentation.
-    if (!files.length || files.length >= 300) continue;
-    if (files.some(f => !DOCS_ONLY_PATH.test(f))) continue;
+    if (!files.length || files.length >= 300) {
+      if (nearest === null) nearest = { run: r, files, truncated: true, nonDocs: [] };
+      continue;
+    }
+    const nonDocs = files.filter(f => !DOCS_ONLY_PATH.test(f));
+    if (nonDocs.length) {
+      if (nearest === null) nearest = { run: r, files, truncated: false, nonDocs };
+      continue;
+    }
     return { state: "green", ancestor: r.head_sha, reason: `the release stands on ${r.head_sha} (${runName(r)}), where the unit suite and the journeys actually ran; all ${files.length} path${files.length === 1 ? "" : "s"} changed between it and ${sha} are documentation, so the code that ships is the code that run tested` };
   }
-  return null;
+  if (nearest === null) return { state: "none", detail: null };
+  return { state: "none", detail: await ancestorBlocker({ gh, sha, nearest }) };
+}
+
+/**
+ * What stands between the nearest suite-running ancestor and the target, in one sentence: the path that is not
+ * documentation and the commit that last touched it, with the state of that commit's own CI run. A refusal has to
+ * read as "waiting on run 22751 for 674f02597", not as a search that came up empty.
+ */
+async function ancestorBlocker({ gh, sha, nearest }) {
+  const ancestor = nearest.run.head_sha;
+  const label = `${ancestor} (${runName(nearest.run)})`;
+  if (nearest.truncated) {
+    return `the nearest ancestor that ran the suites is ${label}, and the compare from it to ${sha} returned ${nearest.files.length} paths, at the API's cap, so it cannot prove the rest is documentation`;
+  }
+  const path = nearest.nonDocs[0];
+  const more = nearest.nonDocs.length === 1 ? "" : ` and ${nearest.nonDocs.length - 1} more non-documentation path${nearest.nonDocs.length === 2 ? "" : "s"}`;
+  let carrier = "";
+  try {
+    // What blocks a release is not the branch commit that touched the path, which only ever had a pull-request run:
+    // it is the newest main run that has not passed. Naming that run turns the refusal into "waiting on run 22751
+    // for 674f02597" instead of a search that came up empty (owner, 24 Dec 2026).
+    const pending = (await gh.recentMainRuns(10)).sort((a, b) => b.id - a.id).find(r => r.status !== "completed" || r.conclusion !== "success");
+    if (pending) carrier = `; the newest main CI run that has not passed is ${pending.id} for ${pending.head_sha} (${pending.status}${pending.conclusion ? `/${pending.conclusion}` : ""}), so ${RELEASE_BRANCH} has no suite evidence at or after ${path} yet`;
+  } catch {
+    // Diagnostics only: a failed read here must not change the verdict, which is already a refusal.
+    carrier = "";
+  }
+  return `the nearest ancestor that ran the suites is ${label}, and ${nearest.nonDocs.length} non-documentation path${nearest.nonDocs.length === 1 ? "" : "s"} changed since, starting with ${path}${more}${carrier}`;
 }
 
 // GitHub's compare base...head, exactly as GitHub reports it: a known status and whole, non-negative
@@ -382,9 +425,10 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
   // GATE-unit-ran (23 Dec 2026): a green that executed nothing is not a pass. When the classifier lightened
   // this commit, the release may only stand on the commit whose own run executed the suites.
   if (ci.state === "unmeasured") {
-    ci = (await ancestorSuiteEvidence({ gh, sha, jobsByRun })) ?? {
+    const evidence = await ancestorSuiteEvidence({ gh, sha, jobsByRun });
+    ci = evidence?.state === "green" ? evidence : {
       state: "red",
-      reason: `unmeasured: ${ci.reason}, and none of the last ${ANCESTOR_CANDIDATES} green main runs executed the suites on an ancestor whose only changes since are documentation; dispatch CI on ${RELEASE_BRANCH} for ${sha}, or release a commit whose own run ran the suites`,
+      reason: `unmeasured: ${ci.reason}, and none of the last ${ANCESTOR_CANDIDATES} green main runs executed the suites on an ancestor whose only changes since are documentation${evidence?.detail ? ` (${evidence.detail})` : ""}; dispatch CI on ${RELEASE_BRANCH} for ${sha}, or release a commit whose own run ran the suites`,
     };
   }
   if (ci.state !== "green") return ci;
@@ -505,6 +549,11 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
     // Green CI runs on main, newest first, for the same-tree search. The caller bounds how many it reads.
     async greenMainRuns(limit) {
       return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
+    // The newest main CI runs whatever their conclusion. Diagnostics only: they name the run a refusal is waiting
+    // on, and no verdict is ever decided by them.
+    async recentMainRuns(limit) {
+      return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
     },
     async ciJobs(runId) {
       return list((await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`))?.jobs, "jobs").map(parseJob);

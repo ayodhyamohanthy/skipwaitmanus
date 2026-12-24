@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { z } from "zod";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
-import { buildJobsResultsSearch, jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
+import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
+import { buildJobsResultsSearch, readJobsResultsUrl } from "@shared/jobsResults";
+import { savedJobSearchKey } from "@shared/seekerJobAlerts";
+import { jobsPageSeedKey as jobsPageRequestKey, JOBS_SEED_WAIT_MS } from "@shared/jobsListPageHtml";
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
@@ -17,39 +21,61 @@ import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
-import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
+import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+export { jobsPageRequestKey };
 
-/**
- * JOBS-page-seed (23 Dec 2026): the worker fetches page 1 to server-render it, and the app then fetched the
- * same page again, so the first row waited on a second round trip to an API that can take seconds when cold.
- * The document carries that answer; when its key is exactly the request this page would make, the app paints
- * it instead. Any difference (a saved or typed place, a country default, another page) makes the keys differ
- * and the app fetches as before, so D-514's country-first rule is untouched.
- */
+// D-1150: the plain and country-ranked answers are independent. Only validate rows for the exact API key.
 const JOBS_SEED_SELECTOR = 'script[data-skipwait-jobs-seed="1"]';
+const jobsSeedSchema = z.strictObject({ key: z.string(), response: jobsResultsResponseSchema });
 
-export function readJobsPageSeed(): { key: string; response: JobsResultsResponse } | null {
-  if (typeof document === "undefined") return null;
-  const raw = document.querySelector(JOBS_SEED_SELECTOR)?.textContent;
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const key: unknown = Reflect.get(parsed, "key");
-    const response = jobsResultsResponseSchema.safeParse(Reflect.get(parsed, "response"));
-    return typeof key === "string" && response.success ? { key, response: response.data } : null;
-  } catch { return null; }
+function createJobsPageSeedReader() {
+  // Per mount: a later search can discover new streamed scripts without decoding the earlier ones again.
+  const scripts = new WeakMap<Element, unknown>();
+  const pages = new Map<string, JobsResultsResponse>();
+  return (key: string, offset: number) => {
+    if (pages.has(key)) return pages.get(key);
+    for (const script of Array.from(document.querySelectorAll(JOBS_SEED_SELECTOR))) {
+      if (!scripts.has(script)) {
+        const raw = script.textContent;
+        if (!raw) continue;
+        try {
+          scripts.set(script, JSON.parse(raw));
+        } catch {
+          // The HTML parser can still append JSON to this same script while the document loads.
+          if (document.readyState !== "loading") scripts.set(script, null);
+          continue;
+        }
+      }
+      const parsed = scripts.get(script);
+      if (typeof parsed !== "object" || !parsed || !("key" in parsed) || parsed.key !== key) continue;
+      const seed = jobsSeedSchema.safeParse(parsed);
+      if (!seed.success) continue;
+      const { response } = seed.data;
+      if (response.nextOffset !== null && response.nextOffset !== offset + response.jobs.length) continue;
+      pages.set(key, response);
+      return response;
+    }
+  };
 }
 
-/** The request this page makes for its filters and page, in the same shape the worker seeds. */
-export function jobsPageRequestKey(filters: Filters, page: number): string {
-  const params = new URLSearchParams(buildJobsResultsSearch(filters));
-  params.set("offset", String(jobsResultsPageOffset(page)));
-  return `/api/jobs/results?${params.toString()}`;
+// The streamed shell can start React before the seed scripts have been parsed (D-925).
+function waitForJobsBody(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      document.removeEventListener("readystatechange", finish);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, JOBS_SEED_WAIT_MS);
+    document.addEventListener("readystatechange", finish);
+    signal.addEventListener("abort", finish);
+  });
 }
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
@@ -66,6 +92,24 @@ export function jobsAlertFilters(filters: Filters) {  const omitted = [
   ]
     .filter((name): name is string => name !== null);
   return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
+}
+
+type AlertSaveIntent = { readonly filtersKey: string; readonly searchKey: string };
+
+/**
+ * ALERTS-jobs-return (D-1164): read the one-shot save marker before /jobs rewrites the address to its
+ * canonical search, and remember the valid search it came with so a later search or account cannot use it.
+ */
+function readAlertSaveIntent(search: string): AlertSaveIntent | null {
+  if (!readAlertSave(search)) return null;
+  const parsed = readJobsResultsUrl(search);
+  if (parsed.error !== null) return null;
+  const draft = saveSearchDraft(jobsAlertFilters(parsed.filters));
+  if (!draft.ok) return null;
+  return {
+    filtersKey: buildJobsResultsSearch(parsed.filters, null, 1),
+    searchKey: savedJobSearchKey(draft.search),
+  };
 }
 
 /** D-1029: a ranked loc page splits the page's jobs by the API's locationMatch, the paged list's own headings. */
@@ -89,13 +133,17 @@ function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
 }
 
 export default function JobsResultsPage() {
-  const { isSignedIn, openSignIn } = useAuth();
+  const { isSignedIn, isLoaded, userId, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();
   const recordReach = useReachTelemetry();
   const desktop = useIsDesktop();
   const online = useOnlineStatus();
   const [notice, setNotice] = useState("");
+  const [alertSaveIntent, setAlertSaveIntent] = useState<AlertSaveIntent | null>(() =>
+    typeof window === "undefined" ? null : readAlertSaveIntent(window.location.search),
+  );
+  const alertIntentAccount = useRef<string | null | undefined>(undefined);
   // SEARCH-job-pages-pages (D-545): on /jobs/<id>-<slug> the worker has already written that role's
   // title, canonical and JobPosting markup. Overwriting them with the listing's /jobs canonical made the
   // role's own page a duplicate of the listing, so the client leaves the head alone on a job path.
@@ -132,11 +180,30 @@ export default function JobsResultsPage() {
     catch { /* An unusable saved value leaves the search unfiltered. */ }
   }, [preferred, preferredSource, nav]);
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
-  const seed = useRef(readJobsPageSeed()).current;
-  const seededPage = seed !== null && seed.key === jobsPageRequestKey(nav.filters, nav.page) ? seed.response : undefined;
+  const offset = jobsResultsPageOffset(nav.page);
+  const [readJobsPageSeed] = useState(createJobsPageSeedReader);
+  const { seededPage, streamKey } = useMemo(() => {
+    if (nav.error || awaitingDefault || typeof document === "undefined") return {};
+    const key = jobsPageRequestKey(nav.filters, nav.page, rankedDefault);
+    const seededPage = readJobsPageSeed(key, offset);
+    const announced = !seededPage && document.readyState === "loading"
+      && Array.from(document.head.querySelectorAll<HTMLMetaElement>('meta[name="skipwait-jobs-stream"]')).some(meta => meta.content === key);
+    return { seededPage, streamKey: announced ? key : undefined };
+  }, [nav.error, awaitingDefault, nav.filters, nav.page, rankedDefault, offset, readJobsPageSeed]);
+  const streamRead = useRef(false);
   const results = useQuery({
-    queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, rankedDefault),
+    queryKey: ["jobs-results", rankedDefault ? { ...nav.filters, locDefault: "1" } : nav.filters, nav.page],
+    queryFn: async ({ signal }) => {
+      if (streamKey && !streamRead.current) {
+        // Parsing may already have finished between rendering and subscribing to the query.
+        if (document.readyState === "loading") await waitForJobsBody(signal);
+        signal.throwIfAborted();
+        streamRead.current = true;
+        const streamedPage = readJobsPageSeed(streamKey, offset);
+        if (streamedPage) return streamedPage;
+      }
+      return fetchJobsResultsPage({ ...nav.filters, offset }, signal, rankedDefault);
+    },
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
@@ -285,6 +352,26 @@ export default function JobsResultsPage() {
   const retry = () => { if (online) void results.refetch(); };
   const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
   const paused = !online || results.fetchStatus === "paused";
+  const intentAccount = isLoaded ? (isSignedIn ? userId ?? null : null) : undefined;
+  if (alertSaveIntent && alertIntentAccount.current === undefined && intentAccount !== undefined) {
+    alertIntentAccount.current = intentAccount;
+  }
+  const alertFiltersKey = alertSaveIntent && !nav.error ? buildJobsResultsSearch(nav.filters, null, 1) : null;
+  const resumeAlertSave = alertSaveIntent !== null && alertFiltersKey === alertSaveIntent.filtersKey
+    && (alertIntentAccount.current === undefined || intentAccount === undefined || alertIntentAccount.current === intentAccount);
+  const alertResume: AlertSaveResume | null = resumeAlertSave && alertSaveIntent
+    ? { searchKey: alertSaveIntent.searchKey, onConsumed: () => setAlertSaveIntent(null) }
+    : null;
+  useEffect(() => {
+    if (!alertSaveIntent) return;
+    if (nav.error) { setAlertSaveIntent(null); return; }
+    if (buildJobsResultsSearch(nav.filters, null, 1) !== alertSaveIntent.filtersKey) setAlertSaveIntent(null);
+  }, [alertSaveIntent, nav.error, nav.filters]);
+  useEffect(() => {
+    if (!alertSaveIntent || !isLoaded) return;
+    const current = isSignedIn ? userId ?? null : null;
+    if (alertIntentAccount.current !== undefined && alertIntentAccount.current !== current) setAlertSaveIntent(null);
+  }, [alertSaveIntent, isLoaded, isSignedIn, userId]);
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 
   return (
@@ -319,7 +406,7 @@ export default function JobsResultsPage() {
               : <><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.</>}
             {first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}
           </p>
-          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
+          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} resume={alertResume} />
           {first.total > 0 && rankedPlace !== undefined && rankedTotal !== undefined && !rankedDefault ? <p data-testid="jobs-ranked-location" className="mt-3 text-g-meta text-g-ink-2">
             Showing jobs in {rankedPlace} first.{" "}
             <GoalButton variant="ghost" flush onClick={() => { const { loc: _loc, ...rest } = nav.filters; changeFilters(rest); }}>Show jobs everywhere</GoalButton>

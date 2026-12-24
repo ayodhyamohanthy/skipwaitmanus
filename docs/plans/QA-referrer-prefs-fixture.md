@@ -1,6 +1,6 @@
-# QA-referrer-prefs-fixture · Tier 1 · D-1154
+# QA-referrer-prefs-fixture · Tier 1 · D-1181
 
-A returning referrer should see their saved choices and know how to edit them. Build one manual Live QA mode for [D-492 proof item 7](P0-referrer-prefs.md#row-p0-referrer-prefs-prompt-tier-2-p0) (L4/L6). [D-1154](../decisions/D-1154.md) records three runs that did not show the required state. The child owns preparation, capture and recovery. `P0-referrer-prefs-prompt` owns product acceptance and draft #4843. The child has no dependencies.
+A returning referrer should see their saved choices and know how to edit them. Build one manual Live QA mode for [D-492 proof item 7](P0-referrer-prefs.md#row-p0-referrer-prefs-prompt-tier-2-p0) (L4/L6). [D-1181](../decisions/D-1181.md) records three runs that did not show the required state. The child owns preparation, capture and recovery. `P0-referrer-prefs-prompt` owns product acceptance and draft #4843. The child has no dependencies.
 
 ## Dispatch and limits
 

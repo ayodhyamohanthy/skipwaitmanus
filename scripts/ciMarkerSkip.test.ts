@@ -82,6 +82,10 @@ const LIGHT_STEP = "Script tests and the tests that read docs (docs-only change)
 const LIGHT_GATE =
   "${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only == 'true' && matrix.shard == 1 }}";
 const LIGHT_VITEST = '          pnpm vitest run "${filters[@]}"';
+/** A line that runs vitest: the word itself, not a file name such as `vitest.config` in a path pattern. */
+function invokesVitest(line: string): boolean {
+  return /\bvitest\b(?![\\.])/.test(line);
+}
 /** The event-count claim, byte for byte: only ever an input to the classifier. */
 const CLAIMED_EMPTY =
   "${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}";
@@ -347,12 +351,33 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(runnable).not.toContain("--exclude");
     // The vitest commands in the file are the shard command, with nothing after
     // it, and the CI-docs-light command, which runs only on a verified docs-only diff.
-    const vitestLines = runnable.split("\n").filter((line) => line.includes("vitest"));
+    // A line that only names a vitest file in a path pattern (CI-ui-relevant lists
+    // `vitest\.config|vitest\.setup` among the paths that run the journeys) runs no
+    // vitest, so only an invocation counts: the word itself, not a file name.
+    const vitestLines = runnable.split("\n").filter(invokesVitest);
     expect(vitestLines).toEqual([
       `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       LIGHT_VITEST,
     ]);
+  });
+
+  it("counts every way of running vitest as a command, and a vitest file named in a path pattern as none", () => {
+    for (const command of [
+      "          pnpm vitest run --exclude e2e",
+      "          pnpm exec vitest --run",
+      "          npx vitest",
+      "          vitest run",
+      "          pnpm vitest",
+    ]) {
+      expect(invokesVitest(command)).toBe(true);
+    }
+    for (const pathOnly of [
+      "          if printf '%s\\n' \"$files\" | grep -Eq '^(tsconfig|vitest\\.config|vitest\\.setup)'; then",
+      "          cp vitest.config.ts /tmp/",
+    ]) {
+      expect(invokesVitest(pathOnly)).toBe(false);
+    }
   });
 
   it("runs the careers-site audit harness only in substantive shard 1 after install", () => {

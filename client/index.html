@@ -185,7 +185,11 @@
             Promise.all(["400", "500", "600", "700"].map(function (w) {
               return fonts.load(w + ' 1em "Instrument Sans"', "Abc 123 skipwait.me").catch(function () {});
             })).then(show, show);
-            setTimeout(show, 1800);
+            // Refs #4987: the streamed /jobs snapshot can arrive after a slow stylesheet, so cap its font
+            // wait at the 2.5 s navigation deadline; otherwise the snapshot stayed hidden until React mounted.
+            var jobsSnapshot = Boolean(root.querySelector('[data-skipwait-snapshot="jobs"]'));
+            var failsafe = jobsSnapshot && typeof bootNow === "function" ? Math.max(0, 2500 - bootNow()) : 1800;
+            setTimeout(show, failsafe);
             return;
           }
           if (isLanding) {
