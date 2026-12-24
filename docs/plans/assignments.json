@@ -37262,6 +37262,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1213 CEO review: #5275 — Lighthouse 12.8.2 mobile Slow 4G, three cache-busted runs of /jobs/709616-senior-software-development-lead-r01575404 on web f9ef2e5e3: CLS 0.142, 0.142, 0.147 (worst 0.147 vs 0.1 bar and best in class 0.0000 Naukri). One shift: aside[aria-label=\"For employees\"] (JobsResultsDetail.tsx:40-45; SSR functions/jobs/[id].ts:88,103), top 2967 height 105, shift score 0.142. Reproduce first; fix the layout reservation or snapshot/hydration mismatch, not a test wait (D-1169)."
+    },
+    {
+      "id": "AGENT-ACT-reasons-coach",
+      "title": "An agent acting for a seeker cannot use the reasons coach: POST /api/ask/reasons-coach is session-only and the agent API has no reasons-coach route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-reasons-coach.md",
+      "tier": 2,
+      "lane": "agent-act-reasons-coach",
+      "branch": "agent/queue/agent-act-reasons-coach",
+      "status": "todo",
+      "syncedTo": "D-1218",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentReasonsCoach.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-reasons-coach.md",
+        "docs/plans/tasks/1449-AGENT-ACT-reasons-coach.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-426, D-200, D-085): live 24 Dec 2026 (main 963b654d7, live web/API dc9e755f8) with a well-formed unknown swa_ grant bearer: POST /api/ask/reasons-coach 401 Sign in to use coaching. (session-only route ignores the grant bearer); POST /api/agent/v1/reasons-coach 404 Not found; control GET /api/agent/v1/credits/ledger 401 This agent key is not valid. The ask composer's live Sharpen this button (client/src/pages/explore/ReasonsCoach.tsx:75-77) calls POST /api/ask/reasons-coach with the person's three reasons and a UUID-v4 Idempotency-Key; the person route (server/reasonsCoachRoutes.ts:17-69) is session-only: resolveIdentity answers 401 Sign in to use coaching., validates reasonsCoachInputSchema (shared/reasonsCoach.ts:21-25) and reasonsCoachRequestKeySchema (:35-37), calls the durable free-only ReasonsCoachService (server/reasonsCoachProvider.ts:159; per-user daily 5 and global daily 200 at shared/reasonsCoach.ts:14-15; HMAC'd replay key, one-shot capability, filterCoachQuestions output guard, never the resume), answers 200 { questions } no-store, maps replay to { questions: [] }, key_conflict to 409, exhausted to 429 with Retry-After and REASONS_COACH_LIMIT_MESSAGE, unavailable to 503. REASONS_COACH_ENABLED is true in wrangler.jsonc:117. The grant surface (server/seekerAgentRoutes.ts, 122 /api/agent/v1/* routes) has POST /api/agent/v1/drafts (:3126) and POST /api/agent/v1/smart-pitch (:3169, draft scope, smartPitchLimit :1137) but no reasons-coach route; shared/seekerAgents.ts:996-999 AGENT_ERROR has smart-pitch sentences and no reasons-coach sentence; server/seekerAgentDeps.ts:268 createSeekerAgentSourceDeps has no reasons-coach dep; client/public/llms.txt:51,66 describe acting and the grant REST surface without the reasons coach; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): open PR #5406 registers four bug rows (#5381, #5350, #5358, #5355), open PR #4568 registers employer tools, open PR #4319 registers resume autofill; none covers the reasons coach. Fix per packet docs/plans/AGENT-ACT-reasons-coach.md: add POST /api/agent/v1/reasons-coach on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a 30/min route limiter, needing the existing draft scope (403 AGENT_ERROR.reasonsCoachScope without it), the person's own reasonsCoachInputSchema (400 with the person's sentence; 413 over 4096 bytes) and reasonsCoachRequestKeySchema (missing key -> 200 { questions: [] } help-only and no admission; invalid key 400), the same ReasonsCoachService admit/call on the grant owner's account id with the same caps, replay key, capability, output guard and free-only budget, replay -> 200 { questions: [] }, key_conflict -> 409, exhausted -> 429 with Retry-After and REASONS_COACH_LIMIT_MESSAGE, unavailable/missing dep/failed call -> 503 AGENT_ERROR.reasonsCoachUnavailable, success -> 200 no-store reasonsCoachResponseSchema.parse({ questions }), audit event agent.reasons_coach with no reason text, role title, company name, question, receipt or key; add AGENT_ERROR.reasonsCoachScope/reasonsCoachUnavailable in shared/seekerAgents.ts; wire reasonsCoach in server/seekerAgentDeps.ts to the same createReasonsCoachService instance (server/_core/index.ts:278-281); red-first tests in server/seekerAgentReasonsCoach.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/ask/reasons-coach route, createReasonsCoachService, filterCoachQuestions, the durable budget store and caps, the AI provider and prompt, and the ask composer UI stay unchanged. Packet docs/plans/AGENT-ACT-reasons-coach.md."
     }
   ]
 }
