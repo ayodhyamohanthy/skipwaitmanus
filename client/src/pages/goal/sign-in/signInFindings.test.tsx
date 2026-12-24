@@ -12,7 +12,6 @@ import { resetApiFetchReportsForTests } from "@/lib/apiFetch";
 import SignIn from "@/pages/SignIn";
 import { GOAL_PAGE } from "./GoalSignInPage";
 
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => id === "sign-in" }));
 const captured = vi.hoisted(() => ({ calls: [] as Array<[unknown, Record<string, unknown> | undefined]> }));
 vi.mock("@/lib/sentry", () => ({ captureClientError: (error: unknown, context?: Record<string, unknown>) => { captured.calls.push([error, context]); } }));
 

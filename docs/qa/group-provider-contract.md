@@ -1,11 +1,18 @@
 # Group Plan provider contract (GROUP-provider, packet §6.2)
 
-Scope: `server/groupPlanProvider.ts`, `server/groupPlanProviderEvents.ts` and their tests.
-This is a dormant provider boundary, not complete Group checkout or payment acceptance.
-It creates no Group SKU and changes no route, flag, customer, price or provider setting.
-No TEST or live provider call, payment or email was made.
+**2026-12-23 — [D-1148](../decisions/D-1148.md), in progress; Group sales off.** #4134 allowed
+subscription checkout per component, not independent terms per seat. The December 7 ruling requires
+refusal before provider HTTP until the [§6.2 lifecycle](../plans/GROUP-plan-split.md#62-group-provider)
+is proven on TEST. No provider or card run was made.
 
-Checked 2026-11-30 against current official Chargebee API v2/Product Catalog 2.0 documentation.
+Checked 2026-12-23: [subscription checkout](https://apidocs.chargebee.com/docs/api/hosted_pages/create-checkout-for-a-new-subscription.md),
+[applying payments to an existing invoice](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md)
+and [Razorpay card mandates](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+do not establish isolated prepayment reservations or buyer renewal consent for each future seat.
+`.github/workflows/banded-test-card-qa.yml` has no authorized Group lifecycle mode. This is an
+evidence gap, not proof that Chargebee cannot support it.
+
+Historical source review — 2026-11-30 (Chargebee API v2/Product Catalog 2.0):
 The published checkout safety checkpoint `489a13b3b` and event checkpoint `7f05cd11d`
 were reused; their historical test results are not fresh validation of this candidate.
 
@@ -137,17 +144,15 @@ payer. Duplicate component/item/key identities, unsafe amounts, inconsistent sta
 paid/page/term evidence are refused before HTTP. Policy/catalog approval belongs to the server
 quote and durable checkout caller; parsing a policy label is not approval.
 
-| Order shape | Current outcome |
+| Order shape | New checkout via `createGroupPlanCheckoutProvider` (TEST and live, repair in progress) |
 | --- | --- |
-| Single-band plan group | `unsupported_composition`, no HTTP: claim-start term mapping unproven |
-| Mixed-band plans | Same explicit refusal, not a fixture-only supported subscription |
-| One added plan seat | Same refusal; the original group's terms are never modified |
-| Plan plus extra referrals | Refused before any page; no lost first page or repeated discount |
-| Existing one-time referral charge components only | One one-time page, with one approved invoice discount |
+| Single-band, mixed-band or added plan seat | `unsupported_composition` before founding reservation, checkout intent storage or provider I/O |
+| Plan plus extra referrals | Refuse the whole order before opening even a one-time page |
+| Valid one-time referral charges only | One page per component, with its approved discount share if applicable |
 
-Planner, direct serializer and HTTP entry share the same support/input guards. Recurring serializer
-and timeout branches were removed, not left as an alternate path. Item quantities use existing
-provider prices; no item price amount override is emitted.
+At the lower level, `validatedOrder` rejects any live order containing a `plan` or `recurring`
+component. TEST fixtures still exercise the standalone planner and recurring serializer with mocked
+HTTP. These fixtures do not prove support. Existing hosted pages and invoices remain retrievable.
 
 The returned metadata binds component IDs, order/site/environment, expected payer and idempotency
 key. **Expected payer is not verified payer evidence:** Chargebee may create a new customer when
@@ -198,12 +203,141 @@ PR #1631 remains draft; the primary read `autoMergeRequest: null`.
 Actual full provider mapping, TEST payment, claim-start term, recurring consent and
 release acceptance remain unverified. Provider mapping remains unchanged.
 
+### December 16 read-only recovery readers (D-522)
+
+Composed candidate with main integrated 2026-12-16 (carriers `agent/queue/group-provider-complete` then
+`agent/queue/group-provider-lifecycle-complete`). Added to `server/groupPlanProvider.ts` and its tests:
+
+- `retrieveGroupCheckoutPage(credentials, binding, now?)` recovers a stored hosted-page binding after a lost
+  redirect or response using documented `GET /hosted_pages/{id}`. It validates the response page id, type
+  `checkout_one_time`, documented state, same-site HTTPS URL and `pass_thru_content === checkoutIntentId`
+  before returning anything; a different or missing intent refuses `binding_mismatch`. `canResume` is true
+  only for `created`/`requested` pages with a same-origin URL before `expires_at`. A `succeeded` page reads
+  its invoice from `GET /invoices/{id}`; page state alone is never payment proof.
+- `retrieveGroupInvoice(credentials, invoiceId, lineItemsOffset?)` projects status, currency, total, amount
+  paid/due, paid time, customer/subscription references, resource version and every invoice line item (id,
+  item-price/entity id and type, quantity, amount, unit amount, discount, tax, pricing model, dates,
+  subscription id). It requests `line_items_limit=300` and exposes `line_items_next_offset` as
+  `lineItemsNextOffset`; when that is non-null the caller must fetch the next page before treating items as
+  complete. `paid` is a status+amount fact only; the caller must still match the stored intent, buyer, exact
+  items/quantities and amount before changing an allocation.
+- `retrieveGroupSubscription(credentials, subscriptionId)` projects status, currency, current term, next
+  billing time and each item (id, type, quantity, amount, item term), requiring exactly one plan item.
+  Funding invoice facts and claim-time subscription/term facts stay separate; no paid-term validator is
+  weakened and no funding DTO or storage is added.
+
+Sources checked 2026-12-16: [retrieve a hosted page](https://apidocs.chargebee.com/docs/api/hosted_pages/retrieve-a-hosted-page.md),
+[hosted page object](https://apidocs.chargebee.com/docs/api/hosted_pages/hosted-page-object.md),
+[retrieve an invoice](https://apidocs.chargebee.com/docs/api/invoices/retrieve-an-invoice.md),
+[invoice object](https://apidocs.chargebee.com/docs/api/invoices/invoice-object.md),
+[retrieve a subscription](https://apidocs.chargebee.com/docs/api/subscriptions/retrieve-a-subscription.md),
+[subscription object](https://apidocs.chargebee.com/docs/api/subscriptions/subscription-object.md),
+[list hosted pages](https://apidocs.chargebee.com/docs/api/hosted_pages/list-hosted-pages.md). The list
+endpoint documents only `limit`/`offset`, no `pass_thru_content` filter, so recovery uses the stored page id;
+a lost binding beyond the 30-minute idempotency replay still needs the checkout owner's review path.
+`retrieve an invoice` documents `line_items_limit` (max 300) and `line_items_offset`; `line_items_next_offset`
+is an Enterprise-scale Invoicing/private-beta attribute, so the reader exposes a partial page rather than
+claiming complete items.
+
+Unchanged: the pre-HTTP `plan`/`recurring` refusal, one-time page creation, events, switches, schema, shared
+contracts and every price or term. No provider call, payment, customer, price or setting was touched.
+
+Fresh verification on the composed candidate, 2026-12-16:
+
+- `LANG=en_US.UTF-8 pnpm exec vitest run server/groupPlanProvider.test.ts server/groupPlanProviderEvents.test.ts server/bandedCheckoutProvider.test.ts shared/groupPlan.test.ts shared/groupPlanStates.test.ts --maxWorkers=2`: 5 files, 393 tests passed, 0 failed (provider file 140, including 54 new reader/line-item cases written red first — 11 failed before the line-item implementation).
+- `NODE_OPTIONS=--max-old-space-size=8192 pnpm check`: exit 0.
+- Design-token audit, migration lint and deploy-trigger guard: exit 0. `pnpm build`: exit 0.
+- Required CI, plan-order provider mapping, TEST payment/consent and release acceptance remain unverified; the row stays `todo` on fresh carrier `agent/queue/group-provider-mapping-complete`.
+
+### December 17 refund evidence reader (takeover `ZCode · fc25`)
+
+Added to `server/groupPlanProvider.ts` and its tests:
+
+- `retrieveGroupCreditNote(credentials, creditNoteId)` reads `GET /credit_notes/{id}` and projects only the
+  documented credit-note facts: id, customer, reference invoice, type (`adjustment`/`refundable`/`store`),
+  status (`adjusted`/`refunded`/`refund_due`/`voided`), currency, total, date, amount refunded/allocated/
+  available, refunded/voided times, resource version and each linked payment refund (transaction id, applied
+  amount/time, transaction status/date/amount, reason code). The note id is validated before HTTP and the
+  returned id must match it; unrelated provider fields and PII are stripped. Partial and not-yet-refunded
+  notes stay explicit (`refund_due`, `refunded_at: null`, `linked_refunds: []`), never promoted to a completed
+  refund. It grants, revokes and books nothing: the caller must still match the note to its stored invoice,
+  component and buyer under §4.4 before changing an allocation or grant.
+
+Sources checked 2026-12-17: [credit note object](https://apidocs.chargebee.com/docs/api/credit_notes/credit-note-object.md),
+[retrieve a credit note](https://apidocs.chargebee.com/docs/api/credit_notes/retrieve-a-credit-note.md). The
+retrieve page confirms `GET /api/v2/credit_notes/{credit-note-id}`; `line_items_limit`/`line_items_offset`
+apply to Enterprise-scale Invoicing (Private Beta), and this reader requests no line items.
+
+Fresh verification on the composed candidate, 2026-12-17:
+
+- New reader cases written red first: 22 failed with the reader absent; after implementation
+  `LANG=en_US.UTF-8 pnpm exec vitest run server/groupPlanProvider.test.ts server/groupPlanProviderEvents.test.ts --maxWorkers=2`: 2 files, 290 tests passed, 0 failed (provider file 162).
+
+Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/reservation/claim-start-term mapping,
+buyer recurring mandate/consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
+remains incomplete provider acceptance on fresh carrier `agent/queue/group-provider-refund-complete` (D-373 (6)).
+
+### December 17 payment source and recurring mandate evidence reader (Claude Code · 4b2b)
+
+Added to `server/groupPlanProvider.ts` and its tests:
+
+- `retrieveGroupPaymentSource(credentials, paymentSourceId)` reads `GET /payment_sources/{id}` and projects only
+  the documented payment-source facts: id, customer id, type, status (`valid`/`expiring`/`expired`/`invalid`/
+  `pending_verification`), gateway and gateway account id, creation/update times, resource version, a card
+  summary (last four digits, issuer identification number, brand, funding type, expiry month/year — never the
+  cardholder name, email, address or masked number) and each recurring mandate (`id` up to 250 characters,
+  `subscription_id` and `created_at`). The source id is validated before HTTP (max 40 characters) and the
+  returned id must match it; unrelated provider fields and PII are stripped. A deleted source answers
+  `not_found` (404), never a usable source. A non-card source (`direct_debit`) returns `card: null` and no
+  mandates when the provider returns none; missing card facts stay null and are never invented.
+  The reader charges nothing, creates no mandate and proves no allocation, grant or consent by itself: the
+  caller must match the source's customer and each mandate's `subscriptionId` to its stored buyer, order and
+  component before changing an allocation or grant, and a mandate's presence alone is not payment or consent.
+
+Sources checked 2026-12-17: [payment source object](https://apidocs.chargebee.com/docs/api/payment_sources/payment-source-object.md),
+[retrieve a payment source](https://apidocs.chargebee.com/docs/api/payment_sources/retrieve-a-payment-source.md)
+(`GET /api/v2/payment_sources/{cust-payment-source-id}`), and the official
+[Chargebee OpenAPI specification](https://github.com/chargebee/openapi) (`spec/chargebee_api_v2_pc_v2_spec.json`:
+`PaymentSource.mandates` — `id`, `subscription_id`, `created_at` — and `card.funding_type`/`expiry_month`/`expiry_year`).
+The payment source object documents `mandates` as "Mandate details associated with the payment source", where
+`subscription_id` is the mapping between the payment source and the subscription; the documentation establishes
+no paid-term, reservation or renewal guarantee from a mandate alone.
+
+Fresh verification on the composed candidate, 2026-12-17:
+
+- New reader cases written red first: 37 failed with `retrieveGroupPaymentSource is not a function` (162 passed);
+  after implementation `LANG=en_US.UTF-8 pnpm vitest run server/groupPlanProvider.test.ts --maxWorkers=1`:
+  1 file, 199 tests passed, 0 failed (provider file 199).
+- Focused suites: `LANG=en_US.UTF-8 pnpm vitest run server/groupPlanProvider.test.ts
+  server/groupPlanProviderEvents.test.ts server/bandedCheckoutProvider.test.ts shared/groupPlan.test.ts
+  shared/groupPlanStates.test.ts --maxWorkers=2`: 5 files, 452 tests passed, 0 failed.
+- `pnpm check`: exit 0; design-token audit, migration lint and deploy-trigger guard: exit 0.
+
+Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/reservation/claim-start-term
+mapping, buyer recurring consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
+remains incomplete provider acceptance on `agent/queue/group-provider-refund-complete`.
+
+### December 24 ledger and quote research (takeover `new-provider-19/deepseekv4.1-flash-1214 · da3c`)
+
+Read on 2026-12-24 to look for a documented funding/reservation resource for the three order shapes:
+
+| Source | Read | What it established |
+| --- | --- | --- |
+| https://apidocs.chargebee.com/docs/api/hosted_pages/create-checkout-for-a-new-subscription | 2026-12-24 | `terms_to_charge` (min 1) invoices that many subscription cycles in advance; the page documents no `start_date`, prepaid or future-start field. |
+| https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items | 2026-12-24 | `start_date` defaults to immediate; `terms_to_charge` invoices future cycles of an active subscription; `trial_end`/`free_period` are not prepaid funding. |
+| https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices | 2026-12-24 | Advance invoices bill future terms of an existing subscription; scheduling needs access/support; an advance invoice cannot be edited, only voided and regenerated. |
+| https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer | 2026-12-24 | Creates an offline payment in the customer's excess balance; Chargebee auto-applies it to future invoices subject to site limits or a subscription's `billing_override`, and it can be applied ad hoc to an invoice. Customer-level, not per-allocation. |
+| https://github.com/chargebee/openapi (`spec/chargebee_api_v2_pc_v2_spec.json`) | 2026-12-24 | Documents the Credit Grants ledger: `POST /ledger_operations/authorize` moves credits from usable to held (reserved), `capture_authorization` converts held to consumed, `release_authorization` returns held to usable; `allocate`/`promotional_grants` add grants to a subscription's provisioned balance; `GET /ledger_account_balances` reads per-subscription/unit balances; `POST /credit_units` creates a credit unit. `GrantBlock` carries `subscription_id`, `unit_id`, `account_type` (provisioned/overdraft), `effective_from`, `expires_at`, `grant_source` and `billing_metadata` (associated item price and invoice line items). |
+| https://github.com/chargebee/openapi (`/quotes/{quote-id}/convert`, `/hosted_pages/accept_quote`) | 2026-12-24 | A quote converts to an invoice; the hosted accept-quote page cannot be generated for new subscriptions in V1/V2 hosted pages. No prepaid reservation is documented. |
+
+**Assessment.** The ledger `authorize`/`capture_authorization`/`release_authorization` operations are the first documented hold-then-capture primitive found. They operate on a **subscription's** credit balance (`unit_id`), and the provisioned balance is funded through a configured credit-grant item price (or ad-hoc `allocate`/`promotional_grants`, which are not buyer payments). The existing banded catalog (`shared/bandedCatalog.ts`) has no credit unit or credit-grant item price, so using this route needs a catalog change (a credit unit and a credit-grant item price) plus a subscription to hold the balance. D-1166 authorizes no new SKU, price or term and routes a newly evidenced catalog/gateway/settings step to the owner; this is that step. No provider call, catalog write, payment or switch change was made.
+
 ## 5. Not claimed
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.
 - No Group SKU, item price, customer, subscription, invoice or setting was created or changed.
-- No route, flag or UI calls this adapter; `GROUP_PLAN_ENABLED` remains false.
+- `server/groupPlanRoutes.ts` wires the provider into the mounted checkout routes. `GROUP_PLAN_ENABLED=false` disables new checkout, not recovery of existing obligations.
 - Cross-page atomicity is explicitly not claimed.
 - Independent claim-started monthly plan terms, prepaid funding/renewal/refund composition and
   end-to-end Group provider acceptance remain unverified. The provider row is not complete.
-- No durable checkout/settlement, candidate entitlement, TEST-card proof or Group activation is claimed.
+- Mounted checkout and settlement code is not TEST-card, entitlement or Group activation proof.

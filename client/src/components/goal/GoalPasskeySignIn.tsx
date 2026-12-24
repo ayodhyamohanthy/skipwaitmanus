@@ -1,38 +1,44 @@
-/**
- * DEVICE-SIGNIN-passkeys (owner, Oct 26): the browser's own saved-credential
- * experience for returning seekers, on the goal sign-in only (owner: never the
- * old screens). The prompt itself is owned and drawn by the browser - we do
- * not fake or restyle it. Two surfaces:
- *
- * - PasskeySignInButton: "Use a saved passkey" opens the browser's saved-account
- *   sheet, and conditional UI offers saved passkeys in the email field's
- *   autofill (Chrome, Safari, Firefox, Edge - passkeys.dev device matrix).
- * - PasskeyEnrollmentOffer: after a successful email-code sign-in, asks once
- *   whether to save this device as a passkey for next time.
- *
- * Both talk to /api/auth/passkey/* (server: server/_core/passkeyLogin.ts,
- * flag-gated off until QA, D-097). Referrers never see this component.
- */
+// Browser-owned seeker passkeys (/api/auth/passkey/*). Existing offer exports stay
+// compatible until AUTH-passkey-first replaces their mounts with PasskeyStep.
 import { startAuthentication, startRegistration, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill } from "@simplewebauthn/browser";
 import { KeyRound } from "lucide-react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useEffect, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { trackSignupComplete } from "@/lib/journeyEvents";
+import { recordSavedPasskey, recordSuccessfulSignIn } from "@/pages/goal/sign-in/passkeyOfferPolicy";
 
 // Created on first use, not at import: the app shell imports this module on every page.
 let sharedClient: QueryClient | undefined;
 function availabilityClient(): QueryClient { return (sharedClient ??= new QueryClient()); }
 const availabilitySchema = z.object({ enabled: z.boolean() }).strict();
+const registrationConfirmationSchema = z.object({ registered: z.literal(true) }).strict();
+const signInConfirmationSchema = z.object({ signedIn: z.literal(true), role: z.enum(["user", "admin"]).optional() }).strict();
 
 export function usePasskeyAvailability(active = true) {
   const query = useQuery({
     queryKey: ["passkey-availability"],
     enabled: active,
-    queryFn: async () => {
-      const response = await fetch("/api/auth/passkey/availability", { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error("Passkey availability could not be checked");
-      return availabilitySchema.parse(await response.json());
+    queryFn: async ({ signal }) => {
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let abort = () => controller.abort();
+      try {
+        return await Promise.race([
+          (async () => {
+            const response = await fetch("/api/auth/passkey/availability", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+            if (!response.ok) throw new Error("Passkey availability could not be checked");
+            return availabilitySchema.parse(await response.json());
+          })(),
+          new Promise<z.infer<typeof availabilitySchema>>((_resolve, reject) => {
+            abort = () => { controller.abort(); reject(new Error("Passkey availability check ended")); };
+            timer = setTimeout(abort, 2_000);
+            signal.addEventListener("abort", abort, { once: true });
+            if (signal.aborted) abort();
+          }),
+        ]);
+      } finally { clearTimeout(timer); signal.removeEventListener("abort", abort); }
     },
     retry: false,
     refetchOnWindowFocus: false,
@@ -42,9 +48,14 @@ export function usePasskeyAvailability(active = true) {
   return { enabled: query.isFetchedAfterMount && !query.isFetching && query.data?.enabled === true && !query.isError, pending: query.isPending || query.isFetching };
 }
 
-function dismissed(error: unknown) {
-  return (error instanceof Error || error instanceof DOMException) && (error.name === "NotAllowedError" || error.name === "AbortError");
+function passkeyErrorName(error: unknown): string | undefined {
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (!(error instanceof Error || error instanceof DOMException)) return;
+    if (error instanceof Error && (error.cause instanceof Error || error.cause instanceof DOMException)) { error = error.cause; continue; }
+    return error.name;
+  }
 }
+function dismissed(error: unknown) { return ["NotAllowedError", "AbortError"].includes(passkeyErrorName(error) ?? ""); }
 
 type PasskeyApiResponse = {
   challenge?: string;
@@ -55,12 +66,13 @@ type PasskeyApiResponse = {
   [key: string]: unknown;
 };
 
-async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: PasskeyApiResponse | null }> {
+async function postJSON(url: string, body: unknown, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: PasskeyApiResponse | null }> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
   });
   let data: PasskeyApiResponse | null = null;
   try {
@@ -71,43 +83,51 @@ async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; stat
   return { ok: res.ok, status: res.status, data };
 }
 
-export type AddPasskeyResult = { ok: true } | { ok: false; error: string };
+class RegistrationTimeoutError extends Error {
+  constructor() { super("Passkey setup is taking too long. We could not confirm whether it was saved. You can continue and check your passkeys in Settings."); }
+}
+
+async function postRegistrationJSON(url: string, body: unknown) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      postJSON(url, body, controller.signal),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => { reject(new RegistrationTimeoutError()); controller.abort(); }, 15_000);
+      }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
+
+export type AddPasskeyResult = { ok: true } | { ok: false; error: string; reason?: "cancelled" | "unavailable" | "failed" };
 
 /** D-437 (3): saves a passkey on this device for the signed-in seeker, whatever way they signed in. */
 export async function addPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
   try {
-    const optionsRes = await postJSON("/api/auth/passkey/register/options", {});
-    if (optionsRes.status === 401) return { ok: false, error: "Sign in first, then add a passkey." };
+    const optionsRes = await postRegistrationJSON("/api/auth/passkey/register/options", {});
+    if (optionsRes.status === 401) return { ok: false, reason: "failed", error: "Sign in first, then add a passkey." };
     if (optionsRes.status === 403) return { ok: false, error: "Referrers sign in with their work-email code, so passkeys here are for job seekers." };
-    if (!optionsRes.ok || !optionsRes.data) return { ok: false, error: optionsRes.data?.error ?? "Passkey setup is not available right now." };
+    if (!optionsRes.ok || !optionsRes.data) return { ok: false, reason: optionsRes.status === 404 ? "unavailable" : "failed", error: optionsRes.data?.error ?? "Passkey setup is not available right now." };
     let attestation;
     try {
       attestation = await startRegistration({ optionsJSON: optionsRes.data as unknown as Parameters<typeof startRegistration>[0]["optionsJSON"] });
     } catch (error) {
-      if ((error instanceof Error || error instanceof DOMException) && error.name === "InvalidStateError") return { ok: false, error: "This device already has a passkey for your account." };
-      return { ok: false, error: dismissed(error) ? "Passkey setup was dismissed. You can try again any time." : "Your device could not create a passkey. Try again or keep using your current sign-in." };
+      if (passkeyErrorName(error) === "InvalidStateError") return { ok: false, error: "This device already has a passkey for your account." };
+      return { ok: false, reason: dismissed(error) ? "cancelled" : ["NotSupportedError", "SecurityError"].includes(passkeyErrorName(error) ?? "") ? "unavailable" : "failed", error: dismissed(error) ? "Passkey setup was dismissed. You can try again any time." : "Your device could not create a passkey. Try again or keep using your current sign-in." };
     }
-    const verifyRes = await postJSON("/api/auth/passkey/register/verify", attestation);
-    if (!verifyRes.ok || !verifyRes.data?.registered) return { ok: false, error: verifyRes.data?.error ?? "That passkey could not be saved. Try again." };
+    const verifyRes = await postRegistrationJSON("/api/auth/passkey/register/verify", attestation);
+    if (!verifyRes.ok || !registrationConfirmationSchema.safeParse(verifyRes.data).success) return { ok: false, reason: "failed", error: verifyRes.data?.error ?? "That passkey could not be saved. Try again." };
+    recordSavedPasskey(attestation.id);
     return { ok: true };
-  } catch {
-    return { ok: false, error: "We could not connect. Check your connection and try again." };
+  } catch (error) {
+    return { ok: false, reason: "failed", error: error instanceof RegistrationTimeoutError ? error.message : "We could not connect. Check your connection and try again." };
   }
 }
 
 /** True when this browser can make a passkey with the device's own lock (face, fingerprint or screen lock). */
-export function usePlatformPasskeySupport(enabled: boolean): boolean | null {
-  const [supported, setSupported] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!enabled) { setSupported(null); return; }
-    const check = typeof window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable === "function" ? window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.bind(window.PublicKeyCredential) : null;
-    if (!browserSupportsWebAuthn() || !check) { setSupported(false); return; }
-    let live = true;
-    check().then(value => { if (live) setSupported(value); }).catch(() => { if (live) setSupported(false); });
-    return () => { live = false; };
-  }, [enabled]);
-  return supported;
-}
+import { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
+export { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
 
 const OFFER_SEEN_KEY = "skipwait_passkey_offer_seen";
 function readFlag(key: string): boolean { try { return Boolean(localStorage.getItem(key)); } catch { return true; } }
@@ -169,7 +189,9 @@ async function authenticateWithPasskey(returnTo: string): Promise<{ signedIn: bo
       return { signedIn: false, error: dismissed(error) ? undefined : "Your device could not start passkey sign-in. Try again or use another sign-in option." };
     }
     const verifyRes = await postJSON("/api/auth/passkey/login/verify", { ...assertion, ceremonyId });
-    if (!verifyRes.ok || !verifyRes.data?.signedIn) return { signedIn: false, error: verifyRes.data?.error ?? "That sign-in could not be verified. Try again." };
+    if (!verifyRes.ok || !signInConfirmationSchema.safeParse(verifyRes.data).success) return { signedIn: false, error: verifyRes.data?.error ?? "That sign-in could not be verified. Try again." };
+    recordSuccessfulSignIn({ plane: "seeker", method: "passkey" });
+    trackSignupComplete("passkey");
     window.location.assign(returnTo);
     return { signedIn: true };
   } catch {
@@ -195,22 +217,32 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
         const assertion = await startAuthentication({ optionsJSON: optionsRes.data as unknown as Parameters<typeof startAuthentication>[0]["optionsJSON"], useBrowserAutofill: true });
         if (cancelled) return;
         const verifyRes = await postJSON("/api/auth/passkey/login/verify", { ...assertion, ceremonyId });
-        if (!cancelled && verifyRes.ok && verifyRes.data?.signedIn) window.location.assign(returnTo);
+        if (!cancelled && verifyRes.ok && signInConfirmationSchema.safeParse(verifyRes.data).success) {
+          recordSuccessfulSignIn({ plane: "seeker", method: "passkey" });
+          trackSignupComplete("passkey");
+          window.location.assign(returnTo);
+        }
         else if (!cancelled) setError(verifyRes.data?.error ?? "Passkey sign-in failed. Try another sign-in option.");
       } catch (error) {
         // Conditional autofill can exist without a usable passkey provider. It
         // must not announce a failed sign-in before the visitor chooses one.
-        const reason = error instanceof Error && error.cause instanceof DOMException ? error.cause : error;
-        const unavailable = (reason instanceof Error || reason instanceof DOMException) && (reason.name === "NotSupportedError" || reason.name === "SecurityError");
+        const unavailable = ["NotSupportedError", "SecurityError"].includes(passkeyErrorName(error) ?? "");
         if (!cancelled && !dismissed(error) && !unavailable) setError("Passkey sign-in could not connect to your device or the server. Try again or use another sign-in option.");
       }
     })();
     return () => { cancelled = true; };
   }, [returnTo, enabled]);
-  return enabled && error ? <p role="alert" className="text-g-meta text-g-ink-2">{error}</p> : null;
+  // Issue 3148: the marker tells the app-wide device prompt that this form offers saved passkeys
+  // itself, so it never starts a second passkey request (two sign-ins) or Google One Tap on top.
+  return (
+    <>
+      <span hidden data-passkey-autofill="" />
+      {enabled && error ? <p role="alert" className="text-g-meta text-g-ink-2">{error}</p> : null}
+    </>
+  );
 }
 
-export function PasskeySignInButton({ returnTo, enabled = false }: { returnTo: string; enabled?: boolean }) {
+export function PasskeySignInButton({ returnTo, enabled = false, primary = false }: { returnTo: string; enabled?: boolean; primary?: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!enabled || !browserSupportsWebAuthn()) return null;
@@ -218,7 +250,7 @@ export function PasskeySignInButton({ returnTo, enabled = false }: { returnTo: s
     <div>
       <GoalButton
         type="button"
-        variant="outline"
+        variant={primary ? "primary" : "outline"}
         className="w-full rounded-full!"
         leadingIcon={KeyRound}
         busy={busy}
@@ -230,7 +262,7 @@ export function PasskeySignInButton({ returnTo, enabled = false }: { returnTo: s
             if (!result.signedIn && result.error) setError(result.error);
           } finally { setBusy(false); }
         }}
-      >Use a saved passkey</GoalButton>
+      >{primary ? "Sign in with Face ID / fingerprint" : "Use a saved passkey"}</GoalButton>
       {error && <p role="alert" className="mt-2 text-[13px] leading-[1.5] text-g-ink-3">{error}</p>}
     </div>
   );

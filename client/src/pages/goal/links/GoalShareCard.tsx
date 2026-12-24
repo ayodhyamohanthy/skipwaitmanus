@@ -10,6 +10,7 @@ import { z } from "zod";
 import { GoalButton } from "@/components/goal";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { LinkEyebrow, LinkFrame, LinkLoading, LinkUnavailable } from "./LinkFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Get your own referral." };
 const SCREEN = "share-card";
@@ -24,6 +25,7 @@ const ShareCardSchema = z.object({
 type ShareCardData = z.infer<typeof ShareCardSchema>["card"];
 
 export default function GoalShareCard() {
+  useGoalPageTitle("shareCard");
   const [, params] = useRoute("/share-card/:token");
   const token = params?.token || "";
   const [card, setCard] = useState<ShareCardData | null>(null);

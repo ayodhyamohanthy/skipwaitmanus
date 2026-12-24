@@ -1,3 +1,4 @@
+import { POLICY_UPDATED_AT } from "@shared/policyUpdated";
 import { PolicyPageShell, PolicySection } from "@/components/PolicyPageShell";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
@@ -15,7 +16,7 @@ export default function Guidelines() {
     eyebrow="COMMUNITY GUIDELINES"
     title="Guidelines"
     description="How seekers and referrers treat each other on skipwait.me: no money between them, honest asks, respectful passes, zero tolerance for scams."
-    updated="18 Oct 2026"
+    updated={POLICY_UPDATED_AT.guidelines}
     summary={[
       "Never pay a referrer, and never ask a seeker for money.",
       "Ask for one specific role, honestly.",
@@ -38,7 +39,7 @@ export default function Guidelines() {
 
     <PolicySection number="02" title="For seekers">
       <p>Link the official job posting. Write a short, specific note. Be truthful about experience and work authorization.</p>
-      <p>Don&apos;t send identical asks in bulk or follow up more than once if there&apos;s no reply.</p>
+      <p>Don&apos;t send identical referral requests in bulk or follow up more than once if there&apos;s no reply.</p>
     </PolicySection>
 
     <PolicySection number="03" title="For referrers">
@@ -55,7 +56,7 @@ export default function Guidelines() {
     </PolicySection>
 
     <PolicySection number="06" title="What happens if rules are broken">
-      <p>Depending on severity: a warning, a temporary restriction, or a ban. Every decision is reviewed by a person and can be appealed within 14 days.</p>
+      <p>Depending on severity: a warning, a temporary restriction, or a ban. Every decision is reviewed by a person and can be appealed within 14 days. The notice we send you includes a private, single-use &quot;Appeal this decision&quot; link; it works even while your account is restricted or suspended, and you get one answer by email.</p>
     </PolicySection>
   </PolicyPageShell>;
 }

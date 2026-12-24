@@ -35,10 +35,11 @@ export function maskedEmailOf(raw: string | null | undefined): string | undefine
   return text(parseMetadata(raw)?.maskedEmail);
 }
 
-export function ActivityTable({ events, onFollow }: { events: ActivityEvent[]; onFollow: (person: string) => void }) {
+export function ActivityTable({ events, onFollow, label = "Operational activity" }: { events: ActivityEvent[]; onFollow: (person: string) => void; label?: string }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left">
+    // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+    <div role="region" aria-label={`${label} table`} tabIndex={0} className="overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none">
+      <table aria-label={label} className="w-full min-w-[760px] text-left">
         <thead>
           <tr className="border-b border-g-hairline text-g-label text-g-ink-3">
             <th scope="col" className="px-4 py-3 font-medium">Time</th>

@@ -114,13 +114,27 @@ describe("goal /messages: inbox", () => {
     expect(screen.getByPlaceholderText("Write a message")).toBeTruthy();
   });
 
+  it("keeps a long Reply-to label inside a 320px phone (BUG-5154)", async () => {
+    server.threads = [summary(44, "Priya Raghavan-Subramanian (Wipro)", false, 1)];
+    render(<Messages />);
+    await screen.findAllByTestId("goal-chat-row");
+    const button = primaries()[0] as HTMLElement;
+    expect(button.textContent).toMatch(/Reply to Priya Raghavan-Subramanian \(Wipro\)/);
+    // A nowrap button wider than the 320px viewport scrolled /messages sideways; it must wrap and stay inside its box.
+    expect(button.classList.contains("whitespace-normal")).toBe(true);
+    expect(button.classList.contains("whitespace-nowrap")).toBe(false);
+    expect(button.classList.contains("max-w-full")).toBe(true);
+    expect(button.classList.contains("h-auto")).toBe(true);
+  });
+
   it("states the acceptance rule and offers no way to start a new chat from the inbox", async () => {
     render(<Messages />);
     await screen.findAllByTestId("goal-chat-row");
     expect(screen.getByText(/Messages with a referrer open after they accept your request\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     expect(screen.queryByRole("link", { name: "New chat" })).toBeNull();
-    expect(document.querySelector("a[href='/wall']")).toBeNull();
+    // D-568: /wall is now a main-navigation destination ("Referrals offered"); the inbox content itself still has no new-chat entry.
+    expect(screen.getByRole("main").querySelector("a[href='/wall']")).toBeNull();
   });
 
   it("an empty inbox points at a referral request and names where those conversations live", async () => {

@@ -45,10 +45,33 @@ export type BillingState = { account: EmployerAccount | null; spend: EmployerSpe
 const serverError = (payload: unknown) =>
   payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" ? payload.error : "";
 
+/**
+ * PERF-employer-routes-lcp: index.html starts both billing reads at page load on a signed-in browser so the spend
+ * record's first paint does not wait for the route chunk plus a fresh 700 ms read. The page takes those answers
+ * once; a stale or absent answer, or one that failed at the network level, asks the server normally.
+ */
+const BILLING_PREFETCH_MAX_AGE_MS = 30_000;
+type PrefetchedBilling = { at: number; account: Promise<Response>; spend: Promise<Response> };
+
+function takePrefetchedBilling(): { account: Promise<Response | null>; spend: Promise<Response | null> } | null {
+  const holder = globalThis as unknown as { __swEmployerBilling?: PrefetchedBilling };
+  const early = holder.__swEmployerBilling;
+  if (!early) return null;
+  holder.__swEmployerBilling = undefined;
+  if (Date.now() - early.at > BILLING_PREFETCH_MAX_AGE_MS) return null;
+  return { account: early.account.catch(() => null), spend: early.spend.catch(() => null) };
+}
+
+async function earlyOrFetch(early: Promise<Response | null> | null, url: string): Promise<Response> {
+  const prefetched = early ? await early : null;
+  return prefetched ?? fetch(url, { credentials: "include" });
+}
+
 export async function fetchBillingState(): Promise<BillingState> {
+  const early = takePrefetchedBilling();
   const [accountResponse, spendResponse] = await Promise.all([
-    fetch("/api/employer/account", { credentials: "include" }),
-    fetch("/api/employer/spend-history", { credentials: "include" }),
+    earlyOrFetch(early?.account ?? null, "/api/employer/account"),
+    earlyOrFetch(early?.spend ?? null, "/api/employer/spend-history"),
   ]);
   const accountPayload = await readApiJson<Record<string, unknown>>(accountResponse, ACCOUNT_ERROR);
   if (!accountResponse.ok) throw new Error(serverError(accountPayload) || ACCOUNT_ERROR);

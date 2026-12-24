@@ -55,6 +55,22 @@ export function forgotLimits(email: string, ip: string): DurableLimit[] {
   ];
 }
 
+/** D-494: saving a referrer password from a just-proved work-email session. */
+export function referrerPasswordSaveLimits(email: string, ip: string): DurableLimit[] {
+  return [
+    { key: key("pw-refset-email", email), windowMs: HOUR, limit: 5 },
+    { key: key("pw-refset-ip", ip), windowMs: HOUR, limit: 20 },
+  ];
+}
+
+/** D-494: saving a seeker password from a just-proved personal-email code session. */
+export function seekerPasswordSaveLimits(email: string, ip: string): DurableLimit[] {
+  return [
+    { key: key("pw-seekerset-email", email), windowMs: HOUR, limit: 5 },
+    { key: key("pw-seekerset-ip", ip), windowMs: HOUR, limit: 20 },
+  ];
+}
+
 export function resetConfirmLimits(ip: string): DurableLimit[] {
   return [{ key: key("pw-reset-ip", ip), windowMs: HOUR, limit: 20 }];
 }

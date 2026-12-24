@@ -25,8 +25,8 @@ const context = { requestId: 19, acceptEventId: 29, reporterPersonId: 7, partner
 
 // Contracts protect either participant's control over what is shared; storage proves authorization.
 describe("private outcome wire contracts", () => {
-  it("starts disabled and infers the complete explicit write body", () => {
-    expect(REFERRAL_OUTCOMES_ENABLED).toBe(false);
+  it("ships enabled after verified acceptance and infers the complete explicit write body (rollback: false)", () => {
+    expect(REFERRAL_OUTCOMES_ENABLED).toBe(true);
     expectTypeOf<z.infer<typeof referralOutcomeWriteSchema>>().toEqualTypeOf<{
       operationId: string; expectedRevision: number; value: typeof values[number] | null;
       shareWithPartner: boolean; includeInCompanyCounts: boolean;

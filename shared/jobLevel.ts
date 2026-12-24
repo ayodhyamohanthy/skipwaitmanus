@@ -5,15 +5,18 @@
 // whole-word matching, ordered rules, first match wins, ties break to the
 // LOWER level. It ALWAYS returns a level: weak or missing signals fall back
 // to L2 with low confidence, so no surface ever shows "level unread".
-// Nothing consumes this yet; the credit-cost wiring ships separately, flag off.
+// Consumed by ask pricing (server/db.ts), job links and quotes, and the job
+// catalog sync (server/jobSources/sync.ts), which stores the classified level.
 //
 // Hardened against growth's adversarial review (Oct 21): hyphenated ladder
 // tags, single-letter-tag false positives ("Ex-Serviceman", "EV Charging"),
 // bare "Engineer II" suffixes, years-of-age and decimal years, banking titles
-// (AVP ~6, VP ~8, MD 10), intern/trainee always wins, plain "manager" is not
-// a leadership signal, collision phrases (Lead Generation, Staff Nurse,
-// Research Fellow), ambiguous words only ever reach medium confidence, and
-// low-confidence results never exceed L5.
+// (AVP ~6, VP ~8, MD 10), intern/trainee always wins, collision phrases
+// (Lead Generation, Staff Nurse, Research Fellow), ambiguous words only ever
+// reach medium confidence, and low-confidence results never exceed L5.
+// FIRSTVISIT-job-levels adds title-first non-engineering ladders: account
+// executive is mid-level (L4), role-specific manager titles beat the generic
+// manager rule, and the lead/director ladders stay title-first.
 
 export type JobLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type LevelConfidence = "high" | "medium" | "low";
@@ -91,6 +94,8 @@ const SUFFIX_LEVELS: Record<string, JobLevel> = { ii: 4, "2": 4, iii: 5, "3": 5,
 const TITLE_RULES: ReadonlyArray<readonly [phrase: string, level: JobLevel]> = [
   // Interns and trainees always win.
   ["intern", 1], ["internship", 1], ["trainee", 1], ["apprentice", 1],
+  // Explicit entry markers beat every ladder word ("Junior Account Executive").
+  ["junior", 2], ["jr", 2], ["entry level", 2], ["fresher", 2], ["graduate", 2],
   // Collision phrases before the generic words inside them.
   ["lead generation", 3], ["lead gen", 3], ["staff nurse", 3], ["research fellow", 2],
   ["solution architect", 7], ["solutions architect", 7], ["enterprise architect", 8], ["chief architect", 8],
@@ -119,10 +124,15 @@ const TITLE_RULES: ReadonlyArray<readonly [phrase: string, level: JobLevel]> = [
   // "mid-senior" before "senior".
   ["mid senior", 4], ["mid level", 4], ["intermediate", 4],
   ["senior", 5], ["sr", 5],
-  ["manager", 5],
+  // Non-engineering ladders, title first (FIRSTVISIT-job-levels). "executive"
+  // alone is deliberately not a rule: "Sales Executive" and "Customer Support
+  // Executive" stay entry-level; "Senior Account Executive" hits "senior" above.
+  ["account executive", 4],
+  // Specific role managers beat the generic manager rule.
   ["product manager", 3], ["program manager", 3], ["project manager", 3], ["account manager", 3],
+  ["manager", 5],
   ["officer", 3], ["specialist", 3], ["consultant", 3],
-  ["junior", 2], ["jr", 2], ["associate", 2], ["entry level", 2], ["fresher", 2], ["graduate", 2],
+  ["associate", 2],
 ];
 
 // Words whose seniority meaning varies by company: a title hit on one of
@@ -219,6 +229,15 @@ export function assignJobLevel(input: JobLevelInput): JobLevelResult {
 
   // Last resort (growth's layer 9): L2, low confidence. Never "unread".
   return { level: 2, confidence: "low", basis: "fallback" };
+}
+
+/**
+ * The level the catalog sync stores for one job: title, snippet and apply link.
+ * `server/jobSources/sync.ts` and `scripts/relevel-catalog.ts` both call this so
+ * re-leveling existing rows uses the exact inputs the sync uses.
+ */
+export function catalogJobLevel(job: { title: string; snippet: string; applyUrl: string }): JobLevel {
+  return assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl }).level;
 }
 
 /** Proposed credit cost per level (owner: "1 credit for L1 ... 10 credits for L10"). */

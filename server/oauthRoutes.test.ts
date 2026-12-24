@@ -50,9 +50,9 @@ describe("oauth discovery", () => {
   it("advertises PKCE S256 and public clients only", async () => {
     const { app } = setup();
     const meta = (await request(app).get("/api/oauth/authorization-server")).body;
-    expect(meta).toMatchObject({ issuer: "https://skipwait.me", token_endpoint: "https://skipwait.me/api/oauth/token", code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], grant_types_supported: ["authorization_code"] });
+    expect(meta).toMatchObject({ issuer: "https://skipwait.me", token_endpoint: "https://skipwait.me/api/oauth/token", code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], grant_types_supported: ["authorization_code"], scopes_supported: ["lookup", "draft"] });
     const resource = (await request(app).get("/api/oauth/protected-resource")).body;
-    expect(resource).toMatchObject({ resource: "https://skipwait.me/api/mcp", authorization_servers: ["https://skipwait.me"] });
+    expect(resource).toMatchObject({ resource: "https://skipwait.me/api/mcp", authorization_servers: ["https://skipwait.me"], scopes_supported: ["lookup", "draft"] });
   });
 });
 
@@ -192,7 +192,7 @@ describe("D-178.grant (D-290 R1): the exchange creates a D-141 grant", () => {
     const exchanged = await request(app).post("/api/oauth/token").type("form").send({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id: client.clientId, code_verifier: VERIFIER });
     expect(exchanged.status).toBe(200);
     expect(exchanged.body.access_token).toMatch(AGENT_KEY_PATTERN);
-    expect(exchanged.body).toMatchObject({ token_type: "Bearer", scope: "read draft" });
+    expect(exchanged.body).toMatchObject({ token_type: "Bearer", scope: "lookup draft" });
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ userId: 7, canLookup: true, canDraft: true });
     expect((created[0].limits as Record<string, number>)).toEqual(AGENT_LIMIT_DEFAULTS);

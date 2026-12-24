@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
+import { entrySnapshots, landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
+import { HELP_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { escapeHtml } from "./prerenderSeo";
 
 const template =
   '<html><head><title>skipwait.me — Job Referrals</title><meta name="description" content="previous copy" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="previous og title" /><meta property="og:description" content="previous og copy" /><meta property="og:url" content="https://skipwait.me/" /><meta name="twitter:title" content="previous twitter title" /><meta name="twitter:description" content="previous twitter copy" /></head><body><div id="root"></div></body></html>';
@@ -129,14 +131,18 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
     expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
-    expect(html).toContain(GLOBAL_LANDING.support);
-    expect(html).toContain(GLOBAL_LANDING.fairH3);
+    // Both the phone and desktop have the same field before the bundle loads.
+    expect(html.split(`placeholder="${GLOBAL_LANDING.barPlaceholder}"`)).toHaveLength(3);
+    expect(html).not.toContain("data-sw-bar-tab");
+    expect(html).toContain(GLOBAL_LANDING.seekerSubmit);
+    expect(html).toContain(GLOBAL_LANDING.rules[0].line);
     // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).
     expect(html).toContain('href="/explore/stripe"');
     expect(html).toContain('href="/explore/infosys"');
     expect(html).toContain('href="/explore"');
-    expect(html).toContain('intent=referrer');
-    expect(html).toContain('href="/referrer"');
+    // REFER-door (D-511, D-973): both referral actions and the footer link go to the door, which keeps the sign-in unchanged.
+    expect(html).toContain('href="/refer"');
+    expect(html).not.toContain('href="/referrer"');
     for (const link of ["/jobs", "/wall", "/premium", "/pricing", "/plans", "/about", "/contact", "/support"]) expect(html).toContain(`href="${link}"`);
     expect(html).toContain(homeLinks(policyLinks));
   });
@@ -153,13 +159,61 @@ describe("crawlable landing and public snapshots", () => {
 
   it("prepares one snapshot per public screen that needs a session or API data", () => {
     const snapshots = publicSnapshots();
-    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer"]);
+    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer", "/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"]);
     for (const snapshot of snapshots) {
       expect(snapshot.markup).toContain("<h1>");
       expect(snapshot.title).toBe(publicRoute(snapshot.route)!.title);
       expect(snapshot.description).toBe(publicRoute(snapshot.route)!.description);
       expect(snapshot.description.length).toBeLessThanOrEqual(160);
     }
+  });
+
+  it("sends every employee-verify CTA in the public snapshots through the referrer's door (D-973)", () => {
+    const all = [...publicSnapshots(), ...entrySnapshots()];
+    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify"]) {
+      const snapshot = all.find(item => item.route === route)!;
+      expect(snapshot.markup, route).not.toContain('href="/referrer"');
+      expect(snapshot.markup, route).toContain('href="/refer"');
+    }
+    // The wall's post-opportunity link stays: that page now goes through the door itself.
+    const wall = all.find(item => item.route === "/wall")!;
+    expect(wall.markup).toContain('href="/post-opportunity"');
+  });
+
+  // AGENT-copy-auto-send-snapshot (D-711, D-153): the no-JS /developers snapshot matches the live page:
+  // approval by default with opt-in auto-send inside a grant's limits, and the full grant REST surface.
+  it("keeps the /developers snapshot truthful about auto-send and the grant REST surface", () => {
+    const developers = publicSnapshots().find(snapshot => snapshot.route === "/developers")!;
+    expect(developers.markup).toContain("draft, send, withdraw, record progress, confirm the referral email, manage job alerts and answer your interested-in-you inbox");
+    expect(developers.markup).toMatch(/auto-send/i);
+    expect(developers.markup).toMatch(/within (a|that|its) grant's limits/i);
+    expect(developers.markup).not.toContain("You approve every send.");
+    expect(developers.markup).not.toContain("Every ask it drafts waits for your approval.");
+    expect(developers.markup).not.toContain("You approve every ask before it is sent");
+    expect(developers.markup).not.toContain("each referral is sent only after you approve it");
+    expect(developers.markup).not.toContain("drafts referral requests and tracks replies");
+  });
+
+  // COPY-credit-words-pages (D-173, D-180, D-787): the /employer no-JS snapshot uses referral words,
+  // never "credit(s)", and keeps its links and the "Employers never buy referrals" truth.
+  it("keeps the /employer snapshot in referral words, never credits", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(employer.markup).not.toMatch(/\bcredits?\b/i);
+    expect(employer.markup).toContain("Employers never buy referrals");
+    expect(employer.markup).toContain("unlock anonymized opt-in talent, and manage a self-serve promotion budget");
+    for (const link of ["/employer", "/jobs", "/pricing", "/contact"]) expect(employer.markup).toContain(`href="${link}"`);
+  });
+
+  // HELP-plan-carryover-truth (D-443): an agent reading /help without JavaScript reads every answer,
+  // not only the first. The first stays open and unchanged (the page's largest paint); the rest sit
+  // in closed <details>, as the page's own accordion shows them, so the first paint does not grow.
+  it("carries every /help question and answer in plain HTML, the first open and the rest closed", () => {
+    const help = publicSnapshots().find(snapshot => snapshot.route === "/help")!;
+    expect(help.markup).toContain(`<h2>${escapeHtml(HELP_ANSWERS[0]!.question)}</h2><p>${escapeHtml(HELP_ANSWERS[0]!.answer)}</p>`);
+    for (const { question, answer } of HELP_ANSWERS.slice(1)) {
+      expect(help.markup).toContain(`<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`);
+    }
+    expect(help.markup).not.toMatch(/credit/i);
   });
 
   it("describes /explore with the launch companies the page lists, and links every company page", () => {
@@ -169,6 +223,22 @@ describe("crawlable landing and public snapshots", () => {
     expect(explore.markup).toContain("<h1>Where would you love to work next?</h1>");
     for (const company of LAUNCH_COMPANY_SEED) expect(explore.markup).toContain(`href="/explore/${company.slug}"`);
     expect(landingSnapshot(policyLinks)).toContain('href="/explore"');
+  });
+
+  // WALL-front (D-568 (3)(d), D-569): the wall snapshot is the curl-readable Referrals offered page.
+  it("serves /wall with its Referrals offered facts, links, public JSON endpoints and matching JSON-LD", () => {
+    const wall = publicSnapshots().find(snapshot => snapshot.route === "/wall")!;
+    expect(wall.title).toBe("Referrals offered by verified employees");
+    expect(wall.markup).toContain("<h1>Referrals offered by verified employees.</h1>");
+    expect(wall.markup).toContain("never an employee name, a candidate name or a resume");
+    expect(wall.markup).toContain("GET /api/opportunities");
+    expect(wall.markup).toContain("GET /api/drives");
+    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/refer"]) expect(wall.markup).toContain(`href="${link}"`);
+    const html = renderPublicPage(template, route("/wall"), wall.markup);
+    expect(html).toContain('"@type":"WebPage"');
+    expect(html).toContain('"name":"Referrals offered by verified employees"');
+    expect(html).toContain(`"description":"${route("/wall").description}"`);
+    expect(html).toContain('"@type":"BreadcrumbList"');
   });
 
   it("advertises no employee availability in the landing snapshot or any public route description (D-176)", () => {
@@ -212,9 +282,37 @@ describe("D-067: no crawlable copy names a removed plan", () => {
   });
 
   it("titles /plans as the page does, and the /cancellations description keeps the page's paid-plan section", () => {
-    expect(route("/plans").title).toBe("Plans and credits");
-    expect(LANDING_EXPLORE.find(link => link.href === "/plans")?.label).toBe("Plans and credits");
+    expect(route("/plans").title).toBe("Plans and pricing");
+    expect(LANDING_EXPLORE.find(link => link.href === "/plans")?.label).toBe("Plans and pricing");
     expect(route("/cancellations").description).toBe("How to cancel a referral request, a paid plan, or a credit purchase, and when any money comes back.");
+  });
+});
+
+// D-588 / D-173 / D-180 / D-153: the buyer-facing unit is a referral request,
+// so the public footer links and the /plans title never say "credit"/"credits".
+describe("public footer and /plans title say referral, never credit (D-588)", () => {
+  const BUYER_CREDIT = /\bcredits?\b/i;
+  const buyerFacing = () => [
+    route("/plans").title,
+    ...LANDING_EXPLORE.filter(link => ["/premium", "/pricing", "/plans"].includes(link.href))
+      .flatMap(link => [link.label, link.summary]),
+  ];
+
+  it("keeps every href and the footer order while the labels change", () => {
+    expect(LANDING_EXPLORE.map(link => link.href)).toEqual([
+      "/explore", "/jobs", "/wall", "/refer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
+    ]);
+  });
+
+  it("states the footer's paused-pack and pricing lines in referral words", () => {
+    const premium = LANDING_EXPLORE.find(link => link.href === "/premium");
+    expect(premium?.summary).toBe("Extra referral requests are paused while we update our plans.");
+    const pricing = LANDING_EXPLORE.find(link => link.href === "/pricing");
+    expect(pricing?.summary).toBe("The free monthly allowance, extra referral requests, and what a referral request costs.");
+  });
+
+  it("never says credit or credits in the /premium, /pricing and /plans labels, their summaries or the /plans title", () => {
+    for (const line of buyerFacing()) expect(line).not.toMatch(BUYER_CREDIT);
   });
 });
 
@@ -245,8 +343,9 @@ describe("goal static frame: prerender fetches nothing with every surface on", (
 describe("home snapshot trust and matching copy (D-323)", () => {
   it("contains the new fair rules and none of the retired phrases", () => {
     const html = landingSnapshot(policyLinks);
-    // The concept's fair-rules block (owner Dec 7 2026); the detailed rules moved to /how-it-works with the proof sections.
-    expect(html).toContain(GLOBAL_LANDING.fairH3);
+    // The fair rules as five marks (D-508 (4)), each with its line in the HTML; the detailed rules moved to /how-it-works with the proof sections.
+    // React writes an apostrophe as &#x27; in the static HTML ("Referrers aren't paid").
+    for (const rule of GLOBAL_LANDING.rules) expect(html).toContain(rule.label.replace(/'/g, "&#x27;"));
     expect(html).toContain("A request is not a guaranteed referral.");
     // The detailed rules moved to /how-it-works with the proof sections.
     const howItWorks = readFileSync(join(__dirname, "../client/src/pages/goal/how-it-works/LandingProofSections.tsx"), "utf8");

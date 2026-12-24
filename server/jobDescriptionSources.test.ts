@@ -65,6 +65,11 @@ describe("the request for one posting", () => {
     expect(postingRequestFor(lever({ evidenceUrl: "https://jobs.eu.lever.co/examplelabs" }))?.host).toBe("api.eu.lever.co");
   });
 
+  it("reads the same posting whether the row holds the posting page or, before its next sync, the form (issue #3054)", () => {
+    expect(postingRequestFor(lever({ applyUrl: `${lever().applyUrl}/apply` }))).toEqual(postingRequestFor(lever()));
+    expect(postingRequestFor(ashby({ applyUrl: `${ashby().applyUrl}/application` }))).toEqual(postingRequestFor(ashby()));
+  });
+
   it("never turns the apply link or the evidence page into the request", () => {
     for (const row of [record(), lever(), ashby()]) {
       const request = postingRequestFor(row);

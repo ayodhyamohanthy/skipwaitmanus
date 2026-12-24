@@ -145,11 +145,12 @@ function transactionFor(tx: GroupPlanTx, scope: GroupPlanBuyerScope, groupId: st
     },
     async replaceDraft(order) {
       const parsed = bound(order), previous = await findOrder(parsed.id);
-      if (previous.state !== "draft" || !["draft", "quoted"].includes(parsed.state)
+      if (previous.state !== "draft" || !["draft", "quoted", "cancelled"].includes(parsed.state)
         || previous.kind.kind !== parsed.kind.kind || previous.idempotencyKey !== parsed.idempotencyKey
         || previous.createdAt !== parsed.createdAt) throw new GroupPlanOrderError("invalid_transition", 409);
       const { id, groupId: ignoredGroup, buyerCanonicalPersonId, idempotencyKey, createdAt, ...values } = orderValues(parsed);
-      await tx.update(groupPlanOrders).set(values).where(and(ownership, eq(groupPlanOrders.id, parsed.id), eq(groupPlanOrders.state, "draft")));
+      const changes = parsed.state === "cancelled" ? { state: values.state, updatedAt: values.updatedAt } : values;
+      await tx.update(groupPlanOrders).set(changes).where(and(ownership, eq(groupPlanOrders.id, parsed.id), eq(groupPlanOrders.state, "draft")));
     },
     allocations,
     async allocation(orderId, allocationId) {

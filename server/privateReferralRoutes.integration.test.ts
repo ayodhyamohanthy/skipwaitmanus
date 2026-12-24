@@ -1,6 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import { pdfFixture } from "./fixtures/documents/pdf";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { CoverageOpenedUpError } from "./planGates";
 import { publicAskRef } from "./askRef";
@@ -62,7 +63,7 @@ describe("private referral HTTP routes", () => {
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => identities.get(String(req.header("x-test-user"))),
-      dataUrlToBuffer: () => Buffer.from("%PDF-test"), sanitizeDocumentName: value => value,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf",
       createReferralAttachment: async () => attachment,
       // db.getAccessibleReferralAttachment: the owner, or the referrer once they accepted (D-019(e)); never a claim alone.
@@ -103,7 +104,7 @@ describe("private referral HTTP routes", () => {
     expect(lockedDetail.body.request).toMatchObject({ status: "pending", title: "Product Designer", candidateMessage: "I led a measurable product design launch." });
     expect(lockedDetail.body.request.attachments).toEqual([{ mimeType: "application/pdf", fileSize: 3, availability: "after_claim" }]);
     expect((await request(app).get("/api/documents/77").set("x-test-user", "employee")).status).toBe(404);
-    expect((await request(app).post("/api/company-referrals/501/one-click-review").set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true })).status).toBe(200);
+    expect((await request(app).post("/api/company-referrals/501/one-click-review").set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(200);
     const detail = await request(app).get("/api/company-referrals/501").set("x-test-user", "employee");
     expect(detail.status).toBe(200); expect(detail.body.request.candidateName).toBe("Avery"); expect(detail.body.request.attachments[0].url).toBe("/api/documents/77"); expect(JSON.stringify(detail.body)).not.toContain("signed.example"); expect(detail.body.request.attachments[0]).not.toHaveProperty("fileKey");
     // D-019(d): the referrer who accepted the ask reads it with its role title and the seeker's note attached.
@@ -122,7 +123,7 @@ describe("private referral HTTP routes", () => {
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => String(req.header("x-test-user")) === "seeker" ? { account: { id: 1, openId: "workos-seeker" }, primaryEmail: { emailAddress: "seeker@example.com", verification: { status: "verified" } } } : undefined,
-      dataUrlToBuffer: () => Buffer.from("%PDF-test"), sanitizeDocumentName: value => value,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       createCompanyReferralRequest: async (_userId, input) => {
         seenExpected = (input as { expectedCoverage?: string }).expectedCoverage;
         if ((input as { expectedCoverage?: string }).expectedCoverage === "waiting_for_company_coverage") throw new CoverageOpenedUpError("acme.com");
@@ -152,7 +153,7 @@ describe("private referral HTTP routes", () => {
     const unclaimedRequest = { id: 701, companyDomain: "acme.com", status: "pending", referrerId: null };
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 701, companyDomain: "acme.com", notifiedEmployees: 2 }),
       listCompanyReferralInbox: async () => [], listCompanyReferralInboxByState: async (userId, scope) => scope === "new" && (userId === 2 || userId === 3) && !claimedBy ? [unclaimedRequest] : [],
@@ -176,7 +177,7 @@ describe("private referral HTTP routes", () => {
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => req.header("x-test-user") === "employee-a" ? { account: { id: 2, openId: "workos-employee-a" }, primaryEmail: { emailAddress: "a@acme.com", verification: { status: "verified" } } } : undefined,
-      dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 701, companyDomain: "acme.com", notifiedEmployees: 0 }),
       listCompanyReferralInbox: async () => [], listCompanyReferralInboxByState: async () => [],
@@ -194,7 +195,7 @@ describe("private referral HTTP routes", () => {
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => req.header("x-test-user") === "employee-a" ? { account: { id: 2, openId: "workos-employee-a" }, primaryEmail: { emailAddress: "a@acme.com", verification: { status: "verified" } } } : undefined,
-      dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 701, companyDomain: "acme.com", notifiedEmployees: 0 }),
       listCompanyReferralInbox: async () => [], listCompanyReferralInboxByState: async () => [],
@@ -213,7 +214,7 @@ describe("private referral HTTP routes", () => {
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => req.header("x-test-user") === "seeker" ? { account: { id: 12, openId: "workos-seeker" }, primaryEmail: { emailAddress: "seeker@example.com", verification: { status: "verified" } } } : undefined,
-      dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 88, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 880, companyDomain: "acme.com", notifiedEmployees: 0, coverageStatus: "waiting_for_company_coverage", remainingTokens: 2, creditSummary: { totalAvailable: 2 } }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 880, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }), recordActivity: async entry => { activity.push(entry); },
@@ -236,7 +237,7 @@ describe("private referral HTTP routes", () => {
     let allocationOpenings = 0;
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       openCompanyReferralAvailability: async (userId, input) => {
@@ -264,7 +265,7 @@ describe("private referral HTTP routes", () => {
     ]);
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       getPrivateReferrerImpactSummary: async userId => { if (userId !== 71) throw new Error("Verify your company email to view your private impact"); return { reviewed: 7, approved: 4, introductions: 3, interviews: 2, offers: 1 }; }, listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
@@ -281,7 +282,7 @@ describe("private referral HTTP routes", () => {
     const consumed = new Set<string>();
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "x" }), storageGetSignedUrl: async () => "x", createReferralAttachment: async () => ({ id: 1, fileName: "x", mimeType: "application/pdf", fileSize: 1 }), getAccessibleReferralAttachment: async () => undefined,
       sendWorkEmailOtp: async () => ({ sent: true, reason: "sent" }), verifyWorkEmailOtp: async () => true,
       issueWorkEmailEnrollmentReceipt: async ({ userId }) => ({ receipt: `receipt-${userId}`, expiresAt: new Date(Date.now() + 60_000) }),
@@ -304,7 +305,7 @@ describe("private referral HTTP routes", () => {
     let fulfilledInvite: { userId: number; inviteCode: string; workEmailDomain: string } | undefined;
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async (_userId, email) => { if (email.endsWith("@gmail.com")) throw new Error("Use a verified company email, not a personal email domain"); savedWorkEmail = true; return { workEmailDomain: "acme.com" }; }, getVerifiedWorkEmailAccess: async userId => userId === 2 ? { workEmailDomain: "acme.com" } : undefined, fulfillCompanyCoverageInvitation: async (userId, input) => { fulfilledInvite = { userId, ...input }; return { rewarded: true, tokenCount: 1 }; }, createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [{ id: 91, companyDomain: "acme.com", kind: "hiring_now", roleTitle: "Product Designer" }], publishCompanyOpportunity: async (_userId, input) => ({ id: 92, companyDomain: "acme.com", ...input }),
@@ -334,7 +335,7 @@ describe("private referral HTTP routes", () => {
     let claimed: { userId: number; inviteCode: string; verifiedEmail: string } | undefined;
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }), getOrCreatePersonalReferralInvite: async () => ({ inviteCode: "r9-abcdef12" }), claimPersonalReferralInvite: async (userId, input) => { claimed = { userId, ...input }; return { rewarded: true, tokenCount: 1 }; },
@@ -359,7 +360,7 @@ describe("private referral HTTP routes", () => {
     let receivedVanity: { companySlug?: string; alias?: string } | undefined;
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme-corp.com" }), createCompanyReferralRequest: async (_userId, input) => { receivedFastTrackCode = input.fastTrackCode; receivedVanity = { companySlug: input.fastTrackCompanySlug, alias: input.fastTrackAlias }; return { requestId: 802, companyDomain: "acme-corp.com", notifiedEmployees: 1, fastTrack: true }; }, listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 802, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
@@ -391,7 +392,7 @@ describe("private referral HTTP routes", () => {
     let receivedTargetRoleUrl = "";
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async () => ({ account: { id: 12, openId: "workos-seeker" }, primaryEmail: { emailAddress: "seeker@example.com", verification: { status: "verified" } } }), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async () => ({ account: { id: 12, openId: "workos-seeker" }, primaryEmail: { emailAddress: "seeker@example.com", verification: { status: "verified" } } }), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async (_userId, input) => { receivedTargetRoleUrl = input.targetRoleUrl; return { requestId: 1, companyDomain: "chatfin.ai", notifiedEmployees: 0 }; }, listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
@@ -406,7 +407,7 @@ describe("private referral HTTP routes", () => {
     let activityQuery: Record<string, unknown> | undefined;
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
-      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))), dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf", createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }), listOperationalActivity: async input => { activityQuery = input; return [{ id: 9, action: "document.uploaded", outcome: "success" }]; },
@@ -431,7 +432,7 @@ describe("withdrawal activity reports only authoritative credit movement", () =>
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => req.header("x-test-user") ? { account: { id: req.header("x-test-user") === "seeker" ? 7 : 8, openId: "test-user" } } : undefined,
-      dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
       storagePut: async key => ({ key }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf",
       createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }),
       getAccessibleReferralAttachment: async () => undefined, saveVerifiedWorkEmail: async () => undefined,
@@ -562,46 +563,71 @@ describe("/api/company-referrals/inbox hasEverReviewed (sample empty states)", (
   });
 });
 
-describe("personal invite link route (D-155)", () => {
-  function setup(state: { status: "locked" } | { status: "unlocked"; inviteCode: string } | undefined) {
+describe("personal invite link route (FIRSTVISIT-invite-links, D-561)", () => {
+  function setup(extra: Record<string, unknown> = {}) {
     const app = express();
     app.use(express.json());
-    const getPersonalReferralInviteState = vi.fn(async () => state);
-    const getOrCreatePersonalReferralInvite = vi.fn(async () => ({ inviteCode: "r1-legacy" }));
+    const getOrCreatePersonalReferralInvite = vi.fn(async () => ({ inviteCode: "r7-abc12345" }));
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => req.header("x-test-user") ? { account: { id: 7, openId: "workos-test" } } : undefined,
-      getPersonalReferralInviteState: state === undefined ? undefined : getPersonalReferralInviteState,
       getOrCreatePersonalReferralInvite,
+      ...extra,
     } as unknown as PrivateReferralRouteDeps);
-    return { app, getPersonalReferralInviteState, getOrCreatePersonalReferralInvite };
+    return { app, getOrCreatePersonalReferralInvite };
   }
 
-  it("returns locked with no invite and never creates one before the first paid invoice", async () => {
-    const { app, getOrCreatePersonalReferralInvite } = setup({ status: "locked" });
-    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "seeker");
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ invite: null, locked: true });
-    expect(getOrCreatePersonalReferralInvite).not.toHaveBeenCalled();
-  });
-
-  it("returns the invite unlocked after a paid invoice", async () => {
-    const { app } = setup({ status: "unlocked", inviteCode: "r7-abc12345" });
-    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "seeker");
+  it("gives every signed-in account its attributed invite link with no payment check", async () => {
+    const { app, getOrCreatePersonalReferralInvite } = setup();
+    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "free-seeker-or-referrer");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ invite: { inviteCode: "r7-abc12345" }, locked: false });
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(getOrCreatePersonalReferralInvite).toHaveBeenCalledWith(7);
   });
 
-  it("falls back to legacy get-or-create when the gated dep is absent", async () => {
-    const { app, getOrCreatePersonalReferralInvite } = setup(undefined);
-    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "seeker");
+  it("never honours a legacy payment-state lock (D-194 superseded for issuance)", async () => {
+    const getPersonalReferralInviteState = vi.fn(async () => ({ status: "locked" }));
+    const { app, getOrCreatePersonalReferralInvite } = setup({ getPersonalReferralInviteState });
+    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "referrer");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ invite: { inviteCode: "r1-legacy" }, locked: false });
+    expect(response.body).toEqual({ invite: { inviteCode: "r7-abc12345" }, locked: false });
+    expect(getPersonalReferralInviteState).not.toHaveBeenCalled();
     expect(getOrCreatePersonalReferralInvite).toHaveBeenCalledWith(7);
   });
 
   it("requires sign-in", async () => {
-    const { app } = setup({ status: "locked" });
+    const { app, getOrCreatePersonalReferralInvite } = setup();
     expect((await request(app).get("/api/personal-invites/me")).status).toBe(401);
+    expect(getOrCreatePersonalReferralInvite).not.toHaveBeenCalled();
+  });
+});
+
+describe("smart-pitch canonical AI admission identity", () => {
+  it.each([12, 13])("forwards the authenticated canonical person for account %s and ignores a forged client identity", async accountId => {
+    const app = express();
+    app.use(express.json());
+    const identity = { account: { id: accountId, openId: `workos-seeker-${accountId}`, canonicalPersonId: 41001 } };
+    const draftSmartReferralPitch = vi.fn(async () => "An editable starting draft.");
+    const getOwnedResumeAttachmentForPitch = vi.fn(async () => ({ id: 77, fileKey: "private/resume.pdf", mimeType: "application/pdf" }));
+    registerPrivateReferralRoutes(app, {
+      resolveIdentity: async req => req.header("x-test-user") === "seeker" ? identity : undefined,
+      dataUrlToBuffer: () => pdfFixture(), sanitizeDocumentName: value => value,
+      storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example.test/resume.pdf",
+      createReferralAttachment: async () => ({ id: 77, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }),
+      getAccessibleReferralAttachment: async () => undefined,
+      saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.test" }),
+      createCompanyReferralRequest: async () => ({ requestId: 501, companyDomain: "acme.test", notifiedEmployees: 0 }),
+      listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 501, claimed: true }),
+      getClaimedCompanyReferralDetail: async () => undefined,
+      listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
+      getBlockedReferralRequestIds: async () => new Set<number>(),
+      getOwnedResumeAttachmentForPitch, draftSmartReferralPitch, recordActivity: async () => {},
+    });
+    const response = await request(app).post("/api/smart-pitch").set("x-test-user", "seeker").send({ attachmentId: 77, targetRoleUrl: "https://careers.acme.test/jobs/design", companyDomain: "acme.test", canonicalPersonId: 99999 });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ draft: "An editable starting draft." });
+    expect(getOwnedResumeAttachmentForPitch).toHaveBeenCalledWith(accountId, 77);
+    expect(draftSmartReferralPitch).toHaveBeenCalledWith({ canonicalPersonId: 41001, companyDomain: "acme.test", targetRoleUrl: "https://careers.acme.test/jobs/design", resumeUrl: "https://signed.example.test/resume.pdf", resumeMimeType: "application/pdf" });
   });
 });

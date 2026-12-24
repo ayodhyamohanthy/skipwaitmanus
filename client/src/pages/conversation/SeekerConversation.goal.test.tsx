@@ -118,6 +118,25 @@ describe("seeker /conversation on the goal doctrine (D-150)", () => {
     expect(document.querySelectorAll("main [data-g-primary]")).toHaveLength(0);
   });
 
+  it("shows the anonymous pass and the next step on the request itself after an employee passes", async () => {
+    renderConversation({ ...base, passedAt: "2026-10-17T09:00:00.000Z" });
+    const next = await screen.findByRole("region", { name: "Your next step" });
+    expect(next.textContent).toContain("A verified Acme referrer passed on your request.");
+    expect(next.textContent).toContain("It stays active for other verified employees at Acme");
+    expect(screen.getByRole("button", { name: "Withdraw request" })).toBeTruthy();
+    // Still anonymous: no employee name, id or contact appears, and the status stays Waiting for others.
+    expect(next.textContent).not.toMatch(/employee #|@/);
+  });
+
+  it("offers a waiting request its honest state, the share invite and Withdraw, with no countdown (D-439, D-174)", async () => {
+    renderConversation(base);
+    const next = await screen.findByRole("region", { name: "Your next step" });
+    expect(next.textContent).toContain("Waiting for a verified Acme referrer");
+    expect(next.textContent).not.toMatch(/expires|days/i);
+    expect(screen.getByRole("link", { name: "Invite a verified employee" }).getAttribute("href")).toBe("/share");
+    expect(screen.getByRole("button", { name: "Withdraw request" })).toBeTruthy();
+  });
+
   it("labels the Conversation section in the mono kicker, never the numeral style that squeezes words together (D-467 F3)", async () => {
     renderConversation(base);
     const label = await screen.findByRole("heading", { level: 2, name: "Conversation" });
@@ -129,6 +148,16 @@ describe("seeker /conversation on the goal doctrine (D-150)", () => {
     renderConversation(base);
     const status = await screen.findByTestId("goal-status");
     expect(status.textContent).toContain("Waiting");
+  });
+
+  it("offers Share proof to an accepted or referred seeker and not on a waiting request", async () => {
+    renderConversation({ ...base, status: "approved", referrerId: 77 });
+    const link = await screen.findByRole("link", { name: "Share proof" });
+    expect(link.getAttribute("href")).toBe("/referral-proof");
+    cleanup();
+    renderConversation(base);
+    await screen.findByTestId("goal-status");
+    expect(screen.queryByRole("link", { name: "Share proof" })).toBeNull();
   });
 
   it("shows a pending seeker no message composer (privacy pin, D-019 boundary)", async () => {

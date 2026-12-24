@@ -35,6 +35,7 @@ beforeEach(() => {
       return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" }) };
     }
     if (url.includes("/api/privacy/requests")) return { ok: true, json: async () => ({ requests: [] }) };
+    if (url.includes("/api/seeker/verified-employers")) return { ok: true, json: async () => ({ employers: [] }) };
     return { ok: true, json: async () => ({}) };
   }));
 });

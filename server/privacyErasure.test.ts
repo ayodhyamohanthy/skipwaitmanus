@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ERASURE_STEPS, parseErasureResolution, stepStateOf } from "../shared/privacyErasure";
 import { FounderProtectedError } from "./db";
 import { ErasureRefusedError, completionEmailHtml, runPrivacyErasure, type ErasureRequestStore } from "./privacyErasure";
+import type { ErasureNoticeDelivery } from "./privacyErasureDelivery";
+import { createFakeNoticeDelivery, createMemoryRecovery, TEST_ERASURE_RECIPIENT_KEY_RING } from "./privacyErasureRecoveryTestSupport";
 import { ProviderUnavailableError, type ErasurePort, type ErasureSubject } from "./privacyErasureSteps";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
@@ -101,25 +103,44 @@ function makeWorld() {
       world.aliases = world.aliases.filter(alias => !inScope(subject, alias.userId));
     },
   };
-  const store: ErasureRequestStore = {
-    async loadRequest(id) { return id === world.privacy.id ? { ...world.privacy } : undefined; },
-    async resolveSubject(requestId, userId) {
-      const account = world.accounts.find(row => row.id === userId);
-      if (!account) return undefined;
-      const siblings = world.accounts.filter(row => row.personId !== null && row.personId === account.personId);
-      const aliases = world.aliases.filter(alias => siblings.some(row => row.id === alias.userId));
-      return {
-        requestId, userId, personId: account.personId,
-        accountIds: Array.from(new Set([account.id, ...siblings.map(row => row.id)])),
-        openIds: Array.from(new Set([...siblings.map(row => row.openId), ...aliases.map(alias => alias.openId)])),
-        emails: [...siblings.flatMap(row => row.email ? [row.email] : []), ...aliases.flatMap(alias => alias.email ? [alias.email] : []), ...(world.person.email ? [world.person.email] : [])],
-        identityReviewPending: Boolean(world.person.reviewReason),
-      };
-    },
-    async saveProgress({ resolution, completed }) {
+  const loadRequest = async (id: number) => (id === world.privacy.id ? { ...world.privacy } : undefined);
+  const resolveSubject = async (requestId: number, userId: number): Promise<ErasureSubject | undefined> => {
+    const account = world.accounts.find(row => row.id === userId);
+    if (!account) return undefined;
+    const siblings = world.accounts.filter(row => row.personId !== null && row.personId === account.personId);
+    const aliases = world.aliases.filter(alias => siblings.some(row => row.id === alias.userId));
+    return {
+      requestId, userId, personId: account.personId,
+      accountIds: Array.from(new Set([account.id, ...siblings.map(row => row.id)])),
+      openIds: Array.from(new Set([...siblings.map(row => row.openId), ...aliases.map(alias => alias.openId)])),
+      emails: [...siblings.flatMap(row => row.email ? [row.email] : []), ...aliases.flatMap(alias => alias.email ? [alias.email] : []), ...(world.person.email ? [world.person.email] : [])],
+      identityReviewPending: Boolean(world.person.reviewReason),
+    };
+  };
+  const now = { current: NOW };
+  const recovery = createMemoryRecovery({
+    requestId: 5, loadRequest, resolveSubject,
+    applyRequest: ({ resolution, completed }) => {
       if (world.privacy.status !== "in_review") return;
       world.privacy.resolution = resolution;
       if (completed) world.privacy.status = "completed";
+    },
+  });
+  const store: ErasureRequestStore = { loadRequest, resolveSubject, ...recovery.persistence };
+  const noticeControls = createFakeNoticeDelivery(() => now.current);
+  const delivery: ErasureNoticeDelivery = {
+    chooseProvider: () => "zeptomail",
+    adapter: provider => {
+      const base = noticeControls.delivery.adapter(provider);
+      return {
+        provider,
+        async dispatch(input) {
+          const result = await base.dispatch(input);
+          if (result.outcome === "accepted") world.sent.push(input.to);
+          return result;
+        },
+        reconcile: input => base.reconcile(input),
+      };
     },
   };
   /** The real session gate in brief (server/_core/sdk.ts): the login must still resolve, be active and post-date sessionsValidAfter. */
@@ -127,10 +148,13 @@ function makeWorld() {
     const account = world.accounts.find(row => row.openId === openId);
     return Boolean(account && !account.suspended && issuedAt.getTime() >= account.sessionsValidAfter.getTime());
   };
-  return { world, port, store, canSignIn };
+  return { world, port, store, canSignIn, now, delivery, noticeControls, recovery };
 }
 
-const deps = (fixture: ReturnType<typeof makeWorld>, record?: (entry: unknown) => void) => ({ store: fixture.store, port: fixture.port, now: () => NOW, record });
+const deps = (fixture: ReturnType<typeof makeWorld>, record?: (entry: unknown) => void) => ({
+  store: fixture.store, port: fixture.port, delivery: fixture.delivery, recipientKeyRing: TEST_ERASURE_RECIPIENT_KEY_RING,
+  now: () => fixture.now.current, record,
+});
 const run = (fixture: ReturnType<typeof makeWorld>) => runPrivacyErasure({ requestId: 5, adminUserId: 1 }, deps(fixture));
 
 describe("runPrivacyErasure", () => {
@@ -204,14 +228,25 @@ describe("runPrivacyErasure", () => {
     expect(world.sent).toEqual(["ana@acme.com"]);
   });
 
-  it("never removes the address before the completion email is sent", async () => {
+  it("confirms deletion before the notice, keeps the verified address only as a temporary envelope, and never resends", async () => {
     const fixture = makeWorld(); const { world } = fixture;
-    world.faults.email = 1;
-    expect((await run(fixture)).erasure).toEqual({ outcome: "incomplete", failedStep: "completion_email_sent", reason: "email_failed" });
-    expect(world.accounts[0]?.email).toBe("ana@example.com");
-    expect((await run(fixture)).erasure.outcome).toBe("completed");
-    expect(world.sent).toEqual(["ana@acme.com"]);
+    fixture.noticeControls.setDispatch("not_accepted");
+    const first = await run(fixture);
+    expect(first.erasure).toEqual({ outcome: "incomplete", failedStep: "completion_email_sent", reason: "email_failed" });
+    // Deletion is already confirmed and identity is gone; the failed notice is a separate retryable obligation.
     expect(world.accounts[0]?.email).toBeNull();
+    expect(world.aliases).toEqual([]);
+    expect(world.sent).toEqual([]);
+    expect(parseErasureResolution(world.privacy.resolution).log).toMatchObject({ s: "ddddddfd", f: "completion_email_sent", r: "email_failed" });
+    // The definite rejection schedules a delayed retry; the captured address is not sent twice before it.
+    expect((await run(fixture)).erasure.outcome).toBe("incomplete");
+    fixture.now.current = new Date(NOW.getTime() + 61_000);
+    fixture.noticeControls.setDispatch("accepted");
+    const retried = await run(fixture);
+    expect(retried.erasure.outcome).toBe("completed");
+    expect(world.privacy.status).toBe("completed");
+    expect(world.sent).toEqual(["ana@acme.com"]);
+    expect(parseErasureResolution(world.privacy.resolution).log).toMatchObject({ s: "dddddddd" });
   });
 
   it("records a provider outage and retries it, never reporting it done", async () => {
@@ -342,5 +377,79 @@ describe("POST /api/admin/privacy-requests/:id/review with status completed", ()
     const response = await complete(app({ erasureCompletionEnabled: true, completePrivacyErasure: async () => { throw new Error("Failed query: select secret"); } }));
     expect(response.status).toBe(500);
     expect(response.body.error).toMatch(/Nothing was marked complete/);
+  });
+});
+
+describe("erasure recovery runtime (D-436/D-481)", () => {
+  it("reconciles an ambiguous dispatch without sending the notice twice", async () => {
+    const fixture = makeWorld();
+    fixture.noticeControls.setDispatch("uncertain");
+    const first = await run(fixture);
+    expect(first.erasure).toEqual({ outcome: "incomplete", failedStep: null, reason: null });
+    expect(first.recovery).toMatchObject({ deletionConfirmed: true, notification: "uncertain", recipient: "encrypted", action: "reconcile_notice", status: "in_review" });
+    expect(fixture.noticeControls.dispatches).toHaveLength(1);
+    expect(fixture.world.privacy.status).toBe("in_review");
+
+    fixture.noticeControls.setReconcile("accepted");
+    const recovered = await run(fixture);
+    expect(recovered.erasure).toEqual({ outcome: "completed", failedStep: null, reason: null });
+    expect(recovered.recovery).toMatchObject({ status: "completed", notification: "sent", recipient: "purged", action: "complete" });
+    expect(fixture.noticeControls.dispatches).toHaveLength(1);
+    expect(fixture.world.privacy.status).toBe("completed");
+    expect(fixture.recovery.current()).toMatchObject({ recipient: { state: "purged" }, notice: { state: "sent", attempts: 1 } });
+  });
+
+  it("keeps an unconfirmed reconcile uncertain and never resends the notice", async () => {
+    const fixture = makeWorld();
+    fixture.noticeControls.setDispatch("uncertain");
+    expect((await run(fixture)).erasure.outcome).toBe("incomplete");
+    fixture.noticeControls.setReconcile("uncertain");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const again = await run(fixture);
+      expect(again.erasure.outcome).toBe("incomplete");
+      expect(again.recovery).toMatchObject({ notification: "uncertain", action: "reconcile_notice" });
+    }
+    expect(fixture.noticeControls.dispatches).toHaveLength(1);
+    expect(fixture.noticeControls.reconciliations).toBe(2);
+    expect(fixture.world.privacy.status).toBe("in_review");
+  });
+
+  it("purges the expired temporary address without inventing completion", async () => {
+    const fixture = makeWorld();
+    fixture.noticeControls.setDispatch("uncertain");
+    expect((await run(fixture)).erasure.outcome).toBe("incomplete");
+    const captured = fixture.recovery.current();
+    expect(captured?.recipient.state).toBe("encrypted");
+    fixture.now.current = new Date(NOW.getTime() + 86_400_000 + 1);
+    fixture.noticeControls.setReconcile("uncertain");
+    const afterPurge = await run(fixture);
+    expect(afterPurge.erasure.outcome).toBe("incomplete");
+    expect(afterPurge.recovery).toMatchObject({ deletionConfirmed: true, recipient: "purged", notification: "uncertain", action: "reconcile_notice", status: "in_review" });
+    const receipt = fixture.recovery.current();
+    expect(receipt?.recipient).toEqual({ state: "purged", capturedAt: captured?.recipient.state === "encrypted" ? captured.recipient.capturedAt : "", expiresAt: captured?.recipient.state === "encrypted" ? captured.recipient.expiresAt : "", purgedAt: fixture.now.current.toISOString() });
+    expect(fixture.world.privacy.status).toBe("in_review");
+    expect(fixture.noticeControls.dispatches).toHaveLength(1);
+  });
+
+  it("re-verifies deletion from a historical completed log and never resends the old notice or claims completion", async () => {
+    const fixture = makeWorld();
+    fixture.world.privacy.resolution = `Reviewed\nerasure-v1:${JSON.stringify({ v: 1, s: "dddddddd", n: 2, at: "2026-12-01T09:00:00.000Z" })}`;
+    const result = await run(fixture);
+    expect(result.erasure.outcome).toBe("incomplete");
+    expect(result.recovery).toMatchObject({ legacyNotice: "uncertain", deletionConfirmed: true, action: "reconcile_notice", status: "in_review" });
+    expect(fixture.world.sent).toEqual([]);
+    expect(fixture.noticeControls.dispatches).toHaveLength(0);
+    expect(fixture.world.accounts[0]?.email).toBeNull();
+    expect(fixture.world.privacy.status).toBe("in_review");
+  });
+
+  it("refuses malformed or inconsistent saved progress before any effect", async () => {
+    const fixture = makeWorld();
+    fixture.world.privacy.resolution = `erasure-v1:${JSON.stringify({ v: 1, s: "pddddddd", n: 1, at: "2026-12-01T09:00:00.000Z" })}`;
+    const spies = ["endAccess", "removeIdentity"].map(key => vi.spyOn(fixture.port, key as keyof ErasurePort));
+    await expect(run(fixture)).rejects.toMatchObject({ code: "invalid_state" });
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    expect(fixture.recovery.current()).toBeUndefined();
+    expect(fixture.world.privacy.status).toBe("in_review");
   });
 });

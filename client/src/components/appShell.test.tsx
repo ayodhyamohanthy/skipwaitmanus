@@ -43,10 +43,10 @@ describe("AppShell on GoalShell (W0)", () => {
     for (const [name, href] of [["Find", "/explore"], ["Ask", "/ask"], ["My referrals", "/requests"], ["Inbox", "/inbox"]]) {
       expect(within(rail).getByRole("link", { name }).getAttribute("href")).toBe(href);
     }
-    expect(within(rail).getByRole("link", { name: "Refer" }).getAttribute("href")).toContain("intent=referrer");
+    expect(within(rail).getByRole("link", { name: "Refer" }).getAttribute("href")).toBe("/refer");
     expect(within(rail).queryByRole("link", { name: /Queue/ })).toBeNull();
-    // A non-referrer gets the quiet Refer / Give a referral door (D-070, D-477).
-    expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toContain("intent=referrer");
+    // A non-referrer gets the quiet Refer / Give a referral door (D-070, D-477, D-948).
+    expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toBe("/refer");
     // D-477: the 240px desktop sidebar hosts wordmark + Beta badge at the top-left (no clipping).
     expect(within(rail).getAllByTestId("beta-badge").length).toBe(1);
     expect(within(screen.getByRole("banner")).queryByTestId("beta-badge")).toBeNull();
@@ -84,12 +84,14 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.queryByText(/0 credits/)).toBeNull();
   });
 
-  it.each(["/referrer-home", "/queue", "/referrer/impact"])("hides the seeker allowance on %s for every verification state", path => {
+  it.each(["/referrer-home", "/queue", "/referrer/impact", "/drives/new", "/verified-history"])("hides the seeker allowance on %s for every verification state", path => {
     for (const referrer of ["verified", "code_required", "checking", "unverified"] as const) {
       state.path = path; state.referrer = referrer;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
-      expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+      // One Alerts item per layout: the desktop rail and the phone bar. jsdom applies no CSS, so both
+      // layouts are in the DOM and the first one is the rail.
+      expect(screen.getAllByRole("link", { name: "Alerts" })[0]).toBeTruthy();
       unmount();
     }
   });
@@ -102,7 +104,7 @@ describe("AppShell on GoalShell (W0)", () => {
   });
 
   it("hides the count on referrer setup routes and preserves it on a seeker route (D-467)", () => {
-    for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"]) {
+    for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
@@ -119,6 +121,21 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByTestId("account-menu").length).toBeGreaterThan(0);
     cleanup();
     state.signedIn = false;
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("signed out, referrer routes link Sign in to the employer-policy door and seeker routes keep /sign-in (D-030, D-508 (5), D-721)", () => {
+    state.signedIn = false;
+    for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
+      state.path = route;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length, route).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href"), route).toBe("/refer?returnTo=%2Freferrer-setup");
+      unmount();
+    }
+    state.path = "/requests";
     render(<AppShell><p>page</p></AppShell>);
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
   });
@@ -149,14 +166,25 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
-  it("shows the alerts bell only when signed in (signed-out /alerts is a dead end)", () => {
+  // DAILY-RETURN-alerts-centre (23 Dec 2026) supersedes the old pin here: Alerts is a nav tab for everyone,
+  // so a signed-out person sees it and lands on the sign-in door. What must never come back is a second
+  // Alerts control in the top bar next to the tab: on a phone that was two bells, one above the other.
+  it("keeps exactly one Alerts control per layout, signed in or out", () => {
     state.path = "/requests"; state.signedIn = true;
-    render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
-    cleanup();
+    const signedIn = render(<AppShell><p>page</p></AppShell>);
+    const signedInAlerts = screen.getAllByRole("link", { name: "Alerts" });
+    // One per layout (desktop rail, phone bar); jsdom applies no CSS, so both layouts are in the DOM.
+    expect(signedInAlerts.length).toBe(2);
+    expect(signedInAlerts.every(link => link.getAttribute("href") === "/alerts")).toBe(true);
+    expect(screen.getByRole("banner").querySelector('a[aria-label="Alerts"]')).toBeNull();
+    for (const nav of screen.getAllByRole("navigation")) {
+      expect(nav.querySelectorAll('a[href="/alerts"]').length).toBeLessThanOrEqual(1);
+    }
+    signedIn.unmount();
     state.signedIn = false;
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("banner").querySelector('a[aria-label="Alerts"]')).toBeNull();
   });
 
   it("sets only the count numeral in mono, the referral unit in sans", () => {
@@ -178,7 +206,7 @@ describe("AppShell on GoalShell (W0)", () => {
 // D-467: allowance is a seeker-surface fact, not referrer capacity. The same
 // account keeps truthful ready/loading/error states while acting as a seeker.
 describe("D-467: the person's allowance follows the surface", () => {
-  const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"];
+  const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"];
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
   it("on every referrer route the allowance and its purchase affordance are absent", () => {
     state.referrer = "verified";
@@ -190,7 +218,7 @@ describe("D-467: the person's allowance follows the surface", () => {
       expect(screen.queryByText("9 referrals left"), route).toBeNull();
       expect(screen.queryByRole("button", { name: "Retry" }), route).toBeNull();
       expect(screen.getByRole("banner").textContent, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
-      expect(screen.getByRole("link", { name: "Alerts" }).getAttribute("href"), route).toBe("/alerts");
+      expect(screen.getAllByRole("link", { name: "Alerts" })[0].getAttribute("href"), route).toBe("/alerts");
       unmount();
     }
   });

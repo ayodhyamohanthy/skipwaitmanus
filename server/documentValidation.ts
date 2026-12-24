@@ -1,4 +1,12 @@
-const MAX_PRIVATE_DOCUMENT_BYTES = 10 * 1024 * 1024;
+import sharp from "sharp";
+import { checkPdf } from "./documentChecks/pdf";
+import { DocumentValidationError, MAX_PRIVATE_DOCUMENT_BYTES } from "./documentChecks/policy";
+import { checkDoc, checkDocx } from "./documentChecks/word";
+
+export { DocumentValidationError };
+export const UPLOAD_ACTIVE_CONTENT_CHECK = true;
+
+type PrivateDocumentInput = { fileName: string; mimeType: string; buffer: Buffer };
 
 const allowedDocuments = {
   ".pdf": { mimeType: "application/pdf", signature: (buffer: Buffer) => buffer.subarray(0, 5).toString("ascii") === "%PDF-" },
@@ -11,13 +19,61 @@ const allowedDocuments = {
 
 export const acceptedPrivateDocumentTypes = Object.values(allowedDocuments).map(item => item.mimeType);
 
-export function validatePrivateDocument(input: { fileName: string; mimeType: string; buffer: Buffer }) {
+function isDocumentExtension(extension: string): extension is keyof typeof allowedDocuments {
+  return Object.prototype.hasOwnProperty.call(allowedDocuments, extension);
+}
+
+export function validatePrivateDocument(input: PrivateDocumentInput) {
   const fileName = input.fileName.trim();
-  const extension = fileName.slice(fileName.lastIndexOf(".")).toLowerCase() as keyof typeof allowedDocuments;
+  const extension = fileName.slice(fileName.lastIndexOf(".")).toLowerCase();
+  if (!isDocumentExtension(extension)) throw new DocumentValidationError("invalid");
   const definition = allowedDocuments[extension];
-  if (!definition) throw new Error("Use a PDF, Word document, PNG, or JPEG resume");
-  if (input.mimeType !== definition.mimeType) throw new Error("The file type does not match its extension");
-  if (input.buffer.length === 0 || input.buffer.length > MAX_PRIVATE_DOCUMENT_BYTES) throw new Error("Documents must be smaller than 10 MB");
-  if (!definition.signature(input.buffer)) throw new Error("The uploaded file does not match its declared document type");
+  if (input.mimeType !== definition.mimeType) throw new DocumentValidationError("invalid", "The file type does not match its extension");
+  if (input.buffer.length === 0) throw new DocumentValidationError("invalid", "Documents must be smaller than 10 MB");
+  if (input.buffer.length > MAX_PRIVATE_DOCUMENT_BYTES) throw new DocumentValidationError("size");
+  if (!definition.signature(input.buffer)) throw new DocumentValidationError("invalid", "The uploaded file does not match its declared document type");
   return { fileName, mimeType: definition.mimeType, fileSize: input.buffer.length };
+}
+
+async function cleanImage(buffer: Buffer, format: "jpeg" | "png"): Promise<Buffer> {
+  // Apply the camera orientation before Sharp drops the metadata on re-encode.
+  const image = sharp(buffer, { limitInputPixels: 25_000_000, failOn: "warning" })
+    .autoOrient()
+    .timeout({ seconds: 5 });
+  const encoded = format === "jpeg" ? image.jpeg({ quality: 90 }) : image.png();
+  const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
+  if (info.format !== format || !data.length) throw new DocumentValidationError("unreadable");
+  if (data.length > MAX_PRIVATE_DOCUMENT_BYTES) throw new DocumentValidationError("size");
+  return data;
+}
+
+export async function preparePrivateDocument(
+  input: PrivateDocumentInput,
+  checkActiveContent: boolean = UPLOAD_ACTIVE_CONTENT_CHECK,
+): Promise<ReturnType<typeof validatePrivateDocument> & { buffer: Buffer }> {
+  const validated = validatePrivateDocument(input);
+  let { buffer } = input;
+  if (!checkActiveContent) return { ...validated, buffer };
+
+  try {
+    switch (validated.mimeType) {
+      case allowedDocuments[".pdf"].mimeType:
+        checkPdf(buffer);
+        break;
+      case allowedDocuments[".docx"].mimeType:
+        checkDocx(buffer);
+        break;
+      case allowedDocuments[".doc"].mimeType:
+        checkDoc(buffer);
+        break;
+      case "image/jpeg":
+      case "image/png":
+        buffer = await cleanImage(buffer, validated.mimeType === "image/png" ? "png" : "jpeg");
+        break;
+    }
+  } catch (error) {
+    if (error instanceof DocumentValidationError) throw error;
+    throw new DocumentValidationError("unreadable");
+  }
+  return { ...validated, buffer, fileSize: buffer.length };
 }

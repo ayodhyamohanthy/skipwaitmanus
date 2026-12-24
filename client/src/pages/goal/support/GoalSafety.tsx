@@ -11,6 +11,7 @@ import { GoalButton, GoalNextStep } from "@/components/goal";
 import { cn } from "@/lib/utils";
 import { EMPLOYER_RULES_QUESTION } from "@shared/employerRulesCopy";
 import { SAFETY_ANSWERS, SAFETY_PAY_QUESTION } from "./supportContent";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Stay safe on SkipWait." } as const;
 
@@ -41,6 +42,7 @@ const rows: ReadonlyArray<{ question: string; answer: ReactNode }> = [
 ];
 
 export default function GoalSafety() {
+  useGoalPageTitle("safety");
   // Several answers may be open at once, as with the kit's details rows; the first opens on arrival.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([0]));
   const toggle = (index: number) => setOpen(current => {
@@ -49,7 +51,7 @@ export default function GoalSafety() {
     return next;
   });
   return (
-    <main data-skipwait-screen="safety" data-goal-page="safety" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
+    <div data-skipwait-screen="safety" data-goal-page="safety" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
       <p className="text-g-meta text-g-ink-3">Help &amp; safety</p>
       <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
       <p className="mt-2 text-g-body text-g-ink-2">Clear boundaries. No fine-print surprises.</p>
@@ -85,6 +87,6 @@ export default function GoalSafety() {
           );
         })}
       </section>
-    </main>
+    </div>
   );
 }

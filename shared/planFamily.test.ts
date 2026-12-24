@@ -19,13 +19,13 @@ import {
 } from "./planFamily";
 import { SUPPLY_REWARD_V2_ENABLED } from "./supplyReward";
 
-describe("default-off supply reward spending contract (D-473)", () => {
+describe("supply reward spending contract (D-473, released by D-450)", () => {
   it("reserves rewards after renewable allowances and before paid top-ups", () => {
     expect(SPENDING_ORDER).toEqual(["included", "free", "supply_reward", "purchased"]);
   });
 
-  it("preserves the previous source order when the reward switch is off", () => {
-    expect(SUPPLY_REWARD_V2_ENABLED).toBe(false);
+  it("keeps the rollback source order without supply rewards", () => {
+    expect(SUPPLY_REWARD_V2_ENABLED).toBe(true);
     expect(SPENDING_ORDER.filter(source => source !== "supply_reward")).toEqual(["included", "free", "purchased"]);
   });
 });
@@ -147,5 +147,27 @@ describe("job level to referral band (owner, Nov 19 2026, D-367)", () => {
     expect(jobLevelsInBand("early_to_mid")).toEqual([1, 2, 3, 4]);
     expect(jobLevelsInBand("mid_to_senior")).toEqual([4, 5, 6, 7, 8]);
     expect(jobLevelsInBand("senior_to_executive")).toEqual([5, 6, 7, 8, 9, 10]);
+  });
+});
+
+describe("sale state and free-card mirrors (FIRSTVISIT-pricing-consistency, D-219, D-370 (6), D-079)", () => {
+  it("mirrors the deployed BANDED_SALES_ENABLED switch: banded plans and in-band extras are on sale", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { BANDED_SALES_ON } = await import("./planFamily");
+    const vars = readFileSync(join(__dirname, "..", "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(BANDED_SALES_ON).toBe(/"BANDED_SALES_ENABLED"\s*:\s*"true"/.test(vars));
+    expect(BANDED_SALES_ON).toBe(true);
+  });
+
+  it("requires a verified card for the free allowance, tracking FREE_CREDITS_REQUIRE_CARD_VALIDATION", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } = await import("./planFamily");
+    const example = readFileSync(join(__dirname, "..", ".env.example"), "utf8");
+    const vars = readFileSync(join(__dirname, "..", "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(example).toMatch(/^FREE_CREDITS_REQUIRE_CARD_VALIDATION=true$/m);
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(/"FREE_CREDITS_REQUIRE_CARD_VALIDATION"\s*:\s*"true"/.test(vars));
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
   });
 });

@@ -7,12 +7,17 @@ import {
   completionPercent, emptyOnboarding, readiness, toSetupPatch, type LinkKind, type OnboardingState,
 } from "@/components/onboarding/onboardingState";
 import { uploadResume, validateResumeFile } from "@/lib/resumeUpload";
+import {
+  ResumeAutofillBanner, onboardingAutofillPatch, useResumeAutofillSuggestions,
+} from "@/components/onboarding/ResumeAutofillBanner";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const RESUME_HINT = "PDF, Word, PNG, JPEG, up to 10 MB";
 
 type Sync = "idle" | "loading" | "saving" | "saved" | "failed";
 
 export default function GoalOnboarding() {
+  useGoalPageTitle("onboarding");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [{ state, revision }, setDraft] = useState(() => ({ state: emptyOnboarding(), revision: 0 }));
   const [sync, setSync] = useState<Sync>(isSignedIn ? "loading" : "idle");
@@ -24,6 +29,10 @@ export default function GoalOnboarding() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [focus, setFocus] = useState<number | null>(null);
+  const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
+  const [autofillDismissed, setAutofillDismissed] = useState(false);
+  const [autofillApplied, setAutofillApplied] = useState(false);
+  const resumeAutofill = useResumeAutofillSuggestions(autofillDismissed ? null : autofillAttachment, getToken);
 
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
@@ -102,7 +111,13 @@ export default function GoalOnboarding() {
     const invalid = validateResumeFile(file);
     if (invalid) { setUploadError(invalid); return; }
     setUploadError(""); setUploading(true);
-    try { patch({ resume: await uploadResume(file, getToken) }); }
+    try {
+      const doc = await uploadResume(file, getToken);
+      patch({ resume: doc });
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      setAutofillAttachment(/\.pdf$/i.test(doc.fileName) ? { id: doc.id, fileName: doc.fileName } : null);
+    }
     catch (reason) { setUploadError(reason instanceof Error ? reason.message : "We could not upload your resume"); }
     finally { setUploading(false); }
   };
@@ -112,6 +127,10 @@ export default function GoalOnboarding() {
   const firstOpen = items.findIndex(item => !item.done);
   const active = focus ?? firstOpen;
   const ready = firstOpen === -1 && focus === null;
+  const autofillSuggestions = resumeAutofill.state === "ready" ? resumeAutofill.suggestions : null;
+  const autofillPatch = autofillSuggestions ? onboardingAutofillPatch(state, autofillSuggestions) : null;
+  const showAutofill = autofillSuggestions !== null && !autofillDismissed
+    && (autofillApplied || (autofillPatch !== null && Object.keys(autofillPatch).length > 0));
 
   const status = !isSignedIn
     ? <>Not saved yet. Sign in to keep these answers.</>
@@ -143,7 +162,21 @@ export default function GoalOnboarding() {
           <span className="text-g-meta text-g-ink-3">{state.resume && !uploading ? "Uploaded. Tap to replace." : RESUME_HINT}</span>
         </label>
         {uploadError ? <p className="mt-2 text-g-meta text-g-crimson">{uploadError}</p> : null}
-        {state.resume && !uploading ? <button type="button" className="mt-2 text-g-meta text-g-ink underline underline-offset-[3px]" aria-label={`Remove ${state.resume.fileName}`} onClick={() => { patch({ resume: null }); setUploadError(""); }}>Remove</button> : null}
+        {state.resume && !uploading ? <button type="button" className="mt-2 text-g-meta text-g-ink underline underline-offset-[3px]" aria-label={`Remove ${state.resume.fileName}`} onClick={() => { patch({ resume: null }); setUploadError(""); setAutofillAttachment(null); setAutofillDismissed(false); setAutofillApplied(false); }}>Remove</button> : null}
+        {showAutofill && autofillSuggestions ? <ResumeAutofillBanner
+          fileName={autofillAttachment?.fileName}
+          suggestions={autofillSuggestions}
+          applied={autofillApplied}
+          appliedMessage="Added to Roles and Experience level. Edit them any time."
+          onApply={() => {
+            edit(current => {
+              const next = onboardingAutofillPatch(current, autofillSuggestions);
+              return Object.keys(next).length > 0 ? { ...current, ...next } : current;
+            });
+            setAutofillApplied(true);
+          }}
+          onDismiss={() => setAutofillDismissed(true)}
+        /> : null}
       </> : <div className="mt-4"><GoalButton variant="outline" onClick={() => openSignIn()}>Sign in to upload</GoalButton></div>}
       <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first ask.</p>
     </section>,
@@ -194,18 +227,18 @@ export default function GoalOnboarding() {
       <div className="mt-4">{editors[active] ?? null}</div>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <GoalButton variant="primary" onClick={() => setFocus(null)}>Done</GoalButton>
-        <button type="button" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
+        <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
       </div>
     </section> : null}
 
     <section aria-label="Setup checklist" className="mt-6">
       <h2 className="px-4 text-g-label text-g-ink gdesk:px-5">The full checklist</h2>
       <ul className="mt-1">{items.map((item, i) => <li key={item.label}>
-        <button type="button" onClick={() => setFocus(i)} aria-label={`${item.done ? "Edit" : "Add"} ${item.label}`}
+        <button type="button" onClick={() => setFocus(i)}
           className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left hover:bg-g-surface-hover gdesk:px-5">
-          <span aria-hidden="true" className={`size-(--g-dot) rounded-full ${item.done ? "bg-g-ink" : "border-[1.5px] border-g-control-edge"}`} />
-          <span className="min-w-0 truncate text-g-label text-g-ink">{item.label}</span>
-          <span className="text-g-meta text-g-ink-3">{item.done ? "Done" : "Add"}</span>
+          <span aria-hidden="true" className={`col-start-1 size-(--g-dot) rounded-full ${item.done ? "bg-g-ink" : "border-[1.5px] border-g-control-edge"}`} />
+          <span className="col-start-3 text-g-meta text-g-ink-3">{item.done ? "Edit" : "Add"}</span>{" "}
+          <span className="col-start-2 row-start-1 min-w-0 truncate text-g-label text-g-ink">{item.label}</span>
         </button></li>)}</ul>
     </section>
   </main>;

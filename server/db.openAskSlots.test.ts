@@ -59,11 +59,20 @@ function isOpenAsk(condition: SQLQuery, row: Row): boolean {
   return row.coverageVisibleAt != null ? asMs(row.coverageVisibleAt) > asMs(visibilityCutoff) : asMs(row.createdAt) > asMs(creationCutoff);
 }
 
-/** The per-company cap query (D-006) appends `jobs`.`company` = ? after the open-ask predicate's params; the plan slot count passes no company. */
+/**
+ * The per-company cap query (D-006) appends `jobs`.`company` in (?, ...) after the open-ask predicate's params: one
+ * parameter per domain of the listed company's family (AUDIT-domain-family-routing), a single one for an unlisted
+ * domain. The plan slot count passes no company.
+ */
 function companyMatches(condition: SQLQuery, row: Row): boolean {
   const { sql, params } = dialect.sqlToQuery(condition);
-  if (!sql.includes("`jobs`.`company` = ?")) return true;
-  return String(row.company).toLowerCase() === String(params[params.length - 1]).toLowerCase();
+  const family = sql.match(/`jobs`\.`company` in \(([?, ]+)\)/);
+  if (!family) {
+    if (sql.includes("`jobs`.`company`")) throw new Error(`Unexpected company filter: ${sql}`);
+    return true;
+  }
+  const domains = params.slice(params.length - family[1].split("?").length + 1).map(value => String(value).toLowerCase());
+  return domains.includes(String(row.company).toLowerCase());
 }
 
 /** PRIVACY-own-employer-guard reads the seeker's own profiles by `userId in (...)`; the coverage query (no userId filter) still sees every referrer. */

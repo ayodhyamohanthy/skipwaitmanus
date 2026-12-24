@@ -153,6 +153,14 @@ describe("buildSupportView", () => {
     expect(await buildSupportView(base, 8)).toBeNull();
   });
 
+  it("marks a request with a job link as sandbox-available and one without a link as unavailable", async () => {
+    const withoutLink = ask(42, { targetRoleUrl: null, sandbox: sandboxAskTarget({ companySlug: "example.test", targetRoleUrl: null }) });
+    const { readers: base } = readers(7, { requests: async () => [ask(41), withoutLink] });
+    const view = await buildSupportView(base, 7);
+    expect(view?.requests.find(row => row.id === 41)?.sandbox).toEqual({ available: true, companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" });
+    expect(view?.requests.find(row => row.id === 42)?.sandbox).toEqual({ available: false, companySlug: "example.test", targetRoleUrl: null });
+  });
+
   it("keeps a failure it cannot explain, with no invented cause", () => {
     const rows = newestFailuresOf([activity(1, { action: "some.unknown_failure", outcome: "failure" })]);
     expect(rows).toEqual([expect.objectContaining({ action: "some.unknown_failure", cause: null })]);
@@ -204,9 +212,10 @@ describe("supportRequestStateOf", () => {
 });
 
 describe("sandboxAskTarget", () => {
-  it("stays off until QA-sandbox-requests lands, so no demo send can reach a real company", () => {
-    expect(SANDBOX_ASKS_AVAILABLE).toBe(false);
-    expect(sandboxAskTarget({ companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" })).toEqual({ available: false, companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" });
+  it("offers the sandbox handoff when the request has a job link, and never without one", () => {
+    expect(SANDBOX_ASKS_AVAILABLE).toBe(true);
+    expect(sandboxAskTarget({ companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" })).toEqual({ available: true, companySlug: "example.test", targetRoleUrl: "https://example.test/jobs/1" });
+    expect(sandboxAskTarget({ companySlug: "example.test", targetRoleUrl: null })).toEqual({ available: false, companySlug: "example.test", targetRoleUrl: null });
     expect(sandboxAskTarget({ companySlug: null, targetRoleUrl: null }).available).toBe(false);
   });
 });

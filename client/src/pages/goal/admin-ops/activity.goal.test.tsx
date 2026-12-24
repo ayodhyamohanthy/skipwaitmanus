@@ -191,6 +191,24 @@ describe("goal /admin/activity: following a person (ADMIN-activity-log)", () => 
     expect(await screen.findByText("admin.referral_ledger_exported")).toBeTruthy();
   });
 
+  // A11Y-admin-ops-scroll-region: both tables scroll sideways on a phone and have no focusable
+  // child, so each scroll wrapper must be a reachable, named region (axe scrollable-region-focusable).
+  it("makes the activity and person-history table scroll wrappers keyboard-reachable and named", async () => {
+    routed([{ events: [SIGN_IN], nextBefore: null }]);
+    renderPage(<GoalAdminActivity />);
+    const activityRegion = await screen.findByRole("region", { name: "Operational activity table" });
+    expect(activityRegion.getAttribute("tabindex")).toBe("0");
+    expect(activityRegion.className).toContain("overflow-x-auto");
+    expect(activityRegion.className).toContain("focus-visible:shadow-g-focus");
+    expect(within(activityRegion).getByRole("table", { name: "Operational activity" }).getAttribute("aria-label")).toBe("Operational activity");
+    fireEvent.click(await screen.findByRole("button", { name: "Follow this person" }));
+    const historyRegion = await screen.findByRole("region", { name: "Referral request history table" });
+    expect(historyRegion.getAttribute("tabindex")).toBe("0");
+    expect(historyRegion.className).toContain("overflow-x-auto");
+    expect(historyRegion.className).toContain("focus-visible:shadow-g-focus");
+    expect(within(historyRegion).getByRole("table", { name: "Referral request history" }).getAttribute("aria-label")).toBe("Referral request history");
+  });
+
   it("follows a person from a row and shows their referral request history", async () => {
     const fetchMock = routed([{ events: [SIGN_IN], nextBefore: null }]);
     renderPage(<GoalAdminActivity />);

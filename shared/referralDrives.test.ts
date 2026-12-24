@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  REFERRAL_DRIVES_ENABLED, REFERRAL_DRIVE_MAX_ROLES, REFERRAL_DRIVE_TTL_DAYS,
+  REFERRAL_DRIVES_ENABLED, REFERRAL_DRIVES_LIST_MAX, REFERRAL_DRIVE_MAX_ROLES, REFERRAL_DRIVE_TTL_DAYS,
   REFERRAL_DRIVE_TTL_MS, referralDriveCoHostJoinSchema, referralDriveCreateSchema,
   referralDriveExpiresAtFrom, referralDriveRoleSchema, referralDriveSlugSchema,
-  publicReferralDriveSchema,
+  publicReferralDriveSchema, publicReferralDrivesResponseSchema,
 } from "./referralDrives";
 
 const slug = "J7u_T5nW2pL9sH4bV6xQ8a";
@@ -19,8 +19,8 @@ const publicDrive = () => ({
 });
 
 describe("referral drive contracts (D-177 / D-476)", () => {
-  it("stays dark without an environment read", () => {
-    expect(REFERRAL_DRIVES_ENABLED).toBe(false);
+  it("ships on without an environment read (rollback: false)", () => {
+    expect(REFERRAL_DRIVES_ENABLED).toBe(true);
     const source = readFileSync(new URL("./referralDrives.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/process\.env|import\.meta\.env/);
   });
@@ -128,5 +128,17 @@ describe("referral drive contracts (D-177 / D-476)", () => {
       { roles: [{ ...drive.roles[0], id: 0 }] }, { roles: [{ ...drive.roles[0], position: 11 }] },
       { roles: [{ ...drive.roles[0], position: 2 }] }, { roles: [drive.roles[0], { ...drive.roles[1], id: 1 }] },
     ]) expect(publicReferralDriveSchema.safeParse({ ...drive, ...change }).success).toBe(false);
+  });
+
+  // WALL-front (D-569): GET /api/drives answers the live drives shown on the wall beside posts.
+  it("validates the public live-drive list response and refuses private fields", () => {
+    expect(REFERRAL_DRIVES_LIST_MAX).toBe(50);
+    expect(publicReferralDrivesResponseSchema.parse({ drives: [publicDrive()] })).toEqual({ drives: [publicDrive()] });
+    expect(publicReferralDrivesResponseSchema.parse({ drives: [] })).toEqual({ drives: [] });
+    expect(publicReferralDrivesResponseSchema.safeParse({ drives: [publicDrive()], email: "private@cedar-labs.com" }).success).toBe(false);
+    expect(publicReferralDrivesResponseSchema.safeParse({ drives: [publicDrive()], total: 1 }).success).toBe(false);
+    expect(publicReferralDrivesResponseSchema.safeParse({ drives: [{ ...publicDrive(), coHosts: ["private"] }] }).success).toBe(false);
+    expect(publicReferralDrivesResponseSchema.safeParse({ drives: Array.from({ length: REFERRAL_DRIVES_LIST_MAX + 1 }, () => publicDrive()) }).success).toBe(false);
+    expect(publicReferralDrivesResponseSchema.safeParse({ drives: Array.from({ length: REFERRAL_DRIVES_LIST_MAX }, () => publicDrive()) }).success).toBe(true);
   });
 });

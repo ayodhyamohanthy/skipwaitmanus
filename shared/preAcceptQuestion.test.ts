@@ -25,8 +25,8 @@ const waiting = {
 const answered = { ...waiting, state: "answered", reply: reply.reply, repliedAt: "2026-12-06T12:00:01.000Z" };
 
 describe("pre-accept clarification input boundaries", () => {
-  it("leaves the unintegrated feature off", () => {
-    expect(PRE_ACCEPT_QUESTION_ENABLED).toBe(false);
+  it("is released by CLARIFY-release; setting the switch false is the rollback", () => {
+    expect(PRE_ACCEPT_QUESTION_ENABLED).toBe(true);
   });
 
   it("normalizes only outer whitespace and preserves the person's multilingual text", () => {

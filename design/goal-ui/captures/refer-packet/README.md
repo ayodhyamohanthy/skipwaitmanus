@@ -1,6 +1,6 @@
 # Referral packet: local accepted-request proof
 
-`REFER-packet` remains disabled (`REFERRAL_PACKET_ENABLED=false`). These are fictional local responses over the real `/conversation/601` route, not production or real-person acceptance.
+`REFER-packet` is released (`REFERRAL_PACKET_ENABLED=true`, rollback `false`; D-456, D-497, D-555). These are fictional local responses over the real `/conversation/601` route, not production or real-person acceptance.
 
 ## Reproduce
 
@@ -26,4 +26,4 @@ The runner isolates environment loading, blocks every external request and start
 
 ## Limits
 
-Local rendering does not establish real authentication, backend document authorization, physical clipboard behavior, auditory screen-reader testing, canonical on-state release or accept-to-Referred improvement. Existing server privacy rules are unchanged; no email, phone, LinkedIn or job-ID field was added to an API. Activation and its canonical signed-in acceptance are not claimed by this dark build.
+Local rendering does not establish real authentication, backend document authorization, physical clipboard behavior, auditory screen-reader testing or accept-to-Referred improvement. Existing server privacy rules are unchanged; no email, phone, LinkedIn or job-ID field was added to an API. The canonical signed-in on-state proof is the `referrer-journey` Live QA run after the release deploy; the 24 h Sentry watch follows the flip as monitoring (D-497).

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminOverview from "../../AdminOverview";
 import AdminReview from "../../AdminReview";
+import AdminBonuses from "../../AdminBonuses";
 import "./GoalAdminOverview";
 import "./GoalAdminReview";
 
@@ -27,6 +28,7 @@ describe("admin route retirement", () => {
   it.each([
     ["/admin", AdminOverview, "See what needs a decision."] as const,
     ["/admin-review", AdminReview, "Decide what's waiting."] as const,
+    ["/admin/bonuses", AdminBonuses, "Keep every published referral bonus sourced and current."] as const,
   ])("%s renders the goal page without an override", async (_route, Page, goalLine) => {
     const { container } = renderPage(<Page />);
     expect(await screen.findByRole("heading", { level: 1, name: goalLine })).toBeTruthy();

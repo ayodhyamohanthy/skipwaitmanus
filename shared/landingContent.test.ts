@@ -39,6 +39,7 @@ import {
   LANDING_SEEKER_STEPS,
   LANDING_SUMMARY,
   LANDING_TITLE,
+  SEARCH_TRY_CHIPS,
   goalLandingFairRules,
   goalLandingSteps,
   goalLandingTrust,
@@ -46,6 +47,17 @@ import {
 
 // I18N-es-pt-landing (wave A): the singleton is the named exports, so the
 // English landing cannot drift while locale twins land in waves B and C.
+describe("SEARCH_TRY_CHIPS (D-477, D-758)", () => {
+  it("carries the preset destination for each chip", () => {
+    expect(SEARCH_TRY_CHIPS).toEqual([
+      { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
+      { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
+      { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
+      { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },
+    ]);
+  });
+});
+
 describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
   it("carries the exact named-export values", () => {
     expect(LANDING_EN.title).toBe(LANDING_TITLE);
@@ -87,6 +99,7 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
     expect(LANDING_EN.footerCols).toBe(GOAL_FOOTER_COLS);
     expect(LANDING_EN.costCopy).toBe(LANDING_REFERRAL_COST);
     expect(LANDING_EN.global).toBe(GLOBAL_LANDING);
+    expect(GLOBAL_LANDING.createAccountLink).toBe("New here? Create a free account");
     expect(LANDING_EN.goalH1).toBe(GOAL_LANDING_H1);
   });
 

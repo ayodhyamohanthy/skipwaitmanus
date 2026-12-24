@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref, referrerSignInHref } from "@/lib/referrerSignIn";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
 import EmailReviewAction from "../../EmailReviewAction";
 
@@ -76,11 +76,12 @@ describe("direct email-review step-up", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderPage();
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(signIn.getAttribute("href")).toBe(referrerSignInHref("/email-review/" + "g".repeat(48)));
+    expect(signIn.getAttribute("href")).toBe(referDoorHref("/email-review/" + "g".repeat(48)));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Use your company email.");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 
   it("shows an unavailable review link in plain language", async () => {
@@ -120,5 +121,30 @@ describe("direct email-review step-up", () => {
     await screen.findByText(/couldn.t check your work email/i, {}, { timeout: 5000 });
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(document.querySelector('a[href*="/api/auth/otp"]')).toBeNull();
+  });
+
+  it("the unverified work-email step-up message offers the sign-in/verify route", async () => {
+    reviewLinkReplies = [CODE_REQUIRED];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      if (String(input) === ACCESS) return { ok: true, status: 200, json: async () => ({ verifiedCompanyAccess: false, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" }) };
+      return fetchMock(input);
+    }));
+    renderPage();
+    expect(await screen.findByText(/needs a verified work email/i)).toBeTruthy();
+    const verify = screen.getByRole("link", { name: "Verify your work email" });
+    expect(verify.getAttribute("href")).toBe(referrerSignInHref("/email-review/" + "g".repeat(48)));
+  });
+
+  it("a failed work-email access read offers My Company Inbox beside Try again", async () => {
+    reviewLinkReplies = [CODE_REQUIRED];
+    let accessReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      if (String(input) === ACCESS && accessReads++ < 2) return { ok: false, status: 500, json: async () => ({ error: "Server error" }) };
+      return fetchMock(input);
+    }));
+    renderPage();
+    await screen.findByText(/couldn.t check your work email/i, {}, { timeout: 5000 });
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
   });
 });

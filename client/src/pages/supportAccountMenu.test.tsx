@@ -48,7 +48,8 @@ describe("Support account recovery (#1709)", () => {
     expect(page.container.querySelectorAll('[data-testid="goal-shell"]')).toHaveLength(1);
     expect(screen.queryByRole("navigation", { name: "Legal" })).toBeNull();
     expect(supportLinks()).toEqual(["/premium", "/requests", "/settings", "/settings"]);
-    const trigger = screen.getAllByRole("button", { name: "Account menu" })[0];
+    // PERF-phone-budget-2500-next: the account menu loads on demand, so wait for its chunk.
+    const trigger = (await screen.findAllByRole("button", { name: "Account menu" }))[0];
     if (!trigger) throw new Error("Signed-in support must expose the account menu");
     trigger.focus();
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });

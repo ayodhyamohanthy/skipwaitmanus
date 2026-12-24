@@ -6,8 +6,8 @@ import {
   PLAN_FAMILY,
 } from "./planFamily";
 
-/** Presentation only; release changes this source constant, never checkout eligibility. */
-export const EARLY_BIRD_OFFER_ENABLED = false;
+/** Presentation only; release (OFFER-early-bird-release, D-474) turns this on, never checkout eligibility. Rollback: set false. */
+export const EARLY_BIRD_OFFER_ENABLED = true;
 export const CLAIM_OFFER_HREF = "/plans?offer=early-bird";
 
 const freeAllowance = `${FREE_REFERRALS_PER_MONTH} free referrals every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}${FREE_ALLOWANCE_NO_CARRY_FORWARD ? "; no carry-forward" : ""}.`;

@@ -199,6 +199,9 @@ it("a qualified review claim cannot launder an unqualified latest legacy verdict
 it("standalone legacy core keeps external histories failclosed if support is absent", () => withFixture(f => {
  const dir = path.join(f.dir, "standalone"); mkdirSync(dir);
  writeFileSync(path.join(dir, "nextTaskCore.mjs"), readFileSync(path.join(root, "scripts/nextTaskCore.mjs")));
+ // PICKER-priority-strict: the core refuses rather than guessing when the priority rules are missing (D-509), so a
+ // standalone probe carries them; the fail-closed behaviour under test here is the external provenance, not the module.
+ writeFileSync(path.join(dir, "nextTaskPriority.mjs"), readFileSync(path.join(root, "scripts/nextTaskPriority.mjs")));
  const input = { tasks: [task], mainCi: { state: "green" }, branches: [[task.branch, { tipSha: f.head, tipMs: 0, work: true, markers: f.workMarkers }], ["agent/review/t", { tipMs: 0, markers: f.lockMarkers.slice(0, 1) }]], now: Date.now(), claimant: r };
  const code = `import {pickNextTask} from './nextTaskCore.mjs';const i=${JSON.stringify(input)};i.branches=new Map(i.branches);i.openPrs=new Map([['${task.branch}','https://example.test/pr']]);i.prCi=new Map([['${task.branch}',{state:'green',sha:'${f.head}'}]]);console.log(JSON.stringify(pickNextTask(i)));`;
  writeFileSync(path.join(dir, "probe.mjs"), code);

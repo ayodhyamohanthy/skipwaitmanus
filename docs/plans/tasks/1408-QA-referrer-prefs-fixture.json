@@ -1,0 +1,25 @@
+{
+  "id": "QA-referrer-prefs-fixture",
+  "title": "Prepare and restore the demo referrer’s saved settings and idle home for live QA captures",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-referrer-prefs-fixture.md",
+  "tier": 1,
+  "lane": "qa-referrer-prefs-fixture",
+  "branch": "agent/queue/qa-referrer-prefs-fixture-2",
+  "status": "todo",
+  "syncedTo": "D-1191",
+  "dependsOn": [],
+  "owns": [
+    "scripts/live-qa-referrer-prefs.mjs",
+    "scripts/liveQaReferrerPrefs.mjs",
+    "scripts/liveQaReferrerPrefs.test.ts",
+    ".github/workflows/live-qa.yml",
+    "scripts/liveQaWorkflows.test.ts",
+    "docs/plans/QA-automated-testers.md",
+    "docs/plans/QA-referrer-prefs-fixture.md",
+    "docs/plans/tasks/1408-QA-referrer-prefs-fixture.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1181: Add an isolated manual Live QA mode for the fixed D-393 demo pair. After its own protected merge, dispatch on main, verify restoration and hand four captures plus web/API SHAs to the P0 builder. Independent of #4843. Keep navigate read-only. D-1191 (24 Dec): landed in #5211; its first dispatch (run 51517411929) stopped at 9 New requests, over the limit of two. Reopened on agent/queue/qa-referrer-prefs-fixture-2 to raise NEW_LIMIT to 10 (every other D-1181 limit unchanged), then dispatch once on main and link the four captures for the P0 builder.",
+  "epic": "P0-referrer-prefs"
+}

@@ -2,7 +2,11 @@
 import { z } from "zod";
 import { boardDiscoveryBoardCandidateSchema, boardDiscoveryCandidateSchema, boardDiscoverySourceSchema, type BoardDiscoveryBoardCandidate, type BoardDiscoveryCandidate } from "../shared/boardDiscovery";
 import { jobsIndexStatusSchema } from "../shared/jobsIndex";
-import { COMMON_CRAWL_MAX_LINES, commonCrawlCollectionSchema, commonCrawlPageCountSchema, commonCrawlScopeSchema, type CommonCrawlScope } from "./boardDiscovery";
+import {
+  COMMON_CRAWL_MAX_COLLECTIONS, COMMON_CRAWL_MAX_LINES, boardDiscoveryWalkCollectionSchema, boardDiscoveryWalkStateSchema,
+  commonCrawlCollectionSchema, commonCrawlPageCountSchema, commonCrawlScopeSchema,
+  type BoardDiscoveryWalkCollection, type BoardDiscoveryWalkState, type CommonCrawlCollection, type CommonCrawlScope,
+} from "./boardDiscovery";
 import {
   BOARD_DISCOVERY_MAX_DATA_DISPATCHES, BOARD_DISCOVERY_MAX_REQUESTS_PER_MONTH, BOARD_DISCOVERY_MAX_STEP_ATTEMPTS,
   boardDiscoveryCandidateStateSchema, boardDiscoveryCollectionIsObservable, boardDiscoveryCursorStateSchema,
@@ -38,17 +42,32 @@ const enqueueCounts = z.strictObject({ inserted: count.max(COMMON_CRAWL_MAX_LINE
   .refine(value => value.inserted + value.refreshed + value.conflicted <= COMMON_CRAWL_MAX_LINES);
 const sameScope = (left: CommonCrawlScope, right: CommonCrawlScope): boolean => boardDiscoveryScopeKey(left) === boardDiscoveryScopeKey(right);
 
+/** D-616 (4): the walk records, per collection, its candidates, proven boards and admissions.
+ * The stored walk row is a reserved `boardDiscoveryCursors` row (`collection:<id>`): its own
+ * `collectionId` is the collection, `collectionEndpoint` holds the candidate id range its pages
+ * inserted (`first-last`, `0-0` while none), `totalPages` its candidates, `nextPage` its proven
+ * boards and `version` its admissions. `dataDispatches` is 1 on the row that records the month's
+ * walk finished (nothing older from 2023 is left). Its state is `reading` (the walk reads it
+ * now), `complete` (every scope finished it) or `capped` (its proven yield stopped the rest). */
+export { boardDiscoveryWalkCollectionSchema, boardDiscoveryWalkStateSchema };
+export type { BoardDiscoveryWalkCollection, BoardDiscoveryWalkState };
+export const boardDiscoveryWalkStateEmpty: BoardDiscoveryWalkState = { collections: [], finished: false };
+
+/** One collection's reserved cursor scope: never a `matchType:host` scope key. */
+export const BOARD_DISCOVERY_WALK_SCOPE_PREFIX = "collection:";
+
 /** Bounded restart read: select only this source/month/canonical scope, with no
  * upsert, lease, budget charge or other write. Off/policy checks precede store/DB
  * construction and every operational read. A missing row returns cursor:null.
  * The snapshot chooses metadata/count/page expectations only; it grants no
  * dispatch authority. reserveRequest MUST recheck the current locked cursor CAS.
+ * `walk` is this month's collection walk (D-616): every collection it chose, newest first.
  */
 export const boardDiscoveryReadProgressInputSchema = z.strictObject({ source, month, scope, now: at })
   .refine(value => value.month <= value.now.slice(0, 7));
 export type BoardDiscoveryReadProgressInput = z.infer<typeof boardDiscoveryReadProgressInputSchema>;
 export const boardDiscoveryReadProgressResultSchema = z.union([...refused,
-  z.strictObject({ status: z.literal("progress"), cursor: boardDiscoveryCursorStateSchema.nullable() }),
+  z.strictObject({ status: z.literal("progress"), cursor: boardDiscoveryCursorStateSchema.nullable(), walk: boardDiscoveryWalkStateSchema }),
 ]);
 export type BoardDiscoveryReadProgressResult = z.infer<typeof boardDiscoveryReadProgressResultSchema>;
 // Also expose the exact schema names in the restart-read handoff; both spellings
@@ -110,6 +129,27 @@ export const boardDiscoveryReserveRequestResultSchema = z.union([...refused, sta
 ]);
 export type BoardDiscoveryReserveRequestResult = z.infer<typeof boardDiscoveryReserveRequestResultSchema>;
 
+/** D-616 (3): a scope done with its collection (complete or capped) asks the month's walk to
+ * advance. Every scope must finish one collection before the next starts, so the answer waits
+ * until they have; then the finished collection is recorded (or skipped for its proven yield),
+ * the next newer crawl pre-empts, and this scope is reset for the walk's collection, or joins
+ * another scope's (`join`, its cursor pinned for the count step). No request is reserved here. */
+export const boardDiscoveryAdvanceWalkInputSchema = z.strictObject({
+  source, month, scope, owner, now: at, cursorVersion: count,
+}).refine(value => value.month === value.now.slice(0, 7));
+export type BoardDiscoveryAdvanceWalkInput = z.infer<typeof boardDiscoveryAdvanceWalkInputSchema>;
+export const boardDiscoveryAdvanceWalkResultSchema = z.union([...refused, stale,
+  z.strictObject({ status: z.literal("waiting") }),
+  z.strictObject({
+    status: z.literal("ready"), cursor: boardDiscoveryCursorStateSchema, walk: boardDiscoveryWalkStateSchema,
+    join: commonCrawlCollectionSchema.nullable(),
+  }).refine(value => value.join === null
+    ? value.cursor.state === "pending" && value.cursor.collectionId === null && value.cursor.collectionEndpoint === null
+    : value.cursor.state === "pending" && value.cursor.collectionId === value.join.id && value.cursor.collectionEndpoint === value.join.endpoint
+      && value.walk.collections.some(entry => entry.state === "reading" && entry.collection.id === value.join?.id)),
+]);
+export type BoardDiscoveryAdvanceWalkResult = z.infer<typeof boardDiscoveryAdvanceWalkResultSchema>;
+
 /** Validate under source -> month -> cursor locks immediately before a NEW mutation
  * or dispatch, using a fresh injected application clock AFTER lock acquisition.
  * Recheck immediately before transaction completion; crossing expiry rolls back
@@ -142,7 +182,9 @@ const successSchema = z.discriminatedUnion("kind", [
  * a complete validated page and advances it. Empty pages still advance one known page;
  * only totalPages establishes completion. Success resets attempts for the NEXT step.
  */
-export const boardDiscoveryCommitPageInputSchema = z.strictObject({ request: boardDiscoveryRequestSchema, now: at, result: successSchema })
+export const boardDiscoveryCommitPageInputSchema = z.strictObject({ request: boardDiscoveryRequestSchema, now: at, result: successSchema,
+  /** D-616 (3): a metadata step found no older collection left from 2023: the month's walk is done. */
+  walk: z.strictObject({ finished: z.literal(true) }).optional() })
   .refine(value => value.now >= value.request.reservedAt && value.request.kind === value.result.kind
     && (value.result.kind !== "metadata" || boardDiscoveryCollectionIsObservable(value.result.collection, value.now))
     && (value.result.kind !== "page" || value.result.candidates.every(candidate => boardDiscoveryCandidateMatchesScope(candidate, value.request.scope))));
@@ -226,6 +268,7 @@ export interface BoardDiscoveryStore {
   reserveRequest(input: BoardDiscoveryReserveRequestInput): Promise<BoardDiscoveryReserveRequestResult>;
   commitPage(input: BoardDiscoveryCommitPageInput): Promise<BoardDiscoveryCommitPageResult>;
   recordSourceFailure(input: BoardDiscoveryRecordSourceFailureInput): Promise<BoardDiscoveryRecordSourceFailureResult>;
+  advanceWalk(input: BoardDiscoveryAdvanceWalkInput): Promise<BoardDiscoveryAdvanceWalkResult>;
   claimDueCandidates(input: BoardDiscoveryClaimDueCandidatesInput): Promise<BoardDiscoveryClaimDueCandidatesResult>;
   completeCandidate(input: BoardDiscoveryCompleteCandidateInput): Promise<BoardDiscoveryCompleteCandidateResult>;
 }
@@ -233,6 +276,7 @@ export const boardDiscoveryStoreResultSchemas = Object.freeze({
   readProgress: boardDiscoveryReadProgressResultSchema,
   enqueueBatch: boardDiscoveryEnqueueBatchResultSchema, reserveRequest: boardDiscoveryReserveRequestResultSchema,
   commitPage: boardDiscoveryCommitPageResultSchema, recordSourceFailure: boardDiscoveryRecordSourceFailureResultSchema,
+  advanceWalk: boardDiscoveryAdvanceWalkResultSchema,
   claimDueCandidates: boardDiscoveryClaimDueCandidatesResultSchema, completeCandidate: boardDiscoveryCompleteCandidateResultSchema,
 });
 

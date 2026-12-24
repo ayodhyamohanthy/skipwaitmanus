@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { CLAIM_LAPSE_MS } from "./referral";
 
-// CLARIFY-contracts (D-475): no route or UI is enabled by this contract-only build.
-export const PRE_ACCEPT_QUESTION_ENABLED = false;
+// CLARIFY-release (D-475, D-497): one anonymous question and one reply per claim before
+// acceptance, live on the routes and UI below. Setting this false is the one-line rollback:
+// every route answers 404 and both panels render nothing.
+export const PRE_ACCEPT_QUESTION_ENABLED = true;
 export const PRE_ACCEPT_QUESTION_MAX_LENGTH = 280;
 export const PRE_ACCEPT_REPLY_MAX_LENGTH = 500;
 export const PRE_ACCEPT_QUESTION_PRIVACY_LINE =

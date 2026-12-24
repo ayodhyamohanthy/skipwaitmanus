@@ -4,6 +4,9 @@ import {
   companyResponseTimeAdminResponseSchema, companyResponseTimeResponseSchema, roundCompanyResponseTimeHours,
   type CompanyResponseTimeAdminResponse, type CompanyResponseTimeResponse,
 } from "@shared/companyResponseTime";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
+
+const DECISION_ACTIONS: ReadonlySet<string> = new Set(REFERRAL_DECISION_ACTIONS);
 
 type Clock = Date | string | null;
 export type CompanyResponseTimeRequestRow = Readonly<{
@@ -87,7 +90,7 @@ export function buildCompanyResponseTime(
         typeof row.excludedActor !== "boolean" || (row.canonicalPersonId !== null && !isId(row.canonicalPersonId))) {
       throw new CompanyResponseTimeSnapshotError();
     }
-    if (row.action !== "approve" && row.action !== "pass") continue;
+    if (!DECISION_ACTIONS.has(row.action)) continue;
     const at = milliseconds(row.createdAt);
     // Any unknown answer clock prevents proof that a different event really came first.
     if (at === null) { unorderable.add(row.requestId); continue; }

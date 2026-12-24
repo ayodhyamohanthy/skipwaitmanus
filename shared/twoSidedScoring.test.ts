@@ -9,8 +9,8 @@ import {
 } from "./twoSidedScoring";
 
 describe("twoSidedScoring contracts (D-478)", () => {
-  it("keeps TRUST_SCORING_ENABLED false until release verification and preserves building_record under floor", () => {
-    expect(TRUST_SCORING_ENABLED).toBe(false);
+  it("is released and preserves building_record under floor", () => {
+    expect(TRUST_SCORING_ENABLED).toBe(true);
     expect(TRUST_SCORING_MIN_SAMPLE).toBe(3);
 
     const earlyReferrer = computeReferrerQualityScore({
@@ -138,6 +138,6 @@ describe("twoSidedScoring contracts (D-478)", () => {
       referrer: null,
       seeker: null,
     });
-    expect(parsed.enabled).toBe(false);
+    expect(parsed.enabled).toBe(true);
   });
 });

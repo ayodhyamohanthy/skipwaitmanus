@@ -20,8 +20,9 @@ export function PersonRequestHistory({ person, getToken }: { person: string; get
       ) : history.data.length === 0 ? (
         <GoalEmptyState title="No referral requests for this person." body="Requests they send, receive or act on appear here." />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Referral request history table" tabIndex={0} className="overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none">
+          <table aria-label="Referral request history" className="w-full min-w-[640px] text-left">
             <thead>
               <tr className="border-b border-g-hairline text-g-label text-g-ink-3">
                 <th scope="col" className="px-4 py-3 font-medium">Time</th>

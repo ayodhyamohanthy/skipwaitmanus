@@ -7,7 +7,7 @@
 import { z } from "zod";
 
 /** Flips to true only in TRUST-scoring-release after captures and zero-PII proof. */
-export const TRUST_SCORING_ENABLED = false;
+export const TRUST_SCORING_ENABLED = true;
 /** Minimum decided/confirmed sample before computing a numeric 0-100 score. */
 export const TRUST_SCORING_MIN_SAMPLE = 3;
 /** Minimum decided/confirmed sample with 0 landed interviews before flagging a check. */

@@ -31,4 +31,25 @@ describe("private notification routes", () => {
     expect(readCalls).toEqual([{ userId: 41, notificationId: 99 }]);
     expect(activity).toContainEqual(expect.objectContaining({ actorUserId: 41, action: "notification.read" }));
   });
+
+  it("passes the withdrawn-request state through for a stale referrer alert and leaves ordinary alerts unchanged", async () => {
+    const app = express(); app.use(express.json());
+    registerPrivateReferralRoutes(app, {
+      resolveIdentity: async () => ({ account: { id: 41, openId: "workos-member" } }),
+      dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example/resume.pdf",
+      createReferralAttachment: async () => ({ id: 1, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }), getAccessibleReferralAttachment: async () => undefined,
+      saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }),
+      listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
+      listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
+      listNotifications: async () => [
+        { id: 7, category: "referral", kind: "ask_new", refId: 77, requestWithdrawn: true, title: "A private referral request is available", body: "Review it", readAt: null, createdAt: new Date("2026-08-19T09:00:00.000Z") },
+      ],
+      markNotificationRead: async () => ({ success: true }),
+      recordActivity: async () => undefined,
+    } as never);
+    const listed = await request(app).get("/api/notifications");
+    expect(listed.status).toBe(200);
+    expect(listed.body.notifications[0]).toMatchObject({ id: 7, kind: "ask_new", refId: 77, requestWithdrawn: true });
+  });
 });

@@ -1,0 +1,22 @@
+{
+  "id": "PICKER-claim-report-tolerance",
+  "title": "Claims and other scoped picker writes stop with 'authoritative refs kept changing' because another task's report landed on the shared report log while the picker read: adopt only other tasks' appended empty Report commits in the scoped write guard (D-470, D-324, D-372)",
+  "row": "PICKER",
+  "packet": "docs/plans/PICKER-claim-report-tolerance.md",
+  "tier": 2,
+  "lane": "picker-claim-report-tolerance",
+  "branch": "agent/queue/picker-claim-report-tolerance",
+  "status": "todo",
+  "syncedTo": "D-1056",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskAuthoritativeRefs.test.ts",
+    "docs/plans/PICKER-claim-report-tolerance.md",
+    "docs/plans/tasks/1364-PICKER-claim-report-tolerance.json",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "D-470/D-324 picker defect repair (D-372, D-202, D-085): measured 22 Dec 2026 21:59Z-22:45Z, claim attempts on the shared clone and on a fresh full clone of main 782f40d68 each ended after three snapshot rereads in 'STOP: authoritative refs kept changing' (exit 2), while reports landed on agent/reports/log every 1-5 minutes; last claim/heartbeat marker on origin was ~99 minutes old. requireCurrentRefs (scripts/next-task.mjs:580-603) compares the whole shared report log exactly for every scoped write, so another task's report appended during the 1.5-2 minute read invalidates the write; reportParentFor (:1419-1445, D-372) already tolerates this for the report command only. Fix per packet docs/plans/PICKER-claim-report-tolerance.md: add adoptUnrelatedReportAppends(scope) and call it in requireCurrentRefs when the only moved scoped ref is agent/reports/log: fetch the log, prove append-only history (fast-forward, no merges) of file-free recognized Report markers with a non-empty who and a task id outside scope.taskIds, then adopt the new sha; creation, same-task, unknown, file-changing, merge, rewritten or unreadable history still throws RefSnapshotChanged. Red-first cases in scripts/nextTaskAuthoritativeRefs.test.ts (claim proceeds while another task's reports keep arriving; same-task report still stops; non-report commit still stops). No product, route, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-claim-report-tolerance.md."
+}

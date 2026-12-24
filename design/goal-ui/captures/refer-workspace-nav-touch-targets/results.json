@@ -1,0 +1,594 @@
+{
+  "base": "http://127.0.0.1:3101",
+  "generatedAt": "2026-12-22T07:02:30.219Z",
+  "results": [
+    {
+      "route": "referrer",
+      "path": "/referrer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-320.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Your private impact",
+          "box": {
+            "width": 137.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 137.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer",
+      "path": "/referrer",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-390.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Your private impact",
+          "box": {
+            "width": 137.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 137.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer",
+      "path": "/referrer",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "referrer-1280.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Your private impact",
+          "box": {
+            "width": 137.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 137.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer-impact",
+      "path": "/referrer/impact",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-impact-320.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer-impact",
+      "path": "/referrer/impact",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-impact-390.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer-impact",
+      "path": "/referrer/impact",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "referrer-impact-1280.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer?view=setup",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-setup-320.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Your private impact",
+          "box": {
+            "width": 137.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 137.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer?view=setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-setup-390.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Your private impact",
+          "box": {
+            "width": 137.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 137.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer?view=setup",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "referrer-setup-1280.png",
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Overview",
+          "box": {
+            "width": 89.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 89.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request queue",
+          "box": {
+            "width": 126.7,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 126.7,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Setup & capacity",
+          "box": {
+            "width": 140.1,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 140.1,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Your private impact",
+          "box": {
+            "width": 137.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 137.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    }
+  ]
+}

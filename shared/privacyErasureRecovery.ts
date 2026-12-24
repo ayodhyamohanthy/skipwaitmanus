@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ERASURE_LOG_PREFIX, ERASURE_STEPS, erasureFailureReasonSchema, erasureLogSchema, erasureStepStateSchema, type ErasureLog } from "./privacyErasure";
+import { ERASURE_LOG_PREFIX, ERASURE_STEPS, erasureCompletionResponseSchema, erasureFailureReasonSchema, erasureLogSchema, erasureStepStateSchema, type ErasureLog } from "./privacyErasure";
 
 // ERASURE_STEPS remains the frozen erasure-v1 wire order, not the v2 execution order.
 export const ERASURE_DELETION_STEPS = [
@@ -162,7 +162,10 @@ export const erasureRecoveryAdminViewSchema = z.strictObject({
 }).refine(view => (view.status === "completed") === (view.action === "complete")
   && (view.status !== "completed" || (view.deletionConfirmed && view.legacyNotice === "none"
     && ((view.notification === "sent" && view.recipient === "purged")
-      || (view.notification === "not_needed" && view.recipient === "verified_absent")))), "A completed view must expose settled recovery");
+      || (view.notification === "not_needed" && view.recipient === "verified_absent")))), "A completed view must expose settled recovery")
+  .refine(view => view.action !== "send_notice" || (view.deletionConfirmed && view.recipient === "encrypted"
+    && view.legacyNotice === "none" && (view.notification === "pending" || view.notification === "failed")),
+    "Sending requires confirmed deletion, an encrypted recipient and a pending or definitively failed notice without legacy uncertainty");
 export function erasureRecoveryAdminView(value: ErasureRecoveryReceipt, at: string) {
   const receipt = erasureRecoveryReceiptSchema.parse(value);
   return erasureRecoveryAdminViewSchema.parse({
@@ -192,3 +195,12 @@ export function decodeLegacyErasureRecovery(resolution: string | null): LegacyEr
     return { kind: "legacy", log, requiresReverification: true, noticeMayHaveBeenSent: /^[dn]{6}/.test(log.s) };
   } catch { return { kind: "invalid" }; }
 }
+
+/** The completion response with the optional strict admin recovery view (never scope, envelope or receipts). */
+export const erasureRecoveryCompletionResponseSchema = erasureCompletionResponseSchema.extend({
+  recovery: erasureRecoveryAdminViewSchema.optional(),
+}).refine(({ request, erasure }) => (request.status === "completed") === (erasure.outcome === "completed"),
+  "Request status must match the erasure outcome")
+  .refine(({ request, recovery }) => !recovery || (recovery.requestId === request.id && recovery.status === request.status),
+    "Recovery must match the request ID and status");
+export type ErasureRecoveryAdminView = z.infer<typeof erasureRecoveryAdminViewSchema>;

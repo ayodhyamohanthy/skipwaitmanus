@@ -1,0 +1,68 @@
+{
+  "note": "Fictional local fixtures; build has INSIDER_PREP_NOTE_ENABLED = true.",
+  "cases": [
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "sentOverflow": 0,
+      "posts": [
+        {
+          "firstScreenFocus": "A system-design discussion on reliability trade-offs.",
+          "highlight": "Your incident review and the 40% latency cut.",
+          "publicResourceUrl": "https://engineering.acme.com/interview-guide",
+          "confidentialityConfirmed": true
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "files": [
+        "prep-note-form-1280.png",
+        "prep-note-sent-1280.png"
+      ]
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "sentOverflow": 0,
+      "posts": [
+        {
+          "firstScreenFocus": "A system-design discussion on reliability trade-offs.",
+          "highlight": "Your incident review and the 40% latency cut.",
+          "publicResourceUrl": "https://engineering.acme.com/interview-guide",
+          "confidentialityConfirmed": true
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "files": [
+        "prep-note-form-390.png",
+        "prep-note-sent-390.png"
+      ]
+    },
+    {
+      "label": "320",
+      "width": 320,
+      "height": 640,
+      "overflow": 0,
+      "sentOverflow": 0,
+      "posts": [
+        {
+          "firstScreenFocus": "A system-design discussion on reliability trade-offs.",
+          "highlight": "Your incident review and the 40% latency cut.",
+          "publicResourceUrl": "https://engineering.acme.com/interview-guide",
+          "confidentialityConfirmed": true
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "files": [
+        "prep-note-form-320.png",
+        "prep-note-sent-320.png"
+      ]
+    }
+  ]
+}

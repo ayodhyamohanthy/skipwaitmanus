@@ -112,12 +112,22 @@ describe("UnifiedInbox", () => {
     expect(screen.queryByText("No conversations yet.")).toBeNull();
   });
 
-  it("renders an honest empty state pointing at explore", async () => {
+  it("renders an honest referrer empty state pointing at the company queue, never Find a referrer", async () => {
     stubAll([], [], []);
     renderInbox();
     expect(await screen.findByText("No conversations yet.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Find a referrer" }).getAttribute("href")).toBe("/explore");
+    expect(screen.getByRole("link", { name: "Review new requests" }).getAttribute("href")).toBe("/queue");
+    expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
     expect(screen.queryByText(/Review queue/)).toBeNull();
+  });
+
+  it("renders a seeker's empty state pointing at explore", async () => {
+    stubAll([], [], []);
+    userState.user = PERSONAL_USER;
+    replies.access = UNVERIFIED_ACCESS;
+    renderInbox();
+    expect(await screen.findByText("No conversations yet.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find a referrer" }).getAttribute("href")).toBe("/explore");
   });
 
   it("opens a verified referrer's new request from its row and next step, without a separate queue", async () => {
@@ -242,6 +252,7 @@ describe("UnifiedInbox", () => {
     expect(screen.getByRole("heading", { name: "Keep your referrals moving." })).toBeTruthy();
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 });

@@ -1,0 +1,407 @@
+{
+  "observedAtUtc": "2026-12-17T10:49:14.906Z",
+  "origin": "https://skipwait.me",
+  "healthReady": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "state": "ready",
+      "service": "skipwait-api",
+      "commitSha": "3d3e39e6502beba8bd89e26b64123ca8d8160367"
+    }
+  },
+  "health": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "service": "skipwait-api",
+      "commitSha": "3d3e39e6502beba8bd89e26b64123ca8d8160367",
+      "schemaReconciled": true,
+      "schemaReconcileState": "ready"
+    }
+  },
+  "home": {
+    "status": 200,
+    "gitCommit": "fd1ce0fbfddec53c469aa37256eb507e13e44479"
+  },
+  "llmsTxt": {
+    "status": 200,
+    "similarLinePresent": true
+  },
+  "directoryCount": 254,
+  "relatedTargetCount": 16,
+  "targets": [
+    {
+      "slug": "skipwait",
+      "industry": "Technology",
+      "functions": [
+        "Engineering",
+        "Product",
+        "Design"
+      ],
+      "related": [
+        "pinterest"
+      ],
+      "referrerPresence": "present"
+    },
+    {
+      "slug": "wipro",
+      "industry": "Technology services",
+      "functions": [
+        "Engineering",
+        "Data",
+        "Operations"
+      ],
+      "related": [
+        "tcs",
+        "infosys",
+        "cognizant"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "tcs",
+      "industry": "Technology services",
+      "functions": [
+        "Engineering",
+        "Data",
+        "Operations"
+      ],
+      "related": [
+        "wipro",
+        "infosys",
+        "cognizant"
+      ],
+      "referrerPresence": "present"
+    },
+    {
+      "slug": "pinterest",
+      "industry": "Technology",
+      "functions": [
+        "Engineering",
+        "Data",
+        "Operations"
+      ],
+      "related": [
+        "skipwait"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "accenture",
+      "industry": "Consulting and technology services",
+      "functions": [
+        "Consulting",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "capgemini",
+        "capco"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "capgemini",
+      "industry": "Consulting and technology services",
+      "functions": [
+        "Consulting",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "accenture",
+        "capco"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "infosys",
+      "industry": "Technology services",
+      "functions": [
+        "Consulting",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "wipro",
+        "tcs",
+        "cognizant"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "cognizant",
+      "industry": "Technology services",
+      "functions": [
+        "Consulting",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "wipro",
+        "tcs",
+        "infosys"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "kraken",
+      "industry": "Crypto and financial services",
+      "functions": [
+        "Engineering",
+        "Product",
+        "Operations"
+      ],
+      "related": [
+        "coinbase",
+        "gemini"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "blackrock",
+      "industry": "Investment management",
+      "functions": [
+        "Finance",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "blackstone"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "coinbase",
+      "industry": "Crypto and financial services",
+      "functions": [
+        "Engineering",
+        "Product",
+        "Operations"
+      ],
+      "related": [
+        "kraken",
+        "gemini"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "gemini",
+      "industry": "Crypto and financial services",
+      "functions": [
+        "Engineering",
+        "Product",
+        "Operations"
+      ],
+      "related": [
+        "kraken",
+        "coinbase"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "capco",
+      "industry": "Consulting and technology services",
+      "functions": [
+        "Consulting",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "accenture",
+        "capgemini"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "blackstone",
+      "industry": "Investment management",
+      "functions": [
+        "Finance",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "blackrock"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "bnp-paribas",
+      "industry": "Banking and financial services",
+      "functions": [
+        "Finance",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "societe-generale"
+      ],
+      "referrerPresence": "none"
+    },
+    {
+      "slug": "societe-generale",
+      "industry": "Banking and financial services",
+      "functions": [
+        "Finance",
+        "Technology",
+        "Operations"
+      ],
+      "related": [
+        "bnp-paribas"
+      ],
+      "referrerPresence": "none"
+    }
+  ],
+  "similarResponses": [
+    {
+      "slug": "wipro",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "pinterest",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "accenture",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "capgemini",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "infosys",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "cognizant",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "kraken",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "blackrock",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "coinbase",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "gemini",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "capco",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "blackstone",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "bnp-paribas",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    },
+    {
+      "slug": "societe-generale",
+      "status": 200,
+      "cacheControl": "no-store",
+      "body": {
+        "companies": []
+      }
+    }
+  ],
+  "presentRelated": [
+    "tcs",
+    "skipwait"
+  ],
+  "presentRelatedJobs": [
+    {
+      "slug": "tcs",
+      "status": 200,
+      "body": {
+        "jobs": [],
+        "facets": {
+          "locations": {},
+          "levels": {},
+          "functions": {}
+        },
+        "source": null,
+        "syncedAt": null,
+        "completeness": "unavailable"
+      }
+    },
+    {
+      "slug": "skipwait",
+      "status": 200,
+      "body": {
+        "jobs": [],
+        "facets": {
+          "locations": {},
+          "levels": {},
+          "functions": {}
+        },
+        "source": null,
+        "syncedAt": null,
+        "completeness": "unavailable"
+      }
+    }
+  ]
+}

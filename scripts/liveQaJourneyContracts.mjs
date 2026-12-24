@@ -6,14 +6,18 @@ export const DEMO = Object.freeze({ seeker: ACCOUNTS.seeker.email, referrer: ACC
 export const SANDBOX_COMPANY = Object.freeze({
   slug: "wipro", domain: "wipro.com", jobUrl: "https://careers.wipro.com/job/Software-Engineer/213488-en_US",
 });
+// The submit button stays disabled for a blank query. Time the D-506 field a seeker can type in,
+// not the adjacent location combobox or another primary action.
+export const EXPLORE_SEARCH_INPUT = '[data-testid="goal-search-input"] input[aria-label="Job title, company or job link"]:is([role="combobox"], [type="search"]):enabled:not([readonly], [aria-disabled="true"], [aria-busy="true"])';
+
 const positiveId = z.number().int().positive();
 const successReply = body => z.object({ status: z.literal(200), body });
 const directoryProjection = z.object({ company: z.object({
   slug: z.literal(SANDBOX_COMPANY.slug), name: z.literal("Wipro"),
   domains: z.array(z.string().min(1)).refine(domains => domains.includes(SANDBOX_COMPANY.domain)),
 }) });
-const uploadProjection = z.object({ status: z.literal(201), body: z.object({
-  id: positiveId, fileName: z.literal("qa-demo-resume.png"), mimeType: z.literal("image/png"),
+const uploadProjection = (fileName) => z.object({ status: z.literal(201), body: z.object({
+  id: positiveId, fileName: z.literal(fileName), mimeType: z.literal("image/png"),
   fileSize: z.number().int().positive(), url: z.string(),
 }) }).refine(reply => reply.body.url === `/api/documents/${reply.body.id}`);
 const createdProjection = z.object({ status: z.union([z.literal(200), z.literal(201)]), body: z.object({
@@ -60,8 +64,8 @@ export function directoryCompany(body) {
 }
 
 /** Take an upload id only after its metadata and exact private URL validate. */
-export function uploadedAttachment(reply) {
-  const parsed = uploadProjection.safeParse(reply);
+export function uploadedAttachment(reply, fileName = "qa-demo-resume.png") {
+  const parsed = uploadProjection(fileName).safeParse(reply);
   return parsed.success ? parsed.data.body.id : null;
 }
 

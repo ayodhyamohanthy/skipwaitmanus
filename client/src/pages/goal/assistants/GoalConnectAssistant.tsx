@@ -7,6 +7,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { GoalButton as Button, GoalField, GoalTextInput, useOnlineStatus } from "@/components/goal";
 import { AssistantLayout, NetworkButton, NextStep } from "./AssistantLayout";
 import { Section as Panel } from "./AssistantLayout";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const PROVIDERS = ["chatgpt", "claude", "custom"] as const;
 type Provider = (typeof PROVIDERS)[number];
@@ -17,7 +18,7 @@ const CAN = [
   { label: "Search companies open to referrals", key: "read", locked: true },
   { label: "See your requests, alerts and replies", key: "read", locked: true },
   { label: "Draft referrals for you to review", key: "draft", locked: false },
-  { label: "Send a referral — only after you approve each one", key: "send", locked: false },
+  { label: "Send a referral — with your approval, or within the grant's limits when you turn on auto-send", key: "send", locked: false },
   { label: "Run paid tools — shows the referral cost, you approve first", key: "credits", locked: false },
 ] as const;
 
@@ -45,6 +46,7 @@ function callbackHost(redirectUri: string): string | null {
 }
 
 export default function GoalConnectAssistant() {
+  useGoalPageTitle("connectAssistant");
   // wouter's location is the path only; the OAuth request and state flags live in the query string.
   const queryString = useSearch();
   const { isSignedIn, isLoaded, getToken, signOut, openSignIn } = useAuth();
@@ -52,8 +54,9 @@ export default function GoalConnectAssistant() {
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const [stage, setStage] = useState<Stage>("consent");
-  // Kit default: every "It can" box starts ticked. Send and paid tools still need the member's
-  // approval on each use (server-enforced), and unverified OAuth clients get read and draft only.
+  // Kit default: every "It can" box starts ticked. Send uses the member's approval unless they turn
+  // on auto-send within the grant's limits (server-enforced, D-444/D-711); paid tools still need
+  // approval on each use, and unverified OAuth clients get read and draft only.
   const [checked, setChecked] = useState<string[]>(() => Array.from(new Set(CAN.map(item => item.key))));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");

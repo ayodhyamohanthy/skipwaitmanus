@@ -6,8 +6,10 @@ import { publicDemandSchema, demandLine } from "./companyDemand";
 import { jobCatalogProviderSchema, jobLevelSchema } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
 
-export const COMPANY_SEO_ENABLED = false;
+export const COMPANY_SEO_ENABLED = true;
 export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
+export const COMPANY_SEO_PUBLICATION_LIMIT = 10;
+export const COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES = COMPANY_SEO_MAX_BYTES * 10 + 4096;
 export const COMPANY_SEO_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const ORIGIN = "https://skipwait.me";
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -65,28 +67,69 @@ export type CompanySeoResolution =
   | { status: "resolved"; identity: CompanySeoIdentity; canonicalPath: string; redirect: boolean }
   | { status: "candidate"; domain: string; canonicalPath: string }
   | { status: "not_found" } | { status: "ambiguous" };
+export type CompanySeoResolver = (lookup: CompanySeoLookup) => CompanySeoResolution;
+
+function addDirectoryMatch(index: Map<string, CompanySeoDirectoryRecord[]>, key: string, row: CompanySeoDirectoryRecord): void {
+  const matches = index.get(key);
+  if (matches) matches.push(row);
+  else index.set(key, [row]);
+}
+
+/**
+ * Validate the complete directory once and index it in directory order, so one request that resolves
+ * many snapshots (the sitemap, a publications page, a refresh run) does not re-validate the whole directory per lookup.
+ * Records must be the complete authoritative directory, INCLUDING hidden rows.
+ */
+export function createCompanySeoResolver(records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolver {
+  const directory = z.array(companySeoDirectoryRecordSchema).safeParse(records);
+  if (!directory.success) return () => ({ status: "not_found" });
+  const bySlug = new Map<string, CompanySeoDirectoryRecord[]>();
+  const byDomain = new Map<string, CompanySeoDirectoryRecord[]>();
+  for (const row of directory.data) {
+    addDirectoryMatch(bySlug, row.slug, row);
+    const indexedDomains = new Set<string>();
+    for (const domain of [row.primaryDomain, ...row.aliasDomains]) {
+      if (indexedDomains.has(domain)) continue;
+      indexedDomains.add(domain);
+      addDirectoryMatch(byDomain, domain, row);
+    }
+  }
+  return lookup => {
+    const request = companySeoLookupSchema.safeParse(lookup);
+    if (!request.success) return { status: "not_found" };
+    const pick = request.data;
+    const matches = (pick.kind === "directory" ? bySlug.get(pick.slug) : byDomain.get(pick.domain)) ?? [];
+    if (matches.some(row => row.status === "hidden")) return { status: "not_found" };
+    if (matches.length > 1) return { status: "ambiguous" };
+    const row = matches[0];
+    if (row) {
+      const primaryOwners = byDomain.get(row.primaryDomain) ?? [];
+      if (primaryOwners.some(owner => owner.status === "hidden")) return { status: "not_found" };
+      if (primaryOwners.length !== 1) return { status: "ambiguous" };
+      const resolved: CompanySeoIdentity = { kind: "directory", slug: row.slug, domain: row.primaryDomain };
+      return { status: "resolved", identity: resolved, canonicalPath: pathOf(resolved), redirect: pick.kind === "worldwide" };
+    }
+    return pick.kind === "directory" ? { status: "not_found" }
+      : { status: "candidate", domain: pick.domain, canonicalPath: `/companies/${pick.domain}` };
+  };
+}
+
+/** Reuse the same validated indexes while a caller keeps an immutable directory view. */
+export function createCompanySeoResolverCache(): (records: readonly CompanySeoDirectoryRecord[]) => CompanySeoResolver {
+  const byView = new WeakMap<readonly CompanySeoDirectoryRecord[], CompanySeoResolver>();
+  return records => {
+    const existing = byView.get(records);
+    if (existing) return existing;
+    const resolve = createCompanySeoResolver(records);
+    byView.set(records, resolve);
+    return resolve;
+  };
+}
 
 /** Records must be the complete authoritative directory, INCLUDING hidden rows.
  * A candidate requires fresh server-side identity/owned-board proof before use. */
 export function resolveCompanySeoIdentity(lookup: CompanySeoLookup, records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolution {
-  const request = companySeoLookupSchema.safeParse(lookup);
-  const directory = z.array(companySeoDirectoryRecordSchema).safeParse(records);
-  if (!request.success || !directory.success) return { status: "not_found" };
-  const pick = request.data;
-  const matches = directory.data.filter(row => pick.kind === "directory" ? row.slug === pick.slug
-    : row.primaryDomain === pick.domain || row.aliasDomains.includes(pick.domain));
-  if (matches.some(row => row.status === "hidden")) return { status: "not_found" };
-  if (matches.length > 1) return { status: "ambiguous" };
-  const row = matches[0];
-  if (row) {
-    const primaryOwners = directory.data.filter(owner => owner.primaryDomain === row.primaryDomain || owner.aliasDomains.includes(row.primaryDomain));
-    if (primaryOwners.some(owner => owner.status === "hidden")) return { status: "not_found" };
-    if (primaryOwners.length !== 1) return { status: "ambiguous" };
-    const identity: CompanySeoIdentity = { kind: "directory", slug: row.slug, domain: row.primaryDomain };
-    return { status: "resolved", identity, canonicalPath: pathOf(identity), redirect: pick.kind === "worldwide" };
-  }
-  return pick.kind === "directory" ? { status: "not_found" }
-    : { status: "candidate", domain: pick.domain, canonicalPath: `/companies/${pick.domain}` };
+  return createCompanySeoResolver(records)(lookup);
 }
 
 const opportunityIdSchema = z.string().max(16).regex(/^[1-9][0-9]{0,15}$/)
@@ -204,16 +247,47 @@ export function createCompanySeoPublicationSchema(clock: () => number = () => Da
 export const companySeoPublicationSchema = createCompanySeoPublicationSchema();
 export type CompanySeoPublication = z.infer<typeof companySeoPublicationSchema>;
 
+/** Resolve aliases to primary domains before feeding publications. A continuation
+ * may advance past filtered inventory rows, including on an empty page. */
+export function createCompanySeoPublicationPageSchema(clock: () => number = () => Date.now()) {
+  return z.strictObject({
+    version: z.literal(1), publications: z.array(createCompanySeoPublicationSchema(clock)).max(COMPANY_SEO_PUBLICATION_LIMIT),
+    nextCursor: domainSchema.nullable(),
+  }).superRefine((page, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (new TextEncoder().encode(JSON.stringify(page)).length > COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES)
+      issue("Publication page exceeds its UTF-8 byte limit");
+    let previousDomain: string | null = null;
+    const paths = new Set<string>();
+    for (const publication of page.publications) {
+      const document = publication.document;
+      if (document.state !== "ready") continue;
+      const domain = document.identity.domain;
+      if (previousDomain !== null && domain <= previousDomain) issue("Publication domains must be distinct and ascending");
+      if (paths.has(document.canonicalPath)) issue("Publication canonical paths must be unique");
+      if (page.nextCursor !== null && page.nextCursor < domain) issue("Continuation must be at or beyond every publication domain");
+      previousDomain = domain;
+      paths.add(document.canonicalPath);
+    }
+  });
+}
+export const companySeoPublicationPageSchema = createCompanySeoPublicationPageSchema();
+export type CompanySeoPublicationPage = z.infer<typeof companySeoPublicationPageSchema>;
+
+/** Canonical URL for one identity; pure path, no document re-validation. */
+export function companySeoCanonicalUrl(identity: CompanySeoIdentity): string {
+  return `${ORIGIN}${pathOf(companySeoIdentitySchema.parse(identity))}`;
+}
+
 export function companySeoMetadata(document: CompanySeoDocument, nowMs: number = Date.now()) {
   if (document.state === "not_found") return {
     title: "Company not found", h1: "Company not found", description: "Search for a company to browse jobs and request a private referral.",
     canonicalUrl: null, robots: "noindex,follow" as const,
   };
-  const identity = companySeoIdentitySchema.parse(document.identity);
   return {
     title: `How to get a referral at ${document.name}`, h1: `How to get a referral at ${document.name}`,
     description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
-    canonicalUrl: `${ORIGIN}${pathOf(identity)}`, robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
+    canonicalUrl: companySeoCanonicalUrl(document.identity), robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
   };
 }
 /** Separate visible copy, never smuggled into metadata or a persisted snapshot. */
