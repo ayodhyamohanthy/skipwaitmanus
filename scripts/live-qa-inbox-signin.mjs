@@ -20,15 +20,20 @@ import {
   INBOX_WINDOW_MS,
   JOURNEY_PLAN,
   OTP_RESEND_COOLDOWN_SECONDS,
+  RESEND_CELL_SEND_LIMIT,
   ROLES,
+  SEND_WINDOW_LIMIT,
   SUMMARY_PATH,
   InboxProviderError,
   buildMailboxQuery,
+  completeJourneyClocks,
+  createSendClock,
   inboxSigninConfig,
   maskSecrets,
   parseMailboxResponse,
   pollForChallenge,
   redactSummary,
+  sendWindowWaitMs,
   sinkAddress,
 } from "./liveQaInboxSignin.mjs";
 
@@ -314,6 +319,17 @@ export async function runInboxSigninQa({
   };
   const sensitive = [];
   const redact = text => maskSecrets(text, sensitive);
+  const sendStarts = [];
+  // Pace sends inside the server's five-per-ten-minute fixed windows: a resend cell also needs its cooldown probe to
+  // land inside that window, so it starts only while three sends are spent (one send and one probe still fit).
+  const waitForSendWindow = async limit => {
+    while (true) {
+      const waitMs = sendWindowWaitMs({ nowMs: nowMs(), sendStarts, limit });
+      if (waitMs <= 0) return;
+      log(redact(`send window full; waiting ${Math.ceil(waitMs / 1000)}s for the next ten-minute window`));
+      await sleep(waitMs);
+    }
+  };
   const writeSummary = async () => {
     summary.finishedAt = iso(nowMs());
     const redacted = redactSummary(summary);
@@ -407,15 +423,14 @@ export async function runInboxSigninQa({
           if (response?.status() !== 200) fail("sign_in_page_unavailable");
           journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "start", secrets: sensitive, makeDir }));
           await page.locator(`#${account.emailFieldId}`).fill(account.email, { timeout: TIMEOUT });
+          await waitForSendWindow(cell.needsResend ? RESEND_CELL_SEND_LIMIT : SEND_WINDOW_LIMIT);
           if (cell.needsResend) await alignToFreshBucket({ getNowMs: nowMs, sleep, windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000 });
           const sent = await submitEmailForCode({ page, account, getNowMs: nowMs, sleep, redact });
-          const sendClock = {
+          sendStarts.push(sent.requestStartedAt);
+          const sendClock = createSendClock({
             requestStartedAt: iso(sent.requestStartedAt),
             requestEndedAt: iso(sent.requestEndedAt),
-            inboxReceivedAt: null,
-            completedAt: null,
-            providerLatencyMs: null,
-          };
+          });
           journey.clocks.push(sendClock);
           journey.counts.sends += 1;
           step("send", true, sent.status);
@@ -466,6 +481,7 @@ export async function runInboxSigninQa({
           let resentChallenge = null;
           if (cell.needsResend) {
             await waitUntilAllowed({ getNowMs: nowMs, sleep, notBeforeMs: resendNotBeforeMs });
+            await waitForSendWindow(SEND_WINDOW_LIMIT);
             const resendStartedAt = nowMs();
             const resend = await apiSendCode({ context, account, redact, sleep, getNowMs: nowMs });
             const resendEndedAt = nowMs();
@@ -473,13 +489,11 @@ export async function runInboxSigninQa({
               step("resend-sent", false, resend.status, resend.status === 429 ? "rate_limited" : "send_failed");
               fail(resend.status === 429 ? "rate_limited" : "send_failed");
             }
-            const resendClock = {
+            sendStarts.push(resendStartedAt);
+            const resendClock = createSendClock({
               requestStartedAt: iso(resendStartedAt),
               requestEndedAt: iso(resendEndedAt),
-              inboxReceivedAt: null,
-              completedAt: null,
-              providerLatencyMs: null,
-            };
+            });
             journey.clocks.push(resendClock);
             journey.counts.sends += 1;
             let resent;
@@ -534,7 +548,7 @@ export async function runInboxSigninQa({
           const hasSession = cookies.some(cookie => cookie.name === "app_session_id" && cookie.value.length > 0);
           step("authenticated", identityOk && hasSession, 200, identityOk && hasSession ? null : "identity_unverified");
           if (!identityOk || !hasSession) fail("identity_unverified");
-          journey.clocks[0].completedAt = iso(nowMs());
+          completeJourneyClocks(journey.clocks, iso(nowMs()));
           journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "destination", secrets: sensitive, makeDir }));
           if (cell.needsResend) {
             // Replay refusal for the spent code or link and for the still-live one from the resend: success consumed all live codes or links.

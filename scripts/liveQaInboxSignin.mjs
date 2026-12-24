@@ -15,6 +15,12 @@ export const INBOX_POLL_TIMEOUT_MS = 120_000;
 export const INBOX_POLL_INTERVAL_MS = 3_000;
 export const INBOX_CLOCK_SKEW_MS = 5_000;
 export const OTP_RESEND_COOLDOWN_SECONDS = 30;
+/** The server allows five sends per fixed ten-minute window per address and per IP (server/workEmailOtp.ts). */
+export const SEND_WINDOW_MS = 600_000;
+export const SEND_WINDOW_LIMIT = 5;
+/** A resend cell needs room for its first send plus its immediate cooldown probe: 3 used + 1 send + 1 probe = 5. */
+export const RESEND_CELL_SEND_LIMIT = 4;
+const SEND_WINDOW_MARGIN_MS = 5_000;
 export const MAX_LIVE_CODES = 3;
 export const SUMMARY_PATH = "live-qa/inbox-signin/summary.json";
 export const CAPTURE_DIR = "live-qa/inbox-signin";
@@ -60,11 +66,11 @@ export const FIXED_ACCOUNTS = Object.freeze({
 
 /**
  * The four sign-in cells per role at 1280 and 390. Two cells per role (the desktop code cell and the phone link
- * cell) perform the extra resend send, so each role uses six successful sends and waits out the 30 s resend cooldown
- * between sends; a sixth send inside one ten-minute window may answer 429 and the runner waits out the server's
- * Retry-After before retrying once. Those two cells prove an older live code or link still works after a resend and
- * that replay of both the spent and the still-live code or link is refused; the other two cells prove a single send
- * and sign-in.
+ * cell) perform the extra resend send, so each role uses six successful sends. The runner starts a resend cell only
+ * in a ten-minute send window that still has room for its first send and immediate cooldown probe (and waits for the
+ * next window otherwise, with the server's 429 wait as a fallback), and waits out the 30 s resend cooldown before the
+ * resend itself. Those two cells prove an older live code or link still works after a resend and that replay of both
+ * the spent and the still-live code or link is refused; the other two cells prove a single send and sign-in.
  */
 export const JOURNEY_PLAN = Object.freeze([
   Object.freeze({ viewport: 1280, label: "desktop", path: "code", needsResend: true }),
@@ -420,6 +426,44 @@ const safeIso = value => (typeof value === "string" && !Number.isNaN(Date.parse(
 const safeSha = value => (typeof value === "string" && /^[a-f0-9]{40}$/i.test(value) ? value : null);
 const safeCapture = value => (typeof value === "string" && SAFE_CAPTURE_RE.test(value) ? value : null);
 const safeCodes = values => (Array.isArray(values) ? values.map(safeCode).filter(Boolean) : []);
+
+/**
+ * One clock record per send (D-1194): request start, response end, actual inbox arrival, completed sign-in and
+ * provider latency, all separate. A send starts without inbox or completion times and never borrows another send's.
+ */
+export function createSendClock({ requestStartedAt, requestEndedAt, inboxReceivedAt = null, completedAt = null, providerLatencyMs = null } = {}) {
+  return {
+    requestStartedAt: safeIso(requestStartedAt),
+    requestEndedAt: safeIso(requestEndedAt),
+    inboxReceivedAt: safeIso(inboxReceivedAt),
+    completedAt: safeIso(completedAt),
+    providerLatencyMs: safeNumber(providerLatencyMs),
+  };
+}
+
+/** Stamp the completed sign-in time on every send clock in the journey; success consumes every live code or link. */
+export function completeJourneyClocks(clocks, completedAt) {
+  const at = safeIso(completedAt);
+  for (const clock of Array.isArray(clocks) ? clocks : []) clock.completedAt = at;
+  return clocks;
+}
+
+/**
+ * Milliseconds to wait before the next send, given the request starts already spent in the fixed ten-minute window.
+ * Zero while a window below `limit` sends still has room; otherwise wait out this window plus a margin so the next
+ * send lands cleanly in the following one. A send started inside the margin before the boundary may count against the
+ * new window on the server, so it is counted there too rather than undercounting the window.
+ */
+export function sendWindowWaitMs({ nowMs, sendStarts = [], limit = SEND_WINDOW_LIMIT, windowMs = SEND_WINDOW_MS, marginMs = SEND_WINDOW_MARGIN_MS } = {}) {
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs must be a non-negative integer");
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("limit must be a positive integer");
+  if (!Number.isSafeInteger(windowMs) || windowMs < 1) throw new RangeError("windowMs must be a positive integer");
+  if (!Number.isSafeInteger(marginMs) || marginMs < 0) throw new RangeError("marginMs must be a non-negative integer");
+  const windowStart = Math.floor(nowMs / windowMs) * windowMs;
+  const used = (Array.isArray(sendStarts) ? sendStarts : [])
+    .filter(at => Number.isSafeInteger(at) && at > windowStart - marginMs && at < windowStart + windowMs).length;
+  return used < limit ? 0 : windowStart + windowMs - nowMs + marginMs;
+}
 
 /** Strict allowlist projection: no body, address, code, link, mailbox tag/namespace, token or raw error text can pass. */
 export function redactSummary(summary = {}) {
