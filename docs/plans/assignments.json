@@ -28681,7 +28681,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
       "syncedTo": "D-751",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
