@@ -752,7 +752,7 @@ describe("runLiveQa", () => {
       expect(written).toEqual(summary);
       expect(code).toBe(0);
       expect(bugsFromSummary(written)).toEqual([]);
-      expect(written.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toHaveLength(4);
+      expect(written.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toHaveLength(VIEWPORTS.length * 2);
       for (const { width } of VIEWPORTS) {
         for (const [route, preferenceState] of [["/referrer-home", "saved-idle"], ["/referrer-setup", "ready-summary"]]) {
           expect(written.roles[0].routes).toContainEqual(expect.objectContaining({ route, width, preferenceState, capture: `referrer/${captureName(route, width)}` }));
@@ -790,6 +790,7 @@ describe("runLiveQa", () => {
       expect(code).toBe(0);
       expect(summary.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toMatchObject([
         { preferenceState: "unknown" }, { preferenceState: "unavailable" }, { preferenceState: "redirected" }, { preferenceState: "unknown" },
+        { preferenceState: "unknown" }, { preferenceState: "unknown" },
       ]);
       expect(everything(h)).not.toMatch(/private preference text|saved-idle|ready-summary/);
     });
@@ -807,6 +808,7 @@ describe("runLiveQa", () => {
       expect(summary.roles[0].routes.filter((r: { preferenceState?: string }) => r.preferenceState)).toMatchObject([
         { preferenceState: "waiting" }, { preferenceState: "wizard" },
         { preferenceState: "unavailable", capture: null, status: null }, { preferenceState: "unavailable", capture: null },
+        { preferenceState: "unknown" }, { preferenceState: "unknown" },
       ]);
       expect(everything(h)).not.toMatch(/saved-idle|ready-summary/);
     });
