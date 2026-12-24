@@ -22403,7 +22403,7 @@
       "tier": 1,
       "lane": "ats-confirm-contracts",
       "branch": "agent/queue/ats-confirm-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "epic": "ROADMAP",
