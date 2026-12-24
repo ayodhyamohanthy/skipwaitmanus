@@ -663,3 +663,60 @@ describe("company registry config contract (JOBS-company-registries-wire, D-609)
     expect(workerPassthroughKeys()).toContain("COMPANIES_HOUSE_API_KEY");
   });
 });
+
+// NO-SHOW-ban (D-1141): the ladder ran dark until it had been proven against production, and it is on
+// there now by the reviewed release change below (owner, 24 Dec 2026). This contract holds that
+// decision: the local default stays off, production carries the switch explicitly, and no build-time
+// mirror exists that could disagree with the server. Reversing it means setting the wrangler value to
+// "false" and updating this test, so the switch cannot drift on or off by accident.
+describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
+  it("defaults the switch off in .env.example and has no build-time mirror", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^NO_SHOW_BAN_ENABLED=false$/m);
+    // The warning asks the server (/api/no-show/state); a build-time mirror could disagree with the
+    // rule, so there must not be one.
+    expect(example).not.toMatch(new RegExp(`^${["VITE", "NO", "SHOW", "BAN"].join("_")}=`, "m"));
+  });
+
+  it("turns it on in production by this reviewed change, and by no build path", () => {
+    const vars = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    // NO-SHOW-ban-release (owner, 24 Dec 2026): production sets the switch explicitly. Reversing the release means
+    // setting this to "false" and updating this test in the same change, so it cannot drift either way unnoticed.
+    expect(vars).toMatch(/"NO_SHOW_BAN_ENABLED"\s*:\s*"true"/);
+    const pages = readFileSync(join(ROOT, ".github", "workflows", "deploy-pages.yml"), "utf8");
+    expect(pages).not.toMatch(new RegExp(`${["VITE", "NO", "SHOW", "BAN"].join("_")}\\s*:`));
+  });
+
+  it("forwards the server key to the container and never a build key", () => {
+    const keys = workerPassthroughKeys();
+    expect(keys).toContain("NO_SHOW_BAN_ENABLED");
+    expect(keys).not.toContain(["VITE", "NO", "SHOW", "BAN"].join("_"));
+  });
+
+  it("carries the warning on the session query from the same read as the rule", () => {
+    const routers = readFileSync(join(ROOT, "server", "routers.ts"), "utf8");
+    expect(routers).toMatch(/noShowBan: noShowBanEnabled\(\)/);
+    expect(routers).not.toMatch(/process\.env\.NO_SHOW_BAN_ENABLED/);
+  });
+
+  it("answers the warning from the server, so the copy and the rule cannot disagree", () => {
+    const routes = readFileSync(join(ROOT, "server", "noShowRoutes.ts"), "utf8");
+    const stateRoute = routes.indexOf('app.get("/api/no-show/state"');
+    const gate = routes.indexOf("if (!noShowBanEnabled()) return;");
+    // The state route is registered before the gate, so it always answers; everything else is after.
+    expect(stateRoute).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(-1);
+    expect(stateRoute).toBeLessThan(gate);
+    expect(routes).toMatch(/res\.json\(\{ enabled: noShowBanEnabled\(\) \}\)/);
+  });
+
+  it("reads the switch in one module, and only that module reads the variable", () => {
+    const gate = readFileSync(join(ROOT, "server", "noShowGate.ts"), "utf8");
+    expect(gate).toMatch(/process\.env\.NO_SHOW_BAN_ENABLED === "true"/);
+    for (const file of ["server/noShowRoutes.ts", "server/noShowLapseJob.ts", "server/_core/index.ts"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      expect(text, file).not.toMatch(/process\.env\.NO_SHOW_BAN_ENABLED/);
+      expect(text, file).toMatch(/noShowBanEnabled/);
+    }
+  });
+});

@@ -31,6 +31,8 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
+import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
+import { GROUP_PLAN_PAGES_ENABLED } from "../shared/groupPlanPages";
 import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
 import { GUIDES, guideInlinePlainText } from "../client/src/content/guides";
@@ -304,7 +306,7 @@ export function publicSnapshots(): PublicSnapshot[] {
   return [
     {
       route: "/jobs",
-      markup: `<main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p><p><a href="/jobs">Open the role search</a> · <a href="/start">Request a referral for a role link you already have</a> · <a href="/wall">See openings employees published themselves</a> · <a href="/explore">Explore companies</a></p></main>`,
+      markup: JOBS_LIST_STATIC_SNAPSHOT,
     },
     {
       // Kit /explore copy and the company directory's deterministic launch
@@ -500,10 +502,11 @@ export function entrySnapshots(): PublicSnapshot[] {
       route: "/share",
       markup: `<main data-skipwait-snapshot="share"><h1>Help a friend find their next role.</h1><p>Share one personal link. Bring a verified employee at a company: earn extra referral requests once they make their first decision.</p><p>No cash value; cannot be transferred or converted. Employees choose whether to help and are never paid to refer.</p></main>`,
     },
-    {
+    // GROUP-buyer-ui (D-826): prerendered only while the Group Plan pages are on.
+    ...(GROUP_PLAN_PAGES_ENABLED ? [{
       route: "/groups",
       markup: `<main data-skipwait-snapshot="groups"><h1>Buy and manage referral seats for your candidates.</h1><p>Sign in to buy seats for your candidates and manage your group orders.</p></main>`,
-    },
+    }] : []),
     {
       route: "/post-opportunity",
       markup: `<main data-skipwait-snapshot="post-opportunity"><h1>Verify your work email first.</h1><p>Company opportunities are shared only by verified employees. Your name and work email remain private.</p></main>`,
@@ -592,14 +595,16 @@ export function entrySnapshots(): PublicSnapshot[] {
       route: "/share-target",
       markup: `<main data-skipwait-snapshot="share-target"><h1>That share didn't include a job link.</h1><p>Paste this link in the request form.</p></main>`,
     },
-    {
+    // GROUP-buyer-ui (D-826): prerendered only while the Group Plan pages are on.
+    ...(GROUP_PLAN_PAGES_ENABLED ? [{
       route: "/groups/claim",
       markup: `<main data-skipwait-snapshot="groups-claim"><h1>Claim the referral seat bought for you.</h1><p>A Group Plan buyer paid for a SkipWait referral seat for your email. Only you can claim it with your own account.</p><p>Claiming does not let anyone send a referral request for you.</p></main>`,
-    },
-    {
+    }] : []),
+    // GROUP-buyer-ui (D-826): prerendered only while the Group Plan pages are on.
+    ...(GROUP_PLAN_PAGES_ENABLED ? [{
       route: "/groups/permissions",
       markup: `<main data-skipwait-snapshot="groups-permissions"><h1>Your Group Plan seats and proposals.</h1><p>A buyer can prepare referral proposals for you to review. They never see your documents or send anything until you approve each one.</p></main>`,
-    },
+    }] : []),
     {
       route: "/drives/new",
       markup: `<main data-skipwait-snapshot="drives-new"><h1>Share the roles your team is hiring for.</h1><p>A public page with 1–10 roles at your own company, open for 30 days. No payment, bonus or guaranteed referral is offered.</p></main>`,
@@ -624,7 +629,9 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/referrer-home",
-      markup: `<main data-skipwait-snapshot="referrer-home"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
+      // Refs #5089: the snapshot heading uses the React H1's display classes so the snapshot is the LCP
+      // and the later React H1 is not a larger repaint on slow 4G.
+      markup: `<main data-skipwait-snapshot="referrer-home"><h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer-setup",
@@ -700,7 +707,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   // Refs #3528: the /jobs Pages Function serves the server-rendered list inside this shell, so the
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
-  writeFileSync(path.join(dist, "jobs-shell.html"), routeTemplates.get("/jobs") ?? companyTemplate);
+  // Refs #4987: the streamed /jobs page reveals its snapshot after the four Instrument Sans weights load,
+  // so jobs-shell.html starts them with the HTML like the /jobs snapshot and the route shells do.
+  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);

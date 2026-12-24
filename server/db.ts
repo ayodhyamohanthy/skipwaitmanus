@@ -17,7 +17,8 @@ import { continuityEmailSchema } from "../shared/referrerContinuity";
 import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmailOwnership";
 import { ContinuityRefusalError, lockContinuityUserTx, readContinuityEmploymentTx } from "./referrerContinuityState";
 import { isDuplicateKeyError } from "./dbErrors";
-import { identityEmailOwners } from "../drizzle/schema";
+import { bannedIdentities, identityEmailOwners } from "../drizzle/schema";
+import { banIdentityKeys } from "./banIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { passReasonSeekerLabel } from "../shared/passReasons";
 import { CREDIT_ENDED_CAVEAT } from "../shared/moneyCopy";
@@ -556,7 +557,25 @@ async function withAdministratorRole<T extends { id: number; role: "user" | "adm
   return { ...account, role: "admin" };
 }
 
-export async function upsertUser(user: InsertUser): Promise<void> {if(!user.openId)throw new Error("User openId is required for upsert");const db=await getDb();if(!db)return;const current=await db.select({role:users.role}).from(users).where(eq(users.openId,user.openId)).limit(1);const role=resolveSyncedUserRole({openId:user.openId,email:user.email,requestedRole:user.role,existingRole:current[0]?.role,loginMethod:user.loginMethod});await db.insert(users).values({...user,role,lastSignedIn:user.lastSignedIn??new Date()}).onDuplicateKeyUpdate({set:{name:user.name??null,email:user.email??null,loginMethod:user.loginMethod??null,lastSignedIn:user.lastSignedIn??new Date(),role}});}
+
+// NO-SHOW-ban (D-1131): a permanent ban blocks its email and mobile, so a new account cannot be
+// created on either. This is the one gate every account-creation path goes through, because every
+// one of them upserts the account here. A name alone never blocks: people share names.
+export const BAN_SIGNUP_REFUSAL = "This email or mobile number is banned from SkipWait. If you think that is wrong, appeal at skipwait.me/appeal with the reference from your notice.";
+const noShowBanPepper = () => process.env.NO_SHOW_BAN_PEPPER?.trim() || "skipwait-no-show-ban-v1";
+async function signUpRefusedByBan(db: Awaited<ReturnType<typeof getDb>>, input: { email?: string | null; phone?: string | null }): Promise<boolean> {
+  if (!db) return false;
+  const keys = banIdentityKeys(input, noShowBanPepper());
+  if (!keys.emailHash && !keys.phoneHash) return false;
+  const matches = [
+    ...(keys.emailHash ? [eq(bannedIdentities.emailHash, keys.emailHash)] : []),
+    ...(keys.phoneHash ? [eq(bannedIdentities.phoneHash, keys.phoneHash)] : []),
+  ];
+  const row = (await db.select({ id: bannedIdentities.id }).from(bannedIdentities).where(or(...matches)).limit(1))[0];
+  return Boolean(row);
+}
+
+export async function upsertUser(user: InsertUser): Promise<void> {if(!user.openId)throw new Error("User openId is required for upsert");const db=await getDb();if(!db)return;const current=await db.select({role:users.role}).from(users).where(eq(users.openId,user.openId)).limit(1);if(!current[0]&&await signUpRefusedByBan(db,{email:user.email}))throw new Error(BAN_SIGNUP_REFUSAL);const role=resolveSyncedUserRole({openId:user.openId,email:user.email,requestedRole:user.role,existingRole:current[0]?.role,loginMethod:user.loginMethod});await db.insert(users).values({...user,role,lastSignedIn:user.lastSignedIn??new Date()}).onDuplicateKeyUpdate({set:{name:user.name??null,email:user.email??null,loginMethod:user.loginMethod??null,lastSignedIn:user.lastSignedIn??new Date(),role}});}
 
 export async function provisionWorkEmailIdentity(emailInput: string) {
   const email = emailInput.trim().toLowerCase();
@@ -1392,6 +1411,14 @@ export async function listSafetyReportsAdmin(limit = 100) {
   let evidence = new Map() as ReturnType<typeof groupEvidence>;
   try { evidence = groupEvidence(await db.select({ reportId: moderationEvidence.reportId, seq: moderationEvidence.seq, sender: moderationEvidence.sender, body: moderationEvidence.body, sentAt: moderationEvidence.sentAt }).from(moderationEvidence).where(inArray(moderationEvidence.reportId, reports.map(report => report.id)))); } catch (error) { console.warn("[moderation] could not load evidence", { name: error instanceof Error ? error.name : "unknown" }); }
   return reports.map(report => ({ ...report, sandbox: isSandboxReport(report), events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
+}
+
+/** NO-SHOW-ban (D-1131): the facts a decision needs before it moves an account. */
+export async function getSafetyReportForDecision(reportId: number) {
+  const db = await getDb(); if (!db) return null;
+  const row = (await db.select({ id: safetyReports.id, reporterUserId: safetyReports.reporterUserId, reportedUserId: safetyReports.reportedUserId, callId: safetyReports.callId, status: safetyReports.status })
+    .from(safetyReports).where(eq(safetyReports.id, reportId)).limit(1))[0];
+  return row ?? null;
 }
 
 export async function reviewSafetyReport(adminId: number, reportId: number, input: { status?: unknown; note?: unknown }, notify?: (userId: number, title: string, body: string) => Promise<unknown>) {
@@ -3182,7 +3209,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // canonical account's own row, never from request input.
     const seekerEmail=(await tx.select({email:users.email}).from(users).where(eq(users.id,userId)).limit(1))[0]?.email;
     const sandbox=isSandboxSeeker(seekerEmail);
-    if(duplicate[0]){if(duplicate[0].fingerprint!==fingerprint)throw new ReferralIdempotencyConflictError();const wallet=lockedWallet;const invite=(await tx.select({inviteCode:companyCoverageInvitations.inviteCode}).from(companyCoverageInvitations).where(eq(companyCoverageInvitations.referralRequestId,duplicate[0].id)).limit(1))[0];const chargedCost=await readBandedChargeTx(tx,userId,duplicate[0].id);return{requestId:duplicate[0].id,companyDomain:duplicate[0].companyDomain,jobFunction:parseJobFunction(duplicate[0].jobFunction),coverageStatus:duplicate[0].waiting?"waiting_for_company_coverage" as const:"covered" as const,coverageInviteCode:invite?.inviteCode,notifiedEmployees:0,remainingTokens:wallet?creditSummaryFromWallet(wallet).totalAvailable:0,creditSummary:wallet?creditSummaryFromWallet(wallet):undefined,slots:openAskSlots(entitlements,openAsks),fastTrack:Boolean(duplicate[0].referrerId),fromPost:duplicate[0].opportunityId!==null,firstLook:duplicate[0].firstLookReferrerId!==null,sandbox,...(chargedCost?{chargedCost}:{}),replayed:true as const};}
+    if(duplicate[0]){if(duplicate[0].fingerprint!==fingerprint)throw new ReferralIdempotencyConflictError();const wallet=lockedWallet;const invite=(await tx.select({inviteCode:companyCoverageInvitations.inviteCode}).from(companyCoverageInvitations).where(eq(companyCoverageInvitations.referralRequestId,duplicate[0].id)).limit(1))[0];const chargedCost=await readBandedChargeTx(tx,userId,duplicate[0].id);return{requestId:duplicate[0].id,companyDomain:duplicate[0].companyDomain,jobFunction:parseJobFunction(duplicate[0].jobFunction),coverageStatus:duplicate[0].waiting?"waiting_for_company_coverage" as const:"covered" as const,coverageInviteCode:invite?.inviteCode,notifiedEmployees:0,remainingTokens:wallet?creditSummaryFromWallet(wallet).totalAvailable:0,creditSummary:wallet?creditSummaryFromWallet(wallet):undefined,slots:openAskSlots(entitlements,sandbox?0:openAsks),fastTrack:Boolean(duplicate[0].referrerId),fromPost:duplicate[0].opportunityId!==null,firstLook:duplicate[0].firstLookReferrerId!==null,sandbox,...(chargedCost?{chargedCost}:{}),replayed:true as const};}
     if (!bandedSalesEnabled() && (input.expectedCost || isBandedPlan(lockedWallet.plan))) throw new ReferralPricingUnavailableError();
     // Resolve after the wallet lock and replay check. The raw job domain remains
     // part of the fingerprint, while eligibility and the company cap span aliases.
@@ -3315,13 +3342,22 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       remaining=await creditSummaryTx(tx,{wallet:reconciled.wallet,grants:reconciled.grants,promo:promoState,now:summaryNow});
     }else{
       // D-393/D-458: replenish only the sandbox seeker's free bucket. Record the exact addition separately
-      // from the cycle-opening grant and request debit so the unchanged money audit can reconcile it.
+      // from the cycle-opening grant and request debit so the unchanged money audit can reconcile it. A pending
+      // sandbox request still holds a withdrawable cycle credit, and the free bucket can't take more than its
+      // allowance back on withdraw, so top up only to the room those pending asks leave: refilling to the full
+      // allowance regardless made a concurrent withdraw's refund cap at 0 (live QA a11y #2886).
       let spendWallet=reconciled.wallet;
       const askCost=sandbox?1:bandedSalesEnabled()?1:askCreditCost({title:jobRow.title,description:jobRow.description,url:jobRow.targetRoleUrl});
-      if(sandbox&&(spendWallet.monthlyCreditsRemaining??0)<FREE_MONTHLY_ALLOWANCE){
-        await writeLedgerRow(tx,{userId,role:"job_seeker",tokenCount:FREE_MONTHLY_ALLOWANCE-spendWallet.monthlyCreditsRemaining,kind:"admin_adjustment",source:BUCKET_SOURCES.cycle,sourceCycleKey:spendWallet.monthlyCycleKey,referenceType:"sandbox_topup",referenceId:String(requestId),idempotencyKey:`sandbox-topup:${requestId}`,balanceAfter:spendWallet.balance,monthlyCreditsAfter:FREE_MONTHLY_ALLOWANCE,createdAt:summaryNow});
-        await tx.update(tokenBalances).set({monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE}).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker")));
-        spendWallet={...spendWallet,monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE};
+      if(sandbox){
+        const openDebits=(await tx.select({id:referralRequests.debitTransactionId}).from(referralRequests).where(and(eq(referralRequests.jobSeekerId,userId),eq(referralRequests.status,"pending"),isNotNull(referralRequests.debitTransactionId)))).map(row=>row.id).filter((id): id is number => typeof id==="number");
+        const held=openDebits.length===0?0:(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),inArray(tokenTransactions.id,openDebits),eq(tokenTransactions.kind,"credit_spend"),eq(tokenTransactions.source,BUCKET_SOURCES.cycle),eq(tokenTransactions.sourceCycleKey,spendWallet.monthlyCycleKey)))).length;
+        const topUp=Math.max(0,Math.max(1,FREE_MONTHLY_ALLOWANCE-held)-(spendWallet.monthlyCreditsRemaining??0));
+        if(topUp>0){
+          const credited=(spendWallet.monthlyCreditsRemaining??0)+topUp;
+          await writeLedgerRow(tx,{userId,role:"job_seeker",tokenCount:topUp,kind:"admin_adjustment",source:BUCKET_SOURCES.cycle,sourceCycleKey:spendWallet.monthlyCycleKey,referenceType:"sandbox_topup",referenceId:String(requestId),idempotencyKey:`sandbox-topup:${requestId}`,balanceAfter:spendWallet.balance,monthlyCreditsAfter:credited,createdAt:summaryNow});
+          await tx.update(tokenBalances).set({monthlyCreditsRemaining:credited}).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker")));
+          spendWallet={...spendWallet,monthlyCreditsRemaining:credited};
+        }
       }
       const meta={idempotencyKey:input.idempotencyKey,referenceType:"referral_request",referenceId:String(requestId)};
       const banded=!sandbox&&bandedSalesEnabled()?await spendBandedReferralTx(tx,{wallet:spendWallet,level,now:summaryNow,meta,expectedCost:input.expectedCost}):null;
@@ -4221,10 +4257,14 @@ export async function reconcileExpiredPendingReferrals(userId: number, nowMs: nu
   return { expiredRequestIds };
 }
 
-/** The caller's open-ask slots: their own pending, unexpired asks against the plan cap. */
+/** The caller's open-ask slots: their own slot-holding asks (pending, unexpired, not waiting, D-061) against the plan cap. */
 export async function getOpenAskSlots(userId: number, nowMs: number = Date.now()): Promise<OpenAskSlots> {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const entitlements = await getSeekerEntitlements(userId, new Date(nowMs));
+  // D-393 (a): the sandbox demo seeker has no slot limit, so its covered asks hold no plan slot and the meter
+  // never reads full ("Open requests 13 of 3", issue #5214). The creation response already reports 0 for it.
+  const [seeker] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  if (isSandboxSeeker(seeker?.email)) return openAskSlots(entitlements, 0);
   const [row] = await db.select({ open: count() }).from(referralRequests).where(openAskCondition(userId, nowMs));
   return openAskSlots(entitlements, Number(row?.open ?? 0));
 }

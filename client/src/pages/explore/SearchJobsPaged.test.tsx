@@ -134,13 +134,12 @@ describe("SearchJobsPaged address page (D-720)", () => {
 });
 
 describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () => {
-  it("says no matching jobs in the place and shows other locations when none on the page match", async () => {
+  it("keeps the other locations without declaring the city empty from a zero count alone", async () => {
     const jobs = Array.from({ length: 36 }, (_, index) => resultJob(index + 1, { locations: ["McGregor, TX"], locationMatch: false }));
     stubJobs(() => resultPage({ jobs, total: 36, locationTotal: 0, nextOffset: null }));
     render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "welder", location: "India" }));
-    const notice = await screen.findByTestId("universal-search-no-location-jobs");
-    expect(notice.textContent).toBe("No matching jobs in India right now. Here are jobs in other locations.");
-    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.queryByText(/^No .*jobs in /)).toBeNull();
     expect(screen.queryByRole("list", { name: "Matching jobs in India" })).toBeNull();
   });
 

@@ -11,6 +11,7 @@ import { useAuth } from "@/_core/auth";
 import { AccountMenu } from "@/components/AccountMenu";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { readAskPrefill, saveAskPrefill } from "@/lib/askPrefill";
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
@@ -49,6 +50,14 @@ export default function GoalStart() {
   const requestIdRef = useRef(0);
   const [initialDraft] = useState(() => readReferralDraft());
   const [extensionUrl] = useState(() => readExtensionJobUrl(typeof window === "undefined" ? "" : window.location.search));
+  // REFER-extension-link-wins (owner-reported, Dec 24 2026): he clicked Refer me on a posting and /start opened with a
+  // link saved from an earlier visit, so the extension looked broken. A link the seeker just clicked in the browser
+  // toolbar is their newest explicit choice, so it replaces the saved draft's link instead of being dropped, and the
+  // replaced link stays one click away for this visit. The draft's name and resume still carry.
+  const [replacedDraftUrl, setReplacedDraftUrl] = useState(() => {
+    const saved = initialDraft?.targetUrl?.trim() ?? "";
+    return extensionUrl !== null && saved !== "" && normalizeTargetRoleUrl(saved) !== extensionUrl ? saved : "";
+  });
   const [name] = useState(initialDraft?.name || "");
   const [preview, setPreview] = useState<JobLinkPreview>();
   const [previewing, setPreviewing] = useState(false);
@@ -56,7 +65,7 @@ export default function GoalStart() {
   const [previewError, setPreviewError] = useState("");
   const [coverage, setCoverage] = useState<CompanyCoverageResponse>();
   const [retryNonce, setRetryNonce] = useState(0);
-  const [targetUrl, setTargetUrl] = useState(() => initialDraft?.targetUrl || extensionUrl || "");
+  const [targetUrl, setTargetUrl] = useState(() => extensionUrl || initialDraft?.targetUrl || "");
   const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || 0);
   const validTargetUrl = isValidTargetRoleUrl(targetUrl);
   const reviewedEmployer = validTargetUrl ? reviewedEmployerFromTargetRoleUrl(targetUrl) : undefined;
@@ -133,7 +142,26 @@ export default function GoalStart() {
     return () => controller.abort();
   }, [coverageDomain]);
   useEffect(() => { if (coverage) trackClarityEvent(`step1_coverage_shown.${coverage.state}`); }, [coverage]);
-  const begin = () => { if (!canBegin) return; const normalizedTargetUrl = normalizeTargetRoleUrl(targetUrl); if (normalizedTargetUrl !== normalizeTargetRoleUrl(readReferralDraft()?.targetUrl || "")) localStorage.removeItem("bridge-target-compensation"); localStorage.setItem("bridge-name", name || localStorage.getItem("bridge-name") || "Candidate"); localStorage.setItem("bridge-target-url", normalizedTargetUrl); localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: normalizedTargetUrl, confirmedDomain: confirmedDomain.trim().toLowerCase() })); saveReferralDraft({ name, targetUrl: normalizedTargetUrl }); const next = fastTrackCode ? `/request?fast=${encodeURIComponent(fastTrackCode)}` : fastTrackCompanySlug && fastTrackAlias ? `/request?referCompany=${encodeURIComponent(fastTrackCompanySlug)}&referAlias=${encodeURIComponent(fastTrackAlias)}` : "/request"; go(next); };
+  const begin = () => {
+    if (!canBegin) return;
+    const normalizedTargetUrl = normalizeTargetRoleUrl(targetUrl);
+    if (normalizedTargetUrl !== normalizeTargetRoleUrl(readReferralDraft()?.targetUrl || "")) localStorage.removeItem("bridge-target-compensation");
+    localStorage.setItem("bridge-name", name || localStorage.getItem("bridge-name") || "Candidate");
+    localStorage.setItem("bridge-target-url", normalizedTargetUrl);
+    localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: normalizedTargetUrl, confirmedDomain: confirmedDomain.trim().toLowerCase() }));
+    saveReferralDraft({ name, targetUrl: normalizedTargetUrl });
+    // START-fresh-link-wins (D-1146): the link the seeker just confirmed on /start is their latest explicit choice, so it
+    // replaces any older saved ask prefill (which /ask would otherwise show, from an earlier abandoned request). The
+    // older prefill's company, discovery, opportunity and fast-track fields belong to another link and are dropped;
+    // the saved resume reference always carries, and the reasons carry only when the normalized link is unchanged.
+    const existing = readAskPrefill();
+    const sameLink = Boolean(existing && normalizeTargetRoleUrl(existing.targetRoleUrl) === normalizedTargetUrl);
+    saveAskPrefill({
+      companySlug: null,
+      targetRoleUrl: normalizedTargetUrl,
+      note: sameLink ? existing?.note ?? "" : "",
+      ...(existing?.resumeId !== undefined && existing.resumeFileName !== undefined ? { resumeId: existing.resumeId, resumeFileName: existing.resumeFileName } : {}),
+    }); const next = fastTrackCode ? `/request?fast=${encodeURIComponent(fastTrackCode)}` : fastTrackCompanySlug && fastTrackAlias ? `/request?referCompany=${encodeURIComponent(fastTrackCompanySlug)}&referAlias=${encodeURIComponent(fastTrackAlias)}` : "/request"; go(next); };
 
   return (
     <main data-skipwait-screen="onboarding" data-testid="goal-start" className="g-scope flex min-h-dvh flex-col bg-g-surface px-4 text-g-ink gdesk:px-6">
@@ -151,6 +179,13 @@ export default function GoalStart() {
             <p className="mt-6 flex flex-wrap items-center justify-between gap-3 text-g-meta text-g-ink-2">
               <span>Draft saved on this device · {draftAge}</span>
               <GoalButton variant="ghost" size="sm" flush onClick={() => { void clearAndStartNew(); }}>Clear and start new</GoalButton>
+            </p>
+          ) : null}
+
+          {replacedDraftUrl ? (
+            <p className="mt-3 flex flex-wrap items-center justify-between gap-3 text-g-meta text-g-ink-2">
+              <span>Refer me replaced the link saved on this device.</span>
+              <GoalButton variant="ghost" size="sm" flush onClick={() => { setTargetUrl(replacedDraftUrl); setReplacedDraftUrl(""); }}>Use the earlier link</GoalButton>
             </p>
           ) : null}
 

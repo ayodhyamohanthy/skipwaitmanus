@@ -16,6 +16,11 @@ import { publicRoute } from "@shared/publicRoutes";
 vi.mock("@microsoft/clarity", () => ({ default: { consentV2: vi.fn() } }));
 vi.mock("@/lib/clarity", () => ({ isClarityActive: () => false }));
 vi.mock("@/lib/mixpanel", () => ({ initMixpanel: vi.fn(), optOutMixpanel: vi.fn() }));
+// D-715: accepting all now also records the arrival, through journeyEvents -> trackMixpanel. This test is
+// about hit targets and the stored choice, so the journey event is mocked rather than exercised: without
+// this the consent click throws on the missing mock before it can store anything, which is a test-support
+// gap rather than a product failure.
+vi.mock("@/lib/journeyEvents", () => ({ trackLandingView: vi.fn() }));
 
 const FRAME_LINKS = [
   ["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"],

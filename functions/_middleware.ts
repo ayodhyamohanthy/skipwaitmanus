@@ -19,6 +19,7 @@
  */
 
 import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
+import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages";
 import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
 
@@ -195,6 +196,8 @@ export function isKnownRoute(pathname: string): boolean {
     const domain = normalized.slice("/companies/".length);
     return COMPANY_SEO_ENABLED && companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success;
   }
+  // GROUP-buyer-ui (D-826): while Group Plan is off the app renders its 404 here, so the edge says so too.
+  if (isGroupPlanPagePath(normalized) && !GROUP_PLAN_PAGES_ENABLED) return false;
   return KNOWN_ROUTE_RE.test(normalized);
 }
 

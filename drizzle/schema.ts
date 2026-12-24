@@ -413,9 +413,14 @@ export const safetyReports = mysqlTable("safetyReports", {
   status: mysqlEnum("status", ["open", "under_review", "resolved", "dismissed"]).default("open").notNull(),
   severity: varchar("severity", { length: 8 }).default("normal").notNull(),
   dueAt: timestamp("dueAt"),
+  // NO-SHOW-ban (D-1131): the confirmed call a no-show report is about, and - while the
+  // reported account is suspended pending review - the moment that provisional hold lapses
+  // if nobody decides. A permanent ban has no lapse.
+  callId: int("callId"),
+  holdLapsesAt: timestamp("holdLapsesAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("safety_reports_reporter_idx").on(table.reporterUserId), index("safety_reports_status_idx").on(table.status)]);
+}, table => [index("safety_reports_reporter_idx").on(table.reporterUserId), index("safety_reports_status_idx").on(table.status), index("safety_reports_call_idx").on(table.callId)]);
 
 // Per-report case file (task 5 phase 1): reviewer notes and the audit trail. Admin-visible only.
 export const moderationEvents = mysqlTable("moderationEvents", {
@@ -438,6 +443,48 @@ export const moderationEvidence = mysqlTable("moderationEvidence", {
   sentAt: timestamp("sentAt").notNull(),
   capturedAt: timestamp("capturedAt").defaultNow().notNull(),
 }, table => [index("moderation_evidence_report_idx").on(table.reportId, table.seq)]);
+
+// NO-SHOW-ban (D-1131, 23 Dec 2026): the call both sides agreed, which is what a no-show is
+// measured against. Either side proposes; the other side confirms, and only a confirmed call
+// whose start time has passed can carry a no-show report. Attendance is recorded per side so a
+// report can never be the only statement on file. Additive, empty table.
+export const referralCalls = mysqlTable("referralCalls", {
+  id: int("id").autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),
+  proposedByUserId: int("proposedByUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  startsAt: timestamp("startsAt").notNull(),
+  minutes: int("minutes").notNull().default(15),
+  status: mysqlEnum("status", ["proposed", "confirmed", "declined", "cancelled"]).default("proposed").notNull(),
+  confirmedAt: timestamp("confirmedAt"),
+  seekerAttendance: mysqlEnum("seekerAttendance", ["pending", "attended", "missed"]).default("pending").notNull(),
+  referrerAttendance: mysqlEnum("referrerAttendance", ["pending", "attended", "missed"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  index("referral_calls_request_idx").on(table.referralRequestId, table.startsAt),
+  index("referral_calls_status_idx").on(table.status, table.startsAt),
+]);
+
+// NO-SHOW-ban (D-1131): what a permanent ban is enforced on. Only hashes are stored - the
+// banned person's email and mobile are normalised (one number, one key) and hashed with the
+// deployment pepper, so the table never holds an address in the clear. nameKey is recorded for
+// the reviewer and matched as a signal only: people share names, so a name alone never blocks a
+// sign-up. A row per identity, so one ban can block an email and a mobile independently.
+export const bannedIdentities = mysqlTable("bannedIdentities", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").references(() => users.id, { onDelete: "set null" }),
+  reportId: int("reportId").references(() => safetyReports.id, { onDelete: "set null" }),
+  emailHash: varchar("emailHash", { length: 64 }),
+  phoneHash: varchar("phoneHash", { length: 64 }),
+  nameKey: varchar("nameKey", { length: 120 }),
+  reason: varchar("reason", { length: 600 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  index("banned_identities_email_idx").on(table.emailHash),
+  index("banned_identities_phone_idx").on(table.phoneHash),
+  index("banned_identities_name_idx").on(table.nameKey),
+  index("banned_identities_user_idx").on(table.userId),
+]);
 
 // Per-account display preferences (queue task 25). NULL = use this device.
 export const accountPreferences = mysqlTable("accountPreferences", {
@@ -2619,7 +2666,9 @@ export const billingReviewOutbox = mysqlTable("billingReviewOutbox", {
   firstAttemptAt: timestamp("firstAttemptAt", { fsp: 3 }),
   acceptedAt: timestamp("acceptedAt", { fsp: 3 }),
   providerMessageId: varchar("providerMessageId", { length: 255 }),
-  lastError: varchar("lastError", { length: 80 }),
+  // PAY-invoice-reconcile (owner, 24 Dec 2026): the reconciler writes "<reason>: <sentence>" here, so 80 cut every
+  // verdict mid-word ("the provider a"). 255 holds the composed line whole; migration 0186 widens the column.
+  lastError: varchar("lastError", { length: 255 }),
   // PAY-invoice-reconcile (owner, 22 Dec 2026): what closed a parked row, or why it is still parked. A row closed
   // without its evidence is the same silence in a different place, so the note names the record and the field.
   resolution: varchar("resolution", { length: 200 }),
@@ -4024,4 +4073,42 @@ export const askEvidenceBriefs = mysqlTable("askEvidenceBriefs", {
   check("askEvidenceBriefs_attempts_ck", sql`attempts >= 0 AND attempts <= 3`),
   check("askEvidenceBriefs_brief_ck", sql`(state = 'ready' AND briefJson IS NOT NULL AND CHAR_LENGTH(briefJson) >= 1) OR (state IN ('pending','unavailable') AND briefJson IS NULL)`),
   check("askEvidenceBriefs_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+// FLYWHEEL-supply-migration (0141, D-473): supply reward grants. Exact 0141
+// migration schema; read-only readiness metadata lives in server/schemaReconcile.ts.
+const supplyRewardAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 7 | 255 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const supplyRewardGrants = mysqlTable("supplyRewardGrants", {
+  id: int("id").autoincrement().primaryKey(),
+  inviterCanonicalPersonId: int("inviterCanonicalPersonId").notNull(),
+  inviterUserId: int("inviterUserId").notNull(),
+  joinerCanonicalPersonId: int("joinerCanonicalPersonId").notNull(),
+  joinerUserId: int("joinerUserId").notNull(),
+  companyKey: supplyRewardAsciiVarchar("companyKey", { length: 255 }).notNull(),
+  companyDomain: supplyRewardAsciiVarchar("companyDomain", { length: 255 }).notNull(),
+  invitationId: int("invitationId").notNull(),
+  status: mysqlEnum("status", ["pending_first_decision", "unlocked", "capped", "expired"]).default("pending_first_decision").notNull(),
+  grantedMonthKey: supplyRewardAsciiVarchar("grantedMonthKey", { length: 7 }),
+  unitsGranted: int("unitsGranted").default(3).notNull(),
+  unitsRemaining: int("unitsRemaining").default(0).notNull(),
+  unlockedAt: datetime("unlockedAt", { fsp: 3 }),
+  expiresAt: datetime("expiresAt", { fsp: 3 }),
+  unlockTransitionEventId: int("unlockTransitionEventId"),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("supply_reward_company_uq").on(table.inviterCanonicalPersonId, table.companyKey),
+  uniqueIndex("supply_reward_joiner_uq").on(table.joinerCanonicalPersonId),
+  uniqueIndex("supply_reward_invitation_uq").on(table.invitationId),
+  index("supply_reward_available_idx").on(table.inviterCanonicalPersonId, table.status, table.expiresAt),
+  index("supply_reward_month_idx").on(table.inviterCanonicalPersonId, table.grantedMonthKey),
+  index("supply_reward_inviter_user_idx").on(table.inviterUserId),
+  index("supply_reward_joiner_user_idx").on(table.joinerUserId),
+  foreignKey({ name: "supply_reward_inviter_person_fk", columns: [table.inviterCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_inviter_user_fk", columns: [table.inviterUserId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_joiner_person_fk", columns: [table.joinerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_joiner_user_fk", columns: [table.joinerUserId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_invitation_fk", columns: [table.invitationId], foreignColumns: [companyCoverageInvitations.id] }).onDelete("cascade").onUpdate("restrict"),
 ]);

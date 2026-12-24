@@ -121,3 +121,74 @@ Receiver implementation uses the existing Goal screens and preview service. Exte
 1. Sign in at https://chrome.google.com/webstore/devconsole with the company Google account, pay the one-time $5 USD developer registration fee (https://developer.chrome.com/docs/webstore/register), create the item "Refer me on SkipWait", upload `dist/skipwait-refer-me-mv3.zip` (SHA-256 `672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5`), paste the listing above, upload the promo and screenshot, set visibility Public and submit for review.
 
 **Not verified here:** a real toolbar click granting `activeTab`, the Firefox target build and store review acceptance; the upload/fee stays with the founder. Required CI on this exact head and the red-main landing hold remain.
+- EXTENSION-mv3-package: done — 8e9020f67 — verified 2026-12-23 (verification re-sync, D-986) by DeepSeek V4.1 Flash 1214 · e3ce against main `63e83adcb` — [PR #2648](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2648) (head `7e5a40a76`, merged 2026-12-16T07:51:57Z) is merged as `8e9020f67`, an ancestor of main. On main `extension/` carries the MV3 popup and `scripts/build-extension.mjs` builds deterministic Chromium and Firefox zips; focused `scripts/buildExtension.test.ts`, `scripts/extensionPopup.test.ts` and `shared/extensionHandoff.test.ts` pass 119/119 on main. Rebuilt on main: Chromium `dist/skipwait-refer-me-mv3.zip` 109,235 bytes SHA-256 `672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5` identical across UTC, Asia/Kolkata and America/Los_Angeles; Firefox zip 109,325 bytes SHA-256 `43fe44cbf5254e0f156e2fce7a4a9e9d7fa9f53e9ba61d5f5ab934f2a994e213` identical across timezones; emitted manifest is MV3 with `permissions: ["activeTab"]` only, no `host_permissions`, `content_scripts` or `background`, 8 files with fixed 1980 timestamps. Live: `/start?jobUrl=...&src=ext` serves the Start a referral request page on web `61738f170` (the live receiver is the EXTENSION-handoff/EXTENSION-refer-me rows). Store submission and the $5 fee remain with `EXTENSION-store-publish` (owner). No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.
+
+## 5. Version 1.1.0: the popup reads the posting, and the Chrome benchmark bar (Dec 24 2026)
+
+**Why.** Owner, Dec 24 2026, after installing the published 1.0.0: "The extension is not getting the job links", then "It is blindly getting whatever is there on url" / "Without much thinking", and on a jobs list the popup still said "This posting is ready for SkipWait" and SkipWait answered "We could not reach this job link".
+
+Two separate causes, both fixed here or in the site PR that lands first:
+- **Site (lands first, no extension change needed):** `/start` preferred a saved draft over the incoming `jobUrl`, so every click after the first visit on a device opened the old link. Fixed in `GoalStart.tsx` (extension link wins, replaced link recoverable in one click).
+- **Extension (this row):** the popup read only the tab's address. It now reads the posting.
+
+**What changed**
+
+| Area | 1.0.0 | 1.1.0 |
+| --- | --- | --- |
+| Page read | none, address only | `chrome.scripting.executeScript` on the clicked tab: schema.org `JobPosting` in JSON-LD (arrays and `@graph` unwrapped), then the page's `og:title`, `og:site_name`, `<h1>` and `<link rel=canonical>` |
+| Link sent | raw tab URL, tracking and all | canonical link: the page's own canonical when it is on the same host, else the tab address, with `utm_*`, `gclid`, `fbclid`, `trk`, `ref`, `src`, `source`, `campaign`, `spm` and similar removed; job ids (`gh_jid`, `jobId`, `vjk`) and hash routes kept |
+| Not a posting | opened SkipWait anyway | "This page isn't a job posting." with one explicit "Open SkipWait with this link anyway" and the company search link, so a wrong guess is never a dead end |
+| What the popup shows | host and path | role title, company · place, then host and path |
+| A page with many roles | opened SkipWait with the list address | reads the roles the page links to and shows up to six as a pickable list, with the count in the header, "31 more on this page" when there are more, and the raw link as the way to the rest; picking one sends that role's own canonical link |
+| Permissions | `activeTab` | `activeTab`, `scripting` |
+
+**Permission diff and why each one is there**
+
+- `activeTab` (unchanged): the clicked tab's URL and temporary access to that same tab, granted by the click that opens the popup and dropped when the tab is closed or navigated.
+- `scripting` (new): lets the popup run `readJobPostingInPage` in that granted tab, on that click, and get five short strings back. Without it the extension can only see the address, which is the bug he reported.
+- Still absent, deliberately and pinned by test: `tabs` (read every tab's URL), `host_permissions`, `optional_permissions`, `content_scripts`, `background`, `storage`, `web_accessible_resources`, `externally_connectable`. No remote code, no `eval`, no CDN script, no source map in the shipped ZIP. Everything is bundled into `popup.js` by `scripts/build-extension.mjs`.
+
+**Listing copy for 1.1.0 (paste verbatim)**
+
+- **Name:** Refer me on SkipWait
+- **Short description (132 max, 111 used):** Open the job you are reading in SkipWait with the link filled in. Reads this tab's posting only when you click.
+- **Category:** Tools (the store's current category set no longer has "Productivity"; the closest honest fit is Tools, with Workflow & Planning as the alternative)
+- **Single purpose:** Take the job posting you are reading into SkipWait, with its link already filled in.
+- **Detailed description:**
+
+  > Open a job posting on a company careers site or job board, click the SkipWait Refer me button, and SkipWait starts your referral request with that posting's link already filled in.
+  >
+  > - Reads this tab's job details (role, company, place and its canonical link) only when you click. Nothing runs in the background.
+  > - The link it hands over is cleaned of tracking parameters.
+  > - On a page that is not a job posting it says so instead of opening SkipWait.
+  > - No host permissions, no content scripts, no background worker, no storage.
+  > - Keyboard shortcut: Alt+Shift+R (Option+Shift+R on Mac).
+  >
+  > SkipWait matches your link privately to the company and role so you can review it before anything is sent. A match is not a referral: employees choose whether to help.
+- **Permission justification, `activeTab`:** Temporary access to the active tab only when the person clicks Refer me, so the popup can read that posting and open SkipWait with its link.
+- **Permission justification, `scripting`:** Runs one bundled function in the tab the person just clicked, to read the posting's title, company, place and canonical link. It runs only on that click, only in that tab, and returns those fields to the popup. It cannot read other tabs, run at page load, or reach the network.
+- **Remote code:** No.
+- **Data usage:** The popup reads the clicked tab's job details and sends only the cleaned job link to skipwait.me when the person presses the button. Nothing is stored, and no browsing history is read.
+- **"What's new" for 1.1.0:** Reads the job posting you are on, fills SkipWait with a clean link, and says when a page is not a job posting.
+
+**Privacy policy:** skipwait.me already serves one at https://skipwait.me/privacy (live, "Privacy & trust", last updated 18 Dec 2026), so the listing can point there. It does not mention the browser extension anywhere, so either the Privacy tab's own disclosure carries the extension paragraph (which Chrome requires anyway) or a short extension paragraph is added to that page. That wording change is the owner's call.
+
+**Store assets still to produce:** 1280x800 promo tile (or 440x280 small tile), at least one 1280x800 or 640x400 screenshot of the real popup in its posting state, one of the not-a-posting state, and a 1400x560 marquee if we want the featured slot. The existing captures in `design/goal-ui/captures/extension-refer-me/` are 1.0.0 and show the old copy, so they must be re-captured from the 1.1.0 build.
+
+**What still stands between this and a featured placement**
+
+1. A real toolbar click with the packed 1.1.0 build on a live posting, captured as the store screenshots. Chromium does not grant `activeTab` to a programmatically opened popup, so the click path has to be exercised by a person or by a browser that can click the toolbar.
+2. The listing's screenshots and promo tile at the sizes above, re-captured from 1.1.0.
+3. A privacy policy URL on the listing and the Privacy tab filled in to match the paragraph above.
+4. Review time for a permission change (`scripting` added), which is longer than a copy-only update.
+5. Traffic and retention: recommendation is earned by installs and ratings, not by manifest quality alone.
+
+### The role list (owner, Dec 24 2026)
+
+His words, on Ather's jobs index: "As you see in screenshot there are n number of listings. The capture was not intelligent." A page that holds many roles is no longer a dead end:
+
+- The injected read collects anchors whose `href` names one role (a job word followed by a segment, or a `gh_jid` / `jobId` / `vjk` style parameter) on the same host, pairs each with its visible title, drops duplicates by path and query, skips generic labels ("Apply now", "See all jobs", "Learn more"), and keeps the page's own order.
+- The popup shows up to six as buttons with the role title and its host and path, and the header carries the count so the person can see the popup read the page rather than the address bar.
+- Picking one hands SkipWait that role's canonical link, never the list address. The link is re-validated before it opens, so a role from another host cannot be sent.
+- More than six: "N more on this page" plus the raw-link button. Nothing yields: the honest "This page isn't a job posting." state with the raw-link fallback.
+- The read runs once, synchronously, in the tab the click granted. Nothing watches the page, nothing is stored, and the permission set stays `activeTab` plus `scripting`.

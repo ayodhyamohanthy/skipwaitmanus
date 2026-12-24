@@ -60,6 +60,11 @@ jobs:
     timeout-minutes: 60
     env:
       TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
+      # P0-device-no-show-state (D-1165): one explicit expectation for the preflight and both runners. The
+      # ladder is ON in production since the reviewed release change of 24 Dec 2026 (wrangler.jsonc,
+      # NO_SHOW_BAN_ENABLED), so the selection here is on and the preflight proves the switch and the
+      # endpoints before any device is allocated. Both change together.
+      NO_SHOW_EXPECTED: "on"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -115,12 +120,33 @@ jobs:
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
 
+      # NO-SHOW-ban (D-1141, D-1165): the ladder ships dark, and "dark" is a fact about the environment this run is
+      # pointed at, not a promise in a pull request. With the switch off the endpoints do not exist, so a live
+      # 404 is the proof; with it on they exist and answer 401 without a session. The shared validator requires a
+      # successful state read with strict JSON and the matching unauthenticated calls status; missing or invalid
+      # expectation, unavailable or malformed state, and either mismatch fail here before any device is allocated.
+      - name: Prove the no-show ladder's state where this run is pointed
+        id: no_show_preflight
+        env:
+          NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
+        shell: bash
+        run: |
+          origin=$(node -e "import('./scripts/live-qa-signed-in.mjs').then(m => process.stdout.write(m.ORIGIN))")
+          state_file=$(mktemp)
+          state_status=$(curl -sS -o "$state_file" -w '%{http_code}' --max-time 30 "$origin/api/no-show/state" || true)
+          calls=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$origin/api/referrals/1/calls" || true)
+          echo "$origin says $(cat "$state_file") (HTTP $state_status) and /api/referrals/1/calls answers $calls"
+          NO_SHOW_STATE_STATUS="$state_status" NO_SHOW_STATE_BODY="$(cat "$state_file")" NO_SHOW_CALLS_STATUS="$calls" \
+            pnpm exec tsx e2e/devices/noShowExpectation.ts
+
       - name: Run both journeys on the iPhone and iPad devices
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ secrets.REVIEWER_SUSPENDED_PASSWORD }}
+          NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
@@ -129,14 +155,18 @@ jobs:
       # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
       #
       # `always()`: a broken iOS step must not skip Android. Until this step has started a device, the run covers one
-      # platform only, and device testing that silently stops at the iPhone is the failure mode to avoid.
+      # platform only, and device testing that silently stops at the iPhone is the failure mode to avoid. The
+      # preflight gate keeps a failed no-show expectation at zero device allocations: an iOS failure alone still
+      # permits Android, but a failed preflight skips both runners.
       - name: Run both journeys on the Android device
-        if: ${{ always() && hashFiles('browserstack.yml') != '' }}
+        if: ${{ always() && steps.no_show_preflight.outcome == 'success' && hashFiles('browserstack.yml') != '' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ secrets.REVIEWER_SUSPENDED_PASSWORD }}
+          NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour

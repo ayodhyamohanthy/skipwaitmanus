@@ -24,7 +24,11 @@ const run = (extra: Partial<Run> = {}): Run => ({ id: 1, path: ".github/workflow
 // commit whose journeys did not execute, so a fixture that wants a green verdict has to carry them.
 const journeys = (sha = T, conclusion = "success") =>
   [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion, head_sha: sha, steps: [{ name: "Journeys", status: "completed", conclusion }] }));
-const jobs = (sha = T, conclusion = "success") => [...REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion, head_sha: sha })), ...journeys(sha, conclusion)];
+// GATE-unit-ran (23 Dec 2026): the unit shard has to show that "Vitest" ran, not only that the job concluded
+// success, so the fixture carries the step the gate now reads.
+const units = (sha = T, conclusion = "success") =>
+  [{ name: "unit tests (shard 1/1)", status: "completed", conclusion, head_sha: sha, steps: [{ name: "Vitest", status: "completed", conclusion }] }];
+const jobs = (sha = T, conclusion = "success") => [...REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion, head_sha: sha })), ...units(sha, conclusion), ...journeys(sha, conclusion)];
 function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, ReturnType<typeof jobs>>, onMain = "behind", fail = 0 } = {}) {
   const calls: string[] = [];
   let failures = fail;
