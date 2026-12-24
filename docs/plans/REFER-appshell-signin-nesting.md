@@ -6,7 +6,7 @@
 | Lane / branch | `refer-appshell-signin-nesting` / `agent/queue/refer-appshell-signin-nesting` |
 | Packet | `docs/plans/REFER-appshell-signin-nesting.md` |
 | Depends on | none |
-| Checked | main `35010f472`, D-1204 |
+| Checked | main `35010f472`, D-1206 |
 
 ## Why
 
