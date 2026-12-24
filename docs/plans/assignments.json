@@ -24585,7 +24585,7 @@
       "row": "SEARCH-job-pages",
       "packet": "docs/plans/SEARCH-job-pages.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-job-pages",
       "title": "Job query URLs leave the sitemap now, and job pages get real paths worth indexing",
