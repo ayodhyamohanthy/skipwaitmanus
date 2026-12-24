@@ -17,6 +17,18 @@ describe("ReviewerSignIn", () => {
     expect(fetch).toHaveBeenCalledWith("/api/auth/reviewer/sign-in", expect.objectContaining({ method: "POST" }));
   });
 
+  it("renders one accessible 'Sign in to review' control and one tab stop (#5212)", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Email or password is not right." }), { status: 401 })));
+    const { container } = render(<ReviewerSignIn />);
+    const named = screen.getAllByRole("button", { name: "Sign in to review" });
+    expect(named).toHaveLength(1);
+    expect(named[0].tagName).toBe("BUTTON");
+    expect(named[0].getAttribute("type")).toBe("submit");
+    expect(container.querySelectorAll("button")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    expect(container.querySelectorAll("a button, button a, button button")).toHaveLength(0);
+  });
+
   it("carries the Group Plan link it was opened with into the sign-in request", async () => {
     window.history.replaceState({}, "", "/reviewer-sign-in?returnTo=/groups/quote/10000000-0000-4000-8000-000000000034");
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ signedIn: true, role: "seeker", redirectTo: "/groups/quote/10000000-0000-4000-8000-000000000034" }), { status: 200 }));

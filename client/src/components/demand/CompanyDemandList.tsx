@@ -14,7 +14,7 @@ function SplitLine({ copy, href, onNavigate }: { copy: string; href: string; onN
   return (
     <p className="text-g-meta text-g-ink-2">
       {splitAt === -1 ? null : <>{copy.slice(0, splitAt + 1)} </>}
-      <Link className="text-g-ink underline underline-offset-2" href={href} onClick={onNavigate}>
+      <Link className="g-hit text-g-ink underline underline-offset-2" href={href} onClick={onNavigate}>
         {splitAt === -1 ? copy : copy.slice(splitAt + 2)}
       </Link>
     </p>
@@ -50,7 +50,7 @@ export function CompanyDemandList() {
       <ul className="space-y-2 text-g-body">
         {data.map(entry => (
           <li key={entry.slug}>
-            <Link className="text-g-ink underline underline-offset-2" href={`/explore/${entry.slug}`}>
+            <Link className="g-hit text-g-ink underline underline-offset-2" href={`/explore/${entry.slug}`}>
               {entry.demand.state === "count"
                 ? <EntryText name={entry.name} people={entry.demand.people} />
                 : demandFewLine(entry.name)}

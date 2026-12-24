@@ -218,17 +218,25 @@ describe("renderCompanySeoHtml", () => {
     if (people < 3) expect(JSON.parse(rendered.bootstrapJson).demand).not.toHaveProperty("people");
   });
 
-  it("leaves omitted demand unknown and emits only truthful page and breadcrumb structured data", () => {
+  it("leaves omitted demand unknown and emits only truthful page, employer and breadcrumb structured data", () => {
     const rendered = renderCompanySeoHtml(ready({ presence: "unknown" }), NOW);
     expect(parse(rendered.rootHtml).querySelector("[data-company-seo-demand]")).toBeNull();
     expect(JSON.parse(rendered.bootstrapJson)).not.toHaveProperty("demand");
     const structured = JSON.parse(rendered.jsonLdJson ?? "");
     expect(structured["@graph"].map((entry: { "@type": string }) => entry["@type"]))
-      .toEqual(["CollectionPage", "BreadcrumbList"]);
+      .toEqual(["CollectionPage", "Organization", "BreadcrumbList"]);
     expect(structured["@graph"][0].url).toBe(rendered.metadata.canonicalUrl);
     expect(structured["@graph"][0].description).toBe(rendered.metadata.description);
-    expect(structured["@graph"][1].itemListElement[2].item).toBe(rendered.metadata.canonicalUrl);
-    expect(rendered.jsonLdJson).not.toMatch(/JobPosting|Organization|Review|Rating/);
+    // SEO-job-posting-required-fields (owner, 24 Dec 2026): the page names the employer it is about.
+    expect(structured["@graph"][0].about).toEqual({ "@id": `${rendered.metadata.canonicalUrl}#company` });
+    expect(structured["@graph"][1]).toEqual({
+      "@type": "Organization",
+      "@id": `${rendered.metadata.canonicalUrl}#company`,
+      name: JSON.parse(rendered.bootstrapJson).name,
+    });
+    expect(structured["@graph"][2].itemListElement[2].item).toBe(rendered.metadata.canonicalUrl);
+    // No employer website, logo or sameAs: neither is ours to claim, and no rating or review markup.
+    expect(rendered.jsonLdJson).not.toMatch(/JobPosting|Review|Rating|logo|sameAs/);
   });
 
   it("reparses clock, canonical, source, total and private-field invariants at the render boundary", () => {

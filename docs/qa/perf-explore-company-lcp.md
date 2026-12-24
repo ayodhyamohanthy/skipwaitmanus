@@ -2,7 +2,7 @@
 
 ## What was reported
 
-Signed-in Live QA `network-public` on run
+The public, signed-out `network-public` check on run
 [50625460050](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50625460050) (20 Dec 2026, API
 `47fb0d20` / web `cb156940`) measured `/explore/wipro` at 390px slow-4G: document 200, **LCP 2,752 ms**
 (inside 4,000 ms), **commit usable 5,613 ms** (budget 5,000 ms), issue #3632. The 19 Dec run
@@ -107,8 +107,80 @@ html body size before/after on the cold sample: 27,030 B → 26,673 B.
   `scripts/companyPageFunction.test.ts`, `server/companySeoEdge.test.ts`,
   `scripts/companyPagePreloads.test.ts` — 3 files, 80 tests passed.
 
-## Unverified
+## D-986 verification (23 Dec 2026)
 
-Required CI on the pull request head; landing is held by D-212 while live release `1bec87b3` has red lights
-4 and 7. After deploy, the signed-in live QA `network-public` run at 390 on a web release containing the
-merge must show `/explore/wipro` inside both budgets; only the QA filer closes #3632 on that pass (D-409).
+**D-925 acceptance: todo.** The QA filer closed
+[#3632](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3632#issuecomment-7913263402) on 21 Dec at
+13:16:11 UTC after Wipro passed in a failed workflow, **6 h 26 min before**
+[#4195](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4195) merged as `0e4930cdc` at 19:42:32 UTC.
+The 22 Dec HTTP 503 opened [#4772](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4772#issuecomment-7964506052)
+under the same D-409 key, `network-public:/explore/wipro`. The filer closed that successor at 19:23:36 UTC
+after run 51146971236 passed in full. The [packet](../plans/PERF-explore-company-lcp.md#acceptance) requires
+a post-merge closure of #3632. The [filer](../../scripts/qa-file-bugs.mjs#L94) reads only open issues, so
+another pass cannot close #3632 again. The [request for a ruling](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7994976294)
+remains open. No manual issue changes were made.
+
+**Wipro passed 9/10 saved post-merge samples.** All ten web and API pairs contained `0e4930cdc`.
+The nine HTTP 200 responses met both budgets: median LCP/action **2,964/4,270 ms**, slowest **3,552/4,992 ms**.
+The 503 had no usable action. These releases differ; only the [archived A/B](../../design/goal-ui/captures/perf-explore-company-lcp/)
+isolates the template change. The 21 Dec row below is excluded from those figures.
+
+`Live QA (signed in)` measures `/explore/wipro` in a signed-out `network-public` context at 390px on slow 4G.
+The [probe](../../scripts/live-qa-network.mjs#L125-L131) records LCP (≤ 4,000 ms) and when a visible, enabled,
+non-busy `[data-g-primary="true"]` appears (≤ 5,000 ms). It never clicks that control.
+
+| Start (UTC, 2026) | Run | Served web / API | HTTP | LCP (ms) | Action ready (ms) | Wipro result |
+|---|---|---|---:|---:|---:|---|
+| 21 Dec 13:14 | [50808584121](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50808584121) | `8892c4d56` / `8892c4d56` | 200 | 3,096 | 4,660 | Pre-merge pass; #3632 closed |
+| 22 Dec 00:44 | [50938027625](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50938027625) | `916713cd3` / `2685f9e7d` | 200 | 3,052 | 4,623 | Pass |
+| 22 Dec 14:15 | [51079569114](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51079569114) | `a1ab409da` / `e623838a9` | 200 | 2,856 | 4,438 | Pass |
+| 22 Dec 18:12 | [51132911619](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51132911619) | `8856a1167` / `8856a1167` | 503 | 5,672 | Unusable | Failed load; #4772 opened |
+| 22 Dec 19:17 | [51146971236](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51146971236) | `470d1f09c` / `a4f3ebfaa` | 200 | 2,964 | 3,883 | Pass; #4772 closed |
+| 22 Dec 23:14 | [51195332064](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51195332064) | `a4f3ebfaa` / `c5538972f` | 200 | 3,304 | 4,779 | Pass |
+| 23 Dec 05:13 | [51254138394](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51254138394) | `ae88c1517` / `b0c1d9476` | 200 | 2,632 | 4,241 | Pass |
+| 23 Dec 06:11 | [51263246067](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51263246067) | `ae88c1517` / `88fd0fc24` | 200 | 3,552 | 4,992 | Pass |
+| 23 Dec 09:14 | [51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206) | `9419cc7d6` / `597bd3963` | 200 | 2,636 | 4,213 | Pass |
+| 23 Dec 13:57 | [51349820955](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51349820955) | `61738f170` / `61738f170` | 200 | 3,108 | 4,086 | Pass |
+| 23 Dec 15:44 | [51372572765](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372572765) | `21e3717c3` / `c81901947` | 200 | 2,604 | 4,270 | Pass |
+
+**Latest run** (main `882ab4fe5`, [artifact 17680381139](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372572765/artifacts/17680381139)):
+the only failure was [**`/jobs` LCP, 4,260 ms**](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987#issuecomment-7998911797).
+
+**Live page, 23 Dec UTC.** At 15:48:39–43, 3/3 no-cache GETs (curl + JSDOM) returned HTTP 200, title and H1
+“How to get a referral at Wipro”, canonical [https://skipwait.me/explore/wipro](https://skipwait.me/explore/wipro),
+`public, max-age=60, s-maxage=60` and two valid JSON-LD blocks. Web `21e3717c3` matched `release/web-target`
+for [Pages 51360567433](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51360567433);
+[API](https://skipwait.me/api/health/ready) `c81901947` was ready and matched `api-runtime`. At 15:50–15:51,
+clean local Playwright Chromium 151.0.7922.34 (non-read requests and service workers blocked) showed 0 px
+overflow at 1280×900 and 390×844. A 15:55–15:56 repeat confirmed both findings at both widths.
+**Focus** ([ExploreCompany](../../client/src/pages/ExploreCompany.tsx), [GoalDrawer](../../client/src/components/goal/GoalDrawer.tsx)):
+Tab reached “Ask for a referral” and Enter opened “Request a referral” with focus inside. Escape closed it;
+focus fell to `BODY` and stayed there for 2 s. The next Tab reached “Skip to main content”.
+**[JSON-LD](../../client/src/lib/seo.ts#L160-L175):** after React mounted and before the drawer opened, the
+`Organization` and `WebSite` graph (including nested `SearchAction` and `EntryPoint`) remained, but the
+company `WebPage` and `BreadcrumbList` graph disappeared. These client paths
+existed in parent `eb78e99ee`. Without a browser rerun on that revision, attribution to #4195 remains unproven.
+
+**Real devices: unverified.** On the same web build, [skipwait-devices-51365692959](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51365692959)
+stopped before the company audit: iPhone lacked `no-show-consequence-seeker` at `send-ask`; Android timed out
+clicking “Sign in to review”. The device audit omits slow-4G throttling and action timing. Earlier build
+[skipwait-devices-51342456677](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51342456677)
+stopped at the iOS invite link and Android demo sign-in.
+
+**Checks.** [CI 50755714661](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50755714661) passed on
+`6d86ec236`, including all four Journeys shards. GPT-6.3 Astra (Xingchi 8) · 5803 verified 96/96 tests on
+`8ab7ed717` (includes `1fee9edc5`) and inspected [17584649560](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51146971236/artifacts/17584649560)
+and [17648296874](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206/artifacts/17648296874).
+On `452e89516` + `882ab4fe5`, 147/147 Vitest checks passed across the three suites above and
+`scripts/liveQaNetwork.test.ts`. Token audit, migration lint and deploy triggers passed. All 36 archived A/B
+timings matched the table above and both PNG pairs were byte-identical.
+
+**Second verification re-sync, 23 Dec 18:25 UTC.** Live web/API `ddf5480ba` (both contain `0e4930cdc`)
+answered `/explore/wipro` HTTP 200 with title/H1 “How to get a referral at Wipro”, canonical
+`https://skipwait.me/explore/wipro`, `cache-control: public, max-age=60, s-maxage=60`,
+`x-skipwait-snapshot: company` and two valid JSON-LD blocks. Workflow runs 51379806032 through 51395366310
+(16:18–17:32 UTC) completed `success` with the `network` job skipped; the latest run with the network job
+remains 51372572765 (Wipro 2,604/4,270 ms; only `/jobs` failed). #3632 remains closed from before the merge
+and #4772 from after it, so the D-925 filer-closure condition stays unmet and the row stays `todo`.
+
+**Third verification re-sync, 23 Dec 19:59 UTC.** Live web/API `9ca2af276` (both contain `0e4930cdc`; API matches the `api-runtime` tag) answered `/explore/wipro` HTTP 200 with title/H1 “How to get a referral at Wipro”, canonical `https://skipwait.me/explore/wipro`, `cache-control: public, max-age=60, s-maxage=60`, `x-skipwait-snapshot: company` and two valid JSON-LD blocks (`Organization`/`WebSite`, `WebPage`/`BreadcrumbList`). The latest valid post-merge `network-public` sample remains run 51372572765 (web `21e3717c3` / API `c81901947`, both contain `0e4930cdc`; artifact 17680381139): `/explore/wipro` at 390 HTTP 200, LCP 2,604 ms, action ready 4,270 ms, no fails; only `/jobs` failed (LCP 4,260 ms, #4987). Newer workflow runs 51408285701 (18:34 UTC, `9ca2af276`) and 51411784414 (18:52 UTC, `cc5aa0d16`) skipped the `network` job, which runs only on schedule or `workflow_dispatch` with `mode=network`. #3632 remains closed from before the merge and #4772 from after it under the same D-409 key; the filer reads only open issues, so the D-925 filer-closure condition stays unmet and the row stays `todo`.

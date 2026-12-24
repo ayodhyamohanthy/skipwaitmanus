@@ -107,6 +107,10 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147_seeker_job_alerts.sql
   "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153_referrer_candidate_search.sql
   "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139_referral_drives.sql
+  // 0141: its model joined drizzle/schema.ts in d9f75a1d7, so the schema push creates the table with foreign keys
+  // 0141 did not write and 0141's deliberate JSON_EXTRACT abort fires before any later migration runs. Dropping it
+  // here is what this list is for: 0141 creates it for real and every guard stays in force.
+  "supplyRewardGrants", // 0141_supply_reward_grants.sql
   "referralCircleMembers", "referralCircles", // 0165_referral_circles.sql
   "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162_pre_accept_questions.sql
   "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173_vouch_evidence.sql

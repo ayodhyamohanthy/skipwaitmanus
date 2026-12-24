@@ -99,6 +99,16 @@ export const agentDraftInputSchema = z.strictObject({
 });
 export type AgentDraftInput = z.infer<typeof agentDraftInputSchema>;
 
+/** D-443 (2), AGENT-ACT-smart-pitch: the same resume-grounded starting draft the ask composer offers. */
+export const agentSmartPitchInputSchema = z.strictObject({
+  attachmentId: z.number().int().positive(),
+  targetRoleUrl: z.string().trim().min(1).max(2048),
+  companyDomain: z.string().trim().regex(/^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/i).optional(),
+});
+export type AgentSmartPitchInput = z.infer<typeof agentSmartPitchInputSchema>;
+export const agentSmartPitchResultSchema = z.strictObject({ draft: z.string().min(1).max(4000) });
+export type AgentSmartPitchResult = z.infer<typeof agentSmartPitchResultSchema>;
+
 export const setAgentAutoSendInputSchema = z.strictObject({
   enabled: z.boolean(),
 });
@@ -146,29 +156,64 @@ export type AgentSendRequestView = {
 };
 
 /**
+ * D-1157 (AGENT-ACT-request-review-state): whether a pending request is waiting
+ * or picked up for review. `under_review` needs a current, unexpired D-038 claim
+ * by the current assignee; `null` means non-pending, legacy or unproven. It never
+ * names the employee and promises neither acceptance nor a referral (D-153).
+ */
+export const agentReviewStateSchema = z.enum(["waiting", "under_review"]);
+export type AgentReviewState = z.infer<typeof agentReviewStateSchema>;
+
+/**
  * D-178.read (D-290 R9 parity): what an agent may know about the seeker's own
  * referral requests. These are the fields the seeker's own /requests page
  * shows, minus every referrer identity field (D-019(e)): no referrer id, name
  * or title, before or after acceptance. Another account's request is never
  * listed, and the route only ever reads the token owner's own rows.
+ * D-1157 adds the optional reviewState; old payloads without it still validate.
  */
-export type AgentRequestView = {
-  id: number;
-  title: string | null;
-  targetRoleUrl: string | null;
-  companyDomain: string;
-  compensation: string | null;
-  status: string;
-  queueStatus: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null;
-  waitingForCoverage: boolean;
+export const agentRequestViewSchema = z.strictObject({
+  id: z.number().int().nonnegative(),
+  title: z.string().max(200).nullable(),
+  targetRoleUrl: z.string().max(2048).nullable(),
+  companyDomain: z.string().max(255),
+  compensation: z.string().max(200).nullable(),
+  status: z.string().max(40),
+  queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullable(),
+  waitingForCoverage: z.boolean(),
   /** D-443 (2), D-627: the request waits for its owner's one-tap reconfirm (D-193/D-411); boolean only, no identity. */
-  awaitingReconfirm: boolean;
-  referrerMessage: string | null;
-  unreadMessageCount: number;
-  attachmentCount: number;
-  createdAt: string;
-  updatedAt: string;
-};
+  awaitingReconfirm: z.boolean(),
+  referrerMessage: z.string().max(2000).nullable(),
+  unreadMessageCount: z.number().int().nonnegative(),
+  attachmentCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  reviewState: agentReviewStateSchema.nullable().optional(),
+});
+export type AgentRequestView = z.infer<typeof agentRequestViewSchema>;
+export const agentRequestsResponseSchema = z.strictObject({ requests: z.array(agentRequestViewSchema) });
+export type AgentRequestsResponse = z.infer<typeof agentRequestsResponseSchema>;
+
+/**
+ * D-1157: the private MCP `list_my_requests` projection for a grant-backed call.
+ * Same whitelisted fields as before plus the optional reviewState; legacy `sw_`
+ * payloads without it still validate.
+ */
+export const agentMcpRequestSchema = z.strictObject({
+  id: z.number().int().positive().nullable(),
+  jobTitle: z.string().max(200).nullable(),
+  company: z.string().max(200).nullable(),
+  status: z.string().max(40).nullable(),
+  createdAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+  reviewState: agentReviewStateSchema.nullable().optional(),
+});
+export type AgentMcpRequest = z.infer<typeof agentMcpRequestSchema>;
+export const agentMcpRequestsResponseSchema = z.strictObject({
+  requests: z.array(agentMcpRequestSchema),
+  truncated: z.boolean(),
+});
+export type AgentMcpRequestsResponse = z.infer<typeof agentMcpRequestsResponseSchema>;
 
 /**
  * D-443 (2), D-620: what `POST /api/agent/v1/requests/<id>/withdraw` answers. A
@@ -715,6 +760,26 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
+ * receipts as the agent route returns them — the same rows the person's `GET /api/billing/receipts`
+ * answers for `role=job_seeker` (newest first, `credited` or `refunded` only, `amount` in minor
+ * units, dates ISO strings), never another account's receipt, a referrer receipt or a card detail.
+ */
+export const agentBillingReceiptSchema = z.strictObject({
+  id: z.number().int().positive(),
+  provider: z.string().min(1).max(32),
+  amount: z.number().int().min(0),
+  currency: z.string().regex(/^[A-Za-z]{3}$/),
+  tokenCount: z.number().int().min(0),
+  status: z.enum(["credited", "refunded"]),
+  providerInvoiceId: z.string().max(255).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentBillingReceipt = z.infer<typeof agentBillingReceiptSchema>;
+export const agentBillingReceiptsResponseSchema = z.strictObject({ receipts: z.array(agentBillingReceiptSchema) });
+export type AgentBillingReceiptsResponse = z.infer<typeof agentBillingReceiptsResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-privacy-requests: the grant owner's own privacy requests as the agent route
  * lists them — the same rows the person's GET /api/privacy/requests answers (dates ISO strings),
  * never another account's request, requester name, email or reviewer id.
@@ -928,6 +993,10 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-smart-pitch: generating the resume-based starting draft needs the `draft` scope. */
+  smartPitchScope: "This agent cannot draft a starting pitch",
+  /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
+  smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -1004,4 +1073,6 @@ export const AGENT_ERROR = {
   subscriptionCancelScope: "This agent cannot cancel your plan",
   /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */
   subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the payment-receipts store is unavailable right now. */
+  billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
 } as const;

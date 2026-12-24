@@ -3,6 +3,7 @@
   "secondsByFile": {
     "e2e/admin-ops-width.e2e.ts": 6.9,
     "e2e/agent-payment-grants-migration.e2e.ts": 2.56,
+    "e2e/agent-request-review-state.e2e.ts": 5.8,
     "e2e/alert-channels-migration.e2e.ts": 0.48,
     "e2e/alert-channels-release.e2e.ts": 17.89,
     "e2e/ask-cost.e2e.ts": 0.66,
@@ -31,6 +32,7 @@
     "e2e/device-auto-prompt.e2e.ts": 5.27,
     "e2e/discovered-request.e2e.ts": 0.22,
     "e2e/domain-family-routing.e2e.ts": 0.31,
+    "e2e/explore-drawer-back.e2e.ts": 9.5,
     "e2e/feedback-release.e2e.ts": 6.2,
     "e2e/group-email-day-claim-migration.e2e.ts": 0.35,
     "e2e/group-plan-orders.e2e.ts": 1.3,

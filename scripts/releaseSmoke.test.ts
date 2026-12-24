@@ -568,6 +568,12 @@ async function runNotify(file: string, status: string, workflow: string, sha: st
 
 describe("release-verify.yml", () => {
   const wf = existsSync(".github/workflows/release-verify.yml") ? workflowText("release-verify.yml") : "";
+  const stepBlock = (name: string) => {
+    const start = wf.indexOf(`- name: ${name}`);
+    if (start === -1) return "";
+    const next = wf.indexOf("- name:", start + 1);
+    return wf.slice(start, next === -1 ? undefined : next);
+  };
 
   it("listens to the exact names of both deploy workflows", () => {
     const apiName = nameLine(workflowText("deploy-api.yml"));
@@ -592,10 +598,8 @@ describe("release-verify.yml", () => {
   });
 
   it("D-240: status steps run only with a status SHA, and the incident is named by the planned incident SHA", () => {
-    for (const step of ["Mark the release pending", "Release verified"]) {
-      const block = wf.slice(wf.indexOf(`- name: ${step}`), wf.indexOf("- name:", wf.indexOf(`- name: ${step}`) + 1));
-      expect(block).toMatch(/if: [^\n]*steps\.plan\.outputs\.status_sha != ''/);
-    }
+    const verified = stepBlock("Release verified");
+    expect(verified).toMatch(/if: [^\n]*steps\.plan\.outputs\.status_sha != ''/);
     expect(wf).toContain("INCIDENT_SHA: ${{ steps.plan.outputs.incident_sha }}");
     expect(wf).toMatch(/title="Release not verified: \$\{release:0:8\}"/);
     expect(wf).toMatch(/release="\$\{INCIDENT_SHA/);
@@ -606,14 +610,30 @@ describe("release-verify.yml", () => {
   });
 
   it("D-951: an inconclusive smoke sets no status and calls no failure step", () => {
-    const smoke = wf.slice(wf.indexOf("- name: Smoke the live release"), wf.indexOf("- name:", wf.indexOf("- name: Smoke the live release") + 1));
+    const smoke = stepBlock("Smoke the live release");
     expect(smoke).toMatch(/code=\$\?/);
     expect(smoke).toMatch(/\[ "\$code" = 3 \][^\n]*inconclusive=true/);
-    const failure = wf.slice(wf.indexOf("- name: Release not verified"), wf.indexOf("- name:", wf.indexOf("- name: Release not verified") + 1));
-    expect(failure).toMatch(/if: always\(\) && \(steps\.plan\.outputs\.action == 'fail' \|\| \(steps\.plan\.outputs\.action == 'verify' && steps\.smoke\.outputs\.verified != 'true' && steps\.smoke\.outputs\.inconclusive != 'true'\)\)/);
-    const superseded = wf.slice(wf.indexOf("- name: Release verify superseded"), wf.indexOf("- name:", wf.indexOf("- name: Release verify superseded") + 1));
+    const failure = stepBlock("Release not verified");
+    expect(failure).toMatch(/if: always\(\) && \(steps\.plan\.outputs\.action == 'fail' \|\| \(steps\.plan\.outputs\.action == 'verify' && steps\.refuse\.outputs\.refused != 'true' && steps\.smoke\.outputs\.verified != 'true' && steps\.smoke\.outputs\.inconclusive != 'true'\)\)/);
+    const superseded = stepBlock("Release verify superseded");
     expect(superseded).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.smoke\.outputs\.inconclusive == 'true'/);
     expect(superseded).not.toMatch(/gh api|gh issue|statuses\//);
+  });
+
+  it("D-951: an inconclusive or refused run leaves no release/verified status on the live commit", () => {
+    // GitHub commit statuses are append-only: a pending status written before the smoke stays on the
+    // live commit after an inconclusive or refused run, so no status may be written before the smoke.
+    expect(wf).not.toMatch(/state=pending/);
+    expect(wf).not.toContain("Mark the release pending");
+    const refuse = stepBlock("Refuse the run while production is being redeployed");
+    expect(refuse).toMatch(/id: refuse/);
+    expect(refuse).toMatch(/echo "refused=true" >> "\$GITHUB_OUTPUT"/);
+    expect(refuse).not.toMatch(/exit 1/);
+    const smoke = stepBlock("Smoke the live release");
+    expect(smoke).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.refuse\.outputs\.refused != 'true'/);
+    const refused = stepBlock("Release verify refused");
+    expect(refused).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.refuse\.outputs\.refused == 'true'/);
+    expect(refused).not.toMatch(/gh api|gh issue|statuses\//);
   });
 });
 

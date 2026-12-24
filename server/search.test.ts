@@ -9,8 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuerySchema, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { sql } from "drizzle-orm";
-import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { sql, type SQL } from "drizzle-orm";
+import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobRows, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import type { JobLinkCatalogJobRow } from "./jobLinkCatalogLookup";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -1440,6 +1440,25 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(result.splitLocation).toBe("bengaluru");
     expect(result.splitQuery).toBe("engineer");
     expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it.each([
+    ["bengaluru hybrid engineer", "engineer", "hybrid", [701]],
+    ["bengaluru onsite engineer", "engineer", "onsite", [704]],
+  ] as const)("%j reads the leading place and searches %j in the %s work mode", async (query, role, mode, ids) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === mode && location === "bengaluru" && q === role
+        ? catalog.filter(row => row.workMode === mode && row.locations.includes("Bengaluru"))
+        : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(role, SEARCH_JOB_LIMIT * 5, "bengaluru", [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(result.splitQuery).toBe(role);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: role });
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
@@ -3768,6 +3787,54 @@ describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/sea
     const hostile = render("x'); DROP TABLE jobs;--");
     expect(hostile.sql).not.toContain("DROP TABLE");
     expect(hostile.sql).not.toContain("x');");
+  });
+
+  it("orders the plain candidate read by the same SQL rank as the offset page read", async () => {
+    const candidateOrders: SQL[][] = [];
+    const pageOrders: SQL[][] = [];
+    let orders = candidateOrders;
+    const chain = (captured: SQL[][]) => {
+      const node: Record<string, unknown> = {
+        from: () => node,
+        innerJoin: () => node,
+        where: () => node,
+        orderBy: (...expressions: SQL[]) => { captured.push(expressions); return node; },
+        limit: () => node,
+        offset: async () => [],
+        then: (resolve: (value: unknown) => void) => resolve([]),
+      };
+      return node;
+    };
+    const fakeDb = {
+      select(fields: Record<string, unknown>) {
+        if (Object.keys(fields).length === 1 && "id" in fields) {
+          return { from: () => ({ where: () => ({ limit: async () => [] }) }) };
+        }
+        if ("total" in fields) {
+          const node: Record<string, unknown> = {
+            from: () => node, innerJoin: () => node, where: () => node,
+            then: (resolve: (value: unknown) => void) => resolve([{ total: 0, updatedAt: null }]),
+          };
+          return node;
+        }
+        return chain(orders);
+      },
+    };
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(fakeDb as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      orders = candidateOrders;
+      await searchCatalogJobRows("engineer", SEARCH_JOB_LIMIT * 5);
+      orders = pageOrders;
+      await searchCatalogJobPage("engineer", SEARCH_JOB_LIMIT, 0);
+    } finally {
+      getDb.mockRestore();
+    }
+    const render = (statement: SQL) => new MySqlDialect().sqlToQuery(statement);
+    const candidateSql = candidateOrders.flat().map(render);
+    const pageSql = pageOrders.flat().map(render);
+    const pageRank = pageSql.find(entry => entry.sql.includes("CASE"));
+    expect(pageRank).toBeDefined();
+    expect(candidateSql.some(entry => entry.sql === pageRank!.sql && JSON.stringify(entry.params) === JSON.stringify(pageRank!.params))).toBe(true);
   });
 });
 
