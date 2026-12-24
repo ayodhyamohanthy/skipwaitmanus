@@ -7,7 +7,7 @@
   "lane": "ci-changed-script-tests",
   "branch": "agent/queue/ci-changed-script-tests",
   "status": "todo",
-  "syncedTo": "D-1223",
+  "syncedTo": "D-1225",
   "dependsOn": [],
   "epic": "CI",
   "owns": [

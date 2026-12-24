@@ -36844,7 +36844,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1212",
+      "syncedTo": "D-1222",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint-20261224",
       "status": "todo",
@@ -37365,6 +37365,31 @@
       "note": "D-1220 CEO review: #4992 — measured 23 Dec 2026 on build 597bd3963, /explore?q=wipro at 390x844: logo fetch from commons.wikimedia.org took 6.24s / incomplete at ~5s / 5.04s; last network resource at 9.59s / 12.35s / 12.29s; longest single request on the page, longer than /api/search (1.35s, 4.22s) and /api/companies (2.10s). Code: server/companyDiscoveryRanking.ts:9,164-167 logoUrlOf builds the Commons Special:FilePath URL from Wikidata P154; server/companyDiscovery.ts:275-276 puts it on the discovered company; shared/companies.ts:249 carries logoUrl; client/src/pages/Explore.tsx:637-651 DiscoveredLogo renders <img src={logoUrl}> with initial fallback; functions/_middleware.ts:246 CSP img-src allows https:. Fix per packet: remove the third-party hotlink (same-origin proxy/cache, self-host, or lettered placeholder) so /explore makes zero requests to commons.wikimedia.org and the initial still shows when no logo is available. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-company-logos.md."
     },
     {
+      "id": "AGENT-ACT-ask-draft",
+      "title": "An agent acting for a seeker cannot read, save or discard the person's saved ask draft: GET, PUT and DELETE /api/ask-drafts are session-only and the agent API has no ask-draft route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-ask-draft.md",
+      "tier": 2,
+      "syncedTo": "D-1223",
+      "lane": "agent-act-ask-draft",
+      "branch": "agent/queue/agent-act-ask-draft",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentAskDraft.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-ask-draft.md",
+        "docs/plans/tasks/1454-AGENT-ACT-ask-draft.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-426, D-200, D-085): live 24 Dec 2026 (main cccb00bec, live web/API 7cd82f1f6) with a well-formed unknown swa_ grant bearer: GET /api/ask-drafts 401 Sign in to continue your draft; PUT (valid body) 401 Sign in to save your draft; DELETE 401 Sign in to discard your draft (session-only routes ignore the grant bearer); GET /api/agent/v1/ask-drafts 404 Not found; control GET /api/agent/v1/drafts 401 This agent key is not valid. The /ask composer's live Save draft button (client/src/pages/Ask.tsx:211-214; useAskComposer.tsx:1066-1087; client/src/lib/askDraftApi.ts:11-18) calls PUT /api/ask-drafts with { companySlug, targetRoleUrl, note }; useAskDraft prefills the form (Ask.tsx:71; useAskComposer.tsx:355,553-559); a pre-top-up save calls PUT again (useAskComposer.tsx:1112-1120); a send discards it with DELETE (useAskComposer.tsx:1031). The person routes (server/askDraftRoutes.ts:27-55) are session-only: resolveIdentity answers 401; GET answers 200 { draft } no-store; PUT validates the strict askDraftInputSchema (shared/askDraft.ts:5,8-12: companySlug COMPANY_SLUG_PATTERN, targetRoleUrl valid <=2048, note <=600) with 400 Check the job link and note, then try again; DELETE answers { draft: null }; the store server/askDrafts.ts:8-25 has one row per account (askDrafts table drizzle/schema.ts:1070-1078, uniqueIndex ask_drafts_user_unique), save replaces the old draft and save/delete are idempotent; wired at server/_core/index.ts:625. The grant surface (server/seekerAgentRoutes.ts, 122 /api/agent/v1/* routes) has its own drafts routes POST/GET /api/agent/v1/drafts (:3126,:3208) and POST /api/agent/v1/drafts/:id/send-request (:3224) over the separate seekerAgentDrafts store (drizzle/schema.ts:2803), plus POST /api/agent/v1/smart-pitch (:3169), but no ask-draft route; shared/seekerAgents.ts:926 AGENT_ERROR has no ask-draft sentence and only agentDraftInputSchema (:95-100); server/seekerAgentDeps.ts:268 createSeekerAgentSourceDeps has no ask-draft dep; client/public/llms.txt:51,66 describe acting and the grant REST surface without the saved ask draft; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): merged D-1218 covers the reasons coach, open PRs #5411/#5408/#5406 register other rows. Fix per packet docs/plans/AGENT-ACT-ask-draft.md: add GET, PUT and DELETE /api/agent/v1/ask-draft on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a 30/min route limiter (paymentLimit); GET any live grant reads the grant owner's own draft via deps.askDraft.get(grant.userId) -> 200 no-store agentAskDraftResponseSchema.parse({ draft }) ({ draft: null } when none); PUT and DELETE need the existing draft scope (403 AGENT_ERROR.askDraftScope without it and never touch the store); PUT parses the person's own strict askDraftInputSchema (400 with the person's sentence), saves through the same saveAskDraft on grant.userId and answers 200 no-store { draft }; DELETE clears through deleteAskDraft and answers 200 no-store { draft: null }, idempotent; missing dep/failure -> 503 AGENT_ERROR.askDraftUnavailable; audit events agent.ask_draft_read/save/discard with outcome only, no company slug, job link, note text or updated-at; add AGENT_ERROR.askDraftScope/askDraftUnavailable and strict agentAskDraftSchema/agentAskDraftResponseSchema in shared/seekerAgents.ts; wire askDraft in server/seekerAgentDeps.ts createSeekerAgentSourceDeps to getAskDraft/saveAskDraft/deleteAskDraft (server/askDrafts.ts); red-first server/seekerAgentAskDraft.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/ask-drafts routes, shared/askDraft.ts, server/askDrafts.ts, the ask composer UI, the agent's own /drafts routes and seekerAgentDrafts store stay unchanged. Packet docs/plans/AGENT-ACT-ask-draft.md."
+    },
+    {
       "id": "JOBS-careers-probe-terms-refusal",
       "title": "The careers-site probe reads employer sites whose terms forbid automated reading (HCLTech, Wipro): consult the D-1211 refusal list before any request",
       "row": "ROADMAP",
@@ -37373,7 +37398,7 @@
       "lane": "jobs-careers-probe-terms-refusal",
       "branch": "agent/queue/jobs-careers-probe-terms-refusal",
       "status": "todo",
-      "syncedTo": "D-1222",
+      "syncedTo": "D-1224",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -37394,7 +37419,7 @@
       "lane": "ci-changed-script-tests",
       "branch": "agent/queue/ci-changed-script-tests",
       "status": "todo",
-      "syncedTo": "D-1223",
+      "syncedTo": "D-1225",
       "dependsOn": [],
       "epic": "CI",
       "owns": [
