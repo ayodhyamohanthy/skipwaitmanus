@@ -496,7 +496,15 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
       measured.taken.push(...clearanceMeasurements("ask.send_keyboard_closed", await controlClearance(page, "Send referral request")));
       sendTapped = true;
-      await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      // Every device in the full run stopped at or just after this button: Android times out clicking it, ios-small
+      // waits 45 s for a response that never comes, ios-large gets through. The payload is captured on the way out, the
+      // same way the sign-in capture is, so the next run says which of those it is.
+      try {
+        await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      } catch (error) {
+        const atFailure = await clickPointReport(page, "Send referral request");
+        throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
+      }
       const response = await sent;
       const body = await response.json().catch(() => null);
       if (![200, 201].includes(response.status()) || !Number.isSafeInteger(body?.requestId)) {
