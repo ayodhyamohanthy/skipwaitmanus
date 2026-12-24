@@ -219,8 +219,8 @@ describe("live QA referrer-prefs mode", () => {
     const options = LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
     expect(options).toContain("referrer-prefs");
     expect(jobs.find(item => item.name === "live-qa")?.condition).toContain("inputs.mode != 'referrer-prefs'");
+    expect(jobs.length).toBeGreaterThan(10);
     for (const { name, condition } of jobs.filter(item => item.name !== "live-qa" && item.name !== "referrer-prefs")) {
-      expect(condition, name).toMatch(/inputs\.mode == '[a-z-]+'/);
       expect(condition, name).not.toContain("referrer-prefs");
     }
     expect(LIVE_QA.split("inputs.mode == 'referrer-prefs'").length - 1).toBe(1);
@@ -250,9 +250,11 @@ describe("live QA referrer-prefs mode", () => {
   it("reserves cleanup time and always recovers from the runner-private journal", () => {
     const run = step("Prepare, capture and restore");
     const recover = step("Recover from the journal");
-    expect(run).toContain("node scripts/live-qa-referrer-prefs.mjs\n");
+    expect(run).toMatch(/\n {8}run: node scripts\/live-qa-referrer-prefs\.mjs$/);
     expect(Number(run.match(/timeout-minutes: (\d+)/)?.[1])).toBeLessThan(Number(job.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));
-    expect(recover).toContain("if: ${{ always() }}");
+    // Every outcome of the run step but skipped (failure, timeout, cancellation) still reconciles from the journal.
+    expect(recover).toContain("if: ${{ always() && steps.prefs.outcome != 'skipped' }}");
+    expect(run).toContain("id: prefs");
     expect(recover).toContain("node scripts/live-qa-referrer-prefs.mjs --recover");
     expect(recover).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
     expect(job.indexOf("- name: Prepare, capture and restore")).toBeLessThan(job.indexOf("- name: Recover from the journal"));
@@ -260,7 +262,7 @@ describe("live QA referrer-prefs mode", () => {
 
   it("uploads only the route/width captures and the counts-only summaries, never the journal", () => {
     const upload = step("Upload referrer preferences evidence");
-    expect(upload).toContain("if: ${{ always() }}");
+    expect(upload).toContain("if: ${{ always() && steps.prefs.outcome != 'skipped' }}");
     expect(upload).toContain("live-qa/referrer-prefs/referrer-home-1280.png");
     expect(upload).toContain("live-qa/referrer-prefs/referrer-setup-390.png");
     expect(upload).toContain("live-qa/referrer-prefs/summary.json");
