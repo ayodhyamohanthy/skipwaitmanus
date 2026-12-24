@@ -50,7 +50,7 @@ export function perOrgSitemapCandidates(host: string): string[] {
 
 function sitemapLocs(xml: string): string[] {
   const out: string[] = [];
-  for (const match of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) out.push(match[1]);
+  for (const match of Array.from(xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi))) out.push(match[1]);
   return out;
 }
 
