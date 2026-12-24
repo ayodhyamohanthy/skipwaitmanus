@@ -24809,7 +24809,7 @@
       "row": "TECH-catalog-deadline",
       "packet": "docs/plans/TECH-catalog-deadline.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "TECH-catalog-deadline",
       "title": "The public price book answers in seconds, never in 25",
