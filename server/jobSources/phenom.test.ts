@@ -72,25 +72,31 @@ describe("reading a phenom board", () => {
     const first = page(150, Array.from({ length: PHENOM_PAGE_SIZE }, (_, i) => job(String(i))));
     const empty = page(150, []);
     const read = await fetchPhenomJobBoard({ provider: "phenom", boardToken: "careers.cisco.com" }, { fetchImpl: respond([first, empty]) as never });
-    expect(read).toEqual({ ok: false, reason: "budget_exhausted" });
+    // JOBS-phenom-evidence: the refusal says how far it got, not only that it stopped.
+    expect(read).toMatchObject({ ok: false, reason: "budget_exhausted" });
+    expect(read.ok ? "" : read.detail).toContain("read 100 of the board's 150 postings");
   });
 
   it("refuses a board that repeats an id, rather than hide one opening behind another", async () => {
     const repeated = page(2, [job("7"), job("7")]);
     const read = await fetchPhenomJobBoard({ provider: "phenom", boardToken: "careers.cisco.com" }, { fetchImpl: respond([repeated]) as never });
-    expect(read).toEqual({ ok: false, reason: "invalid_payload" });
+    expect(read).toMatchObject({ ok: false, reason: "invalid_payload" });
+    expect(read.ok ? "" : read.detail).toContain("1 repeated posting id(s) across 2 postings");
   });
 
   it("refuses a posting with no apply target instead of inventing one", async () => {
     const broken = page(1, [{ ...job("9"), applyUrl: undefined }]);
     const read = await fetchPhenomJobBoard({ provider: "phenom", boardToken: "careers.cisco.com" }, { fetchImpl: respond([broken]) as never });
-    expect(read).toEqual({ ok: false, reason: "invalid_payload" });
+    // JOBS-phenom-evidence: the first schema issue names the field that failed, not just the payload as a whole.
+    expect(read).toMatchObject({ ok: false, reason: "invalid_payload" });
+    expect(read.ok ? "" : read.detail).toContain("applyUrl");
   });
 
   it("refuses a payload that is not a phenom widget answer", async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ jobs: [] }), { status: 200, headers: { "content-type": "application/json" } }));
     const read = await fetchPhenomJobBoard({ provider: "phenom", boardToken: "careers.cisco.com" }, { fetchImpl: fetchImpl as never });
-    expect(read).toEqual({ ok: false, reason: "invalid_payload" });
+    expect(read).toMatchObject({ ok: false, reason: "invalid_payload" });
+    expect(read.ok ? "" : read.detail).toContain("envelope jobs");
   });
 
   it("refuses a token that is a path or another provider, before any network call", async () => {

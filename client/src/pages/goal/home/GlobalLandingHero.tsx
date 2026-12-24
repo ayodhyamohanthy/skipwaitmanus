@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
@@ -237,6 +237,16 @@ export function LandingHero() {
     onRequest: url => setLocation(requestFormHref(url)),
   });
   const { accept, inputRef } = bar;
+  // BUG-5169: the snapshot's mirror script writes window.__swLandingQuery on every input event, so a
+  // keystroke can land after this render read the initial value but before React commits the landing
+  // over the snapshot DOM. Re-read it once after mount while the field is still untouched, so the
+  // words the visitor typed are not dropped at the hand-over.
+  useLayoutEffect(() => {
+    const typed = boot().__swLandingQuery;
+    if (typeof typed === "string" && typed !== bar.value) bar.change(typed);
+    // Only at mount: once the snapshot DOM is gone, the field's own state is the truth.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (boot().__swLandingFocus) {
       inputRef.current?.focus();

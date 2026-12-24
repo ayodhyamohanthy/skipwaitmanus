@@ -4,9 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { REFERRER_AREAS } from "../shared/jobFunctions";
 import {
-  FIXTURE_AREAS, HOME_SAVED_REASON, MODE, NEW_LIMIT, PREFS_ROUTES, PREFS_WIDTHS, SETUP_READY_HEADING, allowedCall, captureName,
-  exitCodeOf, expectedNotificationLine, expectedSetupSummary, finalProblems, homeProblems, inboxOf, journalOf, markdownOf,
-  pageRequestAllowed, pageSettled, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, setupProblems, undoDecision,
+  FIXTURE_AREAS, HOME_SAVED_REASON, MODE, NEW_LIMIT, PREFS_ROUTES, PREFS_WIDTHS, QUIET_MS, SETUP_READY_HEADING, allowedCall, captureName,
+  exitCodeOf, expectedNotificationLine, expectedSetupSummary, finalProblems, homeProblems, inboxOf, journalOf, markdownOf, ownApiRequest,
+  pageQuiet, pageRequestAllowed, pageSettled, preferencesOf, preflight, recheckProblems, releaseProblems, runVerdict, settleProgress, setupProblems, undoDecision,
 } from "./liveQaReferrerPrefs.mjs";
 import { IdentityDrift, makeAccountApi, recoverFromJournal, runHoldGate, runPrefsFixture, runReferrerPrefs } from "./live-qa-referrer-prefs.mjs";
 
@@ -170,6 +170,64 @@ describe("the mode's fixed shape", () => {
     expect(pageSettled({ hasMain: false, screen: null, busy: false, checking: false })).toBe(false);
     expect(pageSettled({ hasMain: true, screen: "referrer-home", busy: false, checking: false })).toBe(true);
     expect(pageSettled({ hasMain: true, screen: "referrer-setup", busy: false, checking: false })).toBe(true);
+  });
+
+  it("waits for the lazy below-the-fold panels: quiet needs the settled page and no API request in flight", () => {
+    // D-1181, BUG-5290: the home's lazy panels mount after the main content and fetch their own reads; the capture must wait.
+    expect(pageQuiet({ hasMain: true, busy: false, inFlight: 0 })).toBe(true);
+    expect(pageQuiet({ hasMain: true, busy: true, inFlight: 0 })).toBe(false);
+    expect(pageQuiet({ hasMain: true, busy: false, inFlight: 1 })).toBe(false);
+    expect(pageQuiet({ hasMain: false, busy: false, inFlight: 0 })).toBe(false);
+    expect(pageQuiet({ hasMain: true, screen: "referrer-home-sign-in", busy: false, checking: false, inFlight: 0 })).toBe(false);
+    expect(pageQuiet({ hasMain: true, screen: "referrer-home", busy: false, checking: true, inFlight: 0 })).toBe(false);
+    expect(pageQuiet({ hasMain: true, screen: "referrer-home", busy: false, checking: false, inFlight: 0 })).toBe(true);
+  });
+
+  it("counts only same-origin /api/ requests as in flight", () => {
+    // BUG-5290: the quiet window waits on our own API calls, not assets or other origins.
+    const origin = "https://fixture.example";
+    expect(ownApiRequest(`${origin}/api/referrer/home-bundle?x=1`, origin)).toBe(true);
+    expect(ownApiRequest(`${origin}/assets/index.js`, origin)).toBe(false);
+    expect(ownApiRequest("https://cloudflareinsights.com/api/x", origin)).toBe(false);
+    expect(ownApiRequest("not a url", origin)).toBe(false);
+  });
+});
+
+describe("the settle window holds until the page stays quiet (BUG-5290)", () => {
+  const settled = { hasMain: true, screen: "referrer-home", busy: false, checking: false };
+  const poll = (nowMs: number, quietSinceMs: number | null, over: Record<string, unknown> = {}) =>
+    settleProgress({ state: settled, apiInFlight: 0, nowMs, quietSinceMs, ...over });
+
+  it("settles only after the quiet state has held for about a second", () => {
+    expect(QUIET_MS).toBe(1000);
+    const first = poll(1000, null);
+    expect(first).toEqual({ settled: false, quietSinceMs: 1000 });
+    expect(poll(1999, first.quietSinceMs).settled).toBe(false);
+    expect(poll(2000, first.quietSinceMs).settled).toBe(true);
+  });
+
+  it("restarts the window when a second wave of panel API calls starts inside it", () => {
+    const first = poll(1000, null);
+    // 600 ms in, the lazy panels fire their API calls: the page is not quiet any more.
+    const wave = poll(1600, first.quietSinceMs, { apiInFlight: 1 });
+    expect(wave).toEqual({ settled: false, quietSinceMs: null });
+    // The calls finish, and the full window must run again from the first quiet poll afterwards.
+    const after = poll(1850, wave.quietSinceMs);
+    expect(after).toEqual({ settled: false, quietSinceMs: 1850 });
+    expect(poll(2849, after.quietSinceMs).settled).toBe(false);
+    expect(poll(2850, after.quietSinceMs).settled).toBe(true);
+  });
+
+  it("restarts the window on a busy section, a checking step, the sign-in screen or a missing main", () => {
+    const first = poll(1000, null);
+    for (const state of [
+      { ...settled, busy: true },
+      { ...settled, checking: true },
+      { ...settled, screen: "referrer-home-sign-in" },
+      { ...settled, hasMain: false },
+    ]) {
+      expect(settleProgress({ state, apiInFlight: 0, nowMs: 1500, quietSinceMs: first.quietSinceMs }), JSON.stringify(state)).toEqual({ settled: false, quietSinceMs: null });
+    }
   });
 });
 

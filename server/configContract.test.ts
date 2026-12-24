@@ -664,11 +664,11 @@ describe("company registry config contract (JOBS-company-registries-wire, D-609)
   });
 });
 
-// NO-SHOW-ban (D-1141): the ladder is dark until it has run against a real account on a real device.
-// This is the contract that keeps it dark in production: both readers default off locally, and no
-// release path (wrangler vars, the Pages build) turns it on. Turning it on is a reviewed release
-// change made after the device pass, and it is the only way this test can be made to pass with the
-// switches on.
+// NO-SHOW-ban (D-1141): the ladder ran dark until it had been proven against production, and it is on
+// there now by the reviewed release change below (owner, 24 Dec 2026). This contract holds that
+// decision: the local default stays off, production carries the switch explicitly, and no build-time
+// mirror exists that could disagree with the server. Reversing it means setting the wrangler value to
+// "false" and updating this test, so the switch cannot drift on or off by accident.
 describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
   it("defaults the switch off in .env.example and has no build-time mirror", () => {
     const example = readFileSync(join(ROOT, ".env.example"), "utf8");
@@ -678,9 +678,11 @@ describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
     expect(example).not.toMatch(new RegExp(`^${["VITE", "NO", "SHOW", "BAN"].join("_")}=`, "m"));
   });
 
-  it("leaves production dark: no release path turns it on", () => {
+  it("turns it on in production by this reviewed change, and by no build path", () => {
     const vars = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
-    expect(vars).not.toMatch(/"NO_SHOW_BAN_ENABLED"/);
+    // NO-SHOW-ban-release (owner, 24 Dec 2026): production sets the switch explicitly. Reversing the release means
+    // setting this to "false" and updating this test in the same change, so it cannot drift either way unnoticed.
+    expect(vars).toMatch(/"NO_SHOW_BAN_ENABLED"\s*:\s*"true"/);
     const pages = readFileSync(join(ROOT, ".github", "workflows", "deploy-pages.yml"), "utf8");
     expect(pages).not.toMatch(new RegExp(`${["VITE", "NO", "SHOW", "BAN"].join("_")}\\s*:`));
   });
