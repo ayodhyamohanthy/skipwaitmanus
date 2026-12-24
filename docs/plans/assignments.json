@@ -24200,14 +24200,14 @@
     {
       "row": "EXPLORE-alias-redirect",
       "packet": "docs/plans/EXPLORE-alias-redirect.md",
-      "syncedTo": "D-513",
+      "syncedTo": "D-1195",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "EXPLORE-alias-redirect",
       "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
       "tier": 2,
       "lane": "explore-alias-redirect",
-      "branch": "agent/instinct/explore-alias-redirect",
+      "branch": "agent/queue/explore-alias-redirect-edge",
       "dependsOn": [],
       "owns": [
         "docs/plans/EXPLORE-alias-redirect.md",
@@ -24215,9 +24215,12 @@
         "server/companySlugAliases.ts",
         "server/companyDirectoryRoutes.ts",
         "server/companyDirectoryRoutes.test.ts",
-        "functions/explore/[slug].ts"
+        "functions/explore/[slug].ts",
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "server/companySeoEdge.smoke.ts"
       ],
-      "note": "0149 renamed the slugs; the public page is composed by the Pages Function, which must redirect the retired address itself."
+      "note": "0149 renamed the slugs. PR #2503 added the alias API and the Pages Function alias 301, but the edge (src/companySeoEdge.ts) serves /explore/* first and answers 503 for a retired slug. D-1195 re-carriers the remaining edge alias 301 build to agent/queue/explore-alias-redirect-edge."
     },
     {
       "row": "EXPLORE-slug-leftovers",
@@ -24383,7 +24386,7 @@
       "row": "SEARCH-sitemap-catalog-jobs",
       "packet": "docs/plans/SEARCH-sitemap-catalog-jobs.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-sitemap-catalog-jobs",
       "title": "The sitemap lists the catalog's open roles, and a job link renders the role by id",
