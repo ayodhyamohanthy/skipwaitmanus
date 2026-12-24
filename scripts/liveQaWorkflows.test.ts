@@ -201,3 +201,73 @@ describe("live QA push mode", () => {
     expect(job).toContain("pnpm exec playwright install --with-deps chromium");
   });
 });
+
+// QA-referrer-prefs-fixture (D-1181): the manual mode that prepares the demo referrer for the D-492 item 7 captures
+// and restores it. Only a dispatch of protected main may run it; every other job and trigger stays as it was.
+describe("live QA referrer-prefs mode", () => {
+  const start = LIVE_QA.indexOf("\n  referrer-prefs:\n");
+  const next = LIVE_QA.slice(start + 1).search(/\n  (?:# |[a-z0-9-]+:\n)/);
+  const job = start < 0 ? "" : next < 0 ? LIVE_QA.slice(start) : LIVE_QA.slice(start, start + 1 + next);
+  const jobs = [...LIVE_QA.matchAll(/^ {2}([a-z0-9-]+):\n {4}if: (.+)$/gm)].map(match => ({ name: match[1], condition: match[2] }));
+  const step = (name: string) => {
+    const at = job.indexOf(`- name: ${name}`);
+    const end = job.indexOf("\n      - ", at + 1);
+    return at < 0 ? "" : end < 0 ? job.slice(at) : job.slice(at, end);
+  };
+
+  it("is a dispatch option that every other job leaves alone", () => {
+    const options = LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain("referrer-prefs");
+    expect(jobs.find(item => item.name === "live-qa")?.condition).toContain("inputs.mode != 'referrer-prefs'");
+    for (const { name, condition } of jobs.filter(item => item.name !== "live-qa" && item.name !== "referrer-prefs")) {
+      expect(condition, name).toMatch(/inputs\.mode == '[a-z-]+'/);
+      expect(condition, name).not.toContain("referrer-prefs");
+    }
+    expect(LIVE_QA.split("inputs.mode == 'referrer-prefs'").length - 1).toBe(1);
+  });
+
+  it("runs only when protected main is dispatched by hand, never on a schedule or after a deploy", () => {
+    expect(job).toContain("\n  referrer-prefs:\n    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-prefs' && github.ref == 'refs/heads/main'\n");
+    expect(job).toMatch(/- uses: actions\/checkout@v4\n {8}with:\n {10}ref: main\n/);
+    expect(job).not.toMatch(/github\.ref }}|schedule|workflow_run|cancel-in-progress|concurrency:/);
+  });
+
+  it("keeps the workflow-wide live-qa concurrency without cancelling a run in progress", () => {
+    expect(LIVE_QA).toMatch(/^concurrency:\n {2}group: live-qa\n {2}cancel-in-progress: false\n/m);
+  });
+
+  it("masks both demo passwords first and hands them to the runner only through env", () => {
+    const command = "node scripts/live-qa-referrer-prefs.mjs";
+    expect(job.indexOf("::add-mask::$SEEKER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf(command));
+    expect(step("Prepare, capture and restore")).toContain("REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}");
+    expect(step("Prepare, capture and restore")).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job).not.toMatch(/REVIEWER_(EMPLOYER|ADMIN)_PASSWORD/);
+    expect(secretReferencesOutsideEnv(LIVE_QA)).toEqual([]);
+  });
+
+  it("reserves cleanup time and always recovers from the runner-private journal", () => {
+    const run = step("Prepare, capture and restore");
+    const recover = step("Recover from the journal");
+    expect(run).toContain("node scripts/live-qa-referrer-prefs.mjs\n");
+    expect(Number(run.match(/timeout-minutes: (\d+)/)?.[1])).toBeLessThan(Number(job.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));
+    expect(recover).toContain("if: ${{ always() }}");
+    expect(recover).toContain("node scripts/live-qa-referrer-prefs.mjs --recover");
+    expect(recover).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job.indexOf("- name: Prepare, capture and restore")).toBeLessThan(job.indexOf("- name: Recover from the journal"));
+  });
+
+  it("uploads only the route/width captures and the counts-only summaries, never the journal", () => {
+    const upload = step("Upload referrer preferences evidence");
+    expect(upload).toContain("if: ${{ always() }}");
+    expect(upload).toContain("live-qa/referrer-prefs/referrer-home-1280.png");
+    expect(upload).toContain("live-qa/referrer-prefs/referrer-setup-390.png");
+    expect(upload).toContain("live-qa/referrer-prefs/summary.json");
+    expect(upload).toContain("live-qa/referrer-prefs/recovery.json");
+    expect(upload).not.toMatch(/journal|runner\.temp|RUNNER_TEMP|\*\*/);
+    expect(job.indexOf("- name: Recover from the journal")).toBeLessThan(job.indexOf("- name: Upload referrer preferences evidence"));
+    expect(job).toMatch(/permissions:\n {6}contents: read\n {4}timeout-minutes:/);
+    expect(job).not.toMatch(/issues: write|qa-file-bugs|GH_TOKEN/);
+  });
+});
