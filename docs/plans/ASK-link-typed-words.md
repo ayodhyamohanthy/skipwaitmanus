@@ -30,6 +30,20 @@ No row or open PR covers it (board and open PRs checked 24 Dec 2026).
 - **Red-first tests**: a test that types into the job link before the composer's start-up settles and asserts the value survives; a test that `readSendProblem` finds the error on `/ask`.
 - **This packet**, **`docs/plans/tasks/1460-ASK-link-typed-words.json`** and **`docs/plans/assignments.json`**: row state only.
 
+### Root cause (found 24 Dec 2026) and the owned paths it adds
+
+The reset is not in the composer. The install bar's page watcher, `usePageRefresh` in `client/src/components/install/installSupport.ts`, listens for `input` and `change` on the document's capture phase, so it runs before React handles the same keystroke, and it called `InstallBar`'s `refresh` there. React 19 flushes a state update scheduled inside a browser event in the microtask between listeners, and a sync flush also renders every default-priority update still waiting (`getHighestPriorityLanes` takes `lanes & 42`: sync, continuous and default). On `/ask` the start-up queries land as default-priority renders, and the refresh's updates schedule a render whenever `InstallBar` already has one waiting. When the fill arrives while those renders are still waiting, the composer re-renders with `url=""` before React's own `input` listener runs: React sets the field back to `""`, its value tracker records `""`, and `onChange` never fires. The field keeps focus and its element, and no frame shows the text, which is exactly the CI trace.
+
+Proof in Chromium with the real hook (scratch harness, then `e2e/typed-field-pending-work.e2e.ts`): a typed insert sent while a form update and an `InstallBar`-shaped update are waiting behind a busy main thread was lost 8/8 with a refresh that schedules work, 0/8 with the watcher off. The same harness with the committed test was red 3/3 before the fix and green 10/10 (30 inserts) after it.
+
+The fix runs the refresh once per burst of events on the next task (`setTimeout(…, 0)`), never inside the event that triggered it, and cancels a queued refresh on cleanup. This also takes the layout read in `measure` off every keystroke. Owned paths added for it:
+
+- **`client/src/components/install/installSupport.ts`**: `usePageRefresh` defers and coalesces the refresh.
+- **`client/src/components/install/installSupport.pageRefresh.test.tsx`**: the field's own handlers run before any refresh; one refresh per burst, the latest refresh, none after unmount or while disabled.
+- **`e2e/typed-field-pending-work.e2e.ts`** and **`e2e/fixtures/typedFieldRace.tsx`**: the real-browser test, bundled with esbuild at test time; it needs no server or database.
+
+The same watcher runs on every page, so this is also the mechanism behind the explore drawer's lost link (#5168) and the landing search box (#5169). Those surfaces' own code stays out of scope here; their rows close on their own evidence.
+
 Not in scope: the send guard, `sendProblemFieldFor`, `revealSendProblemField`, the reasons coach, the landing search box (#5169), the explore drawer (#5168), any schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
 
 ## 10/10 precheck (D-437)

@@ -18,6 +18,10 @@
     "e2e/fixtures.ts",
     "client/src/pages/askCta.test.tsx",
     "client/src/pages/explore/sendProblemField.test.tsx",
+    "client/src/components/install/installSupport.ts",
+    "client/src/components/install/installSupport.pageRefresh.test.tsx",
+    "e2e/typed-field-pending-work.e2e.ts",
+    "e2e/fixtures/typedFieldRace.tsx",
     "docs/plans/ASK-link-typed-words.md",
     "docs/plans/tasks/1460-ASK-link-typed-words.json",
     "docs/plans/assignments.json"
