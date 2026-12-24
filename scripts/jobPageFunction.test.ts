@@ -18,14 +18,22 @@ const OTHER_JOB = { ...JOB, id: 92, title: "Product Designer", snippet: "Design 
 type Answer = Response | "throw" | Error;
 const HOME_LANDING = `<!doctype html><html><head><title>Search jobs and ask a verified employee for a referral — skipwait.me</title><meta name="description" content="home" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /></head><body><div id="root"><main>home</main></div></body></html>`;
 
-function context(segment: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[]; landing?: string } = {}) {
+function context(segment: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[]; landing?: string; description?: Answer } = {}) {
   const next = vi.fn(async () => new Response(options.landing ?? LANDING, { status: 200, headers: { "content-type": "text/html" } }));
   const assets = vi.fn(async () => {
     if (options.shell === "throw") throw new Error("no assets");
     return options.shell ?? new Response(SHELL, { status: 200 });
   });
   let call = 0;
-  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+    // SEO-job-posting-required-fields: the page reads the posting's own description beside the job
+    // read. It is answered by URL so the `api` answers below stay the job read's own sequence.
+    if (String(input).endsWith("/description")) {
+      const answer = options.description ?? new Response(JSON.stringify({ state: "unavailable", jobId: 91, reason: "no_description" }), { status: 200 });
+      if (answer === "throw") throw new Error("network");
+      if (answer instanceof Error) throw answer;
+      return answer;
+    }
     const index = call;
     call += 1;
     const answer = Array.isArray(options.api) ? options.api[index] : options.api ?? new Response(JSON.stringify({ job: JOB }), { status: 200 });
@@ -232,7 +240,7 @@ describe("functions/jobs/[id]", () => {
     const { ctx } = context("91-senior-software-engineer");
     const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
     expect(response.status).toBe(200);
-    expect(binding.mock.calls.map(call => String(call[0]))).toEqual(["https://skipwait.me/api/jobs/91"]);
+    expect(binding.mock.calls.map(call => String(call[0]))).toEqual(["https://skipwait.me/api/jobs/91/description", "https://skipwait.me/api/jobs/91"]);
     expect(globalFetch).not.toHaveBeenCalled();
   });
 
@@ -248,7 +256,7 @@ describe("functions/jobs/[id]", () => {
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
     expect(next).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
     expect(html).toContain("<title>Senior Software Engineer at Acme — skipwait.me</title>");
     expect(html).toContain('rel="canonical" href="https://skipwait.me/jobs/91-senior-software-engineer"');
@@ -265,7 +273,7 @@ describe("functions/jobs/[id]", () => {
     expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
     expect(next).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
     expect(html).toContain("<h1>Senior Software Engineer</h1>");
   });
@@ -279,7 +287,7 @@ describe("functions/jobs/[id]", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(missing.next).not.toHaveBeenCalled();
-    expect(missing.fetchMock).toHaveBeenCalledTimes(1);
+    expect(missing.fetchMock).toHaveBeenCalledTimes(2);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500]);
     expect(await response.text()).toContain("Job not found");
   });
@@ -292,7 +300,7 @@ describe("functions/jobs/[id]", () => {
     });
     const response = await run(ctx);
     const html = await response.text();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(next).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
