@@ -236,7 +236,7 @@ export function looksLikeJobsIndexUrl(value: string): boolean {
     if (parts.length === 0) return false;
     if (JOB_INDEX_WORDS.has(parts[parts.length - 1].toLowerCase())) return true;
     const board = permittedJobBoardFromUrl(value);
-    return board !== undefined && !board.isJobUrl && parts.length <= 1;
+    return board !== null && !board.isJobUrl && parts.length <= 1;
   } catch { return false; }
 }
 // A careers or job-board page title is a slogan, not a role (ASK-careers-page-role-title).
