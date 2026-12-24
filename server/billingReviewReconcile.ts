@@ -126,10 +126,19 @@ export function decideInvoiceResolution(
         note: `invoice ${evidence.invoiceId} matched ${onAccount.record} on customerId=${customer.customerId ?? "unknown"} (the invoice names no subscription); ${plan ? `the amount buys ${plan.planId}` : "the price book has no plan at this amount"}; ${amountNote}`,
       };
     }
+    // The provider could not be read, so neither its amount nor the customer behind it is a fact yet (owner, 24 Dec
+    // 2026). Answering "the account holds no term" here would state something we never asked: the row keeps the reason
+    // it was parked for, and an admin reading lastError is not told a fact we do not have.
+    if (!customer.read) {
+      return { status: "stay", reason: "no_subscription_on_invoice", note: "the invoice names no subscription and the provider invoice could not be read, so which account paid it is not known yet" };
+    }
     // Nothing is held on the account. An invoice that buys no plan at all is answered here rather than parked forever;
     // an invoice that does buy a plan stays parked, because money was taken and nothing was given for it.
-    if (customer.read && customer.catalogPlan === null) {
-      return { status: "settle", note: `invoice ${evidence.invoiceId} buys no plan in the price book and the account behind customer ${customer.customerId ?? "unknown"} holds no term, so nothing is owed and the row is closed` };
+    if (customer.catalogPlan === null) {
+      const behind = customer.customerId
+        ? `the account behind customer ${customer.customerId} holds no term`
+        : "the invoice names no customer, so there is no account to hold anything";
+      return { status: "settle", note: `invoice ${evidence.invoiceId} buys no plan in the price book and ${behind}, so nothing is owed and the row is closed` };
     }
     return { status: "stay", reason: "customer_not_held", note: `the invoice names no subscription and the account behind customer ${customer.customerId ?? "unknown"} holds no term` };
   }
