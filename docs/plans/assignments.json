@@ -33394,7 +33394,7 @@
       "packet": "docs/plans/PERF-phone-budget-2500-next.md",
       "tier": 2,
       "lane": "perf-phone-budget-2500-next",
-      "branch": "agent/queue/perf-phone-budget-2500-next",
+      "branch": "agent/queue/perf-phone-budget-2500-next-20261224",
       "status": "todo",
       "syncedTo": "D-975",
       "dependsOn": [],
