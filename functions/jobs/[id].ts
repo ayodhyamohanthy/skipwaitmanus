@@ -8,6 +8,10 @@ import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
 import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
 import { jobPostingValidThrough } from "../../shared/jobPostingValidity";
+import {
+  JOB_FULL_DESCRIPTION_ENABLED, jobDescriptionResponseSchema,
+  type JobDescriptionBlock, type JobDescriptionResponse,
+} from "../../shared/jobDescription";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
 import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
 import { z } from "zod";
@@ -76,14 +80,48 @@ export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyNam
   return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
 }
 
+/** The posting's own body as plain text, one paragraph per block; null when there is nothing to show. */
+export function plainDescription(description?: JobDescriptionResponse | null): string | null {
+  if (!description || description.state !== "available") return null;
+  const parts: string[] = [];
+  for (const block of description.blocks) {
+    if (block.type === "list") parts.push(...block.items);
+    else parts.push(block.text);
+  }
+  const text = parts.map(part => part.trim()).filter(Boolean).join("\n\n");
+  return text || null;
+}
+
+/** One description block as page markup; provider text is escaped and drawn as text only. */
+function blockHtml(block: JobDescriptionBlock): string {
+  if (block.type === "heading") {
+    const tag = block.level === 2 ? "h3" : block.level === 3 ? "h4" : "h5";
+    return `<${tag}>${escapeHtml(block.text)}</${tag}>`;
+  }
+  if (block.type === "paragraph") return `<p>${escapeHtml(block.text)}</p>`;
+  const tag = block.ordered ? "ol" : "ul";
+  return `<${tag}>${block.items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</${tag}>`;
+}
+
+/** The posting's blocks as the page's own markup; null when the description service has nothing to show. */
+export function descriptionBlocksHtml(description?: JobDescriptionResponse | null): string | null {
+  if (!description || description.state !== "available") return null;
+  const body = description.blocks.map(blockHtml).join("");
+  return body || null;
+}
+
 /** Visible role facts only; every field comes from the employer's stored posting, never invented. */
-export function jobPageMarkup(job: JobsResultsJob): string {
+export function jobPageMarkup(job: JobsResultsJob, description?: JobDescriptionResponse | null): string {
   const title = escapeHtml(job.title);
   const company = escapeHtml(job.companyName);
   const companyHref = `/explore/${encodeURIComponent(job.companySlug)}`;
   const locations = job.locations.filter(Boolean).map(escapeHtml).join(" · ");
   const posted = dayOf(job.publishedAt);
   const summary = escapeHtml(jobPageSnippet(job));
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): the posting's own body, server-rendered into
+  // the first HTML, is what Google indexes and what the reader came for. It falls back to the stored
+  // summary when the description service has nothing to show, so the page never gets thinner.
+  const body = descriptionBlocksHtml(description) ?? `<p>${summary}</p>`;
   const requestHref = `/ask?jobUrl=${encodeURIComponent(job.applyUrl)}`;
   const employment = job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null;
   const invitation = `<aside aria-label="For employees"><a data-job-page-invitation href="${escapeHtml(REFER_DOOR_ROUTE)}">${escapeHtml(demandHelpLine(job.companyName))}</a><p>${escapeHtml(EMPLOYEE_INVITATION_NOTE)}</p></aside>`;
@@ -99,15 +137,14 @@ export function jobPageMarkup(job: JobsResultsJob): string {
     + `</ul>`
     + `<p><a data-job-page-primary href="${escapeHtml(requestHref)}">Request a referral</a></p>`
     + `<p><a href="${escapeHtml(job.applyUrl)}" rel="nofollow noopener">View this role on ${company}’s careers site</a></p>`
-    + `<section aria-labelledby="job-description"><h2 id="job-description">Description</h2><p>${summary}</p></section>`
+    + `<section aria-labelledby="job-description"><h2 id="job-description">Description</h2>${body}</section>`
     + `<p>Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with ${company}.</p>`
     + invitation
     + `<p><a href="${escapeHtml(companyHref)}">More about ${company} on skipwait.me</a> · <a href="/jobs">Browse more jobs</a></p>`
     + `</main>`;
 }
 
-/** One Country entry per distinct resolved country, for a remote posting's applicantLocationRequirements. */
-function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<string, string>> {
+/** One Country entry per distinct resolved country, for a remote posting's applicantLocationRequirements. */function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<string, string>> {
   const seen = new Set<string>();
   const countries: Array<Record<string, string>> = [];
   for (const address of addresses) {
@@ -121,7 +158,7 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
 
 /** D-871: a JobPosting block only when at least one location resolves to a country; every jobLocation
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
-export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
+export function jobPageJsonLd(job: JobsResultsJob, description?: JobDescriptionResponse | null): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
   if (addresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
@@ -134,7 +171,7 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     url: canonical,
     identifier: { "@type": "PropertyValue", name: "skipwait.me", value: String(job.id) },
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
-    description: jobPageSnippet(job),
+    description: plainDescription(description) ?? jobPageSnippet(job),
     directApply: false,
     jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
@@ -166,12 +203,12 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
 }
 
 /** Rewrite the app shell for one job: title, description, canonical, share tags, JobPosting data and body. */
-export function renderJobPage(shell: string, job: JobsResultsJob): string | null {
+export function renderJobPage(shell: string, job: JobsResultsJob, fullDescription?: JobDescriptionResponse | null): string | null {
   if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
   const description = escapeHtml(jobPageDescription(job));
-  const jsonLd = jobPageJsonLd(job);
+  const jsonLd = jobPageJsonLd(job, fullDescription);
   const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
@@ -181,7 +218,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob): string | null
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job)}</div>`);
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job, fullDescription)}</div>`);
   return jsonLd === null
     ? html
     : html.replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script></head>`);
@@ -207,6 +244,20 @@ async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPag
     url, schema: JOB_READ_SCHEMA, fetcher: api,
     headers: { "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
   });
+}
+
+/**
+ * SEO-job-posting-required-fields (owner, 24 Dec 2026): the posting's own body, read beside the job so
+ * the first HTML carries the real description instead of the stored 400-character summary. Best effort
+ * only - an unavailable, switched-off or failed read leaves the page exactly as it is today.
+ */
+async function readDescription(api: Fetcher | undefined, url: string): Promise<JobDescriptionResponse | null> {
+  if (!JOB_FULL_DESCRIPTION_ENABLED) return null;
+  const read = await readPublicPageJson({
+    url, schema: jobDescriptionResponseSchema, fetcher: api,
+    headers: { "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
+  });
+  return read.ok ? read.data : null;
 }
 
 const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
@@ -240,6 +291,8 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const shellPromise = context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
+  // Started with the job read, not after it, so the description costs the page a parallel hop and not a queue.
+  const descriptionPromise = readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`).catch(() => null);
   const read = await readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`);
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
@@ -262,7 +315,7 @@ export const onRequest: PagesFunction<Env> = async context => {
     target.search = new URL(context.request.url).search;
     return new Response(null, { status: 301, headers: { location: `${target.pathname}${target.search}`, "cache-control": "public, max-age=300" } });
   }
-  const html = renderJobPage(shell, job);
+  const html = renderJobPage(shell, job, await descriptionPromise);
   if (html === null) {
     return fallback(context, `[job-page] fell back for ${segment}: app shell is not the expected template`);
   }
