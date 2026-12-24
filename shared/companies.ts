@@ -243,10 +243,17 @@ export const reachWitnessSchema = z.string().max(768).regex(/^[A-Za-z0-9_-]+\.[a
 /** A worldwide discovery candidate (D-174-worldwide-discovery): resolved from a free source, keyed by its
  *  official domain. Never a directory row: no slug, no availability, no referrer claims. */
 
+/** PERF-explore-company-logos (D-1220, #4992): the logo is served by our own origin at /company-logo/<file>;
+ *  an absolute URL stays accepted for older answers and fixtures. */
+const companyLogoUrlSchema = z.union([
+  z.string().max(500).regex(/^\/company-logo\/[A-Za-z0-9._~!*'()%-]+$/),
+  z.string().url().max(500),
+]);
+
 export const discoveredCompanySchema = z.strictObject({
   name: label(160),
   domain: discoveredDomainSchema,
-  logoUrl: z.string().url().max(500).optional(),
+  logoUrl: companyLogoUrlSchema.optional(),
   source: z.enum(["wikidata"]),
   reachWitness: reachWitnessSchema.optional(),
 });

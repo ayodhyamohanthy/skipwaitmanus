@@ -36861,6 +36861,8 @@
         "docs/plans/EXPLORE-real-device-paint.md",
         "docs/qa/explore-real-device-paint.md",
         "design/goal-ui/captures/explore-real-device-paint/**",
+        "e2e/devices/measure.ts",
+        "scripts/deviceLcpCutoff.test.ts",
         "docs/plans/assignments.json"
       ],
       "note": "D-515 CEO review, D-1168: issue #4994 reports /explore LCP 17,635-18,496 ms on BrowserStack ios-large (iPhone 16 Pro Max, Safari) in three runs; 199-201 requests (162 /assets, 21 API), slowest /api/company-referrals/access 3,244-4,795 ms; /plans on the same phone made 64-73 requests with none over 1 s. Measure the access read and the asset graph before changing code; no queue row or open PR covers #4994."
@@ -37475,6 +37477,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5355. Main CI run 51577166117 on 4e1738dc1 (#5342, an e2e output-folder guard) failed in unit tests (shard 1/1) and unit + component + route tests: client/src/pages/myCompanyInbox.stepUp.test.tsx > /queue in a personal-login session > opens the same queue after the code is confirmed — Unable to find an accessible element with the role button and name Confirm. #5342 changes nothing this page renders; the same test passed in the full suite on the parent e6cfb920f (run 51577157180), and on current main it passes 12 of 12 in isolation. Race: myCompanyInbox.stepUp.test.tsx:73-74 waits for the Code field with findByLabelText(\"Code\"), then reads the button synchronously with getByRole(\"button\", { name: \"Confirm\" }); client/src/components/goal/GoalWorkEmailStepUp.tsx:142-146 renders the Code field and the Confirm button together, and the access re-check (the second accessReplies entry) can replace the panel before the click. Fix per packet docs/plans/FIX-stepup-confirm-flake.md: make the test wait for the state it asserts (findByRole or one waitFor covering field and button), and check whether the component can really drop the form mid-entry when the access re-check answers; if a slow re-check can replace a half-typed code, fix that product bug with a red-first test. Do not weaken or skip the test or only widen a timeout without naming the race (D-1169). No copy, price, money, login method, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/FIX-stepup-confirm-flake.md."
+    },
+    {
+      "id": "ASK-link-typed-words",
+      "title": "The job link typed into the /ask composer is lost before the app is ready: the fill sets the URL and the blur sees an empty field, so Send says 'Add the official job link first.' and the e2e journey times out",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-link-typed-words.md",
+      "tier": 2,
+      "lane": "ask-link-typed-words",
+      "branch": "agent/queue/ask-link-typed-words",
+      "status": "todo",
+      "syncedTo": "D-1230",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/sendProblemField.ts",
+        "e2e/fixtures.ts",
+        "client/src/pages/askCta.test.tsx",
+        "client/src/pages/explore/sendProblemField.test.tsx",
+        "docs/plans/ASK-link-typed-words.md",
+        "docs/plans/tasks/1460-ASK-link-typed-words.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1230 CEO review: main CI run 51621649779 on b5bebda33, e2e journeys (shard 2/4), e2e/pre-accept-question.e2e.ts:115 at 390 failed at sendAsk(page) with 'No ask request was sent. Beside Send the page says: nothing (no guidance and no error were rendered)'. Trace: fill resolved the input with data-ask-send-field=\"link\" and set https://careers.acme.example/jobs/my1rgmm810-product-designer; blur then resolved <input value=\"\">; failure snapshot shows the link field empty and focused with the alert 'Add the official job link first.'; test timed out waiting for the POST. Same class as #5169 (landing search box, fixed in GlobalLandingHero.tsx by re-reading window.__swLandingQuery in useLayoutEffect) and #5168 (explore drawer). readSendProblem (e2e/fixtures.ts) looks for [data-testid=\"ask-send-error\"], which exists only in AskDrawer.tsx:216; Ask.tsx:205 sendError div has no test id, so the instrumentation reports 'nothing' on /ask. Fix per packet docs/plans/ASK-link-typed-words.md: reproduce twice at 390 on the local e2e server, find the start-up step that resets the composer's url state and make the typed link survive it; add data-testid=\"ask-send-error\" to Ask.tsx:205; red-first tests. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ASK-link-typed-words.md."
     }
   ]
 }
