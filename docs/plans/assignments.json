@@ -37569,6 +37569,7 @@
       "owns": [
         "e2e/devices/journeys.ts",
         "e2e/devices/measure.ts",
+        "e2e/device-send-clearance.e2e.ts",
         "docs/plans/QA-device-hit-checks.md",
         "docs/plans/tasks/1461-QA-device-hit-checks.json",
         "docs/plans/assignments.json"

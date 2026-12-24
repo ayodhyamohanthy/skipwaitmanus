@@ -480,3 +480,132 @@ export function report(set: MeasurementSet): string {
   for (const line of set.unverified) lines.push(`unverified: ${line}`);
   return `${set.device}: ${lines.join("; ")}`;
 }
+
+/** A box in the page's layout coordinates, rounded to whole pixels. */
+export type ClearanceBox = { x: number; y: number; width: number; height: number };
+
+/**
+ * What a tap on a control would land on, read inside the page (QA-device-hit-checks, #5395, #5219): the control's box,
+ * the phone's bottom bar, both viewports, and the element `document.elementFromPoint` finds at the control's own centre.
+ * Everything here is in layout coordinates, the ones `getBoundingClientRect` and `elementFromPoint` share, so the
+ * reading does not depend on how the browser pans or scales the visual viewport while the keyboard is open. Playwright's
+ * own hit check maps its point through the visual viewport, and on the S23 that mapping reported an element of the
+ * sheet's scrolling body as covering Send when nothing did.
+ */
+export type ControlClearance = {
+  control: string;
+  found: boolean;
+  box: ClearanceBox | null;
+  bottomBar: ClearanceBox | null;
+  layout: { width: number; height: number };
+  visual: { offsetTop: number; height: number; scale: number } | null;
+  /** The element at the control's centre, described with enough attributes to find it in the source. */
+  hit: string;
+  /** True only when the element at the centre is the control itself or inside it. */
+  clear: boolean;
+};
+
+/**
+ * The page-side reading. Self-contained, because Playwright serializes it into the page: it names nothing outside itself.
+ * The control is the first visible button whose text or accessible label is exactly `name`.
+ */
+export function readControlClearance(name: string): ControlClearance {
+  const round = (box: DOMRect) => ({ x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) });
+  const shown = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  const describe = (element: Element | null): string => {
+    if (!element) return "nothing (the centre is outside the page)";
+    const one = (node: Element) => {
+      const attributes = ["id", "data-testid", "role", "aria-label", "aria-live"]
+        .map(attribute => [attribute, node.getAttribute(attribute)] as const)
+        .filter(([, value]) => value)
+        .map(([attribute, value]) => `${attribute}="${(value ?? "").slice(0, 40)}"`);
+      const className = typeof node.className === "string" ? node.className.trim().replace(/\s+/g, " ").slice(0, 80) : "";
+      if (className) attributes.push(`class="${className}"`);
+      return `<${[node.tagName.toLowerCase(), ...attributes].join(" ")}>`;
+    };
+    const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+    const parent = element.parentElement;
+    return `${one(element)}${text ? ` "${text}"` : ""}${parent ? ` inside ${one(parent)}` : ""}`;
+  };
+  // The button's name as a screen reader hears it: its text without the parts hidden from assistive technology (the
+  // composer's Send carries keyboard-shortcut keycaps in an aria-hidden span), or its aria-label.
+  const spoken = (element: Element) => {
+    const copy = element.cloneNode(true) as Element;
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+    return (copy.textContent ?? "").trim().replace(/\s+/g, " ");
+  };
+  const control = [...document.querySelectorAll("button")].find(element => shown(element)
+    && (spoken(element) === name || element.getAttribute("aria-label") === name)) ?? null;
+  const bar = [...document.querySelectorAll("[data-goal-bottom-bar]")].find(shown) ?? null;
+  const viewport = window.visualViewport;
+  const layout = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
+  const visual = viewport ? { offsetTop: Math.round(viewport.offsetTop), height: Math.round(viewport.height), scale: Math.round(viewport.scale * 100) / 100 } : null;
+  if (!control) return { control: name, found: false, box: null, bottomBar: bar ? round(bar.getBoundingClientRect()) : null, layout, visual, hit: "unread", clear: false };
+  const box = control.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return {
+    control: name,
+    found: true,
+    box: round(box),
+    bottomBar: bar ? round(bar.getBoundingClientRect()) : null,
+    layout,
+    visual,
+    hit: hit === control ? "the control itself" : describe(hit),
+    clear: Boolean(hit && (hit === control || control.contains(hit))),
+  };
+}
+
+/** Reads the control's clearance in the page. */
+export async function controlClearance(page: Page, name: string): Promise<ControlClearance> {
+  return page.evaluate(readControlClearance, name);
+}
+
+/** Null when a tap at the control's centre reaches it; otherwise the sentence a failing step reports. */
+export function clearanceVerdict(reading: ControlClearance): string | null {
+  if (!reading.found) return `no visible "${reading.control}" button`;
+  if (reading.clear) return null;
+  return `"${reading.control}" is covered at its centre by ${reading.hit}`;
+}
+
+/** The reading as named measurements, so a run that fails still shows every number behind the verdict. */
+export function clearanceMeasurements(prefix: string, reading: ControlClearance): Measurement[] {
+  const box = (value: ClearanceBox | null) => (value ? `${value.x},${value.y} ${value.width}x${value.height}` : "none");
+  return [
+    { name: `${prefix}.box`, value: box(reading.box) },
+    { name: `${prefix}.bottom_bar`, value: box(reading.bottomBar) },
+    { name: `${prefix}.layout_viewport`, value: `${reading.layout.width}x${reading.layout.height}` },
+    { name: `${prefix}.visual_viewport`, value: reading.visual ? `top=${reading.visual.offsetTop} height=${reading.visual.height} scale=${reading.visual.scale}` : "unsupported" },
+    { name: `${prefix}.centre_hit`, value: reading.hit },
+    { name: `${prefix}.clear`, value: reading.found ? (reading.clear ? "yes" : "no") : "not found" },
+  ];
+}
+
+/**
+ * Closes the on-screen keyboard the honest way, by blurring the focused field, and waits for the visual viewport to
+ * stop changing: three equal readings in a row, 150 ms apart, within `timeout`. Returns the heights before and after
+ * so the run records what the keyboard did. A browser without `visualViewport` reports null heights and settles at once.
+ */
+export async function closeKeyboard(page: Page, timeout = 5_000): Promise<{ before: number | null; after: number | null; settled: boolean }> {
+  const height = () => page.evaluate(() => (window.visualViewport ? Math.round(window.visualViewport.height) : null));
+  const before = await height();
+  await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
+  });
+  if (before === null) return { before, after: null, settled: true };
+  const deadline = Date.now() + timeout;
+  let last = await height();
+  let same = 0;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(150);
+    const now = await height();
+    same = now === last ? same + 1 : 0;
+    last = now;
+    if (same >= 2) return { before, after: now, settled: true };
+  }
+  return { before, after: last, settled: false };
+}
