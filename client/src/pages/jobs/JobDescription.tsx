@@ -10,6 +10,7 @@ import {
   type JobDescriptionBlock, type JobDescriptionResponse, type JobDescriptionUnavailableReason,
 } from "@shared/jobDescription";
 import { GoalButton } from "@/components/goal";
+import { readJobPagePreload } from "./jobPagePreload";
 
 /** null: the server does not offer a description for this job (switched off, closed or unknown). */
 export async function fetchJobDescription(jobId: number, signal?: AbortSignal): Promise<JobDescriptionResponse | null> {
@@ -58,6 +59,10 @@ function readTime(readAt: string): string {
 
 export function JobDescription({ jobId, companyName }: { jobId: number; companyName: string }) {
   const valid = jobDescriptionIdSchema.safeParse(jobId).success;
+  // PERF-job-page-description-lcp (D-1214): the served job page preloads this job's description, so the
+  // first paint shows it instead of a loading line while the client fetch runs.
+  const preloaded = readJobPagePreload().description;
+  const initial = preloaded && preloaded.jobId === jobId ? preloaded : undefined;
   const query = useQuery({
     queryKey: ["job-description", jobId] as const,
     queryFn: ({ signal }) => fetchJobDescription(jobId, signal),
@@ -65,6 +70,8 @@ export function JobDescription({ jobId, companyName }: { jobId: number; companyN
     retry: false,
     staleTime: JOB_DESCRIPTION_CACHE_TTL_MS,
     refetchOnWindowFocus: false,
+    initialData: initial,
+    initialDataUpdatedAt: initial ? Date.now() : undefined,
   });
   if (!JOB_FULL_DESCRIPTION_ENABLED || !valid) return null;
   // The server offers nothing for this job: the summary above is all there is, with no notice.
