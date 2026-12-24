@@ -36878,7 +36878,7 @@
       "syncedTo": "D-1179",
       "lane": "install-success-before-mount",
       "branch": "agent/queue/install-success-before-mount",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/lib/appBadge.ts",
