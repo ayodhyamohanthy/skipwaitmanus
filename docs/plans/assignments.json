@@ -37252,7 +37252,7 @@
       "syncedTo": "D-1213",
       "lane": "jobs-page-cls",
       "branch": "agent/queue/jobs-page-cls",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/jobs/JobsResultsDetail.tsx",
