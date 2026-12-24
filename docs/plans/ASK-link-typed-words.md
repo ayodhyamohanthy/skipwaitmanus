@@ -1,6 +1,6 @@
 # ASK-link-typed-words: the job link typed into the /ask composer is lost before the app is ready
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P2.** [D-1222](../decisions/D-1222.md) · `agent/queue/ask-link-typed-words` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P2.** [D-1224](../decisions/D-1224.md) · `agent/queue/ask-link-typed-words` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a slow phone opens `/ask` and pastes or types the job link straight away. The field shows the link, then it is empty again; Send says "Add the official job link first." and nothing explains that the words were dropped. The link they typed must stay in the field.
 
@@ -28,7 +28,7 @@ No row or open PR covers it (board and open PRs checked 24 Dec 2026).
 - **Reproduce first, twice**, on the local e2e server at 390: `page.goto("/ask")`, `writeAsk(page)`, `attachResume(page)`, `sendAsk(page)` (or the trace's sequence) and capture the input value after the fill and after the blur. Find the start-up step that resets the composer's `url` state and make the typed link survive it — the same shape as the #5169 fix: the value the person typed into the rendered input is not dropped at the hand-over. Do not weaken the test or add a wait that hides the loss.
 - **`client/src/pages/Ask.tsx:205`**: add `data-testid="ask-send-error"` to the `sendError` div so `readSendProblem` reports the words on `/ask` as it does in the drawer.
 - **Red-first tests**: a test that types into the job link before the composer's start-up settles and asserts the value survives; a test that `readSendProblem` finds the error on `/ask`.
-- **This packet**, **`docs/plans/tasks/1452-ASK-link-typed-words.json`** and **`docs/plans/assignments.json`**: row state only.
+- **This packet**, **`docs/plans/tasks/1455-ASK-link-typed-words.json`** and **`docs/plans/assignments.json`**: row state only.
 
 Not in scope: the send guard, `sendProblemFieldFor`, `revealSendProblemField`, the reasons coach, the landing search box (#5169), the explore drawer (#5168), any schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
 
@@ -51,8 +51,8 @@ Not in scope: the send guard, `sendProblemFieldFor`, `revealSendProblemField`, t
 - Main CI run [51621649779](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51621649779), `e2e journeys (shard 2/4)` job 159558717845, artifact `e2e-journeys-51621649779-1-shard2` (`pre-accept-question.e2e.ts-39bf6-he-real-server-MySQL-at-390`: `error-context.md`, `test-failed-1.png`, `trace.zip`).
 - `client/src/pages/Ask.tsx:205,257-270`; `client/src/pages/explore/useAskComposer.tsx:355-356,548-560,575-595,1191-1192`; `client/src/pages/explore/AskDrawer.tsx:216`; `e2e/fixtures.ts` (`sendAsk`, `readSendProblem`).
 - Issues [#5169](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5169), [#5168](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5168), [#5415](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5415).
-- D-1222, D-437, D-153, D-434, D-200, D-085.
+- D-1224, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- ASK-link-typed-words: todo — registered by the D-1222 CEO review (docs only); no build yet.
+- ASK-link-typed-words: todo — registered by the D-1224 CEO review (docs only); no build yet.
