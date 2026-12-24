@@ -36442,8 +36442,8 @@
       "packet": "docs/plans/CI-deploy-head-move.md",
       "tier": 2,
       "lane": "ci-deploy-head-move",
-      "branch": "agent/queue/ci-deploy-head-move",
-      "status": "in-review",
+      "branch": "agent/queue/ci-deploy-head-move-20261224",
+      "status": "todo",
       "syncedTo": "D-1130",
       "dependsOn": [],
       "epic": "CI",
@@ -36456,7 +36456,7 @@
         "scripts/deployTargetDecision.test.ts",
         "docs/plans/CI-deploy-head-move.md"
       ],
-      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet. D-1213 (CEO review stand-in, 24 Dec 2026): the carrier merged with no open PR and the row sat in-review, so the picker skipped it; remaining resolver work: remove the target=$HEAD_SHA fallback in .github/workflows/deploy-api.yml so a missing/unreadable green target reaches deployTargetDecision.mjs as blocked (9/9 missing-target trials exited 0), decide the unknown-live case so an unreadable production sha fails loudly instead of shipping (3 unknown-live ship), and cover both with red-first tests in scripts/deployTargetDecision.test.ts and the deploy/CI shape suites."
     },
     {
       "id": "FIX-e2e-job-link-locator",
