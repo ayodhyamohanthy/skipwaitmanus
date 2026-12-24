@@ -196,6 +196,48 @@ UX-GAP ADDENDUM (D-414 (6))
   stepped back or withdrawn first; the run's own requests are withdrawn and the referrer's settings restored at the end.
 - Failures file keyed bugs per step and width through `scripts/qa-file-bugs.mjs`.
 
+## Referrer preferences fixture mode (QA-referrer-prefs-fixture, D-1181)
+
+- **Dispatch.** Actions › Live QA › Run workflow on `main` with mode `referrer-prefs` (or `gh api
+  repos/{owner}/{repo}/actions/workflows/live-qa.yml/dispatches -f ref=main -f inputs[mode]=referrer-prefs`). The job
+  runs only for a dispatch of `refs/heads/main`, checks out `main`, shares the `live-qa` concurrency group and is never
+  scheduled or deploy-triggered; every other job skips this mode. Runner `scripts/live-qa-referrer-prefs.mjs`, pure
+  checks `scripts/liveQaReferrerPrefs.mjs`, origin pinned to `https://skipwait.me`.
+- **What it does.** It reads both releases, signs in the fixed D-393 seeker and referrer with the masked reviewer
+  passwords, and snapshots preferences, New and Saved. More than two New requests, a denied or malformed read, a
+  session that needs a work-email code, a paused or full referrer, or a New request that is not the demo seeker's own
+  pending one stops it **before any write**; the count is reported and the D-492 item 7 precondition stays unmet (never
+  sweep the queue or raise the cap). Otherwise it makes only two reversible writes, each journalled before it is sent
+  and verified by reading back: the job-area list becomes `["Engineering"]` only when it was empty, and each original
+  New request is saved. It captures `/referrer-home` and `/referrer-setup` at 1280 and 390 (the saved-preferences next
+  step, zero waiting, the Ready step with matching summary), then undoes only its own changes, newest first, after a
+  fresh read; a concurrent edit is never overwritten and fails the run.
+- **Evidence.** Artifact `live-qa-referrer-prefs-<run id>`: `referrer-home-1280.png`, `referrer-home-390.png`,
+  `referrer-setup-1280.png`, `referrer-setup-390.png`, `summary.json` (web/API SHAs, counts, per-capture result,
+  restoration) and `recovery.json`. No request id, email, name, cookie, body or the journal is logged or uploaded. A
+  release change during the run discards the captures. Hand the run link, four captures, both SHAs and the restoration
+  result to the `P0-referrer-prefs-prompt` builder; any failure or gap is reported as `review`.
+- **Recovery.** The journal lives only in the runner's `$RUNNER_TEMP`. The `Recover from the journal` step runs after
+  every outcome of the run step but skipped (failure, timeout, cancellation) and reconciles from it under the same
+  identity and ownership checks; uncertain changes are left alone and it fails with `QA recovery needed`.
+- **Hold.** Before any sign-in, `Hold after an unrecovered run` reads earlier dispatch runs on `main` (read-only Actions
+  token) and stops every new run while the newest one that reached its run step did not prove its recovery: a failed
+  or cancelled recovery, a lost runner, or missing step records. Unreadable evidence also holds. To resume:
+  1. Open the held run from the error and read its `summary.json`/`recovery.json` counts.
+  2. As the demo referrer, restore by hand from fresh reads: clear the area list with `PUT /api/referrer-preferences`
+     `{"preferAreas":[]}` only if the run changed it (`changes.areas` 1, `preflight.areasWereEmpty` true) and it is
+     still exactly `["Engineering"]`; unsave with `POST /api/company-referrals/:id/save` `{"saved":false}` only the
+     demo-seeker requests that can be told apart as this run's saves (`changes.saves` of them on top of
+     `preflight.savedCount`). Leave anything uncertain: unsaving a prior save would undo someone's work, while a
+     leftover save only keeps a sandbox request out of New. Record any residue.
+  3. Report `review` with the run link and counts only, then set the repository variable
+     `REFERRER_PREFS_RESTORED_RUN` to that run's id. Only that exact run is released.
+- **Local proof.** `node scripts/e2e-server.mjs prepare`, then `pnpm exec playwright test -c
+  e2e/referrerPrefsFixture.config.ts` runs `e2e/referrer-prefs-fixture.proof.ts` against the local server and MySQL: a
+  clean run and a run with a lost save answer, a page that cannot be captured and an undo that never left, followed by
+  the journal recovery, both ending exactly at the snapshot. It writes to the shared seeded referrer, so it stays out
+  of ordinary CI and the shard plan.
+
 ## Matched issue repair evidence
 
 - BUG1756, Refs [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756) — GPT-6.1 Sol · 76c7, 2026-12-01: explicit overview grid and preview-only wrapping in `client/src/pages/goal/referrer/GoalReferrer.tsx`; existing local browser run green at four widths (4/4), prior focused suites 46 passed. Sanitized synthetic signed-out captures: [before 320](../../design/goal-ui/captures/bug-1756-referrer-width/before-320x568.png), after [320](../../design/goal-ui/captures/bug-1756-referrer-width/after-320x568.png)/[390](../../design/goal-ui/captures/bug-1756-referrer-width/after-390x664.png)/[1280](../../design/goal-ui/captures/bug-1756-referrer-width/after-1280x800.png); [all eight captures, measurements and reproduction](../../design/goal-ui/captures/bug-1756-referrer-width/README.md). Copy/auth/sign-in unchanged; no API writes. Required CI and canonical post-merge QA remain pending; issue left open under existing D-409.
