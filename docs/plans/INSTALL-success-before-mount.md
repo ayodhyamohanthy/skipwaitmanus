@@ -59,4 +59,20 @@ Do not change any e2e test to wait for the chunk, add retries, or lengthen a tim
 
 ## Status
 
-- INSTALL-success-before-mount: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/install-success-before-mount
+- INSTALL-success-before-mount: built — Claude Code · db76 — 2026-12-24 — branch agent/queue/install-success-before-mount
+- INSTALL-success-before-mount: landed, watching main — Claude Code · db76 — 2026-12-24 — [#5178](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5178) merged as `02acc1888`. Red first: 2 unit cases failed before the `InstallPrompt` change; after it, 49/49 install tests pass, the unchanged e2e passes 9/9 with the `InstallPrompt-*.js` chunk delayed 8 s, and the install file passes 10/10. The row stays open on the resync lock `agent/architect/install-success-before-mount` until 10 main CI runs, every e2e shard executed, show no failure on `mobile-install-release.e2e.ts:208`.
+
+  Main CI runs since `02acc1888` (10 needed):
+  1. [51492224515](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51492224515) `02acc1888`: success.
+  2. [51492812160](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51492812160) `69275bc2b`: success.
+  3. [51494793311](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51494793311) `96a9dfd8c`: success.
+  4. [51494975902](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51494975902) `c02db1a81`: success.
+  5. [51495112914](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51495112914) `bf37aaa99`: success.
+  6. [51495829454](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51495829454) `0aaf60b55`: success.
+  7. [51497192502](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51497192502) `0126ada44`: e2e 4/4 green; unit shard red on the `ciMarkerSkip` shape test (fixed by #5195).
+  8. [51497800655](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51497800655) `4724b3754`: same.
+  9. [51498801562](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51498801562) `afdbe253c`: same.
+  10. [51499431324](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51499431324) `0a9940f9d`: same, plus one e2e failure on race C (`mobile-app-shell-release.e2e.ts:224`, #5169); `:208` passed.
+
+  Not counted: [51497015792](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51497015792) `3ba98a6c7` (cancelled). Later runs 51500924880, 51502056504, 51502063579, 51502069353 and [51503099309](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51503099309) `95dd930aa` (green) also show no failure on `:208`.
+- INSTALL-success-before-mount: done — `02acc1888` — Claude Code · db76 — 2026-12-24 — race B's test `mobile-install-release.e2e.ts:208` failed in none of the 10 main runs above with every e2e shard executed; #5167 closes with this evidence. The live web also serves `02acc1888`.
