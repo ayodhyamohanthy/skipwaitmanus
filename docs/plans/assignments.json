@@ -37252,7 +37252,7 @@
       "syncedTo": "D-1213",
       "lane": "jobs-page-cls",
       "branch": "agent/queue/jobs-page-cls",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/jobs/JobsResultsDetail.tsx",
@@ -37388,6 +37388,92 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-426, D-200, D-085): live 24 Dec 2026 (main cccb00bec, live web/API 7cd82f1f6) with a well-formed unknown swa_ grant bearer: GET /api/ask-drafts 401 Sign in to continue your draft; PUT (valid body) 401 Sign in to save your draft; DELETE 401 Sign in to discard your draft (session-only routes ignore the grant bearer); GET /api/agent/v1/ask-drafts 404 Not found; control GET /api/agent/v1/drafts 401 This agent key is not valid. The /ask composer's live Save draft button (client/src/pages/Ask.tsx:211-214; useAskComposer.tsx:1066-1087; client/src/lib/askDraftApi.ts:11-18) calls PUT /api/ask-drafts with { companySlug, targetRoleUrl, note }; useAskDraft prefills the form (Ask.tsx:71; useAskComposer.tsx:355,553-559); a pre-top-up save calls PUT again (useAskComposer.tsx:1112-1120); a send discards it with DELETE (useAskComposer.tsx:1031). The person routes (server/askDraftRoutes.ts:27-55) are session-only: resolveIdentity answers 401; GET answers 200 { draft } no-store; PUT validates the strict askDraftInputSchema (shared/askDraft.ts:5,8-12: companySlug COMPANY_SLUG_PATTERN, targetRoleUrl valid <=2048, note <=600) with 400 Check the job link and note, then try again; DELETE answers { draft: null }; the store server/askDrafts.ts:8-25 has one row per account (askDrafts table drizzle/schema.ts:1070-1078, uniqueIndex ask_drafts_user_unique), save replaces the old draft and save/delete are idempotent; wired at server/_core/index.ts:625. The grant surface (server/seekerAgentRoutes.ts, 122 /api/agent/v1/* routes) has its own drafts routes POST/GET /api/agent/v1/drafts (:3126,:3208) and POST /api/agent/v1/drafts/:id/send-request (:3224) over the separate seekerAgentDrafts store (drizzle/schema.ts:2803), plus POST /api/agent/v1/smart-pitch (:3169), but no ask-draft route; shared/seekerAgents.ts:926 AGENT_ERROR has no ask-draft sentence and only agentDraftInputSchema (:95-100); server/seekerAgentDeps.ts:268 createSeekerAgentSourceDeps has no ask-draft dep; client/public/llms.txt:51,66 describe acting and the grant REST surface without the saved ask draft; docs/AGENT_READY.md:17 states the parity rule. No open row or PR covers it (board and open PRs checked 24 Dec 2026): merged D-1218 covers the reasons coach, open PRs #5411/#5408/#5406 register other rows. Fix per packet docs/plans/AGENT-ACT-ask-draft.md: add GET, PUT and DELETE /api/agent/v1/ask-draft on the existing grant surface behind deps.enabled() (404 when off), agentGuard and a 30/min route limiter (paymentLimit); GET any live grant reads the grant owner's own draft via deps.askDraft.get(grant.userId) -> 200 no-store agentAskDraftResponseSchema.parse({ draft }) ({ draft: null } when none); PUT and DELETE need the existing draft scope (403 AGENT_ERROR.askDraftScope without it and never touch the store); PUT parses the person's own strict askDraftInputSchema (400 with the person's sentence), saves through the same saveAskDraft on grant.userId and answers 200 no-store { draft }; DELETE clears through deleteAskDraft and answers 200 no-store { draft: null }, idempotent; missing dep/failure -> 503 AGENT_ERROR.askDraftUnavailable; audit events agent.ask_draft_read/save/discard with outcome only, no company slug, job link, note text or updated-at; add AGENT_ERROR.askDraftScope/askDraftUnavailable and strict agentAskDraftSchema/agentAskDraftResponseSchema in shared/seekerAgents.ts; wire askDraft in server/seekerAgentDeps.ts createSeekerAgentSourceDeps to getAskDraft/saveAskDraft/deleteAskDraft (server/askDrafts.ts); red-first server/seekerAgentAskDraft.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /api/ask-drafts routes, shared/askDraft.ts, server/askDrafts.ts, the ask composer UI, the agent's own /drafts routes and seekerAgentDrafts store stay unchanged. Packet docs/plans/AGENT-ACT-ask-draft.md."
+    },
+    {
+      "id": "JOBS-careers-probe-terms-refusal",
+      "title": "The careers-site probe reads employer sites whose terms forbid automated reading (HCLTech, Wipro): consult the D-1211 refusal list before any request",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-careers-probe-terms-refusal.md",
+      "tier": 2,
+      "lane": "jobs-careers-probe-terms-refusal",
+      "branch": "agent/queue/jobs-careers-probe-terms-refusal",
+      "status": "todo",
+      "syncedTo": "D-1224",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/careersSite.ts",
+        "server/careersSite.test.ts",
+        "docs/plans/JOBS-careers-probe-terms-refusal.md",
+        "docs/plans/tasks/1444-JOBS-careers-probe-terms-refusal.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1211, D-452 (4), D-153, D-437, D-434, D-200, D-085): issue #5381. D-1211 added REFUSED_CAREER_HOSTS and refusedCareerHost() in server/jobSources/sourceAdmission.ts:191-219 (HCLTech, Wipro, SAP) and server/jobSources/careersPage.ts:171 consults them; the careers-site probe server/careersSite.ts (CAREERS_SITE_ENABLED = true) does not. Live 24 Dec 2026: GET /api/careers-site?name=Wipro&domain=wipro.com answered careersUrl https://careers.wipro.com/, checkedAt 2026-12-24T13:23:27Z (the probe visited wipro.com that day); name=HCLTech&domain=hcltech.com answered careersUrl null, checkedAt null (did not settle inside the route's 8 s wait, so the next view or the hourly refresh would read it). HCLTech's terms forbid any automated crawl or spider; Wipro's disclaimer forbids copying or reproducing material without written permission (quoted in REFUSED_CAREER_HOSTS). Fix per packet docs/plans/JOBS-careers-probe-terms-refusal.md: consult refusedCareerHost() before any request in detectCareersSite and on every URL host the probe would read, returning the existing none state with a refusal detail and zero network requests; red-first tests in server/careersSite.test.ts; live readback after deploy. No change to REFUSED_CAREER_HOSTS, the D-452 (4) review, robots handling, pacing, cache shape, other providers' admission, or a stored hand-checked careers URL. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-careers-probe-terms-refusal.md."
+    },
+    {
+      "id": "CI-changed-script-tests",
+      "title": "CI: the PR unit job misses tests that run a changed script as a process (vitest --changed follows imports only), so #5329 went green and broke main",
+      "row": "CI",
+      "packet": "docs/plans/CI-changed-script-tests.md",
+      "tier": 2,
+      "lane": "ci-changed-script-tests",
+      "branch": "agent/queue/ci-changed-script-tests",
+      "status": "todo",
+      "syncedTo": "D-1225",
+      "dependsOn": [],
+      "epic": "CI",
+      "owns": [
+        ".github/workflows/ci.yml",
+        "vitest.config.ts",
+        "scripts/ciChangedScriptTests.mjs",
+        "scripts/ciChangedScriptTests.test.ts",
+        "docs/plans/CI-changed-script-tests.md",
+        "docs/plans/tasks/1445-CI-changed-script-tests.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-082, D-370, D-153, D-437, D-434, D-200, D-085): issue #5350. A branch push runs pnpm vitest run --changed=\"$BASE_SHA\" (.github/workflows/ci.yml:325), which selects tests by import graph; a test that runs a changed script as a child process (spawnSync, execFileSync, spawn) never imports it. 24 Dec 2026: PR #5329 changed scripts/e2e-server.mjs (supplyRewardGrants added to DEPLOY_OWNED_TABLES); every required check passed and it merged as ff067867b; main CI then failed in scripts/migrationGateCleanup.test.ts ([DB-2] deploy-owned tables drop after the primary push and before both migrations and drift reads, R01: exact deploy-owned drop list, children first), which runs scripts/e2e-server.mjs through spawnSync (SUBJECT_FILE = scripts/e2e-server.mjs, line 42). Main stayed red from 10:59 to about 11:39 UTC (runs 51570690010, 51570829025, 51571586083, 51571794951, 51572867099) until #5341 added the line to the test; Deploy API skipped every run and the web stayed on 21c4f7e71 while it was red. vitest.config.ts has no forceRerunTriggers; 63 test files under scripts/ call spawnSync, execFileSync or spawn. Fix per packet docs/plans/CI-changed-script-tests.md: make the PR unit job's selection include tests that run a changed script as a process (forceRerunTriggers or an explicit { script: [tests] } map added to the --changed set), keep the full suite on main and the merge queue unchanged, and pin it with a unit test that changing scripts/e2e-server.mjs selects scripts/migrationGateCleanup.test.ts. No workflow-level path filter, no change to classifyCiChange.mjs docs-only rules, no weakening of required checks or the deploy gate. No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/CI-changed-script-tests.md."
+    },
+    {
+      "id": "FIX-e2e-personal-link-flake",
+      "title": "Flaky on main: personal-link e2e — \"Sign in and send\" starts no sign-in within 15 s (passed on the next commit)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-e2e-personal-link-flake.md",
+      "tier": 2,
+      "lane": "fix-e2e-personal-link-flake",
+      "branch": "agent/queue/fix-e2e-personal-link-flake",
+      "status": "todo",
+      "syncedTo": "D-1215",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "e2e/personal-link.e2e.ts",
+        "e2e/fixtures.ts",
+        "docs/plans/FIX-e2e-personal-link-flake.md",
+        "docs/plans/tasks/1446-FIX-e2e-personal-link-flake.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5358. Main CI run 51581655020 on 8f57a40b4 (#5353, docs-only) failed in e2e shard 4/4: e2e/personal-link.e2e.ts:7:1 a personal link survives sign-in timed out at await expect.poll(() => signIn.returnTo()).toBe(composer) (line 30) with Received: null after 15 s; the next main run 51582055500 on 5b8095b50 passed the same test in 2.4 s. After Sign in and send is clicked on the signed-out composer (e2e/personal-link.e2e.ts:27), the dev-plane sign-in route (routeSignInThroughDevPlane, e2e/fixtures.ts:93-102) never saw a sign-in request: the click either did not reach the button or did not start sign-in. Signed-out send path: client/src/pages/explore/useAskComposer.tsx:877-904 (send(): if (!isSignedIn) { saveAskPrefill(...); goToSeekerSignIn(...) }); button client/src/pages/Ask.tsx:223; goToSeekerSignIn client/src/pages/explore/signInHandoff.ts:10-12 calls window.location.assign(...); blocked at useAskComposer.tsx:758 can disable the button when the job link is blocked. Fix per packet docs/plans/FIX-e2e-personal-link-flake.md: read the failure screenshots from run 51581655020 (test-failed-1.png, test-failed-2.png), reproduce the failure, then fix the cause (composer first-click or the test's state wait) without lengthening the 15 s wait alone (D-1169). No copy, price, money, login method, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/FIX-e2e-personal-link-flake.md."
+    },
+    {
+      "id": "FIX-stepup-confirm-flake",
+      "title": "Flaky on main: myCompanyInbox.stepUp \"opens the same queue after the code is confirmed\" cannot find Confirm under full-suite load",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-stepup-confirm-flake.md",
+      "tier": 2,
+      "lane": "fix-stepup-confirm-flake",
+      "branch": "agent/queue/fix-stepup-confirm-flake",
+      "status": "todo",
+      "syncedTo": "D-1216",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/myCompanyInbox.stepUp.test.tsx",
+        "client/src/components/goal/GoalWorkEmailStepUp.tsx",
+        "docs/plans/FIX-stepup-confirm-flake.md",
+        "docs/plans/tasks/1447-FIX-stepup-confirm-flake.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5355. Main CI run 51577166117 on 4e1738dc1 (#5342, an e2e output-folder guard) failed in unit tests (shard 1/1) and unit + component + route tests: client/src/pages/myCompanyInbox.stepUp.test.tsx > /queue in a personal-login session > opens the same queue after the code is confirmed — Unable to find an accessible element with the role button and name Confirm. #5342 changes nothing this page renders; the same test passed in the full suite on the parent e6cfb920f (run 51577157180), and on current main it passes 12 of 12 in isolation. Race: myCompanyInbox.stepUp.test.tsx:73-74 waits for the Code field with findByLabelText(\"Code\"), then reads the button synchronously with getByRole(\"button\", { name: \"Confirm\" }); client/src/components/goal/GoalWorkEmailStepUp.tsx:142-146 renders the Code field and the Confirm button together, and the access re-check (the second accessReplies entry) can replace the panel before the click. Fix per packet docs/plans/FIX-stepup-confirm-flake.md: make the test wait for the state it asserts (findByRole or one waitFor covering field and button), and check whether the component can really drop the form mid-entry when the access re-check answers; if a slow re-check can replace a half-typed code, fix that product bug with a red-first test. Do not weaken or skip the test or only widen a timeout without naming the race (D-1169). No copy, price, money, login method, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/FIX-stepup-confirm-flake.md."
     },
     {
       "id": "PERF-explore-one-search",
