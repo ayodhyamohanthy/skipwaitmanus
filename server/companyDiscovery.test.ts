@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { isAllowedCompanyLogoFile, onRequest } from "../functions/_middleware";
 import { COMPANY_DISCOVERY_CACHE_TTL_MS, discoverCompanies, domainFromOfficialUrl, type DiscoveryFetch } from "./companyDiscovery";
 
 const SEARCH_GOOGLE = { search: [{ id: "Q95", label: "Google" }, { id: "Q8093", label: "Google Analytics" }] };
@@ -51,10 +52,19 @@ describe("domainFromOfficialUrl", () => {
 });
 
 describe("discoverCompanies", () => {
-  it("maps Wikidata entities to name + official domain + logo, drops entities without an official website", async () => {
+  it("maps Wikidata entities to name + official domain + same-origin logo path, drops entities without an official website", async () => {
     const fetchImpl = fakeFetch({ search: () => SEARCH_GOOGLE, entities: ENTITIES_GOOGLE });
     const results = await discover("google", { fetchImpl });
-    expect(results).toEqual([{ name: "Google", domain: "google.com", logoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64", source: "wikidata" }]);
+    expect(results).toEqual([{ name: "Google", domain: "google.com", logoUrl: "/company-logo/Google_2015_logo.svg", source: "wikidata" }]);
+  });
+
+  // PERF-explore-company-logos (D-1220, #4992): the logo is served by our own origin, never hotlinked from Wikimedia.
+  it("never emits a third-party logo URL: the logo path is same-origin", async () => {
+    const fetchImpl = fakeFetch({ search: () => SEARCH_GOOGLE, entities: ENTITIES_GOOGLE });
+    const results = await discover(`google-logo-${Date.now()}`, { fetchImpl });
+    expect(results[0]?.logoUrl).toBe("/company-logo/Google_2015_logo.svg");
+    expect(JSON.stringify(results)).not.toContain("commons.wikimedia.org");
+    expect(results[0]?.logoUrl).not.toMatch(/^https?:\/\//);
   });
 
   // SEARCH-work-domain (D-394): Wikidata gives Google's official site as about.google; its employees verify with @google.com.
@@ -721,5 +731,59 @@ describe("SEARCH-discovery-novalue-snak (D-500): a novalue claim never degrades 
     const outcome = await discoverCompanies(`nvidia-batch-${Date.now()}`, { fetchImpl });
     expect(outcome.degraded).toBe(false);
     expect(outcome.companies.map(candidate => candidate.domain)).toEqual(expect.arrayContaining(["nvidia.com", "google.com"]));
+  });
+});
+
+// PERF-explore-company-logos (D-1220, #4992): the Pages middleware serves the same-origin logo path and
+// refuses anything that is not a plain Commons file name, so the proxy cannot be pointed at another host.
+describe("company logo proxy path (PERF-explore-company-logos)", () => {
+  it("accepts a Commons file name and refuses traversal, paths, queries and other file types", () => {
+    expect(isAllowedCompanyLogoFile("Google_2015_logo.svg")).toBe(true);
+    expect(isAllowedCompanyLogoFile("Wipro Primary Logo Color RGB.svg")).toBe(true);
+    expect(isAllowedCompanyLogoFile("acme-logo_2024.png")).toBe(true);
+    expect(isAllowedCompanyLogoFile("../secret.svg")).toBe(false);
+    expect(isAllowedCompanyLogoFile("a/b.svg")).toBe(false);
+    expect(isAllowedCompanyLogoFile("logo.svg?x=1")).toBe(false);
+    expect(isAllowedCompanyLogoFile("logo.exe")).toBe(false);
+    expect(isAllowedCompanyLogoFile("")).toBe(false);
+  });
+
+  it("serves a same-origin logo from Commons with a descriptive user agent and a cache header", async () => {
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([137, 80, 78, 71]), { status: 200, headers: { "content-type": "image/png" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const context = {
+        request: new Request("https://skipwait.me/company-logo/Google_2015_logo.svg"),
+        next: async () => new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html" } }),
+        waitUntil: () => {},
+      };
+      const response = await onRequest(context as never);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/png");
+      expect(response.headers.get("cache-control")).toContain("max-age=");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toBe("https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64");
+      expect((init.headers as Record<string, string>)["user-agent"]).toContain("skipwait-logo-proxy");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses a path that is not a plain Commons file name without calling upstream", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const context = {
+        request: new Request("https://skipwait.me/company-logo/..%2Fsecret.svg"),
+        next: async () => new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html" } }),
+        waitUntil: () => {},
+      };
+      const response = await onRequest(context as never);
+      expect(response.status).toBe(404);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
