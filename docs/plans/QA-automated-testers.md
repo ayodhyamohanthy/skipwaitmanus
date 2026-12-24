@@ -204,7 +204,7 @@ UX-GAP ADDENDUM (D-414 (6))
   scheduled or deploy-triggered; every other job skips this mode. Runner `scripts/live-qa-referrer-prefs.mjs`, pure
   checks `scripts/liveQaReferrerPrefs.mjs`, origin pinned to `https://skipwait.me`.
 - **What it does.** It reads both releases, signs in the fixed D-393 seeker and referrer with the masked reviewer
-  passwords, and snapshots preferences, New and Saved. More than two New requests, a denied or malformed read, a
+  passwords, and snapshots preferences, New and Saved. More than ten New requests (D-1191), a denied or malformed read, a
   session that needs a work-email code, a paused or full referrer, or a New request that is not the demo seeker's own
   pending one stops it **before any write**; the count is reported and the D-492 item 7 precondition stays unmet (never
   sweep the queue or raise the cap). Otherwise it makes only two reversible writes, each journalled before it is sent
