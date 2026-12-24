@@ -37087,7 +37087,7 @@
       "syncedTo": "D-1203",
       "lane": "refer-signin-duplicate-button",
       "branch": "agent/queue/refer-signin-duplicate-button",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/GoalReviewerSignIn.tsx",
@@ -37097,7 +37097,7 @@
         "docs/plans/REFER-signin-duplicate-button.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1203 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture)."
+      "note": "D-1203 CEO review: #5212 — probe run 51284223795 (BrowserStack Samsung Galaxy S23 Ultra, Chrome 13.0) found two live buttons named \"Sign in to review\" on /reviewer-sign-in: one 374x44 at x=33 y=542 (elementFromPoint returns it, isHit true) and a second 318.58x44, both pointer-events auto and position static. Source has one (GoalReviewerSignIn.tsx:81 via ReviewerSignIn.tsx), so reproduce on the real route and name the cause before changing code. One accessible control in the tree and tab order; same POST and landing. The possible link to the Android click timeout is unproven; if the click still times out after the duplicate is removed, record it separately (PR #5213 owns the capture). RESOLVED 24 Dec 2026: not reproducible — one button in DOM and accessibility tree at 390/1280 and live at 440/384; the 374x44 and 318.58x44 boxes are the same button on the iOS (440 px) and Android (384 px) jobs of run 51284223795; regression test added in ReviewerSignIn.test.tsx; no product change."
     },
     {
       "id": "LANDING-search-typed-words",
