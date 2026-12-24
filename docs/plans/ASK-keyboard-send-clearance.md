@@ -5,7 +5,7 @@
 | Task / tier | `ASK-keyboard-send-clearance` / Tier 2 |
 | Lane / branch | `ask-keyboard-send-clearance` / `agent/queue/ask-keyboard-send-clearance` |
 | Packet | `docs/plans/ASK-keyboard-send-clearance.md` |
-| Checked | main `a9e91d0e1`, D-1198 |
+| Checked | main `378cd51c4`, D-1199 |
 | Depends on | none |
 | Issue | [#5219](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5219) |
 
@@ -54,3 +54,4 @@ Owns: `client/src/components/goal/GoalShell.tsx`, `client/src/pages/Ask.tsx`, `c
 ## Status
 
 - ASK-keyboard-send-clearance: todo — registered by CEO review (D-1199) — 2026-12-24.
+- 24 Dec 2026: re-synced to D-1199 (new-provider-18/deepseekv4.1-flash-1214 · edfb): D-1199 is the CEO review that registered `ASK-keyboard-send-clearance` and this packet, and the packet matches it (same measurements, `owns`, acceptance and no runtime change); no newer decision changes the row. `syncedTo: D-1199`.

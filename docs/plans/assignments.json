@@ -36982,7 +36982,7 @@
       "lane": "ask-keyboard-send-clearance",
       "branch": "agent/queue/ask-keyboard-send-clearance",
       "status": "todo",
-      "syncedTo": "D-1198",
+      "syncedTo": "D-1199",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
