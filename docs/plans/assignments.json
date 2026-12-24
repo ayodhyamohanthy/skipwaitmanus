@@ -28339,7 +28339,7 @@
       "tier": 2,
       "lane": "fix-red-main-0175-deploy-owned",
       "branch": "agent/queue/fix-main-899c764f",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-722",
       "dependsOn": [],
       "owns": [
@@ -37175,6 +37175,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (main 35010f472, live web 83e303ed2), Playwright on https://skipwait.me/referrer signed out: a[href='/refer?returnTo=%2Freferrer-setup'] wraps button[data-testid='goal-button'] Sign in (1280x840: 72x36 button inside 72x36 anchor; 390x844 and 320x568: 72x44 button inside 72x20 anchor; a[href] button matches 2 controls), and the Tab order hits a:Sign in then button:Sign in at 1280, 390 and 320. Same nested control in the DOM on /referrer, /referrer/impact, /referrer-home, /verify, /referrer-setup and /settings (6 of the 25 AppShell routes in client/src/App.tsx). Code read main 35010f472: client/src/components/AppShell.tsx:68-72 renders Link > GoalButton, GoalButton renders a native button unless asChild (client/src/components/goal/GoalButton.tsx:39-45), and auth.tsx:237-239 already records nested interactive elements as invalid HTML and unreachable axe nested-interactive failures. No open row or PR covers the nesting (REFER-appshell-door fixed only the href; REFER-workspace-nav-touch-targets fixed only nav hit areas; UI-messages-signin-button was messages only). Fix per packet docs/plans/REFER-appshell-signin-nesting.md: render the signed-out Sign in as one interactive element (GoalButton asChild with Link, or a styled Link), keeping href, label, 44px phone target, desktop size and focus style unchanged; red-first assertions in appShell.test.tsx and 1280/390/320 captures + Tab-order run. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/REFER-appshell-signin-nesting.md."
+    },
+    {
+      "id": "PICKER-verify-carrier",
+      "title": "A D-986 verification that leaves its row open moves the row to a fresh carrier, so the same verification is not handed out again",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-verify-carrier.md",
+      "tier": 2,
+      "lane": "picker-verify-carrier",
+      "branch": "agent/queue/picker-verify-carrier",
+      "status": "done",
+      "syncedTo": "D-1209",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/decisions/D-1209.md",
+        "docs/plans/PICKER-verify-carrier.md",
+        "docs/plans/tasks/1441-PICKER-verify-carrier.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1209 (issue #5357): D-986 re-issued the same verification whenever it rightly left the row open (GROUP-buyer-ui 5x, GROWTH-perf-budget 3x on 24 Dec). The printed verification steps now tell the verifier to move an open row to <branch>-<yyyymmdd>, add any row owning the remaining leg to dependsOn, and note owner-held legs, as #5184, #5330, #5356, #5360 and #5320 did. Pick logic unchanged."
     }
   ]
 }
