@@ -24383,7 +24383,7 @@
       "row": "SEARCH-sitemap-catalog-jobs",
       "packet": "docs/plans/SEARCH-sitemap-catalog-jobs.md",
       "syncedTo": "D-513",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEARCH-sitemap-catalog-jobs",
       "title": "The sitemap lists the catalog's open roles, and a job link renders the role by id",
