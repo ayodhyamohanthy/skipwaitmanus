@@ -1,6 +1,6 @@
 # PERF-explore-one-search: a page that looks ready keeps working — /explore fires two searches for one query, and /plans can wedge the next navigate
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P2.** [D-1229](../decisions/D-1229.md) · `agent/queue/perf-explore-one-search` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P2.** [D-1230](../decisions/D-1230.md) · `agent/queue/perf-explore-one-search` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker searches a company on `/explore` and the page looks finished, then it searches the same query again and keeps fetching seconds later; on `/plans` a person who taps a link three seconds after landing can get a frozen screen. Both are pages that report ready while they are still doing work.
 
@@ -32,7 +32,7 @@ No row or open PR covers it (board and open PRs checked 24 Dec 2026). `PERF-expl
 - **`client/src/lib/companyDirectory.ts`**, **`client/src/pages/Ask.tsx`**: stop the duplicate `/api/companies` read on `/explore` — one directory read per page load, shared by the page and the lazy Ask drawer (the query cache key already exists; find why two requests leave the browser and fix it at the source).
 - **`client/src/pages/PlansV2Connected.tsx`**, **`client/src/pages/PlansV2.tsx`**: reproduce the `/plans` main-thread wedge with a profile first (two occurrences, one with data: a navigation 3-4s after `/plans` load hung past 100s). If it reproduces, fix the cause; if it cannot be reproduced, record the attempt and the profile in this packet and keep the `/explore` fix.
 - **`client/src/pages/explore.test.tsx`**, **`client/src/pages/explore/universalSearch.test.tsx`** (red first): one `/api/search` call for one query on `/explore` while the default location settles; one `/api/companies` call; the existing explore tests pass.
-- **This packet**, **`docs/plans/tasks/1458-PERF-explore-one-search.json`** and **`docs/plans/assignments.json`**: row state only.
+- **This packet**, **`docs/plans/tasks/1459-PERF-explore-one-search.json`** and **`docs/plans/assignments.json`**: row state only.
 
 Not in scope: the `/explore` company logos (#4992, `PERF-explore-company-logos`), the `/jobs` list and its Lighthouse score (#5051, `PERF-jobs-lighthouse`), the landing, any copy, design, price, money, login, identity, privacy, legal or ranking-order change.
 
@@ -55,8 +55,8 @@ Not in scope: the `/explore` company logos (#4992, `PERF-explore-company-logos`)
 
 - Issue [#4999](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4999) (23 Dec 2026, build `bf8938515d6e3e9fba3e2aa9cbfe19fc37d8668a`); live re-measure 24 Dec 2026 on web/API `7cd82f1f6`.
 - `client/src/pages/Explore.tsx:113,170,211`; `client/src/lib/useLocationDefault.ts:41-42,49`; `client/src/pages/jobs/JobsResultsPage.tsx:167,208`; `client/src/lib/companyDirectory.ts:33,51`; `client/src/pages/Ask.tsx:72`; `client/src/App.tsx:349`; `client/src/lib/planFamilyFlag.ts:11`.
-- D-1229, D-437, D-153, D-434, D-200, D-085.
+- D-1230, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- PERF-explore-one-search: todo — registered by the D-1229 CEO review (docs only); no build yet.
+- PERF-explore-one-search: todo — registered by the D-1230 CEO review (docs only); no build yet.

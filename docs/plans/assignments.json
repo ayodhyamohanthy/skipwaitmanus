@@ -37398,7 +37398,7 @@
       "lane": "perf-explore-one-search",
       "branch": "agent/queue/perf-explore-one-search",
       "status": "todo",
-      "syncedTo": "D-1229",
+      "syncedTo": "D-1230",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Explore.tsx",
@@ -37411,10 +37411,10 @@
         "client/src/pages/explore.test.tsx",
         "client/src/pages/explore/universalSearch.test.tsx",
         "docs/plans/PERF-explore-one-search.md",
-        "docs/plans/tasks/1458-PERF-explore-one-search.json",
+        "docs/plans/tasks/1459-PERF-explore-one-search.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1229 CEO review: #4999 — measured 24 Dec 2026 on live web/API 7cd82f1f6, /explore?q=wipro at 390x844, fresh profile, Playwright network log: /api/search?q=wipro&locationDetails=1&typos=1 at 2.63s then /api/search?q=wipro&loc=India&locationDetails=1&locDefault=1&typos=1 at 3.36s (same query searched twice); /api/companies twice at 2.63s. Issue #4999 (23 Dec 2026, build bf8938515): /plans rendered and readable, then a normal navigation to /reviewer-sign-in 3-4s after load hung past 100s ('tab 1 is busy running the page's own JavaScript'); identical sign-in on a fresh lease took 27s; two occurrences, one with data. Code: client/src/pages/Explore.tsx:170,211 passes preferredLocation = useDefaultedPreferredLocation() to useUniversalSearch; client/src/lib/useLocationDefault.ts:41-42,49 fills the country with source network when the lookup answers, so the first search fires with no location and the second when the country lands; /jobs already waits (client/src/pages/jobs/JobsResultsPage.tsx:167,208 awaitingDefault); client/src/lib/companyDirectory.ts:33,51 is called by Explore.tsx:113 and Ask.tsx:72; /plans renders PlansV2Connected (client/src/App.tsx:349). Fix per packet: wait for the default-location lookup to settle (bounded by LOCATION_DEFAULT_TIMEOUT_MS 2500ms) before the first /api/search on /explore, one /api/companies read per page load, reproduce the /plans wedge with a profile first and fix or record it; red-first tests; before/after network log and Lighthouse. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-one-search.md."
+      "note": "D-1230 CEO review: #4999 — measured 24 Dec 2026 on live web/API 7cd82f1f6, /explore?q=wipro at 390x844, fresh profile, Playwright network log: /api/search?q=wipro&locationDetails=1&typos=1 at 2.63s then /api/search?q=wipro&loc=India&locationDetails=1&locDefault=1&typos=1 at 3.36s (same query searched twice); /api/companies twice at 2.63s. Issue #4999 (23 Dec 2026, build bf8938515): /plans rendered and readable, then a normal navigation to /reviewer-sign-in 3-4s after load hung past 100s ('tab 1 is busy running the page's own JavaScript'); identical sign-in on a fresh lease took 27s; two occurrences, one with data. Code: client/src/pages/Explore.tsx:170,211 passes preferredLocation = useDefaultedPreferredLocation() to useUniversalSearch; client/src/lib/useLocationDefault.ts:41-42,49 fills the country with source network when the lookup answers, so the first search fires with no location and the second when the country lands; /jobs already waits (client/src/pages/jobs/JobsResultsPage.tsx:167,208 awaitingDefault); client/src/lib/companyDirectory.ts:33,51 is called by Explore.tsx:113 and Ask.tsx:72; /plans renders PlansV2Connected (client/src/App.tsx:349). Fix per packet: wait for the default-location lookup to settle (bounded by LOCATION_DEFAULT_TIMEOUT_MS 2500ms) before the first /api/search on /explore, one /api/companies read per page load, reproduce the /plans wedge with a profile first and fix or record it; red-first tests; before/after network log and Lighthouse. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-one-search.md."
     }
   ]
 }
