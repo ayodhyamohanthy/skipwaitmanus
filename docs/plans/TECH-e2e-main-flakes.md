@@ -48,3 +48,10 @@ No product, UI, server, schema, CI-configuration or dependency change in this ro
 - **C — product cause, blocked on [#5169](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5169).** CI snapshot (run 51316296641): the URL stayed `/`, and React's search box was empty and marked invalid ("Enter a job title or paste a job link."). The typed words never reached React's state. Not reproduced locally: 10 of 10 passed at 6x CPU throttling, with React mounted before the fill each time. No main run has failed on it since 14:46 on 23 Dec (94 green, 13 red since, none on this line). The test is left as it is.
 
 This row lands race D's fix and the three named product causes. The 10-main-run acceptance for A, B and C moves to their bugs (#5168, #5167, #5169): each closes only when its fix lands and those runs stay clear of its test. D's 10 runs are recorded here after landing.
+
+**Landed:** [#5165](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5165) merged as `1f148ac16` at 01:01 UTC on 24 Dec. All four e2e shards were green on its exact head `2c1a39c60`.
+
+Main CI runs since then, every e2e shard included (10 needed):
+1. [51478508947](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51478508947) `1f148ac16`: success.
+2. [51478754136](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51478754136) `e6011a5c1`: success.
+3. [51481188531](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51481188531) `0dc081ebf`: success.
