@@ -29,7 +29,16 @@ import type { FetchJobBoardResult } from "./greenhouse";
  * refusal names how many were reached so an administrator can see why.
  */
 export const PER_ORG_SITEMAP_JOB_MAX = 250;
-export const PER_ORG_SITEMAP_DEADLINE_MS = 90_000;
+/**
+ * How long a per-org read may take before it is refused rather than published short (owner, 24 Dec 2026).
+ *
+ * Ten minutes, and this path is slower than every other by design: it reads one page per posting at the per-org
+ * pace of two a second, so Deel's 218 postings measured 219 s end to end. Ninety seconds would have cut a board
+ * that reads perfectly well. Ten minutes covers the 250-page cap at that pace (125 s) with room for a slow host,
+ * and stays under the sweep's own fifteen-minute lease. A read that passes the deadline is refused with the number
+ * of pages it reached, never truncated: a partial list published as the whole board would close real openings.
+ */
+export const PER_ORG_SITEMAP_DEADLINE_MS = 10 * 60_000;
 
 /** The sitemap paths a per-org board host publishes, from its own robots.txt convention (`/<orgSlug>/sitemap.xml`). */
 export function perOrgSitemapCandidates(host: string): string[] {
@@ -54,11 +63,14 @@ export const PER_ORG_READ_CONCURRENCY = 4;
  */
 async function readPagesInFlight(
   io: BoardIo, pages: string[], company: DiscoveredCompanyRef, concurrency: number, onRefused: () => void,
-): Promise<{ jobs: NormalizedCatalogJob[]; read: number; failed: number }> {
+  deadlineAt: number = Date.now() + PER_ORG_SITEMAP_DEADLINE_MS,
+): Promise<{ jobs: NormalizedCatalogJob[]; read: number; failed: number; timedOut: boolean }> {
   const jobs = new Map<string, NormalizedCatalogJob>();
-  let cursor = 0, read = 0, failed = 0;
+  let cursor = 0, read = 0, failed = 0, timedOut = false;
   const worker = async () => {
     for (;;) {
+      // PER_ORG_SITEMAP_DEADLINE_MS: no new page starts past the deadline, and a read that reaches it is refused.
+      if (Date.now() >= deadlineAt) { timedOut = true; return; }
       const index = cursor++;
       if (index >= pages.length) return;
       const url = pages[index];
@@ -78,15 +90,19 @@ async function readPagesInFlight(
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
-  return { jobs: Array.from(jobs.values()), read, failed };
+  return { jobs: Array.from(jobs.values()), read, failed, timedOut };
 }
 
-async function readPerOrgSitemapJobs(host: string, fallbackIo: BoardIo): Promise<FetchJobBoardResult | null> {
+async function readPerOrgSitemapJobs(
+  host: string, fallbackIo: BoardIo, deadlineMs: number = PER_ORG_SITEMAP_DEADLINE_MS, injectedIo?: BoardIo,
+): Promise<FetchJobBoardResult | null> {
   const candidates = perOrgSitemapCandidates(host);
   if (!candidates.length) return null;
   // D-1127: two requests a second is asked for only here. The first 429 or 403 drops the rest of the read back to the
   // default one per second rather than pushing through a refusal.
-  let io = perOrgCareerIo;
+  // A caller that injects an io gets that io, primary and fallback alike; production injects nothing and reads on the
+  // per-org pace.
+  let io = injectedIo ?? perOrgCareerIo;
   const slowed = () => { io = fallbackIo; };
   // The org slug names the employer on its own board ("deel" for jobs.deel.com), which is what a posting's
   // hiringOrganization has to match; the host alone would never match a company name.
@@ -104,7 +120,10 @@ async function readPerOrgSitemapJobs(host: string, fallbackIo: BoardIo): Promise
     if (!jobPages.length) continue;
     // D-1127: four pages in flight, not 218 in series. The interval stays as it is; only the overlap changes, and the
     // first 429 or 403 drops the rest of the read back to the serial default (slowed()).
-    const harvest = await readPagesInFlight(io, jobPages, company, PER_ORG_READ_CONCURRENCY, () => slowed());
+    const harvest = await readPagesInFlight(io, jobPages, company, PER_ORG_READ_CONCURRENCY, () => slowed(), Date.now() + deadlineMs);
+    if (harvest.timedOut) {
+      return { ok: false, reason: "http_error", detail: `the sitemap at ${sitemapUrl} lists ${jobPages.length} job pages; the read reached ${harvest.read} of them within the ${Math.round(deadlineMs / 60_000)}-minute per-org deadline, so a partial list is not published` };
+    }
     if (harvest.jobs.length && !harvest.failed) {
       return { ok: true, notModified: false, jobs: harvest.jobs, bytes: 0, etag: null };
     }
@@ -142,7 +161,7 @@ export function careersPageHost(token: string): string | null {
  */
 export async function fetchCareersPageJobBoard(
   source: { provider: string; boardToken: string; evidenceUrl?: string },
-  opts: { io?: BoardIo } = {},
+  opts: { io?: BoardIo; perOrgDeadlineMs?: number } = {},
 ): Promise<FetchJobBoardResult> {
   const host = careersPageHost(source.boardToken);
   if (!host) return { ok: false, reason: "invalid_input" };
@@ -151,7 +170,7 @@ export async function fetchCareersPageJobBoard(
   if (site.schemaJobs) return { ok: true, notModified: false, jobs: site.schemaJobs, bytes: 0, etag: null };
   if (site.state === "none") {
     // D-1127: the apex names no careers page, so try the board host's own per-org sitemap before calling it empty.
-    const perOrg = await readPerOrgSitemapJobs(host, opts.io ?? careerIo);
+    const perOrg = await readPerOrgSitemapJobs(host, opts.io ?? careerIo, opts.perOrgDeadlineMs ?? PER_ORG_SITEMAP_DEADLINE_MS, opts.io);
     if (perOrg) return perOrg;
     return { ok: true, notModified: false, jobs: [], bytes: 0, etag: null };
   }

@@ -167,11 +167,14 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
+import { isPerOrgCatalogProvider } from "./cadence";
 import { boardCursorOffset } from "./boardCursor";
 
 export { boardCursorOffset, isPartialBoardCursor } from "./boardCursor";
 
-export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
+export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult;
+  /** How long the board's HTTP read and normalization actually took, when the reader measured it (D-1127). */
+  durationMs?: number };
 /** `skipped`: postings left out of a published board because their id or link is longer than its column. */
 export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused">; skipped?: number };
 
@@ -182,8 +185,11 @@ export async function readOneSource(
 ): Promise<CatalogBoardRead> {
   const expected = { ...source };
   if (source.lastFetchedAt) expected.lastFetchedAt = new Date(source.lastFetchedAt);
+  // D-1127 (owner, 24 Dec 2026): the sync records how long a read actually took, so a per-org board's cost is a
+  // measured number in the run rather than an assumption about how fast a host answers.
+  const startedAt = Date.now();
   const result = await fetchJobBoard({ provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined, etag: expected.etag }, { fetchImpl });
-  return { expected, result };
+  return { expected, result, durationMs: Date.now() - startedAt };
 }
 
 /** Publishes one read through the store: the full list or the 304 on success, the failure rule otherwise. */
@@ -279,7 +285,7 @@ export function createJobCatalogSync(
       + `${held.slice(0, 5).map(board => `${board.provider} ${board.boardToken}, last read ${board.lastFetchedAt.toISOString()}, due ${board.nextDueAt.toISOString()}`).join("; ")}`
       + `${held.length > 5 ? `; ${held.length - 5} more` : ""})`,
     ];
-    const notes = cadenceNotes.length > 0 ? { notes: cadenceNotes } : {};
+    const readNotes: string[] = [];
     const started = clock();
     let processed = 0;
     let failed = 0;
@@ -320,6 +326,11 @@ export function createJobCatalogSync(
           continue;
         }
         processed += 1;
+        // A per-org board is the one read whose cost matters to the sweep's four-minute pot, so its wall clock goes
+        // in the run's notes: a number to check the cadence against, not a guess.
+        if (isPerOrgCatalogProvider(source.provider)) {
+          readNotes.push(`per-org read: ${source.provider} ${source.boardToken} took ${((board.durationMs ?? 0) / 1000).toFixed(1)} s`);
+        }
         const kind = board.result.ok ? undefined : catalogFailureKind(board.result);
         if (kind === "throttled" || kind === "refused") {
           // The host's answer to us, not the board's state: nothing is written, and the provider is left alone.
@@ -351,6 +362,7 @@ export function createJobCatalogSync(
     // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
     // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
     const cause = firstError === undefined ? {} : { firstError };
+    const notes = cadenceNotes.length + readNotes.length > 0 ? { notes: [...cadenceNotes, ...readNotes] } : {};
     if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause, ...notes };
     const itemFailures = failed + leftOut;
     return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause, ...notes };

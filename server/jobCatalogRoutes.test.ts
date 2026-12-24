@@ -10,7 +10,8 @@ import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 import { assignJobLevel } from "../shared/jobLevel";
-import { JobSourceAlreadyRegisteredError, registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
+import { JobSourceAlreadyRegisteredError, boardReadTimeoutFor, registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
+import { PER_ORG_SITEMAP_DEADLINE_MS } from "./jobSources/careersPage";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 import { captureServerError } from "./sentry";
 
@@ -1013,5 +1014,18 @@ describe("a board the sweep has only partly read states its slice (JOBS-accumula
     const res = await request(app).get("/api/companies/acme/jobs");
     expect(() => companyJobsResponseSchema.parse({ ...res.body, boardCoverage: { published: -1, resumesAt: 20 } })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...res.body, boardCoverage: { published: 1 } })).toThrow();
+  });
+});
+
+// JOBS-per-org-deadline (owner, 24 Dec 2026): the repoint route proves the new board answers before it adopts it.
+// A per-org board takes minutes, so only careers_page gets the longer deadline; the refusal always quotes the
+// deadline it actually applied.
+describe("the repoint route's proof read waits as long as the board it is adopting needs", () => {
+  it("gives careers_page the per-org deadline and every other provider the twenty-second default", () => {
+    expect(boardReadTimeoutFor("careers_page")).toBe(PER_ORG_SITEMAP_DEADLINE_MS);
+    expect(PER_ORG_SITEMAP_DEADLINE_MS).toBe(10 * 60_000);
+    for (const provider of ["greenhouse", "ashby", "lever", "workable", "workday", "recruitee", "teamtailor", "successfactors", "smartrecruiters", "phenom"]) {
+      expect(boardReadTimeoutFor(provider)).toBe(20_000);
+    }
   });
 });
