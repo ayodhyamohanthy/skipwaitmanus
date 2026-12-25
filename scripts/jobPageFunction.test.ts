@@ -295,6 +295,22 @@ describe("functions/jobs/[id]", () => {
     expect(await response.text()).toContain("Job not found");
   });
 
+  // SEO-tolerant-boundary (#5580): the API adding a field must never take the page down. On 25 Dec 2026
+  // `lastSeenAt` reached the payload while this function was still built without it, .strict() rejected
+  // the answer and every job URL served the fallback until the web caught up.
+  it("answers the role when the API sends a field this build does not know", async () => {
+    const { ctx, next } = context("91-senior-software-engineer", {
+      api: new Response(JSON.stringify({ job: { ...JOB, aFieldFromTheFuture: "later" } }), { status: 200 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain("<h1>Senior Software Engineer</h1>");
+  });
+
   it("never retries a schema-invalid 200: one read and a marked fallback", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { ctx, next, jobCalls } = context("91-senior-software-engineer", {
