@@ -75,7 +75,7 @@ https://skipwait.me, on BrowserStack real devices.
 | Referral link, signed in and warm | same, with the session's own state not replacing the link's | as above, with a warm session | not yet read | not yet read |
 | Referral link, no network at the click | the link does not render a page that looks right and has lost the token | as above, with the network cut at the click | not yet read | not yet read |
 
-**A reading belongs to the platform it was taken on.** The same build, page and request shape read 17,882 ms on iOS Safari and 616 ms on Android Chrome at 4G in one run; the iOS figure was traced to the observer having no first-input cut-off, not to the page. Recording one platform's number as the page's number would have sent the owner after a performance problem Android did not have. Every row above carries a separate iOS and Android cell, and an empty cell means unmeasured, never shared.
+**A reading belongs to the platform it was taken on.** The same page and the same request shape read 17,635-18,418 ms on iOS Safari (runs 51299348666, 51302020077 and 51307930060 - the three readings in the LCP row) against 552-616 ms on Android Chrome (runs 51516528704, 51517354454 and 51563101519). The iOS figure was traced to the observer having no first-input cut-off, not to the page. Recording one platform's number as the page's number would have sent the owner after a performance problem Android did not have. Every row above carries a separate iOS and Android cell, and an empty cell means unmeasured, never shared.
 
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
