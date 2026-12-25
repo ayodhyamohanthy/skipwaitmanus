@@ -22,6 +22,8 @@ const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_job
 // so a column added to companyJobSources has to be added to that replay or drizzle selects a column that is not there.
 const lastFailureMigration = readFileSync(new URL("../drizzle/deploy/0188_job_source_last_failure.sql", import.meta.url), "utf8");
 const deadStatusMigration = readFileSync(new URL("../drizzle/deploy/0189_job_source_dead_status.sql", import.meta.url), "utf8");
+// JOBS-full-read (25 Dec 2026): the sync reads and writes catalogJobs.lastFullReadAt; replay its migration here too.
+const lastFullReadMigration = readFileSync(new URL("../drizzle/deploy/0191_catalog_job_last_full_read.sql", import.meta.url), "utf8");
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 type Fixture = { pool: Pool; cron: CatalogSyncStore; page: CatalogSyncStore; source: () => Promise<CatalogSourceRow> };
 interface CountRow extends RowDataPacket { total: number }
@@ -64,6 +66,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(searchMigration);
       await pool.query(lastFailureMigration);
       await pool.query(deadStatusMigration);
+      await pool.query(lastFullReadMigration);
       // The list above is hand-kept, so check it against the schema drizzle actually selects: a column the sync
       // reads but this fixture never creates used to surface as "Failed query" on every test in the file, three
       // CI rounds after the migration landed (0185 on 23 Dec 2026, 0188 on 25 Dec 2026).
