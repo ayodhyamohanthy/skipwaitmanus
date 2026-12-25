@@ -18,7 +18,9 @@ affects: REFER-claimed-review-zero-files
 
 **Proof of the block.** A temporary vitest render of `ClaimedReview` with `{ ...base, attachments: [] }` (main `fa77198a3`, 26 Dec 2026) shows "0 attached" and "A document is required before this request can be submitted.", and after choosing "I know their work" and ticking the official-process box the Approve button still has `aria-disabled="true"` and clicking it does not call `onDecide` (1/1 passed). The existing suite pins only the non-empty locked case: `claimedReview.test.tsx:156` asserts the zero-file copy, and the approve-enable test uses one locked file.
 
-**No row or open PR covers it** (board 1,571 rows and open pull requests checked 26 Dec 2026). `ASK-resume-remove` (D-1263) is the change that makes the state reachable; `A11Y-appshell-one-main` and the other referrer rows do not touch this screen.
+**The referral-request email now lands on this screen.** `REFER-door-arrival-return` (D-1269) merged on 26 Dec 2026 (`303fd65af`, PR #5682): `client/src/lib/referrerSignIn.ts:29-38` carries an arrival link's request into sign-in as `/referrer?request=<id>`, and `GoalReferrer` renders `ClaimedReview` for it, so the email link reaches this blocked screen directly.
+
+**No row or open PR covers it** (board 1,571 rows and open pull requests checked 26 Dec 2026). `ASK-resume-remove` (D-1263) is the change that makes the state reachable; `REFER-door-arrival-return` (D-1269) now routes the email there; `A11Y-appshell-one-main` and the other referrer rows do not touch this screen.
 
 ## (2) Ruling
 

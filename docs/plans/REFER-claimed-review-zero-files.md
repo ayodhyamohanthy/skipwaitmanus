@@ -11,7 +11,8 @@
 - **The client blocks approval and shows false copy.** `client/src/components/referrer/ClaimedReview.tsx:75-79`: `approveBlocked` is `!attachments.length ? "A document is needed before approving this request." : ...`, and `:100` passes it as `GoalButton disabledReason`, so Approve can never fire. `:247` renders "A document is required before this request can be submitted." when `received.length === 0`.
 - **The server and the sibling accept paths do not require an attachment.** `POST /api/company-referrals/:requestId/review` (`server/privateReferralRoutes.ts:1916`), `/one-click-review` (`:1935`) and `/api/referrer-review-links/:linkToken/decision` (`:1980`) require the ethics confirmation and vouch answer only. The queue accept step (`client/src/pages/MyCompanyInbox.tsx:285`) checks no attachment count; the email-review page shows "No files attached" (`client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:407`) and enables Accept on vouch + ethics only (`:430-441`); the invite page says "No files are attached." and still allows claiming (`client/src/pages/AskInviteLink.tsx:244`); the referrer home omits the count at zero (`client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:115-131`).
 - **Proof of the block.** A temporary vitest render of `ClaimedReview` with `{ ...base, attachments: [] }` shows "0 attached" and "A document is required before this request can be submitted."; after choosing "I know their work" and ticking the official-process box the Approve button still has `aria-disabled="true"` and clicking it does not call `onDecide` (1/1 passed, 26 Dec 2026, main `fa77198a3`). The existing suite pins the zero-file copy at `claimedReview.test.tsx:156`, and its approve-enable test uses one locked file.
-- No row or open PR covers it (board 1,571 rows and open pull requests checked 26 Dec 2026). `ASK-resume-remove` (D-1263) is the change that makes the state reachable; `A11Y-appshell-one-main` and the other referrer rows do not touch this screen.
+- **The referral-request email now lands on this screen.** `REFER-door-arrival-return` (D-1269) merged on 26 Dec 2026 (`303fd65af`, PR #5682): `client/src/lib/referrerSignIn.ts:29-38` carries an arrival link's request into sign-in as `/referrer?request=<id>`, and `GoalReferrer` renders `ClaimedReview` for it, so the email link reaches this blocked screen directly.
+- No row or open PR covers it (board 1,571 rows and open pull requests checked 26 Dec 2026). `ASK-resume-remove` (D-1263) is the change that makes the state reachable; `REFER-door-arrival-return` (D-1269) now routes the email there; `A11Y-appshell-one-main` and the other referrer rows do not touch this screen.
 
 ## What to build (`owns`)
 
@@ -37,7 +38,7 @@ Not in scope: server routes, the accepted view's `resumeRemoved` line, `/queue`'
 ## Sources
 
 - D-1263 (`ASK-resume-remove`; PR #5641, merge `2737201df`), `server/privateReferralRoutes.ts:842,1916,1935,1980`, `server/db.ts:1633`, `server/referrerAskView.ts:95,102`, `server/referrerAskView.test.ts`, `client/src/components/referrer/ClaimedReview.tsx:75-79,247`, `client/src/components/referrer/claimedReview.test.tsx:156`, `client/src/pages/MyCompanyInbox.tsx:285`, `client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:407,430-441`, `client/src/pages/AskInviteLink.tsx:244`, `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:115-131`, `client/src/pages/conversation/SeekerConversation.tsx:217-240`.
-- D-1263, D-1275, D-1277, D-437, D-153, D-434, D-200, D-085.
+- D-1263, D-1269, D-1275, D-1277, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
