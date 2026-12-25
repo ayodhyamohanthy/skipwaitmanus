@@ -23,7 +23,22 @@ const SITE = "https://skipwait.me";
  */
 export const JOB_PAGE_SHELL_PATH = "/jobs-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
+/**
+ * SEO-tolerant-boundary (#5580): a page function is a consumer of the API, and a consumer ignores what it
+ * does not know. The API payload is validated by a schema that ends in .strict(), which is right inside one
+ * service where both sides ship together and wrong across a deploy boundary: on 25 Dec 2026 the API began
+ * returning `lastSeenAt` while the deployed page function was built before that field existed, .strict()
+ * rejected the answer, and every job URL served the fallback for twenty minutes.
+ *
+ * The unknown keys are dropped here, before the real schema runs, so every field this page actually uses is
+ * still validated exactly as before. A payload missing or misspelling a field it needs still fails.
+ */
+const JOB_FIELDS = new Set(Object.keys(jobsResultsJobSchema.shape));
+function knownJobFields(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => JOB_FIELDS.has(key)));
+}
+const JOB_READ_SCHEMA = z.object({ job: z.unknown() }).transform(({ job }) => ({ job: jobsResultsJobSchema.parse(knownJobFields(job)) }));
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
