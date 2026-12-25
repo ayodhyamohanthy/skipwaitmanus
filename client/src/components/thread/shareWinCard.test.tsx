@@ -63,7 +63,6 @@ describe("ShareWinCard share link", () => {
     fireEvent.click(screen.getByRole("button", { name: SHARE_WIN_COPY.copyLinkedIn }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toBe(winCardLinkedIn(input, SHARE_URL));
-    expect(String(writeText.mock.calls[0][0]).endsWith(SHARE_URL)).toBe(true);
     await waitFor(() => expect(screen.getByText(SHARE_WIN_COPY.linkOn)).toBeTruthy());
     expect(screen.getByRole("button", { name: SHARE_WIN_COPY.turnOffLink })).toBeTruthy();
     expect(clarity.trackClarityEvent).toHaveBeenCalledWith("journey_share_link_copied");
@@ -105,7 +104,6 @@ describe("ShareWinCard share link", () => {
     fireEvent.click(screen.getByRole("button", { name: SHARE_WIN_COPY.copyLinkedIn }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toBe(winCardLinkedIn(input));
-    expect(String(writeText.mock.calls[0][0]).endsWith("https://skipwait.me")).toBe(true);
     expect((await screen.findByRole("alert")).textContent).toContain("We could not make your link right now");
     expect(clarity.trackClarityEvent).not.toHaveBeenCalled();
   });

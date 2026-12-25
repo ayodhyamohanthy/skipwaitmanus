@@ -175,7 +175,7 @@ async function capture(scenario, width, height) {
     await page.getByRole("button", { name: "Copy for LinkedIn" }).click();
     await page.getByRole("status").filter({ hasText: "Link on" }).waitFor({ state: "visible", timeout: 30_000 });
     const afterCopy = await page.evaluate(() => ({ copied: Array.isArray(window.__copiedTexts) ? window.__copiedTexts : [], text: document.querySelector('[data-testid="share-win-card"]')?.textContent ?? "" }));
-    if (!afterCopy.copied.some(text => text.endsWith(SHARE_URL))) throw new Error(`${scenario.id} @${width}: LinkedIn copy did not end in the share link: ${JSON.stringify(afterCopy.copied)}`);
+    if (!afterCopy.copied.some(text => text.split("\n").at(-1) === SHARE_URL)) throw new Error(`${scenario.id} @${width}: LinkedIn copy did not end in the share link: ${JSON.stringify(afterCopy.copied)}`);
     if (!(await page.getByRole("button", { name: "Turn off link" }).isVisible())) throw new Error(`${scenario.id} @${width}: Turn off link missing after copy`);
     facts.afterCopy = { copied: afterCopy.copied, linkOnShown: afterCopy.text.includes("Link on") };
   }
