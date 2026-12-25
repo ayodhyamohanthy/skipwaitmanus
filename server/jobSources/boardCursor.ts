@@ -2,9 +2,10 @@
 // source row's etag is where that state lives. Two facts share it, and they are different facts:
 //
 //   cursor:<offset>  a pass is in flight and the next sweep resumes here.
+//   pass:<iso>       when the pass that cursor belongs to began (JOBS-absence-by-pass, 24 Dec 2026).
 //   done:<epochMs>   a whole pass over the board has landed at least once.
 //
-// They are written together as `cursor:240@done:1766551200000` when both hold. Keeping both is the point: a board that
+// They are written together as `cursor:240@pass:2026-12-24T04:00:00.000Z@done:1766551200000` when all hold. Keeping both is the point: a board that
 // has been read whole once keeps saying so while the next pass runs, instead of alternating between complete and
 // partial every time a new pass starts. "Complete" answers the question a reader is actually asking - has this board
 // ever been read in full - and the cursor answers where the pass in flight has reached.
@@ -14,20 +15,26 @@
 export type BoardPass = {
   /** Where a pass in flight resumes, or null when no pass is in flight. */
   resumesAt: number | null;
+  /** When the pass in flight began, or null when the row carries no stamp (every whole read, and every row older). */
+  passStartedAt: Date | null;
   /** When a whole pass last landed, or null when the board has never been read in full. */
   wholePassAt: number | null;
 };
 
 const CURSOR_PATTERN = /(?:^|@)cursor:(\d+)(?:@|$)/;
+const PASS_PATTERN = /(?:^|@)pass:([^@]+)(?:@|$)/;
 const DONE_PATTERN = /(?:^|@)done:(\d+)(?:@|$)/;
 
 /** The two facts a stored etag carries. A bare `cursor:<n>` from before this format still parses. */
 export function boardPassOf(etag: string | null | undefined): BoardPass {
   const raw = String(etag ?? "").trim();
   const cursor = CURSOR_PATTERN.exec(raw);
+  const pass = PASS_PATTERN.exec(raw);
   const done = DONE_PATTERN.exec(raw);
+  const started = pass ? new Date(pass[1]) : null;
   return {
     resumesAt: cursor ? Number(cursor[1]) : null,
+    passStartedAt: started && !Number.isNaN(started.getTime()) ? started : null,
     wholePassAt: done ? Number(done[1]) : null,
   };
 }
@@ -36,8 +43,53 @@ export function boardPassOf(etag: string | null | undefined): BoardPass {
 export function formatBoardPass(pass: BoardPass): string | null {
   const parts: string[] = [];
   if (pass.resumesAt !== null) parts.push(`cursor:${pass.resumesAt}`);
+  if (pass.passStartedAt instanceof Date) parts.push(`pass:${pass.passStartedAt.toISOString()}`);
   if (pass.wholePassAt !== null) parts.push(`done:${pass.wholePassAt}`);
   return parts.length > 0 ? parts.join("@") : null;
+}
+
+/**
+ * When the pass over the board began, carried beside the cursor it belongs to: `cursor:<offset>@pass:<iso>`.
+ *
+ * JOBS-absence-by-pass (owner, 24 Dec 2026): a partial read cannot prove a posting is gone, and a clock cannot either,
+ * because the window would have to be longer than a pass whose length is unknown until it finishes. A pass stamp makes
+ * the proof structural: a posting is retired only on the read that completes a pass begun after it was last seen.
+ */
+export function boardPassStartedAt(etag: string | null | undefined): Date | null {
+  return boardPassOf(etag).passStartedAt;
+}
+
+/** The value a part-read board stores: where the next sweep resumes, and when this pass over the board began. */
+export function boardCursorValue(offset: number, passStartedAt: Date): string {
+  const place = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
+  return formatBoardPass({ resumesAt: place, passStartedAt, wholePassAt: null }) as string;
+}
+
+/**
+ * Which end of a board a read reached. `end` is the board's own end; `cap` is a provider ceiling (Workday's 2,000), and
+ * a pass that stopped there is NOT a pass over the board - a board of exactly the cap is indistinguishable from a
+ * truncated one, so closing on `cap` would shed every posting past it.
+ */
+export type BoardPassEnd = "end" | "cap";
+
+/**
+ * What a publication proves about a pass over the board: when that pass began, and whether this read finished it at the
+ * board's own end.
+ *
+ * A read that started partway (the row carried a cursor) and came back with no cursor of its own reached the end of the
+ * board, so the pass that began at that cursor's stamp has now been walked end to end. A read that stopped at a cap
+ * (`passComplete: "cap"`) completed nothing that may close a posting, and a read from the top completes no resumed pass
+ * at all.
+ */
+export function boardPassCompletion(
+  previousEtag: string | null | undefined,
+  publication: { notModified: boolean; etag?: string | null; passComplete?: boolean | BoardPassEnd },
+): { startedAt: Date | null; completed: boolean } {
+  const previous = boardPassOf(previousEtag);
+  const resumed = previous.resumesAt !== null;
+  const stoppedAtCap = publication.passComplete === "cap";
+  const reachedEnd = !publication.notModified && !stoppedAtCap && boardCursorOffset(publication.etag ?? null) === null;
+  return { startedAt: previous.passStartedAt, completed: resumed && reachedEnd };
 }
 
 /**

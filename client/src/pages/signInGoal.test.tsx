@@ -265,6 +265,26 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(screen.queryByRole("link", { name: "Manage saved passkeys" })).toBeNull();
   });
 
+  it("gives the Terms and Privacy Policy links a 44px phone hit area (SEEKER-touch-targets)", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    stubLocation();
+    const desktop = render(<SignIn />);
+    expect(screen.getByRole("link", { name: "Terms" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Privacy Policy" }).className).toContain("g-hit");
+    desktop.unmount();
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      stubLocation("?intent=seeker");
+      render(<SignIn />);
+      expect(screen.getByRole("link", { name: "Terms" }).className).toContain("g-hit");
+      expect(screen.getByRole("link", { name: "Privacy Policy" }).className).toContain("g-hit");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    }
+  });
+
   it("carries the legal links, the money sentence and no design-preview scaffolding", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
     stubLocation();

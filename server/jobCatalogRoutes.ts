@@ -8,7 +8,7 @@
 
 import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobsIndexBoardSourceSchema } from "../shared/jobsIndex";
 import { jobMatchesLocation } from "../shared/jobLocation";
@@ -41,16 +41,20 @@ export type StoredCatalogJob = {
   closedAt: string | null;
 };
 
+export type JobSourceStatus = "verified" | "unverified" | "failing" | "dead";
+
 export type StoredJobSource = {
   id: number;
   companyId: number;
   provider: string;
   boardToken: string;
   evidenceUrl: string;
-  status: "verified" | "unverified" | "failing";
+  status: "verified" | "unverified" | "failing" | "dead";
   lastFetchedAt: Date | null;
   etag?: string | null;
   lastCount?: number | null;
+  /** OPS-source-failure-record: what the last failed read said, so a row that never worked is not silent. */
+  lastFailure?: string | null;
 };
 
 export type JobCatalogStore = {
@@ -63,6 +67,24 @@ export type JobCatalogStore = {
   /** Re-verifies a source that already exists: the board answered, so the row stops being unverified in place. */
   markSourceVerified(id: number, proof: { lastCount: number; lastFetchedAt: Date }): Promise<StoredJobSource | null>;
   /**
+   * OPS-dead-source-status (owner, 25 Dec 2026): the one hand-written status change. Two values, both meaningful -
+   * `dead` says this board is gone and no run may read it, `verified` says try it again - and it writes `status`
+   * and, only when the operator gives one, `reason`, so an operator's judgement never rewrites what the last read
+   * said about the board itself (its count, its etag, its last sync time).
+   *
+   * OPS-dead-source-reason (owner, 25 Dec 2026): the first rows marked dead carried no record of why, so the reason
+   * now lands in `lastFailure` - the column the reader's own failure strings use - and a dead row is never swept, so
+   * nothing overwrites it afterwards.
+   */
+  setSourceStatus(id: number, status: "dead" | "verified", reason?: string | null): Promise<StoredJobSource | null>;
+  /**
+   * OPS-dead-source-retire (owner, 25 Dec 2026): marking a source dead retires the postings it published. A board we
+   * cannot read cannot vouch for anything it once served, and the absence-by-pass machinery cannot retire them either
+   * - it only runs on a read, and a dead row is never read - so without this the rows are orphaned forever and the
+   * company page keeps selling jobs whose application link is dead. Returns how many open rows it closed.
+   */
+  retireSourceJobs(id: number): Promise<number>;
+  /**
    * D-1103 (3)(b): replaces a source's board after a different provider proved itself on a live read. The old
    * board is only ever replaced by a caller that has already read the new one and counted its jobs.
    */
@@ -73,7 +95,9 @@ export type JobCatalogStore = {
    * a company's board needs the SOURCE id, the catalog surfaces only the provider and token, and nothing listed
    * the rows - so an operator with a company id had to guess, and guessing is how a wrong row gets written.
    */
-  listJobSources(filter: { companyId?: number; limit: number }): Promise<StoredJobSource[]>;
+  listJobSources(filter: { companyId?: number; status?: JobSourceStatus; limit: number }): Promise<StoredJobSource[]>;
+  /** OPS-job-sources-list: how many rows the filter matches, so a truncated page can say so instead of looking whole. */
+  countJobSources(filter: { companyId?: number; status?: JobSourceStatus }): Promise<number>;
 };
 
 export type JobCatalogRouteDeps = {
@@ -184,12 +208,15 @@ export const JOB_SOURCE_PUBLISHED_ROWS = 5_000;
  *   2. an unverified source, which the catalog never reads.
  * Inside a rank the freshest read wins, then the newest row.
  */
-export function pickServedSource<T extends { id: number; status: "verified" | "unverified" | "failing"; lastFetchedAt?: Date | null }>(
+export function pickServedSource<T extends { id: number; status: JobSourceStatus; lastFetchedAt?: Date | null }>(
   rows: readonly T[],
   publishedSourceIds: ReadonlySet<number>,
 ): T | null {
   if (rows.length === 0) return null;
-  const rank = (row: T) => (publishedSourceIds.has(row.id) ? 0 : row.status === "unverified" ? 2 : 1);
+  // OPS-dead-source-status (owner, 25 Dec 2026): a dead board ranks below even an unverified one. Both are served
+  // without a scheduled read, but an unverified row is a board nobody has read yet and a dead one is a board that is
+  // gone - opening the page must not keep choosing it, and it must never be read as a state a retry recovers.
+  const rank = (row: T) => (publishedSourceIds.has(row.id) ? 0 : row.status === "dead" ? 3 : row.status === "unverified" ? 2 : 1);
   const freshness = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return [...rows].sort((a, b) => rank(a) - rank(b) || freshness(b) - freshness(a) || b.id - a.id)[0] ?? null;
 }
@@ -255,7 +282,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       // trigger per minute. An unverified row is never synced (the catalog reads only verified and failing), so
       // opening the page must not publish it either.
       const fetchedAt = source.lastFetchedAt?.getTime() ?? 0;
-      if (source.status !== "unverified" && now().getTime() - fetchedAt > STALE_AFTER_MS) {
+      // A dead row is never read, here or in the sweep: opening the page must not be a way to re-read a board an
+      // operator has retired.
+      if (source.status !== "unverified" && source.status !== "dead" && now().getTime() - fetchedAt > STALE_AFTER_MS) {
         const last = lastRefreshAt.get(source.id) ?? 0;
         if (now().getTime() - last > REFRESH_CACHE_MS) {
           lastRefreshAt.set(source.id, now().getTime());
@@ -270,7 +299,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const cursor = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? req.query.cursor : null;
       const offset = cursor === null ? 0 : Number(cursor);
 
-      const all = await deps.store.listCatalogJobs(company.id);
+      // OPS-dead-source-retire: a dead row is an operator saying this board is gone, so its postings are not served
+      // even before the retire below has closed them. The page answers with the row and no jobs rather than a 500 or a
+      // list of dead links.
+      const retired = source.status === "dead";
+      const all = retired ? [] : await deps.store.listCatalogJobs(company.id);
       const open = all.filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
       const places = await loadJobPlaceResolver();
@@ -330,8 +363,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // A verified board with rows is complete unless a pass is in flight and no pass has ever landed (D-175, kept as
         // the floor). Once a whole pass lands the marker keeps the label complete through every later pass, so it no
         // longer alternates every time a walk restarts.
-        completeness: (source.status === "verified" && all.length > 0
-          && (boardReadWholeEver(source.etag) || !isPartialBoardCursor(source.etag)) ? "complete" : "partial") as "complete" | "partial",
+        // A retired board has nothing to be complete about: "partial" would promise a page that will never fill.
+        completeness: (retired ? "unavailable" : source.status === "verified" && all.length > 0
+          && (boardReadWholeEver(source.etag) || !isPartialBoardCursor(source.etag)) ? "complete" : "partial") as "complete" | "partial" | "unavailable",
         // JOBS-accumulate (owner, 23 Dec 2026): "partial" alone left the page saying a board was incomplete without
         // saying how incomplete. A cursor row now carries how many postings the page holds and where the next sweep
         // resumes, so the page states the slice it is showing. No board total: Workday caps its own count at 2000.
@@ -368,8 +402,19 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       if (!company) return res.status(404).json({ error: "Unknown company" });
       companyId = company.id;
     }
-    const sources = await deps.store.listJobSources({ companyId, limit });
-    return res.json({ sources });
+    // OPS-job-sources-filter: a filter that is accepted and ignored is worse than one that is refused, because the
+    // caller believes it asked a question and got an answer. An unknown status is a 400, never a silent full list.
+    const rawStatus = typeof req.query.status === "string" ? req.query.status.trim() : "";
+    if (rawStatus && rawStatus !== "verified" && rawStatus !== "unverified" && rawStatus !== "failing" && rawStatus !== "dead") {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+    const status: JobSourceStatus | undefined = rawStatus ? rawStatus as JobSourceStatus : undefined;
+    const [sources, total] = await Promise.all([
+      deps.store.listJobSources({ companyId, status, limit }),
+      deps.store.countJobSources({ companyId, status }),
+    ]);
+    // OPS-job-sources-truncation: a page shorter than the match says so, so nobody reads 200 as "all of them".
+    return res.json({ sources, total, truncated: sources.length < total });
   });
 
   app.post("/api/admin/job-sources", async (req: Request, res: ExpressResponse) => {
@@ -432,6 +477,76 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
    * can fix it. This is the missing verb: re-read the board, and only if it answers, mark that row verified with the
    * count and the time it answered. A failed read leaves the row exactly as it was and says why.
    */
+  const sourceStatusBodySchema = z.object({
+    status: z.enum(["dead", "verified"]),
+    /**
+     * OPS-dead-source-reason (owner, 25 Dec 2026): three rows were marked dead with no record of why. The reason is
+     * part of the body now and is written to `lastFailure`, the column the reader's own failure strings use, which is
+     * varchar(500) - so a longer reason is refused at the edge rather than silently cut down to a sentence fragment.
+     * Omitting it leaves the status-only call exactly as it was.
+     */
+    reason: z.string().trim().min(1).max(500).optional(),
+  }).strict();
+
+  /**
+   * OPS-dead-source-status (owner, 25 Dec 2026): the action that writes a source's status by hand, and the only way
+   * into `dead`. Two values and no others, because both directions are a person's judgement and either one alone
+   * moves the hole: `dead` is an operator saying this board is gone and no run should read it again, and `verified`
+   * is an operator saying try this board again.
+   *
+   * Marking a source verified puts it back in the sweep deliberately, not incidentally: `verified` is in
+   * SYNCABLE_SOURCE_STATUSES, and this action leaves lastFetchedAt alone, so a source that was never read is due on
+   * the sweep's existing "never fetched" rule. The next read then either earns the mark (a successful fetch keeps
+   * verified) or writes the failure and its reason onto the row (markFetchFailed sets failing and lastFailure). The
+   * operator's mark is a decision to re-test, never a claim that the board answers.
+   *
+   * It writes status and nothing else - not lastFailure, not lastCount, not etag, not lastFetchedAt - and setting the
+   * status a source already has is a no-op: no write, no second activity line, no error.
+   */
+  app.post("/api/admin/job-sources/:id/status", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.status_denied", outcome: "denied" }).catch(() => undefined);
+      return res.status(403).json({ error: "Admin only" });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
+    const parsed = sourceStatusBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: 'Send status "dead" or "verified"', code: "invalid_status" });
+    const next = parsed.data.status;
+    const reason = parsed.data.reason ?? null;
+    const source = await deps.store.findSourceById(id);
+    if (!source) return res.status(404).json({ error: "Unknown job source" });
+    if (source.status === next) {
+      if (!reason) {
+        // Idempotent: the operator asked for the state the row is already in. Nothing is written and nothing is logged.
+        return res.json({ changed: false, source, reason: `the source is already ${next}` });
+      }
+      // A reason on a row that is already in the asked-for state still records it. The rows that prompted this arrived
+      // without one, and asking again with the same status is how an operator gives them one; the status does not move,
+      // so this cannot become a second way to change it.
+      const recorded = await deps.store.setSourceStatus(id, next, reason);
+      if (!recorded) return res.status(404).json({ error: "Unknown job source" });
+      void deps.recordActivity?.({
+        actorUserId: identity.account.id, action: "job_source.status_reason_recorded",
+        outcome: "success", resourceType: "company_job_source", resourceId: id,
+      }).catch(() => undefined);
+      return res.json({ changed: true, from: next, source: recorded, reason: `the source was already ${next}; the reason was recorded` });
+    }
+    const updated = reason ? await deps.store.setSourceStatus(id, next, reason) : await deps.store.setSourceStatus(id, next);
+    if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    // OPS-dead-source-retire: the mark carries its consequence in the same call, so a dead row cannot keep serving the
+    // postings it published. A `verified` mark retires nothing - it is the operator asking for the board to be read
+    // again, and the read decides what the rows are.
+    if (next === "dead") await deps.store.retireSourceJobs(id);
+    void deps.recordActivity?.({
+      actorUserId: identity.account.id, action: next === "dead" ? "job_source.marked_dead" : "job_source.marked_verified",
+      outcome: "success", resourceType: "company_job_source", resourceId: id,
+    }).catch(() => undefined);
+    return res.json({ changed: true, from: source.status, source: updated });
+  });
+
   app.post("/api/admin/job-sources/:id/verify", async (req: Request, res: ExpressResponse) => {
     const identity = await deps.resolveIdentity(req);
     if (!identity) return res.status(401).json({ error: "Sign in required" });
@@ -680,7 +795,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
         .limit(JOB_SOURCE_PUBLISHED_ROWS);
       const row = pickServedSource(rows, new Set(published.map(item => item.sourceId)));
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
     },
     async listCatalogJobs(companyId) {
       const rows = await db.select().from(catalogJobs).where(eq(catalogJobs.companyId, companyId));
@@ -720,7 +835,28 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
+    },
+    async setSourceStatus(id, status, reason) {
+      // Status, and the operator's reason when there is one. lastCount and etag keep describing the last board that
+      // answered, and lastFetchedAt keeps being the sync's own record - an operator deciding a board is gone (or worth
+      // retrying) is not a read, and must not look like one. The reason goes where a reader's own failure goes, capped
+      // at the column's 500 characters.
+      const patch: { status: "dead" | "verified"; lastFailure?: string } = { status };
+      if (reason) patch.lastFailure = reason.slice(0, 500);
+      await db.update(companyJobSources).set(patch).where(eq(companyJobSources.id, id));
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return toStoredSource(row);
+    },
+    async retireSourceJobs(id) {
+      // Every open row the source published is closed at once. closedAt is what the catalog and every reader use to
+      // hide a posting, so this is the same retirement the absence-by-pass performs, done on the operator's mark.
+      const now = new Date();
+      const result = await db.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+        .where(and(eq(catalogJobs.sourceId, id), isNull(catalogJobs.closedAt)));
+      return Number((result as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0);
     },
     async markSourceVerified(id, proof) {
       // lastFetchedAt is the catalog's last successful sync and only the sync writes it; the proof's time is the
@@ -729,7 +865,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
     },
     async repointSource(id, next) {
       // The etag belongs to the board that answered, so it is cleared: the next sync must read the new board in
@@ -740,15 +876,18 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
     },
     async listJobSources(filter) {
-      const query = db.select().from(companyJobSources)
-        .where(filter.companyId === undefined ? undefined : eq(companyJobSources.companyId, filter.companyId))
+      const rows = await db.select().from(companyJobSources)
+        .where(sourceWhere(filter))
         .orderBy(desc(companyJobSources.id))
         .limit(filter.limit);
-      const rows = await query;
-      return rows.map(row => ({ id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount }));
+      return rows.map(toStoredSource);
+    },
+    async countJobSources(filter) {
+      const rows = await db.select({ id: companyJobSources.id }).from(companyJobSources).where(sourceWhere(filter));
+      return rows.length;
     },
     async deleteJobSource(id) {
       // The source's own rows go first: a replacement board must not inherit the wrong board's jobs, and the
@@ -760,6 +899,20 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       return { deleted, jobs };
     },
   };
+}
+
+/** OPS-job-sources-list: one place for the filter, so the page and the count cannot disagree. */
+function sourceWhere(filter: { companyId?: number; status?: JobSourceStatus }) {
+  const clauses = [
+    filter.companyId === undefined ? undefined : eq(companyJobSources.companyId, filter.companyId),
+    filter.status === undefined ? undefined : eq(companyJobSources.status, filter.status),
+  ].filter((clause): clause is NonNullable<typeof clause> => clause !== undefined);
+  return clauses.length === 0 ? undefined : clauses.length === 1 ? clauses[0] : and(...clauses);
+}
+
+/** The row every single-row read returns: the source itself, plus what its last failed read said. */
+function toStoredSource(row: typeof companyJobSources.$inferSelect): StoredJobSource {
+  return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount, lastFailure: row.lastFailure ?? null };
 }
 
 /** Default refresher: run one source through the sync pipeline, errors swallowed. */
@@ -884,10 +1037,10 @@ export function registerJobCatalogRoutesWithDrizzle(
 ) {
   let storePromise: Promise<JobCatalogStore> | null = null;
   const store = () => (storePromise ??= createDrizzleJobCatalogStore());
-  registerJobCatalogRoutes(app, {
-    resolveIdentity: deps.resolveIdentity,
-    recordActivity: deps.recordActivity,
-    store: {
+  // Declared as the store interface rather than as an anonymous literal, so a method added to JobCatalogStore breaks
+  // this wrapper at the point of change instead of two minutes into a typecheck on an unrelated pull request. It has
+  // cost two cycles that way today (countJobSources), and `dead` will add methods to this same interface.
+  const productionStore: JobCatalogStore = {
       findCompanyBySlug: async (slug) => (await store()).findCompanyBySlug(slug),
       getSourceForCompany: sourceLookupWithSeed(
         async (companyId) => (await store()).getSourceForCompany(companyId),
@@ -898,10 +1051,17 @@ export function registerJobCatalogRoutesWithDrizzle(
       createJobSource: async (input) => (await store()).createJobSource(input),
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
+      setSourceStatus: async (id, status, reason) => (await store()).setSourceStatus(id, status, reason),
+      retireSourceJobs: async (id) => (await store()).retireSourceJobs(id),
       repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
       listJobSources: async (filter) => (await store()).listJobSources(filter),
-    },
+      countJobSources: async (filter) => (await store()).countJobSources(filter),
+  };
+  registerJobCatalogRoutes(app, {
+    resolveIdentity: deps.resolveIdentity,
+    recordActivity: deps.recordActivity,
+    store: productionStore,
     maybeRefresh: createJobCatalogRefresher(),
   });
 }

@@ -38,7 +38,7 @@ export {
   createDrizzleCatalogSyncStore, dueOldestFirst, dueBusyFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
   JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
   JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
-  planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
+  NO_PASS, planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
   type CatalogDuplicateRow, type CatalogDedupePlan,
 } from "./catalogSyncStore";
 
@@ -54,7 +54,7 @@ export type CatalogSourceRow = {
   companyId: number;
   provider: string;
   boardToken: string;
-  status: "verified" | "unverified" | "failing";
+  status: "verified" | "unverified" | "failing" | "dead";
   /** The board page that proved the source; names the Lever region (jobs.eu.lever.co). */
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
@@ -87,7 +87,7 @@ export type CatalogJobUpsert = {
 
 export type CatalogFetchPublication =
   | { notModified: true }
-  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean; passComplete?: boolean };
+  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd };
 
 export type CatalogFetchOutcome =
   | { applied: true; closed: number; count: number }
@@ -104,7 +104,13 @@ export type CatalogSyncStore = {
   /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
   applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
   /** A late failed read must not degrade a newer publication or changed source. */
-  markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
+  markFetchFailed(source: CatalogSourceRow, now?: Date, failure?: string): Promise<void>;
+  /**
+   * OPS-source-failure-record: a read we could not use, where the row's status must not change. A throttle or a
+   * refusal is the host's answer to us, not the board's state, so the row records what was said and keeps its status.
+   * Optional so a harness written before this still satisfies the type.
+   */
+  noteFetchFailure?(source: CatalogSourceRow, failure: string, now?: Date): Promise<void>;
 };
 
 /** A per-org board a sweep deliberately did not read, with the read it is waiting on (cadence.ts). */
@@ -167,8 +173,16 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
+/** OPS-source-failure-record: the sentence a failed read leaves on its row. Truncated to the column (500). */
+export function describeCatalogFailure(kind: CatalogFailureKind, result: FailedBoardRead): string {
+  const status = "status" in result && typeof result.status === "number" ? ` (status ${result.status})` : "";
+  const detail = "detail" in result && typeof result.detail === "string" && result.detail.trim() ? ` - ${result.detail.trim()}` : "";
+  return `${kind}: ${result.reason}${status}${detail}`.slice(0, 500);
+}
+
 import { isPerOrgCatalogProvider } from "./cadence";
 import { boardCursorOffset } from "./boardCursor";
+import type { BoardPassEnd } from "./boardCursor";
 
 export { boardCursorOffset, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
 
@@ -197,11 +211,20 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
   const { expected, result } = read;
   if (!result.ok) {
     const kind = catalogFailureKind(result);
-    if (kind === "throttled" || kind === "refused") return { ok: false, closed: 0, count: 0, held: kind };
+    const failure = describeCatalogFailure(kind, result);
+    if (kind === "throttled" || kind === "refused") {
+      // OPS-source-failure-record: the row says why it was not read, without claiming the board is broken. A store
+      // error here is recorded and swallowed - throwing out of a failure path would stop the sweep, not the row.
+      if (store.noteFetchFailure) {
+        try { await store.noteFetchFailure(expected, failure, now); }
+        catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: expected.id }); }
+      }
+      return { ok: false, closed: 0, count: 0, held: kind };
+    }
     const lastGood = expected.lastFetchedAt?.getTime();
     const keepsLastGoodList = kind === "passing" && expected.status === "verified" && lastGood !== undefined
       && now.getTime() - lastGood < JOB_CATALOG_FAILING_GRACE_MS;
-    if (!keepsLastGoodList) await store.markFetchFailed(expected, now);
+    if (!keepsLastGoodList) await store.markFetchFailed(expected, now, failure);
     return { ok: false, closed: 0, count: 0 };
   }
   // P0-catalog-field-clamp: an id or a link is never cut. A posting whose id or link is over its column is left
@@ -218,7 +241,9 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
       jobs: storable.map(job => toUpsert(expected, job)),
       etag: result.etag,
       ...(result.whole ?? boardCursorOffset(result.etag) === null ? {} : { whole: false }),
-      ...(result.passComplete ? { passComplete: true } : {}),
+      // The value is carried, not flattened: a cap end (`"cap"`) must reach the store as a cap, because it is the one
+      // end that may not close a posting nor mark the board read in full.
+      ...(result.passComplete ? { passComplete: result.passComplete } : {}),
     };
   const outcome = await store.applyFetch(expected, publication, now);
   // Superseded responses persisted nothing, including their downloaded count.
@@ -298,6 +323,12 @@ export function createJobCatalogSync(
       failed += 1;
       firstError ??= error;
       captureServerError(error, { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
+      // OPS-source-failure-record: a read that threw leaves the same trace as one that answered badly. A row that
+      // could not be written is captured and does not stop the sweep.
+      if (resolved.noteFetchFailure) {
+        const message = `threw: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500);
+        void resolved.noteFetchFailure(source, message, now).catch((storeError) => captureServerError(storeError, { lane: "job-catalog-failure-record", sourceId: source.id }));
+      }
     };
     // Due order (busy first, then oldest first, D-614) is kept inside each lane.
     const lanes = new Map<string, CatalogSourceRow[]>();

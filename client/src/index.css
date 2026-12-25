@@ -104,10 +104,17 @@ input, textarea { caret-color: var(--g-ink); }
 
     @font-face{font-family:"SW Instrument Sans";font-style:normal;font-weight:400;font-display:swap;src:url(/brand/landing/fonts/sw-instrument-sans-400.woff2) format("woff2")}
     @font-face{font-family:"SW Instrument Sans";font-style:normal;font-weight:500;font-display:swap;src:url(/brand/landing/fonts/sw-instrument-sans-500.woff2) format("woff2")}
-    .sw-landing{--sw-paper:#fff;--sw-ink:#0a0a0a;--sw-body:#52525b;--sw-muted:#6b6b73;--sw-line:#ebebeb;--sw-control-line:#8a8a8a;--sw-dark-muted:#b8b8bd;--sw-gutter:clamp(24px,5vw,72px);--sw-type:76px;--sw-motion-duration:22s;--sw-ui-duration:220ms;color-scheme:light;background:var(--sw-paper);color:var(--sw-ink);font-family:"SW Instrument Sans",Arial,sans-serif;font-size:16px;line-height:1.5;text-align:left;width:100%;isolation:isolate;-webkit-font-smoothing:antialiased}
+    /* PERF-hero-static-island: the hero now paints before the brand font arrives, so the fallback face has to
+       occupy the same space or the swap reflows the headline (measured CLS 0.35 on one run). Arial is ~2%
+       narrower than SW Instrument Sans on the landing's own strings (49.25 em vs 48.30 em for the h1), so
+       size-adjust widens it to match and the ascent/descent overrides take the real font's metrics. The swap
+       then changes the glyphs and nothing else. */
+    @font-face{font-family:"SW Instrument Sans Fallback";font-style:normal;font-weight:400;src:local("Arial");size-adjust:102%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
+    @font-face{font-family:"SW Instrument Sans Fallback";font-style:normal;font-weight:500;src:local("Arial");size-adjust:103.3%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
+    .sw-landing{--sw-paper:#fff;--sw-ink:#0a0a0a;--sw-body:#52525b;--sw-muted:#6b6b73;--sw-line:#ebebeb;--sw-control-line:#8a8a8a;--sw-dark-muted:#b8b8bd;--sw-gutter:clamp(24px,5vw,72px);--sw-type:76px;--sw-motion-duration:22s;--sw-ui-duration:220ms;color-scheme:light;background:var(--sw-paper);color:var(--sw-ink);font-family:"SW Instrument Sans","SW Instrument Sans Fallback",Arial,sans-serif;font-size:16px;line-height:1.5;text-align:left;width:100%;isolation:isolate;-webkit-font-smoothing:antialiased}
     .sw-landing,.sw-landing *{box-sizing:border-box}
     .sw-landing :where(h1,h2,h3,p,figure,ol){margin:0}
-    .sw-landing :is(h1,h2,h3){font-family:"SW Instrument Sans",Arial,sans-serif;font-weight:500}
+    .sw-landing :is(h1,h2,h3){font-family:"SW Instrument Sans","SW Instrument Sans Fallback",Arial,sans-serif;font-weight:500}
     .sw-landing :where(button,a,summary){-webkit-tap-highlight-color:transparent}
     .sw-landing :where(a,button,input,summary):focus-visible{outline:2px solid currentColor;outline-offset:5px}
     .sw-landing a{color:inherit;text-decoration:none}

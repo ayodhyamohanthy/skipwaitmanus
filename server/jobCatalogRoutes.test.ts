@@ -61,6 +61,8 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
     repointSource: vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }) => id === 5
       ? { id: 5, companyId: 10, provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, status: "verified" as const, lastFetchedAt: null, lastCount: next.lastCount }
       : null),
+    listJobSources: vi.fn(async () => []),
+    countJobSources: vi.fn(async () => 0),
     markSourceVerified: vi.fn(async (id: number, proof: { lastCount: number; lastFetchedAt: Date }) => id === 5
       ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" as const, lastFetchedAt: proof.lastFetchedAt, lastCount: proof.lastCount }
       : null),
@@ -164,6 +166,24 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(response.body.source).not.toHaveProperty("etag");
     expect(response.body.source).not.toHaveProperty("lastCount");
     expect(JSON.stringify(response.body)).not.toContain("private-validator");
+  });
+
+  // OPS-dead-source-retire: a dead row is a 200 with no postings, never a 500. `dead` was added to the row and the
+  // admin route and left out of the response enum, so these three companies answered 500 on their public job page.
+  it("serves a dead source with no postings instead of a 500", async () => {
+    const source = { id: 5, companyId: 10, provider: "ashby" as const, boardToken: "infinite", evidenceUrl: "https://jobs.ashbyhq.com/infinite", status: "dead" as const, lastFetchedAt: new Date("2026-12-24T13:00:00Z") };
+    const maybeRefresh = vi.fn();
+    const { app, store } = appWith({ maybeRefresh }, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.source).toMatchObject({ status: "dead", boardToken: "infinite" });
+    expect(res.body.jobs).toEqual([]);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(store.listCatalogJobs).not.toHaveBeenCalled();
+    // Opening a retired page is not a way to re-read the board.
+    expect(maybeRefresh).not.toHaveBeenCalled();
   });
 
   it("answers unavailable with the switch off", async () => {
@@ -526,7 +546,7 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
 // Z7 (owner, 22 Dec 2026): the page is served by the source that has published, not by the newest row, so adding a
 // second board to a company that was already serving jobs cannot blank its page.
 describe("pickServedSource chooses by published, then by freshness", () => {
-  const row = (id: number, status: "verified" | "unverified" | "failing", lastFetchedAt: Date | null) => ({ id, status, lastFetchedAt });
+  const row = (id: number, status: "verified" | "unverified" | "failing" | "dead", lastFetchedAt: Date | null) => ({ id, status, lastFetchedAt });
   const published = (...ids: number[]) => new Set(ids);
 
   it("prefers a source with published rows over a newer row that never published", () => {
@@ -551,6 +571,17 @@ describe("pickServedSource chooses by published, then by freshness", () => {
 
   it("answers null for a company with no rows", () => {
     expect(pickServedSource([], published())).toBeNull();
+  });
+
+  // OPS-dead-source-status (owner, 25 Dec 2026): dead is never a state a retry recovers, so the page-open read must
+  // prefer a board nobody has read yet over a board that is gone - and a dead row's last published jobs still win,
+  // because those jobs were real.
+  it("ranks a dead board below an unverified one, and only picks it when it is the only row", () => {
+    const rows = [row(9, "unverified", null), row(4, "dead", new Date("2026-12-24T10:00:00Z"))];
+    expect(pickServedSource(rows, published())?.id).toBe(9);
+    expect(pickServedSource([row(4, "dead", null)], published())?.id).toBe(4);
+    expect(pickServedSource([row(4, "dead", null), row(6, "verified", null)], published())?.id).toBe(6);
+    expect(pickServedSource([row(4, "dead", new Date("2026-12-24T10:00:00Z")), row(9, "unverified", new Date("2026-12-20T10:00:00Z"))], published(4))?.id).toBe(4);
   });
 });
 
@@ -700,6 +731,157 @@ describe("DELETE /api/admin/job-sources/:id removes a wrong source (JOBS-source-
   });
 });
 
+describe("POST /api/admin/job-sources/:id/status marks a source dead or back (OPS-dead-source-status)", () => {
+  const failing = { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "failing" as const, lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us" };
+  const harness = (over: Partial<JobCatalogRouteDeps> = {}, current: { status: "failing" | "dead" | "verified" } = { status: "failing" }) => {
+    const findSourceById = vi.fn(async (id: number) => (id === 5 ? { ...failing, ...current } : null));
+    const setSourceStatus = vi.fn(async (id: number, status: "dead" | "verified", reason?: string | null) => (id === 5 ? { ...failing, ...current, status, ...(reason ? { lastFailure: reason } : {}) } : null));
+    const retireSourceJobs = vi.fn(async (id: number) => (id === 5 ? 3 : 0));
+    const recordActivity = vi.fn(async () => undefined);
+    const { app } = appWith({ store: { findSourceById, setSourceStatus, retireSourceJobs } as never, recordActivity, ...over });
+    return { app, findSourceById, setSourceStatus, retireSourceJobs, recordActivity };
+  };
+
+  it("marks a source dead and records who did it", async () => {
+    const { app, setSourceStatus, recordActivity } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ changed: true, from: "failing" });
+    expect(setSourceStatus).toHaveBeenCalledWith(5, "dead");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 1, action: "job_source.marked_dead", outcome: "success", resourceType: "company_job_source", resourceId: 5,
+    }));
+  });
+
+  // OPS-dead-source-retire (owner, 25 Dec 2026): Infinite's board 404d, its row was dead, and /explore/infinite still
+  // served three postings from it. The mark now carries the consequence, so the two facts cannot drift apart.
+  it("retires the postings the board published, in the same call as the mark", async () => {
+    const { app, retireSourceJobs } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "404 Not Found on https://jobs.ashbyhq.com/infinite" });
+    expect(res.status).toBe(200);
+    expect(retireSourceJobs).toHaveBeenCalledWith(5);
+  });
+
+  it("retires nothing when the operator asks for the board to be read again", async () => {
+    const { app, retireSourceJobs } = harness({}, { status: "dead" });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "verified" });
+    expect(res.status).toBe(200);
+    expect(retireSourceJobs).not.toHaveBeenCalled();
+  });
+
+  it("marks a source verified again, which is the operator asking for one more read", async () => {
+    const { app, setSourceStatus, recordActivity } = harness({}, { status: "dead" });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "verified" });
+    expect(res.status).toBe(200);
+    expect(setSourceStatus).toHaveBeenCalledWith(5, "verified");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "job_source.marked_verified", actorUserId: 1 }));
+  });
+
+  it("is a no-op on the status a source already has: no write, no second activity line", async () => {
+    const { app, setSourceStatus, recordActivity } = harness({}, { status: "dead" });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead" });
+    expect(res.status).toBe(200);
+    expect(res.body.changed).toBe(false);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+    expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it("refuses any status but dead and verified, and writes nothing", async () => {
+    for (const status of ["failing", "unverified", "archived", ""]) {
+      const { app, setSourceStatus } = harness();
+      const res = await request(app).post("/api/admin/job-sources/5/status").send({ status });
+      expect(res.status, status).toBe(400);
+      expect(setSourceStatus).not.toHaveBeenCalled();
+    }
+  });
+
+  it("is admin only, and says so in the activity log", async () => {
+    const { app, setSourceStatus, recordActivity } = harness({ resolveIdentity: async () => member });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead" });
+    expect(res.status).toBe(403);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "job_source.status_denied", outcome: "denied", actorUserId: 2 }));
+  });
+
+  it("answers 404 for an id that is not a source", async () => {
+    const { app, setSourceStatus } = harness();
+    const res = await request(app).post("/api/admin/job-sources/999/status").send({ status: "dead" });
+    expect(res.status).toBe(404);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+  });
+
+  // OPS-dead-source-reason (owner, 25 Dec 2026): three rows were marked dead and nothing said why.
+  it("records the reason it was given, in the column the reader's own failures use", async () => {
+    const { app, setSourceStatus, recordActivity } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "404 on the board, tenant gone" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ changed: true, from: "failing" });
+    expect(setSourceStatus).toHaveBeenCalledWith(5, "dead", "404 on the board, tenant gone");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "job_source.marked_dead" }));
+  });
+
+  // The rows that prompted this are already dead: asking again with the same status is how they get a reason, and the
+  // status must not move for it.
+  it("records a reason on a row that already has that status, and does not move the status", async () => {
+    const { app, setSourceStatus, recordActivity } = harness({}, { status: "dead" });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "board answers 404" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ changed: true, from: "dead" });
+    expect(setSourceStatus).toHaveBeenCalledWith(5, "dead", "board answers 404");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "job_source.status_reason_recorded", resourceId: 5 }));
+  });
+
+  it("refuses a reason longer than the column holds, rather than cutting the operator's words", async () => {
+    const { app, setSourceStatus } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "x".repeat(501) });
+    expect(res.status).toBe(400);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+  });
+
+  it("treats a blank reason as none, so a status-only call still works", async () => {
+    const { app, setSourceStatus } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "   " });
+    expect(res.status).toBe(400);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+  });
+
+  it("writes the reason to lastFailure and leaves the count, the etag and the last sync time alone", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "failing", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us" },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    const updated = await store.setSourceStatus(5, "dead", "clinch talent: the tenant no longer exists");
+    expect(updated).toMatchObject({ id: 5, status: "dead" });
+    const row = (await store.findSourceById(5)) as unknown as Record<string, unknown>;
+    expect(row).toMatchObject({
+      status: "dead", lastCount: 3, etag: "abc", lastFailure: "clinch talent: the tenant no longer exists",
+      lastFetchedAt: new Date("2026-12-20T10:00:00Z"),
+    });
+  });
+
+  // The operator's judgement must not rewrite what the last read said: the row keeps its failure reason, its last
+  // count, its validator and its last successful sync time, and only status moves.
+  it("writes status and nothing else", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "failing", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us" },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    const updated = await store.setSourceStatus(5, "dead");
+    expect(updated).toMatchObject({ id: 5, status: "dead" });
+    const row = (await store.findSourceById(5)) as unknown as Record<string, unknown>;
+    expect(row).toMatchObject({
+      status: "dead", lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us",
+      lastFetchedAt: new Date("2026-12-20T10:00:00Z"),
+    });
+  });
+});
+
 describe("the company source read is deterministic so a replacement always wins", () => {
   it("reads every row the company has and picks by published, then freshness", () => {
     const source = readFileSync(new URL("./jobCatalogRoutes.ts", import.meta.url), "utf8");
@@ -707,6 +889,9 @@ describe("the company source read is deterministic so a replacement always wins"
     // is serving jobs.
     expect(source).toContain(".orderBy(desc(companyJobSources.id)).limit(JOB_SOURCE_ROWS_PER_COMPANY)");
     expect(source).toContain("pickServedSource(rows, new Set(published.map(item => item.sourceId)))");
+    // OPS-dead-source-status: a successful repoint is one of the two exits from dead, and it writes "verified"
+    // directly rather than leaving the row dead until some later read - the board just answered with jobs.
+    expect(source).toContain('status: "verified", lastCount: next.lastCount, verifiedAt: next.verifiedAt, etag: null');
     expect(source).not.toContain(".orderBy(desc(companyJobSources.id)).limit(1)");
   });
 
@@ -941,9 +1126,13 @@ describe("listing job sources, the read half of every admin write", () => {
   // OPS-job-sources-list: re-pointing needs the SOURCE id, and nothing could list the rows, so an operator with a
   // company id had to guess. Guessing is how a wrong row was written on 22 Dec 2026.
   const row = (id: number, companyId: number) => ({ id, companyId, provider: "greenhouse", boardToken: `b${id}`, evidenceUrl: `https://boards.greenhouse.io/b${id}#skipwait-jobs-index-proof-v1`, status: "verified" as const, lastFetchedAt: null, lastCount: 3 });
-  const harness = () => {
-    const listJobSources = vi.fn(async (filter: { companyId?: number; limit: number }) =>
-      [row(9, 10), row(8, 10), row(7, 11)].filter(item => filter.companyId === undefined || item.companyId === filter.companyId).slice(0, filter.limit));
+  const harness = (rows: ReturnType<typeof row>[] = [row(9, 10), row(8, 10), row(7, 11)]) => {
+    const matching = (filter: { companyId?: number; status?: string }) =>
+      rows.filter(item => filter.companyId === undefined || item.companyId === filter.companyId)
+        .filter(item => filter.status === undefined || item.status === filter.status);
+    const listJobSources = vi.fn(async (filter: { companyId?: number; status?: string; limit: number }) =>
+      matching(filter).slice(0, filter.limit));
+    const countJobSources = vi.fn(async (filter: { companyId?: number; status?: string }) => matching(filter).length);
     const app = express();
     app.use(express.json());
     registerJobCatalogRoutes(app, {
@@ -954,10 +1143,10 @@ describe("listing job sources, the read half of every admin write", () => {
         return who ? { account: { id: 2, role: "user" } } : null;
       },
       recordActivity: async () => undefined,
-      store: { listJobSources, findCompanyBySlug: async (slug: string) => (slug === "acme" ? { id: 10, slug } : null) } as never,
+      store: { listJobSources, countJobSources, findCompanyBySlug: async (slug: string) => (slug === "acme" ? { id: 10, slug } : null) } as never,
       maybeRefresh: vi.fn(),
     } as never);
-    return { app, listJobSources };
+    return { app, listJobSources, countJobSources };
   };
 
   it("returns the rows for a company named by slug, with the ids an operator needs", async () => {
@@ -966,7 +1155,42 @@ describe("listing job sources, the read half of every admin write", () => {
     expect(response.status).toBe(200);
     expect(response.body.sources.map((item: { id: number }) => item.id)).toEqual([9, 8]);
     expect(response.body.sources[0].evidenceUrl).toContain("greenhouse.io/b9");
-    expect(listJobSources).toHaveBeenCalledWith({ companyId: 10, limit: 50 });
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: 10, status: undefined, limit: 50 });
+    // OPS-job-sources-truncation: the page says how many rows match, so 200 rows never read as all of them.
+    expect(response.body.total).toBe(2);
+    expect(response.body.truncated).toBe(false);
+  });
+
+  it("honours ?status= and refuses a status it does not know, rather than returning everything", async () => {
+    // OPS-job-sources-filter: the filter used to be accepted and ignored, so a caller believed it had asked a
+    // question and got an answer. The coverage lane could not enumerate failing sources at all.
+    const { app, listJobSources } = harness();
+    const ok = await request(app).get("/api/admin/job-sources?status=verified").set("x-test-user", "admin");
+    expect(ok.status).toBe(200);
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: undefined, status: "verified", limit: 50 });
+    // OPS-dead-source-status: dead is a real status now, so the filter answers it instead of refusing it. The
+    // refusal still holds for a name the route does not know.
+    const dead = await request(app).get("/api/admin/job-sources?status=dead").set("x-test-user", "admin");
+    expect(dead.status).toBe(200);
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: undefined, status: "dead", limit: 50 });
+    const refused = await request(app).get("/api/admin/job-sources?status=archived").set("x-test-user", "admin");
+    expect(refused.status).toBe(400);
+  });
+
+  it("says the total and marks a page shorter than the match, so 200 rows never read as all of them", async () => {
+    const { app } = harness();
+    const response = await request(app).get("/api/admin/job-sources?limit=1").set("x-test-user", "admin");
+    expect(response.body.sources).toHaveLength(1);
+    expect(response.body.total).toBe(3);
+    expect(response.body.truncated).toBe(true);
+  });
+
+  it("returns the last failure beside the status, so a row that never worked is not silent", async () => {
+    const { app } = harness([{ ...row(5, 10), status: "failing" as const, lastFailure: "refused: http_error (status 403)" }]);
+    const response = await request(app).get("/api/admin/job-sources").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body.sources[0].status).toBe("failing");
+    expect(response.body.sources[0].lastFailure).toContain("status 403");
   });
 
   it("refuses anyone who is not an admin, and an unknown company", async () => {

@@ -25,6 +25,22 @@
          weights keeps the h1 from a late font-swap repaint on slow networks, which would become the LCP. -->
     <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
     <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
+    <script>
+      // PERF-hero-static-island: the island paints before React, but not before its font. Painting it in a
+      // fallback face and swapping later reflows the headline (the landing's own reveal has waited for
+      // Instrument Sans since PERF-prerender-remount-lcp for exactly this reason). `visibility` keeps the
+      // space reserved, so the wait cannot shift anything; the script after the island removes it, and with
+      // JavaScript off the class is never added and the island simply shows.
+      // PERF-hero-static-island: the hero island is prerendered outside #root so it paints before React.
+      // A signed-in device must never see the public landing first (D-414 rule 2), so hide the island
+      // here, in <head>, before the body is parsed: no flash of the landing for a signed-in person.
+      (function () {
+        try {
+          if (localStorage.getItem("sw-signed-in") === "1") document.documentElement.classList.add("sw-signed-in");
+        } catch (e) {}
+      })();
+    </script>
+    <style>html.sw-signed-in #sw-hero-island{display:none}</style>
     <meta name="git-commit" content="%VITE_GIT_COMMIT_SHA%" />
     <meta name="application-name" content="skipwait.me" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -69,6 +85,11 @@
       // or half-built pieces. A hard timer guarantees the page is never left hidden.
       document.documentElement.classList.add("sw-boot");
       window.__swReveal = function () {
+        // PERF-landing-perf: the landings paint their hero from inlined rules (style[data-sw-critical]) and load
+        // the stylesheet just before #root, so a failsafe timer below can fire while it is still loading. #root
+        // waits for it instead of showing unstyled; the script after that link sets __swCssReady once the
+        // stylesheet has loaded or failed, then reveals.
+        if (!window.__swCssReady && document.querySelector("style[data-sw-critical]")) { window.__swRevealWanted = true; return; }
         document.documentElement.classList.remove("sw-boot");
         document.documentElement.classList.remove("sw-static-shell-visible");
         var shell = document.getElementById("sw-static-shell");
@@ -142,6 +163,21 @@
       setTimeout(window.__swReveal, 12000);
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>
+    <div id="sw-hero-island" data-sw-island="hero" data-sw-island-canonical="/"></div>
+    <script>
+      // PERF-hero-static-island: Pages serves this document for every route without its own shell, so the
+      // island is only kept on the page whose canonical path is this one (BOOT-no-wrong-snapshot). Removed
+      // synchronously, before the parser reaches the app bundle, so no other route ever paints the hero.
+      (function () {
+        try {
+          var island = document.getElementById("sw-hero-island");
+          if (!island) return;
+          var trim = function (p) { return p.length > 1 ? p.replace(/\/+$/, "") : p; };
+          var canonical = trim(island.getAttribute("data-sw-island-canonical") || "/");
+          if (trim(location.pathname) !== canonical) island.parentNode.removeChild(island);
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <div id="sw-static-shell" aria-hidden="true">
       <div class="sw-static-frame">
