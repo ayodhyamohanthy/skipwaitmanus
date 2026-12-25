@@ -403,8 +403,8 @@ describe("removing a resume from a live request (ASK-resume-remove, D-1263)", ()
     renderConversation(withResume);
     fireEvent.click(screen.getByRole("button", { name: "Remove resume" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("We could not remove this resume");
+    const alert = await screen.findByText("We could not remove this resume");
+    expect(alert.getAttribute("role")).toBe("alert");
     expect(screen.getByRole("heading", { level: 1, name: "Get referred at Acme." })).toBeTruthy();
     expect(screen.getByText("Avery_Lee_Resume.pdf")).toBeTruthy();
   });
