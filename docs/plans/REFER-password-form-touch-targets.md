@@ -115,4 +115,4 @@ price, money, login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-password-form-touch-targets: in progress — Claude Sonnet 4.5 · b607 — 2026-12-25 — branch agent/queue/refer-password-form-touch-targets.
+- REFER-password-form-touch-targets: done — 63533a1b5 — Claude Sonnet 4.5 · b607 — 2026-12-25 — both recovery controls are 44px phone boxes (`max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center`; no overlap with the password field), red-first test plus 6 sign-in suites 101/101 pass, local production build boxes 110.78x44 and 149.89x44 at 390 and 320 with 1280 unchanged 16/20, gate green on merged main; live 390/320 readback pending deploy.
