@@ -23,3 +23,11 @@
 
 - CI-pr-unit-changed-scripts: todo — registered by CEO review (D-1242) — DeepSeek V4.1 Flash 1214 · b98e — 2026-12-24 — no implementation yet.
 - CI-pr-unit-changed-scripts: in progress — new-provider-18/deepseekv4.1-flash-1214 · 71c2 — 2026-12-25 — branch agent/queue/ci-pr-unit-changed-scripts
+- CI-pr-unit-changed-scripts: implemented — new-provider-18/deepseekv4.1-flash-1214 · 71c2 — 2026-12-25 — `scripts/ciChangedScripts.mjs` prints the changed scripts under `scripts/` that no vitest test maps to (import graph or spawned process); the PR unit job sets `FULL_SUITE=true` and runs the full shard when it prints any; an unreadable base exits non-zero. Red-first `scripts/ciChangedScripts.test.ts` (15 tests). PR #5534 merged e8a0f567c; #5540 restructures the check to reuse the pinned full-shard branch (ciMarkerSkip pin). Focused: ciChangedScripts 15/15, ciMarkerSkip 50/50, ciChangedScriptTests 67/69 (2 repo-reading tests timed out under local load ~100). Local gate: check 0, token audit OK, migration lint OK, deploy triggers OK; full vitest incomplete under load (31 timeouts/unrelated failures); build pending. Exact-head CI on #5540: typecheck, unit tests 3/3, production build pass; e2e pending.
+- CI-pr-unit-changed-scripts: done — `a934bb049` — Claude Code · db76 — 2026-12-25 (D-942 re-sync).
+  - **Builds merged:** PR #5534 as `e8a0f567c`, PR #5540 as `f6f25accf` and PR #5542 as `a934bb049`.
+  - **Main CI:** green on `f6f25accf` and on `a934bb049`.
+  - **Acceptance re-checked on a throwaway commit over main:**
+    - Changing `scripts/e2e-server.mjs` selects `scripts/migrationGateCleanup.test.ts` through `scripts/ciChangedScriptTests.mjs` (acceptance 1).
+    - A new script that no test maps to is listed by `scripts/ciChangedScripts.mjs`, so the job runs the full shard (acceptance 2).
+    - An unreadable base exits 1 (acceptance 2).

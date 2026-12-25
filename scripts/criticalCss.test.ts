@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
-import { BODY_CSS_READY_SCRIPT, criticalCssFor, selectorProbe, splitSelectorList, withInlinedHeroCss } from "./criticalCss";
+import { BODY_CSS_READY_SCRIPT, criticalCssFor, selectorProbe, splitSelectorList, withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
+import { JOBS_FIRST_SCREEN_MARKUP } from "../shared/jobsListPageHtml";
 
 const HERO = '<a id="sw-skip-link" class="sw-skip-link" href="#main">Skip</a><div id="sw-hero-island"><header class="sw-header"><details class="sw-mobile-nav"><summary>Menu</summary></details><a class="sw-sign-in" href="/sign-in">Sign in</a></header><h1 class="sw-heading">Get referred</h1></div>';
 
@@ -91,6 +92,26 @@ describe("criticalCssFor", () => {
     const kept = criticalCssFor(".sw-heading{content:\"</style>\"}", HERO);
     expect(kept).not.toMatch(/<\/style/i);
     expect(kept).toContain("content:");
+  });
+});
+
+describe("withInlinedFirstScreenCss for the /jobs first screen (PERF-jobs-lighthouse)", () => {
+  const SHELL = '<!doctype html><html><head><title>t</title><link rel="stylesheet" crossorigin href="/assets/index-AbC_1.css"><script type="module" crossorigin src="/assets/index-1.js"></script></head><body><div id="root"></div></body></html>';
+  const CSS = ".text-g-display{font-size:40px}.text-g-ink{color:#0a0a0a}.only-the-app{display:grid}";
+
+  it("inlines only the first screen's rules and moves the entry stylesheet before #root", () => {
+    const html = withInlinedFirstScreenCss(SHELL, () => CSS, "jobs", JOBS_FIRST_SCREEN_MARKUP);
+    const { document } = new JSDOM(html).window;
+    expect(document.head.querySelector('link[rel="stylesheet"]')).toBeNull();
+    const critical = normalise(document.head.querySelector('style[data-sw-critical="jobs"]')?.textContent ?? "");
+    expect(critical).toContain(".text-g-display{font-size:40px}");
+    expect(critical).toContain(".text-g-ink{color:#0a0a0a}");
+    expect(critical).not.toContain("only-the-app");
+    const root = document.getElementById("root");
+    const ready = root?.previousElementSibling;
+    expect(ready?.outerHTML).toBe(BODY_CSS_READY_SCRIPT);
+    expect(ready?.previousElementSibling?.matches('link[rel="stylesheet"]')).toBe(true);
+    expect(document.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(1);
   });
 });
 
