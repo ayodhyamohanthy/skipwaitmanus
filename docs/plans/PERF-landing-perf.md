@@ -48,6 +48,38 @@ Not in scope: the static hero island (landed), the landing LCP (#5048), the /job
 - `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build` and the full test run on the branch merged with latest main pass; required CI green on the exact head (D-082).
 - No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
 
+## Result (25 Dec 2026, branch `agent/queue/perf-landing-perf`)
+
+Instrument: Lighthouse 12.8.2 mobile, simulated throttling (150 ms RTT, 1.64 Mbps, 4x CPU), cache-busted, three runs, worst of three, against a local production build (`deploy-pages.yml` `VITE_*` values, secrets replaced) served over HTTP/2 + Brotli with live-like latency (document 300 ms, each asset 110 ms; `/api` proxied to skipwait.me).
+
+| Build | Runs | Worst | FCP | LCP | TBT |
+|---|---|---|---|---|---|
+| main (before) | 90 / 91 / 92 | **90** | 2.36 s | 2.51 s | 183-235 ms |
+| this branch | 96 / 94 / 97 | **94** | 1.08-1.09 s | 1.08-1.16 s | 179-276 ms |
+
+Live production on `cc9f115a0` (same instrument, 25 Dec): 78 / 92 / 84, worst 78. The score swings with whether the app bundle finishes downloading before the first paint (Lighthouse then counts it as render-blocking). This branch removes the stylesheet from that path. A run where the bundle still finishes first scored 92 locally (FCP 2.11 s), against 84-85 on main.
+
+What changed:
+
+1. **No render-blocking stylesheet** (`scripts/criticalCss.ts`, `scripts/prerender-public-pages.tsx`). The build inlines into the head of `/`, `/es` and `/pt-br` only the rules the skip link and hero island use, 38 KiB raw, 7 KiB brotli (postcss + jsdom, both existing dependencies). It moves the entry stylesheet to just before `#root`. The hero paints at once. `#root` and the app still wait for the stylesheet, because a stylesheet link in the body holds back the content and scripts after it. Every other page keeps its stylesheet in the head.
+   - Parity: with only the inlined rules (stylesheet held back), the island's 104 elements match the full stylesheet on 31 computed properties each, and the island's pixels are identical at 390, 1280 and 320.
+   - Full-JS captures of all three landings at 390 and 1280 have the same page heights as main. The only pixel differences are the globe's drift phase.
+2. **The reveal waits for that stylesheet** (`client/index.html`). `__swReveal` returns early while `style[data-sw-critical]` is present and the stylesheet has not arrived. The script after the stylesheet link sets `__swCssReady` and reveals. So the 2.5 s, 8 s and 12 s failsafes can never show `#root` unstyled.
+   - Checked with the stylesheet held 3.5 s: the hero is styled at 1 s, `#root` is still waiting at 3 s, and the page reveals and mounts after the stylesheet arrives.
+   - A route served the landing document as a fallback (no island) mounts normally. A signed-in visitor never sees the hero.
+3. **The cost answer builds its prices on first read** (`shared/landingContent*.ts`). Importing the three languages' landing content built six `Intl.NumberFormat` currency formatters for an answer the landing never prints: about 0.1 s of main thread at 4x CPU. The text is byte-identical.
+
+The packet's other items:
+
+- **`jobFunctions`, `InstalledAppBadge`:** already after first paint (requested at 1.33 s against a 0.63 s observed first paint, from the deferred chrome).
+- **GSI:** D-510 offers the device's saved Google account from the first visit, so GSI cannot wait for an auth action. It already loads after mount at Low priority (1.56 s), off the critical path.
+- **Preconnect:** `uses-rel-preconnect` scores 1, so none is added.
+- **Long cache TTL:** one resource remains, Cloudflare's own `static.cloudflareinsights.com/beacon.min.js` (1-day TTL), whose headers we do not set.
+
+Tried and dropped: loading `heroIslandWidgets` as its own chunk cut the entry by 130 KB raw but raised the script count from 46 to 68. The smaller entry then finished before the first paint, so worst of three was 92 with FCP 1.47-1.96 s.
+
+Follow-up observation (pre-existing, not changed here): the hero's fallback face (`SW Instrument Sans Fallback`, `local("Arial")` with `size-adjust`) wraps the "Search open roles..." line onto two lines at 1280 before the brand font arrives (20 px). On a device without Arial (Android, Linux) the fallback is unadjusted, and the headline gains a line at 390 when the brand font swaps in (45 px). The hero now paints earlier, so a slow brand font can show that swap. Fonts are preloaded at High and now compete with 7 KiB of inlined rules instead of a 36 KiB stylesheet.
+
 ## Sources
 
 - Issues [#5047](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5047), [#5052](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5052), [#5053](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5053) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).

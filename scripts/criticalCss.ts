@@ -11,6 +11,7 @@
  * property defaults), `@font-face` stays only for a family a kept rule uses (directly or through a custom property
  * a kept rule sets), `@keyframes` only for an animation a kept rule runs.
  */
+/// <reference path="./types/jsdom.d.ts" />
 import postcss, { type AtRule, type ChildNode, type Container, type Declaration, type Rule } from "postcss";
 import { JSDOM } from "jsdom";
 
