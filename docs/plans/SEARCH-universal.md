@@ -13,12 +13,13 @@ D-617 now governs its field. PR #2277 (`4a1cb1473`) landed the API verdict; #480
 - Compare `agent/queue/search-universal-d463` through `774c9ff76` with main. Check `SearchJobList.tsx` before carrying forward missing behavior and tests: one notice above the list only for server `locationResult.state === "none"`, never inferred from an empty page or unavailable catalog. Mention alternatives only when shown.
 - Check keyboard and screen-reader use; capture 320, 390 and 1280 px. Record the matching deployed web and API SHAs, live results and BrowserStack device evidence, or name each gap and keep the row open.
 
-## Re-sync to D-1247 (25 Dec 2026)
+## Re-sync to D-1267 (25 Dec 2026)
 
-`syncedTo` moves from D-1142 to D-1247. The scope and acceptance in the handoff above are unchanged.
+`syncedTo` moves from D-1142 to D-1267. The scope and acceptance in the handoff above are unchanged.
 This replaces the 24 Dec "Re-sync to D-1230" note: `903b60228` (queue drain, 25 Dec) points the row
 back at D-1142 because D-1230 rules on the `/ask` composer (ASK-link-typed-words), which does not name
-this row; the facts it recorded about the decisions below are kept and rechecked here.
+this row; the facts it recorded about the decisions below are kept and rechecked here. The earlier
+D-1247 re-sync (Kimi k3.1 pro · 6381) is carried forward and extended through D-1267.
 
 **The decisions that name or move this row**
 - **D-1142:** keep this P0 `todo` on `agent/queue/search-universal-links` to finish `/explore` and `GET /api/search`; no split or closure.
@@ -69,6 +70,20 @@ this row; the facts it recorded about the decisions below are kept and rechecked
 Every other entry from D-1143 to D-1247 concerns another row or process (deploy, picker, money, group, agent access, admin, QA fixtures, CI, sourcing, job page and landing performance, measurement) and leaves this row's rule unaffected:
 D-1143, D-1144, D-1145, D-1148, D-1149, D-1151, D-1154, D-1155, D-1157, D-1164, D-1166, D-1167, D-1169, D-1179, D-1180, D-1181, D-1182, D-1183, D-1185, D-1187, D-1188, D-1189, D-1191, D-1194, D-1198, D-1199, D-1200, D-1201, D-1202, D-1203, D-1206, D-1208, D-1210, D-1213, D-1214, D-1215, D-1216, D-1218, D-1219, D-1223, D-1225, D-1228, D-1229, D-1233, D-1234, D-1235, D-1236, D-1237, D-1239, D-1240, D-1241, D-1242, D-1243, D-1245, D-1246, D-1247.
 (D-1182, D-1183 and D-1184 are touch-target rows for the referrer workspace, `/ask` and the company page. None of them touches the `/explore` box.)
+
+**Decisions after D-1247 (D-1248 to D-1267)**
+
+None of D-1248 to D-1267 names this row or changes its scope, acceptance or owned files.
+
+| Decision | Effect on this row |
+|---|---|
+| D-1249 | Registers `JOBS-search-redos-tokenizer` for the CodeQL alert on the `/explore` in-place-remote path (`server/jobExplorerStore.ts:911` → `shared/jobsResults.ts:369 inPlaceRemoteQuery`), bounded at 200 characters by `SEARCH_QUERY_MAX`. A separate row with its own files; the `/explore` box copy, `GET /api/search` and the 200 / 2,048 limits are unchanged. Unaffected. |
+| D-1253 | Registers `JOBS-refused-host-readers` so the shared `permittedCareerRead` / `readRobots` consult `refusedCareerHost()` for HCLTech, Wipro and SAP. Consistent with D-1211/D-1221/D-1224 already recorded above: live "careers job links" checks use other companies and those three open the company with the D-439 request door. Unaffected. |
+| D-1262 | Registers `AGENT-READ-demand-list` for the `/explore` demand list's plain-HTML and public-read visibility (`/api/company-demand`). A separate row with its own files; the search box, its results and `GET /api/search` are unchanged. Unaffected. |
+| D-1267 | Registers `PROCESS-assignments-per-row` to split `docs/plans/assignments.json` into one file per row. Process only; this row's `syncedTo` is still recorded in `docs/plans/assignments.json` until that row lands. Unaffected. |
+
+Every other entry from D-1248 to D-1267 concerns another row or process (group provider, share card, measurement, offer pricing, money check, SmartRecruiters descriptions, decision-id allocation, API schema skew guard, free-credits card gate, concurrent send deadlock, resume removal, main required checks, merge-group queue checks) and leaves this row's rule unaffected:
+D-1248, D-1250, D-1252, D-1254, D-1255, D-1256, D-1257, D-1258, D-1259, D-1261, D-1263, D-1265, D-1266.
 
 ## The build
 
@@ -199,6 +214,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-universal: re-sync to D-1267 (D-202) — new-provider-18/deepseekv4.1-flash-1214 · acba — 2026-12-25 — docs only: extended the D-1247 re-sync through D-1267 (D-1248–D-1267 recorded; none names this row; D-1249, D-1253, D-1262 and D-1267 noted as separate rows or process), set `syncedTo: D-1267`; row stays `todo` on `agent/queue/search-universal-links-20261224`.
 - SEARCH-universal: re-sync to D-1247 (D-202) — Kimi k3.1 pro · 6381 — 2026-12-25 — docs only: replaced the 24 Dec "Re-sync to D-1230" section with the D-1247 re-sync (all decisions D-1143–D-1247 recorded; D-1142, D-1209 and D-1217 name or move the row; the device journey locator #5446 is still open on main `9e8ce1cdc`), set `syncedTo: D-1247`; row stays `todo` on `agent/queue/search-universal-links-20261224`.
 - SEARCH-universal: re-sync to D-1230 (D-202) — Claude Code · db76 — 2026-12-24 — docs only. D-1217 is already applied by #5443 (row `todo` on fresh carrier `agent/queue/search-universal-links-20261224`, depends on `QA-device-cloud`). New: the device runs' `search.field=absent` is the device journey's locator (`e2e/devices/journeys.ts` matches a placeholder regex, `searchbox` and `type=search`, none of which fits the live typeahead combobox), proven live on web `d1a2bdb0f` (field visible; locator 0/0/0; combobox 1). The device leg waits on that locator fix in the device lane's row (#5446).
 - SEARCH-universal: verification re-sync (D-986) — new-provider-19/deepseekv4.1-flash-1214 · 9be6 — 2026-12-24 — live web `bcff1ab3138faed03da24a118df8d8b63455097d` and API `d1a2bdb0f39d517ffc09488b059ec56c2f9bdbd1`, both containing PR #5017 merge `e84615949` (ancestor of both). Passed live: `/explore` input placeholder and aria-label "Job title, company or job link", next step "Search a job title, a company or paste a job link.", commit button "Search" (no "Company search" form name), location input "City, country or Remote" / "Your location"; `/api/search?q=product designer` → kind `job-title`; `stripe.com` → `company-website` to Stripe; `Neutrinos` → `company-name` to `go-neutrinos`; the Greenhouse job link `https://job-boards.greenhouse.io/verkada/jobs/5326620007` → `job-link` resolving Verkada; `product designer in shillong` with `locationDetails=1` → `locationResult: { location: "shillong", state: "none", query: "product designer" }`; posting links at 200/201/300/2,048 characters → `job-link` (200), 2,049 → 400 `Invalid search`, ordinary text over 200 → 400 `Invalid search`; captures at 320/390/1280 in `design/goal-ui/captures/search-universal/` (7 files with manifest). Remaining gap: BrowserStack device evidence — the latest device runs 51622198256, 51620725969, 51614083673 and 51604127899 all read `search.field=absent` on both `ios-large` and the Galaxy S23 Ultra, and fail in the device lane's own journey (`ios-large` referrer-queue timeout; Android reviewer sign-in 429); the device lane is `QA-device-cloud`'s row (`e2e/devices/journeys.ts`), added to `dependsOn`. Row stays `todo` on fresh carrier `agent/queue/search-universal-links-20261224` (D-1209).
