@@ -79,6 +79,7 @@ main and keeps both changes.
 ## Status
 
 - JOBS-official-feeds-wire: owner — CEO review (D-1240) — DeepSeek V4.1 Flash 1214 · 78fc — 2026-12-24 — parked at the owner with needsAccess admin-session: the live readback needs an operator to create a Swedish public-agency company and a verified jobtech source on live, and the owner's ruling on §3.17's no-referral door (D-439, D-501 (1), D-363 require the request door for every company with no verified employee). Release condition: the owner creates the company and verified jobtech source on live and rules on §3.17; then the live readback runs and the row closes. The wiring is merged and live (PR #4323, 5cc37260a). No runtime change.
+- `JOBS-official-feeds-wire`: **re-sync — D-1240 → D-1260** — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 57f5 — 2026-12-25 (D-202 CEO review, board's red/blocked/re-sync focus). Read every entry after D-1221: only D-1240 names this row, and its ruling (park at `owner` with `needsAccess: admin-session`, release condition above) is already recorded; every other newer entry (D-1222–D-1260) does not change this packet. Row stays `owner`, no build; `syncedTo` set to D-1260 in `docs/plans/assignments.json`.
 - `JOBS-official-feeds-wire`: registered by CEO review on 21 Dec 2026 (main `fad652fec`), without a new
   decision row because the register is at D-999 and the picker parser rejects D-1000 until
   `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`.

@@ -1,4 +1,5 @@
 import { setRetryAfter } from "./retryAfter";
+import { parseSignupAttributionRange, type SignupAttributionSplit } from "../shared/signupAttribution";
 import { ASK_RECONFIRM_ENABLED, askReconfirmBodySchema, askReconfirmParamsSchema, askReconfirmResponseSchema } from "../shared/askReconfirm";
 import { ASK_RECONFIRM_ERROR } from "../shared/moneyCopy";
 import { PASS_REOPENED_EMAIL_LINE } from "../shared/alertCopy";
@@ -252,6 +253,8 @@ export type PrivateReferralRouteDeps = {
   getReferralFlowHealth?: () => Promise<unknown>;
   /** D-018 aggregate baseline; absent in partial test apps, never faked. */
   getReferralFlowBaseline?: () => Promise<unknown>;
+  /** D-1245 signup attribution split; absent in partial test apps, answered 503 rather than zero. */
+  getSignupAttributionSplit?: (range: { from: Date; to: Date }) => Promise<SignupAttributionSplit>;
   getCreditLedgerAudit?: (limit?: number) => Promise<unknown>;
   getDomainIntegrity?: (limit?: number) => Promise<unknown>;
   findUsersForTokenRecovery?: (query: string) => Promise<unknown[]>;
@@ -2429,6 +2432,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store");
       res.json({ health, baseline });
     } catch { res.status(500).json({ error: "We could not load referral flow health" }); }
+  });
+  // D-1245: signups per experiment and per channel over users.createdAt in [from, to); admin only,
+  // no-store, counts only. The view event carries no label text.
+  app.get("/api/admin/signup-attribution", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity || identity.account.role !== "admin") return res.status(403).json({ error: "Administrator access is required" });
+      const range = parseSignupAttributionRange(req.query.from, req.query.to, new Date());
+      if (!range) return res.status(400).json({ error: "Choose a valid date range" });
+      if (!deps.getSignupAttributionSplit) return res.status(503).json({ error: "Signup attribution is unavailable right now" });
+      const split = await deps.getSignupAttributionSplit(range);
+      record({ actorUserId: identity.account.id, action: "admin.signup_attribution_viewed", outcome: "success", resourceType: "signup_attribution" });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ split });
+    } catch { res.status(500).json({ error: "We could not load signup attribution" }); }
   });
   app.get("/api/admin/revenue", async (req, res) => {
     try {
