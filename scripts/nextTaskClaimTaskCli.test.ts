@@ -89,6 +89,10 @@ globalThis.fetch = async input => {
     if (url.includes('/git/ref/tags/api-runtime')) return response({});
     if (url.includes('/issues?')) return response([]);
     if (url.startsWith('https://skipwait.me/')) return { ok: false, status: 503, text: async () => '' };
+    // PICKER-red-main-starvation (D-1231): main's CI re-runs after a fix-main pull request that merged since the red
+    // run, so that fix is in flight and the preview builds ahead instead of handing out a second fix.
+    if (url.includes('/pulls?state=closed')) return response([{ number: 2, merged_at: '2026-11-17T11:30:00Z',
+      head: { ref: 'agent/queue/fix-main-${head.slice(0, 8)}', sha: '${head}', repo: { full_name: 'o/r' } } }]);
   }
   if (url.includes('/pulls?state=open') || url.includes('/pulls?state=closed')) return response([]);
   if (${blockedPreview}) writeFileSync(${JSON.stringify(unexpectedNetwork)}, url);

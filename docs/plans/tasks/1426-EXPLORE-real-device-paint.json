@@ -21,6 +21,8 @@
     "docs/plans/EXPLORE-real-device-paint.md",
     "docs/qa/explore-real-device-paint.md",
     "design/goal-ui/captures/explore-real-device-paint/**",
+    "e2e/devices/measure.ts",
+    "scripts/deviceLcpCutoff.test.ts",
     "docs/plans/assignments.json"
   ],
   "note": "D-515 CEO review, D-1168: issue #4994 reports /explore LCP 17,635-18,496 ms on BrowserStack ios-large (iPhone 16 Pro Max, Safari) in three runs; 199-201 requests (162 /assets, 21 API), slowest /api/company-referrals/access 3,244-4,795 ms; /plans on the same phone made 64-73 requests with none over 1 s. Measure the access read and the asset graph before changing code; no queue row or open PR covers #4994."

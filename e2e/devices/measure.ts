@@ -25,11 +25,51 @@ const INTERACTIVE = "a[href], button, input, select, textarea, [role=button], [r
 export function installPerformanceObservers(): void {
   const w = window as unknown as {
     __lcp?: number; __cls?: number; __firstInputAt?: number | null;
-    __lcpElement?: { tag: string; src: string; text: string };
+    __lcpElement?: { tag: string; src: string; text: string; size?: number };
+    __swMounted?: boolean; __appMountedAt?: number | null;
+    __bootGone?: { shell: number | null; snapshot: number | null };
   };
   w.__lcp = 0;
   w.__cls = 0;
   w.__firstInputAt = null;
+  w.__appMountedAt = null;
+  w.__bootGone = { shell: null, snapshot: null };
+  // EXPLORE-real-device-paint: the app announces its mount with `window.__swMounted = true` (client/src/main.tsx).
+  // The time of that write is when the app replaced the boot layers, which no paint entry reports on its own.
+  try {
+    let mounted = w.__swMounted;
+    Object.defineProperty(w, "__swMounted", {
+      configurable: true,
+      enumerable: true,
+      get: () => mounted,
+      set: (value: boolean | undefined) => {
+        mounted = value;
+        if (value && w.__appMountedAt === null) w.__appMountedAt = globalThis.performance.now();
+      },
+    });
+  } catch { /* the flag stays a plain property; the mount time is then not reported */ }
+  // The first-visit boot paints the static shell (#sw-static-shell) or the page's prerendered snapshot
+  // ([data-skipwait-snapshot]) before the app mounts, then removes it. A paint of either reaches the LCP observer with
+  // its element already detached, so the time each layer left the page is kept to say which one painted.
+  try {
+    const watcher = new MutationObserver(records => {
+      const gone = w.__bootGone;
+      if (!gone) return;
+      // Both layers are accounted for, or the app has been up for ten seconds: nothing left to learn, so stop watching
+      // the journey's own DOM churn.
+      const settled = typeof w.__appMountedAt === "number" && globalThis.performance.now() - w.__appMountedAt > 10_000;
+      if ((gone.shell !== null && gone.snapshot !== null) || settled) { watcher.disconnect(); return; }
+      for (const record of records) {
+        for (const node of Array.from(record.removedNodes)) {
+          if (!(node instanceof Element)) continue;
+          const now = globalThis.performance.now();
+          if (gone.shell === null && (node.id === "sw-static-shell" || node.querySelector("#sw-static-shell"))) gone.shell = now;
+          if (gone.snapshot === null && (node.matches("[data-skipwait-snapshot]") || node.querySelector("[data-skipwait-snapshot]"))) gone.snapshot = now;
+        }
+      }
+    });
+    watcher.observe(document, { childList: true, subtree: true });
+  } catch { /* no document yet on this engine; the layers are then reported as unknown */ }
   const firstInput = (event: Event) => {
     if (typeof w.__firstInputAt === "number") return;
     // Some engines stamp an input with 0; the read then falls back to the clock the paint entries share.
@@ -47,12 +87,16 @@ export function installPerformanceObservers(): void {
         // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
         // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
         // element, so its absence is recorded as such rather than guessed.
-        const paint = entry as unknown as { element?: Element | null; url?: string };
+        const paint = entry as unknown as { element?: Element | null; url?: string; size?: number };
         const element = paint.element ?? null;
+        // A paint with no element and no image url had its element removed before this callback ran (the spec hides
+        // a node that is no longer connected). Its size is still known, and the boot layers above say who removed it.
+        const detached = element === null && !paint.url;
         w.__lcpElement = {
-          tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
+          tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "detached"),
           src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
           text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+          ...(detached && typeof paint.size === "number" ? { size: paint.size } : {}),
         };
       }
     }).observe({ type: "largest-contentful-paint", buffered: true });
@@ -64,6 +108,30 @@ export function installPerformanceObservers(): void {
       }
     }).observe({ type: "layout-shift", buffered: true });
   } catch { /* not supported on this engine */ }
+}
+
+/**
+ * The largest paint's element in words. A detached element (its node was gone before the observer ran) is named by the
+ * boot layer that was on the page when it painted and left after it, from the removal times the page script kept.
+ */
+export function describeLcpElement(
+  element: { tag: string; src: string; text: string; size?: number } | null,
+  lcp: number | null,
+  bootGone: { shell: number | null; snapshot: number | null } | null,
+): string {
+  if (!element) return "not reported by this engine";
+  if (element.tag === "detached") {
+    const at = lcp ?? 0;
+    const layers = [
+      bootGone?.shell != null && bootGone.shell > at ? `the static shell (removed at ${Math.round(bootGone.shell)} ms)` : null,
+      bootGone?.snapshot != null && bootGone.snapshot > at ? `the prerendered snapshot (removed at ${Math.round(bootGone.snapshot)} ms)` : null,
+    ].filter((layer): layer is string => layer !== null);
+    const size = typeof element.size === "number" ? ` ${Math.round(element.size)}px²` : "";
+    return layers.length
+      ? `detached${size}, painted by ${layers.join(" or ")}`
+      : `detached${size}, removed before the read by an unknown layer`;
+  }
+  return `${element.tag}${element.src ? ` ${element.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${element.text ? ` "${element.text}"` : ""}`;
 }
 
 /** Installs the performance observers a later read needs. Call before the first navigation. */
@@ -80,7 +148,11 @@ export async function watchPerformance(page: Page): Promise<void> {
  */
 export async function performance(page: Page): Promise<Measurement[]> {
   const read = await page.evaluate(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number; __firstInputAt?: number | null; __lcpElement?: { tag: string; src: string; text: string } };
+    const w = window as unknown as {
+      __lcp?: number; __cls?: number; __firstInputAt?: number | null;
+      __lcpElement?: { tag: string; src: string; text: string; size?: number };
+      __appMountedAt?: number | null; __bootGone?: { shell: number | null; snapshot: number | null };
+    };
     const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
     const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const slowest = [...resources].sort((a, b) => b.duration - a.duration);
@@ -111,6 +183,8 @@ export async function performance(page: Page): Promise<Measurement[]> {
       cls: w.__cls ?? null,
       firstInputAt: typeof w.__firstInputAt === "number" ? w.__firstInputAt : null,
       lcpElement: w.__lcpElement ?? null,
+      appMountedAt: typeof w.__appMountedAt === "number" ? w.__appMountedAt : null,
+      bootGone: w.__bootGone ?? null,
       network: connection
         ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
         : "not reported",
@@ -126,9 +200,10 @@ export async function performance(page: Page): Promise<Measurement[]> {
   return [
     { name: "lcp_ms", value: read.lcp === null ? null : Math.round(read.lcp) },
     { name: "cls", value: read.cls === null ? null : Math.round(read.cls * 1000) / 1000 },
-    { name: "lcp_element", value: read.lcpElement
-      ? `${read.lcpElement.tag}${read.lcpElement.src ? ` ${read.lcpElement.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${read.lcpElement.text ? ` "${read.lcpElement.text}"` : ""}`
-      : "not reported by this engine" },
+    { name: "lcp_element", value: describeLcpElement(read.lcpElement, read.lcp, read.bootGone) },
+    // EXPLORE-real-device-paint: when the app replaced the boot layers. A first paint from the static shell or the
+    // prerendered snapshot is a real paint, and this says how long the page then took to become the app.
+    { name: "app_mounted_ms", value: read.appMountedAt === null ? "not reported" : Math.round(read.appMountedAt) },
     // #5249: the reading stops at the first input; this says when that was, or that the page saw none.
     { name: "lcp_cut_at_input_ms", value: read.firstInputAt === null ? "no input before the read" : Math.round(read.firstInputAt) },
     { name: "network", value: read.network },
@@ -404,4 +479,179 @@ export function report(set: MeasurementSet): string {
   const lines = set.taken.map(entry => `${entry.name}=${entry.value ?? "unverified"}${entry.detail ? ` (${entry.detail})` : ""}`);
   for (const line of set.unverified) lines.push(`unverified: ${line}`);
   return `${set.device}: ${lines.join("; ")}`;
+}
+
+/** A box in the page's layout coordinates, rounded to whole pixels. */
+export type ClearanceBox = { x: number; y: number; width: number; height: number };
+
+/**
+ * What a tap on a control would land on, read inside the page (QA-device-hit-checks, #5395, #5219): the control's box,
+ * the phone's bottom bar, both viewports, and the element `document.elementFromPoint` finds at the control's own centre.
+ * Everything here is in layout coordinates, the ones `getBoundingClientRect` and `elementFromPoint` share, so the
+ * reading does not depend on how the browser pans or scales the visual viewport while the keyboard is open. Playwright's
+ * own hit check maps its point through the visual viewport, and on the S23 that mapping reported an element of the
+ * sheet's scrolling body as covering Send when nothing did.
+ */
+export type ControlClearance = {
+  /** The button name the page received; null when the device bridge dropped the argument. */
+  control: string | null;
+  found: boolean;
+  box: ClearanceBox | null;
+  bottomBar: ClearanceBox | null;
+  layout: { width: number; height: number };
+  visual: { offsetTop: number; height: number; scale: number } | null;
+  /** The element at the control's centre, described with enough attributes to find it in the source. */
+  hit: string;
+  /** True only when the element at the centre is the control itself or inside it. */
+  clear: boolean;
+};
+
+/**
+ * The page-side reading. Self-contained, because Playwright serializes it into the page: it names nothing outside itself.
+ * The control is the first visible button whose text or accessible label is exactly `name`. The name arrives inside an
+ * object: on the real iPhones (run 51688746759) a bare string argument never reached the page, while every object
+ * argument the other device reads pass did.
+ *
+ * It is an arrow function, like the other device reads that pass an object argument (`readTargets`, `tapSpacing`): run
+ * 51732267554 showed the object argument still did not reach a named `function` declaration on the real iPhones, while
+ * the arrow reads on the same phone in the same run returned their values. Playwright sends only the function's source
+ * text over the device bridge, so the arrow form is the one the bridge carries with its argument.
+ */
+export const readControlClearance = (argument: { name: string }): ControlClearance => {
+  const name = typeof argument?.name === "string" ? argument.name : null;
+  const round = (box: DOMRect) => ({ x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) });
+  const shown = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  const describe = (element: Element | null): string => {
+    if (!element) return "nothing (the centre is outside the page)";
+    const one = (node: Element) => {
+      const attributes = ["id", "data-testid", "role", "aria-label", "aria-live"]
+        .map(attribute => [attribute, node.getAttribute(attribute)] as const)
+        .filter(([, value]) => value)
+        .map(([attribute, value]) => `${attribute}="${(value ?? "").slice(0, 40)}"`);
+      const className = typeof node.className === "string" ? node.className.trim().replace(/\s+/g, " ").slice(0, 80) : "";
+      if (className) attributes.push(`class="${className}"`);
+      return `<${[node.tagName.toLowerCase(), ...attributes].join(" ")}>`;
+    };
+    const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+    const parent = element.parentElement;
+    return `${one(element)}${text ? ` "${text}"` : ""}${parent ? ` inside ${one(parent)}` : ""}`;
+  };
+  // The button's name as a screen reader hears it: its text without the parts hidden from assistive technology (the
+  // composer's Send carries keyboard-shortcut keycaps in an aria-hidden span), or its aria-label.
+  const spoken = (element: Element) => {
+    const copy = element.cloneNode(true) as Element;
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+    return (copy.textContent ?? "").trim().replace(/\s+/g, " ");
+  };
+  const control = name === null ? null : [...document.querySelectorAll("button")].find(element => shown(element)
+    && (spoken(element) === name || element.getAttribute("aria-label") === name)) ?? null;
+  const bar = [...document.querySelectorAll("[data-goal-bottom-bar]")].find(shown) ?? null;
+  const viewport = window.visualViewport;
+  const layout = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
+  const visual = viewport ? { offsetTop: Math.round(viewport.offsetTop), height: Math.round(viewport.height), scale: Math.round(viewport.scale * 100) / 100 } : null;
+  if (!control) return { control: name, found: false, box: null, bottomBar: bar ? round(bar.getBoundingClientRect()) : null, layout, visual, hit: "unread", clear: false };
+  const box = control.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return {
+    control: name,
+    found: true,
+    box: round(box),
+    bottomBar: bar ? round(bar.getBoundingClientRect()) : null,
+    layout,
+    visual,
+    hit: hit === control ? "the control itself" : describe(hit),
+    clear: Boolean(hit && (hit === control || control.contains(hit))),
+  };
+};
+
+/** Reads the control's clearance in the page. */
+export async function controlClearance(page: Page, name: string): Promise<ControlClearance> {
+  return page.evaluate(readControlClearance, { name });
+}
+
+/** Null when a tap at the control's centre reaches it; otherwise the sentence a failing step reports. */
+export function clearanceVerdict(reading: ControlClearance): string | null {
+  if (reading.control === null) return "the button name did not reach the page (the device bridge dropped the argument)";
+  if (!reading.found) return `no visible "${reading.control}" button`;
+  if (reading.clear) return null;
+  return `"${reading.control}" is covered at its centre by ${reading.hit}`;
+}
+
+/** The reading as named measurements, so a run that fails still shows every number behind the verdict. */
+export function clearanceMeasurements(prefix: string, reading: ControlClearance): Measurement[] {
+  const box = (value: ClearanceBox | null) => (value ? `${value.x},${value.y} ${value.width}x${value.height}` : "none");
+  return [
+    { name: `${prefix}.box`, value: box(reading.box) },
+    { name: `${prefix}.bottom_bar`, value: box(reading.bottomBar) },
+    { name: `${prefix}.layout_viewport`, value: `${reading.layout.width}x${reading.layout.height}` },
+    { name: `${prefix}.visual_viewport`, value: reading.visual ? `top=${reading.visual.offsetTop} height=${reading.visual.height} scale=${reading.visual.scale}` : "unsupported" },
+    { name: `${prefix}.centre_hit`, value: reading.hit },
+    { name: `${prefix}.clear`, value: reading.found ? (reading.clear ? "yes" : "no") : "not found" },
+  ];
+}
+
+/**
+ * Closes the on-screen keyboard the honest way, by blurring the focused field, and waits for the visual viewport to
+ * stop changing: three equal readings in a row, 150 ms apart, within `timeout`. Returns the heights before and after
+ * so the run records what the keyboard did. A browser without `visualViewport` reports null heights and settles at once.
+ */
+export async function closeKeyboard(page: Page, timeout = 5_000): Promise<{ before: number | null; after: number | null; settled: boolean }> {
+  const height = () => page.evaluate(() => (window.visualViewport ? Math.round(window.visualViewport.height) : null));
+  const before = await height();
+  await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
+  });
+  if (before === null) return { before, after: null, settled: true };
+  const deadline = Date.now() + timeout;
+  let last = await height();
+  let same = 0;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(150);
+    const now = await height();
+    same = now === last ? same + 1 : 0;
+    last = now;
+    if (same >= 2) return { before, after: now, settled: true };
+  }
+  return { before, after: last, settled: false };
+}
+
+/**
+ * QA-device-hit-checks (#5484): every button whose text mentions "referred", as the DOM holds it, with anything that
+ * would keep it out of the accessibility tree, plus any open dialog. Runs in the page with no argument (the iPhone
+ * bridge drops a bare one).
+ */
+export function readReferredButtons(): string {
+  const buttons = [...document.querySelectorAll("button, [role=button]")].filter(element => /referred/i.test(element.textContent ?? ""));
+  const found = buttons.map(element => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    const hidden = element.closest("[aria-hidden=true]") ? " aria-hidden ancestor" : element.closest("[inert]") ? " inert ancestor" : "";
+    const disabled = element.getAttribute("aria-disabled") === "true" || (element as HTMLButtonElement).disabled ? " disabled" : "";
+    const text = (element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    return `"${text}" ${style.display}/${style.visibility} ${Math.round(box.width)}x${Math.round(box.height)} at y=${Math.round(box.top)}${hidden}${disabled}`;
+  });
+  const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].map(dialog => {
+    const labelledBy = dialog.getAttribute("aria-labelledby");
+    return (dialog.getAttribute("aria-label") || (labelledBy ? document.getElementById(labelledBy)?.textContent : "") || "unnamed").trim();
+  });
+  return `${found.length ? found.join("; ") : "none in the DOM"}${dialogs.length ? ` | open dialogs: ${dialogs.join(", ")}` : ""}`;
+}
+
+/**
+ * QA-device-hit-checks (#5484): what an accepted conversation's next step held when "Mark as referred" could not be
+ * found, read two ways. On the Galaxy S23 the page read "Accepted" while getByRole found no such button for 45 s, and
+ * Chromium at 390 px finds it even with the install sheet open; the full-page capture on the phone repeats the top of
+ * the page, so the row below the fold was never seen. The role engine's tree of the block is what getByRole searched;
+ * the DOM reading says whether the button exists and what hides it.
+ */
+export async function nextStepReading(page: Page): Promise<string> {
+  const tree = await page.getByRole("region", { name: "Your next step", exact: true }).first().ariaSnapshot({ timeout: 5_000 })
+    .then(text => text.replace(/\s+/g, " ").trim().slice(0, 700), (error: Error) => `unreadable (${error.message.split("\n")[0].slice(0, 80)})`);
+  const dom = await page.evaluate(readReferredButtons).catch((error: Error) => `unreadable (${error.message.split("\n")[0].slice(0, 80)})`);
+  return `next-step tree: ${tree} | referred buttons: ${dom}`;
 }

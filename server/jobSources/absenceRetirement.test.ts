@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABSENCE_RETIRE_AFTER_MS, LONGEST_PASS_SWEEPS, SWEEP_WINDOW_POSTINGS, shouldRetireUnseen } from "./absenceRetirement";
-import { planCatalogPublication, type StoredCatalogJob } from "./sync";
+import { NO_PASS, planCatalogPublication, type StoredCatalogJob } from "./sync";
 import { publicationReadWhole } from "./boardCursor";
 
 // JOBS-accumulate (owner, 23 Dec 2026, corrected 24 Dec 2026): a posting is retired on repeated evidence, never
@@ -47,15 +47,35 @@ describe("a publication plan closes only what the read could have seen", () => {
   }) as unknown as StoredCatalogJob;
 
   it("closes a posting a whole read did not return", () => {
-    expect(planCatalogPublication([row(new Date(now.getTime() - 2 * 60 * 60_000))], [], now, true).closeIds).toEqual([1]);
+    expect(planCatalogPublication([row(new Date(now.getTime() - 2 * 60 * 60_000))], [], now, true, NO_PASS).closeIds).toEqual([1]);
   });
 
   it("closes nothing a part-read slice did not return", () => {
-    expect(planCatalogPublication([row(new Date(now.getTime() - 2 * 60 * 60_000))], [], now, false).closeIds).toEqual([]);
+    expect(planCatalogPublication([row(new Date(now.getTime() - 2 * 60 * 60_000))], [], now, false, NO_PASS).closeIds).toEqual([]);
   });
 
-  it("retires a posting a part-read board has not shown for two full passes", () => {
-    expect(planCatalogPublication([row(new Date(now.getTime() - 40 * 60 * 60_000))], [], now, false).closeIds).toEqual([1]);
+  // JOBS-absence-by-pass (owner, 24 Dec 2026): the clock is no longer the rule. A part-read board retires a posting
+  // only on the read that completes a pass begun after the posting was last seen, because a window would have to be
+  // longer than a pass whose length is not known until it ends.
+  it("retires nothing on a part-read board, however long the posting has been unseen", () => {
+    expect(planCatalogPublication([row(new Date(now.getTime() - 40 * 60 * 60_000))], [], now, false, NO_PASS).closeIds).toEqual([]);
+  });
+
+  it("retires a posting last seen before the pass this read completed began", () => {
+    const pass = { startedAt: new Date(now.getTime() - 30 * 60 * 60_000), completed: true };
+    expect(planCatalogPublication([row(new Date(now.getTime() - 40 * 60 * 60_000))], [], now, false, pass).closeIds).toEqual([1]);
+  });
+
+  it("keeps a posting seen during the pass this read completed", () => {
+    const pass = { startedAt: new Date(now.getTime() - 30 * 60 * 60_000), completed: true };
+    expect(planCatalogPublication([row(new Date(now.getTime() - 60 * 60_000))], [], now, false, pass).closeIds).toEqual([]);
+  });
+
+  // A pass that ended at a provider cap completes nothing: a board of exactly the cap cannot be told from a truncated
+  // one, so the close filter is handed completed: false and closes nothing.
+  it("retires nothing for a pass that ended at the board's cap", () => {
+    const capPass = { startedAt: new Date(now.getTime() - 30 * 60 * 60_000), completed: false };
+    expect(planCatalogPublication([row(new Date(now.getTime() - 40 * 60 * 60_000))], [], now, false, capPass).closeIds).toEqual([]);
   });
 });
 
@@ -74,12 +94,12 @@ describe("an early stop closes nothing", () => {
   it("closes nothing when the reader stopped on known ids, even with a cleared etag", () => {
     const publication = { notModified: false, whole: false, etag: null, jobs: [] };
     expect(publicationReadWhole(publication)).toBe(false);
-    expect(planCatalogPublication([stored], publication.jobs, now, publicationReadWhole(publication)).closeIds).toEqual([]);
+    expect(planCatalogPublication([stored], publication.jobs, now, publicationReadWhole(publication), NO_PASS).closeIds).toEqual([]);
   });
 
   it("still closes what a whole read did not return", () => {
     const publication = { notModified: false, etag: null, jobs: [] };
     expect(publicationReadWhole(publication)).toBe(true);
-    expect(planCatalogPublication([stored], publication.jobs, now, publicationReadWhole(publication)).closeIds).toEqual([1]);
+    expect(planCatalogPublication([stored], publication.jobs, now, publicationReadWhole(publication), NO_PASS).closeIds).toEqual([1]);
   });
 });

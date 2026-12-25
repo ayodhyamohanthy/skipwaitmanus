@@ -43,10 +43,10 @@ describe("resolve-target anchors on the live tip", () => {
     expect(job).not.toContain("rev-list --first-parent -n");
   });
 
-  it("keeps the fetch, the anchor and the fallback to this run's commit", () => {
+  it("keeps the fetch and the anchor, and no longer falls back to this run's commit when CI reports no green run", () => {
     const job = resolveTargetJob();
     expect(job).toContain("git fetch --no-tags origin main");
-    expect(job).toContain('if [ -z "$target" ]');
-    expect(job).toContain("target=$HEAD_SHA");
+    expect(job).not.toContain('if [ -z "$target" ]');
+    expect(job).not.toContain("target=$HEAD_SHA");
   });
 });

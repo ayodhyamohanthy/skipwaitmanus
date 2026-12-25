@@ -66,6 +66,34 @@ export const BANDED_REFERRAL_CHECKOUT_FAILED = "banded_referral_checkout_failed"
 export const BANDED_DEMO_RUNTIME_UNWIRED = "banded_demo_runtime_unwired";
 
 /**
+ * BANDED-offer-slow-call (24 Dec 2026): one live offer read hung past the client's own 10s bound and nothing in
+ * the log said which call stalled, so the diagnosis had to be rebuilt from the edge. This watch logs one line
+ * per slow read, 8s in and before the client gives up: each leg's own duration, or "pending" for a leg that has
+ * not answered. It carries no payload, no identity and no request data, and the timer is cleared the moment the
+ * read answers, so the route's behaviour and its latency are unchanged.
+ */
+export const BANDED_OFFER_SLOW = "banded_offer_slow";
+export const BANDED_OFFER_SLOW_AFTER_MS = 8_000;
+
+export function slowOfferRead(thresholdMs: number = BANDED_OFFER_SLOW_AFTER_MS) {
+  const startedAt = Date.now();
+  const legs: { leg: string; ms?: number }[] = [];
+  const timer = setTimeout(() => {
+    console.error("[Chargebee] banded offer slow", { code: BANDED_OFFER_SLOW, atMs: Date.now() - startedAt, legs: legs.map(leg => `${leg.leg}=${leg.ms ?? "pending"}`).join(" ") });
+  }, thresholdMs);
+  return {
+    /** Times one leg of the read. The leg's name is the only thing logged about it. */
+    track<T>(leg: string, work: () => Promise<T>): Promise<T> {
+      const entry: { leg: string; ms?: number } = { leg };
+      legs.push(entry);
+      const legStartedAt = Date.now();
+      return work().finally(() => { entry.ms = Date.now() - legStartedAt; });
+    },
+    done: () => clearTimeout(timer),
+  };
+}
+
+/**
  * The demo account's TEST runtime, or a refusal when the switch is on and the TEST keys are not.
  * A missing TEST runtime is a configuration state the buyer is told about, not a server fault.
  */
@@ -144,12 +172,13 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
 
   app.get("/api/chargebee/banded/offer", async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
+    const slowRead = slowOfferRead();
     // QA-demo-test-billing (D-393): the demo seeker sees the offer as on sale
     // even while BANDED_SALES_ENABLED is off for everyone else.
-    const probe = await demoIdentity(req);
+    const probe = await slowRead.track("demo_probe", () => demoIdentity(req));
     const demo = probe ? isDemoTestBillingAccount(probe.account) : false;
     if (!onSale() && !demo) return res.json(bandedOfferResponseSchema.parse({ onSale: false }));
-    const identity = probe ?? await deps.resolveIdentity(req).catch(() => undefined);
+    const identity = probe ?? await slowRead.track("identity", () => deps.resolveIdentity(req).catch(() => undefined));
     const checkout = deps.checkout;
     let runtime: BandedRuntime | null = null;
     try {
@@ -160,12 +189,16 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       runtime = demo && checkout ? bandedRuntime(checkout) : null;
     }
     if (!checkout || !runtime) {
+      slowRead.done();
       console.error("[Chargebee] banded offer 503", { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime) });
       return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNWIRED });
     }
     try {
       const now = (checkout.now ?? (() => new Date()))();
-      const [left, membership] = await Promise.all([checkout.foundingPlacesLeft(runtime.environment, now), identity ? checkout.membership(identity.account.id) : Promise.resolve(null)]);
+      const [left, membership] = await Promise.all([
+        slowRead.track("founding_places", () => checkout.foundingPlacesLeft(runtime.environment, now)),
+        identity ? slowRead.track("membership", () => checkout.membership(identity.account.id)) : Promise.resolve(null),
+      ]);
       return res.json(bandedOfferResponseSchema.parse({
         onSale: true,
         memberPlan: membership?.bandedPlan ?? null,
@@ -174,6 +207,8 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
     } catch (error) {
       console.error("[Chargebee] banded offer error", { code: BANDED_OFFER_UNAVAILABLE }, error);
       return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNAVAILABLE });
+    } finally {
+      slowRead.done();
     }
   });
 

@@ -305,6 +305,98 @@ type MiddlewareEnv = {
 const JOB_REDIRECT_API_ORIGIN = "https://skipwait.me";
 const JOB_REDIRECT_TIMEOUT_MS = 2500;
 
+/**
+ * PERF-explore-company-logos (D-1220, #4992): company logos are served from our own origin at
+ * `/company-logo/<file>` instead of hotlinking commons.wikimedia.org from the browser. The file name is
+ * validated against a plain Commons file-name shape (no paths, queries or other hosts), fetched with a
+ * descriptive user agent, and cached at the edge; a slow or failed upstream leaves the row's initial in
+ * place and never holds the browser open.
+ */
+const COMPANY_LOGO_PREFIX = "/company-logo/";
+const COMPANY_LOGO_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._ ,()'&+-]{0,160}\.(?:svg|png|jpe?g|webp)$/i;
+const COMPANY_LOGO_UPSTREAM = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+const COMPANY_LOGO_USER_AGENT = "skipwait-logo-proxy/1.0 (+https://skipwait.me/llms.txt)";
+const COMPANY_LOGO_WAIT_MS = 1200;
+const COMPANY_LOGO_FETCH_TIMEOUT_MS = 8000;
+const COMPANY_LOGO_CACHE_SECONDS = 7 * 24 * 60 * 60;
+const COMPANY_LOGO_MAX_BYTES = 512 * 1024;
+const COMPANY_LOGO_SECURITY_HEADERS = {
+  "strict-transport-security": "max-age=15552000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+};
+
+/** True when `file` is a plain Commons file name the logo proxy may fetch. */
+export function isAllowedCompanyLogoFile(file: string): boolean {
+  return file.length > 0 && !file.includes("..") && COMPANY_LOGO_FILE_RE.test(file);
+}
+
+/** The decoded file name from a `/company-logo/...` path, or null when the path is not one. */
+export function companyLogoFileFromPath(pathname: string): string | null {
+  if (!pathname.startsWith(COMPANY_LOGO_PREFIX)) return null;
+  const raw = pathname.slice(COMPANY_LOGO_PREFIX.length);
+  if (!raw || raw.includes("/")) return null;
+  try {
+    const file = decodeURIComponent(raw);
+    return isAllowedCompanyLogoFile(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+type LogoCache = {
+  match: (request: Request) => Promise<Response | undefined>;
+  put: (request: Request, response: Response) => Promise<void>;
+};
+
+function logoCache(): LogoCache | null {
+  try {
+    return typeof caches !== "undefined" ? (caches as unknown as { default?: LogoCache }).default ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+const logoCacheKey = (file: string) => new Request(`https://skipwait.invalid/company-logo/${encodeURIComponent(file)}`, { method: "GET" });
+
+/** Fetch one logo from Commons with a descriptive user agent and cache it at the edge; null on any failure. */
+async function fetchCompanyLogo(file: string, cache: LogoCache | null): Promise<Response | null> {
+  try {
+    const upstream = await fetch(`${COMPANY_LOGO_UPSTREAM}${encodeURIComponent(file)}?width=64`, {
+      headers: { accept: "image/*", "user-agent": COMPANY_LOGO_USER_AGENT },
+      signal: AbortSignal.timeout(COMPANY_LOGO_FETCH_TIMEOUT_MS),
+    });
+    const type = upstream.headers.get("content-type") ?? "";
+    if (!upstream.ok || !type.startsWith("image/")) return null;
+    const body = await upstream.arrayBuffer();
+    if (body.byteLength === 0 || body.byteLength > COMPANY_LOGO_MAX_BYTES) return null;
+    const response = new Response(body, {
+      status: 200,
+      headers: {
+        "content-type": type,
+        "cache-control": `public, max-age=${COMPANY_LOGO_CACHE_SECONDS}, immutable`,
+        ...COMPANY_LOGO_SECURITY_HEADERS,
+      },
+    });
+    if (cache) await cache.put(logoCacheKey(file), response.clone()).catch(() => {});
+    return response;
+  } catch {
+    return null;
+  }
+}
+
+/** Same-origin logo response: edge cache first, a short wait for a fast upstream, then the initial (404) while the cache warms. */
+async function companyLogoResponse(context: PagesFunction<MiddlewareEnv>, file: string): Promise<Response> {
+  const cache = logoCache();
+  const hit = cache ? await cache.match(logoCacheKey(file)).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const pending = fetchCompanyLogo(file, cache);
+  const wait = new Promise<null>(resolve => setTimeout(() => resolve(null), COMPANY_LOGO_WAIT_MS));
+  const first = await Promise.race([pending, wait]);
+  if (first) return first;
+  if (context.waitUntil) context.waitUntil(pending.catch(() => null));
+  return new Response(null, { status: 404, headers: { "cache-control": "no-store", ...COMPANY_LOGO_SECURITY_HEADERS } });
+}
+
 /** SEARCH-job-pages-pages: an old `/jobs?job=<id>` link answers 301 to the job's own path when the role is open. */
 async function jobQueryRedirectTarget(env: MiddlewareEnv, id: number): Promise<string | null> {
   const apiOrigin = env.API ? JOB_REDIRECT_API_ORIGIN : env.API_ORIGIN || JOB_REDIRECT_API_ORIGIN;
@@ -359,6 +451,13 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
         });
       }
     }
+  }
+
+  // PERF-explore-company-logos: same-origin company logos, never a browser hotlink to Wikimedia.
+  if (url.pathname.startsWith(COMPANY_LOGO_PREFIX)) {
+    const file = companyLogoFileFromPath(url.pathname);
+    if (!file) return new Response(null, { status: 404, headers: { "cache-control": "no-store", ...COMPANY_LOGO_SECURITY_HEADERS } });
+    return companyLogoResponse(context, file);
   }
 
   const response = await context.next();
