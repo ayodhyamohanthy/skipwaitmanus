@@ -17,12 +17,14 @@ import { pathToFileURL } from "node:url";
 import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf, tasksWithHeadRows } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 import { runQueueGate } from "./queue-gate.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 // D-370 switch; a standalone copy without scripts/sessionPolicy.mjs reads the same test-only variable.
 let MODEL_ROUTES_ENFORCED = globalThis.process?.env?.SKIPWAIT_LEGACY_REVIEW_RULES === "on";
 try { ({ MODEL_ROUTES_ENFORCED } = await import("./sessionPolicy.mjs")); }
 catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
 
-const ASSIGNMENTS = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
+const ROWS = "docs/plans/rows/";
 const SWITCH_ONLY_LINE_LIMIT = 12;
 const TEST_FILE = /\.test\.tsx?$/;
 const SERVER_OR_SHARED = /^(shared|server)\//;
@@ -32,7 +34,8 @@ const git = args => readGitOutput(args);
 /** The branch's own task list, so a row can travel with its code; an unreadable list is no rows. */
 function headTasks() {
   try {
-    return JSON.parse(git(["show", `HEAD:${ASSIGNMENTS}`]))?.tasks ?? null;
+    const head = git(["rev-parse", "HEAD"]);
+    return readRowRegisterAt(head)?.tasks ?? null;
   } catch {
     return null;
   }
@@ -71,7 +74,7 @@ export const solHoldsTask = (taskId, subjects) => solSessionOf(taskId, subjects)
  */
 export function scopeViolations({ owns = [], changed = [], packet = null, lineCounts = new Map() }) {
   const violations = [];
-  const allowed = path => path === ASSIGNMENTS || (packet !== null && path === packet) || owns.some(entry => ownsMatches(entry, path));
+  const allowed = path => path.startsWith(ROWS) || (packet !== null && path === packet) || owns.some(entry => ownsMatches(entry, path));
   const ownsSharedOrServer = owns.some(entry => SERVER_OR_SHARED.test(ownsEntry(entry).pattern));
 
   for (const path of changed) {
@@ -92,7 +95,9 @@ export function scopeViolations({ owns = [], changed = [], packet = null, lineCo
 
 /** Collect what the branch changed, then judge it. Throws only on its own failure. */
 export function checkBranch(taskId) {
-  const doc = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
+  const mainSha = git(["rev-parse", "origin/main"]);
+  const doc = readRowRegisterAt(mainSha);
+  if (!doc) throw new Error(`no readable row register at origin/main (${ROWS})`);
   // QUEUE-row-on-branch: judge a row that arrived on this branch, exactly as if it had landed first.
   const tasks = tasksWithHeadRows(doc.tasks ?? [], headTasks());
   // CI has no task id in hand, only the branch: match it by the slug the picker already uses.

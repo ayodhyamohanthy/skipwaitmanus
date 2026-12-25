@@ -1,0 +1,17 @@
+{
+  "id": "D-100.authz-referral",
+  "title": "Read-only audit: authorization and personal data on the referral, document, block and safety routes",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 3,
+  "lane": "security-audit-referral",
+  "branch": "agent/queue/d100-authz-referral",
+  "status": "done",
+  "syncedTo": "D-260",
+  "dependsOn": [],
+  "note": "D-223 audit of D-100. Exploitable findings stay private (packet rule 1).",
+  "epic": "D-100",
+  "owns": [
+    "docs/reviews/D-100-authz-referral.md"
+  ]
+}

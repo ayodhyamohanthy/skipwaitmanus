@@ -1,0 +1,20 @@
+{
+  "row": "TECH-employer-review-copy",
+  "packet": "docs/plans/TECH-employer-review-copy.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "TECH-employer-review-copy",
+  "title": "Sponsor roles names the review, not a connection problem",
+  "tier": 1,
+  "lane": "tech-employer-review-copy",
+  "branch": "agent/instinct/employer-review-copy",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/TECH-employer-review-copy.md",
+    "docs/plans/assignments.json",
+    "client/src/pages/goal/employer/GoalEmployerOpportunities.tsx",
+    "client/src/pages/goal/employer/employer.goal.test.tsx"
+  ],
+  "note": "16 Dec: a pending employer application saw 'We could not load your opportunities ... Check your connection and try again' because the page read the gate's 403 as a load failure. The page now names the review."
+}

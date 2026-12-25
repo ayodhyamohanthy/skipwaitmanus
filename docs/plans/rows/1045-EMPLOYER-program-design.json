@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEATURE-map-gaps.md",
+  "syncedTo": "D-556",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "priority": "P3",
+  "priorityBy": "D-556",
+  "id": "EMPLOYER-program-design",
+  "title": "Design: employer referral-programme management (eligible roles, bonus rules, approvals, analytics, employer-run leaderboards for its own staff) (D-556)",
+  "lane": "employer-program-design",
+  "branch": "agent/queue/employer-program-design",
+  "owns": [
+    "docs/plans/EMPLOYER-program.md",
+    "docs/plans/FEATURE-map-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Design packet only, no code; pricing and agreements stay with the owner (D-219 (7), D-434 (3))."
+}

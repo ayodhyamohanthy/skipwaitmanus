@@ -1,0 +1,19 @@
+{
+  "id": "DEPLOY-throttle",
+  "title": "P0: catch-up dispatched a deploy after nearly every green CI completion, so the container restarted continuously; wait ten minutes after a deploy that actually shipped",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-throttle.md",
+  "tier": 1,
+  "syncedTo": "D-759",
+  "lane": "deploy-throttle",
+  "branch": "agent/queue/deploy-throttle",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "scripts/deployApiCatchUp.mjs",
+    "scripts/deployApiCatchUp.test.ts",
+    "docs/plans/DEPLOY-throttle.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "19 Dec 2026: five 503s on two routes (GET /api/jobs/results four times, GET /api/jobs/:id once), each inside or within minutes of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and main took merges every few minutes so a dispatch followed nearly every green CI completion. Fix: the decision also reads when the newest finished Deploy API run whose release-gate job succeeded finished, and skips inside ten minutes with a reason naming the window; a run that only skipped at the tip gate does not start the window because it never replaced the container. Nothing is dropped, because the next green main CI re-evaluates. Existing checks untouched. Tests: three minutes after a shipped deploy is a skip naming the window; eleven minutes after it deploys again. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. SUPERSEDED 2026-12-21, closed and not built: scripts/deployApiCatchUp.mjs:106 records 'DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no longer waits between deploys.' Restoring a ten-minute wait between deploys would reverse that call, so this row is closed rather than implemented. If the deploy path ever gets a throttle back it is a new decision with the founder's name on it, not this row."
+}

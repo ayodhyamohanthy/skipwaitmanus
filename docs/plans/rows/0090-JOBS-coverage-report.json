@@ -1,0 +1,22 @@
+{
+  "id": "JOBS-coverage-report",
+  "title": "Weekly coverage numbers (open jobs, readable companies, countries, share of top-1,000 searched companies with a complete list, failures by provider) on /admin and in the Monday ops email",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-global-search.md",
+  "tier": 2,
+  "lane": "jobs-coverage-report",
+  "branch": "agent/queue/jobs-coverage-report",
+  "status": "todo",
+  "syncedTo": "D-515",
+  "dependsOn": [],
+  "owns": [
+    "server/dailyOpsCheck.ts",
+    "server/jobsCoverage.ts",
+    "client/src/pages/goal/admin-ops/",
+    "docs/plans/JOBS-global-search.md"
+  ],
+  "note": "Packet §4.7 (D-501). Any public figure carries its live source and time (D-088); copy never claims all jobs.",
+  "epic": "JOBS-global-search",
+  "needsAccess": "admin-session",
+  "needsAccessReason": "The last acceptance legs are the signed-in live admin panel/API response, account change/recovery, keyboard/screen-reader checks and 1280/390/320 captures, plus the Monday ops email (no test email sent). They need one administrator session on production and a test send of the existing Monday email; the owner holds the admin login and the repository secrets, and no live QA mode signs in to /admin or sends the ops email."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "AUDIT-invite-at-send",
+  "title": "Offer the private invite link on the sent screen of a waiting request (D-429 (3))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 2,
+  "lane": "audit-invite-at-send",
+  "branch": "agent/queue/audit-invite-at-send",
+  "status": "done",
+  "syncedTo": "D-519",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/",
+    "client/src/components/requests/AskInviteSheet.tsx",
+    "client/src/pages/Ask.tsx",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B1. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

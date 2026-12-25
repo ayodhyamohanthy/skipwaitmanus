@@ -1,0 +1,24 @@
+{
+  "row": "D-048",
+  "packet": "docs/plans/D-048-seeker.md",
+  "epic": "D-048-p3",
+  "id": "D-048-p3-onboarding",
+  "title": "W2 /onboarding profile setup",
+  "tier": 2,
+  "lane": "d048-onboard",
+  "branch": "agent/queue/d048-onboarding",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-seeker",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/ProfileSetup.tsx",
+    "client/src/pages/goal/onboarding/**",
+    "client/src/pages/onboardingGoal.test.tsx",
+    "design/goal-ui/captures/onboarding/**"
+  ],
+  "note": "D-134: added by D-048-P-seeker packet; implement only the split-owned paths, keep the goal surface off in production, and follow the packet for tests/captures."
+}

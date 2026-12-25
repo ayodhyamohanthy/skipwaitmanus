@@ -1,0 +1,22 @@
+{
+  "row": "QUEUE",
+  "packet": "docs/plans/QUEUE-deploy-reconcile.md",
+  "syncedTo": "D-890",
+  "status": "done",
+  "epic": "QUEUE",
+  "tier": 1,
+  "dependsOn": [],
+  "id": "QUEUE-deploy-reconcile",
+  "title": "Deploy API livelocked because CI completion queues a run that replaces the pending one; reconcile production with main on a ten-minute clock instead (D-890)",
+  "lane": "queue-deploy-reconcile",
+  "branch": "agent/queue/deploy-reconcile",
+  "owns": [
+    "scripts/deployReconcile.mjs",
+    "scripts/deployReconcile.test.ts",
+    ".github/workflows/deploy-reconcile.yml",
+    "docs/plans/QUEUE-deploy-reconcile.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "Measured 20 Dec 2026: last successful Deploy API run 10:39Z, then 34 runs, 22 cancelled with zero jobs, production stuck on 47fb0d200. Owner direction: a livelock is not a queue, build the reconciliation now."
+}

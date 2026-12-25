@@ -1,0 +1,30 @@
+{
+  "id": "D-048-p3-premium",
+  "title": "W3 /premium: paused legacy sales, no new first-payment bonus, preserved payment recovery (D-366)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-money.md",
+  "tier": 1,
+  "lane": "d048-premium",
+  "branch": "agent/queue/d048-p3-premium",
+  "status": "done",
+  "syncedTo": "D-395",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-money",
+    "D-048-F-goal-check",
+    "PRICING-banded-oct25",
+    "D-048-p3-premium-repair"
+  ],
+  "note": "Nov 21 D-200 execution ruling: preserve original row/branch/status/tier/lane/owns, draft #1254 at d56bf410 and its evidence-bearing block. The bounded D-048-p3-premium-repair child immediately before this row supplies the required current-contract source repair; the parent waits for that actual output and holds no lane under D-134. Historical green CI and prior Fixed/landing markers do not accept the superseded checkout/bonus. docs/plans/D-048-money.md retains no new legacy checkout or first-payment bonus and preserves owned payment recovery, deadlines, sequential retries and account isolation. Required current-main CI, captures and exact-release proof remain; D-370 removes review/model gates. Reconcile this row and R-premium only against the child's accepted implementation/release, never land obsolete #1254 or report application green from docs registration. D-367/D-370 settle separate banded decisions; BANDED-release owns TEST-site QA and activation. No sale switch, provider, price, ledger or unpublished work changes here.",
+  "epic": "D-048-p3",
+  "owns": [
+    "client/src/pages/Premium.tsx (switch only)",
+    "client/src/pages/goal/premium/**",
+    "client/src/pages/premiumGoal.test.tsx",
+    "design/goal-ui/captures/premium/**",
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)",
+    "docs/DECISIONS.md"
+  ]
+}

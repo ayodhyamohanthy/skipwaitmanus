@@ -1,0 +1,18 @@
+{
+  "id": "PROCESS-nextTask-failopen",
+  "title": "Flaky queue test: scripts/nextTask.test.ts fails open case inherits the real CI pull-request event, so test-integrity judges the PR under test and the assertion fails on some branches",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-nextTask-failopen.md",
+  "tier": 2,
+  "syncedTo": "D-759",
+  "lane": "process-nexttask-failopen",
+  "branch": "agent/queue/process-nexttask-failopen",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTask.test.ts",
+    "docs/plans/PROCESS-nextTask-failopen.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "19 Dec 2026: the case 'fails open when it cannot run at all, and says so' spawns scripts/scope-check.mjs with GITHUB_EVENT_NAME=push and expects exit 0 plus 'could not run'. Since the sibling gates were added, the spawn also inherits GITHUB_EVENT_PATH, so test-integrity reads the real pull-request event, judges the pull request under test and returns 1 before scope-check reaches its own fail-open path. It failed on #3589, #3663 and #3664 and passed on #3658, #3659, #3665 and #3668. Fix: clear GITHUB_EVENT_PATH, GITHUB_HEAD_REF and GITHUB_BASE_REF in the spawn env so every gate stands aside and the case tests only scope-check's own fail-open, locally and in CI alike. Test-only change."
+}

@@ -1,32 +1,22 @@
 #!/usr/bin/env node
 /**
- * New queue rows go in their own file, so two lanes adding work never touch the same lines.
+ * PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
  *
- * docs/plans/assignments.json is one JSON array that every lane appends a row to. Two lanes adding
- * unrelated work therefore conflicted on adjacent lines, and on 20 Dec 2026 one pull request took
- * three collisions in twenty-five minutes, each costing a CI cycle.
- *
- * A lane now writes docs/plans/tasks/<number>-<id>.json holding one row, and this script copies any
- * row that assignments.json does not already carry into the end of its tasks array. Existing rows are
- * never read, reordered or rewritten: a status edit still happens in assignments.json exactly as
- * before (scripts/modelProvenance.mjs allows that commit, and the picker's instructions name it), so
- * the picker's read path and every landing instruction stay unchanged.
- *
- * Ordering: files are applied in filename order, so a number sorts a row among the rows added in the
- * same window. Two lanes that pick the same number still never conflict - their filenames differ and
- * the tie breaks on the rest of the name - which is the property the single file could not give.
+ * Before the split, a lane wrote docs/plans/tasks/<number>-<id>.json and this script copied any row the
+ * shared docs/plans/assignments.json did not carry into its tasks array. The register is now the
+ * directory itself, so this script copies any row in docs/plans/tasks/ that docs/plans/rows/ does not
+ * already carry into the next numbered row file. Existing row files are never read, reordered or
+ * rewritten: a status edit happens in the row's own file.
  *
  * Usage: node scripts/taskRows.mjs --check|--write
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { ROWS_DIR, canonicalRowJson, parseRowFile, rowFileOrder, rowFileName } from "./nextTaskCore.mjs";
 
-const ASSIGNMENTS = "docs/plans/assignments.json";
 const TASKS_DIR = "docs/plans/tasks";
 const FIX = "node scripts/taskRows.mjs --write";
-
-const canonical = value => `${JSON.stringify(value, null, 2)}\n`;
 
 /** Row files in application order: by filename, which is what makes the order deterministic. */
 export function readRowFiles(dir = TASKS_DIR) {
@@ -58,23 +48,43 @@ export function readRowFiles(dir = TASKS_DIR) {
     });
 }
 
-/** assignments.json with every row file it does not already carry appended, in filename order. */
-export function mergeRowFiles(source, rows) {
-  const queue = JSON.parse(source);
-  if (!Array.isArray(queue.tasks)) throw new Error(`${ASSIGNMENTS} has no tasks array`);
-  const known = new Set(queue.tasks.map(row => row && row.id));
+/** The row files already in the register directory, in register order. */
+export function readRegisterRows(dir = ROWS_DIR) {
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+  return names
+    .filter(name => name.endsWith(".json") && !name.startsWith("_"))
+    .sort(rowFileOrder)
+    .map(name => ({ name, row: parseRowFile(readFileSync(join(dir, name), "utf8"), `${dir}/${name}`) }));
+}
+
+/** The next free number prefix after the highest one in the register. */
+export function nextRowNumber(rows) {
+  return rows.reduce((max, { name }) => {
+    const match = /^(\d+)-/.exec(name);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0) + 1;
+}
+
+/** The rows in docs/plans/tasks/ that the register does not already carry, in filename order. */
+export function missingRowFiles(register, rows) {
+  const known = new Set(register.map(({ row }) => row.id));
   const seen = new Map();
-  const added = [];
+  const missing = [];
   for (const { name, row } of rows) {
     if (seen.has(row.id)) {
       throw new Error(`${TASKS_DIR}/${seen.get(row.id)} and ${TASKS_DIR}/${name} both declare "${row.id}"`);
     }
     seen.set(row.id, name);
     if (known.has(row.id)) continue;
-    queue.tasks.push(row);
-    added.push(row.id);
+    missing.push({ name, row });
   }
-  return { queue, added };
+  return missing;
 }
 
 export function runTaskRows(args = process.argv.slice(2)) {
@@ -83,18 +93,22 @@ export function runTaskRows(args = process.argv.slice(2)) {
     return 2;
   }
   try {
-    const source = readFileSync(ASSIGNMENTS, "utf8");
-    const { queue, added } = mergeRowFiles(source, readRowFiles());
-    if (added.length === 0) {
-      console.log(`task-rows: ${ASSIGNMENTS} already carries every row in ${TASKS_DIR}`);
+    const register = readRegisterRows();
+    const missing = missingRowFiles(register, readRowFiles());
+    if (missing.length === 0) {
+      console.log(`task-rows: ${ROWS_DIR} already carries every row in ${TASKS_DIR}`);
       return 0;
     }
     if (args[0] === "--check") {
-      console.error(`task-rows: ${added.length} row(s) in ${TASKS_DIR} are missing from ${ASSIGNMENTS}: ${added.join(", ")}. Run: ${FIX}`);
+      console.error(`task-rows: ${missing.length} row(s) in ${TASKS_DIR} are missing from ${ROWS_DIR}: ${missing.map(item => item.row.id).join(", ")}. Run: ${FIX}`);
       return 1;
     }
-    writeFileSync(ASSIGNMENTS, canonical(queue));
-    console.log(`task-rows: added ${added.length} row(s) to ${ASSIGNMENTS}: ${added.join(", ")}`);
+    let number = nextRowNumber(register);
+    for (const { row } of missing) {
+      writeFileSync(join(ROWS_DIR, rowFileName(number, row.id)), canonicalRowJson(row));
+      number += 1;
+    }
+    console.log(`task-rows: added ${missing.length} row(s) to ${ROWS_DIR}: ${missing.map(item => item.row.id).join(", ")}`);
     return 0;
   } catch (error) {
     console.error(`task-rows: ${error.message}`);

@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-501",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "id": "SEARCH-jobs-results-release",
+  "title": "Turn on the built LinkedIn-style /jobs results page (JOBS_RESULTS_V2 true), with captures at 1280/390/320, a live search check and 24 h Sentry",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "lane": "search-jobs-results-release",
+  "branch": "agent/queue/search-jobs-results-release",
+  "owns": [
+    "shared/jobsResults.ts",
+    "shared/jobsResults.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "e2e/jobs-results.e2e.ts",
+    "client/src/pages/jobs/**",
+    "client/src/pages/JobExplorer.tsx",
+    "design/goal-ui/captures/jobs-results-release/**",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+}

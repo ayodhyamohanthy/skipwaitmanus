@@ -1,0 +1,21 @@
+{
+  "id": "SEARCH-website-brand-match",
+  "title": "A company website on another country domain still finds the company (zalando.com finds Zalando, official site zalando.de) (D-423)",
+  "row": "D-174",
+  "packet": "docs/plans/SEARCH-worldwide-gaps.md",
+  "tier": 2,
+  "lane": "search-website-brand",
+  "branch": "agent/queue/search-website-brand-match",
+  "status": "done",
+  "syncedTo": "D-423",
+  "dependsOn": [],
+  "owns": [
+    "server/search.ts",
+    "server/search.test.ts",
+    "server/search.website.test.ts",
+    "docs/plans/SEARCH-worldwide-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Nov 30 (D-423): universal search must reach worldwide companies. Website branch keeps a same-label candidate when no exact domain matches.",
+  "epic": "D-174"
+}

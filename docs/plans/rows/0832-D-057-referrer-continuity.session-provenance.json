@@ -1,0 +1,26 @@
+{
+  "id": "D-057-referrer-continuity.session-provenance",
+  "title": "Carry the signed-in credential in the session token, and keep the sign-in time and session chain when step-up renews the cookie",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-session-provenance",
+  "branch": "agent/queue/d057-continuity-integration",
+  "status": "done",
+  "syncedTo": "D-468",
+  "dependsOn": [
+    "D-057-referrer-continuity.linking",
+    "D-057-referrer-continuity.employment"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/_core/sdk.ts",
+    "server/_core/sdk.session.test.ts",
+    "server/referrerStepUpRoutes.ts",
+    "server/referrerStepUp.test.ts",
+    "server/referrerSessionGate.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Split from the integration row (Dec 4 2026, D-223); lands from the branch its work was built on, so the composed row moved to a fresh branch. Behaviour-preserving: legacy tokens read their account as the credential; no new login method, switch or table."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "GATE-tier-classifier-gaps",
+  "title": "The tier classifier reads every server/db.ts hunk and lists the credit-cycle modules as Tier 1 money (Copilot findings on #1219, D-353 (3))",
+  "row": "D-212",
+  "packet": "docs/plans/D-344-unblock.md",
+  "tier": 2,
+  "lane": "gate-tier-classifier",
+  "branch": "agent/queue/gate-tier-classifier-gaps",
+  "status": "done",
+  "syncedTo": "D-356",
+  "dependsOn": [
+    "PROCESS-session-review-independence"
+  ],
+  "owns": [
+    "scripts/tierClassifyCore.mjs",
+    "scripts/tierClassify.test.ts"
+  ],
+  "note": "Done effective on PR #1247 merge (GPT-6.1 Sol · fa4c), implementation 298e0edf. Every db.ts hunk is classified before Tier 1 reasons are deduplicated; both credit-cycle modules are explicit Tier 1 money. Red-first 3 failed / 17 passed; focused 87/87. Fresh full gate on 0bbb9afb: 7538 passed / 18 skipped, typecheck/build/postbuild passed; initial CI 44028654683 also passed with 8/8 E2E. Main c17d3f7a integrated in 94f50e59; integration typecheck and 186/186 focused tests passed. Historical timeout and isolated fixture pass are retained separately in the packet. Final-candidate required CI and protected merge remain required. Decisions checked through D-356; no product runtime change."
+}

@@ -1,0 +1,25 @@
+{
+  "id": "D-048-p3-dev",
+  "title": "W6 /developers and /developer-console (app registration; Tier 1 until no-secret proof)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-admin.md",
+  "tier": 1,
+  "lane": "d048-dev",
+  "branch": "agent/queue/d048-p3-dev",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-static-frame",
+    "D-048-F-primitives",
+    "D-048-P-admin",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Developers.tsx",
+    "client/src/pages/DeveloperConsole.tsx",
+    "client/src/pages/goal/developers/**",
+    "design/goal-ui/captures/developers/**"
+  ],
+  "note": "Implementation row from the D-048-admin.md packet (AYO-11 design lane). flag: goalSurfaceOn('developers').",
+  "epic": "D-048-p3"
+}

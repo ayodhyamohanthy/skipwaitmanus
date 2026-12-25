@@ -1,0 +1,29 @@
+{
+  "id": "D-048-K-premium",
+  "title": "Delete the old premium design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 1,
+  "lane": "d048-retire-premium",
+  "branch": "agent/queue/d048-k-premium",
+  "status": "done",
+  "syncedTo": "D-416",
+  "dependsOn": [
+    "D-048-R-premium"
+  ],
+  "owns": [
+    "client/src/pages/Premium.tsx",
+    "client/src/pages/goal/premium/**",
+    "client/src/pages/premiumGoal.test.tsx",
+    "client/src/pages/creditPacksOnSale.test.tsx",
+    "client/src/pages/premium.localPrice.test.tsx",
+    "client/src/pages/premium.oneTapSignin.test.tsx",
+    "client/src/pages/premium.packRetirement.test.tsx",
+    "client/src/pages/premium.paymentRecovery.test.tsx",
+    "client/src/pages/premium.promo.test.tsx",
+    "client/src/pages/premium.totalLabel.test.tsx",
+    "client/src/pages/tokenRecovery.routes.test.tsx"
+  ],
+  "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: premium. Built by D-048-p3-premium; released by D-048-R-premium (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
+  "epic": "D-048-p3"
+}

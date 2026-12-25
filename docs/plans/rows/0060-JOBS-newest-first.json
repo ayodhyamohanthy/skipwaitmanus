@@ -1,0 +1,26 @@
+{
+  "id": "JOBS-newest-first",
+  "title": "P0: job lists show the newest jobs first, with each job's posting age; 'Most relevant' stays an option",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-newest-first",
+  "branch": "agent/queue/jobs-newest-first",
+  "status": "done",
+  "syncedTo": "D-611",
+  "dependsOn": [],
+  "owns": [
+    "shared/jobsResults.ts",
+    "shared/jobsResults.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.ts",
+    "client/src/pages/jobs/",
+    "client/public/llms.txt",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.20 (D-611). User surface: Gauge 8/8, Agent 4/4, captures at 1280 and 390.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-611"
+}

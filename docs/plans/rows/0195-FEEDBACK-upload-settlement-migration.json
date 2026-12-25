@@ -1,0 +1,26 @@
+{
+  "id": "FEEDBACK-upload-settlement-migration",
+  "title": "Give Feedback: additive durable R2 multipart-operation receipts and verified migration before screenshot consumers (D-472/D-480)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEEDBACK-give-feedback.md",
+  "tier": 1,
+  "lane": "feedback-upload-settlement-migration",
+  "branch": "agent/queue/feedback-upload-settlement-migration",
+  "status": "done",
+  "syncedTo": "D-515",
+  "dependsOn": [
+    "FEEDBACK-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/*_feedback_upload_settlement.sql",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/feedbackUploadSettlementSchema.test.ts",
+    "server/feedbackUploadSettlementSchema.mysql.test.ts",
+    "server/drizzleSchemaSerializable.test.ts",
+    "docs/plans/FEEDBACK-give-feedback.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "December 9 amendment to D-480 (2)(a). Packet §7.2 and 0152_feedback_upload_settlement.sql add feedbackScreenshotOperations and separate optional SELECT-only metadata. Applied 0140 is unchanged. Fresh SQL and Drizzle installs, replay, preservation and drift tested on MySQL 8.0.43. Verify guarded production apply, checksum and schema before consumers. No backfill, provider call or activation."
+}

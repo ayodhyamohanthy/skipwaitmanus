@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-hired-outcome.md",
+  "syncedTo": "D-736",
+  "status": "todo",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ADMIN-baseline-hired-outcome",
+  "title": "D-018 baseline weekly outcome counts a Hired (closed-by-progress) ask as Expired, not Accepted: classify closed asks by their closing transition",
+  "lane": "admin-baseline-hired-outcome",
+  "branch": "agent/queue/admin-baseline-hired-outcome",
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaseline.test.ts",
+    "docs/plans/ADMIN-baseline-hired-outcome.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-736 CEO review (money and funnel numbers; D-018, D-174, D-434, D-085): server/flowBaseline.ts:40-45 outcomeOf maps status closed to expired, but an accepted request reaches closed through progress only at the Hired milestone (server/db.ts:5423-5427, :5441 action progress toStatus closed; shared/referrerRecord.ts:80 maps closed to hired; getPublicReferralImpact server/db.ts:4511 counts closed only with an acceptance transition). Fixture on main eee280ce3: a Hired ask (approve -> progress intro_made -> interview -> closed), an expired ask (expire) and a legacy closed ask give latest week accepted 0, expired 3 while expiries.total 1 and referredWithin7Days 1. Build hiredClosedIds from transitions where action progress and resultingStatus closed in buildFlowBaseline, pass wasHired to outcomeOf so closed + progress-closed counts accepted and closed otherwise stays expired; update server/flowBaseline.test.ts red-first (hired closed accepted; expire closed expired; legacy closed no transition expired). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
+}

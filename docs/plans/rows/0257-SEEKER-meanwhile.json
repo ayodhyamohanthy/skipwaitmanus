@@ -1,0 +1,29 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-features.md",
+  "syncedTo": "D-478",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "SEEKER-meanwhile",
+  "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
+  "tier": 2,
+  "lane": "seeker-meanwhile",
+  "branch": "agent/queue/seeker-meanwhile",
+  "dependsOn": [],
+  "owns": [
+    "server/similarCompanies.ts",
+    "server/similarCompanies.test.ts",
+    "shared/similarCompanies.ts",
+    "shared/similarCompanies.test.ts",
+    "server/_core/index.ts (switch only)",
+    "client/src/pages/explore/CompanyJobs.tsx",
+    "client/src/pages/explore/companyJobs.test.tsx",
+    "design/goal-ui/captures/meanwhile/**",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "client/src/pages/explore/MeanwhileCompanies.tsx",
+    "client/src/pages/explore/meanwhileCompanies.test.tsx",
+    "docs/plans/TOP-features.md"
+  ],
+  "note": "Dark implementation done via merged PR #2122 (5542d59be), green final/merge CI and canonical 404/no-store proof linked in packet. MEANWHILE_ENABLED stays false; retained release owns enabled canonical acceptance and its 24 h Sentry watch. Same industry/shared function, real current coverage, hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
+}

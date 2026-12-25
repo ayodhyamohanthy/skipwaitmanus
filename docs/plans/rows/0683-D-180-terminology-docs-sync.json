@@ -1,0 +1,16 @@
+{
+  "id": "D-180-terminology-docs-sync",
+  "title": "Record D-180 (referral-only public terminology) and reconcile superseded decision entries (docs only)",
+  "row": "D-180",
+  "packet": null,
+  "tier": 2,
+  "lane": "process",
+  "branch": "agent/coordinator/docs-sync-d180",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "docs/DECISIONS.md",
+    "docs/BRIEF.md"
+  ],
+  "note": "Owner-approved single queue add: the founder's yes (iMessage phonemsg-01M5ND47BAKG2S9TKG8RNE797X, Oct 24 3:41 IST) to Main's narrow question authorizes this one documentation-sync task despite the D-083 reservation, which otherwise stands. Scope: docs only - records D-180 (owner Oct 24 3:33 + 3:35, phonemsg-01M5NCM1K63RW8RRWFCQ4PBT05 / phonemsg-01M5NCR5GJNK9NT0YN0C9559TX) and appends supersession pointers to D-021, D-034, D-050, D-061, D-076, D-148, D-169, D-052, D-059, D-063 plus a BRIEF.md currency note, under the 3:37 full-reconciliation word (phonemsg-01M5NCWCEBVYKGZ6292Z3XBVPZ). No product behavior, pricing, metric or identifier change. Landed on the admitted carrier agent/coordinator/seeker-journey-build; this row's own branch serves future syncs."
+}

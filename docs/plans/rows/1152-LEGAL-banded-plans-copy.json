@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/LEGAL-banded-plans-copy.md",
+  "syncedTo": "D-732",
+  "status": "owner",
+  "epic": "ROADMAP",
+  "tier": 1,
+  "dependsOn": [],
+  "id": "LEGAL-banded-plans-copy",
+  "title": "/terms, /refunds and /cancellations still say new paid plans are not on sale and extra credits are sold as one-off packs: owner-approved wording for the banded plans (D-153, D-219, D-434 (3))",
+  "lane": "legal-banded-plans-copy",
+  "branch": "agent/queue/legal-banded-plans-copy",
+  "owns": [
+    "client/src/pages/Terms.tsx",
+    "client/src/pages/RefundPolicy.tsx",
+    "client/src/pages/CancellationPolicy.tsx",
+    "client/src/pages/policyPages.test.tsx",
+    "docs/plans/LEGAL-banded-plans-copy.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-732 CEO review (D-153, D-219, D-367, D-370, D-434 (3), D-588, D-085): live web 3665fafca /terms says Legacy referral packs are paused, and new paid plans are not on sale right now; /refunds says New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire; /cancellations says New paid plans are not on sale right now. These cancellation rights continue to apply to existing renewing plans. while /pricing, /premium and /plans sell the banded plans and extra referrals. Source lines: Terms.tsx:56, RefundPolicy.tsx:42, CancellationPolicy.tsx:30. Legal text is owner-reserved (D-434 (3)): parked at owner for a one-line yes to the exact proposed sentences in docs/plans/LEGAL-banded-plans-copy.md (plans on sale: Early to Mid and Mid to Senior can be bought, Senior to Executive by application; extra referrals can be bought for the referral levels a plan covers with volume discounts; legacy packs paused; no price stated). After the owner's yes, apply only the approved wording and update policyPages.test.tsx red-first. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or route change."
+}

@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-scorecard-d370.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "PROCESS-scorecard-d370",
+  "title": "Scorecard: stop reporting the Tier 1 independent pass D-370 retired, and name a queue-gate violation (bug fix, path outside owns) instead of 'no queue row'",
+  "tier": 3,
+  "lane": "process-scorecard-d370",
+  "branch": "agent/queue/process-scorecard-d370",
+  "dependsOn": [],
+  "owns": [
+    "scripts/scorecard.mjs",
+    "scripts/scorecard.test.ts",
+    "docs/plans/PROCESS-scorecard-d370.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-370: removed obsolete review metrics. Replay of #2921's five PRs: 0 missing rows, 3 numbered bug branches, 1 nonstandard (#2832). The first parent matched #2748's repointed row; the path outside declared owns is a notice, not a gate failure."
+}

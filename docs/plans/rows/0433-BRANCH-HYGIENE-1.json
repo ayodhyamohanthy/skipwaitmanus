@@ -1,0 +1,13 @@
+{
+  "id": "BRANCH-HYGIENE-1",
+  "title": "Branch cleanup script (dry run first) and the backlog: delete branches that are done and merged, online and offline (D-205)",
+  "row": "D-205",
+  "packet": "docs/plans/BRANCH-HYGIENE.md",
+  "tier": 2,
+  "lane": "repo-hygiene",
+  "branch": "agent/queue/branch-hygiene",
+  "status": "done",
+  "syncedTo": "D-231",
+  "dependsOn": [],
+  "note": "Code landed through #758 (built by Claude Code · da74; review fixes 83119df8, fb344ff8, a46ea06c, c8ed44bd). D-373 (5): the retention hold on #758 no longer stops safe deletes; --apply and --local delete only branches that are done and merged under D-205 (1)-(3). Never delete main, agent/reports/log, the landing slot, unmerged work or any branch of a task that is not done."
+}

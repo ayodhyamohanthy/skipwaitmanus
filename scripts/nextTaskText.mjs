@@ -70,7 +70,9 @@ const nextTask = `Then rerun the preflight (\`docs/BUILD_CONTINUITY.md\`) and ta
 /** D-085: pending work ranked above your own comes first; your own claim stays yours, pushed. */
 /** D-134: where a task's status goes: its own §3b row, or, when several tasks share that row, its line in its packet's Status section. */
 const statusAt = task => task.sharedRow ? `its line in the Status section of ${task.packet ?? "its packet"} (\"${task.id}: ...\"; the §3b row \"${task.row}\" is shared by several tasks, so never edit it)` : `the §3b row \"${task.row}\"`;
-// D-315: work handed out ahead of unfinished dependencies so no session idles; it never lands before them.
+
+/** PROCESS-assignments-per-row (D-1267): a row's own file in docs/plans/rows/, named by its id. */
+const rowFileOf = task => `docs/plans/rows/*-${task.id}.json`;// D-315: work handed out ahead of unfinished dependencies so no session idles; it never lands before them.
 // D-399: work handed out on a row parked for the owner or waiting on a block; it never lands from here.
 const parkedLines = pick => (pick.parked ? [`BUILD AHEAD OF A HOLD (D-399): ${pick.task.id} is not landable now because ${pick.parked}, and nothing else was free, so you build it now instead of waiting. Build only what the packet already decides, on its own branch from current origin/main, and open a draft pull request; never land it, never mark it done, never clear the block yourself. Do not make an owner call in code or docs: prices, plan contents, legal text, the login rule, settings, secrets, spending, a production switch or anything posted in the owner's name stay as written, and each such question goes in ${statusAt(pick.task)} as a question. When the row returns to todo or its block clears, the picker hands its landing out as usual; then merge origin/main into the branch first. If the packet has nothing left to build without the owner's answer, push what you have, report it with \`${CMD} --report review\`, and run the picker again.`] : []);
 // D-407 (4): a quiet built-ahead draft handed out to be kept current; it never lands from here.
@@ -132,7 +134,7 @@ function workSteps(task, who) {
     keepAlive(who),
     // D-370 (owner, Nov 20 2026): green required CI alone lands every pull request at every tier, so a
     // Tier 1 hand-out prints the same landing instruction Tier 2/3 does (PICKER-tier1-wording, D-389).
-    `${land.join(" ")} In that same pull request set this task's "status" to "done" in docs/plans/assignments.json and ${statusAt(task)} to "done — <sha>". ${nextTask}`,
+    `${land.join(" ")} In that same pull request set this task's "status" to "done" in its row file ${rowFileOf(task)} and ${statusAt(task)} to "done — <sha>". ${nextTask}`,
     unclear,
     report(task, who),
   ];
@@ -159,16 +161,16 @@ function resumeSteps(task, who, branch) {
 }
 
 /** D-074: a Tier 1 change lands only as reviewed; a commit pushed after the pass verdict was never reviewed. */
-const unreviewed = pick => `Before you land, take the head commit the pass verdict names on the pull request, or in the reviewer's report note on the board (the newest pass, if there were several), as <reviewed> and run \`git fetch origin && git log --no-merges --name-only --format="%h %s" <reviewed>..origin/${pick.work} ^origin/main\` and \`git log --merges --cc --format="%h %s" <reviewed>..origin/${pick.work} ^origin/main\`. Every commit the first lists, except one that only changes docs/plans/assignments.json (the status commit a landing makes) and one that lists no file at all (an empty picker marker, D-315), and every merge the second shows with a diff hunk (a conflict resolution or an extra change, your own merge included) was never reviewed (D-074): do not land, and report it blocked to the CEO with --report blocked.`;
+const unreviewed = pick => `Before you land, take the head commit the pass verdict names on the pull request, or in the reviewer's report note on the board (the newest pass, if there were several), as <reviewed> and run \`git fetch origin && git log --no-merges --name-only --format="%h %s" <reviewed>..origin/${pick.work} ^origin/main\` and \`git log --merges --cc --format="%h %s" <reviewed>..origin/${pick.work} ^origin/main\`. Every commit the first lists, except one that only changes a row file under docs/plans/rows/ (the status commit a landing makes) and one that lists no file at all (an empty picker marker, D-315), and every merge the second shows with a diff hunk (a conflict resolution or an extra change, your own merge included) was never reviewed (D-074): do not land, and report it blocked to the CEO with --report blocked.`;
 
 // D-344 (7), D-353 (1): a fixed landing checks the head its Fixed marker names, as the review gate does.
-const fixedUnchanged = pick => `Before you land, take the head the newest Fixed marker names (the \`fixed <sha>\` line in its body on ${pick.lock}) as <fixed> and run \`git fetch origin && git log --no-merges --name-only --format="%h %s" <fixed>..origin/${pick.work} ^origin/main\`. Every commit it lists, except the status commit a landing makes (only docs/plans/assignments.json) and an empty picker marker, came after the fix: do not land, and report it blocked to the CEO with --report blocked. The CI review gate applies the same check.`;
+const fixedUnchanged = pick => `Before you land, take the head the newest Fixed marker names (the \`fixed <sha>\` line in its body on ${pick.lock}) as <fixed> and run \`git fetch origin && git log --no-merges --name-only --format="%h %s" <fixed>..origin/${pick.work} ^origin/main\`. Every commit it lists, except the status commit a landing makes (only a row file under docs/plans/rows/) and an empty picker marker, came after the fix: do not land, and report it blocked to the CEO with --report blocked. The CI review gate applies the same check.`;
 
 const reviewSteps = (pick, who) => steps([
   `Before reading any code, record the head you review: \`git fetch origin && git rev-parse origin/${pick.work}\` gives <reviewed>; review exactly that commit, whatever arrives later, in its own worktree: \`git worktree add --detach ${worktreeDirFor(`review-${slugOf(pick.work)}`, who)} <reviewed>\` ${REUSE}, then \`${INSTALL}\` there before any test: ${INSTALL_WHY}`,
   pick.packet ? `Review the packet and its rows (not implementation code) on ${pick.work}; read docs/BRIEF.md and follow docs/DELEGATION.md §6, reproducing its claims.` : `Read docs/BRIEF.md and ${pick.task.packet}, then review exactly as docs/DELEGATION.md §6 says, reproducing every claim yourself.`,
   `Before posting, run \`git fetch origin && git log --no-merges --format="%h %s" <reviewed>..origin/${pick.work} ^origin/main\`: if it lists anything, review those commits too and record the new head as <reviewed>, or return findings. Name <reviewed> with your verdict, never a fresh rev-parse: a lander checks that nothing but clean merges of main came after it. Post it on the pull request if your tools can; if they cannot (git-only access), put "reviewed <reviewed>" in the note of a \`${CMD} --report review\` instead. The \`--verdict\` marker below is the record and is a plain git push: a GitHub review is never required.`,
-  pick.packet ? `Pass: run \`${CMD} --verdict pass --task ${pick.task.id} --as "${who}"\`. Then re-run the failed CI jobs on the same exact head of ${pick.pr}. Keep the row at its packet stage; the existing D-190 packet landing follows only green CI and its independent pass.` : `Pass: run \`${CMD} --verdict pass --task ${pick.task.id} --as "${who}"\`. If you land it, first run the check in the landing steps: a commit after the one you reviewed, other than merges of main and the status commit, means do not land; report it blocked (D-074). Merge the latest origin/main into ${pick.work}, set this task's "status" to "done" in docs/plans/assignments.json, push, then: ${land.join(" ")} Set ${statusAt(pick.task)} to "done — <sha>".`,
+  pick.packet ? `Pass: run \`${CMD} --verdict pass --task ${pick.task.id} --as "${who}"\`. Then re-run the failed CI jobs on the same exact head of ${pick.pr}. Keep the row at its packet stage; the existing D-190 packet landing follows only green CI and its independent pass.` : `Pass: run \`${CMD} --verdict pass --task ${pick.task.id} --as "${who}"\`. If you land it, first run the check in the landing steps: a commit after the one you reviewed, other than merges of main and the status commit, means do not land; report it blocked (D-074). Merge the latest origin/main into ${pick.work}, set this task's "status" to "done" in its row file ${rowFileOf(pick.task)}, push, then: ${land.join(" ")} Set ${statusAt(pick.task)} to "done — <sha>".`,
   `Findings: list each with file:line, severity and the failing test to add first, then run \`${CMD} --verdict findings --task ${pick.task.id} --as "${who}"\` and stop. The verdict moves the task to its fix stage; you never fix code you reviewed.`,
   `Run \`${CMD} --heartbeat --as "${who}"\` before any long step: a review lock nobody has pushed to for 2 hours goes to the next agent (D-085).`,
   report(pick.task, who),
@@ -188,7 +190,7 @@ const greenSteps = (pick, who) => steps([
   "Fix the failure red-first on the same branch (never skip, weaken or delete a test), merge the latest origin/main, re-run the full gate, push, and wait until every check on that exact commit is green.",
   keepAlive(who),
   // D-370 (owner, Nov 20 2026): a green Tier 1 pull request lands like Tier 2/3; no review stage is handed out.
-  `Then land it: ${land.slice(1).join(" ")} In that same pull request set this task's "status" to "done" in docs/plans/assignments.json and ${statusAt(pick.task)} to "done — <sha>". ${nextTask}`,
+  `Then land it: ${land.slice(1).join(" ")} In that same pull request set this task's "status" to "done" in its row file ${rowFileOf(pick.task)} and ${statusAt(pick.task)} to "done — <sha>". ${nextTask}`,
   report(pick.task, who),
 ]);
 
@@ -196,8 +198,8 @@ const greenSteps = (pick, who) => steps([
 const packetLandSteps = (pick, who) => steps([
   `Take the landing slot first: agent/queue/landing (first push wins; a quiet slot is free after 30 minutes). Keep it alive during deploys with \`${CMD} --heartbeat --as "${who}"\`.`,
   worktree(pick.work, who),
-  `Read docs/BRIEF.md and the §3b row "${pick.task.row}". Merge the latest origin/main into ${pick.work} (never rebase). In docs/plans/assignments.json keep every row main has unchanged and add only the packet's rows (D-183); never push to the lock branch except that merge and its conflict resolution.`,
-  "Run `node -e \"import('./scripts/nextTaskCore.mjs').then(async c => { const fs = await import('node:fs'); console.log(JSON.stringify(c.validateAssignments(JSON.parse(fs.readFileSync('docs/plans/assignments.json', 'utf8')), p => fs.existsSync(p), c.parseDecisionRegister(fs.readFileSync('docs/DECISIONS.md', 'utf8'))))) })\"` (validateAssignments must print []) and `pnpm vitest run scripts/`; both must pass before you land.",
+  `Read docs/BRIEF.md and the §3b row "${pick.task.row}". Merge the latest origin/main into ${pick.work} (never rebase). In docs/plans/rows/ keep every row main has unchanged and add only the packet's rows (D-183); never push to the lock branch except that merge and its conflict resolution.`,
+  "Run `node -e \"import('./scripts/nextTaskCore.mjs').then(async c => { const fs = await import('node:fs'); console.log(JSON.stringify(c.validateAssignments(c.readRowRegister(), p => fs.existsSync(p), c.parseDecisionRegister(fs.readFileSync('docs/DECISIONS.md', 'utf8'))))) })\"` (validateAssignments must print []) and `pnpm vitest run scripts/`; both must pass before you land.",
   `Land under D-082: wait until every check on that exact head of ${pick.pr} is green and main's own CI is green, then merge with GitHub's "Create a merge commit" button pinned to that head (never squash or rebase-merge, D-134 (6)). If main moved, merge it again, re-run the two checks above and wait for the new head's checks; never force-push. If anything goes red, revert your merge before anything else.`,
   keepAlive(who),
   `After main's CI and any deploys finish, release the landing slot: \`${CMD} --landed --task ${pick.task.id} --as "${who}"\`.`,
@@ -210,8 +212,8 @@ const landSteps = (pick, who) => pick.packet ? packetLandSteps(pick, who) : step
   `Read docs/BRIEF.md and the §3b row "${pick.task.row}". Merge the latest origin/main into ${pick.work} and re-run the full gate yourself; never land on someone else's word.`,
   ...(pick.tier1 ? [pick.fixed ? fixedUnchanged(pick) : unreviewed(pick)] : []),
   pick.tier1
-    ? `Set this task's "status" to "done" in docs/plans/assignments.json, push, then: ${land.join(" ")} Set ${statusAt(pick.task)} to "done — <sha>".`
-    : `${land.join(" ")} In that same pull request set this task's "status" to "done" in docs/plans/assignments.json and ${statusAt(pick.task)} to "done — <sha>".`,
+    ? `Set this task's "status" to "done" in its row file ${rowFileOf(pick.task)}, push, then: ${land.join(" ")} Set ${statusAt(pick.task)} to "done — <sha>".`
+    : `${land.join(" ")} In that same pull request set this task's "status" to "done" in its row file ${rowFileOf(pick.task)} and ${statusAt(pick.task)} to "done — <sha>".`,
   keepAlive(who),
   `After main's CI and both deploys finish, release the landing slot: \`${CMD} --landed --task ${pick.task.id} --as "${who}"\`.`,
   report(pick.task, who),
@@ -220,12 +222,12 @@ const landSteps = (pick, who) => pick.packet ? packetLandSteps(pick, who) : step
 // A claimed lock always exists on origin (the claim pushed it), so the worktree tracks it; branching from main would lose the claim marker.
 const architectSteps = (pick, who, claimed) => steps([
   `git fetch origin && git worktree add ${worktreeDirFor(`architect-${slugOf(pick.lock)}`, who)} ${pick.lockExists || claimed ? pick.lock : `-b ${pick.lock} origin/main`} ${REUSE}. Then run \`pnpm install\` before your first \`pnpm check\`: a fresh worktree has no dependencies, and missing ones fail as TS2688/TS5101 (REGISTER-520, Oct 24). Never force-push this branch: its first commit is your claim.`,
-  `Read the §3b row "${pick.task.row}", the task's note in docs/plans/assignments.json and every decision it names in docs/DECISIONS.md.`,
+  `Read the §3b row "${pick.task.row}", the task's note in its row file under docs/plans/rows/ and every decision it names in docs/DECISIONS.md.`,
   ...(pick.packetFindingsCommit ? [
     `Address the recorded packet findings (verdict ${pick.packetFindingsCommit.slice(0, 8)}) on ${pick.lock} and push your correction. Then run \`${CMD} --fixed --task ${pick.task.id} --as "${who}"\` to bind the fix to the published packet head. Required CI and the existing review gate decide whether it can land.`,
   ] : [
     "Write the packet in docs/plans/ exactly as docs/DELEGATION.md describes (goal, binding rules quoted, current behaviour verified in code with file:line, rulings, files in and out of scope, red-first tests, definition of done, review checklist, stop-and-ask). Any session records its rulings as register entries marked \"decided under D-200\" (D-200: no model holds the pen alone). A choice that changes an owner decision (prices, plan contents, legal text, live money, the login rule, referrer fairness) goes to the owner as `--report blocked` with the question; any other gap gets a stated, changeable assumption in the packet (D-109).",
-    `In the same pull request update docs/plans/assignments.json: a packet-only task (its note says so: its work is the rows it adds) gets "status": "done" and its rows are added exactly as its packet's list gives them (the D-048 split, or the packet the CEO wrote); any other task gets its "packet", "status": "todo" and "syncedTo" set to the newest entry in docs/DECISIONS.md (its last row), so the next \`${CMD}\` hands it to a builder (D-134, D-202).`,
+    `In the same pull request update the row files under docs/plans/rows/: a packet-only task (its note says so: its work is the rows it adds) gets "status": "done" and its rows are added exactly as its packet's list gives them (the D-048 split, or the packet the CEO wrote); any other task gets its "packet", "status": "todo" and "syncedTo" set to the newest entry in docs/DECISIONS.md (its last row), so the next \`${CMD}\` hands it to a builder (D-134, D-202).`,
   ]),
   `${pick.packetFindingsCommit ? "Re-run required CI on the exact corrected head. Another session lands the packet when eligible (D-190)." : "Land it like any docs change (D-082: pull request, every check green on that exact commit)."} ${keepAlive(who)}`,
   report(pick.task, who),
@@ -253,7 +255,7 @@ const unblockSteps = (pick, who) => {
       `Newer reports after the standing block (oldest first):\n${newerLines.join("\n")}\nRead these newer reports before ruling; a builder may have recorded an owner's word.`,
     ] : []),
     `Read the row "${pick.task.row}", its branch and pull request, and every decision it names.`,
-    "Decide it under D-200 (any session that neither raised the block nor holds the task may: the best evidence wins, D-032) and record the ruling in docs/DECISIONS.md, or, if the call changes an owner decision (prices, plan contents, legal text, live money, the login rule, referrer fairness), set the task's status to \"owner\" in docs/plans/assignments.json and put the question to the owner. A missing permission, tool or setting (a GitHub review you cannot post, an API that answers 403, missing node_modules) is not a ruling: record the verdict with --verdict, run pnpm install, or name the exact owner click needed, and move on.",
+    "Decide it under D-200 (any session that neither raised the block nor holds the task may: the best evidence wins, D-032) and record the ruling in docs/DECISIONS.md, or, if the call changes an owner decision (prices, plan contents, legal text, live money, the login rule, referrer fairness), set the task's status to \"owner\" in its row file under docs/plans/rows/ and put the question to the owner. A missing permission, tool or setting (a GitHub review you cannot post, an API that answers 403, missing node_modules) is not a ruling: record the verdict with --verdict, run pnpm install, or name the exact owner click needed, and move on.",
     `Run \`${CMD} --heartbeat --as "${who}"\` before any long step: an unblock lock nobody has pushed to for 2 hours goes to the next session (D-085, D-200).`,
     `Report before you land the ruling's pull request (once it lands from the unblock lock, the lock no longer names you): \`${CMD} --report review --task ${pick.task.id} --as "${who}" --note "<the ruling>"\`. That newer report releases every priority below it. Then answer the team where it will see it (the row and the pull request) and land the ruling.`,
     `If you cannot decide it either, report it \`blocked\` with the question: your unblock lock then stops holding anyone off, and the next session that did not raise the block takes it.`,
@@ -261,10 +263,10 @@ const unblockSteps = (pick, who) => {
 };
 
 const ceoSteps = () => steps([
-  `Read the board above: every priority, top down, green or not, and the latest report from its team. A red or blocked priority comes first in its own lane: unblock any block you neither raised nor hold the task of (decide it under D-200, or move the task to "owner" in docs/plans/assignments.json and ask the owner) before anything in that lane or depending on it moves; independent lower work proceeds in parallel (D-309).`,
-  "Session-start sync (AGENTS.md §0): fetch main, read the newest entries in docs/DECISIONS.md, the queue (docs/plans/assignments.json, plan §3b) and plan §6; show the owner every decision since your last session.",
+  `Read the board above: every priority, top down, green or not, and the latest report from its team. A red or blocked priority comes first in its own lane: unblock any block you neither raised nor hold the task of (decide it under D-200, or move the task to "owner" in its row file under docs/plans/rows/ and ask the owner) before anything in that lane or depending on it moves; independent lower work proceeds in parallel (D-309).`,
+  "Session-start sync (AGENTS.md §0): fetch main, read the newest entries in docs/DECISIONS.md, the queue (docs/plans/rows/, plan §3b) and plan §6; show the owner every decision since your last session.",
   "Re-analyse the business against the goal (the go-to global site for referrals, getting people referred faster, D-010/D-026): what is live, what the money and funnel numbers say (D-018 panel, D-054 analytics, D-065 money check), supply (D-064), and what users hit that we have not fixed. Find the highest-leverage gap.",
-  "Turn it into decisions for the owner (rate each 1-10, give the strongest counter-argument, D-023), packets (docs/plans/, D-074) and the queue order in docs/plans/assignments.json (any session may add or reorder rows through a docs pull request that says why, D-200).",
+  "Turn it into decisions for the owner (rate each 1-10, give the strongest counter-argument, D-023), packets (docs/plans/, D-074) and the queue order in docs/plans/rows/ (any session may add or reorder rows through a docs pull request that says why, D-200).",
   "Land those docs through a pull request with every check green (D-082). Then run the picker again: Claude Code sessions take builds like any other session once rows are open (D-200).",
 ]);
 
@@ -275,7 +277,7 @@ const resyncSteps = (pick, who, register = null) => {
   return steps([
     `git fetch origin && git worktree add ${worktreeDirFor(`architect-${slugOf(pick.lock)}`, who)} ${pick.lockExists ? pick.lock : `-b ${pick.lock} origin/main`} ${REUSE}. Never force-push this branch: its first commit is the claim.`,
     `Read the decisions newer than this task's stamp (${since}), then the task's packet and the code paths it changes. If one of them changes what the packet says, the decision wins (D-032).`,
-    `Re-sync the packet in docs/plans/: record how each newer decision changes it, or that the rule is unaffected, and set this task's "syncedTo" to "${newest}" in docs/plans/assignments.json in the same commit. This is a docs change only: no code, no new behaviour.`,
+    `Re-sync the packet in docs/plans/: record how each newer decision changes it, or that the rule is unaffected, and set this task's "syncedTo" to "${newest}" in its row file under docs/plans/rows/ in the same commit. This is a docs change only: no code, no new behaviour.`,
     `Land it like any docs change: a pull request with every check green on that exact commit (D-082; a conflict-free docs change uses focused checks, Oct 23). ${keepAlive(who)}`,
     report(pick.task, who),
   ]);
@@ -294,7 +296,7 @@ const mergedPrResyncSteps = (pick, who, date) => {
     `git fetch origin && git worktree add ${worktreeDirFor(`architect-${slugOf(pick.lock)}`, who)} ${pick.lockExists ? pick.lock : `-b ${pick.lock} origin/main`} ${REUSE}. Never force-push this branch: its first commit is the claim.`,
     `This is a verification re-sync (D-986), never a build: pull request #${pr.number} from this row's own branch ${pick.task.branch} merged (merge ${pr.mergeSha.slice(0, 9)}) while the row is still "${pick.task.status}" with no landed report. Do not rebuild the row or push to ${pick.task.branch}.`,
     `Read ${pick.task.packet} and verify the remaining live acceptance it names against the merged pull request #${pr.number} and the live site; record what passed and what did not in the packet Status section. A merged pull request alone never marks the row done.`,
-    `In docs/plans/assignments.json, set ${pick.task.id}'s "status" to "done" only when every remaining live acceptance leg is verified, preserving its "syncedTo", "owns", "note" and every other field; otherwise leave the row open with the remaining leg recorded. When you mark it done, also set its packet Status line to "done — <sha>".`,
+    `In its row file under docs/plans/rows/, set ${pick.task.id}'s "status" to "done" only when every remaining live acceptance leg is verified, preserving its "syncedTo", "owns", "note" and every other field; otherwise leave the row open with the remaining leg recorded. When you mark it done, also set its packet Status line to "done — <sha>".`,
     `If the row stays open, in the same commit move its "branch" to the fresh carrier ${carrier} and change no other field but "dependsOn" (D-1209): pull request #${pr.number} on ${pick.task.branch} would otherwise hand this same verification out again. If another row owns the remaining leg, add that row to "dependsOn"; if the leg waits on the owner or a held release, say so in the packet Status so the next session reports it blocked instead of rebuilding.`,
     `Land the packet edit like any docs change: a pull request with every check green on that exact commit (D-082; a conflict-free docs change uses focused checks, Oct 23). ${keepAlive(who)}`,
     report(pick.task, who),
@@ -303,7 +305,7 @@ const mergedPrResyncSteps = (pick, who, date) => {
 /** D-942: a latest landed report whose assignment row is not done is re-synced: mark the row done, never rebuild it. */
 const landedReportResyncSteps = (pick, who) => steps([
   `git fetch origin && git worktree add ${worktreeDirFor(`architect-${slugOf(pick.lock)}`, who)} ${pick.lockExists ? pick.lock : `-b ${pick.lock} origin/main`} ${REUSE}. Never force-push this branch: its first commit is the claim.`,
-  `Read the latest landed report for ${pick.task.id} and the merged pull request it names, then in docs/plans/assignments.json set ${pick.task.id}'s "status" to "done", preserving its "syncedTo", "owns", "note" and every other field (D-942). Change no other row's status and do not rewrite the report stream.`,
+  `Read the latest landed report for ${pick.task.id} and the merged pull request it names, then in its row file under docs/plans/rows/ set ${pick.task.id}'s "status" to "done", preserving its "syncedTo", "owns", "note" and every other field (D-942). Change no other row's status and do not rewrite the report stream.`,
   `If you hold the row's part (you built, reviewed, fixed, landed or unblocked it, or you are the CEO), emit its landed report: \`${CMD} --report landed --task ${pick.task.id} --as "${who}" --note "<PR and main reference>"\` (D-085).`,
   `Land it like any docs change: a pull request with every check green on that exact commit (D-082; a conflict-free docs change uses focused checks, Oct 23). ${keepAlive(who)}`,
   report(pick.task, who),

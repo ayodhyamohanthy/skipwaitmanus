@@ -1,0 +1,25 @@
+{
+  "id": "MATCH-best-bets-release",
+  "title": "Turn on deterministic Best Referral Bets (BEST_BETS_ENABLED true) after 1280/390/320 captures, zero-profile fallback check and 24 h Sentry watch (D-456, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-features.md",
+  "tier": 2,
+  "lane": "match-best-bets-release",
+  "branch": "agent/queue/match-best-bets-release-complete",
+  "status": "done",
+  "syncedTo": "D-539",
+  "dependsOn": [
+    "MATCH-best-bets",
+    "SEARCH-jobs-index-release"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/bestBets.ts",
+    "shared/bestBets.test.ts",
+    "design/goal-ui/captures/match-best-bets/**",
+    "docs/plans/TOP-features.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-456/D-475/D-497/D-539. Released by MATCH-best-bets-release (DeepSeek V4.1 Flash · c0ae, Dec 18 2026, branch agent/queue/match-best-bets-release-complete): BEST_BETS_ENABLED = true in shared/bestBets.ts (rollback: false). Local proof: design/goal-ui/captures/match-best-bets/ renders the real GET /api/best-bets route + getBestBets ranking over an in-memory store with fictional fixtures at 1280/390/320 for enabled bets and zero-profile prompt (zero overflow, zero serious axe findings, local-proof.json hashes + source commit); shared switch spec red-first then flip; 8 focused suites / 113 tests, pnpm check, token audit, migration lint, deploy-trigger check and build pass. Canonical signed-in on-state check follows the release deploy; 24 h Sentry watch follows the flip as monitoring (D-497)."
+}

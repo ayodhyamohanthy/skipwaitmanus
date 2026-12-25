@@ -8,16 +8,18 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { bugIssueBranchMatches, eligibleBugIssue, isDocumentPath, parseBugIssueBranch, slugOf, tasksWithHeadRows } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 
-const ASSIGNMENTS = "docs/plans/assignments.json";
-const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
+// PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
+const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row under docs/plans/rows/ with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const BUG_ISSUE_UNKNOWN = "queue-gate: the bug issue could not be verified as an open eligible issue; refusing this issue-fix branch.";
 const git = args => readGitOutput(args);
 
 /** The branch's own task list, so a row can travel with its code; an unreadable list is no rows. */
 function headTasks() {
   try {
-    return JSON.parse(git(["show", `HEAD:${ASSIGNMENTS}`]))?.tasks ?? null;
+    const head = git(["rev-parse", "HEAD"]);
+    return readRowRegisterAt(head)?.tasks ?? null;
   } catch {
     return null;
   }

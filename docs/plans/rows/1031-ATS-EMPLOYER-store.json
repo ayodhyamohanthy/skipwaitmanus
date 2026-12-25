@@ -1,0 +1,34 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ATS-employer-submit.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 1,
+  "dependsOn": [
+    "ATS-EMPLOYER-contracts"
+  ],
+  "id": "ATS-EMPLOYER-store",
+  "title": "Employer ATS connection store: additive connections/submissions tables and guarded migration, encrypted credential vault, consent record, cross-company isolation and privacy erasure (D-179, D-553)",
+  "lane": "ats-employer-store",
+  "branch": "agent/queue/ats-employer-store",
+  "owns": [
+    "drizzle/schema.ts",
+    "drizzle/deploy/*_ats_employer_submit.sql",
+    "e2e/ats-employer-submit-migration.e2e.ts",
+    "server/schemaReconcile.ts",
+    "server/atsEmployerStore.ts",
+    "server/atsEmployerStore.test.ts",
+    "server/atsCredentialVault.ts",
+    "server/atsCredentialVault.test.ts",
+    "server/privacyErasureSteps.ts",
+    "server/privacyErasureSteps.test.ts",
+    ".env.example",
+    "src/worker.ts",
+    "server/configContract.test.ts",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Build row split from ATS-employer-submit (D-179, D-553). Additive atsEmployerConnections and atsEmployerSubmissions schema + next-free guarded migration proved apply-twice; org-scoped store with cross-company predicates and tests; consent record; AES-256-GCM credential vault using server-only ATS_CREDENTIALS_KEY (.env.example, src/worker.ts passthrough, config-contract test), never plaintext in DB/logs; receipt/reconcile fields; privacy erasure. Schema-dependent code lands only after the migration is verified; no live provider call, agreement or spend."
+}

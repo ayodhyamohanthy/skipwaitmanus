@@ -1,0 +1,22 @@
+{
+  "id": "D-048-p3-employer-billing",
+  "title": "W6 /employer/billing",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-employer.md",
+  "tier": 1,
+  "lane": "d048-employer",
+  "branch": "agent/queue/d048-p3-employer-billing",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-p3-employer",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/EmployerBilling.tsx",
+    "client/src/pages/goal/employer-billing/**",
+    "design/goal-ui/captures/employer-billing/**"
+  ],
+  "note": "Implementation row from the D-048-employer.md packet (AYO-11 design lane). flag: goalSurfaceOn('employer-billing'); money lines from shared sources only.",
+  "epic": "D-048-p3"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "AGENT-READ-company-pages",
+  "title": "Company pages readable by agents, LLMs and search without JavaScript: prerendered facts, request link and Organization JSON-LD for every directory company (D-443, D-445)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "agent-read-company-pages",
+  "branch": "agent/queue/agent-read-company-pages",
+  "status": "done",
+  "syncedTo": "D-438",
+  "dependsOn": [],
+  "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
+  "epic": "ROADMAP"
+}

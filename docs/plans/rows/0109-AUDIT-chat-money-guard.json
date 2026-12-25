@@ -1,0 +1,26 @@
+{
+  "id": "AUDIT-chat-money-guard",
+  "title": "Rule-based money-request notice in chats (no AI, nothing leaves the server) with one-tap report, behind a switch (off)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 1,
+  "lane": "audit-chat-money-guard",
+  "branch": "agent/queue/audit-chat-money-guard",
+  "status": "todo",
+  "syncedTo": "D-490",
+  "dependsOn": [],
+  "owns": [
+    "server/dmRoutes.ts",
+    "server/chatMoneyGuard.ts",
+    "server/chatMoneyGuard.test.ts",
+    "shared/chatMoneyGuard.ts",
+    "client/src/pages/conversation/",
+    "server/privateReferralRoutes.ts",
+    "server/safetyRoutes.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B4-5. Reproduce first, then fix.",
+  "epic": "GAPS-dec9",
+  "needsAccess": "demo-accounts",
+  "needsAccessReason": "the D-393 sandbox conversation between the fixed demo seeker and referrer accounts with matching and clean messages at 1280 and 390, and the one-tap report reaching the admin queue, need the demo credentials (repository secrets; no session holds them) and a sandbox conversation; no live QA mode covers the chat money guard (the safety mode covers reports, blocks and suggestions, not chat)."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "FIX-admin-catalog-signin",
+  "title": "/admin/catalog-sync offers Sign in as administrator when the dry run answers 401/403, instead of an error and a reload loop (owner report Nov 26, D-408 (3))",
+  "row": "D-212",
+  "packet": "docs/plans/FIX-admin-catalog-signin.md",
+  "tier": 2,
+  "lane": "admin-catalog-signin",
+  "branch": "agent/queue/fix-admin-catalog-signin",
+  "status": "done",
+  "syncedTo": "D-408",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/admin-money/GoalAdminCatalogSync.tsx",
+    "client/src/pages/goal/admin-money/adminCatalogSignIn.goal.test.tsx",
+    "docs/plans/FIX-admin-catalog-signin.md"
+  ],
+  "note": "Unblocks the owner's BANDED-release step (the catalog dry run). Client copy and state only.",
+  "epic": "D-212"
+}

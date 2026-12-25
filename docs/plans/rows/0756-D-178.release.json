@@ -1,0 +1,25 @@
+{
+  "id": "D-178.release",
+  "title": "Release D-178: canonical D-393 demo sandbox on skipwait.me (connect, propose, approve, one debit, decline, revoke, shortfall); D-410 demo-only proof",
+  "row": "D-178",
+  "packet": "docs/plans/D-178-agent-portal-access.md",
+  "tier": 1,
+  "lane": "d178-release",
+  "branch": "agent/queue/d178-release",
+  "status": "done",
+  "syncedTo": "D-410",
+  "epic": "D-178",
+  "owns": [
+    "docs/plans/D-178-agent-portal-access.md"
+  ],
+  "dependsOn": [
+    "D-178.gate",
+    "D-178.grant",
+    "SKIPPY-6",
+    "D-178.read",
+    "D-178.screen",
+    "SKIPPY-redteam",
+    "D-178.mcp-grant"
+  ],
+  "note": "Packet section 5 row 6 and section 8. D-410 authorizes proof on https://skipwait.me in the D-393 sandbox with exactly the demo seeker and demo referrer; existing allow-list = demo seeker, assistant switch off for every other account, one keyed debit from the demo seeker's free allowance across retries. No real person, employer or payment, second container, new spend or other production setting change. Require OAuth/MCP -> proposal -> /approve -> demo referrer /queue assistant label; decline, revoke mid-flight, shortfall; run link, exact web/API SHAs, keyed ledger rows and inspected 1280/390 captures; withdraw created requests. Acceptance UNVERIFIED and remaining work (D-407); general activation stays the owner's word. Dependencies and required CI still gate landing (D-370; no independent review)."
+}

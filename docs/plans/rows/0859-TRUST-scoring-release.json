@@ -1,0 +1,23 @@
+{
+  "id": "TRUST-scoring-release",
+  "title": "Flip TRUST_SCORING_ENABLED = true after 1280/390/320 captures, zero-PII pre-accept proof & 24h Sentry watch (D-478)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TRUST-two-sided-scoring.md",
+  "tier": 2,
+  "lane": "trust-scoring-release",
+  "branch": "agent/queue/trust-scoring-release",
+  "status": "done",
+  "syncedTo": "D-545",
+  "dependsOn": [
+    "TRUST-scoring-ui"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/twoSidedScoring.ts",
+    "shared/twoSidedScoring.test.ts",
+    "design/goal-ui/captures/trust-scoring/**",
+    "docs/plans/TRUST-two-sided-scoring.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-478 v1.1 release acceptance gate behind TRUST_SCORING_ENABLED = true. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+}

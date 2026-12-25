@@ -1,0 +1,25 @@
+{
+  "id": "ADMIN-support-view",
+  "title": "One admin support page per person: identity, wallet and ledger, requests and why each waits or failed, activity, links to existing fixes, trouble signals and Try this in the sandbox; no impersonation (D-393)",
+  "row": "D-212",
+  "packet": "docs/plans/ADMIN-support-view.md",
+  "tier": 1,
+  "lane": "admin-support-view",
+  "branch": "agent/queue/admin-support-view",
+  "status": "done",
+  "syncedTo": "D-395",
+  "dependsOn": [
+    "ADMIN-activity-log"
+  ],
+  "owns": [
+    "server/adminSupportRoutes.ts",
+    "server/adminSupport.ts",
+    "server/adminSupport.test.ts",
+    "shared/adminSupport.ts",
+    "client/src/pages/goal/admin/**",
+    "client/src/App.tsx",
+    "docs/plans/ADMIN-support-view.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-393): admin analytics to fix a user problem and test it from the test accounts. Read-only aggregation plus links to the existing audited admin actions; no impersonation.",
+  "epic": "D-212"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-one-tap-auto-silent",
+  "title": "A signed-out first visit on a slow or flaky connection shows an unprompted Google sign-in error toast when the background One Tap ceremony request fails: fail quietly before any prompt or user action",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-one-tap-auto-silent.md",
+  "tier": 2,
+  "lane": "auth-one-tap-auto-silent",
+  "branch": "agent/queue/auth-one-tap-auto-silent",
+  "status": "done",
+  "syncedTo": "D-925",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/auth/DeviceAutoPrompt.tsx",
+    "client/src/components/auth/deviceAutoPrompt.test.tsx",
+    "docs/plans/AUTH-one-tap-auto-silent.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-925 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
+}

@@ -1,0 +1,30 @@
+{
+  "id": "DRIVE-ui",
+  "title": "Shareable Team Referral Drives: public /drive/:driveSlug page, colleague Co-host CTA via referrerSignInHref and referrer drive composer (D-177, D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "drive-ui",
+  "branch": "agent/queue/drive-ui",
+  "status": "done",
+  "syncedTo": "D-568",
+  "dependsOn": [
+    "DRIVE-contracts-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+    "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+    "client/src/pages/goal/drives/referralDrives.test.tsx",
+    "client/src/App.tsx",
+    "functions/_middleware.ts",
+    "scripts/seoRouteCoverage.test.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/GOAL_UI_MIGRATION.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-177, D-476 (2)(d). Goal UI drive page with 1-tap Request referral per role and Co-host this drive for teammates. D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+  "priority": "P1",
+  "priorityBy": "D-568"
+}

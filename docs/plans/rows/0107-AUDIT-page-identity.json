@@ -1,0 +1,21 @@
+{
+  "id": "AUDIT-page-identity",
+  "title": "Every signed-in page gets its own browser title and exactly one h1",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 2,
+  "lane": "audit-page-identity",
+  "branch": "agent/queue/audit-page-identity",
+  "status": "done",
+  "syncedTo": "D-490",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/lib/seo.ts",
+    "client/src/pages/goal/",
+    "client/src/test/goalPageContract.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B7. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

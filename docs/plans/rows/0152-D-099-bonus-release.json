@@ -1,0 +1,30 @@
+{
+  "id": "D-099-bonus-release",
+  "title": "Turn on sourced employer referral-programme fact line on company pages (BONUS_PAGES_ENABLED & VITE_BONUS_PAGES true) after sandbox QA and 24 h Sentry watch (D-099, D-374, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/D-099-bonus-pages.md",
+  "tier": 2,
+  "lane": "d099-bonus-release",
+  "branch": "agent/queue/d099-bonus-release",
+  "status": "done",
+  "syncedTo": "D-538",
+  "dependsOn": [
+    "D-099-bonus-pages",
+    "D-099-bonus-line"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "wrangler.jsonc (switch only)",
+    ".github/workflows/deploy-pages.yml (switch only)",
+    ".env.example",
+    "server/configContract.test.ts",
+    "design/goal-ui/captures/bonus-release/**",
+    "docs/plans/D-099-bonus-pages.md",
+    "docs/plans/assignments.json",
+    "docs/PRD.md",
+    "AGENTS.md",
+    ".github/workflows/deploy-pages.yml",
+    "wrangler.jsonc"
+  ],
+  "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+}

@@ -1,0 +1,39 @@
+{
+  "id": "MOBILE-near-me",
+  "title": "'Use my location' on the location box: the nearest city from the bundled gazetteer, position rounded on the phone and never stored, behind NEAR_ME_ENABLED (off) (Base, D-435 (3), D-468)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-near-me.md",
+  "tier": 2,
+  "lane": "mobile-near-me",
+  "branch": "agent/queue/mobile-near-me",
+  "status": "done",
+  "syncedTo": "D-514",
+  "dependsOn": [
+    "LOC-gazetteer",
+    "LOC-typeahead"
+  ],
+  "owns": [
+    "shared/locationDefault.ts",
+    "shared/locationDefault.test.ts",
+    "server/nearestPlace.ts",
+    "server/nearestPlace.test.ts",
+    "server/locationDefaultRoutes.ts",
+    "server/locationDefaultRoutes.test.ts",
+    "server/_core/index.ts",
+    "client/src/components/location/NearMeButton.tsx",
+    "client/src/components/location/nearMeButton.test.tsx",
+    "client/src/lib/preferredLocation.ts",
+    "client/src/lib/useLocationDefault.ts",
+    "client/src/lib/useLocationDefault.test.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore/CompanyJobs.tsx",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/useJobsResultsNavigation.ts",
+    "functions/_middleware.ts",
+    "server/pagesCspReporting.test.ts",
+    "client/public/llms.txt",
+    "docs/plans/MOBILE-near-me.md"
+  ],
+  "note": "Packet D-468 (Claude Code · db76, Dec 4): POST /api/locations/near takes lat/lng rounded to 1 decimal on the device and again on the server; returns the nearest place of 100,000+ people within 30 km, otherwise the nearest within 50 km, otherwise none. Never stored, logged or sent to a third party; the accepted place is saved like a typed one (D-441). Phones only (D-435 (6)); honest fallbacks for denied, unavailable, none and error. NEAR_ME_ENABLED off; LocationPicker.tsx is shared with LOC-typeahead, so the second lander merges (D-314). D-514 (owner, Dec 12): built together with the country default (GET /api/locations/default, live) on claude/clever-hamilton-5fv4oa; the button shows on every device, not phones only; contracts in shared/locationDefault.ts, the route in server/locationDefaultRoutes.ts; NEAR_ME_ENABLED stays false.",
+  "epic": "ROADMAP"
+}

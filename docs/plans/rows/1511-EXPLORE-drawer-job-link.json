@@ -1,0 +1,27 @@
+{
+  "id": "EXPLORE-drawer-job-link",
+  "title": "Request drawer on /explore drops the typed job link moments after it opens (reasons and résumé kept) (#5168)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXPLORE-drawer-job-link.md",
+  "tier": 2,
+  "syncedTo": "D-1205",
+  "lane": "explore-drawer-job-link",
+  "branch": "agent/queue/explore-drawer-job-link-20261225",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/CompanyAskDrawer.tsx",
+    "client/src/pages/explore/ExploreAskDrawer.tsx",
+    "client/src/pages/exploreDrawer.test.tsx",
+    "client/src/pages/explore/askDrawer.invite.test.tsx",
+    "client/src/pages/explore/askDrawer.presencePair.test.tsx",
+    "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
+    "client/src/pages/explore/askDrawer.refundCollapse.test.tsx",
+    "client/src/pages/explore/askDrawer.share.test.tsx",
+    "docs/plans/EXPLORE-drawer-job-link.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1205 CEO review: #5168 — main CI mobile-app-shell-release.e2e.ts (and mobile-install-release.e2e.ts) sendRequestFromFind failed 23 Dec 2026 (aa98d6741, 348d27cab, 6e51ddc46): the drawer opened with textbox \"Job link\" empty, three reasons filled, résumé attached, alert \"Add the official job link first.\" (run 51430513053, phone 360x780). Not reproduced locally (390x664, link held; delaying /api/ask-drafts, /api/profile/setup, /api/seeker/verified-employers and /api/work-items by 1.5 s each still held). State lives in useAskComposer.tsx (draft/prefill writes around lines 529-583, setUrl). Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+}

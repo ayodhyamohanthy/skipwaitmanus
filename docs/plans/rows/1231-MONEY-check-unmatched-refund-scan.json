@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-unmatched-refund-scan.md",
+  "syncedTo": "D-803",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "MONEY-check-unmatched-refund-scan",
+  "title": "The daily money check reports matched refunds as unmatched and stops seeing new unmatched refunds after 500 rows: classify by resourceType and page through every billing.refund_needs_review row",
+  "lane": "money-check-unmatched-refund-scan",
+  "branch": "agent/queue/money-check-unmatched-refund-scan",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.test.ts",
+    "docs/plans/MONEY-check-unmatched-refund-scan.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-803 CEO review (money and funnel numbers; D-065, D-212, D-393 (4), D-019, D-153, D-437, D-434, D-200, D-085): main 307cb63f2. server/dailyMoneyCheck.ts:182-198 listUnmatchedRefunds selects id, resourceId, metadata, createdAt from operationalActivityLogs where action = billing.refund_needs_review, orderBy(asc(id)).limit(500), parses metadata.paymentId and pushes the row when paymentId is null or undefined; :1066-1067 turns each into unmatched refund: log #<id> (<resourceId>, <createdAt>). server/chargebeeRoutes.ts:666 writes resourceType chargebee_invoice, resourceId refund.invoiceId ?? refund.eventId, metadata { eventId, reason, paymentId: settled.paymentId ?? null }. server/db.ts:6979 park() in applyChargebeePaymentRefund writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, invoiceId, refundAmount, refundCurrency, amount, currency, tokenCount } with no paymentId. server/paymentRefundEvents.ts:116-117 recordRefundTx writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, refundAmount, refundCurrency, invoiceId, ...details, amount, currency, tokenCount } with no paymentId. So every matched refund parked for review is reported as an unmatched refund beside its own parked payment finding, and an unmatched refund written after the 500th row is never reported (the comment at :184-186 says it never reaches Admin > Payments requiring review, so it only exists as this log row). server/dailyMoneyCheck.test.ts:146-158 mocks listUnmatchedRefunds, so the query and classification are untested; server/dailyMoneyCheck.webhookAuth.test.ts shows the in-memory drizzle pattern. No open row or PR covers the unmatched-refund scan: MONEY-check-housekeeping (done) was the reviewer-demo-wallet and all-zero coverage lines; GROUP-recovery is Group Plan reconciliation. Fix: in server/dailyMoneyCheck.ts select resourceType in listUnmatchedRefunds and treat a row as unmatched only when resourceType !== payment_fulfillment and its metadata has no positive paymentId; page through all billing.refund_needs_review rows by id (the same bounded loop listCreditedPayments uses at :1046-1059) instead of the oldest 500, collecting unmatched rows up to limit; keep the finding text and every other check unchanged; export listUnmatchedRefunds (or keep it reachable through defaultMoneyCheckDeps) so the real query is testable. Red-first server/dailyMoneyCheck.test.ts with createInMemoryDrizzle: a matched refund row (resourceType payment_fulfillment, metadata without paymentId) is not reported as unmatched; an invoice-level unmatched row (resourceType chargebee_invoice, metadata { paymentId: null }) is reported; an invoice-level matched row (paymentId: 7) is not reported; an unmatched row after 500 matched rows is still reported; keep every existing fixture and expectation unchanged. Shares server/dailyMoneyCheck.ts and server/dailyMoneyCheck.test.ts with the open MONEY-check-housekeeping and GROUP-recovery rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
+}

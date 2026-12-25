@@ -1,0 +1,31 @@
+{
+  "id": "D-048-p3-plans",
+  "title": "W3 /billing goal design; /plans stays on the frozen D-132 path",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-money.md",
+  "tier": 1,
+  "lane": "d048-money",
+  "branch": "agent/queue/d048-p3-plans",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-F-credits",
+    "D-048-P-money",
+    "GO-LIVE-1b",
+    "D-132-plans-v2",
+    "D-048-F-goal-check"
+  ],
+  "note": "D-134 money cluster. goalSurfaceOn('plans'); land dark, independent Tier 1 review, no pricing/cost flag enable. The plans id is /billing only; no legacy /plans re-skin.",
+  "epic": "D-048-p3",
+  "owns": [
+    "client/src/pages/Billing.tsx (switch only)",
+    "client/src/pages/goal/plans/**",
+    "client/src/pages/plansGoal.test.tsx",
+    "design/goal-ui/captures/plans/**",
+    "client/src/components/plans/BillingPanels.tsx",
+    "client/src/components/plans/CancelPlanDialog.tsx",
+    "client/src/components/plans/KitDialog.tsx"
+  ]
+}

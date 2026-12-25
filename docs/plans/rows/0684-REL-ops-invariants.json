@@ -1,0 +1,17 @@
+{
+  "id": "REL-ops-invariants",
+  "title": "A daily read-only ops check finds failures that still answer 200: stuck review emails, request drought, exhausted jobs, work-email codes never used (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 1,
+  "lane": "ops-check",
+  "branch": "agent/queue/rel-ops-invariants-first-run",
+  "status": "done",
+  "syncedTo": "D-383",
+  "dependsOn": [],
+  "note": "D-373 (6): the build landed in PR #1491 (merge e69c73b0d, all required CI green). Remaining acceptance only: after the API deploy, confirm the first scheduled `daily-ops-check` run shows as succeeded through `GET /api/admin/jobs` and record the run evidence in the packet. No runtime change is expected; do not rebuild the job.",
+  "epic": "D-212",
+  "owns": [
+    "docs/plans/REL-production-watch.md"
+  ]
+}

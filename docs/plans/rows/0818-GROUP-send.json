@@ -1,0 +1,28 @@
+{
+  "id": "GROUP-send",
+  "title": "Group Plan: candidate approval sends the buyer's proposal once through the existing referral creator",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-send",
+  "branch": "agent/queue/group-send",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-delegation",
+    "GROUP-grants"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanSend.ts",
+    "server/groupPlanSend.test.ts",
+    "server/groupPlanSendRoutes.ts",
+    "server/groupPlanSendRoutes.test.ts",
+    "server/db.ts",
+    "server/db.groupPlanSend.test.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.8. Fresh candidate approval selects owned resume/final note/company/job/current quote and rechecks grant revision, block, cap, availability and creator rules. Serialize revoke versus send, replay response loss to the same request, record preparer and candidate separately, no second charge or early name/file reveal. Preserve waiting/free/decline/refund behavior and every real-account limit. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

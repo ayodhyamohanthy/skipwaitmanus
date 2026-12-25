@@ -1,0 +1,23 @@
+{
+  "id": "ALERTS-migration",
+  "title": "Seeker job & referrer-arrival digest: additive seekerJobAlerts and seekerAlertDigestReceipts SQL verified apply-twice (D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-referrer-joins.md",
+  "tier": 1,
+  "lane": "alerts-migration",
+  "branch": "agent/queue/alerts-migration",
+  "status": "done",
+  "syncedTo": "D-511",
+  "dependsOn": [
+    "ALERTS-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/*_seeker_job_alerts.sql",
+    "e2e/seeker-job-alerts-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/ALERTS-referrer-joins.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (3), packet §3. Next free deploy SQL number at build time; real MySQL 8 apply-twice and constraint proof before runtime models."
+}

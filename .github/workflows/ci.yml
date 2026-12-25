@@ -103,7 +103,8 @@ jobs:
     # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a conflict loop.
     # Main moved, each branch was left holding an older copy, and git reported ZERO conflicts - a clean merge would
     # have reverted every row other lanes added since. Appending passes; dropping a line main carries fails, naming
-    # the file and how many lines would be lost.
+    # the file and how many lines would be lost. PROCESS-assignments-per-row (D-1267) moved rows to one file per
+    # row under docs/plans/rows/, so the shared-file list now names docs/DECISIONS.md only.
     name: queue checks (shared files keep main's lines, D-868)
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'pull_request' }}
@@ -713,7 +714,7 @@ jobs:
   # The planner runs only on pull requests, with Node and no install, and
   # names the surfaces to capture from client/src/lib/goalSurfaces.ts: the
   # release row whose branch is this pull request's head (looked up in
-  # docs/plans/assignments.json), every id the pull request adds to RELEASED,
+  # docs/plans/rows/), every id the pull request adds to RELEASED,
   # and the canary surfaces when the capture tooling itself changes. Any other
   # pull request plans nothing, and the capture job does not start.
   # GATE-e2e-shard: the required check keeps this exact name, so scripts/require-green-release.mjs and branch

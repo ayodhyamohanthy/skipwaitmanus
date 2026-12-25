@@ -1,0 +1,20 @@
+{
+  "id": "BANDED-catalog-sync",
+  "title": "Catalog sync creates the banded plan and extra-referral item prices from shared/planFamily.ts (INR and USD); apply stays owner-only",
+  "row": "PRICING",
+  "packet": "docs/plans/PRICING-banded-checkout.md",
+  "tier": 1,
+  "lane": "banded-catalog-sync",
+  "branch": "agent/queue/banded-catalog-sync",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [
+    "BANDED-levels"
+  ],
+  "owns": [
+    "server/catalogSyncDesired.ts",
+    "server/catalogSyncDesired.test.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "D-366 (3) owner word to sell; D-367 answers. Packet docs/plans/PRICING-banded-checkout.md."
+}

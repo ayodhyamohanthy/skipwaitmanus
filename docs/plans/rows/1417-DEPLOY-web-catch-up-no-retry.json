@@ -1,0 +1,19 @@
+{
+  "id": "DEPLOY-web-catch-up-no-retry",
+  "title": "P0: Deploy Web catch-up skips while main moves and is never raised again, so the live web can sit behind a green API until an unrelated push",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-web-catch-up-no-retry.md",
+  "tier": 1,
+  "lane": "release-readiness",
+  "branch": "agent/bug/web-catch-up-no-retry-20261224",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/DEPLOY-web-catch-up-no-retry.md",
+    ".github/workflows/deploy-web-catch-up.yml",
+    "scripts/deployWebCatchUp.mjs",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Measured 21 Dec 2026: the web serves the commit the live API served when its Pages run started (REL-web-follows-api, owner 21 Dec), so a web behind main is design, not drift - and a Pages run that says success is truthful about the target it deployed. The defect is that the catch-up raises itself only on a CI completion on main, so when it skips with 'main moved on to <tip>; that commit's own CI decides' after that tip's CI has already completed, nothing raises it again: catch-up 50815635702 skipped at 13:53 for 169cbe2dc, no Pages run has been dispatched since 50810817545 at 13:26, and at 19:26 the API served 663880d9e while the web served 433200ca9. Close when a skipped catch-up re-arms itself (a scheduled re-check, or a dispatch from the same run once main is still and the live web still differs) and it is proven by the pair converging with no push: the run id, the two shas and the time between them. The skip path must re-arm on its own timer as well as on a CI completion, because the next occurrence may have no merge available to break the deadlock: a system that can only be unstuck by a human pushing is the thing this row exists to remove. Root cause read from the run, 21 Dec 2026: the first step, \"Decide this head once\" (scripts/catchUpOncePerHead.mjs, D-865), skips when ANY earlier run exists for the event head_sha, and it cannot tell a decision that acted from one that skipped - so the 13:53 skip spent head 169cbe2dc and run 50816707942 skipped before \"Decide whether the live web is owed a deploy\" ever ran (steps: Decide this head once success; the next three skipped). Close when a run that skipped does not consume the head, or the skip re-arms on a timer, proven by the pair converging with no push.",
+  "syncedTo": "D-1020"
+}

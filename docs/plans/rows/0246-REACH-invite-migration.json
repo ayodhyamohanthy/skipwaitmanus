@@ -1,0 +1,28 @@
+{
+  "id": "REACH-invite-migration",
+  "title": "Weekly invitation arrival storage: additive arrival-event and collection-coverage tables, migration-first (Base, D-450 (5))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 1,
+  "lane": "reach-invite-migration",
+  "branch": "agent/queue/reach-invite-migration",
+  "status": "done",
+  "syncedTo": "D-532",
+  "dependsOn": [
+    "REACH-invite-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/reachSchema.test.ts",
+    "server/reachInviteMigration.test.ts",
+    "e2e/reach-invite-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "D-532, packet sections 4.4/5. Next free deploy SQL number on main at build time; guarded additive InnoDB/utf8mb4 tables (ASCII binary keys) for canonical-person arrival events and collection coverage: app-supplied UTC arrival timestamp, invitation channel, role evidence, unique canonical-person dedupe key (never admin-visible), and a coverage marker so pre-collection or incomplete weeks report unavailable with coverage stated; no email, IP, query, free-text or per-person admin exposure, no backfill, 90-day retention aligned with reach counts. Drizzle models, schemaReconcile parity, apply-twice real-MySQL e2e and migration applied before backend code; record checksum and production migration acceptance.",
+  "epic": "ROADMAP"
+}

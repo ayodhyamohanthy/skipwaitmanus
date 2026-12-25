@@ -1,0 +1,16 @@
+{
+  "id": "D-048-doctrine-benefit-copy",
+  "title": "Design doctrine: record the owner's goal-oriented design + benefit-oriented copy bar (phonemsg-01M5Y1HVMB69M0V3AQR8HJYEAE)",
+  "row": "D-048",
+  "packet": null,
+  "tier": 2,
+  "lane": "design-core",
+  "branch": "agent/instinct/doctrine-benefit-copy-oct27",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "note": "Amends design/goal-ui/DOCTRINE.md only: owner steering Oct 27 12:12 IST - goal-oriented UI design; benefit-oriented UX copy/microcopy (benefit + next step + failure recovery) across headings/buttons/empty states/errors. Terminology freeze, legal and payment semantics unchanged; noun swaps are the floor, not the bar. Closed Nov 24 (Claude Code · 695b): the amendment is on main in design/goal-ui/DOCTRINE.md (\"Amendment - goal-oriented design + benefit-oriented copy\"); its branch is merged and deleted.",
+  "owns": [
+    "design/goal-ui/DOCTRINE.md"
+  ]
+}

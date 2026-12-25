@@ -1,0 +1,27 @@
+{
+  "id": "OUTCOME-api",
+  "title": "Mount default-off participant outcome and anonymous company-count endpoints (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OUTCOME-tracking.md",
+  "tier": 1,
+  "lane": "outcome-api",
+  "branch": "agent/queue/outcome-api",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "OUTCOME-storage"
+  ],
+  "owns": [
+    "server/referralOutcomeRoutes.ts",
+    "server/referralOutcomeRoutes.test.ts",
+    "server/_core/index.ts",
+    "server/referrerSessionGate.ts",
+    "server/referrerSessionGate.test.ts",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/plans/OUTCOME-tracking.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Fresh proof only for referrer actor; preserve seeker path. Strict origin/schema, neutral denial, no-store and private projection. Existing progress/identity/money behavior unchanged; switch remains false.",
+  "epic": "ROADMAP"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "SESSION-revocation-migration",
+  "title": "Migration for per-session revocation, so sign-out can end one device only (Base, D-437 (1))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SESSION-per-device.md",
+  "tier": 1,
+  "lane": "session-revocation-migration",
+  "branch": "agent/queue/session-revocation-migration",
+  "status": "done",
+  "syncedTo": "D-437",
+  "dependsOn": [],
+  "owns": [
+    "drizzle/deploy/*_session_revocations.sql",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "e2e/session-revocation-schema.e2e.ts",
+    "docs/plans/SESSION-per-device.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Next free SQL number at build time (check main and open PRs). Additive table keyed by session chain id (ssid) with revokedAt; idempotent; applies twice; production migration verified before SESSION-per-device-signout lands.",
+  "epic": "ROADMAP"
+}

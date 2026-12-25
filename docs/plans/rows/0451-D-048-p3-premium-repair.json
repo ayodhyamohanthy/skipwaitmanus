@@ -1,0 +1,29 @@
+{
+  "id": "D-048-p3-premium-repair",
+  "title": "Repair Premium to D-366: no legacy checkout or new bonus, preserved owned payment recovery",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-money.md",
+  "tier": 1,
+  "lane": "d048-premium",
+  "branch": "agent/queue/d048-p3-premium-repair",
+  "status": "done",
+  "syncedTo": "D-395",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-money",
+    "D-048-F-goal-check",
+    "PRICING-banded-oct25"
+  ],
+  "note": "Bounded D-200 repair child at its parent's FIFO position. Only after normal picker BUILD, merge preserved #1254 source d56bf410ea50c0ef2736dec40615fa05d58b2d0b into current main without rewriting history. Keep the original draft branch and unpublished checkouts untouched; transfer no markers. Apply the existing Premium contract in docs/plans/D-048-money.md: no new legacy checkout or first-payment bonus, including stale flags/catalog/offer inputs; preserve historical balances, owned seeker/referrer recovery, deadlines, sequential retries and account/unmount isolation. Server/shared/provider/data modules and price/cost/sale switches stay read-only. Prove no-sale/no-offer red first, unchanged recovery/server controls and synthetic 1280/390 captures; preserve all released ids. Required CI and canonical release proof remain; D-370 requires no independent review/model gate. Child supplies the corrected goal-page build/release; reconcile parent and R-premium only against that actual accepted output. No sale or application acceptance is supplied by registration.",
+  "epic": "D-048-p3-premium",
+  "owns": [
+    "client/src/pages/Premium.tsx (switch only)",
+    "client/src/pages/goal/premium/**",
+    "client/src/pages/premiumGoal.test.tsx",
+    "design/goal-ui/captures/premium/**",
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)",
+    "docs/DECISIONS.md"
+  ]
+}

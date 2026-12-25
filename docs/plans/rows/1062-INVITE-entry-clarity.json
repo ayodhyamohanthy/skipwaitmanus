@@ -1,0 +1,20 @@
+{
+  "id": "INVITE-entry-clarity",
+  "title": "Request invite: tell offline readers to reconnect and show identical location and work mode only once",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "tier": 3,
+  "lane": "invite-entry-clarity",
+  "branch": "agent/queue/invite-entry-clarity",
+  "status": "done",
+  "syncedTo": "D-569",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/AskInviteLink.tsx",
+    "client/src/pages/AskInviteLink.test.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/invite-entry-clarity/**"
+  ],
+  "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §INVITE-entry-clarity. On /r the offline banner is present but the inline message says 'Try again in a moment.' Give reconnect-specific guidance without treating permanent states as retryable. Show 'Remote' instead of 'Remote · Remote' and preserve distinct location and work mode. Red-first component tests and 1280/390 captures; no sign-in, privacy, money or API change."
+}

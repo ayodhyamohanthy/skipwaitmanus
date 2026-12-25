@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/CI-speed-dec17.md",
+  "syncedTo": "D-542",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "priority": "P1",
+  "priorityBy": "D-542",
+  "id": "CI-docs-light",
+  "title": "Docs- and queue-only pull requests run typecheck and the script tests instead of the full suite, behind a fail-closed allow-list",
+  "lane": "ci-docs-light",
+  "branch": "agent/queue/ci-docs-light",
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/classifyCiChange.mjs",
+    "scripts/classifyCiChange.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
+    "docs/plans/CI-speed-dec17.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-542 (8), packet docs/plans/CI-speed-dec17.md. Keep every classifyCiChange guarantee (pinned merge-base diff, two agreeing reads, default-branch base) and add an allow-list: any file outside docs/**, *.md and docs/plans/assignments.json runs the full suite; anything unreadable runs the full suite. Red-first tests for each case."
+}

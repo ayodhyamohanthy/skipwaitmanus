@@ -1,0 +1,20 @@
+{
+  "id": "OFFER-early-bird-contracts",
+  "title": "Claim offer & Beta early bird: shared switch (off), copy helpers from frozen planFamily and visibility rules (D-474)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OFFER-early-bird-claim.md",
+  "tier": 2,
+  "lane": "offer-early-bird-contracts",
+  "branch": "agent/queue/offer-early-bird-contracts",
+  "status": "done",
+  "syncedTo": "D-477",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/earlyBirdOffer.ts",
+    "shared/earlyBirdOffer.test.ts",
+    "docs/plans/OFFER-early-bird-claim.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Landed as PR #2168 (2026-12-06, green CI). Default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_COPY, and shouldShowClaimOffer in shared/earlyBirdOffer.ts."
+}

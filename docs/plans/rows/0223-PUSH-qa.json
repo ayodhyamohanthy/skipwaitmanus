@@ -1,0 +1,31 @@
+{
+  "id": "PUSH-qa",
+  "title": "Prove composed push consent, real worker delivery/click/off and privacy recovery on demo accounts (v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PUSH-notifications.md",
+  "tier": 2,
+  "lane": "push-qa",
+  "branch": "agent/queue/push-qa",
+  "status": "done",
+  "syncedTo": "D-438",
+  "dependsOn": [
+    "PUSH-integration",
+    "PUSH-web"
+  ],
+  "owns": [
+    "server/webPushWorker.test.ts",
+    "e2e/web-push.e2e.ts",
+    "scripts/live-qa-push.mjs",
+    "scripts/liveQaPush.test.ts",
+    ".github/workflows/live-qa.yml",
+    "scripts/liveQaWorkflows.test.ts",
+    "scripts/liveQaInbox.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
+    "design/goal-ui/captures/push/**",
+    "docs/qa/push-notifications.md",
+    "docs/plans/PUSH-notifications.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Own worker-enabled contexts because shared fixtures block workers. Compose real MySQL/source/auth cases, safe OS notification/click/disable and 1280/390/320 captures; distinguish injected worker events from real provider/device evidence. Manual live QA mode targets consenting demo registrations only and cleans up. Legal/key/device readiness and switch activation remain the parent release gate.",
+  "epic": "PUSH-notifications"
+}

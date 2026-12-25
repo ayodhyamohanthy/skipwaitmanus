@@ -1,0 +1,19 @@
+{
+  "id": "SEARCH-workday-boards",
+  "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "search-workday-boards",
+  "branch": "agent/queue/search-workday-boards",
+  "status": "done",
+  "syncedTo": "D-469",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Retired by D-469 (Dec 5 2026): Workday's published terms prohibit automated extraction, so under D-452 (4) it is a permanent no. No build, switch or release; Workday-only companies keep their careers-page link (D-452 (6)).",
+  "epic": "ROADMAP"
+}

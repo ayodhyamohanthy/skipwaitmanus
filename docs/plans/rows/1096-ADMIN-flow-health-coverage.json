@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-flow-health-coverage.md",
+  "syncedTo": "D-610",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ADMIN-flow-health-coverage",
+  "title": "Admin flow health counts every referrer profile as verified coverage: the demo referrer, operator domains and unverified or suspended accounts hide real coverage gaps — count verified coverage with the D-018 baseline's own rule",
+  "lane": "admin-flow-health-coverage",
+  "branch": "agent/queue/admin-flow-health-coverage",
+  "owns": [
+    "shared/flowBaseline.ts",
+    "server/flowBaseline.ts",
+    "server/db.ts",
+    "server/flowHealth.test.ts",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "docs/plans/ADMIN-flow-health-coverage.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-610 CEO review (D-018, D-393 (a), D-593, D-536, D-064, D-153, D-434, D-085): server/db.ts:4515 getReferralFlowHealth() builds coverageByCompany from every profiles row with accountType referrer and a truthy workEmailDomain (no workEmailVerifiedAt, no account or canonical-person suspension, no operator or sandbox domain exclusion), so a company whose only referrer is the demo referrer (referrer@reviewer.skipwait.me), an operator domain or an unverified/suspended account shows verifiedCoverage >= 1 in Company coverage gaps and drops out of the gap list while the D-018 baseline beside it (server/flowBaseline.ts:65,226) shows 0 verified referrers; the requests funnel excludes the sandbox seeker (db.ts:4520-4524) but the demo referrer still counts as coverage. Export the baseline's verified-referrer predicate beside isExternalReferrerDomain and use it in both buildFlowBaseline and getReferralFlowHealth with the same operatorDomains() exclusions; the flow-health read loads the fields the predicate needs and computes coverageGaps from that count. Red-first server/flowHealth.test.ts (pure helper plus agreement with buildFlowBaseline on one fixture source: demo, operator, unverified and suspended referrers do not count, a verified referrer counts, the gap appears in both readings); existing baseline, flow-health, admin-ops and directory suites stay green; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures. No schema, migration, switch, dependency, provider call, price, money-rule, login or privacy change."
+}

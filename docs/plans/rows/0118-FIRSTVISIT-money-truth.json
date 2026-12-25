@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-money-truth",
+  "title": "Money and deadline wording matches what happens; withdrawal after a pass checked against D-147; a long-waiting request shows its real state and the share invite",
+  "tier": 1,
+  "lane": "firstvisit-money-truth",
+  "branch": "agent/queue/firstvisit-money-truth",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "server/db.ts",
+    "server/db.withdrawAfterPass.test.ts",
+    "client/src/content/guides.ts",
+    "client/src/components/requests/",
+    "client/src/pages/goal/requests/"
+  ],
+  "note": "Packet §2.9. Owner live test Dec 9: referral came back on withdraw after a pass and after accept-then-step-back; copy says it stays used."
+}

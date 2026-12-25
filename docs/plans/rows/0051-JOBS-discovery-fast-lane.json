@@ -1,0 +1,25 @@
+{
+  "id": "JOBS-discovery-fast-lane",
+  "title": "P0: proven Common Crawl discovery finds are admitted through the D-607 lane, not the slow ladder",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-discovery-fast-lane",
+  "branch": "agent/queue/jobs-discovery-fast-lane",
+  "status": "done",
+  "syncedTo": "D-608",
+  "dependsOn": [
+    "JOBS-index-recorded-lane"
+  ],
+  "owns": [
+    "server/jobsIndexSweep.ts",
+    "server/jobsIndexSweep.test.ts",
+    "server/boardDiscoveryIntegration.ts",
+    "shared/jobsIndex.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.13 (D-608). Seekers' searched companies keep their whole ladder step.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-608"
+}

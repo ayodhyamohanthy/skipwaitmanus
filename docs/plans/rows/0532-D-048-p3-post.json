@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-post",
+  "title": "W4 /post-opportunity and My openings; server posting verdict",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-referrer.md",
+  "tier": 2,
+  "lane": "d048-post",
+  "branch": "agent/queue/d048-p3-post",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-referrer",
+    "D-048-F-goal-check",
+    "D-048-fix-post-copy",
+    "D-048-postopp-copy-v2"
+  ],
+  "owns": [
+    "client/src/pages/PostOpportunity.tsx",
+    "client/src/pages/goal/post-opportunity/**",
+    "design/goal-ui/captures/post-opportunity/**"
+  ],
+  "note": "Implementation row from the D-048 referrer packet; flag: goalSurfaceOn('post-opportunity'). Done: #578, merged 2026-10-23; set by D-212 (8) because the picker no longer saw the landing and handed the row out again.",
+  "epic": "D-048-p3"
+}

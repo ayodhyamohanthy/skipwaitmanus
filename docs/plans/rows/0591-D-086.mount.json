@@ -1,0 +1,23 @@
+{
+  "id": "D-086.mount",
+  "title": "Mount the demand line on /explore/:slug and the list on /explore (D-086), behind the switch",
+  "row": "D-086",
+  "packet": "docs/plans/D-086-demand-list.md",
+  "tier": 2,
+  "lane": "demand-mount",
+  "branch": "agent/queue/d086-mount",
+  "status": "done",
+  "syncedTo": "D-330",
+  "epic": "D-086-demand-list",
+  "dependsOn": [
+    "D-086.ui",
+    "D-048-p3-live-review-find"
+  ],
+  "owns": [
+    "client/src/pages/Explore.tsx (switch only)",
+    "client/src/pages/ExploreCompany.tsx (switch only)",
+    "client/src/pages/explore.demandMount.test.tsx",
+    "design/goal-ui/captures/demand/**"
+  ],
+  "note": "D-086 packet §5.3. Mounts into the pages D-048-p3-live-review-find redesigns, after it lands; captures at 1280 and 390."
+}

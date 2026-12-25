@@ -73,8 +73,10 @@ const DIFF_OPTIONS = ["--no-renames", "--no-textconv", "--no-ext-diff"];
 /** The only comparison mode that may answer "empty": the pull request's own merge-base range. */
 export const TRUSTED_MODE = "merge-base";
 
-/** CI-docs-light: the queue file, the one non-Markdown file the docs-light path names on its own. */
-export const QUEUE_FILE = "docs/plans/assignments.json";
+/**
+ * CI-docs-light: the row register is docs/plans/rows/*.json (PROCESS-assignments-per-row, D-1267), which the
+ * docs/ + json rule below already classifies as documentation; no separate queue-file exception is needed.
+ */
 
 /** One path segment: plain characters only, never empty, never `.`/`..`, never a hidden name. */
 const PLAIN_SEGMENT = /^[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*$/;
@@ -97,7 +99,6 @@ export function isDocsOnlyPath(file) {
   if (typeof file !== "string" || file.length === 0 || file.length > MAX_PATH_LENGTH) return false;
   const segments = file.split("/");
   if (segments.length > MAX_PATH_DEPTH || !segments.every((segment) => PLAIN_SEGMENT.test(segment))) return false;
-  if (file === QUEUE_FILE) return true;
   const name = segments[segments.length - 1];
   const dot = name.lastIndexOf(".");
   if (dot <= 0) return false;

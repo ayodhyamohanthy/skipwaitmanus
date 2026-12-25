@@ -1,0 +1,22 @@
+{
+  "id": "D-048-p3-employer-talent",
+  "title": "W6 /employer/talent (seeker data shown to employers under consent)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-employer.md",
+  "tier": 1,
+  "lane": "d048-employer",
+  "branch": "agent/queue/d048-p3-employer-talent",
+  "status": "done",
+  "syncedTo": "D-313",
+  "dependsOn": [
+    "D-048-p3-employer",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/TalentDiscovery.tsx",
+    "client/src/pages/goal/employer-talent/**",
+    "design/goal-ui/captures/employer-talent/**"
+  ],
+  "note": "Implementation row from the D-048-employer.md packet (AYO-11 design lane). flag: goalSurfaceOn('employer-talent').",
+  "epic": "D-048-p3"
+}

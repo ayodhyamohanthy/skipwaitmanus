@@ -1,0 +1,24 @@
+{
+  "id": "D-048-p3-messages",
+  "title": "W5 /messages: no message box for a referrer before acceptance; server 403s rendered as they are",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-account.md",
+  "tier": 1,
+  "lane": "d048-messages",
+  "branch": "agent/queue/d048-p3-messages",
+  "status": "done",
+  "syncedTo": "D-243",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-account",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Messages.tsx",
+    "client/src/pages/goal/messages/**",
+    "design/goal-ui/captures/messages/**"
+  ],
+  "note": "Implementation row from the D-048-account.md packet (AYO-11 design lane). flag: goalSurfaceOn('messages'); read-only: lib/idempotentSend.ts.",
+  "epic": "D-048-p3"
+}

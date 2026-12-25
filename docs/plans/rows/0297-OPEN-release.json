@@ -1,0 +1,23 @@
+{
+  "id": "OPEN-release",
+  "title": "Open to referrals: turn on for every listed company after sandbox QA and captures (D-425 as amended by D-497: no two-week pilot, no second word to widen)",
+  "row": "OPEN",
+  "packet": "docs/plans/OPEN-to-referrals.md",
+  "tier": 1,
+  "lane": "open-release",
+  "branch": "agent/queue/open-release",
+  "status": "done",
+  "syncedTo": "D-568",
+  "dependsOn": [
+    "OPEN-interest-inbox",
+    "OPEN-metrics"
+  ],
+  "owns": [
+    "shared/openToReferrals.ts",
+    "design/goal-ui/captures/open-to-referrals/",
+    "docs/plans/OPEN-to-referrals.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint. D-531 (Dec 16): stays todo behind OPEN-interest-inbox and OPEN-metrics; their runtime is absent on main, so no switch flips yet.",
+  "epic": "OPEN"
+}

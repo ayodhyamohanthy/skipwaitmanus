@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-links",
+  "title": "Delete the old links design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-links",
+  "branch": "agent/queue/d048-k-links",
+  "status": "done",
+  "syncedTo": "D-366",
+  "dependsOn": [
+    "D-048-R-links"
+  ],
+  "owns": [
+    "client/src/pages/FastTrackLink.tsx",
+    "client/src/pages/VanityFastTrackLink.tsx",
+    "client/src/pages/ShareCard.tsx",
+    "client/src/pages/goal/links/**",
+    "client/src/pages/fastTrack.dm.test.tsx",
+    "client/src/pages/shareCard.test.tsx"
+  ],
+  "note": "Retired in PR #1350, protected merge b66afae3519be6f284789c0744a414ab8c902f27. The three links routes retain their released goal layout, attribution, and recovery; links stays in RELEASED. Exact PR and main CI, Pages deployment and release verification passed. The 16 synthetic desktop/phone pairs are pixel-identical; all three routes returned HTTP 200 with the exact merged SHA and passed six live viewport checks on the successor c0a16f81. API readiness matched api-runtime. Local full Vitest was interrupted and is not a pass. Evidence in docs/plans/D-048-retire.md and docs/evidence/D-048-K-links/; rollback by protected revert of #1350.",
+  "epic": "D-048-p3"
+}

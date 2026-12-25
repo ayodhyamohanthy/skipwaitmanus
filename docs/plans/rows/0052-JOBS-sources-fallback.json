@@ -1,0 +1,24 @@
+{
+  "id": "JOBS-sources-fallback",
+  "title": "P0: every job and company source read has an automatic second route on failure, each permitted by D-452 (4)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-sources-fallback",
+  "branch": "agent/queue/jobs-sources-fallback",
+  "status": "done",
+  "syncedTo": "D-609",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/**",
+    "server/discoveredJobBoards.ts",
+    "server/discoveredJobBoards.test.ts",
+    "server/companyDiscovery.ts",
+    "server/companyDiscovery.test.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.14 (D-609). Common Crawl's own fallback is JOBS-cc-raw-fallback.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-609"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "P0-search-company-jobs",
+  "title": "P0: a company search lists 1 of the company's jobs ('coinbase' shows 1 of 255), 'software engineer' shows one company, and short terms match inside other words ('pm' lists 'Development' titles)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-search-followups.md",
+  "tier": 2,
+  "lane": "p0-search-company-jobs",
+  "branch": "agent/queue/p0-search-company-jobs",
+  "status": "done",
+  "syncedTo": "D-500",
+  "dependsOn": [],
+  "owns": [
+    "server/search.ts",
+    "server/search.test.ts",
+    "shared/jobTitleTerms.ts",
+    "shared/jobTitleTerms.test.ts",
+    "docs/plans/P0-search-followups.md"
+  ],
+  "note": "Packet docs/plans/P0-search-followups.md (D-500). A named directory company lists its own jobs first; the bounded read is ordered like the ranking; a term is a whole word (bound REGEXP_LIKE, LIKE fallback); a company word plus a title finds that company's jobs. Shares server/search.ts with P0-search-500 (D-314: second lander merges main).",
+  "epic": "P0-search-coverage"
+}

@@ -1,0 +1,21 @@
+{
+  "row": "TECH-board-token-case",
+  "packet": "docs/plans/TECH-board-token-case.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "TECH-board-token-case",
+  "title": "A job link keeps its employer when the board token's case differs",
+  "tier": 1,
+  "lane": "tech-board-token-case",
+  "branch": "agent/instinct/board-token-case",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/TECH-board-token-case.md",
+    "docs/plans/assignments.json",
+    "server/employerRouting.ts",
+    "server/employerRouting.test.ts",
+    "server/db.ts"
+  ],
+  "note": "16 Dec: a job from our own list on jobs.ashbyhq.com/ElevenLabs/... previewed as unreachable because the verified board token (elevenlabs) was compared with === against the link's capitalisation. Tokens now match ignoring only case; the composer no longer dead-ends on those jobs."
+}

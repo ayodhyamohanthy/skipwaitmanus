@@ -1,0 +1,16 @@
+{
+  "id": "SKIPPY-3",
+  "title": "Skippy step 3: buy a credit pack in the chat with a one-use money card and the shared kit-pack checkout (test site only, flag off)",
+  "row": "D-201",
+  "packet": "docs/plans/SKIPPY-next.md",
+  "tier": 1,
+  "lane": "skippy-seeker",
+  "branch": "agent/queue/skippy-purchase",
+  "status": "done",
+  "syncedTo": "D-378",
+  "dependsOn": [
+    "SKIPPY-fix",
+    "BANDED-grants"
+  ],
+  "note": "Packs only (D-146). Extract the kit-pack arm of POST /api/chargebee/checkout so Skippy and /plans run one function. SKIPPIE_PURCHASE_ENABLED stays off in production until SKIPPY-stepup lands (D-140 fresh re-login). Never a real payment. D-221 (Oct 26): re-scope before any build. The legacy credit packs this row would sell in the chat are paused (D-219 (6)); the money card is re-specified for per-level extra referrals through the banded checkout once it exists. D-366 re-sync (2026-11-22): extra referrals through the banded checkout's shared function, never packs; packet section rewritten, waits for BANDED-grants."
+}

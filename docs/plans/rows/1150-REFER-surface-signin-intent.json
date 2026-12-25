@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-surface-signin-intent.md",
+  "syncedTo": "D-721",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "REFER-surface-signin-intent",
+  "title": "Referrer surfaces keep the work-email sign-in: AppShell's signed-out Sign in and the /referrer/find-candidates gate open the seeker sign-in instead of the work-email path",
+  "lane": "refer-surface-signin-intent",
+  "branch": "agent/queue/refer-surface-signin-intent",
+  "owns": [
+    "client/src/components/AppShell.tsx",
+    "client/src/pages/goal/referrer/FindCandidates.tsx",
+    "client/src/pages/loginRule.test.tsx",
+    "client/src/components/appShell.test.tsx",
+    "client/src/pages/goal/referrer/findCandidates.test.tsx",
+    "docs/plans/REFER-surface-signin-intent.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-721 CEO review (D-030, D-081/D-511, D-064, D-153, D-434, D-085): live signed-out /referrer/find-candidates at 1280 has one page action Sign in calling window.location.assign(\"/sign-in\") (client/src/pages/goal/referrer/FindCandidates.tsx:301-308) and lands on /sign-in with no intent or returnTo, where Find a referral is pressed, \"Use your personal email or Google.\" and you@example.com show; at 390 the AppShell top banner shows Sign in -> /sign-in beside Give a referral Work email only. client/src/components/AppShell.tsx:61-70 builds its signed-out menu as an unconditional Link href=\"/sign-in\" although it already computes onReferrerSurface (:25,48) from REFERRER_SURFACE and GoalAppShell.tsx:60 uses onReferrerSurface ? referrerSignInHref() : \"/sign-in\"; live /referrer shows the work-email dialog while its sidebar Sign in points at /sign-in, and the same AppShell wraps /verify, /referrer-home, /referrer-setup, /referrer/impact and /referrer/find-candidates. Use referrerSignInHref() in the AppShell signed-out referrer menu (and add onReferrerSurface to the useMemo deps) and referrerSignInHref(\"/referrer/find-candidates\") for the FindCandidates gate; add FindCandidates.tsx and AppShell.tsx to the loginRule.test.tsx pin and add signed-out assertions in findCandidates.test.tsx and appShell.test.tsx (seeker /requests stays /sign-in). Shared-file rows already open: SHELL-who-signed-in, OFFER-claim-button-shell, RADAR-seeker-home on AppShell.tsx; REFER-fears-signin and AUTH-password-everyone-release on loginRule.test.tsx. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No login method, sign-in page, server, route, API shape, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+}
