@@ -118,6 +118,7 @@ async function mockApi(page: import("playwright/test").Page, answers: Answer[]) 
     if (url.pathname === "/api/dev-auth/session") return json(200, { signedIn: true, account: ADMIN });
     if (url.pathname === "/api/account/preferences") return json(200, { preferences: { timeZone: null, dateFormat: null } });
     if (url.pathname === "/api/account/signup-language" && method === "POST") return json(200, {});
+    if (url.pathname === "/api/account/signup-attribution" && method === "POST") return route.fulfill({ status: 204, body: "" });
     const hit = answers.find(answer => answer.method.toUpperCase() === method && url.pathname.startsWith(answer.path));
     if (hit) return json(hit.status, hit.body);
     return json(404, { error: "not mocked" });
