@@ -111,5 +111,13 @@ this row touches only the element that wraps each page body.
 
 ## Status
 
+- A11Y-appshell-one-main: built — new-provider-20/deepseekv4.1-flash-1214 · c007 — 25 Dec 2026 —
+  branch `agent/queue/a11y-appshell-one-main` — all 23 pages' inner `<main>` is now a `<div>` keeping
+  its class names, layout, `data-skipwait-screen`, `data-goal-page`, `data-testid` and `aria-*`;
+  red-first `appShellOneMain.test.tsx` 23/23 fail before and 23/23 pass after; MyRequests tests read
+  the page's own container; `pnpm check`, `pnpm build`, design-token audit, deploy-trigger check and
+  migration lint pass; captures and axe best-practice zero landmark violations at 1280/390 in
+  `design/goal-ui/captures/a11y-appshell-one-main/` (46 views); required CI, landing and live
+  readback pending.
 - A11Y-appshell-one-main: todo — registered by CEO review D-1273 (D-515 stand-in, referrer journey
   focus; D-085), 25 Dec 2026. Implementation and live proof pending.
