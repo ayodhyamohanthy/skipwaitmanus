@@ -568,6 +568,12 @@ describe("job explorer store", () => {
     expect(locations.India).toBeUndefined();
   });
 
+  it("JOBS-full-read: keeps the last full read on the served job row so the page can derive validThrough", async () => {
+    const lastFullReadAt = new Date("2026-12-02T09:00:00.000Z");
+    const result = await fixture({ rows: [{ ...row(), lastFullReadAt }] }).store.results(query());
+    expect(result.jobs[0]?.lastFullReadAt).toBe("2026-12-02T09:00:00.000Z");
+  });
+
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
     expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
@@ -1096,6 +1102,14 @@ describe("job explorer store", () => {
     const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds: vi.fn(async () => new Set<number>()), presentCompanyIdsAll: vi.fn(async () => new Set<number>()) };
     const store = createJobExplorerStore({ database: async () => ({ readSnapshot: read => read(snapshot) }) });
     expect((await store.job(1))?.locations).toEqual(places.slice(0, 20));
+  });
+
+  it("JOBS-full-read: the single-job read carries the last full read for the job page's validThrough", async () => {
+    const lastFullReadAt = new Date("2026-12-02T09:00:00.000Z");
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => [[{ ...row(), lastFullReadAt }], []]);
+    const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds: vi.fn(async () => new Set<number>()), presentCompanyIdsAll: vi.fn(async () => new Set<number>()) };
+    const store = createJobExplorerStore({ database: async () => ({ readSnapshot: read => read(snapshot) }) });
+    expect((await store.job(1))?.lastFullReadAt).toBe("2026-12-02T09:00:00.000Z");
   });
 
   it("PERF-jobs-results-latency: the job endpoint reads one row with the minimal predicate and its presence once", async () => {
