@@ -43,6 +43,19 @@ Live 24 Dec 2026 (web `d77799d80`): `GET https://skipwait.me/jobs/452421-senior-
 
 **Rollback:** revert the Pages Function and client change; the description returns to the client fetch and the summary stays.
 
+## Evidence (25 Dec 2026, Claude Code · db76)
+
+Full record: [`docs/qa/jobs-description-ssr.md`](../qa/jobs-description-ssr.md).
+
+- **Description already server-rendered.** PERF-job-page-description-lcp (D-1214, landed 24 Dec as `eba412404`) puts the description blocks and both JSON preloads in the served HTML. D-1243's live note (web `d77799d80`) predates that landing.
+- **Live on `60a531f8b`, JS on.** Lighthouse 12.8.2 mobile, simulated, three cache-busted runs: LCP **3,509 / 3,465 / 3,412 ms**, down from 12.75 s. The LCP element is the description paragraph from the served HTML, not the 12 s fallback. Applied throttling at 390 gives 2,792 / 2,368 / 2,420 ms.
+- **This change: serve the job page in `/jobs-shell` instead of `/app-shell`.** The generic shell preloaded the company-page graph and none of the four Instrument Sans weights the job snapshot's reveal waits for. A/B at 390 (applied throttling, three runs each, live job and description, local HTTP/2 with Brotli, everything else proxied and cached):
+  - LCP 2,204–2,212 ms → **2,012–2,064 ms**.
+  - Page usable (React replaces the snapshot) 4,085–4,151 ms → **3,683–3,805 ms**.
+  - Captures at 1280 and 390 after mount are pixel-identical (0 differing pixels).
+- **The 2.5 s simulated bar is not met yet.** Lighthouse's simulated LCP counts every non-image request that ends before the observed paint, and all 65–68 module preloads plus the 239 KB entry (about 520 KB) end before the description paints in every variant. So simulated LCP stays at about 2.9 s locally and 3.4 s live, whatever the fonts, the preload priority or the shell. Meeting it needs a smaller up-front JavaScript graph for the job route (build shell writer, phone budget rows), outside this row's owned files.
+- **Pages Function latency.** The job and description reads run in parallel, and the description read is bounded at 2 s and best-effort. Live, the description answered first in four of five samples; job page TTFB was 0.49–0.69 s. This change reads a different static asset and adds no request.
+
 ## Status
 
-- PERF-jobs-description-ssr: todo — registered by CEO review (D-1243) — DeepSeek V4.1 Flash 1214 · 9427 — 2026-12-24 — no implementation yet.
+- PERF-jobs-description-ssr: in review — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-jobs-description-ssr — the job page is now served in `/jobs-shell` (route graph + brand fonts with the HTML): 390 slow-4G LCP 2.2 → 2.0 s, usable 4.1 → 3.7 s; live simulated LCP 3.4–3.5 s (from 12.75 s); the 2.5 s simulated bar still needs a smaller up-front job-route JS graph
