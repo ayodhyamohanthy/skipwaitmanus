@@ -59,4 +59,4 @@ Not in scope: the `/explore` company logos (#4992, `PERF-explore-company-logos`)
 
 ## Status
 
-- PERF-explore-one-search: todo — registered by the D-1232 CEO review (docs only); no build yet.
+- PERF-explore-one-search: in progress — Buffy · 3127 — 2026-12-25 — branch agent/queue/perf-explore-one-search
