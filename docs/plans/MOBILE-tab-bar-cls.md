@@ -52,4 +52,4 @@ Not in scope: the job page's own aside CLS (#5275, D-1213), the desktop rail lay
 
 ## Status
 
-- MOBILE-tab-bar-cls: todo — registered by the CEO review (docs only, pending decision file `D-PENDING-mobile-tab-bar-cls`); no build yet.
+- MOBILE-tab-bar-cls: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 1dbc — 2026-12-26 — branch agent/queue/mobile-tab-bar-cls.
