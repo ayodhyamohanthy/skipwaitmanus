@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { z } from "zod";
@@ -133,7 +133,19 @@ function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
   </>;
 }
 
+/**
+ * PERF-jobs-lighthouse: the streamed /jobs document puts the server-rendered list inside #root, and its cleanup
+ * script removes it only when the app has already drawn something there. React's first commit can be empty (the
+ * route is a lazy chunk), so the list could stay above the page. The page removes it as it mounts, before paint.
+ */
+function useRemoveServerList(): void {
+  useLayoutEffect(() => {
+    document.querySelectorAll('[data-skipwait-snapshot="jobs"]').forEach(node => node.remove());
+  }, []);
+}
+
 export default function JobsResultsPage() {
+  useRemoveServerList();
   const { isSignedIn, isLoaded, userId, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();

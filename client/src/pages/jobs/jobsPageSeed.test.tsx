@@ -273,3 +273,25 @@ describe("D-1150: the first /jobs request uses only its own page seed", () => {
     expect(requests).toEqual([plainKey]);
   });
 });
+
+// PERF-jobs-lighthouse: React's first commit can render nothing (the route is a lazy chunk), so the stream's
+// cleanup script sees only the server list in #root and keeps it; the page then renders below it and the
+// visitor sees the plain list above the real one (reproduced live at 390, 1 load in 6, 25 Dec 2026).
+describe("PERF-jobs-lighthouse: the server-rendered list never stays above the page", () => {
+  it("removes a server list left in the document when the page mounts", async () => {
+    const root = document.createElement("div");
+    root.id = "sw-test-root";
+    root.innerHTML = '<main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><ul aria-label="Job results"><li>Server row</li></ul></main>';
+    document.body.appendChild(root);
+    seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
+    vi.stubGlobal("fetch", vi.fn(async () => json({ place: null })));
+    try {
+      mount();
+      expect((await screen.findAllByText(page.jobs[0].title)).length).toBeGreaterThan(0);
+      expect(document.querySelector('[data-skipwait-snapshot="jobs"]')).toBeNull();
+      expect(screen.queryByText("Server row")).toBeNull();
+    } finally {
+      root.remove();
+    }
+  });
+});
