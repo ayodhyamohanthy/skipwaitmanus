@@ -46,11 +46,11 @@ export function employerSponsorshipEnabled(env: BillingEnv = process.env): boole
 }
 
 /**
- * RETIRED (D-127, owner Oct 21 2026, supersedes D-079): free monthly credits
- * are never gated on card validation at sign-up; validation belongs to the
- * first purchase. No live code reads this flag; it remains only so historical
- * env entries do not confuse operators. Do not reintroduce the gate without a
- * new owner decision.
+ * D-1259 restores the D-219 (3)/D-079 verified-card gate under this switch:
+ * with it on (the default), a Free job_seeker cycle with no cardValidatedAt
+ * opens locked (0 allowance, no plan_grant row) until a provider validation
+ * grants the same month once. Off keeps D-127's sign-up allowance unchanged;
+ * paid plans never read it for their cycle.
  */
 export function freeCreditsRequireCardValidation(env: BillingEnv = process.env): boolean {
   return flag(env, "FREE_CREDITS_REQUIRE_CARD_VALIDATION");
