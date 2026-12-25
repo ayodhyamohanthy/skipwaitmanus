@@ -79,7 +79,7 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
           <Dialog.Title className="sr-only">{job.title}</Dialog.Title>
           <Dialog.Description className="sr-only">Job summary and referral options at {job.companyName}.</Dialog.Description>
           <div className="shrink-0 border-b border-g-hairline px-3 pt-[env(safe-area-inset-top)]">
-            <Dialog.Close asChild><GoalButton touch="large" className="h-12" leadingIcon={ArrowLeft} aria-label="Back to job results">Back to results</GoalButton></Dialog.Close>
+            <Dialog.Close asChild><GoalButton touch="large" className="h-12" leadingIcon={ArrowLeft} aria-label="Back to results">Back to results</GoalButton></Dialog.Close>
           </div>
           <div data-testid="jobs-detail-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{detail}</div>
           <div data-testid="jobs-referral-dock" className="shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">{decision}</div>
