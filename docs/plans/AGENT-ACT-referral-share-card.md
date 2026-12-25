@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-referral-share-card.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `1f09e6fe4`, D-1275 (registered by the CEO review whose decision is pending on the same branch) |
+| Checked | main `3646e6884`, D-1276 |
 
 ## Why
 
