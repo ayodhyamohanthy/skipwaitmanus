@@ -34,4 +34,4 @@ Not in scope: the tolerant boundary itself (a sibling lane is making the boundar
 
 ## Status
 
-- PROCESS-api-schema-skew-guard: todo — registered by the D-1258 CEO review (docs only); the outage it describes was fixed by deploying the web from the API's own commit.
+- PROCESS-api-schema-skew-guard: in progress — DeepSeek V4.1 Flash · 8e88 (takeover from new-provider-19/deepseekv4.1-flash-1214 · ec06) — branch `agent/queue/process-api-schema-skew-guard`; built the pre-publish shared-schema check (require-green-release.mjs `--schema-skew` + deploy-pages.yml step) with red-first tests green locally; full gate/PR pending.
