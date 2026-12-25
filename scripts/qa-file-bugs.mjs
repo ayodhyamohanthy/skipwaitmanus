@@ -21,6 +21,26 @@ function problemsOf(r) {
   return out;
 }
 
+/**
+ * BUG-4257 (D-409): the a11y referrer checks open this run's own demo request. When that request could not be made
+ * (for example the demo seeker's sign-in failed), the summary records the setup failure on /demo-request and the
+ * same cascade on /inbox at both widths. Those are one root cause, not defects on /inbox: the filer skips them and
+ * never closes their open issues as passed, because the checks did not run. Any real failure on the route stays.
+ */
+function a11yCascadeKeys(summary) {
+  const keys = new Set();
+  const roles = Array.isArray(summary?.roles) ? summary.roles : [];
+  const a11ySeekerDown = roles.some(role => role.role === "a11y-seeker" && role.signIn?.ok === false);
+  const routes = roles.find(role => role.role === "a11y-referrer")?.routes ?? [];
+  const only = (route, pattern) => {
+    const hits = routes.filter(r => r.route === route && problemsOf(r).length > 0);
+    return hits.length > 0 && hits.every(r => problemsOf(r).every(problem => pattern.test(problem)));
+  };
+  if (only("/inbox", /this run's demo request was not made/i)) keys.add(keyOf("a11y-referrer", "/inbox"));
+  if (a11ySeekerDown && only("/demo-request", /demo seeker was not signed in/i)) keys.add(keyOf("a11y-referrer", "/demo-request"));
+  return keys;
+}
+
 /** The bugs one summary shows, keyed by role and route (both widths merged). */
 export function bugsFromSummary(summary) {
   if (!summary || !Array.isArray(summary.roles)) {
@@ -34,6 +54,7 @@ export function bugsFromSummary(summary) {
   // defect on each route or role: keep only the /run and /release entries so the board is not flooded with false
   // route and sign-in bugs.
   const runAborted = summary.roles.some(role => (role.routes ?? []).some(r => r.route === "/run" && problemsOf(r).some(problem => /could not complete/i.test(problem))));
+  const cascade = a11yCascadeKeys(summary);
   for (const role of summary.roles) {
     if (!role.signIn?.ok) {
       if (runAborted) continue;
@@ -45,6 +66,7 @@ export function bugsFromSummary(summary) {
     for (const r of runAborted ? routes.filter(r => r.route === "/run" || r.route === "/release") : routes) {
       const problems = problemsOf(r);
       if (!problems.length) continue;
+      if (cascade.has(keyOf(role.role, r.route))) continue;
       const entry = byRoute.get(r.route) ?? [];
       entry.push({ width: r.width, status: r.status, problems });
       byRoute.set(r.route, entry);
@@ -74,8 +96,9 @@ export function planIssueActions({ summary, openIssues, runUrl }) {
     else actions.push({ kind: "create", title: bug.title, labels: LABELS, body: `${bug.body}\n\nRun: ${runUrl}\n\nThis issue closes itself when a later live QA run passes for this role and page (D-409).\n\n<!-- live-qa-key: ${bug.key} -->` });
   }
   const checked = new Set(Array.isArray(summary?.roles) ? summary.roles.filter(r => r.signIn?.ok && (r.complete === undefined || r.complete === true)).map(r => r.role) : []);
+  const cascade = a11yCascadeKeys(summary);
   for (const [key, issue] of keyed) {
-    if (current.has(key)) continue;
+    if (current.has(key) || cascade.has(key)) continue;
     const role = key.slice(0, key.indexOf(":"));
     const closable = role === "run" ? Array.isArray(summary?.roles) : checked.has(role);
     if (closable) actions.push({ kind: "close", number: issue.number, body: `Passed in ${runUrl}; closing (D-409).` });

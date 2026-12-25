@@ -10,8 +10,11 @@ import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmployment
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
+import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
+
 /** Every hourly run reads boards last fetched at least 50 minutes ago (D-452 (8)). */
 export const JOB_CATALOG_REFRESH_MS = 50 * 60_000;
+export { JOB_CATALOG_PER_ORG_REFRESH_MS, JOB_CATALOG_PER_ORG_PROVIDERS, isPerOrgCatalogProvider };
 /** A broken board waits 20 hours after its failure before another attempt. */
 export const JOB_CATALOG_FAILING_RETRY_MS = 20 * 60 * 60_000;
 /**
@@ -23,12 +26,17 @@ export const JOB_CATALOG_SYNC_BATCH = 2000;
 /** Jobs one INSERT statement carries, and row ids one closing UPDATE names. */
 export const JOB_CATALOG_WRITE_CHUNK = 200;
 export const JOB_CATALOG_CLOSE_CHUNK = 500;
+/**
+ * The statuses a run may read. `dead` is deliberately absent (OPS-dead-source-status, owner, 25 Dec 2026): a board
+ * that is gone for good is not a retry, so sweeping it spends the run's budget on an answer that cannot change. The
+ * only exits from dead are an explicit repoint, which writes "verified" once the new board answers with jobs, and a
+ * manual status change by a person. Nothing here recovers it, and statusAfterSuccessfulFetch leaves it alone.
+ */
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
 
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
-import { shouldRetireUnseen } from "./absenceRetirement";
-import { boardCursorOffset, publicationReadWhole } from "./boardCursor";
+import { boardCursorOffset, boardPassCompletion, boardPassOf, formatBoardPass, publicationReadWhole, type BoardPassEnd } from "./boardCursor";
 
 export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
   return status === "failing" ? "verified" : status;
@@ -68,11 +76,14 @@ export function isQuietCatalogSource(row: { id: number; lastFetchedAt?: Date | n
  * every other due board stays due (the store's 50-minute rule). Never-fetched boards first, then busy boards, then the
  * rest, each oldest fetched first and by id, at most `limit`.
  */
-export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null; lastCount?: number | null }>(
+export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null; lastCount?: number | null; provider?: string | null }>(
   rows: readonly T[], activity: CatalogSourceActivity, now: Date, limit: number = JOB_CATALOG_SYNC_BATCH,
 ): T[] {
   const quietDueBefore = now.getTime() - JOB_CATALOG_QUIET_REFRESH_MS;
-  const due = rows.filter(row => !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
+  // A per-org board already waited six hours (JOB_CATALOG_PER_ORG_REFRESH_MS), longer than the quiet rule's three, so
+  // the quiet rule must never shorten its interval: it is due the moment it reaches this list.
+  const due = rows.filter(row => isPerOrgCatalogProvider(row.provider)
+    || !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
   const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return due.sort((a, b) => catalogDueTier(a, activity) - catalogDueTier(b, activity) || at(a) - at(b) || a.id - b.id).slice(0, limit);
 }
@@ -160,15 +171,56 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  */
 /**
  * The value written to `companyJobSources.etag`. Two different things live in that column: a provider's HTTP validator,
- * which must be a real entity-tag, and our own `cursor:<offset>` resume marker, which is not an entity-tag at all.
- * Running the cursor through the validator parser silently dropped it - the row stored null, the page read that as a
- * whole board and said "complete" while holding 120 of 2,000 postings, and the next sweep started at the top again so
- * the board never accumulated. A cursor is kept verbatim; anything else must parse as an entity-tag or is not stored.
+ * which must be a real entity-tag, and our own pass state - the cursor a pass in flight resumes from, and whether a
+ * whole pass has ever landed. Running the cursor through the validator parser silently dropped it once, which published
+ * "complete" over 120 of 2,000 postings; the pass state is therefore written by formatBoardPass and never parsed as an
+ * entity-tag. A real validator still goes through the parser, and a value that is neither is dropped rather than stored.
+ *
+ * Keeping the two facts apart is what makes the label honest: a board that has been read whole once keeps saying so
+ * while the next pass runs, instead of alternating complete and partial every time a pass starts.
  */
-export function storedSourceEtag(value: string | null | undefined): string | null {
-  const raw = String(value ?? "").trim();
-  return boardCursorOffset(raw) === null ? parseJobSourceEtag(raw) : raw;
+export function nextStoredEtag(
+  previous: string | null | undefined,
+  publication: { notModified: boolean; etag?: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd },
+  now: Date,
+): string | null {
+  if (publication.notModified) return previous ?? null;
+  const raw = String(publication.etag ?? "").trim();
+  const resumesAt = boardCursorOffset(raw);
+  const pass = boardPassOf(previous);
+  // Only a board that actually accumulates uses this column for pass state. Every other provider's column holds its
+  // HTTP validator and nothing else, so their reads stay exactly as they were: a response without a validator clears
+  // the tag and the next read is unconditional.
+  // A read that says anything about a pass - reached the end, was a whole pass itself, or ended at a provider cap -
+  // is written in the pass-state format, so the row keeps the facts it already carries instead of dropping them.
+  const saysPass = publication.passComplete === true || publication.passComplete === "end" || publication.passComplete === "cap";
+  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null || pass.capAt !== null;
+  if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
+  return formatBoardPass({
+    resumesAt,
+    // JOBS-absence-by-pass (owner, 24 Dec 2026): a pass stamp rides beside the cursor it belongs to. A read that leaves
+    // a cursor keeps the stamp it inherited, or starts one when this read is the one that began the pass; a read that
+    // ends the pass carries no stamp at all, because there is no pass in flight to date.
+    passStartedAt: resumesAt !== null ? pass.passStartedAt ?? now : null,
+    // A whole read IS a pass over the board; a resumed read records one only when the reader says the pass reached its
+    // end. That is the difference between "the board has been read in full once" and "this slice is the whole board".
+    // A cap end is not a whole read (owner, 25 Dec 2026): a board of exactly the provider's cap cannot be told from a
+    // truncated one, so the row must not claim it has been read in full. It keeps the marker it already had, and the
+    // page keeps saying "partial" for a board nobody has read whole - which is the truth. The cap check comes first so
+    // it holds whatever else the publication says: publicationReadWhole treats a missing `whole` as whole, and a cap
+    // end must not be able to inherit that reading.
+    wholePassAt: (publication.passComplete !== "cap"
+      && (publication.passComplete === true || publication.passComplete === "end" || publicationReadWhole(publication)))
+      ? now.getTime() : pass.wholePassAt,
+    // A cap end is recorded as itself, not as silence: the cursor clears, and without this the row would carry nothing
+    // and the page would read "no pass in flight" as complete. A new pass in flight supersedes it, because the pass that
+    // ended at the cap is history once the next one starts.
+    capAt: resumesAt !== null ? null : (publication.passComplete === "cap" ? now.getTime() : pass.capAt),
+  });
 }
+
+/** No pass is in flight for this read: a partial read closes nothing, which is what a caller without a pass means. */
+export const NO_PASS = { startedAt: null, completed: false } as const;
 
 export function planCatalogPublication(
   stored: readonly StoredCatalogJob[],
@@ -176,6 +228,15 @@ export function planCatalogPublication(
   now: Date = new Date(),
   /** Whether this read reached the end of the board. A part-read board closes nothing it did not read. */
   readWhole = true,
+  /**
+   * JOBS-absence-by-pass (owner, 24 Dec 2026): what this publication proves about a pass over the board - when the pass
+   * began, and whether this read finished it at the board's own end (boardPassCompletion).
+   *
+   * Required, deliberately (owner, 25 Dec 2026). An optional parameter with a default that reproduces the rule this
+   * change deletes means a future call site silently inherits behaviour nobody chose - the same defect as a wrapper
+   * that does not implement its interface, one level up. A caller that has no pass says so: NO_PASS.
+   */
+  pass: { startedAt: Date | null; completed: boolean },
 ): CatalogPublicationPlan {
   const published = new Map<string, CatalogJobUpsert>();
   for (const job of jobs) published.set(job.externalId, job);
@@ -191,11 +252,15 @@ export function planCatalogPublication(
   // than the sweep budget is read across sweeps, so a posting missing from this slice is evidence of nothing - closing
   // it would delete exactly the postings the accumulation exists to keep. Two cases, one rule each:
   //   - the board was read to its end, so a stored posting it did not return is genuinely gone: close it now;
-  //   - the read stopped partway, so nothing is closed on this slice. A posting is retired only when it has gone unseen
-  //     for ABSENCE_RETIRE_AFTER_MS - three of the three-hourly quiet sweeps (D-614) - which is repeated evidence, the
-  //     same shape as the empty-source rule, rather than absence from one read.
+  //   - the read stopped partway and completed no pass, so nothing is closed on this slice, whatever the row's age;
+  //   - the read completed a pass that began at pass.startedAt (JOBS-absence-by-pass, owner, 24 Dec 2026), so a posting
+  //     last seen before that pass began has been walked past and not found: close it. A pass that ended at a provider
+  //     cap completes nothing here, because a board of exactly the cap cannot be told from a truncated one.
+  // No clock decides any of this: a window would have to be longer than a pass whose length is unknown until it ends.
+  const passCutoff = pass.completed && pass.startedAt instanceof Date ? pass.startedAt.getTime() : null;
   const closeIds = stored
-    .filter(row => row.closedAt === null && !published.has(row.externalId) && (readWhole || shouldRetireUnseen(row.lastSeenAt, now)))
+    .filter(row => row.closedAt === null && !published.has(row.externalId) && (readWhole
+      || (passCutoff !== null && row.lastSeenAt instanceof Date && row.lastSeenAt.getTime() < passCutoff)))
     .map(row => row.id);
   return { write, closeIds, unchanged };
 }
@@ -417,6 +482,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         captureServerError(error, { lane: "job-catalog-seed" });
       }
       const dueBefore = new Date(now.getTime() - JOB_CATALOG_REFRESH_MS);
+      const perOrgDueBefore = new Date(now.getTime() - JOB_CATALOG_PER_ORG_REFRESH_MS);
       const failingDueBefore = new Date(now.getTime() - JOB_CATALOG_FAILING_RETRY_MS);
       const rows = await db.select({
         id: companyJobSources.id, companyId: companyJobSources.companyId,
@@ -430,7 +496,33 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, failingDueBefore)),
       )).orderBy(sql`${companyJobSources.lastFetchedAt} IS NULL DESC`, asc(companyJobSources.lastFetchedAt), asc(companyJobSources.id))
         .limit(JOB_CATALOG_DUE_CANDIDATES);
-      return dueBusyFirst(rows, await sourceActivity(rows.map(row => row.id), now), now);
+      // JOBS-per-org-cadence: a per-org board is due on its own six-hour interval (cadence.ts); every other board keeps
+      // the hourly rule. The query's bound is the hourly one, so this only ever holds a per-org board back, never lets
+      // one through early.
+      const due = rows.filter(row => row.lastFetchedAt === null || !isPerOrgCatalogProvider(row.provider)
+        || row.lastFetchedAt.getTime() <= perOrgDueBefore.getTime());
+      return dueBusyFirst(due, await sourceActivity(due.map(row => row.id), now), now);
+    },
+    /**
+     * JOBS-per-org-cadence: the verified per-org boards this sweep deliberately did not read because their six hours
+     * had not come round. The run records them in its notes, so a skipped board is never counted as read: a
+     * seeker-facing "verified" has to mean "we looked", and a board left out of a sweep has to say so.
+     */
+    async heldForCadence(now = new Date()) {
+      const readAfter = new Date(now.getTime() - JOB_CATALOG_PER_ORG_REFRESH_MS);
+      const rows = await db.select({
+        provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
+        lastFetchedAt: companyJobSources.lastFetchedAt,
+      }).from(companyJobSources).where(and(
+        // A failing per-org board is on the 20-hour retry, not this cadence, so its reason is never "cadence".
+        eq(companyJobSources.status, "verified"),
+        inArray(companyJobSources.provider, [...JOB_CATALOG_PER_ORG_PROVIDERS]),
+        gte(companyJobSources.lastFetchedAt, readAfter),
+      ));
+      return rows.flatMap(row => row.lastFetchedAt === null ? [] : [{
+        provider: row.provider, boardToken: row.boardToken, lastFetchedAt: row.lastFetchedAt as Date,
+        nextDueAt: new Date((row.lastFetchedAt as Date).getTime() + JOB_CATALOG_PER_ORG_REFRESH_MS),
+      }]);
     },
     async applyFetch(expected, publication, now) {
       return db.transaction(async tx => {
@@ -452,7 +544,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
             ourSource: { sourceId: locked.id, ownBoard: isOwnBoardEvidence(locked.evidenceUrl, domains) },
             incoming: publication.jobs, otherOpen,
           });
-          const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication));
+          const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication), boardPassCompletion(locked.etag, publication));
           await writeJobs(tx, plan.write, now, writeChunk);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
@@ -460,7 +552,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
         const count = publication.notModified ? locked.lastCount ?? null : new Set(publication.jobs.map(job => job.externalId)).size;
-        const etag = publication.notModified ? locked.etag ?? null : storedSourceEtag(publication.etag);
+        const etag = nextStoredEtag(locked.etag, publication, now);
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),
@@ -468,12 +560,27 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         return { applied: true, closed, count: count ?? 0 };
       });
     },
-    async markFetchFailed(expected, now = new Date()) {
+    async markFetchFailed(expected, now = new Date(), failure) {
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
-        if (!locked || locked.status === "unverified") return;
+        // OPS-dead-source-holds: a dead row is a person's judgement and a sweep may not undo it. The lock makes this
+        // the deciding read: a sweep that selected the row before the mark landed still sees `dead` here and writes
+        // nothing, so the failure can never win the race. Before this guard, three rows marked dead at 09:0x read back
+        // as `failing` at 11:22 with a failure string written after the mark.
+        if (!locked || locked.status === "unverified" || locked.status === "dead") return;
         // Failure never changes successful freshness, jobs, count or validator.
-        await tx.update(companyJobSources).set({ status: "failing", updatedAt: now })
+        // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
+        await tx.update(companyJobSources).set({ status: "failing", lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now })
+          .where(eq(companyJobSources.id, locked.id));
+      });
+    },
+    async noteFetchFailure(expected, failure, now = new Date()) {
+      // A throttle or a refusal is the host's answer to us, not the board's state: the row keeps its status and
+      // records only what was said, so a source being turned away is visible without looking broken.
+      await db.transaction(async tx => {
+        const locked = await lockSource(tx, expected);
+        if (!locked || locked.status === "unverified" || locked.status === "dead") return;
+        await tx.update(companyJobSources).set({ lastFailure: failure.slice(0, 500), updatedAt: now })
           .where(eq(companyJobSources.id, locked.id));
       });
     },

@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { captureClientError } from "@/lib/sentry";
 import { QuietBoundary } from "./QuietBoundary";
+
+vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
 const boom = () => { throw new Error("Failed to fetch dynamically imported module: /assets/InstallPrompt-abc.js"); };
 
@@ -25,6 +29,16 @@ describe("QuietBoundary", () => {
     render(<div><span>the page</span><QuietBoundary name="install-and-push-offers"><Boom /></QuietBoundary></div>);
     expect(screen.getByText("the page")).toBeTruthy();
     quiet.mockRestore();
+  });
+
+  it("renders a supplied fallback and still reports the failure with its boundary name", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<QuietBoundary name="required-step" fallback={<span role="alert">Reload this page</span>}><Boom /></QuietBoundary>);
+    expect(screen.getByRole("alert").textContent).toBe("Reload this page");
+    expect(captureClientError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("InstallPrompt-abc.js") }),
+      { boundary: "required-step", componentStack: expect.stringContaining("Boom") },
+    );
   });
 
   it("loads the four optional components through lazyWithReload, never a bare lazy", () => {

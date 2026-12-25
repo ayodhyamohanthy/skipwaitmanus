@@ -24,6 +24,7 @@ import { getDb } from "./db";
 import { sendAdminAlertEmail } from "./errorAlerting";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
+import { isPerOrgCatalogProvider } from "./jobSources/cadence";
 
 export const JOB_FRESHNESS_WATCHDOG_JOB = "jobs-freshness-watchdog";
 /** The newest open catalog job may be at most this old before the catalog counts as stale. */
@@ -78,7 +79,9 @@ export type EmptyJobSource = {
 export type EmptyJobSourceWithStreak = EmptyJobSource & { emptySyncs: number };
 
 /** Source id (string) → consecutive failed syncs seen so far, and → consecutive empty checks seen so far. */
-export type WatchdogStreakState = { failing: Record<string, number>; empty?: Record<string, number> };
+export type WatchdogStreakState = { failing: Record<string, number>; empty?: Record<string, number>;
+  /** Per-org sources only: the last read each empty streak was counted on, so a sweep that did not read cannot count. */
+  emptyReadAt?: Record<string, string> };
 export type WatchdogStateRecord = { at: Date; state: WatchdogStreakState };
 export type JobFreshnessAlertNote =
   | { newestPostedAt: string | null }
@@ -117,6 +120,8 @@ const stateSchema = z.strictObject({
   failing: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(1_000_000)),
   // Optional: state rows written before the empty-source condition carry no `empty` key and must still parse.
   empty: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(1_000_000)).optional(),
+  // Optional: state rows written before the per-org cadence carry no `emptyReadAt` key and must still parse.
+  emptyReadAt: z.record(z.string().regex(/^\d+$/), z.string()).optional(),
 });
 
 /** The UTC day [start, end) a moment falls in; computed in JS, never from the database clock. */
@@ -133,7 +138,51 @@ export function nextFailingStreaks(previous: WatchdogStateRecord | null, sources
 
 /** Advances each verified-but-empty source's streak on the same rules as the failing streak. */
 export function nextEmptyStreaks(previous: WatchdogStateRecord | null, sources: readonly EmptyJobSource[], nowMs: number, maxGapMs: number = JOB_FRESHNESS_STREAK_MAX_GAP_MS): Record<string, number> {
-  return advanceStreaks(previous?.state.empty, previous, sources.map(source => source.id), nowMs, maxGapMs);
+  // JOBS-per-org-cadence: a per-org board is read every six hours, not hourly, so its streak counts READS. Counting
+  // its hourly checks would alert "verified source that has never published a job" three hours after one real read,
+  // which is worse than no alert: it teaches us to ignore the watchdog. A cycle whose read did not move neither
+  // advances nor forgives it, and a cycle whose read did move counts as consecutive whatever the gap. Every hourly
+  // source keeps the rule above unchanged, so this narrows one board's behaviour rather than loosening the alert.
+  const readCounted = sources.filter(source => isPerOrgCatalogProvider(source.provider) && source.lastFetchedAt !== null);
+  const readIds = new Set(readCounted.map(source => source.id));
+  const checkCounted = sources.filter(source => !readIds.has(source.id));
+  const next = advanceStreaks(previous?.state.empty, previous, checkCounted.map(source => source.id), nowMs, maxGapMs);
+  const marks = previous?.state.emptyReadAt ?? {};
+  for (const source of readCounted) {
+    const key = String(source.id);
+    const prior = previous?.state.empty?.[key];
+    if (readMoved(source, marks[key])) {
+      next[key] = typeof prior === "number" && prior > 0 ? Math.min(prior + 1, 1_000_000) : 1;
+    } else if (typeof prior === "number" && prior > 0) {
+      next[key] = Math.min(prior, 1_000_000);
+    }
+  }
+  return next;
+}
+
+/** True when a per-org source's last read is newer than the read its empty streak was last counted on. */
+function readMoved(source: EmptyJobSource, markedAt: string | undefined): boolean {
+  const readAt = source.lastFetchedAt?.getTime();
+  if (readAt === undefined) return false;
+  if (markedAt === undefined) return true;
+  const marked = Date.parse(markedAt);
+  return !Number.isFinite(marked) || readAt > marked;
+}
+
+/**
+ * The read mark each per-org empty source's next check compares against: the read this cycle was counted on, or the
+ * one it is still waiting for. Only per-org sources carry one; hourly sources keep their check-based streak.
+ */
+export function nextEmptyReadMarks(previous: WatchdogStateRecord | null, sources: readonly EmptyJobSource[]): Record<string, string> {
+  const marks: Record<string, string> = {};
+  const prior = previous?.state.emptyReadAt ?? {};
+  for (const source of sources) {
+    if (!isPerOrgCatalogProvider(source.provider) || source.lastFetchedAt === null) continue;
+    const key = String(source.id);
+    const kept = readMoved(source, prior[key]) ? source.lastFetchedAt.toISOString() : prior[key];
+    if (kept !== undefined) marks[key] = kept;
+  }
+  return marks;
 }
 
 /**
@@ -259,7 +308,12 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
       const failing = sources.map(source => ({ ...source, failedSyncs: streaks[String(source.id)] ?? 1 }));
       const broken = failing.filter(source => source.failedSyncs >= JOB_FRESHNESS_FAILED_SYNCS);
       const emptyStreaks = nextEmptyStreaks(previous, emptySources, nowMs);
-      const empty = emptySources.map(source => ({ ...source, emptySyncs: emptyStreaks[String(source.id)] ?? 1 }));
+      const emptyReadMarks = nextEmptyReadMarks(previous, emptySources);
+      // A per-org source whose read has not moved since its last count is on 0 reads, not 1 check: it cannot reach
+      // the threshold without three real reads.
+      const emptySyncsOf = (source: EmptyJobSource) => emptyStreaks[String(source.id)]
+        ?? (isPerOrgCatalogProvider(source.provider) && source.lastFetchedAt !== null ? 0 : 1);
+      const empty = emptySources.map(source => ({ ...source, emptySyncs: emptySyncsOf(source) }));
       const neverPublished = empty.filter(source => source.emptySyncs >= JOB_FRESHNESS_EMPTY_SYNCS);
       const stale = newestPostedAt === null || nowMs - newestPostedAt.getTime() > JOB_FRESHNESS_STALE_MS;
       const triggered: JobFreshnessCondition[] = [];
@@ -306,7 +360,8 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
       }
       // The empty map is written only when it holds a streak, so a state row keeps the shape it had before this
       // condition existed whenever nothing is verified-and-empty.
-      await store.recordState({ failing: streaks, ...(Object.keys(emptyStreaks).length > 0 ? { empty: emptyStreaks } : {}) }, now);
+      await store.recordState({ failing: streaks, ...(Object.keys(emptyStreaks).length > 0 ? { empty: emptyStreaks } : {}),
+        ...(Object.keys(emptyReadMarks).length > 0 ? { emptyReadAt: emptyReadMarks } : {}) }, now);
       return { processed: 1, failed, ...(firstError === undefined ? {} : { firstError }) };
     } catch (error) {
       // A store failure is a visible failed run, never a silent pass.

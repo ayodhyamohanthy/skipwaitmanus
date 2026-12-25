@@ -40,16 +40,45 @@ describe("extension entry on the real Goal start page", () => {
     expect(readReferralDraft()?.targetUrl).toBe(LINK);
   });
 
-  it("keeps a saved referral draft ahead of a new extension link", async () => {
+  // REFER-extension-link-wins (owner, Dec 24 2026): clicking Refer me on a posting and landing on /start with an older
+  // saved draft's link was his "the extension is not getting the job links". The click is the newer explicit choice.
+  it("lets a fresh extension click replace a link saved on this device", async () => {
     enter(LINK);
+    const saved = "https://careers.wipro.com/jobs/previous";
+    saveReferralDraft({ name: "Asha", targetUrl: saved });
+    const fetchMock = vi.fn(async () => Response.json(preview()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalStart />);
+    expect(linkInput().value).toBe(LINK);
+    await settle();
+    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK, source: "direct", step: "landing_link_valid" }) }));
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Wipro");
+    expect(readReferralDraft()?.targetUrl).toBe(LINK);
+    expect(readReferralDraft()?.name).toBe("Asha");
+  });
+
+  it("keeps the replaced draft one click away instead of discarding it", async () => {
+    enter(LINK);
+    const saved = "https://careers.wipro.com/jobs/previous";
+    saveReferralDraft({ name: "Asha", targetUrl: saved });
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => Response.json(preview(JSON.parse(String(init?.body)).url))));
+    render(<GoalStart />);
+    expect(linkInput().value).toBe(LINK);
+    expect(screen.getByText(/Refer me replaced the link saved on this device/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use the earlier link" }));
+    expect(linkInput().value).toBe(saved);
+    await settle();
+    expect(readReferralDraft()?.targetUrl).toBe(saved);
+  });
+
+  it("still restores a saved draft when no extension link arrives", async () => {
+    window.history.replaceState({}, "", "/start");
     const saved = "https://careers.wipro.com/jobs/previous";
     saveReferralDraft({ name: "Asha", targetUrl: saved });
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(preview(saved))));
     render(<GoalStart />);
     expect(linkInput().value).toBe(saved);
-    expect(screen.getByText(/Draft saved on this device/)).toBeTruthy();
-    await settle(450);
-    expect(readReferralDraft()?.targetUrl).toBe(saved);
+    expect(screen.queryByText(/Refer me replaced/)).toBeNull();
   });
 
   it("D-785: a saved draft never says From Sample role, even with a stale sample flag", async () => {

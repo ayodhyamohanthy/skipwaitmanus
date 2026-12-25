@@ -238,6 +238,36 @@ describe("build-deploy-secrets", () => {
       });
     });
 
+    describe("optional suspended demo password (D-1141)", () => {
+      const suspendedPassword = "suspended-synthetic-pass-0004";
+
+      it("derives the suspended identity's hash when the plaintext is present", () => {
+        const r = run({ ...plain, REVIEWER_SUSPENDED_PASSWORD: suspendedPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(body.REVIEWER_SUSPENDED_PASSWORD_HASH).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+        expect(verifyReviewerPassword(suspendedPassword, body.REVIEWER_SUSPENDED_PASSWORD_HASH)).toBe(true);
+        expect(verifyReviewerPassword("wrong-suspended-password", body.REVIEWER_SUSPENDED_PASSWORD_HASH)).toBe(false);
+        expect(body).not.toHaveProperty("REVIEWER_SUSPENDED_PASSWORD");
+        neverPrinted(r, suspendedPassword, body.REVIEWER_SUSPENDED_PASSWORD_HASH);
+      });
+
+      it("keeps the existing suspended binding when the optional password is absent", () => {
+        const r = run({ ...plain });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).not.toHaveProperty("REVIEWER_SUSPENDED_PASSWORD_HASH");
+      });
+
+      it("refuses short suspended material before a file or preflight succeeds", () => {
+        for (const validateOnly of [false, true]) {
+          const r = run({ ...plain, REVIEWER_SUSPENDED_PASSWORD: "short" }, validateOnly);
+          expect(r.status).toBe(3);
+          expect(r.files).toEqual([]);
+          expect(r.stderr).toContain("REVIEWER_SUSPENDED_PASSWORD");
+        }
+      });
+    });
+
     // QA-admin-demo-access (D-542, owner Dec 17 2026): the protected reset derives the hash of the
     // owner's REVIEWER_ADMIN_PASSWORD secret for the fixed admin@reviewer.skipwait.me demo. Without the
     // secret the existing binding stays and the demo refuses; the plaintext is never printed.
