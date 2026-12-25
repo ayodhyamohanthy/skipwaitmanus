@@ -89,6 +89,7 @@ Owns: `functions/api/[[path]].ts`, `server/edgeJobsCache.test.ts`,
 
 ## Status
 
+- PERF-jobs-cold: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/perf-jobs-cold-20261224
 - PERF-jobs-cold: verification re-sync — Claude Code · db76 — 2026-12-24 — Re-verified live on web/API `a03d52f96`, which contains all four merges plus the landed `JOBS-page-seed-first-load` (#5071, #5119). The written acceptance passes:
   - Direct cache controls (three sequential GETs each): bare `miss/hit/hit`; `?offset=0` `hit/hit/hit`; `?location=India&offset=0` and `?location=United+States&offset=0` `miss/hit/hit`. `?q=engineer`, `?offset=50` and `?page=2` carry no header (`?page=2` now answers 200, not 400).
   - Signed out at 390x844 and 1280x900 (150 ms RTT, 1.6 Mbps, CPU 4x, service workers blocked), `/explore/stripe` made exactly one `GET /api/companies/stripe/jobs?preferLocation=United+States` after `/api/locations/default` (390: 10,341 ms after 7,208 ms; 1280: 8,347 ms after 5,951 ms; LCP 2,644/2,532 ms).
