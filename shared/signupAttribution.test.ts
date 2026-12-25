@@ -45,6 +45,14 @@ describe("signup attribution contract", () => {
     expect(raw.channel).not.toMatch(/[?&=@/\s]/);
   });
 
+  it("normalises a long run of dashes in linear time (no quadratic backtracking)", () => {
+    const started = Date.now();
+    const result = normalizeSignupAttribution({ experiment: `${"-".repeat(50_000)}guide`, channel: "-".repeat(50_000) });
+    expect(result.experiment).toBe("guide");
+    expect(result.channel).toBe(NO_LABEL);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
   it("parses a split with totals and rows, rejecting negative counts", () => {
     const split = { from: "2026-11-26", to: "2026-12-26", total: 3, experiments: [{ label: "guide", signups: 2 }, { label: NO_LABEL, signups: 1 }], channels: [{ label: "linkedin", signups: 2 }, { label: NO_LABEL, signups: 1 }] };
     expect(signupAttributionSplitSchema.parse(split)).toEqual(split);

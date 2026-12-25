@@ -67,7 +67,9 @@ export function classifySource(referrer: string | null | undefined, selfHost: st
 /** One campaign label: lowercase, ASCII, at most 40 characters. Anything else is the none bucket. */
 export function normalizeLabel(value: string | null | undefined): string {
   if (typeof value !== "string") return NO_LABEL;
-  const cleaned = value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  // Two anchored trims, not one alternation: `^-+|-+$` backtracks quadratically on a long run of
+  // dashes followed by another character (CodeQL js/polynomial-redos on the signup capture path).
+  const cleaned = value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+/, "").replace(/-+$/, "").slice(0, 40);
   return cleaned === "" ? NO_LABEL : cleaned;
 }
 
