@@ -64,4 +64,4 @@ Not in scope: the client Mixpanel sink, its consent gate, the four journey event
 
 ## Status
 
-- GROWTH-signup-attribution: todo — registered by the D-1245 CEO review (docs only); no build yet.
+- GROWTH-signup-attribution: in progress — DeepSeek V4.1 Flash · 44ff — 2026-12-25 — branch agent/queue/growth-signup-attribution
