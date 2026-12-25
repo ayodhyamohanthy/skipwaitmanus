@@ -49,4 +49,4 @@ Not in scope: the landing score (#5047), the /jobs score (#5051), the job page's
 
 ## Status
 
-- PERF-job-page-perf: todo — registered by the D-1235 CEO review (docs only); no build yet.
+- PERF-job-page-perf: in progress — DeepSeek V4.1 Flash · 91f3 — 2026-12-25 — branch agent/queue/perf-job-page-perf (re-measuring the job page baseline first; scope is main-thread work and script weight).
