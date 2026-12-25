@@ -14,6 +14,7 @@
     "scripts/live-qa-admin-flow-health.mjs",
     "scripts/liveQaAdminFlowHealth.mjs",
     "scripts/liveQaAdminFlowHealth.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
     "docs/plans/QA-admin-flow-health.md",
     "docs/plans/tasks/1444-QA-admin-flow-health.json",
     "docs/plans/assignments.json"

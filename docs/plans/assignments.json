@@ -5719,7 +5719,7 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-early-bird-pricing-ui",
-      "branch": "agent/queue/offer-early-bird-pricing-ui",
+      "branch": "agent/queue/offer-early-bird-pricing-ui-20261225",
       "status": "todo",
       "syncedTo": "D-477",
       "dependsOn": [
@@ -6017,7 +6017,7 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-acceptance",
+      "branch": "agent/queue/journey-referrer-10-acceptance-20261225",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
@@ -7136,7 +7136,7 @@
       "tier": 1,
       "lane": "flywheel-supply-migration",
       "branch": "agent/queue/flywheel-supply-migration-model-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [
         "FLYWHEEL-supply-contracts"
@@ -19727,8 +19727,10 @@
       "tier": 1,
       "lane": "group-provider",
       "branch": "agent/queue/group-provider-independent-seat-proof-20261225",
-      "status": "todo",
-      "syncedTo": "D-1166",
+      "status": "owner",
+      "syncedTo": "D-1248",
+      "needsAccess": "owner-catalog-change",
+      "needsAccessReason": "The remaining §6.2 independent-seat TEST proof needs a Chargebee catalog change: a credit unit and a credit-grant item price (a new SKU/price/term) for the Credit Grants ledger funding route, which D-1166 reserves to the owner. The owner holds the Chargebee catalog/settings. Release condition: the owner's answer on the catalog change; then the row returns to todo for the §6.2 TEST proof (D-1248).",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -24209,7 +24211,7 @@
       "row": "EXPLORE-alias-redirect",
       "packet": "docs/plans/EXPLORE-alias-redirect.md",
       "syncedTo": "D-1195",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-alias-redirect",
       "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
@@ -36519,8 +36521,8 @@
       "tier": 2,
       "lane": "share-unfurl-company",
       "branch": "agent/queue/share-unfurl-company-20261224",
-      "status": "todo",
-      "syncedTo": "D-1125",
+      "status": "done",
+      "syncedTo": "D-1250",
       "dependsOn": [],
       "owns": [
         "shared/inviteUnfurl.ts",
@@ -36534,7 +36536,7 @@
         "docs/plans/SHARE-unfurl-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
+      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s. D-1250 (25 Dec 2026): done. The build is merged (PR #4835 as 6a0fe88e1) and live (API 15e0170d8): an unknown well-formed token answers the private card ('Private referral link — skipwait.me', noindex), /api/invite-unfurl?kind=share answers available:false and a malformed token 404s; the company-named answer is proven by the row's 67 tests. No screen has created a share card since c8f99e4ae (7 Oct 2026), so the live company-named proof moves to SHARE-card-link, which restores the seeker's link."
     },
     {
       "id": "P0-deploy-web-build-info-missing",
@@ -37636,14 +37638,15 @@
       "lane": "qa-landed-device-journey",
       "branch": "agent/queue/qa-landed-device-journey",
       "status": "todo",
-      "syncedTo": "D-1239",
+      "syncedTo": "D-1247",
       "dependsOn": [],
       "owns": [
         "e2e/devices/journeys.ts",
+        "e2e/devices/playwright.config.ts",
         "e2e/devices/production-journeys.devices.ts",
         "e2e/devices/production-journeys.sdk.devices.ts"
       ],
-      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths.",
+      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths. Build 25 Dec 2026 (Kimi k3.1 pro · 50ee): /landed step added in the shared journey after seeker sign-in (viewport capture, page/console error and overflow gate); Android output directory moved to .results/android so it cannot wipe the iOS capture. Remaining: automatic real-device run proof (blocked before device allocation by missing REVIEWER_SUSPENDED_PASSWORD; latest run 51752018433).",
       "epic": "D-048-p3"
     },
     {
@@ -37674,7 +37677,7 @@
       "syncedTo": "D-1242",
       "lane": "ci-pr-unit-changed-scripts",
       "branch": "agent/queue/ci-pr-unit-changed-scripts",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/ci.yml",
@@ -37697,7 +37700,7 @@
       "tier": 2,
       "lane": "qa-admin-flow-health",
       "branch": "agent/queue/qa-admin-flow-health",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1240",
       "dependsOn": [],
       "owns": [
@@ -37705,11 +37708,12 @@
         "scripts/live-qa-admin-flow-health.mjs",
         "scripts/liveQaAdminFlowHealth.mjs",
         "scripts/liveQaAdminFlowHealth.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "docs/plans/QA-admin-flow-health.md",
         "docs/plans/tasks/1444-QA-admin-flow-health.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md."
+      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md. | Done — DeepSeek V4.1 Flash 1214 · 6a13 — 2026-12-25 — branch agent/queue/qa-admin-flow-health: built the admin-flow-health mode (scripts/liveQaAdminFlowHealth.mjs, scripts/live-qa-admin-flow-health.mjs, scripts/liveQaAdminFlowHealth.test.ts 18 tests red first, live-qa.yml mode option + manual-only job); owns widened (D-200) to scripts/ciMarkerSkip.test.ts (Playwright job count 18 -> 19); live dispatch 51752213113 passed on head d535928a4 against stable release API/web e95994377 (QA admin demo signed in with admin role; referral funnel, baseline, company response-time empty reading, unmatched work domains and reach off verified at 1280/390/320; no error state, no horizontal scroll, no page error; artifact live-qa-admin-flow-health-e95994377 holds 3 captures, 3 snapshots and the redacted summary); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; required CI on the exact head follows."
     },
     {
       "id": "PERF-jobs-description-ssr",
@@ -37828,6 +37832,8 @@
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
         "client/src/pages/goal/home/heroIslandWidgets.tsx",
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/landingFallbackFaces.test.ts",
+        "client/src/index.css",
         "scripts/prerender-public-pages.tsx",
         "functions/_middleware.ts",
         "docs/plans/PERF-landing-perf.md",
@@ -37844,7 +37850,7 @@
       "tier": 2,
       "lane": "perf-jobs-lighthouse",
       "branch": "agent/queue/perf-jobs-lighthouse-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1234",
       "dependsOn": [],
       "owns": [
@@ -37990,6 +37996,54 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
+    },
+    {
+      "id": "JOBS-search-redos-tokenizer",
+      "title": "P2 Alert 315 (js/polynomial-redos, high) is a real sink on the /explore search path: a user-typed string reaches a quantified whitespace split in inPlaceRemoteQuery, bounded at 200 characters by the schema in front of it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-search-redos-tokenizer.md",
+      "tier": 2,
+      "lane": "jobs-search-redos-tokenizer",
+      "branch": "agent/queue/jobs-search-redos-tokenizer",
+      "status": "todo",
+      "syncedTo": "D-1249",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "docs/plans/JOBS-search-redos-tokenizer.md",
+        "docs/plans/tasks/1466-JOBS-search-redos-tokenizer.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1249 CEO review (D-085): CodeQL alert 315, js/polynomial-redos, security severity high, opened 21 Dec 2026 01:33 UTC, state open 25 Dec 2026; instance server/jobExplorerStore.ts:911, message: a regex depending on a user-provided value may run slow on strings starting with 'remote in ' and with many repetitions of '  '. Sink read on main a934bb049: shared/jobsResults.ts:369 in inPlaceRemoteQuery does query.trim().split(/\\s+/).filter(Boolean); call site server/jobExplorerStore.ts:911 inPlaceRemoteQuery(query.q) in the D-915 in-place-remote branch (no work mode, exact !== '1', non-empty q, no location or locDefault=1). Bound: q: z.string().trim().max(SEARCH_QUERY_MAX) at shared/jobsResults.ts:116 with SEARCH_QUERY_MAX = 200 at shared/search.ts:17, and the value at the call site is already the parsed schema output, so the worst case is a 200-character run of spaces - a real pattern with a bounded input, not a live denial of service. Not covered by 245d5dd2c (PR #4305, company-slug regexes, different path), so the alert stays open rather than being dismissed as fixed. Fix per packet: replace the quantified split with a single-character class (query.trim().split(/\\s/).filter(Boolean)), red-first in shared/jobsResults.test.ts with a long whitespace run asserting the tokens and a fixed time budget plus the existing D-915 phrase cases, then dismiss alert 315 as fixed with the merge sha in the reason - never narrow the CodeQL threshold. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-search-redos-tokenizer.md."
+    },
+    {
+      "id": "SHARE-card-link",
+      "title": "The seeker's \"Share the win?\" card pastes their own company-named share link again (create, reuse, turn off), instead of the bare homepage that unfurls as the generic card (#97)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-card-link.md",
+      "tier": 2,
+      "lane": "share-card-link",
+      "branch": "agent/queue/share-card-link",
+      "status": "todo",
+      "syncedTo": "D-1250",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/smartPitchAndShareCards.test.ts",
+        "shared/shareWinCard.ts",
+        "shared/shareWinCard.test.ts",
+        "client/src/components/thread/ShareWinCard.tsx",
+        "client/src/components/thread/shareWinCard.test.tsx",
+        "client/src/pages/ReferralConversation.tsx",
+        "design/goal-ui/content.json",
+        "design/goal-ui/captures/share-card-link/",
+        "docs/plans/SHARE-card-link.md",
+        "docs/plans/tasks/1467-SHARE-card-link.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1250: SHARE-unfurl-company made /share-card/:token unfurl naming the company (PR #4835, live), but no screen has created a share card since c8f99e4ae (7 Oct 2026; no decision retired them), and the live seeker win card (VITE_SHARE_WIN_CARD true, ShareWinCard on every accepted conversation) copies text ending in a bare https://skipwait.me (shared/shareWinCard.ts:38), which unfurls as the homepage card #97 is about. Build per packet: getOrCreateReferralShareCard (server/db.ts:5729) keeps the active token (today every call rotates it, line 5732) and issues a new one only after a revoke; signed-in GET /api/referral-share-cards/:requestId answers {active, shareUrl} private no-store; the card's Copy for LinkedIn/Copy link make or reuse the seeker's link and Turn off link revokes it, seeker only, goal primitives, loading/offline/error states, consent-respecting copy/turn-off events. Live leg: a demo seeker's link unfurls 'Referral accepted at <Company> — skipwait.me' on the exact release (moved here from SHARE-unfurl-company). No new switch, env key, schema, migration, dependency, price, money, login, identity, privacy-text or legal-text change; public card facts unchanged."
     }
   ]
 }

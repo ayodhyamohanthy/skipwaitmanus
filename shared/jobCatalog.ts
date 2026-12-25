@@ -117,6 +117,12 @@ export const catalogJobSchema = z
     applyUrl: z.string().url(),
     snippet: z.string().max(400),
     publishedAt: z.string().datetime().nullable(),
+    /**
+     * SEO-job-posting-required-fields (owner, 24 Dec 2026): when the sweep last saw this posting still on
+     * its board. Optional and additive, so an older recorded response still parses; it is the only date
+     * the job page can honestly turn into a `validThrough` (shared/jobPostingValidity.ts).
+     */
+    lastSeenAt: z.string().datetime().nullable().optional(),
   })
   .strict();
 export type CatalogJob = z.infer<typeof catalogJobSchema>;
