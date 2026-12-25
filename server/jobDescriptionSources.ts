@@ -61,6 +61,13 @@ export function postingRequestFor(record: JobDescriptionRecord): PostingRequest 
     if (!DOTTED_TOKEN.test(token) || !OPAQUE_ID.test(record.externalId)) return null;
     return { host, url: `https://${host}/v0/postings/${token}/${record.externalId}`, board: false };
   }
+  // JOBPAGE-false-removal (25 Dec 2026): only Ashby has a board endpoint here. Every provider that was not
+  // Greenhouse or Lever used to fall through to this branch, so a SmartRecruiters board was requested from
+  // api.ashbyhq.com - a company that is not on Ashby at all - and that 404 was then read as "posting removed".
+  // Bosch job 747646 said "This posting is no longer on Bosch's careers site" while its SmartRecruiters page
+  // answered 200. A provider with no reader here has no request: null becomes source_unavailable below, which
+  // is retryable and makes no claim about the employer's board.
+  if (record.provider !== "ashby") return null;
   if (!DOTTED_TOKEN.test(record.boardToken) || !OPAQUE_ID.test(record.externalId)) return null;
   return { host: ASHBY_API_HOST, url: `https://${ASHBY_API_HOST}/posting-api/job-board/${record.boardToken}`, board: true };
 }
@@ -106,6 +113,9 @@ export function descriptionFromPayload(record: JobDescriptionRecord, payload: un
     if (html) return parseJobDescriptionContent(html, "html");
     return present(posting.data.descriptionPlain) ? parseJobDescriptionContent(posting.data.descriptionPlain, "text") : { ok: false, reason: "no_description" };
   }
+  // JOBPAGE-false-removal: the same guard as postingRequestFor. A payload from a provider this file has no
+  // reader for is not an Ashby board, and parsing it as one would label a live posting invalid_content.
+  if (record.provider !== "ashby") return { ok: false, reason: "source_unavailable" };
   const board = ashbyBoardSchema.safeParse(payload);
   if (!board.success) return { ok: false, reason: "invalid_content" };
   const job = board.data.jobs.find(candidate => candidate.id === record.externalId);
