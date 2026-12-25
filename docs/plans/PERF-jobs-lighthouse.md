@@ -54,3 +54,4 @@ Not in scope: the landing score (#5047), the job-page score (#5049), the hero is
 ## Status
 
 - PERF-jobs-lighthouse: todo — registered by the D-1234 CEO review (docs only); no build yet.
+- PERF-jobs-lighthouse: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-jobs-lighthouse
