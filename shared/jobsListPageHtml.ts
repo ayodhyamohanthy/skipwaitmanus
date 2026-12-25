@@ -6,10 +6,48 @@ import {
   type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
 } from "./jobsResults";
 import { searchListUpdatedLabel } from "./search";
+import { JOBS_LOCATION_DEFAULT_META } from "./locationDefault";
 
 const SITE = "https://skipwait.me";
 /** D-925/D-1150: the edge and early app entry share the same maximum wait for a streamed seed. */
 export const JOBS_SEED_WAIT_MS = 2000;
+/**
+ * PERF-jobs-lighthouse: the first screen of /jobs, painted from inline critical CSS before the stylesheet and
+ * scripts load. It is the same heading, subtitle and classes React renders, so React's first paint is not a
+ * larger repaint (the first screen is removed when the app reveals). With JavaScript off the server-rendered
+ * list is the page, so the first screen hides itself.
+ */
+export const JOBS_FIRST_SCREEN_ID = "sw-jobs-first-screen";
+export const JOBS_FIRST_SCREEN_MARKUP = `<div id="${JOBS_FIRST_SCREEN_ID}" class="mx-auto w-full max-w-5xl px-4 pb-12 pt-4 font-g-sans text-g-body text-g-ink"><header class="min-w-0 max-w-2xl"><h1 class="text-g-display text-g-ink">Browse roles worth a referral.</h1><p class="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p></header></div><noscript><style>#${JOBS_FIRST_SCREEN_ID}{display:none}</style></noscript>`;
+/**
+ * The first screen paints before the brand font arrives, in its fallback face. Slightly wider tracking keeps its
+ * heading's text block at least as wide as React's heading paint with the brand font, so the later React heading
+ * is not a larger LCP candidate and the early paint stays the LCP.
+ */
+export const JOBS_FIRST_SCREEN_CSS = `#${JOBS_FIRST_SCREEN_ID} h1{letter-spacing:.03em}`;
+
+/**
+ * PERF-jobs-lighthouse: the /jobs document's entry module script starts at the end of the body instead of in the
+ * head, so parsing and painting the first screen never waits behind the app bundle's download. A streamed /jobs
+ * page still starts the entry early with its inline import (streamEntryStartScript); this only moves the deferred
+ * module tag that runs the already-evaluated module once the document is parsed.
+ */
+export function withDeferredEntryScript(shell: string): string {
+  if (!shell.includes("</body>")) return shell;
+  const tag = /<script\b[^>]*\btype="module"[^>]*\bsrc="\/assets\/index-[A-Za-z0-9._-]+\.js"[^>]*><\/script>/i.exec(shell);
+  if (!tag) return shell;
+  const without = shell.slice(0, tag.index) + shell.slice(tag.index + tag[0].length);
+  return without.replace("</body>", () => `${tag[0]}</body>`);
+}
+
+/** Inserts the /jobs first screen right after <body>, before the moved stylesheet link and #root. */
+export function withJobsFirstScreen(shell: string): string {
+  if (shell.includes(`id="${JOBS_FIRST_SCREEN_ID}"`)) return shell;
+  const body = /<body\b[^>]*>/i.exec(shell);
+  if (!body) return shell;
+  const at = body.index + body[0].length;
+  return `${shell.slice(0, at)}${JOBS_FIRST_SCREEN_MARKUP}${shell.slice(at)}`;
+}
 export const JOBS_LIST_TITLE = "Browse roles worth a referral — skipwait.me";
 export const JOBS_LIST_DESCRIPTION = "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.";
 /** Refs #4987: the static /jobs snapshot (same copy as the prerendered /jobs page), shown while the app mounts; never live data. */
@@ -127,6 +165,15 @@ function rewriteJobsListHead(shell: string, page: number): string | null {
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`);
 }
 
+/**
+ * PERF-jobs-lighthouse (D-1150): names the country this first visit was ranked by in the shell head, so the app
+ * starts in it without a second lookup. Only for a country-specific page, which is served private and no-store.
+ */
+export function withJobsLocationDefault(shell: string, country: string): string {
+  if (!shell.includes("</head>")) return shell;
+  return shell.replace("</head>", () => `<meta name="${JOBS_LOCATION_DEFAULT_META}" content="${escapeHtml(country)}" /></head>`);
+}
+
 /** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
 export function renderJobsListPage(shell: string, response: JobsResultsResponse | null, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date(), ranked?: JobsPageSeed | null): string | null {
   const rewritten = rewriteJobsListHead(shell, page);
@@ -160,7 +207,10 @@ function seedTag({ key, response }: JobsPageSeed): string {
 }
 
 export function jobsPageSeedScript(response: JobsResultsResponse | null, filters: JobsResultsFilters, page: number, ranked?: JobsPageSeed | null): string {
-  const plain = response ? seedTag({ key: jobsPageSeedKey(filters, page), response }) : "";
+  // PERF-jobs-lighthouse: on a country-ranked first visit the app paints the ranked seed; the plain answer is only
+  // requested after the visitor clears their place, so shipping its 130 KB copy too made the document slower to
+  // parse and paint for nothing. A non-country page (or a failed ranked read) still ships the plain seed.
+  const plain = response && !ranked ? seedTag({ key: jobsPageSeedKey(filters, page), response }) : "";
   return plain + (ranked ? seedTag(ranked) : "");
 }
 

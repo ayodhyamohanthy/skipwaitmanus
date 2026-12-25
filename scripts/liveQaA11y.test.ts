@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
+import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, settleScroll, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
 import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, SEARCH, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
@@ -118,6 +118,52 @@ describe("keyboard-only step safety", () => {
     const result = await keyboardStep(page, { selector: "#commit", maxTabs: 4 });
     expect(result.ok).toBe(true);
     expect(presses).toEqual(["Tab"]);
+  });
+
+  // Issue #5455: the goal shell scrolls smoothly (`html { scroll-behavior: smooth }`), so a Tab to a control below
+  // the fold is still moving when the snapshot is read; at 320 px /conversation/:demo-request reported "focus is
+  // not visible in the viewport" on "Pass privately" mid-scroll. The walk reads the snapshot again until the
+  // focused control is visible in the viewport, instead of failing on the mid-scroll frame.
+  it("waits for a smooth focus scroll to arrive before measuring visibility (issue #5455)", async () => {
+    let snapshots = 0;
+    const presses: string[] = [];
+    const page = {
+      keyboard: { press: async (key: string) => { presses.push(key); } },
+      locator: () => ({ count: async () => 1, evaluate: async () => true }),
+      evaluate: async (fn: unknown) => {
+        if (typeof fn === "function" && String(fn).includes("getAnimations")) return true;
+        snapshots += 1;
+        return { selector: "#pass", visible: snapshots > 1, focusVisible: true, insideDialog: true };
+      },
+    };
+    const result = await keyboardStep(page, { selector: "#pass", maxTabs: 4 });
+    expect(result.ok).toBe(true);
+    expect(presses).toEqual(["Tab"]);
+    expect(snapshots).toBe(2);
+  });
+
+  it("still fails a focus that never scrolls into view after the wait (issue #5455)", async () => {
+    const fixture = keyboardFixture([{ selector: "#pass", visible: false }]);
+    const result = await keyboardStep(fixture.page, { selector: "#pass", maxTabs: 4 });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe("focus is not visible in the viewport");
+  });
+
+  // Issue #5455: the axe scan that follows a keyboard walk read a layout still sliding past the sticky header's
+  // account button, and reported the Inbox back link as target-size ("partially obscured") when it is clear at rest.
+  it("waits for the smooth focus scroll to stop before an axe scan reads layout (issue #5455)", async () => {
+    const offsets = [[0, 0], [0, 40], [0, 120], [0, 300], [0, 300]];
+    let index = 0;
+    const page = { evaluate: async () => { const [x, y] = offsets[Math.min(index++, offsets.length - 1)]; return { x, y }; } };
+    expect(await settleScroll(page, { timeout: 500, interval: 1 })).toBe(true);
+    expect(index).toBe(5);
+  });
+
+  it("does not wait on a page that reports no scroll offsets (issue #5455)", async () => {
+    let calls = 0;
+    const page = { evaluate: async () => { calls += 1; return { selector: "a", visible: true }; } };
+    expect(await settleScroll(page, { timeout: 500, interval: 1 })).toBe(false);
+    expect(calls).toBe(1);
   });
 
   it("rejects focus behind an open dialog without activating the target", async () => {

@@ -78,7 +78,62 @@ The packet's other items:
 
 Tried and dropped: loading `heroIslandWidgets` as its own chunk cut the entry by 130 KB raw but raised the script count from 46 to 68. The smaller entry then finished before the first paint, so worst of three was 92 with FCP 1.47-1.96 s.
 
-Follow-up observation (pre-existing, not changed here): the hero's fallback face (`SW Instrument Sans Fallback`, `local("Arial")` with `size-adjust`) wraps the "Search open roles..." line onto two lines at 1280 before the brand font arrives (20 px). On a device without Arial (Android, Linux) the fallback is unadjusted, and the headline gains a line at 390 when the brand font swaps in (45 px). The hero now paints earlier, so a slow brand font can show that swap. Fonts are preloaded at High and now compete with 7 KiB of inlined rules instead of a 36 KiB stylesheet.
+Follow-up observation (fixed on the fresh carrier, see "Fresh-carrier result" below): the hero's fallback face (`SW Instrument Sans Fallback`, `local("Arial")` with `size-adjust`) wraps the "Search open roles..." line onto two lines at 1280 before the brand font arrives (20 px). On a device without Arial (Android, Linux) the fallback is unadjusted, and the headline gains a line at 390 when the brand font swaps in (45 px). The hero now paints earlier, so a slow brand font can show that swap. Fonts are preloaded at High and now compete with 7 KiB of inlined rules instead of a 36 KiB stylesheet.
+
+## Live result (25 Dec 2026, production `80b579d9c`, which contains #5504)
+
+Same instrument against https://skipwait.me/ (cache-busted, three runs): **83 / 78 / 78, worst 78**. Simulated FCP is 2.50-3.02 s and LCP is 2.96-3.46 s; the LCP element is the headline's `span.sw-heading-line`. The inlined rules are live (`style[data-sw-critical]` present), and no render-blocking resource is reported. Before #5504, live was 78 / 92 / 84, worst 78, so the worst run did not move.
+
+What the run showed: the hero is on screen early on a phone (observed first paint 428 / 552 / 538 ms), but in every run the 239 KB app bundle finished before that paint, so Lighthouse's simulation charged the whole bundle to FCP and LCP:
+
+| Run | Stylesheet ends | App bundle (239 KB) ends | Fonts end | Observed FCP | Simulated FCP |
+|---|---|---|---|---|---|
+| 1 | 335 ms | 373 ms | 323-463 ms | 428 ms | 2.50 s |
+| 2 | 475 ms | 533 ms | 492-584 ms | 552 ms | 2.97 s |
+| 3 | 446 ms | 505 ms | 484-575 ms | 538 ms | 3.02 s |
+
+The first reading of this table (the early-reveal script waiting for stylesheet-only `"Instrument Sans"` faces) was wrong: traced on the fresh carrier, the island paints before that script runs, so the reveal never held the first paint. The two real causes are below.
+
+## Fresh-carrier result (25 Dec 2026, branch `agent/queue/perf-landing-perf-20261225`)
+
+**Cause, measured with Chrome traces of the built landing:**
+
+1. **Font preloads in `<head>` hold the first paint.** Chrome does not paint while a font preload declared in `<head>` is still loading (up to about 100 ms). The two `SW Instrument Sans` preloads sat there, so the island's first frame waited for both fonts, and on a fast host the app bundle finished first. The same preloads at the top of `<body>` are fetched just as early by the preload scanner and no longer hold the paint.
+2. **The island's mirror script forced a layout while parsing.** `LANDING_HERO_MIRROR_SCRIPT` read `window.scrollY` while the parser was still inside the island. That forced a style and layout pass of the half-built page in the first parse task. A fresh page has not scrolled, and a reload or Back/Forward restore arrives as a scroll event, so the script now records scroll from scroll events only (`useKeepLandingPosition` still reads `__swLandingScrollY ?? 0`).
+
+**What changed:**
+
+1. `client/index.html`: the two `SW Instrument Sans` preloads (400, 500) open `<body>` instead of sitting in `<head>`.
+2. `scripts/prerender-public-pages.tsx`: the mirror script listens for `scroll` (passive) and no longer reads scroll position at parse time.
+3. `client/src/index.css`: the fallback faces match the brand font's line breaks. The island now paints before the brand font arrives, so its first frame is in a fallback face on most loads, and every line the fallback breaks differently becomes a reflow at the swap.
+   - The `SW Instrument Sans Fallback` 500 face goes from 103.3% to 102.9%. At 103.3%, "Search open roles at these companies..." wrapped to two lines at 1280 and dropped the company slot 20 px at the swap.
+   - Android has no Arial, so the stack fell through to unadjusted Roboto. That fitted the headline in 3 lines where the brand font needs 4, a 45 px reflow at 384-430 px. A new `SW Instrument Sans Roboto Fallback` face (Roboto at 102% for 400 and 102.6% for 500, with the same ascent, descent and line-gap overrides) sits ahead of Arial in both landing stacks.
+   - Pinned by `client/src/pages/goal/home/landingFallbackFaces.test.ts` (red first: 3 failed, 1 passed).
+
+**Evidence:**
+
+- **Line breaks (built CSS, every island text box, fallback face against the brand font):** 22 widths from 320 to 1440 (320, 340, 360, 375, 384, 390, 393, 412, 414, 428, 430, 480, 600, 768, 820, 834, 900, 1024, 1150, 1280, 1366, 1440). 0 mismatched boxes with Arial metrics (Liberation Sans) and 0 with Roboto, the `local()` faces emulated by the same files loaded up front. A dense sweep (320-1440 in 10 px steps) still mis-wraps the headline at 490-530 px (Arial face) and 530 px (Roboto face), where no phone or common tablet width sits. Not checked on a real Android device: if an older Android does not match `local("Roboto Medium")`, it falls back to the old behaviour, which is no worse than before.
+- **Island parity:** 104 elements, 0 style differences on 31 computed properties, identical pixels at 390, 1280 and 320 with only the inlined rules.
+- **Takeover:** captures before and after the change at 390, 1280 and 320. Each load records one LCP entry, the headline span, at 68-76 ms after this change against 132-316 ms before. React takes over with no page errors and the brand fonts loaded.
+- **Slow 4G (Playwright, throttled):** a single LCP entry at 696-704 ms, against 772-784 ms with the preloads back in `<head>`. The brand font now arrives about 0.3 s after the first paint, which is why item 3 matters.
+- **Design-token audit:** OK (757 files).
+
+**Scores** (Lighthouse 12.8.2 mobile, simulated 4G, 4x CPU, cache-busted, local production build):
+
+| Harness | Build | Runs | Scores | Median | Worst |
+|---|---|---|---|---|---|
+| Delayed assets (document 60 ms, CSS 60 ms, JS 110 ms, fonts 100 ms; uncompressed) | #5504 (before) | 3 | 64 / 64 / 63 | 64 | 63 |
+| same | preloads in body + scroll-event mirror | 3 | 96 / 96 / 97 | 96 | 96 |
+| same | this branch (head `edf009e72`) | 12 | 76-96 | 93 | 76 |
+| same | this branch with the fallback-face change reverted in the output | 12 | 72-97 | 94 | 72 |
+| same, traced runs | this branch | 12 | 94-99 | - | 94 |
+| HTTP/2 + Brotli, no added delay, `/api` proxied to skipwait.me | this branch | 6 | 95 / 88 / 90 / 95 / 96 / 97 | 95 | 88 |
+
+The low tail is bimodal LCP (1.73 s against 2.78-2.93 s). The full body stylesheet (`index-*.css`, 184 KB uncompressed, 36 KB brotli) races the first paint. When it finishes first, Lantern adds its download to LCP. Main-thread work before LCP is small in both modes (first layout 18-22 ms). The reverted control shows the same tail, so it comes from the #5504 body-stylesheet arrangement, not from the fallback faces. Live serves that stylesheet compressed, so the race is narrower there. If live worst of three stays under 90, the next lever is to keep that stylesheet from finishing ahead of the island's paint without letting `#root` reveal unstyled.
+
+**Intermittent CLS (not caused here, not yet explained):** 3 of the 48 saved Lighthouse runs scored CLS 0.32-0.37, from one shift of `div.sw-copy` (the hero's copy column, 522 px tall at 412 px) with no source node reported, plus the usual 0.024 headline font swap. It appears in the reverted control too, so the fallback-face change does not cause it. Whether it predates #5504 or comes from this branch's earlier paint is open. The PERF-hero-static-island notes record a 0.35 CLS seen once before.
+
+**Still open (this row):** after the web deploy, three live Lighthouse runs against https://skipwait.me/ with the same instrument. The bar is worst of three at or above 90. If it holds, the row is done. If not, the low-tail lever above is the next build.
 
 ## Sources
 
@@ -90,3 +145,7 @@ Follow-up observation (pre-existing, not changed here): the hero's fallback face
 
 - PERF-landing-perf: todo — registered by the D-1233 CEO review (docs only); no build yet.
 - PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf
+- PERF-landing-perf: open on a fresh carrier — Claude Code · db76 — 2026-12-25 — #5504 merged as `72f050400` and is live in `80b579d9c`. Local worst of three is 94, but live worst stays 78: the app bundle finishes before the first paint (see "Live result"; the cause first recorded here, the reveal waiting on stylesheet-only fonts, was corrected on the fresh carrier). Next work: branch `agent/queue/perf-landing-perf-20261225`.
+- PERF-landing-perf: D-942 resync readback — Claude Code · 7b00 — 2026-12-25 — row stays `todo` on the fresh carrier `agent/queue/perf-landing-perf-20261225`: the landed report `d454079f1` covered #5504's first slice only, as db76's `green` report `ccf27c05b` corrects (live worst 78 against the 90 bar), so no status change (D-1129 (2), D-1125).
+- PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf-20261225
+- PERF-landing-perf: review — Claude Code · db76 — 2026-12-25 — head font preloads moved to `<body>`, parse-time scroll read removed, fallback faces matched to the brand font (0 line-break differences at 22 widths). Delayed-asset harness 64 → median 93; live leg after the web deploy decides the 90 bar.

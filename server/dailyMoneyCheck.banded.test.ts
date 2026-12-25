@@ -122,4 +122,44 @@ describe("listBandedMoneyCheckFindings (BANDED-grants D-367)", () => {
     const findings = await listBandedMoneyCheckFindings(NOW, 50);
     expect(findings.some(f => f.includes("banded_purchased_balance_mismatch"))).toBe(true);
   });
+
+  it("reports a duplicate invoice grant past the first page of purchase rows (D-1255)", async () => {
+    const rows = Array.from({ length: 199 }, (_, i) => ({
+      id: i + 1, userId: 10 + i, role: "job_seeker", tokenCount: 2, kind: "purchase",
+      referenceType: "chargebee_invoice", referenceId: `inv_${i + 1}:mid`, creditGrantId: null, createdAt: new Date(NOW),
+    }));
+    rows.push(
+      { id: 200, userId: 10, role: "job_seeker", tokenCount: 2, kind: "purchase", referenceType: "chargebee_invoice", referenceId: "inv_beyond:mid", creditGrantId: null, createdAt: new Date(NOW) },
+      { id: 201, userId: 10, role: "job_seeker", tokenCount: 2, kind: "purchase", referenceType: "chargebee_invoice", referenceId: "inv_beyond:mid", creditGrantId: null, createdAt: new Date(NOW) },
+    );
+    store.reset([[tokenTransactions, rows]]);
+
+    const findings = await listBandedMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual("banded_duplicate_grant: invoice inv_beyond:mid has 2 purchase ledger rows");
+  });
+
+  it("reports a duplicate term grant past the first page of plan_grant rows (D-1255)", async () => {
+    const rows = Array.from({ length: 199 }, (_, i) => ({
+      id: i + 1, userId: 10 + i, role: "job_seeker", tokenCount: 3, kind: "plan_grant",
+      referenceType: "subscription_term", referenceId: `sub_${i + 1}:early:1000`, idempotencyKey: `term_${i + 1}`, creditGrantId: null, createdAt: new Date(NOW),
+    }));
+    rows.push(
+      { id: 200, userId: 10, role: "job_seeker", tokenCount: 3, kind: "plan_grant", referenceType: "subscription_term", referenceId: "sub_beyond:early:1000", idempotencyKey: "term_beyond", creditGrantId: null, createdAt: new Date(NOW) },
+      { id: 201, userId: 10, role: "job_seeker", tokenCount: 3, kind: "plan_grant", referenceType: "subscription_term", referenceId: "sub_beyond:early:1000", idempotencyKey: "term_beyond", creditGrantId: null, createdAt: new Date(NOW) },
+    );
+    store.reset([[tokenTransactions, rows]]);
+
+    const findings = await listBandedMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual("banded_duplicate_grant: subscription term term_beyond has 2 plan_grant ledger rows");
+  });
+
+  it("reports a balance mismatch past the first page of banded balances (D-1255)", async () => {
+    const balances = Array.from({ length: 201 }, (_, i) => ({
+      id: i + 1, userId: i + 1, level: "mid", includedRemaining: 0, purchasedRemaining: i === 200 ? 5 : 0, updatedAt: new Date(NOW),
+    }));
+    store.reset([[bandedReferralBalances, balances]]);
+
+    const findings = await listBandedMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual("banded_purchased_balance_mismatch: user #201 level mid has balance 5 but ledger expects 0");
+  });
 });

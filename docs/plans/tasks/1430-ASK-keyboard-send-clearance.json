@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "ask-keyboard-send-clearance",
   "branch": "agent/queue/ask-keyboard-send-clearance-20261224",
-  "status": "todo",
-  "syncedTo": "D-1198",
+  "status": "done",
+  "syncedTo": "D-1246",
   "dependsOn": [
     "QA-device-hit-checks"
   ],
