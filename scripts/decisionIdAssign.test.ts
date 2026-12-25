@@ -1,9 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { assignPendingIds, pendingRows, registerIds } from "./decision-id-assign.mjs";
+// @vitest-environment node
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { assignPendingFiles, assignPendingIds, pendingDecisionFiles, pendingRows, registerIds } from "./decision-id-assign.mjs";
+import { decisionIdViolations } from "./decision-id-check.mjs";
+import { parseDecisionFile } from "./nextTaskCore.mjs";
 
 const HEADER = "| ID | Date | Decision |\n|---|---|---|\n";
 const row = (id: string, text: string) => `| ${id} | 2026-12-22 | ${text} |`;
 const register = (...rows: string[]) => `# Decisions\n\n${HEADER}${rows.join("\n")}\n`;
+const decisionFile = (id: string, title = "A decision") =>
+  `---\nid: ${id}\ndate: 2026-12-25\nstatus: active\naffects: none\n---\n**${title}**\n\nBody.\n`;
+
+const dirs: string[] = [];
+const tempDir = () => {
+  const dir = mkdtempSync(join(tmpdir(), "skipwait-decisions-"));
+  dirs.push(dir);
+  return dir;
+};
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 // PROCESS-id-assign (owner, 22 Dec 2026): the id is assigned where the row lands, not by whoever writes first.
 describe("decision id assignment", () => {
@@ -35,5 +54,64 @@ describe("decision id assignment", () => {
 
   it("counts the rows still waiting", () => {
     expect(pendingRows(register(row("D-PENDING", "**A.**"), row("D-001", "**B.**")))).toBe(1);
+  });
+});
+
+// PROCESS-decision-id-allocation (D-1275): a decision is a file now, so the placeholder is a file too. The id is
+// assigned where the file lands, not when the branch opens, so two lanes opening in the same minute cannot collide.
+describe("decision id assignment for decision files", () => {
+  it("gives a pending decision file the next free id, renames it and rewrites its id", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "D-1257.md"), decisionFile("D-1257", "Landed"));
+    writeFileSync(join(dir, "D-PENDING-alpha.md"), decisionFile("D-PENDING", "Mine"));
+    const result = assignPendingFiles(dir, { table: register(row("D-1257", "**Landed.**")) });
+    expect(result.assigned).toBe(1);
+    expect(result.ids).toEqual(["D-1258"]);
+    expect(readdirSync(dir).sort()).toEqual(["D-1257.md", "D-1258.md"]);
+    expect(readFileSync(join(dir, "D-1258.md"), "utf8")).toContain("id: D-1258");
+    expect(pendingDecisionFiles(dir)).toEqual([]);
+  });
+
+  it("two lanes opening in the same minute cannot take the same id", () => {
+    const laneA = tempDir();
+    const laneB = tempDir();
+    writeFileSync(join(laneA, "D-PENDING-alpha.md"), decisionFile("D-PENDING", "Lane A"));
+    writeFileSync(join(laneB, "D-PENDING-beta.md"), decisionFile("D-PENDING", "Lane B"));
+    const table = register(row("D-1257", "**Landed.**"));
+    const first = assignPendingFiles(laneA, { table });
+    // Lane B is assigned after lane A has landed: its register carries lane A's file.
+    const landedA = [parseDecisionFile(readFileSync(join(laneA, "D-1258.md"), "utf8"))];
+    const second = assignPendingFiles(laneB, { table, files: landedA });
+    expect(first.ids).toEqual(["D-1258"]);
+    expect(second.ids).toEqual(["D-1259"]);
+    expect(first.ids[0]).not.toBe(second.ids[0]);
+  });
+
+  it("counts pending decision files, and a placeholder on main is a violation", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "D-PENDING-alpha.md"), decisionFile("D-PENDING", "Mine"));
+    expect(pendingDecisionFiles(dir)).toEqual(["D-PENDING-alpha.md"]);
+    const main = register(row("D-1257", "**Landed.**"));
+    expect(decisionIdViolations({ base: main, main, head: main })).toEqual([]);
+    const violations = decisionIdViolations({ base: main, main, head: main, mainPendingFiles: ["docs/decisions/D-PENDING-alpha.md"] });
+    expect(violations.join(" ")).toContain("D-PENDING-alpha.md");
+  });
+
+  it("leaves a directory with nothing pending untouched", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "D-1257.md"), decisionFile("D-1257", "Landed"));
+    const result = assignPendingFiles(dir, { table: register(row("D-1257", "**Landed.**")) });
+    expect(result.assigned).toBe(0);
+    expect(readdirSync(dir)).toEqual(["D-1257.md"]);
+  });
+
+  it("origin/main carries no pending decision file", () => {
+    let names: string[] = [];
+    try {
+      names = execFileSync("git", ["ls-tree", "-r", "--name-only", "origin/main", "docs/decisions"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
+    } catch {
+      return; // no origin/main in this checkout; the gate above still refuses one when it is read
+    }
+    expect(names.filter(name => /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name))).toEqual([]);
   });
 });
