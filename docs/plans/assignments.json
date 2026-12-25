@@ -5719,7 +5719,7 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-early-bird-pricing-ui",
-      "branch": "agent/queue/offer-early-bird-pricing-ui",
+      "branch": "agent/queue/offer-early-bird-pricing-ui-20261225",
       "status": "todo",
       "syncedTo": "D-477",
       "dependsOn": [
