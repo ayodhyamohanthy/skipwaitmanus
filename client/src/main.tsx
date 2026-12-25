@@ -181,10 +181,10 @@ function DeferredChrome({ children }: { children: ReactNode }) {
   useEffect(() => {
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
     if (typeof idle === "function") {
-      const id = idle(() => { (window as unknown as { __chromeReady?: boolean }).__chromeReady = true; setReady(true); }, { timeout: 2500 });
+      const id = idle(() => setReady(true), { timeout: 2500 });
       return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
     }
-    const timer = window.setTimeout(() => { (window as unknown as { __chromeReady?: boolean }).__chromeReady = true; setReady(true); }, 1200);
+    const timer = window.setTimeout(() => setReady(true), 1200);
     return () => window.clearTimeout(timer);
   }, []);
   return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
