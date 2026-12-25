@@ -310,7 +310,7 @@ export function parseArgs(argv = []) {
   return args;
 }
 
-const cell = value => String(value ?? "—").replace(/\|/g, "\\|").replace(/\n/g, " ");
+const cell = value => String(value ?? "—").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 export function renderMarkdown(report) {
   const lines = [

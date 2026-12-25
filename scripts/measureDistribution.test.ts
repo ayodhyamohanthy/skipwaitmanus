@@ -158,7 +158,7 @@ describe("measureDistribution reads public endpoints only", () => {
       expect(metric.sample).toBeTruthy();
     }
     // Read-only: only public GETs, never an admin or write path.
-    expect(calls.every(url => url.startsWith(BASE))).toBe(true);
+    expect(calls.every(url => new URL(url).origin === BASE)).toBe(true);
     expect(calls.some(url => url.includes("/api/admin/"))).toBe(false);
   });
 
