@@ -65,5 +65,5 @@ Full evidence: D-1259 (1).
 
 ## Status
 
-- FREE-credits-card-gate: todo — registered by D-1259 — CEO review — 2026-12-25.
+- FREE-credits-card-gate: done — 685d5f0e3 — Kimi k3.1 pro · 6381 — 2026-12-25 — branch agent/queue/free-credits-card-gate. Built: `openCycleTx` locks a Free job_seeker cycle with no `cardValidatedAt` under `FREE_CREDITS_REQUIRE_CARD_VALIDATION` on (allowance 0, no plan_grant row), switch-off D-127 and paid plans unchanged; `freeCreditsLockedFor` backs `creditSummaryFromWallet` and the support wallet; the validation heal stays idempotent; D-127 pins re-pointed to D-219 (3). Tests: `creditCycles.cardValidation` 10/10, `db.cardValidation` 4/4, `chargebeeRoutes.cardValidation`, `billingSettings`, `configContract`, `planFamily` and client card tests pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full local Vitest 33,050 passed / 70 skipped with 9 known unrelated flakes; required CI pending exact head. The release leg stays on `FREE-credits-card-release`.
 - The owner's release leg (Chargebee TEST-site QA, live readback and the recorded yes) stays on `FREE-credits-card-release` (`docs/plans/FREE-credits-card-release.md`).

@@ -38209,7 +38209,7 @@
       "tier": 2,
       "lane": "free-credits-card-gate",
       "branch": "agent/queue/free-credits-card-gate",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1259",
       "dependsOn": [],
       "owns": [

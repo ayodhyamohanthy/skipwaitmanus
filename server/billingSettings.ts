@@ -46,10 +46,12 @@ export function employerSponsorshipEnabled(env: BillingEnv = process.env): boole
 }
 
 /**
- * D-1259 restores the D-219 (3)/D-079 verified-card gate under this switch:
- * with it on (the default), a Free job_seeker cycle with no cardValidatedAt
- * opens locked (0 allowance, no plan_grant row) until a provider validation
- * grants the same month once. Off keeps D-127's sign-up allowance unchanged;
+ * D-219 (3) rule, restored live by D-1259: Free monthly credits require a
+ * verified card. This is the real switch, declared at wrangler.jsonc:121 and
+ * passed through src/worker.ts; its default and the wrangler value stay true.
+ * On: a Free job_seeker cycle without cardValidatedAt opens locked (allowance
+ * 0, no plan_grant row) until grantFreeCycleOnValidationTx grants the same
+ * month once. Off: D-127's sign-up allowance (3 credits, no card) is unchanged;
  * paid plans never read it for their cycle.
  */
 export function freeCreditsRequireCardValidation(env: BillingEnv = process.env): boolean {
