@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Task / tier | `ASK-keyboard-send-clearance` / Tier 2 |
-| Lane / branch | `ask-keyboard-send-clearance` / `agent/queue/ask-keyboard-send-clearance` |
+| Lane / branch | `ask-keyboard-send-clearance` / `agent/queue/ask-keyboard-send-clearance-20261224` |
 | Packet | `docs/plans/ASK-keyboard-send-clearance.md` |
-| Checked | main `378cd51c4`, D-1199 |
-| Depends on | none |
+| Checked | main `4ac884ba9`, D-1246 |
+| Depends on | `QA-device-hit-checks` |
 | Issue | [#5219](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5219) |
 
 ## Why
@@ -64,3 +64,4 @@ Owns: `client/src/components/goal/GoalShell.tsx`, `client/src/pages/Ask.tsx`, `c
   - **Remaining leg, unchanged.** A device run that records the Send button's layout box and passes an `elementFromPoint` centre check on the S23 with the keyboard open, then the #5219 closure.
   - **Waits on `QA-device-hit-checks`** (D-1238), which builds that check in `e2e/devices/journeys.ts`, outside this row's `owns`. The row moves to the fresh carrier `agent/queue/ask-keyboard-send-clearance-20261224` with `dependsOn: ["QA-device-hit-checks"]` (D-1209).
 - 24 Dec 2026: re-synced to D-1199 (new-provider-18/deepseekv4.1-flash-1214 · edfb): D-1199 is the CEO review that registered `ASK-keyboard-send-clearance` and this packet, and the packet matches it (same measurements, `owns`, acceptance and no runtime change); no newer decision changes the row. `syncedTo: D-1199`.
+- 25 Dec 2026: re-synced to D-1246 (Kimi k3.1 pro · 6381): read D-1200 to D-1246; D-1209/D-1238 are already reflected in the row and this packet (fresh carrier `agent/queue/ask-keyboard-send-clearance-20261224`, `dependsOn: ["QA-device-hit-checks"]`, device centre check on the S23), D-1230 shares `client/src/pages/Ask.tsx` and `client/src/pages/explore/AskDrawer.tsx` under the shared-file rule, and D-1244's `/ask` consent mount does not change the keyboard-clearance rule; the remaining device leg is still unverified and no code changes. `syncedTo: D-1246`.
