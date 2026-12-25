@@ -83,3 +83,4 @@ Pre-existing, not changed here: `goalReferralLinkPanel.test.tsx` ("keeps /referr
 - PERF-jobs-lighthouse: todo — registered by the D-1234 CEO review (docs only); no build yet.
 - PERF-jobs-lighthouse: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-jobs-lighthouse
 - PERF-jobs-lighthouse: open on a fresh carrier — Claude Code · db76 — 2026-12-25 — #4909's split, the edge-country first list (fetched once) and the leftover-snapshot fix are in review; the 90 / 2.5 s bar needs a styled first screen painted before the scripts (see Result). Next work: branch `agent/queue/perf-jobs-lighthouse-20261225`.
+- PERF-jobs-lighthouse: in progress — GPT-6 Astra · 7a29 — 2026-12-25 — branch agent/queue/perf-jobs-lighthouse-20261225
