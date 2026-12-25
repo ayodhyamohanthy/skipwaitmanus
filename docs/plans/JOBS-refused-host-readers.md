@@ -1,76 +1,40 @@
-# JOBS-refused-host-readers: two career readers still request D-1211 refused hosts (#5461)
+# JOBS-refused-host-readers: two career readers still request the hosts D-1211 refuses (HCLTech, Wipro, SAP)
 
-| Field | Value |
-|---|---|
-| Task / tier | `JOBS-refused-host-readers` / Tier 2 |
-| Lane / branch | `jobs-refused-host-readers` / `agent/queue/jobs-refused-host-readers` |
-| Packet | `docs/plans/JOBS-refused-host-readers.md` |
-| Checked | main `030256147`, D-1261 |
-| Depends on | none |
+**Registration only · 25 Dec 2026 · `todo` · Tier 2 · L1.** [D-1253](../decisions/D-1253.md) · `agent/queue/jobs-refused-host-readers` · no dependencies. Implementation needs a separate assignment.
 
-## Why
+**Human:** A seeker looks up jobs at Wipro, HCLTech or SAP, or pastes a careers link there, and the shared career reader still requests those sites even though the employer's own terms forbid it (D-1211). The promise that we read only where robots.txt and terms allow must hold on every path, not only on the two that were fixed first. [D-452 (4)](../decisions/D-452.md).
 
-Issue [#5461](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5461) (24 Dec 2026, `bug`): D-1211 refuses
-three career hosts by any path — `hcltech.com` and `wipro.com` (their own terms forbid automated reading) and
-`jobs.sap.com` (its pages challenge our client). The list is `REFUSED_CAREER_HOSTS` and `refusedCareerHost()` in
-`server/jobSources/sourceAdmission.ts:238,262`.
+## Evidence (24 Dec 2026)
 
-Two readers already consult it:
-- the `careers_page` provider (`server/jobSources/careersPage.ts:171`, D-1211);
-- the careers-site probe (`server/careersSite.ts:151,169`, JOBS-careers-probe-terms-refusal, D-1224).
+Issue [#5461](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5461): `REFUSED_CAREER_HOSTS` and `refusedCareerHost()` (`server/jobSources/sourceAdmission.ts:238-266`) refuse `hcltech.com` and `wipro.com` by any path (their own terms forbid automated reading or copying) and `jobs.sap.com` (its pages challenge our client). The `careers_page` provider (D-1211) and the careers-site probe (`server/careersSite.ts`, D-1224 `JOBS-careers-probe-terms-refusal`) consult it. Two other readers reach the same hosts through the shared reader `permittedCareerRead` (`server/jobSources/careerRead.ts`) and never consult the list:
 
-Two other readers reach the same hosts through the shared reader `permittedCareerRead`
-(`server/jobSources/careerRead.ts`), and neither consults the list:
-1. **The worldwide jobs lookup's official-careers probe.** `probeOfficialCareers`
-   (`server/jobSources/officialCareers.ts:24`) queues `https://<domain>/careers`,
-   `https://www.<domain>/careers`, `https://jobs.<domain>/` and `https://careers.<domain>/`. It runs for every
-   `GET /api/discovered-companies/jobs` lookup (`server/discoveredCompanyJobs.ts:211`). A lookup for `wipro.com`
-   or `hcltech.com` therefore reads those addresses, robots.txt first.
-2. **A pasted job link.** `server/search.ts:2200` reads a pasted careers URL with
-   `permittedCareerRead(careerIo, requestedUrl, "text")` after only the forbidden-job-link-host check. A pasted
-   `https://careers.wipro.com/...` link is read.
+- **The worldwide jobs lookup's official-careers probe.** `probeOfficialCareers` (`server/jobSources/officialCareers.ts:24`) queues `https://<domain>/careers`, `https://www.<domain>/careers`, `https://jobs.<domain>/` and `https://careers.<domain>/`. It runs for every `GET /api/discovered-companies/jobs` lookup (`server/discoveredCompanyJobs.ts:211`). A lookup for `wipro.com` or `hcltech.com` therefore reads those addresses, robots.txt first.
+- **A pasted job link.** `readJobPostingFromPage` (`server/search.ts:2200`) reads a pasted careers URL with `permittedCareerRead(careerIo, requestedUrl, "text")` after only the forbidden-job-link-host check, so a pasted `https://careers.wipro.com/...` link is read.
 
-**The person's moment (D-454).** A seeker pastes a Wipro or HCLTech job link, or looks up the company. They
-expect the same honest answer as any other company; they do not expect us to read a site whose terms forbid it.
-
-**The principle.** D-452 (4) and D-1211: read only where robots.txt and published terms allow. A refusal is
-enforced once in the shared reader so every caller gets it, never per caller.
+`permittedCareerRead` and its `readRobots` (`server/jobSources/careerRead.ts`) call `io.text`/`io.json` for any host after robots.txt; neither checks `refusedCareerHost()`.
 
 ## What to build (`owns`)
 
-**`server/jobSources/careerRead.ts`: consult the refusal list once in the shared reader.**
-- In `permittedCareerRead` and `readRobots`, answer `{ ok: false, reason: "refused_host" }` before any `io` call
-  for a refused host (`refusedCareerHost(hostname)`), the target of each same-site redirect included.
-- No robots.txt read, no page, no redirect hop to a refused host.
-- Today every caller treats `refused_host` as "nothing to read here" (`nothingToReadHere`), so nothing retries it.
-- The per-path checks in `careersPage.ts` and `careersSite.ts` stay (harmless, and they carry the detail line).
+- **`server/jobSources/careerRead.ts`**: consult `refusedCareerHost()` once in the shared reader so every caller gets it. `permittedCareerRead` and `readRobots` answer `{ ok: false, reason: "refused_host" }` before any `io` call for a refused host — the parsed target host and every same-site redirect hop included. Accepted hosts, robots handling, pacing, redirects, caching and return shapes stay as today.
+- **`server/jobSources/careerRead.test.ts`**: red-first tests that `permittedCareerRead` for a refused host (`hcltech.com`, `wipro.com`, `careers.wipro.com`, `jobs.sap.com`) makes zero `io` calls, robots.txt included; a same-site redirect from an allowed host into a refused host makes zero further `io` calls; an allowed host still reads as today.
+- **`server/jobSources/officialCareers.test.ts`** (new): red-first test that `probeOfficialCareers` for `wipro.com` and `hcltech.com` makes zero `io` calls; a non-refused domain still probes as today.
+- **`server/search.test.ts`**: red-first test that a pasted `https://careers.wipro.com/...` job link makes zero `io` calls through `readJobPostingFromPage`.
+- **`docs/plans/JOBS-refused-host-readers.md`**, **`docs/plans/tasks/1469-JOBS-refused-host-readers.json`**, **`docs/plans/assignments.json`**: row state only.
 
-**Tests (red-first) in `server/jobSources/careerRead.test.ts` and `server/search.test.ts`.**
-- `permittedCareerRead` for `https://careers.wipro.com/...` and `https://www.hcltech.com/careers` makes zero `io`
-  calls and answers `refused_host`.
-- A same-site redirect whose target is a refused host is not followed and makes no request to it.
-- `probeOfficialCareers` for `wipro.com` makes zero `io` calls.
-- A pasted `https://careers.wipro.com/...` link in the search path makes zero `io` calls.
-- An admitted host still reads exactly as before (robots.txt first, then the page).
-
-**This packet**, **`docs/plans/tasks/1470-JOBS-refused-host-readers.json`** and
-**`docs/plans/assignments.json`:** status and evidence only.
-
-**Not in scope:**
-- no change to `REFUSED_CAREER_HOSTS`, its entries or its evidence;
-- no new switch, environment key, schema, migration or dependency;
-- no change to pricing, money, login, identity, privacy text or legal text.
+Not in scope: changing `REFUSED_CAREER_HOSTS` or the D-452 (4) review, adding any other host, robots semantics, pacing, caching, any other provider's admission, or rebuilding the paths that already refuse (`careers_page`, `careersSite.ts`).
 
 ## Acceptance
 
-- Red-first tests fail before the change and pass after; `pnpm check`, the design-token audit, migration lint,
-  deploy-trigger check and `pnpm build` pass; required CI green on the exact head (D-082).
-- A `probeOfficialCareers` run for `wipro.com` and a pasted `careers.wipro.com` link make zero `io` calls.
-- No request to a refused host by any path (D-1211): no robots.txt, no page, no redirect hop.
-- An admitted host's read is unchanged.
-- No price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency
-  change.
+- Red-first tests fail before the change and pass after; `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build` and the full test run on the branch merged with latest main pass; required CI green on the exact head (D-082).
+- Every path that reads a careers URL (the worldwide lookup's official-careers probe, a pasted job link, `careers_page`, the careers-site probe) makes zero requests to `hcltech.com`, `wipro.com` or `jobs.sap.com` (subdomains included), robots.txt included; an allowed company still reads as today.
+- No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change.
+
+## Sources
+
+- Issue [#5461](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5461).
+- `server/jobSources/sourceAdmission.ts:238-266` (`REFUSED_CAREER_HOSTS`, `refusedCareerHost`); `server/jobSources/careerRead.ts` (`permittedCareerRead`, `readRobots`); `server/jobSources/officialCareers.ts:24`; `server/search.ts:2200`; `server/discoveredCompanyJobs.ts:211`.
+- D-1211, D-1224, D-452 (4), D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- JOBS-refused-host-readers: registered by CEO review (D-515 stand-in, open bug issues focus; D-1261) on 25 Dec 2026 from issue #5461; `todo`.
+- JOBS-refused-host-readers: todo — registered by CEO review (D-085; D-515 stand-in) — DeepSeek V4.1 Flash 1214 · 36e9 — 2026-12-25 — no implementation yet.

@@ -5,7 +5,7 @@
 | Task / tier | `ASK-concurrent-send-deadlock` / Tier 2 |
 | Lane / branch | `ask-concurrent-send-deadlock` / `agent/queue/ask-concurrent-send-deadlock` |
 | Packet | `docs/plans/ASK-concurrent-send-deadlock.md` |
-| Checked | main `030256147`, D-1260 |
+| Checked | main `030256147`, D-1261 |
 | Depends on | none |
 
 ## Why
@@ -91,4 +91,4 @@ where it happens, and a failure that remains is a 5xx the client may retry, neve
 
 ## Status
 
-- ASK-concurrent-send-deadlock: registered by CEO review (D-515 stand-in, open bug issues focus; D-1260) on 25 Dec 2026 from issue #5463; `todo`.
+- ASK-concurrent-send-deadlock: registered by CEO review (D-515 stand-in, open bug issues focus; D-1261) on 25 Dec 2026 from issue #5463; `todo`.
