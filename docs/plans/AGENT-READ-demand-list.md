@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-READ-demand-list.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `030256147`, live API `16db0a40e`, web `15e0170d8`, 25 Dec 2026, D-1257 |
+| Checked | main `030256147`, live API `16db0a40e`, web `15e0170d8`, 25 Dec 2026, D-1262 |
 
 ## Why
 
@@ -156,8 +156,8 @@ shows; hydration must not render it twice).
   `shared/companyDemand.ts:165-186`; `client/public/robots.txt:27-36`; `client/public/llms.txt:51`;
   `server/publicMcp.ts:98,233`; `server/searchRoutes.ts:44`; `shared/search.ts:28`;
   `shared/publicPageRead.ts:3-4`; `functions/jobs/index.ts:29-56`.
-- D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085, D-1257.
+- D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085, D-1262.
 
 ## Status
 
-- AGENT-READ-demand-list: todo — registered by CEO review (D-1257) — 2026-12-25.
+- AGENT-READ-demand-list: todo — registered by CEO review (D-1262) — 2026-12-25.
