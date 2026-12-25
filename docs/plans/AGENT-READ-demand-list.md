@@ -160,4 +160,5 @@ shows; hydration must not render it twice).
 
 ## Status
 
+- AGENT-READ-demand-list: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3b82 — 2026-12-25 — branch `agent/queue/agent-read-demand-list`.
 - AGENT-READ-demand-list: todo — registered by CEO review (D-1262) — 2026-12-25.
