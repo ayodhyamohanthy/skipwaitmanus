@@ -37554,7 +37554,9 @@
         "scripts/next-task.mjs",
         "docs/plans/PICKER-red-main-starvation.md",
         "docs/plans/tasks/1452-PICKER-red-main-starvation.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "scripts/nextTaskCliOutputDrain.test.ts",
+        "scripts/nextTaskClaimTaskCli.test.ts"
       ],
       "note": "CEO review (D-085; D-324, D-082): main red 15:12:30-16:22 UTC 24 Dec 2026 (7ae6c50db; registry property after D-1217, fixed by #5420 for #5419). Four PRs merged into red main with auto-merge armed (#5396, #5413, #5418, #5421); each push started a main CI run and pickNextTaskLegacy (scripts/nextTaskCore.mjs:1527) reads running-after-red as a wait only, so main CI read red only 15:12:30-15:17:27, 15:42:22-15:46:25 and 15:54:43-16:00:13 and no fix-main lock was taken in 70 minutes. Fix per packet docs/plans/PICKER-red-main-starvation.md: during running-after-red with no busy fix-main lock and no fix-main lock merged after the red run's at, hand out fix-main for the last red commit (same lock, continue and --task rules as red); red-first tests in scripts/nextTask.test.ts. No CI workflow, required check, auto-merge arming, lock naming, ciStateFromRuns, product, money, login, privacy or legal change."
     },
