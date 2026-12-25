@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { fetchGuardedPhenomWidgets } from "./fetch";
 import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
+import { fitCatalogText } from "./catalogText";
 import type { fetch as undiciFetch } from "undici";
 
 /**
@@ -21,6 +22,15 @@ import type { fetch as undiciFetch } from "undici";
  * loop advances by the rows a page actually carried, never by the size it asked for.
  */
 export const PHENOM_PAGE_SIZE = 500;
+/**
+ * JOBS-phenom-snippet-clamp (owner, 25 Dec 2026): catalogJobs.snippet is VARCHAR(400) and MySQL refuses a longer value,
+ * which fails the WHOLE multi-row insert - one posting in 278 left Adobe's board with 277 good postings publishing
+ * nothing, and the row could not say why until the failure column existed. Measured 25 Dec 2026 on the three live
+ * boards: Adobe 10 of 278 teasers over 400 (longest 414), Cisco 72 of 1,243 (464), Mastercard 18 of 473 (435). The
+ * reader never hands a column a value the column cannot hold; only the catalog's short copy is cut, and the posting's
+ * own page still shows the provider's full text (D-465).
+ */
+export const PHENOM_SNIPPET_MAX = 400;
 /** 40 pages of 500 is 20,000 postings: above every phenom board measured on 23 Dec (Cisco's 1,304 is the largest). */
 export const PHENOM_MAX_PAGES = 40;
 /**
@@ -110,7 +120,7 @@ export function parsePhenomJobs(payload: unknown): NormalizedCatalogJob[] {
       department: job.category?.trim() || null,
       // The site's own apply target, never a constructed one: every phenom board measured answers with it.
       applyUrl: job.applyUrl,
-      snippet: job.descriptionTeaser?.trim() ?? "",
+      snippet: fitCatalogText(job.descriptionTeaser?.trim() ?? "", PHENOM_SNIPPET_MAX),
       publishedAt: posted && !Number.isNaN(posted.getTime()) ? posted.toISOString() : null,
     } satisfies NormalizedCatalogJob;
   });

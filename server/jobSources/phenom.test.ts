@@ -2,7 +2,7 @@
 // 275, Cisco's 1,304 and Mastercard's 486 postings read on 23 Dec 2026; these tests pin the mapping, the pagination
 // and the refusals so the live read cannot drift.
 import { describe, expect, it, vi } from "vitest";
-import { fetchPhenomJobBoard, parsePhenomJobs, phenomBoardUrl, phenomWidgetsBody, PHENOM_PAGE_SIZE } from "./phenom";
+import { fetchPhenomJobBoard, parsePhenomJobs, phenomBoardUrl, phenomWidgetsBody, PHENOM_PAGE_SIZE, PHENOM_SNIPPET_MAX } from "./phenom";
 
 const job = (id: string, extra: object = {}) => ({
   jobId: id,
@@ -36,6 +36,16 @@ describe("mapping a phenom posting", () => {
     const [mapped] = parsePhenomJobs(page(1, [job("1", { cityState: "Remote", country: "" })]));
     expect(mapped.workMode).toBe("remote");
     expect(mapped.locations).toEqual(["Remote"]);
+  });
+  it("fits a long teaser to the catalog's 400-character snippet column", () => {
+    // JOBS-phenom-snippet-clamp: Adobe carried a 414-character teaser into VARCHAR(400) and the whole board's insert threw.
+    const long = "Senior Staff Engineer. ".repeat(30);
+    const [mapped] = parsePhenomJobs(page(1, [job("414", { descriptionTeaser: long })]));
+    expect(Array.from(mapped.snippet).length).toBeLessThanOrEqual(PHENOM_SNIPPET_MAX);
+    expect(mapped.snippet.endsWith("…")).toBe(true);
+    // Text that fits is untouched.
+    const [short] = parsePhenomJobs(page(1, [job("1", { descriptionTeaser: "Join us." })]));
+    expect(short.snippet).toBe("Join us.");
   });
   it("answers with no jobs when the site returns an empty page", () => {
     expect(parsePhenomJobs(page(0, []))).toEqual([]);

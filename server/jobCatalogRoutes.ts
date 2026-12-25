@@ -69,9 +69,14 @@ export type JobCatalogStore = {
   /**
    * OPS-dead-source-status (owner, 25 Dec 2026): the one hand-written status change. Two values, both meaningful -
    * `dead` says this board is gone and no run may read it, `verified` says try it again - and it writes `status`
-   * and nothing else, so an operator's judgement never rewrites what the last read said.
+   * and, only when the operator gives one, `reason`, so an operator's judgement never rewrites what the last read
+   * said about the board itself (its count, its etag, its last sync time).
+   *
+   * OPS-dead-source-reason (owner, 25 Dec 2026): the first rows marked dead carried no record of why, so the reason
+   * now lands in `lastFailure` - the column the reader's own failure strings use - and a dead row is never swept, so
+   * nothing overwrites it afterwards.
    */
-  setSourceStatus(id: number, status: "dead" | "verified"): Promise<StoredJobSource | null>;
+  setSourceStatus(id: number, status: "dead" | "verified", reason?: string | null): Promise<StoredJobSource | null>;
   /**
    * D-1103 (3)(b): replaces a source's board after a different provider proved itself on a live read. The old
    * board is only ever replaced by a caller that has already read the new one and counted its jobs.
@@ -458,7 +463,16 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
    * can fix it. This is the missing verb: re-read the board, and only if it answers, mark that row verified with the
    * count and the time it answered. A failed read leaves the row exactly as it was and says why.
    */
-  const sourceStatusBodySchema = z.object({ status: z.enum(["dead", "verified"]) }).strict();
+  const sourceStatusBodySchema = z.object({
+    status: z.enum(["dead", "verified"]),
+    /**
+     * OPS-dead-source-reason (owner, 25 Dec 2026): three rows were marked dead with no record of why. The reason is
+     * part of the body now and is written to `lastFailure`, the column the reader's own failure strings use, which is
+     * varchar(500) - so a longer reason is refused at the edge rather than silently cut down to a sentence fragment.
+     * Omitting it leaves the status-only call exactly as it was.
+     */
+    reason: z.string().trim().min(1).max(500).optional(),
+  }).strict();
 
   /**
    * OPS-dead-source-status (owner, 25 Dec 2026): the action that writes a source's status by hand, and the only way
@@ -487,13 +501,26 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     const parsed = sourceStatusBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ error: 'Send status "dead" or "verified"', code: "invalid_status" });
     const next = parsed.data.status;
+    const reason = parsed.data.reason ?? null;
     const source = await deps.store.findSourceById(id);
     if (!source) return res.status(404).json({ error: "Unknown job source" });
     if (source.status === next) {
-      // Idempotent: the operator asked for the state the row is already in. Nothing is written and nothing is logged.
-      return res.json({ changed: false, source, reason: `the source is already ${next}` });
+      if (!reason) {
+        // Idempotent: the operator asked for the state the row is already in. Nothing is written and nothing is logged.
+        return res.json({ changed: false, source, reason: `the source is already ${next}` });
+      }
+      // A reason on a row that is already in the asked-for state still records it. The rows that prompted this arrived
+      // without one, and asking again with the same status is how an operator gives them one; the status does not move,
+      // so this cannot become a second way to change it.
+      const recorded = await deps.store.setSourceStatus(id, next, reason);
+      if (!recorded) return res.status(404).json({ error: "Unknown job source" });
+      void deps.recordActivity?.({
+        actorUserId: identity.account.id, action: "job_source.status_reason_recorded",
+        outcome: "success", resourceType: "company_job_source", resourceId: id,
+      }).catch(() => undefined);
+      return res.json({ changed: true, from: next, source: recorded, reason: `the source was already ${next}; the reason was recorded` });
     }
-    const updated = await deps.store.setSourceStatus(id, next);
+    const updated = reason ? await deps.store.setSourceStatus(id, next, reason) : await deps.store.setSourceStatus(id, next);
     if (!updated) return res.status(404).json({ error: "Unknown job source" });
     void deps.recordActivity?.({
       actorUserId: identity.account.id, action: next === "dead" ? "job_source.marked_dead" : "job_source.marked_verified",
@@ -792,11 +819,14 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       if (!row) return null;
       return toStoredSource(row);
     },
-    async setSourceStatus(id, status) {
-      // Only status. lastFailure keeps saying what the last failed read said, lastCount and etag keep describing the
-      // last board that answered, and lastFetchedAt keeps being the sync's own record - an operator deciding a board
-      // is gone (or worth retrying) is not a read, and must not look like one.
-      await db.update(companyJobSources).set({ status }).where(eq(companyJobSources.id, id));
+    async setSourceStatus(id, status, reason) {
+      // Status, and the operator's reason when there is one. lastCount and etag keep describing the last board that
+      // answered, and lastFetchedAt keeps being the sync's own record - an operator deciding a board is gone (or worth
+      // retrying) is not a read, and must not look like one. The reason goes where a reader's own failure goes, capped
+      // at the column's 500 characters.
+      const patch: { status: "dead" | "verified"; lastFailure?: string } = { status };
+      if (reason) patch.lastFailure = reason.slice(0, 500);
+      await db.update(companyJobSources).set(patch).where(eq(companyJobSources.id, id));
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
@@ -995,7 +1025,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       createJobSource: async (input) => (await store()).createJobSource(input),
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
-      setSourceStatus: async (id, status) => (await store()).setSourceStatus(id, status),
+      setSourceStatus: async (id, status, reason) => (await store()).setSourceStatus(id, status, reason),
       repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
       listJobSources: async (filter) => (await store()).listJobSources(filter),
