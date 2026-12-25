@@ -34430,7 +34430,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
-      "syncedTo": "D-1221",
+      "syncedTo": "D-1260",
       "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
@@ -38176,7 +38176,7 @@
       "lane": "ask-resume-remove",
       "branch": "agent/queue/ask-resume-remove",
       "status": "todo",
-      "syncedTo": "D-1260",
+      "syncedTo": "D-1263",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -38198,7 +38198,7 @@
         "docs/plans/tasks/1470-ASK-resume-remove.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1260 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
+      "note": "D-1263 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
     },
     {
       "id": "FREE-credits-card-gate",
@@ -38223,6 +38223,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1259: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
+    },
+    {
+      "id": "ASK-concurrent-send-deadlock",
+      "title": "Concurrent sends through one personal link: a database error answers 400 \"Something went wrong\" and the request is not created (#5463)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-concurrent-send-deadlock.md",
+      "tier": 2,
+      "lane": "ask-concurrent-send-deadlock",
+      "branch": "agent/queue/ask-concurrent-send-deadlock",
+      "status": "todo",
+      "syncedTo": "D-1261",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/companyReferralSelectedCompany.test.ts",
+        "server/db.blockDelivery.test.ts",
+        "docs/plans/ASK-concurrent-send-deadlock.md",
+        "docs/plans/tasks/1469-ASK-concurrent-send-deadlock.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1261 CEO review (D-515 stand-in, open bug issues focus; D-200, D-085): issue #5463. Concurrent sends through one personal link (real MySQL 8, --repeat-each, --workers=4, fresh seeker each copy): 4 of 120 copies failed with POST /api/company-referrals -> 400 {\"error\":\"Something went wrong on our side. Please try again in a moment.\"} and no request created (2/20, 0/20, 2/40, 0/40); workers:1 passed 10/10; the driver error was not captured. Code: the create route (server/privateReferralRoutes.ts:1081) ends in one generic catch (:1269) that answers 400 whenever the error message matches /credit|document|link|company domain|employer behind|submission key|opening/i, else 500, and the res.json wrapper (:338-346) substitutes GENERIC_SERVER_ERROR (:309) when isDriverErrorMessage (:306) matches, so a raw driver message can be answered as a 400; createCompanyReferralRequest (server/db.ts:3171) runs realDb.transaction(tx => runCompanyReferralRequestTx(...)) (:3183) with no deadlock/lock-wait retry, unlike server/feedbackStatusStore.ts:58-60,99, server/openToReferralsReferrerService.ts:121-129, server/reachStore.ts:62,194 and server/groupPlanSendStore.ts:51. Fix per packet docs/plans/ASK-concurrent-send-deadlock.md: reproduce with the server log captured and name the driver error; retry the create transaction once on ER_LOCK_DEADLOCK/1213 or ER_LOCK_WAIT_TIMEOUT/1205; answer any remaining driver failure as 5xx with GENERIC_SERVER_ERROR, never 400, keeping typed refusals and the wrapper; red-first tests. No pricing, credits, refunds, idempotency, caps, routing, delivery, switch, env key, schema, migration, dependency, login, identity, privacy or legal-text change. Packet docs/plans/ASK-concurrent-send-deadlock.md."
     },
     {
       "id": "PICKER-local-state-batch",
