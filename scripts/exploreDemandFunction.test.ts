@@ -63,8 +63,9 @@ describe("functions/explore/index", () => {
     const html = await (await run(ctx)).text();
     const section = /<section[^>]*data-testid="company-demand-list"[\s\S]*?<\/section>/.exec(html);
     expect(section).not.toBeNull();
-    expect(section?.[0]).toContain("A few people are asking for a referral at Sigmoid.");
-    expect(section?.[0]).not.toMatch(/\d/);
+    const sectionText = (section?.[0] ?? "").replace(/&#\d+;/g, "").replace(/<[^>]*>/g, " ");
+    expect(sectionText).toContain("A few people are asking for a referral at Sigmoid.");
+    expect(sectionText).not.toMatch(/\d/);
   });
 
   it.each([
