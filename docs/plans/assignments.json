@@ -6003,7 +6003,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-1251",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [
@@ -6022,7 +6022,7 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): this fresh carrier preserves the unfinished re-run after the audit merge; order, four dependencies and owns are unchanged. First obtain the fix-containing canonical release for #2178, then complete the remaining 320/390/1280, direct/shared entry, keyboard, actual screen-reader, slow/offline and supported-language proof. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
+      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status: retain 320/390/1280, direct/shared entry and keyboard checks, then verify actual device screen-reader traversal, supported languages and signed-in error/offline states. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
     },
     {
       "row": "ROADMAP",
