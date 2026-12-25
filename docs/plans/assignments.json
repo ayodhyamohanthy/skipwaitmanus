@@ -16567,8 +16567,11 @@
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [],
+      "syncedTo": "D-1239",
+      "dependsOn": [
+        "PREP-note-referrer-404",
+        "QA-landed-device-journey"
+      ],
       "owns": [
         "client/src/components/requests/RequestStates.tsx",
         "client/src/components/requests/inplaceRetirement.test.ts",
@@ -37601,6 +37604,65 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 money-and-funnel review (23 Dec 2026, D-1145): listRefundsAfterPickup(50) missed a synthetic refund behind 200 clean rows. No production loss established. Reproduce positions 200/201 first, then page by descending ledger ID and batch event reads. Preserve D-038/D-147 semantics, preview and alert caps. Read-only under D-065; PR #4575 covers six other scans. Add the separate pickup test file only if needed."
+    },
+    {
+      "id": "PREP-note-referrer-404",
+      "title": "The referrer accepted conversation page gets 404 from GET /api/company-referrals/:id/prep-note for the demo referrer, stopping the signed-in live-qa journey before /landed",
+      "row": "D-048",
+      "packet": "docs/plans/PREP-note-referrer-404.md",
+      "tier": 2,
+      "lane": "prep-note-referrer-404",
+      "branch": "agent/queue/prep-note-referrer-404",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "server/insiderPrepNote.ts",
+        "server/insiderPrepNote.test.ts",
+        "client/src/components/referrer/InsiderPrepNoteCard.tsx",
+        "client/src/components/referrer/insiderPrepNoteCard.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx"
+      ],
+      "note": "D-1239: live-qa journeys run 51593005683 failed at accepted-1280 with 404 GET /api/company-referrals/269/prep-note and a console error before reaching /landed. ReferrerConversation.tsx:390 renders InsiderPrepNoteCard when accepted; the route answers 404 not_available when authorizedContext refuses. Diagnose the failing check, fix it red-first, and prove the signed-in live-qa journey reaches /landed at 1280 and 390.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "QA-landed-device-journey",
+      "title": "Add a /landed visit to the BrowserStack device lane journey so the real-device /landed acceptance leg is covered",
+      "row": "D-048",
+      "packet": "docs/plans/QA-landed-device-journey.md",
+      "tier": 2,
+      "lane": "qa-landed-device-journey",
+      "branch": "agent/queue/qa-landed-device-journey",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.devices.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts"
+      ],
+      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "REQUEST-states-polish",
+      "title": "Fix the two RequestStates findings: 320px slow reassurance under the bottom bar at scrollY 0, and a 503 response duplicating the error title",
+      "row": "D-048",
+      "packet": "docs/plans/REQUEST-states-polish.md",
+      "tier": 2,
+      "lane": "request-states-polish",
+      "branch": "agent/queue/request-states-polish",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/requests/RequestStates.tsx",
+        "client/src/components/requests/requestStates.goal.test.tsx",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx"
+      ],
+      "note": "D-1239: two findings from the D-048-K-kit-request-states verification (GPT-6.3 Astra (Xingchi 1) · 70cf, 23 Dec 2026): at 320px the slow reassurance sits under the sticky bottom bar at scrollY 0; a 503 response duplicates the error title. Fix both red-first; no copy, route, price, money or sign-in behaviour changes.",
+      "epic": "D-048-p3"
     }
   ]
 }
