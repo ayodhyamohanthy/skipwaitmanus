@@ -522,6 +522,20 @@ describe("referred_deadline_stuck over the in-memory database", () => {
     const rows = await listReferredPastDeadline(later, 50);
     expect(rows.map(row => row.id)).toContain(703);
   });
+
+  it("still reports a stuck approved ask past the first page of approved asks (D-1255)", async () => {
+    const later = REFERRAL_TIMERS_SINCE + 9 * DAY_MS;
+    const asks = Array.from({ length: 200 }, (_, i) => askRow({ id: 800 + i, status: "approved", referrerId: LINK_OWNER }));
+    asks.push(askRow({ id: 1000, status: "approved", referrerId: LINK_OWNER }));
+    seedHeldAsks({
+      asks,
+      events: [{ ...claimEvent(1000, 90), action: "approve", operationKey: "one-click:2:approved", resultingStatus: "approved", createdAt: new Date(REFERRAL_TIMERS_SINCE + DAY_MS) }],
+    });
+
+    const rows = await listReferredPastDeadline(later, 50);
+    expect(rows.map(row => row.id)).toContain(1000);
+    expect(rows.map(row => row.id)).not.toContain(800);
+  });
 });
 
 /*
