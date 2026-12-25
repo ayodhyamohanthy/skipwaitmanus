@@ -37699,7 +37699,7 @@
       "tier": 2,
       "lane": "qa-admin-flow-health",
       "branch": "agent/queue/qa-admin-flow-health",
-      "status": "todo",
+      "status": "in progress",
       "syncedTo": "D-1240",
       "dependsOn": [],
       "owns": [
@@ -37707,11 +37707,12 @@
         "scripts/live-qa-admin-flow-health.mjs",
         "scripts/liveQaAdminFlowHealth.mjs",
         "scripts/liveQaAdminFlowHealth.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "docs/plans/QA-admin-flow-health.md",
         "docs/plans/tasks/1444-QA-admin-flow-health.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md."
+      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md. | In progress — DeepSeek V4.1 Flash 1214 · 6a13 — 2026-12-25 — branch agent/queue/qa-admin-flow-health: built the admin-flow-health mode (scripts/liveQaAdminFlowHealth.mjs, scripts/live-qa-admin-flow-health.mjs, scripts/liveQaAdminFlowHealth.test.ts 18 tests red first, live-qa.yml mode option + manual-only job); owns widened (D-200) to scripts/ciMarkerSkip.test.ts (Playwright job count 18 -> 19); local fixture dry run passed at 1280/390/320; live dispatch, exact-head CI and landing follow."
     },
     {
       "id": "PERF-jobs-description-ssr",
