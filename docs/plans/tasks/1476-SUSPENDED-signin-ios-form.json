@@ -1,0 +1,19 @@
+{
+  "id": "SUSPENDED-signin-ios-form",
+  "title": "On the iPhone the suspended-account journey finds the home page instead of the reviewer sign-in form, so a suspended reviewer's notice is unproved on that device",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SUSPENDED-signin-ios-form.md",
+  "tier": 2,
+  "syncedTo": "D-1165",
+  "lane": "suspended-signin-ios-form",
+  "branch": "agent/instinct/suspended-signin-ios-form",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/SUSPENDED-signin-ios-form.md",
+    "docs/plans/tasks/1476-SUSPENDED-signin-ios-form.json",
+    "e2e/devices/journeys.ts",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Live QA run 51806660160 (25 Dec 2026, 15:24Z, git-commit=2737201df) failed the suspended step on the iPhone 16 Pro Max at getByLabel('Review account email') - 'Element not found or stale' after 45,000 ms - with the device on https://skipwait.me/, the home page; ask-and-accept passed on that device in the same file. The Galaxy reached and submitted the form in the same run, and that refusal belongs to the reviewer reset, not here. Mechanism unmeasured: either signOut(page) plus page.goto('/reviewer-sign-in') did not complete on that session, or the product redirected the reviewer away from the form. Decide it from the run's artifacts (error-context.md, BrowserStack session) before changing anything, then fix the side that is wrong. Proof is a Live QA iPhone run whose suspended-account step reaches the form and reads the rule, the call and the appeal date. No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change beyond that."
+}
