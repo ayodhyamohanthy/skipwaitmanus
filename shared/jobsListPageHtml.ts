@@ -6,6 +6,7 @@ import {
   type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
 } from "./jobsResults";
 import { searchListUpdatedLabel } from "./search";
+import { JOBS_LOCATION_DEFAULT_META } from "./locationDefault";
 
 const SITE = "https://skipwait.me";
 /** D-925/D-1150: the edge and early app entry share the same maximum wait for a streamed seed. */
@@ -125,6 +126,15 @@ function rewriteJobsListHead(shell: string, page: number): string | null {
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`);
+}
+
+/**
+ * PERF-jobs-lighthouse (D-1150): names the country this first visit was ranked by in the shell head, so the app
+ * starts in it without a second lookup. Only for a country-specific page, which is served private and no-store.
+ */
+export function withJobsLocationDefault(shell: string, country: string): string {
+  if (!shell.includes("</head>")) return shell;
+  return shell.replace("</head>", () => `<meta name="${JOBS_LOCATION_DEFAULT_META}" content="${escapeHtml(country)}" /></head>`);
 }
 
 /** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
