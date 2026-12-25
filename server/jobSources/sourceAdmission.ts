@@ -71,7 +71,14 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
  * subscribe, nothing behind a login, no form submission. If a host's robots or terms change, its admission is
  * withdrawn rather than grandfathered.
  */
-export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] as const;
+// JOBS-sf-hosts (owner, 25 Dec 2026): two more tenants whose boards are the employer's own public careers site.
+// careers.hcltech.com is HCLTech's SuccessFactors Career Site Builder front end (its /go/India/<id>/ URLs are CSB's
+// shape, and its page loads SuccessFactors assets); jobs.sap.com is SAP's own SuccessFactors search. Both are read the
+// same way as Deloitte: the server-rendered /search/?q=&startrow=N page, no login, no form. Measured 25 Dec 2026 from
+// a browser, not yet from the catalog's client: HCLTech's search page renders its shell with no postings to a plain
+// fetch, so its admission is a trial the first create either confirms or refuses, and SAP's page is mid-migration to a
+// new careers site. If either refuses, its admission is withdrawn rather than grandfathered.
+export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com", "careers.hcltech.com", "jobs.sap.com"] as const;
 
 /**
  * Workday is admitted per career site, never as a provider (same rule as SuccessFactors, D-1033). A Workday token is
@@ -150,11 +157,23 @@ export function phenomHostAdmitted(host: string): boolean {
   return admittedPhenomHosts.some(entry => entry.toLowerCase() === host.toLowerCase());
 }
 
+// JOBS-workday-targets (owner, 25 Dec 2026): "Barclays, Nvidia, BrowserStack as Workday targets ... admitting a public
+// board is a read, not a commitment." Two of the three land here; Nvidia is deliberately absent until the Workday walk
+// fix is proven live, because its board reports exactly 2,000 - the cap that made Genpact's walk climb - and admitting
+// it first would only buy a fifth non-terminating walk.
+//   barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays  total 409, first "VP, Technology & Operations Executive Re..."
+//   browserstack.wd3.myworkdayjobs.com/External                   total 19,  first "Account Manager - Commercial Sales"
+// Both totals were read 25 Dec 2026 over the CXS search endpoint from a browser, not yet from the catalog's client.
+// browserstack is the tenant that answered 429 `cf-mitigated: challenge` to our Node client on 22 Dec while curl got
+// 200, so a throttled sweep on it is the site's answer to us and not a reader fault: the lane leaves it alone and
+// writes nothing, exactly as D-1099 records. Nvidia carries the same 429 history.
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
   "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
   "postman.wd108.myworkdayjobs.com/careers",
+  "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+  "browserstack.wd3.myworkdayjobs.com/External",
 ] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
