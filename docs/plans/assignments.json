@@ -5723,7 +5723,7 @@
       "status": "owner",
       "syncedTo": "D-1254",
       "needsAccess": "owner-chargebee-test-family",
-      "needsAccessReason": "The Claim-to-hosted-page handshake on a commit containing PR #3601 cannot pass while active SkipWait objects on the Chargebee TEST site span more than one product family (server/catalogSyncPlan.ts:118). The owner holds the Chargebee TEST site: keep the SkipWait items in one product family, then dispatch banded-test-card-qa.yml mode=provision and mode=handshake (TEST site only, no charge). Release condition: the owner does that provider step and the dispatches; a passing handshake marks this row done.",
+      "needsAccessReason": "The Claim-to-hosted-page handshake on a commit containing PR #3601 cannot pass while active SkipWait objects on the Chargebee TEST site span more than one product family (server/catalogSyncPlan.ts:118). The owner holds the Chargebee TEST site: keep the SkipWait items in one product family, then dispatch banded-test-card-qa.yml mode=provision and mode=handshake (TEST site only, no charge). Release: the owner does that provider step and the dispatches; a passing handshake marks this row done.",
       "dependsOn": [
         "OFFER-early-bird-contracts"
       ],
