@@ -182,7 +182,7 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   return posting;
 }
 
-''/** PERF-job-page-perf (D-1233): the rules of the app stylesheet that the served job snapshot uses to paint.
+/** PERF-job-page-perf (D-1233): the rules of the app stylesheet that the served job snapshot uses to paint.
  * The snapshot is the LCP, so it must not wait for the 42 KiB app stylesheet (render-blocking, ~750 ms on 4G).
  * Kept in the function rather than in a build asset so the Pages Function can inline it into the served head;
  * every class jobPageMarkup or the build can emit for the snapshot is covered (jobDescription.test.tsx pins them). */
