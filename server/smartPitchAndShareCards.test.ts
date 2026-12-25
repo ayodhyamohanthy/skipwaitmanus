@@ -1,8 +1,17 @@
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
 import express from "express";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { jobs, personalReferralInvites, referralRequests, referralShareCards } from "../drizzle/schema";
 import { draftSmartReferralPitch, smartPitchFallback } from "./ai";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { getOrCreateReferralShareCard as createShareCardRow, getPublicReferralShareCard as readPublicShareCard, getReferralShareCardState as readShareCardState, revokeReferralShareCard as revokeShareCardRow } from "./db";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
+
+const dbMocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: dbMocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: dbMocks.createPool }));
 
 describe("Smart Pitch and referral share cards", () => {
   const originEnv = { PUBLIC_BASE_URL: process.env.PUBLIC_BASE_URL, WORKOS_REDIRECT_URI: process.env.WORKOS_REDIRECT_URI };
@@ -190,3 +199,56 @@ describe("Smart Pitch and referral share cards", () => {
     expect(JSON.stringify(res.body)).not.toMatch(/Database|connection|secret/i);
   });
 });
+
+describe("share card token store (in-memory drizzle)", () => {
+  const store = createInMemoryDrizzle();
+  const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
+  const SEEKER = 7, REFERRER = 8, REQUEST = 901;
+  const seed = (cards: Row[] = []) => {
+    store.reset([
+      [jobs, [full(jobs, { id: 11, company: "acme.com", title: "Product Designer" })]],
+      [referralRequests, [full(referralRequests, { id: REQUEST, jobId: 11, jobSeekerId: SEEKER, referrerId: REFERRER, status: "approved" })]],
+      [referralShareCards, cards],
+      [personalReferralInvites, []],
+    ]);
+  };
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    dbMocks.createPool.mockResolvedValue({});
+    dbMocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("keeps the active token on every call", async () => {
+    seed();
+    const first = await createShareCardRow(SEEKER, REQUEST);
+    expect(first.created).toBe(true);
+    expect(first.shareToken).toMatch(/^[a-f0-9]{32}$/);
+    const second = await createShareCardRow(SEEKER, REQUEST);
+    expect(second.created).toBe(false);
+    expect(second.shareToken).toBe(first.shareToken);
+    expect(await readShareCardState(SEEKER, REQUEST)).toEqual({ active: true, shareToken: first.shareToken });
+  });
+
+  it("a revoke kills the old link and creating again gives a new token", async () => {
+    seed();
+    const first = await createShareCardRow(SEEKER, REQUEST);
+    expect(await readPublicShareCard(first.shareToken)).toBeTruthy();
+    expect(await revokeShareCardRow(SEEKER, REQUEST)).toEqual({ revoked: true });
+    expect(await readShareCardState(SEEKER, REQUEST)).toEqual({ active: false, shareToken: null });
+    expect(await readPublicShareCard(first.shareToken)).toBeUndefined();
+    expect(await revokeShareCardRow(SEEKER, REQUEST)).toEqual({ revoked: false });
+    const again = await createShareCardRow(SEEKER, REQUEST);
+    expect(again.created).toBe(true);
+    expect(again.shareToken).not.toBe(first.shareToken);
+    expect(await readPublicShareCard(again.shareToken)).toBeTruthy();
+    expect(await readPublicShareCard(first.shareToken)).toBeUndefined();
+  });
+
+  it("refuses a non-participant", async () => {
+    seed();
+    await expect(createShareCardRow(999, REQUEST)).rejects.toThrow(/not available to you/i);
+    await expect(readShareCardState(999, REQUEST)).rejects.toThrow(/not available to you/i);
+  });
+});
+
