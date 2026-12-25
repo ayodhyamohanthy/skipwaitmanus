@@ -159,6 +159,11 @@ async function offline(context) {
       const jobLink = page.getByLabel(/^Job link/);
       await jobLink.fill(SANDBOX_COMPANY.jobUrl);
       await jobLink.blur();
+      // BUG-5672 (Refs #5672): Send enables before the directory read answers; the composer resolves the
+      // pasted link's company from /api/companies (~2 s live), and the armed guard only allows the POST
+      // with companySlug "wipro". Wait for the page to resolve the sandbox company before going offline,
+      // so the retry cannot send while the form still has no company (companySlug null was aborted).
+      await page.getByRole("heading", { name: /^Get referred at Wipro\b/ }).waitFor({ state: "visible", timeout: TIMEOUT });
       for (let index = 0; index < reasons.length; index += 1) await page.getByRole("textbox", { name: `Reason ${index + 1}`, exact: true }).fill(reasons[index]);
       await page.locator('input[type="file"]').setInputFiles({ name: RESUME.fileName, mimeType: RESUME.mimeType, buffer: Buffer.from(RESUME.dataUrl.split(",")[1], "base64") });
       await page.waitForFunction(() => [...document.querySelectorAll('button[data-g-primary="true"]')].some(button => button.textContent.includes("Send referral request") && button.getAttribute("aria-disabled") !== "true"), null, { timeout: TIMEOUT });
