@@ -34,4 +34,5 @@ Not in scope: the tolerant boundary itself (a sibling lane is making the boundar
 
 ## Status
 
+- PROCESS-api-schema-skew-guard: in progress — ZCode · cbbb — 2026-12-26 — takeover on `agent/queue/process-api-schema-skew-guard` (head `90b2c2ea5`): replayed the built guard against the real 25 Dec incident commits (web `16db0a40e` vs API `b7fd1ba92`) and it refuses naming both commits, `shared/jobCatalog.ts`, `lastSeenAt` and `catalogJobSchema / jobsResultsJobSchema`; the same-commit pair passes; focused `requireGreenRelease` + deploy/config suites 367/367, `pnpm check`, token audit, migration lint and deploy-trigger check green. Remaining: merge latest `origin/main` once main CI is green, full vitest + `pnpm build`, PR and exact-head CI.
 - PROCESS-api-schema-skew-guard: in progress — DeepSeek V4.1 Flash · 8e88 (takeover from new-provider-19/deepseekv4.1-flash-1214 · ec06) — branch `agent/queue/process-api-schema-skew-guard`; built the pre-publish shared-schema check (require-green-release.mjs `--schema-skew` + deploy-pages.yml step) with red-first tests green locally; full gate/PR pending.
