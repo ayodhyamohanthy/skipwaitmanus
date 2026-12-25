@@ -60,6 +60,7 @@ Not in scope: the `/explore` company logos (#4992, `PERF-explore-company-logos`)
 ## Status
 
 - PERF-explore-one-search: in progress — Buffy · 3127 — 2026-12-25 — branch agent/queue/perf-explore-one-search
+- PERF-explore-one-search: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-25 — branch `agent/queue/perf-explore-one-search`; the red CI on `63962ce95` was the old-main e2e testkit (`e2e/catalog-sync-scale.e2e.ts`, `e2e/job-catalog-sync.e2e.ts`), fixed on main by #5630 (`a0e7e0642`) and #5634 (`1df70b249`); merged current main into the branch and re-running the gate.
 
   25 Dec 2026: `/explore` now waits for the default-location lookup to settle (bounded by `LOCATION_DEFAULT_TIMEOUT_MS` 2500 ms) before its first search: `Explore.tsx` reads `{ location, settling }` from `useDefaultedPreferredLocationState()` and `useUniversalSearch` holds the query while `awaitingDefault`, reporting `loading` until the lookup settles. One query then sends one `/api/search` with the settled place; a saved place, a shared `?location=` link or a typed place wins and skips the wait. `fetchCompanyDirectory` now shares one directory read in flight per query client (and one direct read), so the early prefetched answer is not taken once and re-fetched by a second caller; the cache clears when the read settles so a retry or invalidation still asks again.
 
