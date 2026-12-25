@@ -38223,6 +38223,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1259: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
+    },
+    {
+      "id": "MONEY-verify-0187-obligations",
+      "title": "Migration 0187 (one_obligation_per_event) changed billingReviewOutbox rows and nobody has read the counts: add a read-only admin verification summary for the tombstoned duplicate, the surviving row on the event key and the empty candidate set (#5399)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-verify-0187-obligations.md",
+      "tier": 2,
+      "lane": "money-verify-0187-obligations",
+      "branch": "agent/queue/money-verify-0187-obligations",
+      "status": "todo",
+      "syncedTo": "D-1268",
+      "dependsOn": [],
+      "owns": [
+        "server/billingReviewOutbox.ts",
+        "server/adminBillingReviewOutbox.ts",
+        "server/adminBillingReviewOutbox.test.ts",
+        "server/billingReviewOutbox.migration0187.test.ts",
+        "server/_core/index.ts",
+        "docs/plans/MONEY-verify-0187-obligations.md",
+        "docs/plans/tasks/1471-MONEY-verify-0187-obligations.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1268 CEO review (D-085, money and payments-bar focus; D-1090, D-065, D-019, D-153, D-437, D-434, D-200, D-1244): issue #5399 (24 Dec 2026, unlabeled): migration 0187_one_obligation_per_event.sql (PR #5282, afaec7423) changes billingReviewOutbox rows, so a green deploy is not evidence; check that exactly one row carries obligationKey SHA2(CONCAT('superseded:', id), 256) with status resolved and a resolution naming the duplicated event (ev_16Bl2NVeO6l702cEJ), that the surviving row is on the exact provider event key (SHA2 of [\"billing-review-v1\",\"chargebee\",\"live\",\"skipwait\",\"event\",eventId], not the 0182 activity-log key), and that the candidate set is empty so a re-run would change nothing. No read returns those counts today: GET /api/admin/billing/review-outbox (server/adminBillingReviewOutbox.ts:37) exposes nine status fields and never obligationKey/resolution; scripts/verify-billing-review-schema.mjs checks structure only; billingReviewOutbox.mysql.test.ts tests the schema and worker races on a fixture. Fix per packet docs/plans/MONEY-verify-0187-obligations.md: add listBillingReview0187Summary(database?) in server/billingReviewOutbox.ts (SQL aggregates; counts tombstoned, survivingOnEventKey, candidatesRemaining=0, duplicateLiveEventIds=0 and bounded tombstonedEventIds; never payload/subject/recipient/obligationKey/resolution text), an additive admin-only GET /api/admin/billing/review-outbox/0187-verification in server/adminBillingReviewOutbox.ts wired at server/_core/index.ts:668, red-first tests in server/adminBillingReviewOutbox.test.ts and new server/billingReviewOutbox.migration0187.test.ts (key pinned against billingReviewKey; opt-in isolated-MySQL 0187 fixture asserts tombstoned 1, surviving 1, candidates 0, duplicates 0, second run unchanged), and a live admin-QA readback recorded in the packet. Read-only only: no mutation, migration, schema, switch, env key, dependency, price or money change; a non-zero candidate count is a finding, not a repair. Packet docs/plans/MONEY-verify-0187-obligations.md."
     }
   ]
 }
