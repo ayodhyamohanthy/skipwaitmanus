@@ -6,7 +6,7 @@
 | Lane / branch | `refer-door-arrival-return` / `agent/queue/refer-door-arrival-return` |
 | Packet | `docs/plans/REFER-door-arrival-return.md` |
 | Depends on | none |
-| Tracked issue | none open (D-1264, filed with this packet) |
+| Tracked issue | none open (D-1269, filed with this packet) |
 | Checked | main `bbebf31ba`, live API and web `7a71046d36c6ad477d92d014e54518b32e232594`, 25 Dec 2026 |
 
 ## Why
@@ -161,8 +161,8 @@ session.
   `client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx:151-167`;
   `client/src/pages/referDoor.test.tsx:66-83,145-158,166-194`;
   `client/src/pages/referrerGoal.test.tsx:80-101`; `client/src/pages/referrer.otp.test.tsx:204,235`.
-- D-1264, D-1115, D-973, D-508, D-511, D-030, D-494, D-495, D-153, D-437, D-434, D-200, D-085.
+- D-1269, D-1115, D-973, D-508, D-511, D-030, D-494, D-495, D-153, D-437, D-434, D-200, D-085.
 
 ## Status
 
-- REFER-door-arrival-return: todo — registered by CEO review (D-1264) — 2026-12-25.
+- REFER-door-arrival-return: todo — registered by CEO review (D-1269) — 2026-12-25.
