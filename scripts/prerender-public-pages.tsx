@@ -153,6 +153,9 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * Keep early input, focus and scroll across mount. Before React loads a direct
  * posting can already go to /ask, including links beyond the search length limit.
  * Only fixed local actions are used. Keep all localized copy out of the script.
+ * PERF-landing-perf: scroll is recorded from scroll events only. The script runs while the parser is inside
+ * the island, where reading window.scrollY forces a layout of the half-built page before the first paint;
+ * a fresh page has not scrolled yet, and a reload or Back/Forward restore arrives as a scroll event.
  */
 export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
   document.querySelectorAll('#sw-hero-island [data-sw-bar-input], [data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
@@ -172,9 +175,7 @@ export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
     i.addEventListener('blur',function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
     if(i.value)sync();
   });
-  function scroll(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;}
-  window.addEventListener('scroll',scroll,{passive:true});
-  scroll();
+  window.addEventListener('scroll',function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;},{passive:true});
 })();</script>`;
 
 /**
