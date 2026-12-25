@@ -46,4 +46,19 @@ No other files are in this row. No new dependency, schema, migration, switch, en
 
 ## Status
 
-- QA-admin-ops-mode: todo — registered by the D-1228 SEEKER-wait-ui unblock (docs only); no build yet.
+- QA-admin-ops-mode: in review — Claude Code · db76 — 2026-12-25 — branch agent/queue/qa-admin-ops-mode. The `admin-ops` mode is built (`scripts/live-qa-admin-ops.mjs`, job `admin-ops` in `.github/workflows/live-qa.yml`) and proven live.
+  - Live proof: manual dispatch 51707346711 on head `38f9cbc86` passed on API `11493c158` and web `61bd170c6`, a stable release.
+    - The QA admin demo signed in with the `admin` role.
+    - Every state at every width was verified with the baseline shown: ready, empty (simulated), error (simulated) and retry, at 1280, 390 and 320.
+    - The artifact `live-qa-admin-ops-61bd170c6…` holds the 12 captures, 12 snapshots and the summary, with no email or password in them.
+    - The earlier dispatch 51707027757 on `815ad41c0` also passed.
+  - What the live run does not prove: production's answer currently holds no answered and no matured request.
+    - The live ready and retry captures therefore show the empty reading ("No first answer in the last 90 days yet.", dashes, never 0), and the summary records `cohorts: empty`.
+    - The populated reading (figures and the answered/matured captions) is proven two other ways:
+      - by `scripts/liveQaAdminOps.test.ts`, which renders the real `GoalResponseTimePanel`;
+      - by a credential-free dry run of the same `flowHealthProver` against the production bundle with fixture answers (12/12 verified; a missing baseline fails all 12).
+  - Build choices:
+    - The browser sends only GET and HEAD to `https://skipwait.me`.
+    - Empty and error are simulated in the test browser only.
+    - Captures are the section alone. The full admin page carries revenue and company corridors, and the artifact is readable by anyone who can read this public repository.
+    - `scripts/ciMarkerSkip.test.ts` (Playwright job count 17 → 18) was added to `owns`.

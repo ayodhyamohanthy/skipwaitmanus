@@ -37530,6 +37530,7 @@
         ".github/workflows/live-qa.yml",
         "scripts/live-qa-admin-ops.mjs",
         "scripts/liveQaAdminOps.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "docs/plans/QA-admin-ops-mode.md",
         "docs/plans/tasks/1457-QA-admin-ops-mode.json",
         "docs/plans/assignments.json"
