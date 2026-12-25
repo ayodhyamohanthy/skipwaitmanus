@@ -2735,3 +2735,81 @@ describe("PICKER-superseded-bug-pr: board real pull request state", () => {
     expect(renderBoard(rows)).toContain("pr closed/reopened");
   });
 });
+
+// PICKER-red-main-starvation (D-1231, evidence #5422): on 24 Dec 2026 main stayed red for 70 minutes while four armed
+// pull requests merged; every merge started a main CI run, and running-after-red only waited, so the fix stage was
+// handed out only in the gaps between runs and nobody took it. While main's CI re-runs after a red run, its fix is
+// now handed out exactly as for red, unless a fix is already in flight: a fix-main lock someone is still pushing to, or
+// one that merged after the red run finished (GitHub deletes a lock's branch when its pull request merges, so the
+// merged pull requests are read too).
+describe("PICKER-red-main-starvation: red main's fix is handed out while main's CI re-runs (D-1231)", () => {
+  const RED_SHA = "d".repeat(40);
+  const RED_AT = NOW - HOUR;
+  const rerun = { state: "running-after-red", sha: RED_SHA, url: "https://ci/main/red", at: RED_AT };
+  const LOCK = "agent/queue/fix-main-dddddddd";
+  const EARLIER = "agent/queue/fix-main-cccccccc";
+  type Merge = { lock: string; at: number };
+  const pickRerun = (tasks: ReturnType<typeof task>[], opts: { branches?: [string, Branch][]; claimant?: string; only?: string; ci?: object; fixMainMerges?: Merge[] | null } = {}) =>
+    pickNextTask({
+      tasks, mainCi: opts.ci ?? rerun, branches: new Map(opts.branches ?? []), openPrs: new Map(), prCi: new Map(), prFacts: new Map(),
+      mergedHeads: new Map(), reports: [], now: NOW, claimant: opts.claimant ?? null, register: [],
+      ...(opts.only ? { only: opts.only } : {}), ...(opts.fixMainMerges !== undefined ? { fixMainMerges: opts.fixMainMerges } : {}),
+    });
+  // An owner row with no packet has nothing to build, so the honest answer for the rest of the queue is the wait itself.
+  const nothingElse = () => task("A", { status: "owner", packet: null });
+
+  it("running-after-red with no fix-main lock hands out fix-main for the red commit, and the preview says FIX RED MAIN", () => {
+    const result = pickRerun([task("A")]);
+    expect(result).toMatchObject({ kind: "fix-main", sha: RED_SHA, url: "https://ci/main/red", lock: LOCK, parent: null, from: null });
+    expect(renderPick(result, { who: "Qwen · s1", date: "2026-12-25", claimed: false })).toContain("FIX RED MAIN (P0) — dddddddd");
+  });
+
+  it("running-after-red while someone is fixing main: wait, with branch work where eligible, never a second fix-main", () => {
+    const busy: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 0.2)];
+    expect(pickRerun([task("A")], { branches: [busy] })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
+    const waited = pickRerun([nothingElse()], { branches: [busy] });
+    expect(waited).toMatchObject({ kind: "wait", mainRed: true });
+    expect(waited.reason).toContain(`Kimi · s2 is fixing it on ${EARLIER}`);
+  });
+
+  it("running-after-red after a fix-main lock merged since the red run: wait for that run, never a second fix-main", () => {
+    // GitHub deleted the lock's branch with the merge, so only the merged pull request records it.
+    const fromPull = pickRerun([nothingElse()], { fixMainMerges: [{ lock: EARLIER, at: RED_AT + 10 * 60_000 }] });
+    expect(fromPull).toMatchObject({ kind: "wait", mainRed: true });
+    expect(fromPull.reason).toContain(`after ${EARLIER} landed`);
+    expect(pickRerun([task("A")], { fixMainMerges: [{ lock: EARLIER, at: RED_AT + 10 * 60_000 }] })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
+    // A merged lock branch that survived (not yet pruned) counts by the same clock as an open lock.
+    const survived: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 0.5, true)];
+    const fromBranch = pickRerun([nothingElse()], { branches: [survived] });
+    expect(fromBranch).toMatchObject({ kind: "wait", mainRed: true });
+    expect(fromBranch.reason).toContain(`after ${EARLIER} landed`);
+  });
+
+  it("running-after-red after a fix-main lock merged before the red run finished: that fix did not hold, so fix-main again", () => {
+    expect(pickRerun([task("A")], { fixMainMerges: [{ lock: EARLIER, at: RED_AT - 10 * 60_000 }] })).toMatchObject({ kind: "fix-main", sha: RED_SHA, lock: LOCK });
+    const old: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 1.5, true)];
+    expect(pickRerun([task("A")], { branches: [old] })).toMatchObject({ kind: "fix-main", sha: RED_SHA, lock: LOCK });
+  });
+
+  it("running-after-red with merged pull requests unknown: no fix-main on a guess, today's wait stands", () => {
+    const result = pickRerun([nothingElse()], { fixMainMerges: null });
+    expect(result).toMatchObject({ kind: "wait", mainRed: true });
+    expect(result.reason).toContain("main's CI is running again after a failure");
+  });
+
+  it("running-after-red with the claimant's own fix-main lock: continue it", () => {
+    const mine: [string, Branch] = [LOCK, claimBy("Qwen · s1", "fix-main-dddddddd", 0.3)];
+    expect(pickRerun([task("A")], { branches: [mine], claimant: "Qwen · s1" })).toMatchObject({ kind: "continue", of: "fix-main", lock: LOCK });
+  });
+
+  it("running-after-red with nobody fixing main: --task refuses with the red-main sentence", () => {
+    const result = pickRerun([task("A")], { only: "A" });
+    expect(result).toMatchObject({ kind: "ineligible", task: { id: "A" } });
+    expect(result.reason).toContain("main is red (dddddddd) and nobody is fixing it: its fix comes first (D-324)");
+  });
+
+  it("running and green are unchanged: no fix-main is handed out", () => {
+    expect(pickRerun([task("A")], { ci: { state: "running", sha: RED_SHA, url: "https://ci/main/run", at: RED_AT } })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: true });
+    expect(pickRerun([task("A")], { ci: green })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: false });
+  });
+});
