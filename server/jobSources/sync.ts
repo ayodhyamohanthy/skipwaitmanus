@@ -54,7 +54,7 @@ export type CatalogSourceRow = {
   companyId: number;
   provider: string;
   boardToken: string;
-  status: "verified" | "unverified" | "failing";
+  status: "verified" | "unverified" | "failing" | "dead";
   /** The board page that proved the source; names the Lever region (jobs.eu.lever.co). */
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
