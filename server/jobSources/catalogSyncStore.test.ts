@@ -416,7 +416,9 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
     // One insert for the 15 written jobs; one update closes the 5 dropped jobs, one updates the source, and
     // one sighting statement per write chunk over the 985 postings the read returned unchanged.
-    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 7 });
+    // Five sighting statements over the 1,000 rows, five full-read statements over the same rows (JOBS-full-read), one
+    // content write and the source row.
+    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 12 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
     expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
@@ -432,7 +434,8 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const { fixture, statements, outcome } = await publish(seed.map((_, index) => job(index + 1)), seed);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 50 });
     // The source row and one sighting statement: a replayed publication still marks the postings as seen.
-    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 2 });
+    // The source row, the sighting, and the full read that listed the same postings.
+    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 3 });
     expect(fixture.rows(catalogJobs).every(row => (row.updatedAt as Date).getTime() === BEFORE.getTime())).toBe(true);
   });
 
