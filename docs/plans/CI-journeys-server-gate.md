@@ -50,4 +50,4 @@ Out of scope: no runtime product, schema, migration, switch, environment key, de
 
 ## Status
 
-- CI-journeys-server-gate: todo — registered by CEO review (D-PENDING, 25 Dec 2026) — DeepSeek V4.1 Flash 1214 Free · ce14 — no implementation yet.
+- CI-journeys-server-gate: in progress — DeepSeek V4.1 Flash 1214 · 177a — 2026-12-26 — branch agent/queue/ci-journeys-server-gate.
