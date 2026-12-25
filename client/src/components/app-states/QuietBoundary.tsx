@@ -20,6 +20,8 @@ export class QuietBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
+    // TEMP-DIAG (remove before merge): record what the boundary swallowed.
+    (window as unknown as { __boundaryError?: string }).__boundaryError = `${this.props.name}: ${error?.message ?? String(error)}`;
     captureClientError(error, { boundary: this.props.name, componentStack: info.componentStack ?? "" });
   }
 

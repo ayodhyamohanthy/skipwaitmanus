@@ -110,6 +110,8 @@ async function checkBarLayout(page: Page, bar: Locator) {
   console.log("DIAG " + JSON.stringify(await page.evaluate(() => ({
     gate: (window as unknown as { __barDiag?: { runs: number; seen: boolean[] } }).__barDiag ?? null,
     chromeReady: (window as unknown as { __chromeReady?: boolean }).__chromeReady ?? null,
+    boundaryError: (window as unknown as { __boundaryError?: string }).__boundaryError ?? null,
+    installChunks: ((window as unknown as { __installChunks?: string[] }).__installChunks ?? []),
     anchors: document.querySelectorAll("[data-install-bar-anchor]").length,
     goalField: (() => { const node = document.querySelector('[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]') as HTMLInputElement | null; return node ? node.value : null; })(),
     companyRows: document.querySelectorAll('[data-testid^="goal-company-"]').length,
@@ -192,7 +194,23 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       context.setDefaultNavigationTimeout(60_000);
       await page.setViewportSize(viewport);
       await isolate(context);
-      await page.goto("/explore");
+      await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { __installChunks?: string[] }).__installChunks = seen;
+      const originalFetch = window.fetch;
+      window.fetch = async (...args: Parameters<typeof fetch>) => {
+        const url = String((args[0] as Request)?.url ?? args[0]);
+        if (/InstallBar|install/i.test(url)) seen.push(url.slice(-80));
+        return originalFetch(...args);
+      };
+      new MutationObserver(() => {
+        for (const node of Array.from(document.querySelectorAll("script[src]"))) {
+          const src = (node as HTMLScriptElement).src;
+          if (/install/i.test(src) && !seen.includes(src.slice(-80))) seen.push(src.slice(-80));
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    await page.goto("/explore");
       await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
       await settled(page);
