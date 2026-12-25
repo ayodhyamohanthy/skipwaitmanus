@@ -717,7 +717,7 @@ describe("POST /api/admin/job-sources/:id/status marks a source dead or back (OP
   const failing = { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "failing" as const, lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us" };
   const harness = (over: Partial<JobCatalogRouteDeps> = {}, current: { status: "failing" | "dead" | "verified" } = { status: "failing" }) => {
     const findSourceById = vi.fn(async (id: number) => (id === 5 ? { ...failing, ...current } : null));
-    const setSourceStatus = vi.fn(async (id: number, status: "dead" | "verified") => (id === 5 ? { ...failing, ...current, status } : null));
+    const setSourceStatus = vi.fn(async (id: number, status: "dead" | "verified", reason?: string | null) => (id === 5 ? { ...failing, ...current, status, ...(reason ? { lastFailure: reason } : {}) } : null));
     const recordActivity = vi.fn(async () => undefined);
     const { app } = appWith({ store: { findSourceById, setSourceStatus } as never, recordActivity, ...over });
     return { app, findSourceById, setSourceStatus, recordActivity };
@@ -773,6 +773,58 @@ describe("POST /api/admin/job-sources/:id/status marks a source dead or back (OP
     const res = await request(app).post("/api/admin/job-sources/999/status").send({ status: "dead" });
     expect(res.status).toBe(404);
     expect(setSourceStatus).not.toHaveBeenCalled();
+  });
+
+  // OPS-dead-source-reason (owner, 25 Dec 2026): three rows were marked dead and nothing said why.
+  it("records the reason it was given, in the column the reader's own failures use", async () => {
+    const { app, setSourceStatus, recordActivity } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "404 on the board, tenant gone" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ changed: true, from: "failing" });
+    expect(setSourceStatus).toHaveBeenCalledWith(5, "dead", "404 on the board, tenant gone");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "job_source.marked_dead" }));
+  });
+
+  // The rows that prompted this are already dead: asking again with the same status is how they get a reason, and the
+  // status must not move for it.
+  it("records a reason on a row that already has that status, and does not move the status", async () => {
+    const { app, setSourceStatus, recordActivity } = harness({}, { status: "dead" });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "board answers 404" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ changed: true, from: "dead" });
+    expect(setSourceStatus).toHaveBeenCalledWith(5, "dead", "board answers 404");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "job_source.status_reason_recorded", resourceId: 5 }));
+  });
+
+  it("refuses a reason longer than the column holds, rather than cutting the operator's words", async () => {
+    const { app, setSourceStatus } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "x".repeat(501) });
+    expect(res.status).toBe(400);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+  });
+
+  it("treats a blank reason as none, so a status-only call still works", async () => {
+    const { app, setSourceStatus } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "   " });
+    expect(res.status).toBe(400);
+    expect(setSourceStatus).not.toHaveBeenCalled();
+  });
+
+  it("writes the reason to lastFailure and leaves the count, the etag and the last sync time alone", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "failing", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us" },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    const updated = await store.setSourceStatus(5, "dead", "clinch talent: the tenant no longer exists");
+    expect(updated).toMatchObject({ id: 5, status: "dead" });
+    const row = (await store.findSourceById(5)) as unknown as Record<string, unknown>;
+    expect(row).toMatchObject({
+      status: "dead", lastCount: 3, etag: "abc", lastFailure: "clinch talent: the tenant no longer exists",
+      lastFetchedAt: new Date("2026-12-20T10:00:00Z"),
+    });
   });
 
   // The operator's judgement must not rewrite what the last read said: the row keeps its failure reason, its last
