@@ -285,16 +285,16 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
 
   if (!isLoaded) {
     return shell(
-      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
-      </main>,
+      </div>,
     );
   }
 
   if (!isSignedIn) {
     return shell(
-      <main data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} showAction={false} />
         <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
@@ -302,7 +302,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
           <p className="mt-1 text-g-meta text-g-ink-2">Return to your private request updates. We show routing, claim, and real decisions only.</p>
           <GoalButton variant="primary" className="mt-4" onClick={() => openSignIn()}>Secure sign in</GoalButton>
         </section>
-      </main>,
+      </div>,
     );
   }
 
@@ -459,13 +459,13 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   }
 
   return shell(
-    <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+    <div data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {ready ? <GroupProposalEntry /> : null}
       {nextStepReady ? <NextStep requests={requests} /> : null}
       {body}
       <TrustScoreCard role="seeker" />
-    </main>,
+    </div>,
   );
 }
 

@@ -59,3 +59,25 @@ describe("referrer conversation proof link (ENTRY-live-pages)", () => {
     expect(screen.queryByRole("link", { name: "Share proof" })).toBeNull();
   });
 });
+
+describe("resume removed by the seeker (ASK-resume-remove, D-1263)", () => {
+  it("says the resume is gone instead of showing a dead link", () => {
+    const { container } = renderConversation({
+      ...base,
+      role: "referrer-claimed",
+      request: { ...base.request!, status: "approved", referrerId: 77, candidateName: "Avery Lee", attachments: [], attachmentCount: 0, resumeRemoved: true },
+    });
+    expect(screen.getByText("Resume removed by the seeker.")).toBeTruthy();
+    expect(container.querySelector('a[href^="/api/documents/"]')).toBeNull();
+  });
+
+  it("keeps the existing access-ended line when document access has ended", () => {
+    renderConversation({
+      ...base,
+      role: "referrer-claimed",
+      request: { ...base.request!, status: "approved", referrerId: 77, candidateName: "Avery Lee", attachments: [{ id: 9, fileName: "Avery_CV.pdf", url: null }], attachmentCount: 1 },
+    });
+    expect(screen.getByText(/Resume access has ended/)).toBeTruthy();
+    expect(screen.queryByText("Resume removed by the seeker.")).toBeNull();
+  });
+});
