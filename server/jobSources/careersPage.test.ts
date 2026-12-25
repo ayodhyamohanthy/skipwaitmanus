@@ -6,6 +6,7 @@ import type { BoardIo } from "../discoveredJobBoards";
 import { resetCareersSiteCache } from "../careersSite";
 import { careersPageHost, fetchCareersPageJobBoard } from "./careersPage";
 import { companyJobSourceSchema } from "../../shared/jobCatalog";
+import { REFUSED_CAREER_HOSTS, refusedCareerHost } from "./sourceAdmission";
 
 type Reply = string | { status: number };
 function world(pages: Record<string, Reply>) {
@@ -109,5 +110,70 @@ describe("a careers_page refusal carries the reader's own line", () => {
     if (read.ok) return;
     expect(read.reason).toBe("http_error");
     expect(read.detail).toContain("the sitemap lists no job pages");
+  });
+});
+
+// JOBS-per-org-deadline (owner, 24 Dec 2026): a per-org read takes minutes, so it carries its own named deadline
+// (PER_ORG_SITEMAP_DEADLINE_MS, ten minutes) and refuses past it rather than publishing a partial board.
+describe("a per-org read that passes its deadline is refused, not truncated", () => {
+  it("names the pages it reached and the deadline it applied", async () => {
+    const io = {
+      text: async (url: string) => {
+        if (url.endsWith("/deel/sitemap.xml")) {
+          const locs = Array.from({ length: 4 }, (_, index) => `<url><loc>https://jobs.deel.com/deel/job-details/${index}/overview</loc></url>`).join("");
+          return { ok: true, text: `<urlset>${locs}</urlset>`, bytes: 400 };
+        }
+        return { ok: false, reason: "http_error", status: 404 };
+      },
+      json: async () => ({ ok: false, reason: "http_error", status: 404 }),
+    } as never;
+    // A zero deadline is the deterministic case: the read may not start a single page.
+    const read = await fetchCareersPageJobBoard({ provider: "careers_page", boardToken: "jobs.deel.com" }, { io, perOrgDeadlineMs: 0 });
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.reason).toBe("http_error");
+    expect(read.detail).toContain("lists 4 job pages");
+    expect(read.detail).toContain("0-minute per-org deadline");
+    expect(read.detail).toContain("a partial list is not published");
+  });
+});
+
+// JOBS-careers-page-provider (D-1211, 24 Dec 2026): HCLTech's and Wipro's own terms forbid automated reading or copying of
+// their sites, and SAP's posting pages answer a bot challenge to our client. A careers_page source naming any of them is
+// refused before any request, robots.txt included, with the reason the administrator needs; nothing else changes.
+describe("hosts whose own terms or bot protection rule out reading them", () => {
+  it.each([
+    ["careers.hcltech.com", "hcltech.com", "terms"],
+    ["www.hcltech.com", "hcltech.com", "terms"],
+    ["hcltech.com", "hcltech.com", "terms"],
+    ["https://careers.hcltech.com/search/?q=&startrow=0", "hcltech.com", "terms"],
+    ["careers.wipro.com", "wipro.com", "terms"],
+    ["wipro.com", "wipro.com", "terms"],
+    ["jobs.sap.com", "jobs.sap.com", "bot_challenge"],
+  ] as const)("refuses %s without a single request (%s, %s)", async (token, entry, kind) => {
+    const { io, calls } = world({
+      "https://careers.hcltech.com/robots.txt": "User-agent: *\nDisallow: /services/",
+      "https://careers.hcltech.com/sitemap.xml": "<urlset><url><loc>https://careers.hcltech.com/job/Developer/1333636355/</loc></url></urlset>",
+      "https://jobs.sap.com/robots.txt": "User-agent: *\nAllow: /",
+    });
+    const result = await fetchCareersPageJobBoard({ provider: "careers_page", boardToken: token }, { io });
+    expect(result).toMatchObject({ ok: false, reason: "refused_host" });
+    expect(result.ok === false && "detail" in result ? result.detail : "").toContain(entry);
+    expect(refusedCareerHost(careersPageHost(token) ?? "")).toMatchObject({ host: entry, kind });
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["deel.com", "jobs.deel.com", "nothcltech.com", "hcltech.com.example.org", "careers.sap.com", "sap.com", "wipro.co"])(
+    "does not refuse %s, which is not on the list or only resembles an entry", host => {
+      expect(refusedCareerHost(host)).toBeNull();
+    });
+
+  it("names the evidence for every entry, so the refusal can be checked and withdrawn when it changes", () => {
+    for (const entry of REFUSED_CAREER_HOSTS) {
+      expect(entry.evidenceUrl).toMatch(/^https:\/\//);
+      expect(entry.measured).toMatch(/^2026-\d{2}-\d{2}$/);
+      expect(entry.reason.length).toBeGreaterThan(40);
+    }
+    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual(["hcltech.com", "jobs.sap.com", "wipro.com"]);
   });
 });

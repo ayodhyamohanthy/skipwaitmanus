@@ -1,5 +1,5 @@
 import { Check, Copy, Download, MessageSquareReply, QrCode } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { fetchReferralLink } from "@/components/referrer-home/referralLinkApi";
@@ -11,12 +11,24 @@ import {
   REFERRER_DM_KIT_ENABLED,
   buildReferralLinkQr,
   buildReferrerDmSnippets,
+  type DmKitSnippet,
 } from "@shared/referrerDmKit";
 
 /** The standard's light border around a QR code, in modules; scanners need it. */
 const QR_QUIET_ZONE = 4;
 const QR_PNG_MODULE_PX = 12;
 const QR_PNG_FILE = "skipwait-referral-qr.png";
+/** How long a copied confirmation stays before the button returns to its ready label. */
+const COPY_CONFIRM_MS = 2000;
+const COPY_NOUN: Record<DmKitSnippet["id"], string> = {
+  dm_reply: "DM auto-reply",
+  bio_line: "bio",
+  signature_status: "signature",
+};
+const copyFailedText = (id: DmKitSnippet["id"]) => `Couldn’t copy the ${COPY_NOUN[id]}. Select the text above and copy it.`;
+const copiedText = (id: DmKitSnippet["id"]) => `Copied the ${COPY_NOUN[id]}.`;
+
+type CopyFeedback = { id: DmKitSnippet["id"]; status: "copied" | "failed" };
 
 /** One SVG path for every dark module, a horizontal run at a time. */
 function qrPath(matrix: QrMatrix): string {
@@ -79,22 +91,44 @@ export function ReferrerDmKit({
 }: ReferrerDmKitProps) {
   const { userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saved" | "failed">("idle");
+  const copyAttempt = useRef(0);
+  const copyTimer = useRef<number | null>(null);
 
   const linkQuery = useQuery({
     queryKey: referralLinkKey(userId ?? null),
     enabled: enabled && personalUrl === undefined,
     retry: false,
     refetchOnWindowFocus: false,
+    // The panel on the same page owns the read and invalidates this key when the link changes, so the kit reuses the
+    // cached answer instead of asking the server again when its chunk mounts after the panel.
+    staleTime: Infinity,
     queryFn: () => fetchReferralLink(fetchToken),
   });
 
-  if (!enabled) return null;
+  const resolvedUrl = enabled
+    ? personalUrl ?? (linkQuery.data?.isActive ? linkQuery.data.vanityUrl : null)
+    : null;
 
-  const resolvedUrl =
-    personalUrl ??
-    (linkQuery.data?.isActive ? linkQuery.data.vanityUrl : null);
+  const stopCopyTimer = useCallback(() => {
+    if (copyTimer.current !== null) {
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
+  }, []);
+
+  // A new link drops any confirmation, and leaving the kit clears its timer; every pending copy result is ignored.
+  useEffect(() => {
+    copyAttempt.current += 1;
+    stopCopyTimer();
+    setCopyFeedback(null);
+  }, [resolvedUrl, stopCopyTimer]);
+
+  useEffect(() => () => {
+    copyAttempt.current += 1;
+    stopCopyTimer();
+  }, [stopCopyTimer]);
 
   if (!resolvedUrl) return null;
 
@@ -124,13 +158,39 @@ export function ReferrerDmKit({
     );
   };
 
-  const handleCopy = (id: string, text: string) => {
-    void navigator.clipboard?.writeText(text).then(
+  const handleCopy = (item: DmKitSnippet) => {
+    const attempt = copyAttempt.current + 1;
+    copyAttempt.current = attempt;
+    stopCopyTimer();
+    setCopyFeedback(null);
+    const failed = () => {
+      if (copyAttempt.current === attempt) setCopyFeedback({ id: item.id, status: "failed" });
+    };
+    const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+    const writeText = clipboard && typeof clipboard.writeText === "function" ? clipboard.writeText.bind(clipboard) : null;
+    if (!writeText) {
+      failed();
+      return;
+    }
+    let written: Promise<void>;
+    try {
+      written = Promise.resolve(writeText(item.text));
+    } catch {
+      failed();
+      return;
+    }
+    void written.then(
       () => {
-        setCopiedId(id);
-        window.setTimeout(() => setCopiedId(current => (current === id ? null : current)), 2000);
+        if (copyAttempt.current !== attempt) return;
+        setCopyFeedback({ id: item.id, status: "copied" });
+        copyTimer.current = window.setTimeout(() => {
+          copyTimer.current = null;
+          if (copyAttempt.current === attempt) {
+            setCopyFeedback(current => (current?.id === item.id && current.status === "copied" ? null : current));
+          }
+        }, COPY_CONFIRM_MS);
       },
-      () => undefined,
+      failed,
     );
   };
 
@@ -153,7 +213,10 @@ export function ReferrerDmKit({
 
       <div className="mt-3 space-y-2.5">
         {snippets.map(item => {
-          const copied = copiedId === item.id;
+          const feedback = copyFeedback?.id === item.id ? copyFeedback : null;
+          const copied = feedback?.status === "copied";
+          const failed = feedback?.status === "failed";
+          const action = copied ? "Copied" : "Copy snippet";
           return (
             <div key={item.id} className="rounded-g-tile border border-g-hairline bg-g-surface-sunken p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -163,12 +226,19 @@ export function ReferrerDmKit({
               <p className="mt-1.5 text-g-meta leading-relaxed text-g-ink-2">{item.text}</p>
               <button
                 type="button"
-                onClick={() => handleCopy(item.id, item.text)}
+                aria-label={`${action}: ${item.title}`}
+                onClick={() => handleCopy(item)}
                 className="g-hit mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-badge font-medium text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover max-gdesk:min-h-11"
               >
                 {copied ? <Check aria-hidden="true" className="size-3.5" strokeWidth={1.75} /> : <Copy aria-hidden="true" className="size-3.5" strokeWidth={1.75} />}
-                <span>{copied ? "Copied" : "Copy snippet"}</span>
+                <span>{action}</span>
               </button>
+              {copied ? (
+                <p role="status" className="mt-1.5 text-g-badge text-g-ink-2">{copiedText(item.id)}</p>
+              ) : null}
+              {failed ? (
+                <p role="status" className="mt-1.5 text-g-badge text-g-ink-2">{copyFailedText(item.id)}</p>
+              ) : null}
             </div>
           );
         })}

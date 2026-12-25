@@ -98,7 +98,15 @@ function structuredData(document: CompanySeoDocument, metadata: CompanySeoHtml["
     "@context": "https://schema.org",
     "@graph": [
       { "@type": document.state === "ready" ? "CollectionPage" : "WebPage", "@id": `${url}#webpage`, url,
-        name: metadata.title, description: metadata.description, inLanguage: "en" },
+        name: metadata.title, description: metadata.description, inLanguage: "en",
+        // SEO-job-posting-required-fields (owner, 24 Dec 2026): the page is about the employer, so it
+        // names the employer as the entity it is about rather than leaving every company page a page
+        // about skipwait.me.
+        about: { "@id": `${url}#company` } },
+      // The employer itself, name only. We hold no verified employer website and no licensed logo, and
+      // either one would misstate a relationship we do not have: no url, no logo, no sameAs to their
+      // properties. skipwait.me is the referral route to this employer, not an affiliate.
+      { "@type": "Organization", "@id": `${url}#company`, name: document.name },
       { "@type": "BreadcrumbList", itemListElement: [
         { "@type": "ListItem", position: 1, name: "skipwait.me", item: "https://skipwait.me/" },
         { "@type": "ListItem", position: 2, name: "Companies", item: "https://skipwait.me/explore" },

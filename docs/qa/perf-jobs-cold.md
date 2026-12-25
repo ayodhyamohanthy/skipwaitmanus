@@ -99,3 +99,37 @@ Release pair: web `07bf4b43d`, API `f7a964452` (both contain the four merges `2c
 Signed-out Playwright readback at 390×844 and 1280×900 (slow-4G profile, service workers blocked): `/explore/stripe` made exactly one `GET /api/companies/stripe/jobs?preferLocation=India` (200) after `/api/locations/default` (390: 5,117 ms, LCP 3,164 ms, first row 4,659 ms; 1280: 5,208 ms, LCP 3,204 ms, first row 4,482 ms) and zero `/api/notifications` requests.
 
 **Remaining check:** the country-ranked first `/jobs` query (`loc=India&locDefault=1&offset=0`) carries no `x-edge-cache` (0/3 direct controls); `JOBS-page-seed-first-load` (#4974) is still open/todo. Recheck after that row lands or a distinct ranked cache key exists.
+
+## Live verification, 24 Dec 2026 (second pass)
+
+**Verification remains open.** The written acceptance passes on web/API `a03d52f96`, which now includes `JOBS-page-seed-first-load` (#5071, #5119). The country-ranked first query is still uncached on a cold miss.
+
+Direct cache controls (three sequential GETs per path, no credentials, cookies, client cache or cache busting):
+
+| `/api/jobs/results` suffix | HTTP | `x-edge-cache` in order |
+|---|---:|---|
+| (bare) | 200 | miss / hit / hit |
+| `?offset=0` | 200 | hit / hit / hit |
+| `?location=India&offset=0` | 200 | miss / hit / hit |
+| `?location=United+States&offset=0` | 200 | miss / hit / hit |
+| `?loc=India&locDefault=1&offset=0` | 200 | — / — / — |
+| `?q=engineer` | 200 | — / — / — |
+| `?offset=50` | 200 | — / — / — |
+| `?page=2` | 200 | — / — / — |
+
+Signed-out browser readback (Chromium; 150 ms RTT, 1.6 Mbps down, 750 kbps up, CPU 4x; service workers blocked; connection country United States):
+
+| Page | Size | Seed in HTML | `/api/jobs/results` calls | Company jobs calls | First row | LCP |
+|---|---|---|---:|---:|---:|---:|
+| `/explore/stripe` | 390x844 | n/a | 0 | 1 (`?preferLocation=United+States`, after `/api/locations/default`) | n/a | 2,644 ms |
+| `/explore/stripe` | 1280x900 | n/a | 0 | 1 (same) | n/a | 2,532 ms |
+| `/jobs`, cold colo | 390x844 | no | 1 (`?loc=United+States&locDefault=1&offset=0`, no `x-edge-cache`) | — | 7,598 ms | 2,540 ms |
+| `/jobs`, cold colo | 1280x900 | no | 1 (same) | — | 7,627 ms | 2,516 ms |
+| `/jobs`, warm, 3 loads | 390x844 | yes ×3 | 0 / 0 / 0 | — | 5,753 / 6,091 / 5,817 ms | 2,520-2,524 ms |
+| `/jobs`, warm, 3 loads | 1280x900 | yes, no, yes | 0 / 1 / 0 | — | 5,762 / 7,276 / 5,754 ms | 2,520-2,532 ms |
+
+Zero `/api/notifications` requests on every load. The first cold `curl https://skipwait.me/jobs` returned a 25 KB stream with no seed. The next four returned 323 KB with both seed keys, `/api/jobs/results?offset=0` and `/api/jobs/results?loc=United+States&locDefault=1&offset=0`, in 0.30-1.50 s.
+
+**Remaining check:** let the ranked default key `loc=<country>&locDefault=1&offset=0` join the Worker edge cache as its own entry, then show it `miss/hit/hit` and the cold `/jobs` load served from one cached read.
+
+**Build, 25 Dec 2026.** The ranked default key now joins the Worker edge cache as its own entry (`cacheableJobsView`, `shared/edgeJobsCache.ts`; four new tests in `server/edgeJobsCache.test.ts`). The `miss/hit/hit` control and the cold `/jobs` load are recorded here after the API rolls the change out.

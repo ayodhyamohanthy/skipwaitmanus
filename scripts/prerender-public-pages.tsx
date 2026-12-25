@@ -31,7 +31,8 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
+import { JOBS_FIRST_SCREEN_CSS, JOBS_FIRST_SCREEN_MARKUP, JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
+import { GROUP_PLAN_PAGES_ENABLED } from "../shared/groupPlanPages";
 import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
 import { GUIDES, guideInlinePlainText } from "../client/src/content/guides";
@@ -46,6 +47,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
+import { withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
 import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
@@ -151,9 +153,12 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * Keep early input, focus and scroll across mount. Before React loads a direct
  * posting can already go to /ask, including links beyond the search length limit.
  * Only fixed local actions are used. Keep all localized copy out of the script.
+ * PERF-landing-perf: scroll is recorded from scroll events only. The script runs while the parser is inside
+ * the island, where reading window.scrollY forces a layout of the half-built page before the first paint;
+ * a fresh page has not scrolled yet, and a reload or Back/Forward restore arrives as a scroll event.
  */
 export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
-  document.querySelectorAll('[data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
+  document.querySelectorAll('#sw-hero-island [data-sw-bar-input], [data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
     var form=i.form, button=form.querySelector('[data-link-label]'), label=button.querySelector('.sw-primary-text'), search=label.textContent;
     function sync(){
       window.__swLandingQuery=i.value;
@@ -170,9 +175,7 @@ export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
     i.addEventListener('blur',function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
     if(i.value)sync();
   });
-  function scroll(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;}
-  window.addEventListener('scroll',scroll,{passive:true});
-  scroll();
+  window.addEventListener('scroll',function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;},{passive:true});
 })();</script>`;
 
 /**
@@ -198,6 +201,23 @@ const INFO_SNAPSHOT_ROUTES: ReadonlyArray<string> = [
  * resolve before the bundle runs. The hero defaults to a native GET to /explore,
  * which accepts both search terms and links. The mirror routes direct links to /ask while the app loads.
  */
+/**
+ * PERF-hero-static-island: the landing's header and hero, rendered once as static HTML into the island
+ * container outside #root (client/index.html). The island is not behind `html.sw-boot #root
+ * {visibility:hidden}`, so the h1 and the search field paint with the stylesheet instead of waiting for
+ * React's first commit, and React never renders them again: the element that painted stays the LCP and
+ * there is exactly one h1 and one search field in the document. The same shared components the mounted
+ * landing used to render are used here, so the markup cannot drift, and the hero's search is a real GET
+ * form, so it works with JavaScript off.
+ */
+export function landingIsland(locale: LandingLocaleCode = "en"): string {
+  const content = landingContentFor(locale);
+  const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
+  const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
+  const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero island /></LandingContentProvider></Router>);
+  return `<div data-sw-island-inner="hero" class="sw-landing bg-white font-g-sans text-g-ink">${header}${hero}${LANDING_HERO_MIRROR_SCRIPT}</div>`;
+}
+
 export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2, locale: LandingLocaleCode = "en"): string {
   // I18N-es-pt-landing: the locale twin renders through the same shared components under the
   // locale provider, so the /es snapshot cannot drift from the mounted /es page.
@@ -210,8 +230,8 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // wordmark slot holds its neutral text (no company is named without a verified referrer); the
   // presence read happens after mount in the browser.
   const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
-  const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
-  const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero /></LandingContentProvider></Router>);
+  // PERF-hero-static-island: the header and the hero live in the island (landingIsland), not in #root.
+  // What stays here is everything below them, which React still renders and may replace freely.
   const story = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingTrust /></LandingContentProvider>);
   const faqSection = renderToStaticMarkup(<LandingContentProvider value={content}><LandingFaq /></LandingContentProvider>);
   const footerCols = content.footerCols.map(col =>
@@ -239,21 +259,18 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="main-content" tabindex="-1"><span id="landing-top"></span>${hero}${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
-  if (!mobileLandingEnabled) return `${desktop}${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}`;
+  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
+  if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,
   // 23 Dec 2026): the two halves are mutually exclusive by width (the desktop one is inside `hidden gdesk:block`,
   // the phone one inside `gdesk:hidden`), so exactly one h1 is exposed at any width. Demoting the phone headline
   // to a paragraph left a phone visitor with no level-one heading at all when JavaScript did not run.
   // The phone half drops its copy of the wordmark symbol defs: the desktop half's identical sprite is first in the
   // document, and <use> references resolve to it (the standard hidden-sprite pattern, unaffected by display:none).
-  const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
-    .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "")
-    // A distinct id per view: the desktop half already carries landing-heading, and two elements with one id
-    // is an accessibility defect of its own.
-    .replaceAll('id="landing-heading"', 'id="landing-heading-mobile"')
-    .replaceAll('aria-labelledby="landing-heading"', 'aria-labelledby="landing-heading-mobile"');
-  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}</div>`;
+  // The phone half renders without its header and hero too: both come from the island, which is responsive
+  // on its own, so the document carries one h1 and one search field at every width instead of one per half.
+  const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding heroIsland /></LandingContentProvider></Router>);
+  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
 
@@ -501,10 +518,11 @@ export function entrySnapshots(): PublicSnapshot[] {
       route: "/share",
       markup: `<main data-skipwait-snapshot="share"><h1>Help a friend find their next role.</h1><p>Share one personal link. Bring a verified employee at a company: earn extra referral requests once they make their first decision.</p><p>No cash value; cannot be transferred or converted. Employees choose whether to help and are never paid to refer.</p></main>`,
     },
-    {
+    // GROUP-buyer-ui (D-826): prerendered only while the Group Plan pages are on.
+    ...(GROUP_PLAN_PAGES_ENABLED ? [{
       route: "/groups",
       markup: `<main data-skipwait-snapshot="groups"><h1>Buy and manage referral seats for your candidates.</h1><p>Sign in to buy seats for your candidates and manage your group orders.</p></main>`,
-    },
+    }] : []),
     {
       route: "/post-opportunity",
       markup: `<main data-skipwait-snapshot="post-opportunity"><h1>Verify your work email first.</h1><p>Company opportunities are shared only by verified employees. Your name and work email remain private.</p></main>`,
@@ -593,14 +611,16 @@ export function entrySnapshots(): PublicSnapshot[] {
       route: "/share-target",
       markup: `<main data-skipwait-snapshot="share-target"><h1>That share didn't include a job link.</h1><p>Paste this link in the request form.</p></main>`,
     },
-    {
+    // GROUP-buyer-ui (D-826): prerendered only while the Group Plan pages are on.
+    ...(GROUP_PLAN_PAGES_ENABLED ? [{
       route: "/groups/claim",
       markup: `<main data-skipwait-snapshot="groups-claim"><h1>Claim the referral seat bought for you.</h1><p>A Group Plan buyer paid for a SkipWait referral seat for your email. Only you can claim it with your own account.</p><p>Claiming does not let anyone send a referral request for you.</p></main>`,
-    },
-    {
+    }] : []),
+    // GROUP-buyer-ui (D-826): prerendered only while the Group Plan pages are on.
+    ...(GROUP_PLAN_PAGES_ENABLED ? [{
       route: "/groups/permissions",
       markup: `<main data-skipwait-snapshot="groups-permissions"><h1>Your Group Plan seats and proposals.</h1><p>A buyer can prepare referral proposals for you to review. They never see your documents or send anything until you approve each one.</p></main>`,
-    },
+    }] : []),
     {
       route: "/drives/new",
       markup: `<main data-skipwait-snapshot="drives-new"><h1>Share the roles your team is hiring for.</h1><p>A public page with 1–10 roles at your own company, open for 30 days. No payment, bonus or guaranteed referral is offered.</p></main>`,
@@ -625,7 +645,9 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/referrer-home",
-      markup: `<main data-skipwait-snapshot="referrer-home"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
+      // Refs #5089: the snapshot heading uses the React H1's display classes so the snapshot is the LCP
+      // and the later React H1 is not a larger repaint on slow 4G.
+      markup: `<main data-skipwait-snapshot="referrer-home"><h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer-setup",
@@ -649,6 +671,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
+  // PERF-hero-static-island: the hero island container is part of the shell contract. Without it the landing
+  // would silently lose its header and hero, so a template that drops it fails the build instead.
+  if (!/<div id="sw-hero-island"[^>]*>\s*<\/div>/.test(template)) throw new Error("prerender: #sw-hero-island placeholder not found in index.html");
   // Bare route shells keep the untouched template (D-443); only the rendered pages add the support contact.
   const contactTemplate = withOrganizationContactPoint(template);
   // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
@@ -703,7 +728,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
   // Refs #4987: the streamed /jobs page reveals its snapshot after the four Instrument Sans weights load,
   // so jobs-shell.html starts them with the HTML like the /jobs snapshot and the route shells do.
-  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
+  // PERF-jobs-lighthouse: /jobs paints its first screen from inlined rules before the stylesheet and scripts, so
+  // jobs-shell.html carries the critical CSS for that first screen and loads the entry stylesheet just before #root.
+  const stylesheetText = (href: string): string => readFileSync(path.join(dist, href), "utf8");
+  const jobsShell = withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest);
+  writeFileSync(path.join(dist, "jobs-shell.html"), withInlinedFirstScreenCss(jobsShell, stylesheetText, "jobs", JOBS_FIRST_SCREEN_MARKUP, JOBS_FIRST_SCREEN_CSS));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);
@@ -752,20 +781,25 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
+  // PERF-landing-perf (D-1233): the landings paint their hero island from its own inlined rules and load the entry
+  // stylesheet just before #root, so the first paint no longer waits on the whole stylesheet (mobile Lighthouse
+  // counted it as about 0.4 s of render-blocking time). Pages that also serve as the fallback for routes without a
+  // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
+  const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
+  write("/", landingPage(renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
-  write("/es", renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)] }), landingEs.length);
+  write("/es", landingPage(renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } })), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
-  write("/pt-br", renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)] }), landingPtBr.length);
+  write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
