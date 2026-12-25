@@ -172,8 +172,9 @@ describe("catalog publication ordering", () => {
     expect(events).toEqual(["lock"]);
     events.length = 0;
     await syncOneSource(source, store, NOW, async () => { expect(inTransaction).toBe(false); return fullResponse(); });
-    // One statement carries both jobs, one closes the job the board dropped, one updates the source (JOBS-catalog-sync-scale).
-    expect(events).toEqual(["lock", "insert", "update", "update"]);
+    // One statement carries both jobs, one closes the job the board dropped, one updates the source
+    // (JOBS-catalog-sync-scale), and one marks the postings the read returned as seen (JOBS-last-seen).
+    expect(events).toEqual(["lock", "insert", "update", "update", "update"]);
   });
 
   it.each(["304", "failure", "full"] as const)("a delayed %s cannot overwrite a competing full publication", async response => {
@@ -416,8 +417,8 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
     expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
     expect(rows.find(row => row.externalId === "1")).toMatchObject({ id: 1001, title: "Role 1, edited", updatedAt: NOW, lastSeenAt: NOW, firstSeenAt: BEFORE, createdAt: BEFORE });
-    // An unchanged job is not written at all.
-    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: BEFORE });
+    // An unchanged job is not written at all - but it was seen, so its sighting moves and its edit stamp does not.
+    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: NOW });
     expect(rows.find(row => row.externalId === "2000")).toMatchObject({ title: "Role 2000", firstSeenAt: NOW, closedAt: null });
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 1000, lastFetchedAt: NOW, etag: '"next"' });
   });
