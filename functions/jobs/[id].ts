@@ -189,6 +189,46 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   return posting;
 }
 
+/** PERF-job-page-perf (D-1233): the rules of the app stylesheet that the served job snapshot uses to paint.
+ * The snapshot is the LCP, so it must not wait for the 42 KiB app stylesheet (render-blocking, ~750 ms on 4G).
+ * Kept in the function rather than in a build asset so the Pages Function can inline it into the served head;
+ * every class jobPageMarkup or the build can emit for the snapshot is covered (jobDescription.test.tsx pins them). */
+const JOB_PAGE_CRITICAL_CSS = [
+  ':root{--g-canvas:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-font-sans:"Instrument Sans",system-ui,sans-serif;--spacing:.25rem}',
+  'html{background:var(--g-canvas);font-family:var(--g-font-sans);line-height:1.5;-webkit-text-size-adjust:100%;scroll-behavior:smooth}',
+  'body{margin:0;min-width:320px;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);letter-spacing:0}',
+  'h1,h2,h3,h4,h5{font-size:inherit;font-weight:inherit}',
+  'h1,h2{font-family:var(--g-font-sans);font-weight:600}',
+  'h1,h2,h3,h4,h5,p,ol,ul{margin:0;padding:0}',
+  'a{color:inherit;text-decoration:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+  'ol,ul{list-style:none}',
+  '.mt-2{margin-top:calc(var(--spacing)*2)}',
+  '.mt-3{margin-top:calc(var(--spacing)*3)}',
+  '.mt-5{margin-top:calc(var(--spacing)*5)}',
+  '.grid{display:grid}',
+  '.gap-1\\.5{gap:calc(var(--spacing)*1.5)}',
+  '.pl-5{padding-left:calc(var(--spacing)*5)}',
+  '.whitespace-pre-wrap{white-space:pre-wrap}',
+  '.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}',
+  '.text-g-body{font-size:16px;line-height:24px;letter-spacing:0;font-weight:400}',
+  '.text-g-label{font-size:14px;line-height:20px;letter-spacing:.01em;font-weight:600}',
+  '.text-g-ink{color:var(--g-ink)}',
+  '.text-g-ink-2{color:var(--g-ink-2)}',
+  '.list-decimal{list-style-type:decimal}',
+  '.list-disc{list-style-type:disc}',
+].join("");
+
+/** Inline the snapshot's critical CSS in place of the render-blocking app stylesheet link, and load the sheet
+ * asynchronously; without JS the noscript link still delivers it. Returns the shell unchanged when it has no
+ * stylesheet link (tests and non-page shells). */
+function withCriticalJobStyles(html: string): string {
+  return html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)"\s*\/?>/, (_, href: string) =>
+    `<style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style>`
+    + `<link rel="preload" as="style" href="${href}" />`
+    + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`
+    + `<noscript><link rel="stylesheet" href="${href}" /></noscript>`);
+}
+
 /** Rewrite the app shell for one job: title, description, canonical, share tags, JobPosting data and body. */
 export function renderJobPage(shell: string, job: JobsResultsJob, description: JobDescriptionResponse | null = null): string | null {
   if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
@@ -210,7 +250,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
   const preloads = `<script type="application/json" data-skipwait-job-page>${safeJson(job)}</script>`
     + (description === null ? "" : `<script type="application/json" data-skipwait-job-description>${safeJson(description)}</script>`);
   const headScripts = preloads + (jsonLd === null ? "" : `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script>`);
-  return html.replace("</head>", () => `${headScripts}</head>`);
+  return withCriticalJobStyles(html).replace("</head>", () => `${headScripts}</head>`);
 }
 
 function notFoundDocument(shell: string | null): string {
