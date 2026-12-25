@@ -36519,8 +36519,8 @@
       "tier": 2,
       "lane": "share-unfurl-company",
       "branch": "agent/queue/share-unfurl-company-20261224",
-      "status": "todo",
-      "syncedTo": "D-1125",
+      "status": "done",
+      "syncedTo": "D-1248",
       "dependsOn": [],
       "owns": [
         "shared/inviteUnfurl.ts",
@@ -36534,7 +36534,7 @@
         "docs/plans/SHARE-unfurl-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
+      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s. D-1248 (25 Dec 2026): done. The build is merged (PR #4835 as 6a0fe88e1) and live (API 15e0170d8): an unknown well-formed token answers the private card ('Private referral link — skipwait.me', noindex), /api/invite-unfurl?kind=share answers available:false and a malformed token 404s; the company-named answer is proven by the row's 67 tests. No screen has created a share card since c8f99e4ae (7 Oct 2026), so the live company-named proof moves to SHARE-card-link, which restores the seeker's link."
     },
     {
       "id": "P0-deploy-web-build-info-missing",
@@ -37990,6 +37990,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
+    },
+    {
+      "id": "SHARE-card-link",
+      "title": "The seeker's \"Share the win?\" card pastes their own company-named share link again (create, reuse, turn off), instead of the bare homepage that unfurls as the generic card (#97)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-card-link.md",
+      "tier": 2,
+      "lane": "share-card-link",
+      "branch": "agent/queue/share-card-link",
+      "status": "todo",
+      "syncedTo": "D-1248",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/smartPitchAndShareCards.test.ts",
+        "shared/shareWinCard.ts",
+        "shared/shareWinCard.test.ts",
+        "client/src/components/thread/ShareWinCard.tsx",
+        "client/src/components/thread/shareWinCard.test.tsx",
+        "client/src/pages/ReferralConversation.tsx",
+        "design/goal-ui/content.json",
+        "design/goal-ui/captures/share-card-link/",
+        "docs/plans/SHARE-card-link.md",
+        "docs/plans/tasks/1466-SHARE-card-link.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1248: SHARE-unfurl-company made /share-card/:token unfurl naming the company (PR #4835, live), but no screen has created a share card since c8f99e4ae (7 Oct 2026; no decision retired them), and the live seeker win card (VITE_SHARE_WIN_CARD true, ShareWinCard on every accepted conversation) copies text ending in a bare https://skipwait.me (shared/shareWinCard.ts:38), which unfurls as the homepage card #97 is about. Build per packet: getOrCreateReferralShareCard (server/db.ts:5729) keeps the active token (today every call rotates it, line 5732) and issues a new one only after a revoke; signed-in GET /api/referral-share-cards/:requestId answers {active, shareUrl} private no-store; the card's Copy for LinkedIn/Copy link make or reuse the seeker's link and Turn off link revokes it, seeker only, goal primitives, loading/offline/error states, consent-respecting copy/turn-off events. Live leg: a demo seeker's link unfurls 'Referral accepted at <Company> — skipwait.me' on the exact release (moved here from SHARE-unfurl-company). No new switch, env key, schema, migration, dependency, price, money, login, identity, privacy-text or legal-text change; public card facts unchanged."
     }
   ]
 }
