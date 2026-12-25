@@ -1,0 +1,567 @@
+{
+  "kind": "synthetic-share-card-link-fixture",
+  "generatedAt": "2026-12-25T10:46:15.201Z",
+  "captures": [
+    {
+      "scenario": "off",
+      "width": 1280,
+      "file": "off-1280.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ],
+        "afterCopy": {
+          "copied": [
+            "Accepted\nProduct Designer\nQuillmint\n\nSomeone who works there is vouching for me. Asked through skipwait.me – my name stayed private until they said yes.\nskipwait.me · A warmer way in\nhttps://skipwait.me/share-card/0123456789abcdef0123456789abcdef"
+          ],
+          "linkOnShown": true
+        }
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "on",
+      "width": 1280,
+      "file": "on-1280.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          },
+          {
+            "name": "Turn off link",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "turned-off",
+      "width": 1280,
+      "file": "turned-off-1280.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "offline",
+      "width": 1280,
+      "file": "offline-1280.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": true
+          },
+          {
+            "name": "Copy link",
+            "disabled": true
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/giving-card/request/601"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "off",
+      "width": 390,
+      "file": "off-390.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ],
+        "afterCopy": {
+          "copied": [
+            "Accepted\nProduct Designer\nQuillmint\n\nSomeone who works there is vouching for me. Asked through skipwait.me – my name stayed private until they said yes.\nskipwait.me · A warmer way in\nhttps://skipwait.me/share-card/0123456789abcdef0123456789abcdef"
+          ],
+          "linkOnShown": true
+        }
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "on",
+      "width": 390,
+      "file": "on-390.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          },
+          {
+            "name": "Turn off link",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "turned-off",
+      "width": 390,
+      "file": "turned-off-390.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "offline",
+      "width": 390,
+      "file": "offline-390.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": true
+          },
+          {
+            "name": "Copy link",
+            "disabled": true
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/giving-card/request/601"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "off",
+      "width": 320,
+      "file": "off-320.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 320,
+        "document": 320,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ],
+        "afterCopy": {
+          "copied": [
+            "Accepted\nProduct Designer\nQuillmint\n\nSomeone who works there is vouching for me. Asked through skipwait.me – my name stayed private until they said yes.\nskipwait.me · A warmer way in\nhttps://skipwait.me/share-card/0123456789abcdef0123456789abcdef"
+          ],
+          "linkOnShown": true
+        }
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "on",
+      "width": 320,
+      "file": "on-320.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 320,
+        "document": 320,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          },
+          {
+            "name": "Turn off link",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "turned-off",
+      "width": 320,
+      "file": "turned-off-320.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 320,
+        "document": 320,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": false
+          },
+          {
+            "name": "Copy link",
+            "disabled": false
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/company-referrals/601/ats-consent",
+        "GET /api/giving-card/request/601",
+        "GET /api/company-referrals/601/outcomes",
+        "GET /api/company-referrals/601/outcomes"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "offline",
+      "width": 320,
+      "file": "offline-320.png",
+      "facts": {
+        "overflowX": false,
+        "cardOverflowX": false,
+        "viewport": 320,
+        "document": 320,
+        "buttons": [
+          {
+            "name": "Copy for LinkedIn",
+            "disabled": true
+          },
+          {
+            "name": "Copy link",
+            "disabled": true
+          },
+          {
+            "name": "Copy card as text",
+            "disabled": false
+          }
+        ]
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "unmocked": [
+        "GET /api/giving-card/request/601"
+      ],
+      "externalBlocked": [
+        "https://static.cloudflareinsights.com/beacon.min.js"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    }
+  ]
+}

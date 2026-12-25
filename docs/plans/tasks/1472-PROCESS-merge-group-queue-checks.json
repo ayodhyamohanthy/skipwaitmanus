@@ -4,7 +4,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
   "tier": 1,
-  "lane": "process-main-required-checks",
+  "lane": "process-merge-group-queue-checks",
   "branch": "agent/queue/process-merge-group-queue-checks",
   "status": "todo",
   "syncedTo": "D-1266",

@@ -250,8 +250,10 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   const secondMs = Date.now() - started;
   expect(second).toEqual({ processed: 300, failed: 0 });
   // 30 boards changed: one edit and one close each, and their 18 unchanged postings marked seen. The 270 boards
-  // that answered 304 cost no job write at all.
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 30 * (1 + 1 + 18) });
+  // that answered 304 write no job content, but they do sight their 20 postings each: a 304 is the board's list
+  // unchanged, and without that sighting those postings keep a lastSeenAt from before the retire window and are
+  // hidden while still live.
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 30 * (1 + 1 + 18) + 270 * 20 });
   const [fresh] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM companyJobSources WHERE lastFetchedAt = ? AND status = 'verified'", [NOW]);
   expect(Number(fresh[0]?.total)).toBe(300);
   const [open] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM catalogJobs WHERE closedAt IS NULL");
