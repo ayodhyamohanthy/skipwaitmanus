@@ -7,7 +7,7 @@
   "lane": "mobile-tab-bar-cls",
   "branch": "agent/queue/mobile-tab-bar-cls",
   "status": "todo",
-  "syncedTo": "D-1277",
+  "syncedTo": "D-1275",
   "dependsOn": [],
   "owns": [
     "client/src/components/goal/GoalShell.tsx",

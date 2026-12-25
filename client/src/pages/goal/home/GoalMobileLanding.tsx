@@ -24,7 +24,7 @@ export default function GoalMobileLanding({ heroIsland = false }: { heroIsland?:
         {heroIsland ? null : <LandingHero />}
         <GlobalLandingTrust />
         <HomeWallStrip />
-        <div className="sw-width py-4"><GoalClaimOfferButton variant="compact" /></div>
+        <div className="sw-width py-4"><GoalClaimOfferButton variant="landing" /></div>
       </main>
       <LandingFaq />
       <LandingFooter />

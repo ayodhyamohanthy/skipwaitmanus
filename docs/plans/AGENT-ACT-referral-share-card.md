@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-referral-share-card.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `3646e6884`, D-1276 |
+| Checked | main `17cfe5a21`, D-1282 |
 
 ## Why
 
