@@ -416,6 +416,10 @@ export async function listDoublyReversedSpends(limit: number): Promise<DoublyRev
 
 /** The events that pick an ask up or release it (D-038); a decline or pass never releases (D-147). */
 const PICKUP_OR_RELEASE_ACTIONS = ["claim", "claim_lapse", "referred_lapse", "step_back"] as const;
+type RefundCandidate = { id: number; kind: string; referenceId: string | null; createdAt: Date | null };
+type PickupEvent = { id: number; action: string; createdAt: Date | null };
+type PickupEventRow = PickupEvent & { referralRequestId: number };
+type MoneyCheckDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 /** The ask id a refund row names: the positive integer before the first `#` (`501#refund#1`, or a bare `501`). */
 function refundRequestIdOf(referenceId: string | null): number | null {
   const head = String(referenceId ?? "").split("#")[0];
@@ -440,7 +444,7 @@ export async function listRefundsAfterPickup(limit: number): Promise<RefundAfter
   const seen = new Set<number>();
   let beforeId: number | null = null;
   for (;;) {
-    const refunds = await db.select({ id: tokenTransactions.id, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, createdAt: tokenTransactions.createdAt })
+    const refunds: RefundCandidate[] = await db.select({ id: tokenTransactions.id, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, createdAt: tokenTransactions.createdAt })
       .from(tokenTransactions)
       .where(and(eq(tokenTransactions.referenceType, "referral_request"), inArray(tokenTransactions.kind, ["withdrawal_refund", "expiry_refund"]), beforeId === null ? undefined : lt(tokenTransactions.id, beforeId)))
       .orderBy(desc(tokenTransactions.id)).limit(MONEY_CHECK_BATCH);
@@ -468,9 +472,6 @@ export async function listRefundsAfterPickup(limit: number): Promise<RefundAfter
   }
 }
 
-type PickupEvent = { id: number; action: string; createdAt: Date | null };
-type MoneyCheckDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
-
 /**
  * The pickup-or-release events of a page's asks, by ask, read in id-ordered pages of MONEY_CHECK_BATCH.
  * No event after the page's newest refund can count, so the read stops there unless a refund has no time.
@@ -482,7 +483,7 @@ async function listPickupEventsFor(db: MoneyCheckDb, requestIds: number[], refun
   const cutoff = refundTimes.every((time): time is Date => time instanceof Date) ? new Date(Math.max(...refundTimes.map(time => time.getTime()))) : null;
   let afterId: number | null = null;
   for (;;) {
-    const rows = await db.select({ id: referralTransitionEvents.id, referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt })
+    const rows: PickupEventRow[] = await db.select({ id: referralTransitionEvents.id, referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt })
       .from(referralTransitionEvents)
       .where(and(inArray(referralTransitionEvents.referralRequestId, asks), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS]), cutoff ? lte(referralTransitionEvents.createdAt, cutoff) : undefined, afterId === null ? undefined : gt(referralTransitionEvents.id, afterId)))
       .orderBy(asc(referralTransitionEvents.id)).limit(MONEY_CHECK_BATCH);
