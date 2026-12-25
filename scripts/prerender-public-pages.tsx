@@ -297,9 +297,13 @@ export function inlineScriptString(value: string): string {
  * the mounted Home to keep showing the landing while sign-in state loads. A signed-in device, blocked
  * storage or any other route served this HTML keeps the old order, so a signed-in person never sees the
  * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
+ *
+ * PERF-phone-budget-2500-next: the landing renders in SW Instrument Sans (the two preloaded
+ * /brand/landing/fonts files), never in the app's Instrument Sans weights, so the early reveal waits for
+ * the two weights the landing actually paints with instead of four app weights it never uses.
  */
 export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): string {
-  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500"].map(function(w){return fonts.load(w+' 1em "SW Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
