@@ -37830,6 +37830,8 @@
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
         "client/src/pages/goal/home/heroIslandWidgets.tsx",
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/landingFallbackFaces.test.ts",
+        "client/src/index.css",
         "scripts/prerender-public-pages.tsx",
         "functions/_middleware.ts",
         "docs/plans/PERF-landing-perf.md",
