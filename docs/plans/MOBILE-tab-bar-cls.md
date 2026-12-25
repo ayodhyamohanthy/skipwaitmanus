@@ -1,0 +1,55 @@
+# MOBILE-tab-bar-cls: the phone bottom tab bar reflows when the lazy More tab loads
+
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by the pending decision `D-PENDING-mobile-tab-bar-cls`).** [D-PENDING-mobile-tab-bar-cls](../decisions/D-PENDING-mobile-tab-bar-cls.md) · `agent/queue/mobile-tab-bar-cls` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** On a phone, a seeker sees the bottom tab bar change width about 7 seconds after the page loads: the four tabs narrow when the fifth (More) tab arrives. The bar should hold five equal slots from first paint so nothing moves while they read.
+
+## Evidence (24 Dec 2026; code re-read on main `5f343939e`, 26 Dec 2026)
+
+Issue [#5412](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5412): measured on the live job page `/jobs/709616-senior-software-development-lead-r01575404`, Chromium 412x823 mobile, 4x CPU, Slow 4G (150 ms, 1.6 Mbps), signed out, `layout-shift` PerformanceObserver:
+
+- CLS **0.0048** on every run, about 7.3 s after start.
+- The bar's links stay at y 768 and narrow from 103 px to 83 px: "My referrals" x 103 -> 83, "Alerts" x 206 -> 166, "Inbox" x 309 -> 250, the Find icon x 41.5 -> 31.6 — four tabs at 103 px become five at 83 px.
+- Every phone page that shows the bar takes the shift.
+
+Code read main `5f343939e`:
+
+- `client/src/components/goal/GoalShell.tsx:19` — `const GoalMoreMenu = lazy(() => import("./GoalMoreMenu")...)`.
+- `client/src/components/goal/GoalShell.tsx:389-406` — the phone bottom bar (`data-goal-bottom-bar=""`, `flex h-14 items-stretch`) renders the four `flex-1` links, then at `:405` `<Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>`.
+- `client/src/components/goal/GoalMoreMenu.tsx:51` — the More control's root is `relative flex flex-1 items-stretch`; before the lazy chunk resolves it contributes zero width.
+- `client/src/components/goal/goalShell.focusClearance.test.tsx` and `client/src/components/goal/mobileAppShell.test.tsx` are the existing shell tests.
+
+No row or open PR covers it (board and open PRs checked 25 Dec 2026). `JOBS-page-cls` (D-1213, #5275) fixed a separate shift on `/jobs/:id` and recorded this one as out of its files. A registration prepared on 24 Dec 2026 as D-1238 was never landed; D-1238 was taken by `QA-device-hit-checks` in the meantime, so this packet references the placeholder decision file and the assigner numbers it at merge (D-1275).
+
+## What to build (`owns`)
+
+- **`client/src/components/goal/GoalShell.tsx`**: give the bar's `<Suspense>` (`:405`) a fallback that holds the More tab's slot from first paint — a `flex flex-1` empty `aria-hidden` element with no name, role, tab stop or interactive content, the same column width as the bar's `flex-1` links. Keep the desktop rail (`:344`) unchanged. The More menu's own button, menu items, `aria-haspopup`/`aria-expanded` and focus behaviour are unchanged.
+- **`client/src/components/goal/mobileAppShell.test.tsx`** (red first): while the lazy `GoalMoreMenu` chunk has not resolved, the bottom bar already has five slots (four links and the placeholder); after it resolves the bar has five slots again with the placeholder gone and the More button in the fifth; the placeholder has no accessible name, role or tab stop; the four tab links keep their `flex-1` classes.
+- **This packet**, **`docs/plans/tasks/1478-MOBILE-tab-bar-cls.json`** and **`docs/plans/assignments.json`**: row state only.
+
+Not in scope: the job page's own aside CLS (#5275, D-1213), the desktop rail layout, the More menu's items or focus behaviour, the bar's height, colours or labels, and any change to routes, data, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking order.
+
+## 10/10 precheck (D-437)
+
+- **Any phone user, every surface with the bar:** the bar renders five equal columns from first paint; the layout shift from the More tab is gone.
+- **Desktop:** the rail and its menu are unchanged.
+- **Accessibility:** the placeholder carries no accessible name, role or focus stop; the More button keeps its name and menu semantics (`aria-haspopup="menu"`, `aria-expanded`).
+- **Truth (D-153):** no copy, item or behaviour changes; only an empty layout slot is reserved.
+- **Failures stay honest:** if the More chunk fails to load, the placeholder remains an empty slot and the page still works.
+
+## Acceptance
+
+- Red-first `client/src/components/goal/mobileAppShell.test.tsx` fails before the change and passes after; `client/src/components/goal/mobileAppShell.test.tsx`, `client/src/components/goal/goalMoreMenu.test.tsx` and the shell suites pass.
+- Local built server + browser at 390/412 slow 4G (or the issue's layout-shift harness): the bottom bar links keep the same x/width before and after the More chunk loads; the 0.0048 shift from the More tab is gone.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build` and the full test run on the branch merged with latest main pass; required CI green on the exact head (D-082).
+- No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
+
+## Sources
+
+- Issue [#5412](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5412) (measured 24 Dec 2026 on the live `/jobs/709616-senior-software-development-lead-r01575404` page).
+- `client/src/components/goal/GoalShell.tsx:19,344,389-406`; `client/src/components/goal/GoalMoreMenu.tsx:51`; `client/src/components/goal/mobileAppShell.test.tsx`; `client/src/components/goal/goalShell.focusClearance.test.tsx`.
+- D-1275, D-1213, D-437, D-153, D-434, D-200, D-085.
+
+## Status
+
+- MOBILE-tab-bar-cls: todo — registered by the CEO review (docs only, pending decision file `D-PENDING-mobile-tab-bar-cls`); no build yet.
