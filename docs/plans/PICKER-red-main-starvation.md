@@ -51,4 +51,4 @@ You may change:
 
 ## Status
 
-- PICKER-red-main-starvation: todo — registered by CEO review (D-1231), 24 Dec 2026, main `bcff1ab31`.
+- PICKER-red-main-starvation: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/picker-red-main-starvation
