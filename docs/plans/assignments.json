@@ -37676,7 +37676,7 @@
       "syncedTo": "D-1242",
       "lane": "ci-pr-unit-changed-scripts",
       "branch": "agent/queue/ci-pr-unit-changed-scripts",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/ci.yml",
