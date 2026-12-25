@@ -144,20 +144,20 @@ export default function GoalRadar() {
 
   if (isLoaded && !isSignedIn) {
     return (
-      <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to see the companies on your radar.">
             <GoalButton variant="primary" asChild><Link href="/sign-in">Sign in</Link></GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!isLoaded || load.state === "loading") {
     return (
-      <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Loading the companies on your radar…">
@@ -165,13 +165,13 @@ export default function GoalRadar() {
             <GoalButton variant="primary" className="mt-4" asChild><Link href="/explore">Search jobs</Link></GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (load.state === "error") {
     return (
-      <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="We could not load your radar right now.">
@@ -179,14 +179,14 @@ export default function GoalRadar() {
             <GoalButton variant="primary" className="mt-4" onClick={reload}>Try again</GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   const { radar } = load;
   const targets = radar.targets;
   return (
-    <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
       {header}
       {!online ? <p role="status" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">You’re offline. Saved radar facts may be out of date until you reconnect.</p> : null}
       <div className="mx-4 my-5 gdesk:mx-5">
@@ -215,6 +215,6 @@ export default function GoalRadar() {
           {" "}— read only in your browser, never uploaded.
         </p>
       ) : null}
-    </main>
+    </div>
   );
 }

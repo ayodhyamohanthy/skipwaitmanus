@@ -84,6 +84,13 @@ this row touches only the element that wraps each page body.
   id `main-content`, it contains the page `h1`, and the page's own `data-skipwait-screen` container
   is not a `<main>` and keeps its attributes. Follow `supportGoal.test.tsx:950-985`.
 - Update an existing test only if it pins the page's own `<main>`; keep every other assertion.
+  The live QA and e2e harnesses that pinned the page container as `main[data-skipwait-screen]` /
+  `main[data-goal-page]` are updated to the same data-attribute selector without the `main` element:
+  `scripts/liveQaJourneyBrowser.mjs`, `scripts/liveQaJourneyBrowser.test.ts`,
+  `scripts/live-qa-referrer-prefs.mjs`, `scripts/live-qa-signed-in.mjs`,
+  `scripts/liveQaSignedIn.test.ts`, `e2e/referrer-width.e2e.ts`, `e2e/devices/journeys.ts`,
+  `client/src/pages/goal/profile/retirement/capture.mjs` (they would otherwise find no page
+  container once the inner `<main>` becomes a `<div>`).
 - `design/goal-ui/captures/a11y-appshell-one-main/`: captures of the 23 routes at 1280 and 390
   showing no visible change, and the axe result with zero landmark violations.
 - `docs/plans/A11Y-appshell-one-main.md`, `docs/plans/tasks/1474-A11Y-appshell-one-main.json`,
@@ -111,5 +118,13 @@ this row touches only the element that wraps each page body.
 
 ## Status
 
+- A11Y-appshell-one-main: built — new-provider-20/deepseekv4.1-flash-1214 · c007 — 25 Dec 2026 —
+  branch `agent/queue/a11y-appshell-one-main` — all 23 pages' inner `<main>` is now a `<div>` keeping
+  its class names, layout, `data-skipwait-screen`, `data-goal-page`, `data-testid` and `aria-*`;
+  red-first `appShellOneMain.test.tsx` 23/23 fail before and 23/23 pass after; MyRequests tests read
+  the page's own container; `pnpm check`, `pnpm build`, design-token audit, deploy-trigger check and
+  migration lint pass; captures and axe best-practice zero landmark violations at 1280/390 in
+  `design/goal-ui/captures/a11y-appshell-one-main/` (46 views); required CI, landing and live
+  readback pending.
 - A11Y-appshell-one-main: todo — registered by CEO review D-1273 (D-515 stand-in, referrer journey
   focus; D-085), 25 Dec 2026. Implementation and live proof pending.

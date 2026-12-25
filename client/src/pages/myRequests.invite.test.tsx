@@ -158,7 +158,7 @@ describe("My asks BYOR invite action", () => {
     renderPage();
     expect(await screen.findByText("Your insider has your referral request.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Invite someone|Link active|Revoke/ })).toBeNull();
-    expect(document.querySelector("main")?.textContent).not.toContain("503");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("503");
   });
 
   it("shows the company-coverage invitation action only when the waiting row carries its code", async () => {
