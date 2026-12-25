@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { isClarityConfigured } from "@/lib/clarityConfig";
 import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
-import { useLandingContent } from "@/lib/landingLocale";
+import { COOKIE_COPY } from "@shared/cookieCopy";
+import { useLandingLocaleCode } from "@/lib/landingLocaleCode";
 import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
 
 export { applyAnalyticsConsent, readCookieConsent, saveCookieConsent };
@@ -23,10 +24,11 @@ const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-co
 const BAR_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
-  // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
-  const { global } = useLandingContent();
+  // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is English, byte-identical.
+  // PERF-phone-budget-2500-next: the banner reads the small cookie copy, not the whole landing deck.
+  const copy = COOKIE_COPY[useLandingLocaleCode()];
   // D-490 A5: without an analytics project id built in, the notice says essential cookies only and offers no analytics choice.
-  return <p className={className}><strong>{global.cookieStrong}</strong> {essentialOnly ? global.cookieEssentialOnly : global.cookieBody} <Link href="/privacy" className="g-hit underline">Privacy</Link></p>;
+  return <p className={className}><strong>{copy.cookieStrong}</strong> {essentialOnly ? copy.cookieEssentialOnly : copy.cookieBody} <Link href="/privacy" className="g-hit underline">Privacy</Link></p>;
 }
 
 /**
@@ -39,18 +41,18 @@ function CookieActions({ className, rowClassName, essentialOnly, onChoose }: {
   essentialOnly: boolean;
   onChoose: (choice: CookieConsentChoice) => void;
 }) {
-  const { global } = useLandingContent();
+  const copy = COOKIE_COPY[useLandingLocaleCode()];
   if (essentialOnly) {
     return (
       <div className={rowClassName}>
-        <button type="button" onClick={() => onChoose("essential")} className={className}>{global.cookieDismiss}</button>
+        <button type="button" onClick={() => onChoose("essential")} className={className}>{copy.cookieDismiss}</button>
       </div>
     );
   }
   return (
     <div className={rowClassName}>
-      <button type="button" onClick={() => onChoose("essential")} className={className}>{global.cookieEssential}</button>
-      <button type="button" onClick={() => onChoose("all")} className={className}>{global.cookieAcceptAll}</button>
+      <button type="button" onClick={() => onChoose("essential")} className={className}>{copy.cookieEssential}</button>
+      <button type="button" onClick={() => onChoose("all")} className={className}>{copy.cookieAcceptAll}</button>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { COOKIE_COPY_PT_BR } from "./cookieCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
@@ -159,12 +160,7 @@ export const LANDING_PT_BR: LandingContent = {
     navPlans: "Planos",
     navGiveReferral: "Indique alguém",
     menuLabel: "Menu",
-    cookieStrong: "Cookies, sem rodeios.",
-    cookieBody: "Os essenciais mantêm você conectado. As analíticas opcionais nos ajudam a melhorar: nunca são vendidas, nunca anúncios.",
-    cookieAcceptAll: "Aceitar todas",
-    cookieEssential: "Só essenciais",
-    cookieEssentialOnly: "Apenas cookies essenciais: mantêm você conectado e o site funcionando.",
-    cookieDismiss: "Entendi",
+    ...COOKIE_COPY_PT_BR,
     featuredOnLabel: "Destaque em",
     madeWithCare: "Feito com cuidado, em beta.",
     referrerLink: "Posso indicar na minha empresa",
