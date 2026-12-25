@@ -1,0 +1,66 @@
+{
+  "route": "/employer",
+  "fixture": "local fixture employer, no sign-in, no writes",
+  "viewports": [
+    {
+      "width": 1280,
+      "height": 900,
+      "heading": "Hire without the noise.",
+      "fieldLabel": "Company",
+      "offered": [
+        "Northwind Robotics\nRobotics · Remote",
+        "Northbeam\nData · Pune",
+        "Northfield Health\nHealthcare · Bengaluru",
+        "Northgate Labs\nSoftware · Remote",
+        "Northstar Freight\nLogistics · Chennai",
+        "Northlight Studio\nDesign · Remote"
+      ],
+      "pickedText": "Posting as Northwind Robotics.",
+      "boxValue": "Northwind Robotics",
+      "posted": {
+        "companyName": "Northwind Robotics"
+      },
+      "submittedText": "Skip to main content Overview Talent Sponsor roles Billing For companies Hire without the noise. Employees verify with their own work email and choose who to refer. You see opt-in talent and your own spend — never individual seekers' private requests. 0 Talent unlock balance $0 Monthly budget 0 Live roles 0 Sponsored now Get started 1 Top up for talent unlocks and sponsored roles 2 Browse opt-in t",
+      "unmocked": [
+        "/api/account/preferences"
+      ],
+      "writes": [],
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "heading": "Hire without the noise.",
+      "fieldLabel": "Company",
+      "offered": [
+        "Northwind Robotics\nRobotics · Remote",
+        "Northbeam\nData · Pune",
+        "Northfield Health\nHealthcare · Bengaluru",
+        "Northgate Labs\nSoftware · Remote",
+        "Northstar Freight\nLogistics · Chennai",
+        "Northlight Studio\nDesign · Remote"
+      ],
+      "pickedText": "Posting as Northwind Robotics.",
+      "boxValue": "Northwind Robotics",
+      "posted": {
+        "companyName": "Northwind Robotics"
+      },
+      "submittedText": "Skip to main content Overview Talent Sponsor roles Billing For companies Hire without the noise. Employees verify with their own work email and choose who to refer. You see opt-in talent and your own spend — never individual seekers' private requests. 0 Talent unlock balance $0 Monthly budget 0 Live roles 0 Sponsored now Get started 1 Top up for talent unlocks and sponsored roles 2 Browse opt-in t",
+      "unmocked": [
+        "/api/account/preferences"
+      ],
+      "writes": [],
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_FAILED",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

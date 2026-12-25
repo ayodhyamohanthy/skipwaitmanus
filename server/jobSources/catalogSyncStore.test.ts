@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
-import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, storedSourceEtag, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, NO_PASS, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
+import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
+import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -32,6 +33,37 @@ function fixtureFor(row: CatalogSourceRow = source) {
 const fullResponse = (etag: string | null = '"replacement"', ids = [1, 2]) => new Response(JSON.stringify({ jobs: ids.map(id => ({
   id, title: `Replacement role ${id}`, absolute_url: `https://careers.example.test/jobs/${id}`,
 })) }), { headers: etag ? { etag } : {} });
+
+describe("OPS-dead-source-holds: a sweep may not undo a person's dead mark", () => {
+  const deadRow = { ...source, status: "dead" as const, lastFailure: "404 Not Found on https://jobs.ashbyhq.com/infinite" };
+
+  // The race this closes: three rows marked dead at 09:0x read back as `failing` at 11:22 carrying the reader's own
+  // failure string. The sweep had selected them before the mark landed, and its failure write won.
+  it("a failure write that loses the race leaves the row dead and its reason untouched", async () => {
+    const fixture = fixtureFor(deadRow);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.markFetchFailed(source, NOW, "lasting: http_error (status 404)");
+    expect(fixture.rows(companyJobSources)).toEqual(fixtureFor(deadRow).rows(companyJobSources));
+  });
+
+  it("a note-only failure leaves a dead row alone too", async () => {
+    const fixture = fixtureFor(deadRow);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.noteFetchFailure(source, "429 Too Many Requests", NOW);
+    expect(fixture.rows(companyJobSources)).toEqual(fixtureFor(deadRow).rows(companyJobSources));
+  });
+
+  it("a live row still records its failure, so the guard is about dead and nothing else", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.markFetchFailed(source, NOW, "lasting: http_error (status 404)");
+    const [row] = fixture.rows(companyJobSources);
+    expect(row).toMatchObject({ status: "failing", lastFailure: "lasting: http_error (status 404)" });
+  });
+});
 
 describe("locked catalog source snapshot", () => {
   const changes: Array<[string, Partial<CatalogSourceRow>]> = [
@@ -196,15 +228,57 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
     const store = await createDrizzleCatalogSyncStore();
     const jobs = [{ companyId: 3, sourceId: 7, externalId: "1", title: "Engineer", rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const, department: null, jobFunction: null, level: 5, applyUrl: "https://careers.example.test/jobs/1", snippet: "", publishedAt: null, employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey: null }];
     await store.applyFetch(source, { notModified: false, jobs, etag: "cursor:120", whole: false }, NOW);
-    expect(fixture.rows(companyJobSources)[0].etag).toBe("cursor:120");
+    // JOBS-absence-by-pass: the stored value now carries the pass stamp beside the cursor it belongs to.
+    expect(fixture.rows(companyJobSources)[0].etag).toBe(`cursor:120@pass:${NOW.toISOString()}`);
   });
 
-  it("keeps a real entity-tag and refuses a value that is neither", () => {
-    expect(storedSourceEtag('W/"abc"')).toBe('W/"abc"');
-    expect(storedSourceEtag("cursor:120")).toBe("cursor:120");
-    expect(storedSourceEtag(" cursor:0 ")).toBe("cursor:0");
-    expect(storedSourceEtag("garbage")).toBeNull();
-    expect(storedSourceEtag(null)).toBeNull();
+  it("keeps a provider's validator untouched, and refuses a value that is neither", () => {
+    expect(nextStoredEtag(null, { notModified: false, etag: 'W/"abc"' }, NOW)).toBe('W/"abc"');
+    expect(nextStoredEtag(null, { notModified: false, etag: "garbage" }, NOW)).toBeNull();
+    // A board that does not accumulate keeps the old rule: no validator, no tag.
+    expect(nextStoredEtag('W/"old"', { notModified: false, etag: null }, NOW)).toBeNull();
+  });
+
+  it("records a landed pass and keeps it while the next pass runs", () => {
+    const afterWhole = nextStoredEtag("cursor:120", { notModified: false, etag: null, passComplete: true }, NOW);
+    expect(afterWhole).toBe(`done:${NOW.getTime()}`);
+    expect(nextStoredEtag(afterWhole, { notModified: false, etag: "cursor:240" }, NOW))
+      .toBe(`cursor:240@pass:${NOW.toISOString()}@done:${NOW.getTime()}`);
+    expect(nextStoredEtag(`cursor:240@done:${NOW.getTime()}`, { notModified: true, etag: null }, NOW))
+      .toBe(`cursor:240@done:${NOW.getTime()}`);
+  });
+
+  it("records a cap end as its own fact, which is not a whole read", () => {
+    // JOBS-absence-by-pass (owner, 25 Dec 2026): the cap end is remembered, because a cleared cursor on its own reads as
+    // complete on the company page. `cap:` says the pass ended at a provider ceiling; it is not `done:`.
+    const atCap = "cursor:2000@pass:2026-12-24T04:00:00.000Z";
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    expect(boardEndedAtCap(`cap:${NOW.getTime()}`)).toBe(true);
+    expect(boardReadWholeEver(`cap:${NOW.getTime()}`)).toBe(false);
+    expect(boardPassOf(`cap:${NOW.getTime()}`)).toEqual({ resumesAt: null, passStartedAt: null, wholePassAt: null, capAt: NOW.getTime() });
+    // A genuine full read is untouched by any of this.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: true }, NOW)).toBe(`done:${NOW.getTime()}`);
+    // And a new pass in flight supersedes the cap marker: the pass that ended at the cap is history once a new one runs.
+    expect(nextStoredEtag(`cap:${NOW.getTime()}`, { notModified: false, etag: "cursor:20", whole: false }, NOW))
+      .toBe(`cursor:20@pass:${NOW.toISOString()}`);
+  });
+
+  it("records a cap end as a cap, and never as a board read in full", () => {
+    // JOBS-absence-by-pass (owner, 25 Dec 2026): a board of exactly the cap cannot be told from a truncated one, so a
+    // cap end clears the cursor and must not set the "read whole" marker. It records the cap instead, because a row
+    // that carries nothing reads on the company page as "no pass in flight", which is complete. The Genpact board is
+    // the one this is measured on: the page said complete over 1,185 postings, and two hours later the same board had
+    // given 1,274.
+    const atCap = "cursor:4680@pass:2026-12-24T04:00:00.000Z";
+    // The shape the Workday reader actually publishes: no cursor, not whole, ended at the cap.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    // And the cap holds even when the publication says nothing about `whole`, which publicationReadWhole reads as whole.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    // A board read whole before keeps that marker and gains the cap beside it.
+    expect(nextStoredEtag(`${atCap}@done:${NOW.getTime() - 1000}`, { notModified: false, etag: null, passComplete: "cap" }, NOW))
+      .toBe(`done:${NOW.getTime() - 1000}@cap:${NOW.getTime()}`);
+    // The board's own end still records the pass, whichever way the reader names it.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "end" }, NOW)).toBe(`done:${NOW.getTime()}`);
   });
 });
 
@@ -231,6 +305,7 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const plan = planCatalogPublication(
       [stored(1), stored(2), stored(3, { closedAt: new Date("2026-11-30T00:00:00Z") }), stored(4)],
       [job(1), job(2, "Role 2, renamed"), job(3), job(5)],
+      undefined, true, NO_PASS,
     );
     expect(plan.write.map(row => row.externalId)).toEqual(["2", "3", "5"]);
     expect(plan.closeIds).toEqual([1004]);
@@ -243,13 +318,13 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     ["level", { level: 6 }], ["apply link", { applyUrl: "https://careers.example.test/jobs/other" }], ["summary", { snippet: "Other." }],
     ["posted date", { publishedAt: new Date("2026-12-02T09:30:00.000Z") }], ["missing posted date", { publishedAt: null }],
   ])("writes a job whose stored %s differs", (_name, change) => {
-    expect(planCatalogPublication([stored(1, change)], [job(1)]).write).toHaveLength(1);
+    expect(planCatalogPublication([stored(1, change)], [job(1)], undefined, true, NO_PASS).write).toHaveLength(1);
   });
 
   it("reads a posted date inside the same stored second as unchanged, and a board's repeated id as its last copy", () => {
-    expect(planCatalogPublication([stored(1, { publishedAt: new Date("2026-12-01T09:30:00.000Z") })], [{ ...job(1), publishedAt: "2026-12-01T09:30:00.400Z" }]).write).toEqual([]);
-    expect(planCatalogPublication([stored(1, { publishedAt: null })], [{ ...job(1), publishedAt: null }]).write).toEqual([]);
-    const plan = planCatalogPublication([], [job(1, "First copy"), job(1, "Last copy")]);
+    expect(planCatalogPublication([stored(1, { publishedAt: new Date("2026-12-01T09:30:00.000Z") })], [{ ...job(1), publishedAt: "2026-12-01T09:30:00.400Z" }], undefined, true, NO_PASS).write).toEqual([]);
+    expect(planCatalogPublication([stored(1, { publishedAt: null })], [{ ...job(1), publishedAt: null }], undefined, true, NO_PASS).write).toEqual([]);
+    const plan = planCatalogPublication([], [job(1, "First copy"), job(1, "Last copy")], undefined, true, NO_PASS);
     expect(plan.write.map(row => row.title)).toEqual(["Last copy"]);
   });
 
@@ -268,15 +343,41 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
       salaryMin: incoming.salaryMin, salaryMax: incoming.salaryMax, salaryCurrency: incoming.salaryCurrency,
       salaryPeriod: incoming.salaryPeriod, dedupeKey: incoming.dedupeKey,
     };
-    const plan = planCatalogPublication([row], [incoming]);
+    const plan = planCatalogPublication([row], [incoming], undefined, true, NO_PASS);
     expect(plan.write.map(entry => entry.externalId)).toEqual(["1"]);
     expect(plan.write[0]?.locations).toEqual(places.slice(0, 20));
   });
 
   it("never closes a row that is already closed, and closes nothing when the board returns every open job", () => {
     const closedAt = new Date("2026-11-30T00:00:00Z");
-    expect(planCatalogPublication([stored(1, { closedAt }), stored(2)], [job(2)]).closeIds).toEqual([]);
-    expect(planCatalogPublication([stored(1), stored(2)], []).closeIds).toEqual([1001, 1002]);
+    expect(planCatalogPublication([stored(1, { closedAt }), stored(2)], [job(2)], undefined, true, NO_PASS).closeIds).toEqual([]);
+    expect(planCatalogPublication([stored(1), stored(2)], [], undefined, true, NO_PASS).closeIds).toEqual([1001, 1002]);
+  });
+
+  // JOBS-absence-by-pass (owner, 24 Dec 2026): a partial read cannot prove a posting is gone, so a row is retired only
+  // on the read that completes a pass begun after that row was last seen. No clock decides it.
+  it("keeps a row unseen for ten hours on a partial read that has not completed a pass", () => {
+    const row = stored(1, { lastSeenAt: new Date(NOW.getTime() - 10 * 3_600_000) });
+    const passBegunTwentyHoursAgo = { startedAt: new Date(NOW.getTime() - 20 * 3_600_000), completed: false };
+    expect(planCatalogPublication([row], [], NOW, false, passBegunTwentyHoursAgo).closeIds).toEqual([]);
+    expect(planCatalogPublication([row], [], NOW, false, NO_PASS)).toEqual({ write: [], closeIds: [], unchanged: 0 });
+  });
+
+  it("retires that row on the read that completes a pass begun after it was last seen", () => {
+    const row = stored(1, { lastSeenAt: new Date(NOW.getTime() - 10 * 3_600_000) });
+    const plan = planCatalogPublication([row], [], NOW, false, { startedAt: new Date(NOW.getTime() - 9 * 3_600_000), completed: true });
+    expect(plan.closeIds).toEqual([1001]);
+  });
+
+  it("keeps a row the completed pass walked past and found", () => {
+    const seenDuringThePass = stored(1, { lastSeenAt: new Date(NOW.getTime() - 2 * 3_600_000) });
+    const plan = planCatalogPublication([seenDuringThePass], [], NOW, false, { startedAt: new Date(NOW.getTime() - 9 * 3_600_000), completed: true });
+    expect(plan.closeIds).toEqual([]);
+  });
+
+  it("still closes every unseen row when one read covers the board end to end", () => {
+    const rows = [stored(1, { lastSeenAt: new Date(NOW.getTime() - 3_600_000) }), stored(2)];
+    expect(planCatalogPublication(rows, [], NOW, true, NO_PASS).closeIds).toEqual([1001, 1002]);
   });
 
   /** The production store over the in-memory database, counting the statements a publication sends. */
@@ -507,6 +608,34 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
   });
 });
 
+// JOBS-absence-by-pass (owner, 24 Dec 2026): the pass stamp rides in the cursor value, so the reader carries it across
+// slices without a new column, and the store can tell a finished pass from a slice that stopped partway.
+describe("a cursor carries the pass it belongs to", () => {
+  it("round-trips the offset and the stamp, and reads a bare cursor as no pass", () => {
+    const began = new Date("2026-12-24T04:00:00.000Z");
+    const value = boardCursorValue(2400, began);
+    expect(value).toBe("cursor:2400@pass:2026-12-24T04:00:00.000Z");
+    expect(boardCursorOffset(value)).toBe(2400);
+    expect(boardPassStartedAt(value)?.toISOString()).toBe(began.toISOString());
+    expect(boardCursorOffset("cursor:120")).toBe(120);
+    expect(boardPassStartedAt("cursor:120")).toBeNull();
+    expect(boardPassOf("cursor:2400@pass:2026-12-24T04:00:00.000Z@done:1766551200000")).toEqual({
+      resumesAt: 2400, passStartedAt: began, wholePassAt: 1766551200000, capAt: null,
+    });
+  });
+
+  it("completes a pass only when a resumed read came back with no cursor of its own", () => {
+    const began = new Date("2026-12-24T04:00:00.000Z");
+    const cursor = boardCursorValue(2400, began);
+    expect(boardPassCompletion(cursor, { notModified: false, etag: null })).toEqual({ startedAt: began, completed: true });
+    expect(boardPassCompletion(cursor, { notModified: false, etag: boardCursorValue(2520, began) }).completed).toBe(false);
+    expect(boardPassCompletion(null, { notModified: false, etag: null }).completed).toBe(false);
+    expect(boardPassCompletion(cursor, { notModified: false, etag: null, passComplete: "cap" }).completed).toBe(false);
+    expect(boardPassCompletion(cursor, { notModified: false, etag: null, passComplete: "end" }).completed).toBe(true);
+    expect(boardPassCompletion(cursor, { notModified: false, etag: null, passComplete: true }).completed).toBe(true);
+  });
+});
+
 // JOBS-sync-busy-first (D-614 (3), (3b)): boards that gained a job lately are read first; quiet boards wait 3 hours,
 // so reading busy boards first costs the job-board hosts no extra reads.
 describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
@@ -575,5 +704,26 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     const store = await createDrizzleCatalogSyncStore();
     expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([12, 11]);
     expect((await store.loadSources(new Date(NOW.getTime() + 2 * HOUR))).map(r => r.id)).toEqual([12, 11, 13]);
+  });
+
+  // JOBS-per-org-cadence (owner, 24 Dec 2026): a per-org board reads a posting page at a time (Deel's 218 measured
+  // 219 s, 91% of a sweep's four-minute pot), so it waits six hours and every other board stays hourly.
+  it("a per-org board waits six hours, and the run can name the one it did not read", async () => {
+    const perOrgRead = at(2);
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { ...source, id: 21, provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, lastCount: 218 },
+        { ...source, id: 22, provider: "careers_page", boardToken: "jobs.other.example", lastFetchedAt: at(7), lastCount: 12 },
+        { ...source, id: 23, lastFetchedAt: at(4), lastCount: 9 },
+      ].map(entry => ({ ...entry, createdAt: BEFORE, updatedAt: at(30 * 24) }))],
+      [catalogJobs, []],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    // Read two hours ago: not due. Seven hours ago: due. The greenhouse board four hours old is due hourly.
+    expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([22, 23]);
+    expect(await store.heldForCadence(NOW)).toEqual([
+      { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, nextDueAt: new Date(perOrgRead.getTime() + 6 * 60 * 60_000) },
+    ]);
   });
 });

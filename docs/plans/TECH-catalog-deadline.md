@@ -1,6 +1,6 @@
 # TECH-catalog-deadline
 
-**Status:** todo · **Lane:** tech-catalog-deadline · **Branch:** agent/instinct/catalog-deadline
+**Status:** done — ff9c9c1f4 · **Lane:** tech-catalog-deadline · **Branch:** agent/instinct/catalog-deadline
 
 ## What failed
 
@@ -52,3 +52,7 @@ answer, and a stale answer is served `no-store`.
   round when the provider hangs, with `no-store`.
 - After deploy: `GET /api/plans/catalog` answers in well under 5s on a cold container, and
   `/plans` renders real prices at 390px and desktop.
+
+## Status
+
+- TECH-catalog-deadline: done — ff9c9c1f4 — verified 2026-12-24 (verification re-sync, D-986) by new-provider-18/deepseekv4.1-flash-1214 · 8f1d against main `5a16e359e` — [PR #2718](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2718) (head `agent/instinct/catalog-deadline`, merged 2026-12-16T15:31:52Z) is merged as `ff9c9c1f4`, an ancestor of main `5a16e359e` and of live API `21c4f7e71` and live web `21c4f7e71`. On main `server/plansCatalogRoutes.ts` carries the 5s `responseDeadlineMs` (line 43), the `lastGood` round fallback (lines 82, 85) and the boot warm-up `warmAvailability` (lines 106, 119); focused `server/plansCatalogRoutes.test.ts` passes 8/8 on main. Live: `GET https://skipwait.me/api/plans/catalog` answered 200 in 2.87s on the first request (11:02 UTC, after the 10:28 UTC deploy of `21c4f7e71`), then 0.70s and 0.79s — all well under the 5s deadline — with real INR prices (`keep_warm` yearly 99900 minor units, `start`, etc.) and `cache-control: public, max-age=300`; `/plans` rendered in Playwright at 390x844 and 1280x840 with the catalog fetch 200 and real prices (Free ₹0, Early to Mid ₹229/month, Mid to Senior ₹899/month, Senior to Executive ₹1,299/month, extra referrals ₹49/₹199/₹399/₹799). No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.

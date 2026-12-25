@@ -1054,7 +1054,7 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // registered with evidence and the catalog rows fetched from them. Both
   // start empty; the sync job writes nothing while JOB_CATALOG_ENABLED is
   // false.
-  { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`etag\` varchar(255) NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
+  { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`etag\` varchar(255) NULL, \`lastFailure\` varchar(500) NULL, \`status\` enum('verified','unverified','failing','dead') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
   { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, \`employmentType\` enum('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL, \`salaryMin\` int NULL, \`salaryMax\` int NULL, \`salaryCurrency\` char(3) CHARACTER SET ascii COLLATE ascii_bin NULL, \`salaryPeriod\` enum('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin NULL, \`dedupeKey\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`), FULLTEXT INDEX \`catalog_jobs_title_fulltext\`(\`title\`), INDEX \`catalog_jobs_dedupe_idx\`(\`dedupeKey\`))` },
   { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
   // 0135: declaration only. Startup checks the complete contract and never runs DDL.
@@ -1429,6 +1429,39 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
     OR (status <> _utf8mb4'sent' AND sentAt IS NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  // FLYWHEEL-supply-migration (0141, D-473): supply reward grants; read-only readiness metadata.
+  { table: "supplyRewardGrants", createSql: `CREATE TABLE IF NOT EXISTS supplyRewardGrants (
+  id INT NOT NULL AUTO_INCREMENT,
+  inviterCanonicalPersonId INT NOT NULL,
+  inviterUserId INT NOT NULL,
+  joinerCanonicalPersonId INT NOT NULL,
+  joinerUserId INT NOT NULL,
+  companyKey VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  companyDomain VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  invitationId INT NOT NULL,
+  status ENUM('pending_first_decision','unlocked','capped','expired') NOT NULL DEFAULT 'pending_first_decision',
+  grantedMonthKey VARCHAR(7) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  unitsGranted INT NOT NULL DEFAULT 3,
+  unitsRemaining INT NOT NULL DEFAULT 0,
+  unlockedAt DATETIME(3) NULL,
+  expiresAt DATETIME(3) NULL,
+  unlockTransitionEventId INT NULL,
+  createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updatedAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY supply_reward_company_uq (inviterCanonicalPersonId, companyKey),
+  UNIQUE KEY supply_reward_joiner_uq (joinerCanonicalPersonId),
+  UNIQUE KEY supply_reward_invitation_uq (invitationId),
+  KEY supply_reward_available_idx (inviterCanonicalPersonId, status, expiresAt),
+  KEY supply_reward_month_idx (inviterCanonicalPersonId, grantedMonthKey),
+  KEY supply_reward_inviter_user_idx (inviterUserId),
+  KEY supply_reward_joiner_user_idx (joinerUserId),
+  CONSTRAINT supply_reward_inviter_person_fk FOREIGN KEY (inviterCanonicalPersonId) REFERENCES canonicalPeople (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_inviter_user_fk FOREIGN KEY (inviterUserId) REFERENCES users (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_joiner_person_fk FOREIGN KEY (joinerCanonicalPersonId) REFERENCES canonicalPeople (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_joiner_user_fk FOREIGN KEY (joinerUserId) REFERENCES users (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT supply_reward_invitation_fk FOREIGN KEY (invitationId) REFERENCES companyCoverageInvitations (id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
@@ -1617,6 +1650,7 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   ...boardDiscoverySchema.flatMap(table => table.columns),
   // 0136: declaration/readiness only; reconciliation never executes DDL.
   { table: "companyJobSources", column: "etag", definition: "VARCHAR(255) NULL" },
+  { table: "companyJobSources", column: "lastFailure", definition: "VARCHAR(500) NULL" },
   // JOBS-search-scale-migration (0155): nullable search fields; legacy rows stay NULL.
   { table: "catalogJobs", column: "employmentType", definition: "ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL" },
   { table: "catalogJobs", column: "salaryMin", definition: "INT NULL" },
@@ -2144,6 +2178,24 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "askReconfirmEmailOutbox", column: "failureCode", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
   { table: "askReconfirmEmailOutbox", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   { table: "askReconfirmEmailOutbox", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  // FLYWHEEL-supply-migration (0141, D-473).
+  { table: "supplyRewardGrants", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "supplyRewardGrants", column: "inviterCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "inviterUserId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "joinerCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "joinerUserId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "companyKey", definition: "VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "supplyRewardGrants", column: "companyDomain", definition: "VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "supplyRewardGrants", column: "invitationId", definition: "INT NOT NULL" },
+  { table: "supplyRewardGrants", column: "status", definition: "ENUM('pending_first_decision','unlocked','capped','expired') NOT NULL DEFAULT 'pending_first_decision'" },
+  { table: "supplyRewardGrants", column: "grantedMonthKey", definition: "VARCHAR(7) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "supplyRewardGrants", column: "unitsGranted", definition: "INT NOT NULL DEFAULT 3" },
+  { table: "supplyRewardGrants", column: "unitsRemaining", definition: "INT NOT NULL DEFAULT 0" },
+  { table: "supplyRewardGrants", column: "unlockedAt", definition: "DATETIME(3) NULL" },
+  { table: "supplyRewardGrants", column: "expiresAt", definition: "DATETIME(3) NULL" },
+  { table: "supplyRewardGrants", column: "unlockTransitionEventId", definition: "INT NULL" },
+  { table: "supplyRewardGrants", column: "createdAt", definition: "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)" },
+  { table: "supplyRewardGrants", column: "updatedAt", definition: "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -2469,6 +2521,15 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_request_uq", columns: "`requestId`" },
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_recipient_idx", columns: "`recipientUserId`,`createdAt`", nonUnique: true },
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_claim_idx", columns: "`status`,`nextAttemptAt`,`leaseExpiresAt`", nonUnique: true },
+  // FLYWHEEL-supply-migration (0141, D-473).
+  { table: "supplyRewardGrants", name: "PRIMARY", columns: "`id`" },
+  { table: "supplyRewardGrants", name: "supply_reward_company_uq", columns: "`inviterCanonicalPersonId`,`companyKey`" },
+  { table: "supplyRewardGrants", name: "supply_reward_joiner_uq", columns: "`joinerCanonicalPersonId`" },
+  { table: "supplyRewardGrants", name: "supply_reward_invitation_uq", columns: "`invitationId`" },
+  { table: "supplyRewardGrants", name: "supply_reward_available_idx", columns: "`inviterCanonicalPersonId`,`status`,`expiresAt`", nonUnique: true },
+  { table: "supplyRewardGrants", name: "supply_reward_month_idx", columns: "`inviterCanonicalPersonId`,`grantedMonthKey`", nonUnique: true },
+  { table: "supplyRewardGrants", name: "supply_reward_inviter_user_idx", columns: "`inviterUserId`", nonUnique: true },
+  { table: "supplyRewardGrants", name: "supply_reward_joiner_user_idx", columns: "`joinerUserId`", nonUnique: true },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -2647,6 +2708,12 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   // WAIT-reconfirm-email (0175, D-060/D-061/D-631).
   { table: "askReconfirmEmailOutbox", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
   { table: "askReconfirmEmailOutbox", column: "recipientUserId", referencedTable: "users", referencedColumn: "id" },
+  // FLYWHEEL-supply-migration (0141, D-473): cascading parent deletes match existing account/request deletion.
+  { table: "supplyRewardGrants", column: "inviterCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "inviterUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "joinerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "joinerUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "supplyRewardGrants", column: "invitationId", referencedTable: "companyCoverageInvitations", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.

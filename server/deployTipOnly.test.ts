@@ -39,9 +39,10 @@ describe("DEPLOY-tip-only", () => {
 /**
  * DEPLOY-newest-tested-at-execution (21 Dec 2026, PR #4208): resolve-target asks CI which main commit it
  * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`) instead of
- * walking back a fixed 60 commits, and falls back to this run's commit when CI reports none. The commit
- * deployed is still one whose own CI concluded green. This runs the real reader script out of the
- * workflow against the answers it must give.
+ * walking back a fixed 60 commits, and leaves the target empty when CI reports none so the deploy
+ * decision blocks loudly instead of falling back to this run's commit (D-1241). The commit deployed is
+ * still one whose own CI concluded green. This runs the real reader script out of the workflow against
+ * the answers it must give.
  */
 describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", () => {
   const script = /status=success&per_page=1" \\\n\s+\| node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
@@ -54,15 +55,17 @@ describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", 
     expect(read(JSON.stringify({ workflow_runs: [{ head_sha: "a".repeat(40) }] }))).toBe("a".repeat(40));
   });
 
-  it("answers empty when CI reports no successful run or an unreadable body, so the fallback runs", () => {
+  it("answers empty when CI reports no successful run or an unreadable body, so no target is chosen", () => {
     expect(read(JSON.stringify({ workflow_runs: [] }))).toBe("");
     expect(read(JSON.stringify({}))).toBe("");
     expect(read("not json")).toBe("");
   });
 
-  it("falls back to this run's commit with a warning when CI reports no successful main run", () => {
-    expect(workflow).toContain("CI reports no successful run on main yet; falling back to this run's commit");
-    expect(workflow).toContain("target=$HEAD_SHA");
+  it("leaves the target empty when CI reports no successful main run instead of falling back to this run's commit (D-1241)", () => {
+    expect(workflow).not.toContain("CI reports no successful run on main yet; falling back to this run's commit");
+    expect(workflow).not.toContain('if [ -z "$target" ]');
+    expect(workflow).not.toMatch(/if \[ -z "\$target" \]; then[\s\S]{0,200}target=\$HEAD_SHA/);
+    expect(workflow).toContain('--live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA"');
   });
 });
 
