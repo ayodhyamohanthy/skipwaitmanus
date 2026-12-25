@@ -5712,7 +5712,7 @@ export async function getApprovedReferralProgressStatus(userId: number, requestI
   return { status: request[0].status as ReferralStatus, referenceId: event?.referenceId ?? null };
 }
 
-export type PrivateReferralShareCard = { shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean };
+export type PrivateReferralShareCard = { shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean; created: boolean };
 
 async function getAuthorizedReferralShareCardRequest(userId: number, requestId: number) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
@@ -5726,12 +5726,44 @@ async function getAuthorizedReferralShareCardRequest(userId: number, requestId: 
   return { db, request };
 }
 
+/**
+ * D-1250 (2)(b): the active token is kept on every call, so copying again never kills a link already posted.
+ * A new token is issued only when no card exists or the card was turned off, which keeps a turned-off link dead.
+ * `created` tells the route whether to answer 201 (new link) or 200 (reused link).
+ */
 export async function getOrCreateReferralShareCard(userId: number, requestId: number): Promise<PrivateReferralShareCard> {
   const { db, request } = await getAuthorizedReferralShareCardRequest(userId, requestId);
+  const where = and(eq(referralShareCards.referralRequestId, request.id), eq(referralShareCards.createdByUserId, userId));
+  const readCard = async () => (await db.select({ shareToken: referralShareCards.shareToken, isActive: referralShareCards.isActive }).from(referralShareCards).where(where).limit(1))[0];
+  const base = { companyDomain: request.companyDomain, status: request.status as ReferralStatus };
+  const existing = await readCard();
+  if (existing?.isActive) return { shareToken: existing.shareToken, isActive: true, ...base, created: false };
   const shareToken = randomUUID().replace(/-/g, "");
-  await db.insert(referralShareCards).values({ referralRequestId: request.id, createdByUserId: userId, shareToken, isActive: true }).onDuplicateKeyUpdate({ set: { shareToken, isActive: true, revokedAt: null } });
-  const card = await db.select({ shareToken: referralShareCards.shareToken, isActive: referralShareCards.isActive }).from(referralShareCards).where(and(eq(referralShareCards.referralRequestId, request.id), eq(referralShareCards.createdByUserId, userId))).limit(1);
-  return { shareToken: card[0].shareToken, isActive: card[0].isActive, companyDomain: request.companyDomain, status: request.status as ReferralStatus };
+  if (existing) {
+    const reactivated = await db.update(referralShareCards).set({ shareToken, isActive: true, revokedAt: null }).where(and(where, eq(referralShareCards.isActive, false)));
+    if (Number(reactivated[0].affectedRows) > 0) return { shareToken, isActive: true, ...base, created: true };
+    // A concurrent call revived the card while this one ran: reuse the active token it stored.
+    const active = await readCard();
+    if (active?.isActive) return { shareToken: active.shareToken, isActive: true, ...base, created: false };
+    throw new Error("We could not make your share link. Try again in a moment");
+  }
+  try {
+    await db.insert(referralShareCards).values({ referralRequestId: request.id, createdByUserId: userId, shareToken, isActive: true });
+    return { shareToken, isActive: true, ...base, created: true };
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+    // A concurrent create won the unique (request, user) key: reuse the active token it stored.
+    const active = await readCard();
+    if (active?.isActive) return { shareToken: active.shareToken, isActive: true, ...base, created: false };
+    throw error;
+  }
+}
+
+/** The signed-in participant's own link state, without exposing the token or any request detail. */
+export async function getReferralShareCardState(userId: number, requestId: number): Promise<{ active: boolean; shareToken: string | null }> {
+  const { db, request } = await getAuthorizedReferralShareCardRequest(userId, requestId);
+  const card = (await db.select({ shareToken: referralShareCards.shareToken, isActive: referralShareCards.isActive }).from(referralShareCards).where(and(eq(referralShareCards.referralRequestId, request.id), eq(referralShareCards.createdByUserId, userId))).limit(1))[0];
+  return card?.isActive ? { active: true, shareToken: card.shareToken } : { active: false, shareToken: null };
 }
 
 export async function revokeReferralShareCard(userId: number, requestId: number) {
