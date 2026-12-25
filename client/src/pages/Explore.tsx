@@ -25,7 +25,7 @@ import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/g
 import { useIsDesktop } from "@/components/goal/useIsDesktop";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
-import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
@@ -167,7 +167,10 @@ export default function Explore() {
   });
   // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
   // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
-  const preferredLocation = useDefaultedPreferredLocation();
+  // PERF-explore-one-search (D-1232): wait for the country-default lookup to settle (bounded by
+  // LOCATION_DEFAULT_TIMEOUT_MS) before the first search, so one query sends one /api/search and the
+  // first list is never worldwide-then-jumping. A saved place or a shared ?location= skips the wait.
+  const { location: preferredLocation, settling: defaultSettling } = useDefaultedPreferredLocationState();
   // SEARCH-dual-bar-chips (D-477): the place field sits inside the one bar. Typing saves after a short
   // pause (D-441, so no search runs on every letter); a Try: preset or "Use my location" saves at once.
   const locationSource = usePreferredLocationSource();
@@ -208,7 +211,7 @@ export default function Explore() {
   useEffect(() => { syncUrl(query, location); }, [query, location]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
-  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network");
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network", defaultSettling);
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
@@ -634,14 +637,14 @@ function invalidSearchMessage({ query, invalidReason }: UniversalSearchState): s
  * the error state's retry line (the client filter below keeps working). Events
  * carry no query text, and no state reads availability (D-176).
  */
-/** Discovered-candidate logo: the CSP allows same-origin images only, so a Commons logo can be blocked; a blocked or broken logo degrades to the company's initial, never a broken image. */
+/** Discovered-candidate logo: the server serves a same-origin /company-logo/ path (PERF-explore-company-logos), so the row makes no third-party request; a missing, slow or broken logo degrades to the company's initial, never a broken image. */
 function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const initial = <span aria-hidden="true" data-testid="company-discovery-initial" className="grid size-5 shrink-0 place-items-center rounded-sm bg-g-surface-hover text-[10px] font-semibold text-g-ink-3">{(name.trim().charAt(0) || "?").toUpperCase()}</span>;
   if (!logoUrl || broken) return initial;
-  // The initial stays until the logo has actually painted: a slow or hung Commons
-  // request leaves the initial behind, never a blank box; a blocked or broken logo
+  // The initial stays until the logo has actually painted: a slow or hung same-origin
+  // request leaves the initial behind, never a blank box; a missing or broken logo
   // errors into the same initial.
   return (
     <span className="relative grid size-5 shrink-0 place-items-center">

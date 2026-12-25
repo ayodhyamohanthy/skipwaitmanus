@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { decideReview } from "@/lib/threadApi";
 import { takePendingInstallSuccess } from "@/lib/appBadge";
 import { attachInstallCapture, INSTALL_OFFERED_KEY } from "./installSupport";
+import { resetInstallCapture } from "./installCapture";
+import { useInstallMenuItem } from "./InstallMenuOffer";
 const captureRace = vi.hoisted(() => ({ beforeSubscribe: null as null | (() => void) }));
 vi.mock("./installCapture", async importOriginal => {
   const actual = await importOriginal<typeof import("./installCapture")>();
@@ -38,8 +40,10 @@ function installEvent(prompt = vi.fn(async () => undefined)) {
   return { event, prompt };
 }
 const success = () => act(() => { notifyInstallSuccess(); });
+/** The phone More menu's install item, as GoalShell's bottom bar mounts it on every page. */
+function MenuInstallItem() { useInstallMenuItem(true); return null; }
 beforeEach(() => { localStorage.clear(); takePendingInstallSuccess(); captureRace.beforeSubscribe = null; device(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); resetInstallCapture(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("install after a successful referral action", () => {
   it("is released on (MOBILE-install-release, D-459); the default mount offers it after a success", () => {
@@ -153,6 +157,17 @@ describe("install after a successful referral action", () => {
     };
     render(<InstallPrompt enabled />);
     success();
+    expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
+  });
+  // Refs #5167: /queue -> /conversation/:id remounts the More menu's install item (each page has its own shell)
+  // before the lazy install UI subscribes; that last unsubscribe used to throw the boot-held event away.
+  it("offers the install after a route change that happened before the prompt mounted", () => {
+    attachInstallCapture();
+    const menuItemOnQueue = render(<MenuInstallItem />);
+    installEvent();
+    menuItemOnQueue.unmount();
+    success();
+    render(<InstallPrompt enabled />);
     expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
   });
   // Refs #5167: a dialog that closes without a mutation the observer sees must not strand the offer.

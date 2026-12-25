@@ -219,6 +219,27 @@ describe("functions/jobs (numbered pages)", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it("PERF-jobs-lighthouse: puts the styled first screen in the first chunk before #root, once, in streamed and full renders", async () => {
+    let resolveApi!: (value: Response) => void;
+    const apiPromise = new Promise<Response>(resolve => { resolveApi = resolve; });
+    const { ctx } = context("", { api: () => apiPromise });
+    const response = await run(ctx);
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    const firstText = decoder.decode(first.value, { stream: true });
+    expect(firstText.match(/id="sw-jobs-first-screen"/g)).toHaveLength(1);
+    expect(firstText).toContain('<h1 class="text-g-display text-g-ink">Browse roles worth a referral.</h1>');
+    expect(firstText.indexOf('id="sw-jobs-first-screen"')).toBeGreaterThan(firstText.indexOf("<body>"));
+    expect(firstText.indexOf('id="sw-jobs-first-screen"')).toBeLessThan(firstText.indexOf('<div id="root">'));
+    resolveApi(new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }));
+    for (;;) { const chunk = await reader.read(); if (chunk.done) break; }
+    const full = await run(context("", { api: () => new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }) }).ctx);
+    const html = await full.text();
+    expect(html.match(/id="sw-jobs-first-screen"/g)).toHaveLength(1);
+    expect(html.indexOf('id="sw-jobs-first-screen"')).toBeLessThan(html.indexOf('<div id="root">'));
+  });
+
   it("D-925: starts the app entry in the streamed first chunk while the API is still pending", async () => {
     const MODULE_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
     let resolveApi!: (value: Response) => void;
@@ -283,7 +304,7 @@ describe("functions/jobs (numbered pages)", () => {
     it.each([
       ["stream", "?sort=relevant&company=acme&q=R%26D+Engineer&workMode=hybrid", "q=R%26D+Engineer&company=acme&workMode=hybrid&sort=relevant&"],
       ["results before shell", "", ""],
-    ])("%s: seeds both exact answers, keeping the no-JS list and ItemList plain", async (path, search, filters) => {
+    ])("%s: ships the ranked seed for a country visit, keeping the no-JS list and ItemList plain", async (path, search, filters) => {
       const [plainKey, rankedKey] = keys(filters);
       const release = Promise.withResolvers<void>();
       if (path !== "stream") release.resolve();
@@ -307,8 +328,11 @@ describe("functions/jobs (numbered pages)", () => {
       expect(html).not.toContain(jobPath(job(2)));
       expect(html).not.toContain("</script><b>team");
       expect.soft(response.headers.get("cache-control")).toBe("private, no-store");
+      // PERF-jobs-lighthouse: the head names the country this visit was ranked by, once, so the app starts in it.
+      expect(html.split("</head>")[0].match(/<meta name="skipwait-location-default" content="([^"]*)"/g)).toEqual(['<meta name="skipwait-location-default" content="United States"']);
       expect.soft(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(keys(filters).map(key => `https://skipwait.me${key}`).sort());
-      expect(seedsOf(html)).toEqual([{ key: plainKey, response: plain }, { key: rankedKey, response: ranked }]);
+      // PERF-jobs-lighthouse: the ranked seed is the one the first visit paints; the plain copy is not shipped.
+      expect(seedsOf(html)).toEqual([{ key: rankedKey, response: ranked }]);
     });
 
     it.each([
@@ -326,6 +350,7 @@ describe("functions/jobs (numbered pages)", () => {
       expect(seedsOf(html)).toEqual(method === "HEAD" ? [] : [{ key, response: results() }]);
       expect(html).not.toContain("locDefault=1");
       expect(announcements(html)).toEqual([]);
+      expect(html).not.toContain("skipwait-location-default");
     });
 
     it.each(["plain", "ranked"])("omits a %s read that already failed before the stream opened", async failed => {
@@ -337,7 +362,9 @@ describe("functions/jobs (numbered pages)", () => {
       const response = await run(ctx);
       pending.resolve(Response.json(failed === "plain" ? ranked : plain));
       const expected = failed === "plain" ? keys()[1] : keys()[0];
-      expect(announcements(await response.text())).toEqual([expected.replaceAll("&", "&amp;")]);
+      const html = await response.text();
+      expect(announcements(html)).toEqual([expected.replaceAll("&", "&amp;")]);
+      expect(html.split("</head>")[0]).toContain('<meta name="skipwait-location-default" content="United States" />');
     });
 
     it("reuses the plain cache entry across countries but only reuses a matching country answer", async () => {
@@ -350,7 +377,7 @@ describe("functions/jobs (numbered pages)", () => {
       const indiaKey = "/api/jobs/results?loc=India&locDefault=1&offset=0";
       for (const [country, key, response, misses] of [["US", keys()[1], ranked, 2], ["IN", indiaKey, india, 1], ["US", keys()[1], ranked, 0]] as const) {
         const { ctx, fetchMock } = context("", { country, api: url => Response.json(url.endsWith(indiaKey) ? india : url.endsWith(keys()[1]) ? ranked : plain) });
-        expect(seedsOf(await (await run(ctx)).text())).toEqual([{ key: keys()[0], response: plain }, { key, response }]);
+        expect(seedsOf(await (await run(ctx)).text())).toEqual([{ key, response }]);
         expect(fetchMock).toHaveBeenCalledTimes(misses);
       }
       expect([...cache.keys()].sort()).toEqual([...keys(), indiaKey].map(key => `https://skipwait.me${key}`).sort());

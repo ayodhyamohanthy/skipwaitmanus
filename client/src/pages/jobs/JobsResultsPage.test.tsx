@@ -9,6 +9,7 @@ import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { jobsResultsQuerySchema, splitLeadingRemoteQuery } from "@shared/jobsResults";
 import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
+import { resetJobPagePreloadForTest } from "./jobPagePreload";
 
 const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
 // ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
@@ -52,7 +53,16 @@ beforeEach(() => {
   // No country default here (D-514): these cases pin the page itself; jobsLocationDefault.test.tsx pins the default.
   localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
-afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
+afterEach(() => {
+  cleanup();
+  client.clear();
+  go.mockClear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  onlineManager.setOnline(true);
+  resetJobPagePreloadForTest();
+  document.querySelectorAll("script[data-skipwait-job-page], script[data-skipwait-job-description]").forEach(node => node.remove());
+});
 
 describe("catalog jobs goal page", () => {
   it("keeps the existing signed-out sign-in action in the discovery header", async () => {
@@ -94,7 +104,8 @@ describe("catalog jobs goal page", () => {
   it("shows the employee invitation and the no-referrer share prompt on a job detail", async () => {
     respond(); mount();
     await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
-    const invitation = screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." });
+    // JOBS-page-cls: the invitation follows the full description's answer.
+    const invitation = await screen.findByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." });
     expect(invitation.getAttribute("href")).toBe("/refer");
     expect(screen.getByText("Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.")).toBeTruthy();
     expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
@@ -102,11 +113,41 @@ describe("catalog jobs goal page", () => {
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
   });
 
+  // JOBS-page-cls (#5275, D-1213): the full description arrives seconds after the panel opens on a phone. Anything
+  // drawn below it then was pushed out of view (live CLS 0.147), so what follows waits for the description's answer.
+  it("holds the employee invitation and share prompt until the full description answers, then draws them after it", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const pending = new Promise<Response>(resolve => { answer = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/1/description") ? pending : jsonResponse(resultPage())));
+    mount();
+    await screen.findByText(/Loading the full description from Synthetic Co’s careers site/);
+    expect(screen.queryByRole("complementary", { name: "For employees" })).toBeNull();
+    expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
+    answer(jsonResponse({
+      state: "available", jobId: 1, companyName: "Synthetic Co", sourceUrl: "https://careers.synthetic.example/jobs/1",
+      readAt: "2026-12-09T10:00:00.000Z", expiresAt: "2026-12-09T10:15:00.000Z",
+      blocks: [{ type: "paragraph", text: "Own the platform's reliability budget." }],
+    }));
+    const invitation = await screen.findByRole("complementary", { name: "For employees" });
+    const text = screen.getByText("Own the platform's reliability budget.");
+    expect(text.compareDocumentPosition(invitation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(invitation).getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("draws the employee invitation when the full description cannot be shown", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/1/description")
+      ? jsonResponse({ state: "unavailable", jobId: 1, reason: "posting_removed" }) : jsonResponse(resultPage())));
+    mount();
+    expect(await screen.findByRole("complementary", { name: "For employees" })).toBeTruthy();
+    expect(screen.getByText("This posting is no longer on Synthetic Co’s careers site.")).toBeTruthy();
+  });
+
   it("keeps the employee invitation but drops the share prompt when the company has referrers", async () => {
     window.history.replaceState(null, "", "/jobs?job=2");
     respond(); mount();
     await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
-    expect(screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect((await screen.findByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." })).getAttribute("href")).toBe("/refer");
     expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy job link" })).toBeNull();
   });
@@ -254,6 +295,18 @@ describe("catalog jobs goal page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row));
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
+  });
+
+  it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {
+    desktop = false;
+    const user = userEvent.setup();
+    respond(); mount();
+    const row = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    row.focus(); await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    // The accessible name Lighthouse computes must contain the visible text "Back to results".
+    const back = within(dialog).getByRole("button", { name: /Back to results/i });
+    expect(back.textContent?.trim()).toBe("Back to results");
   });
 
   it("filters by multi-select companies with live counts and switches between newest and most relevant sort in the URL (JOBS-filters-company-sort)", async () => {
@@ -1142,5 +1195,36 @@ describe("D-1029: /jobs reads loc as a ranked place", () => {
   it("does not count loc as an active filter or save it in a search alert", () => {
     expect(jobsAlertFilters({ q: "dev", loc: "Bengaluru", location: undefined, industry: undefined }))
       .toEqual({ query: "dev", location: null, workMode: null, omitted: [] });
+  });
+});
+
+describe("preloaded job page (PERF-job-page-description-lcp)", () => {
+  it("renders the preloaded job detail on first paint without waiting for the list or the direct read", () => {
+    window.history.replaceState(null, "", "/jobs/7-platform-engineer-7");
+    const preloaded = resultJob(7, { title: "Preloaded Role", snippet: "Preloaded summary text." });
+    const script = document.createElement("script");
+    script.type = "application/json";
+    script.setAttribute("data-skipwait-job-page", "");
+    script.textContent = JSON.stringify(preloaded);
+    document.head.appendChild(script);
+    const description = {
+      state: "available", jobId: 7, companyName: "Synthetic Co", sourceUrl: "https://careers.synthetic.example/jobs/7",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [{ type: "paragraph", text: "Preloaded description paragraph." }],
+    };
+    const descriptionScript = document.createElement("script");
+    descriptionScript.type = "application/json";
+    descriptionScript.setAttribute("data-skipwait-job-description", "");
+    descriptionScript.textContent = JSON.stringify(description);
+    document.head.appendChild(descriptionScript);
+    resetJobPagePreloadForTest();
+    const fetchMock = vi.fn((_input: RequestInfo | URL) => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(screen.getByRole("heading", { name: "Preloaded Role", level: 2 })).toBeTruthy();
+    expect(screen.getByText("Preloaded summary text.")).toBeTruthy();
+    expect(screen.getByText("Preloaded description paragraph.")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/jobs/7"))).toBe(false);
+    document.querySelectorAll("script[data-skipwait-job-description]").forEach(node => node.remove());
   });
 });

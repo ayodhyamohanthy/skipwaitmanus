@@ -18,6 +18,9 @@
  *
  * Production being AHEAD of the newest green commit is not blocked: production is newer than anything this run
  * could build, so nothing is stuck, and a newer commit's CI simply has not concluded yet. It stays a notice.
+ *
+ * D-1241 (25 Dec 2026): an unreadable production sha is blocked as well. It used to ship on the guess that
+ * production was behind, so a run could report a deploy it could never prove moved production forward.
  */
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -36,7 +39,7 @@ export function decideDeployTarget({ live, target, tip, headSha, liveIsAncestorO
   const moved = tip && headSha && tip !== headSha ? ` (main moved to ${tip} after this run was queued, and the target is re-resolved here)` : "";
 
   if (!live || live === "unknown" || !FULL_SHA.test(live)) {
-    return { ship: true, blocked: false, reason: "production sha is unreadable, so this run deploys rather than guesses" };
+    return blocked("production sha is unreadable, so this run cannot prove production is behind the resolved green commit; failing loudly instead of shipping blind");
   }
   if (!target || !FULL_SHA.test(target)) {
     return blocked(`no readable green main commit to deploy while production serves ${live}; production stays where it is until one exists`);

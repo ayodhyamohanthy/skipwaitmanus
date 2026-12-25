@@ -26,7 +26,7 @@ function CookieWords({ className, essentialOnly = false }: { className: string; 
   // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
   const { global } = useLandingContent();
   // D-490 A5: without an analytics project id built in, the notice says essential cookies only and offers no analytics choice.
-  return <p className={className}><strong>{global.cookieStrong}</strong> {essentialOnly ? global.cookieEssentialOnly : global.cookieBody} <Link href="/privacy" className="underline">Privacy</Link></p>;
+  return <p className={className}><strong>{global.cookieStrong}</strong> {essentialOnly ? global.cookieEssentialOnly : global.cookieBody} <Link href="/privacy" className="g-hit underline">Privacy</Link></p>;
 }
 
 /**

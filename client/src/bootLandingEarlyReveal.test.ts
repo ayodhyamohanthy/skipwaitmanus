@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
-import { inlineScriptString, landingEarlyRevealScript, landingSnapshot } from "../../scripts/prerender-public-pages";
+import { inlineScriptString, landingEarlyRevealScript, landingIsland, landingSnapshot } from "../../scripts/prerender-public-pages";
 import { SIGNED_IN_HINT_KEY } from "./lib/signedInHint";
 
 // BUG-1989: on a slow phone the landing stayed hidden until the whole app bundle had downloaded, parsed and
@@ -18,7 +18,9 @@ const TEMPLATE = readFileSync(path.resolve(__dirname, "../index.html"), "utf8");
 function boot(url: string, signedInHint: boolean): BootWindow {
   const html = TEMPLATE
     .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
-    .replace('<div id="root"></div>', `<div id="root">${landingSnapshot([])}</div>`);
+    .replace('<div id="root"></div>', `<div id="root">${landingSnapshot([])}</div>`)
+    .replace('<div id="sw-hero-island" data-sw-island="hero" data-sw-island-canonical="/"></div>',
+      `<div id="sw-hero-island" data-sw-island="hero" data-sw-island-canonical="/">${landingIsland()}</div>`);
   const dom = new JSDOM(html, {
     url,
     runScripts: "dangerously",
@@ -35,7 +37,7 @@ describe("landing snapshot early reveal (BUG-1989)", () => {
     await settle();
     expect(win.document.documentElement.classList.contains("sw-boot")).toBe(false);
     expect(win.__swLandingEarly).toBe(true);
-    expect(win.document.querySelector('#root [data-g-primary="true"]')).not.toBeNull();
+    expect(win.document.querySelector('#sw-hero-island [data-g-primary="true"]')).not.toBeNull();
   });
 
   it("keeps the landing hidden on a device where someone is signed in, so they never see it flash", async () => {

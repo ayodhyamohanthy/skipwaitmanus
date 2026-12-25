@@ -59,7 +59,7 @@ const COPY: Readonly<Record<Intent, { lead: string; reason: string }>> = {
   },
 };
 
-const LINK = "underline decoration-g-control-edge underline-offset-[3px] transition-colors duration-(--g-dur-hover) ease-g-out hover:decoration-g-ink";
+const LINK = "g-hit underline decoration-g-control-edge underline-offset-[3px] transition-colors duration-(--g-dur-hover) ease-g-out hover:decoration-g-ink";
 
 function searchParam(name: string): string | null {
   return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);

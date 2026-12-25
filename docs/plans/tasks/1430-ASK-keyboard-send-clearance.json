@@ -5,10 +5,12 @@
   "packet": "docs/plans/ASK-keyboard-send-clearance.md",
   "tier": 2,
   "lane": "ask-keyboard-send-clearance",
-  "branch": "agent/queue/ask-keyboard-send-clearance",
-  "status": "todo",
-  "syncedTo": "D-1198",
-  "dependsOn": [],
+  "branch": "agent/queue/ask-keyboard-send-clearance-20261224",
+  "status": "done",
+  "syncedTo": "D-1246",
+  "dependsOn": [
+    "QA-device-hit-checks"
+  ],
   "epic": "ROADMAP",
   "owns": [
     "client/src/components/goal/GoalShell.tsx",

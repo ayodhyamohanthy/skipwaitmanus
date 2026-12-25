@@ -100,6 +100,15 @@ describe("Ask CTA next step and blocked recovery", () => {
     fireEvent.click(screen.getByRole("button",{name:"Send referral request"}));
     expect(await screen.findByText("Referral request sent to Wipro.")).toBeTruthy(); expect(posts(fetchMock)).toHaveLength(1);
   });
+  it("moves the tap to the missing field and says what is wrong there (#5415)", async () => {
+    const fetchMock = stub(); renderPage(); fillLink();
+    (Element.prototype as unknown as { scrollIntoView: () => void }).scrollIntoView = () => {};
+    fireEvent.click(screen.getByRole("button",{name:"Send referral request"}));
+    // The words have to be at the field the person lands on, not only beside the button they left. Re-query each
+    // time: this page re-renders on its own queries, so a node captured before the tap is already detached.
+    await waitFor(()=>expect((document.querySelector('[data-ask-send-field="reasons"]') as HTMLElement)?.textContent).toContain("Write your reasons first"));
+    expect(posts(fetchMock)).toHaveLength(0);
+  });
   it("shows offline guidance and never posts", async () => {
     Object.defineProperty(navigator,"onLine",{configurable:true,value:false});
     const fetchMock=stub();renderPage();fillLink();fillReasons();
@@ -114,6 +123,8 @@ describe("Ask CTA next step and blocked recovery", () => {
     expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it");
     fireEvent.click(screen.getByRole("button",{name:"Send referral request"}));
     expect((await screen.findByRole("alert")).textContent).toBe("Your balance is too low. View referral options in Plans.");
+    // ASK-link-typed-words: the e2e readSendProblem reads the refusal by this id, as it does in the drawer.
+    expect(screen.getByTestId("ask-send-error").textContent).toBe("Your balance is too low. View referral options in Plans.");
     expect(posts(fetchMock)).toHaveLength(1);
     expect(screen.getByLabelText("Job link")).toHaveProperty("value","https://careers.wipro.com/jobs/1234567-product-designer");
     expect(screen.queryByText("Referral request sent to Wipro.")).toBeNull();

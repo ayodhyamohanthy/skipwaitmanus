@@ -1,7 +1,7 @@
 // JOBS-smartrecruiters (D-1095): the public postings API as a catalog provider. The live proof is Freshworks'
 // own board; these tests pin the mapping, the pagination and the refusals so the live read cannot drift.
 import { describe, expect, it, vi } from "vitest";
-import { fetchSmartRecruitersJobBoard, parseSmartRecruitersPostings, smartRecruitersApplyUrl, SMARTRECRUITERS_MAX_PAGES } from "./smartRecruiters";
+import { fetchSmartRecruitersJobBoard, parseSmartRecruitersPostings, smartRecruitersApplyUrl, smartRecruitersPageBudget, SMARTRECRUITERS_MAX_PAGES } from "./smartRecruiters";
 import { companyJobSourceSchema } from "../../shared/jobCatalog";
 
 const posting = (id: string, name: string, extra: object = {}) => ({
@@ -70,5 +70,30 @@ describe("reading a board", () => {
 describe("the admin boundary", () => {
   it("accepts smartrecruiters as a catalog provider", () => {
     expect(companyJobSourceSchema.safeParse({ companyId: 1, provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: "https://jobs.smartrecruiters.com/Freshworks", status: "unverified" }).success).toBe(true);
+  });
+});
+
+// JOBS-smartrecruiters-page-budget (25 Dec 2026): Bosch's board answers totalFound 4,426, which is 45 pages of 100,
+// so the shared 12-page cap refused it with budget_exhausted. The override is per board and changes nothing for
+// any other tenant - that is the property worth pinning, because a global bump would raise request volume for
+// every board in exchange for one.
+describe("a board's page budget", () => {
+  it("gives Bosch 45 pages and every other tenant the shared cap", () => {
+    expect(smartRecruitersPageBudget("boschgroup")).toBe(45);
+    expect(smartRecruitersPageBudget("BoschGroup")).toBe(45);
+    expect(smartRecruitersPageBudget("freshworks")).toBe(SMARTRECRUITERS_MAX_PAGES);
+    expect(SMARTRECRUITERS_MAX_PAGES).toBe(12);
+  });
+
+  it("reads Bosch's 4,426 postings whole instead of refusing at the shared cap", async () => {
+    const total = 4426;
+    const fetchImpl = vi.fn(async (input: string) => {
+      const offset = Number(new URL(String(input)).searchParams.get("offset") ?? 0);
+      const count = Math.min(100, total - offset);
+      return new Response(JSON.stringify(page(total, Array.from({ length: count }, (_, i) => posting(String(offset + i), `Role ${offset + i}`)))), { status: 200 });
+    });
+    const read = await fetchSmartRecruitersJobBoard({ companyId: 1, provider: "smartrecruiters", boardToken: "boschgroup", evidenceUrl: "https://jobs.smartrecruiters.com/BoschGroup" } as never, { fetchImpl } as never);
+    expect(read.ok).toBe(true);
+    if (read.ok && !read.notModified) expect(read.jobs).toHaveLength(total);
   });
 });
