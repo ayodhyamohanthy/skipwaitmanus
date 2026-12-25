@@ -37580,6 +37580,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-1238; D-085, D-200, D-434, D-437, D-1209): device run 51667704590 (page build d906cf400) failed on the S23 at send-ask (Playwright hit check names <p> elements inside the sheet's own overflow-y:auto body; #5395 reproduces the shape with a scaled, panned visual viewport) and on the iPhone at referrer-queue (waitForURL timed out while the device showed the conversation, #5465). At Send, record the button/bottom-bar boxes, visualViewport and elementFromPoint at the button's layout centre, gate on that centre check, then tap honestly (keyboard closed; never force:true). On the iPhone, wait for Accept & connect and confirm location.pathname from the page. No dispatch of the device workflows; the post-deploy run is the proof. ASK-keyboard-send-clearance depends on this row. Packet docs/plans/QA-device-hit-checks.md."
+    },
+    {
+      "id": "MONEY-check-pickup-scan",
+      "title": "Page through older refunds after pickup so the daily money check caps findings, not candidates",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-pickup-scan.md",
+      "tier": 2,
+      "lane": "money-check-pickup-scan",
+      "branch": "agent/queue/money-check-pickup-scan",
+      "status": "todo",
+      "syncedTo": "D-1145",
+      "dependsOn": [],
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/dailyMoneyCheck.pickup.test.ts",
+        "docs/plans/MONEY-check-pickup-scan.md",
+        "docs/plans/tasks/1406-MONEY-check-pickup-scan.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 money-and-funnel review (23 Dec 2026, D-1145): listRefundsAfterPickup(50) missed a synthetic refund behind 200 clean rows. No production loss established. Reproduce positions 200/201 first, then page by descending ledger ID and batch event reads. Preserve D-038/D-147 semantics, preview and alert caps. Read-only under D-065; PR #4575 covers six other scans. Add the separate pickup test file only if needed."
     }
   ]
 }
