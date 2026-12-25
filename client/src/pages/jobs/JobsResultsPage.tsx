@@ -23,9 +23,7 @@ import { QuietBoundary } from "@/components/app-states/QuietBoundary";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
-import { adoptedEdgeLocationDefault } from "./edgeLocationDefault";
-// The route loader adopts the edge's country from this chunk before the page first renders (JobExplorer).
-export { adoptEdgeLocationDefault } from "./edgeLocationDefault";
+import { adoptEdgeLocationDefault, adoptedEdgeLocationDefault } from "./edgeLocationDefault";
 import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
@@ -33,6 +31,11 @@ import { wallJobAskHref } from "@shared/wallJobMarker";
 const BestBets = lazyWithReload(() => import("@/components/home/BestBets"));
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+// PERF-jobs-lighthouse: adopt the edge's country once, when this lazily loaded chunk first evaluates. That is
+// after the route asks for the page and before it first renders, and outside React's render, so the first render
+// already reads the ranked address and paints the list the edge sent. It does nothing off a bare /jobs address.
+adoptEdgeLocationDefault();
 export { jobsPageRequestKey };
 
 // D-1150: the plain and country-ranked answers are independent. Only validate rows for the exact API key.
