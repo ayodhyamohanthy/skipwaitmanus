@@ -295,3 +295,75 @@ describe("PERF-jobs-lighthouse: the server-rendered list never stays above the p
     }
   });
 });
+
+// PERF-jobs-lighthouse: the /jobs edge already ranked this first visit by the connection's country (D-1150) and
+// names it in the head. Asking /api/locations/default again held the seeded list behind a skeleton and a round
+// trip, and the page then often read the ranked list a second time (#4818).
+describe("PERF-jobs-lighthouse: the first /jobs paint uses the edge's country", () => {
+  const countryKey = "/api/jobs/results?loc=United+States&locDefault=1&offset=0";
+  const ranked = resultPage({ locationTotal: 1, jobs: [
+    resultJob(21, { title: "Search Engineer", locations: ["Seattle, WA"], locationMatch: true }),
+    resultJob(22, { title: "Analytics Engineer", locations: ["London"], locationMatch: false }),
+  ] });
+  function countryMeta(content = "United States") {
+    const meta = document.createElement("meta");
+    meta.name = "skipwait-location-default";
+    meta.content = content;
+    document.head.appendChild(meta);
+    return meta;
+  }
+  function watchLoading() {
+    const seen = { loading: false };
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[role="status"][aria-label="Loading job results"]')) seen.loading = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return { seen, stop: () => observer.disconnect() };
+  }
+  async function renderRoute() {
+    vi.resetModules();
+    const { default: JobExplorer } = await import("../JobExplorer");
+    return render(<QueryClientProvider client={client}><JobExplorer /></QueryClientProvider>);
+  }
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { document.querySelectorAll('meta[name="skipwait-location-default"]').forEach(meta => meta.remove()); });
+
+  it("paints the ranked seed in the edge's country with no lookup, no skeleton and no second read", async () => {
+    window.history.replaceState(null, "", "/jobs");
+    countryMeta();
+    seedDocument(countryKey, ranked);
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => json({ place: { label: "United States", countryCode: "US" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const loading = watchLoading();
+    try {
+      await renderRoute();
+      expect(await screen.findByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+      expect(screen.getByTestId("jobs-location-default").textContent).toContain("Showing jobs in United States first, from your internet connection's country.");
+      expect(window.location.search).toBe("?loc=United+States");
+      expect(localStorage.getItem("skipwait:preferred-location")).toBe("United States");
+      expect(localStorage.getItem("skipwait:preferred-location-source")).toBe("network");
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+      // The list's own follow-up reads (wall markers, the selected job's description) are unchanged.
+      const reads = fetchMock.mock.calls.map(([input]) => String(input));
+      expect(reads.filter(url => url.startsWith("/api/locations/default") || url.startsWith("/api/jobs/results"))).toEqual([]);
+      expect(loading.seen.loading).toBe(false);
+    } finally {
+      loading.stop();
+    }
+  });
+
+  it.each([
+    ["a place the seeker typed", "/jobs", () => { localStorage.setItem("skipwait:preferred-location", "Bengaluru"); localStorage.setItem("skipwait:preferred-location-source", "typed"); }, "?location=Bengaluru"],
+    ["a place the seeker cleared", "/jobs", () => localStorage.setItem("skipwait:preferred-location-source", "cleared"), ""],
+    ["a link that names a place", "/jobs?loc=India", () => {}, "?loc=India"],
+  ])("never overrides %s", async (_case, path, prepare, search) => {
+    window.history.replaceState(null, "", path);
+    prepare();
+    countryMeta();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/results") ? json(resultPage()) : json({ place: null })));
+    await renderRoute();
+    await waitFor(() => expect(screen.getAllByText(page.jobs[0].title).length).toBeGreaterThan(0));
+    expect(window.location.search).toBe(search);
+    expect(localStorage.getItem("skipwait:preferred-location-source")).not.toBe("network");
+  });
+});

@@ -22,6 +22,9 @@ import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
+import { adoptedEdgeLocationDefault } from "./edgeLocationDefault";
+// The route loader adopts the edge's country from this chunk before the page first renders (JobExplorer).
+export { adoptEdgeLocationDefault } from "./edgeLocationDefault";
 import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
@@ -174,7 +177,9 @@ export default function JobsResultsPage() {
   // D-1029: a loc= link is a chosen place, so it also counts as touched and the country default never adds
   // a strict location filter beside it.
   const locationTouched = useRef(nav.filters.location !== undefined || nav.filters.loc !== undefined);
-  const [defaulted, setDefaulted] = useState<string | null>(null);
+  // PERF-jobs-lighthouse: a country adopted from the edge before this render is already in the address and is
+  // the connection's default, exactly as if the effect below had applied it.
+  const [defaulted, setDefaulted] = useState<string | null>(adoptedEdgeLocationDefault);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined && nav.filters.loc === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
   // D-1122: the connection's country is only a guessed place — it ranks (loc, locDefault=1) and is never the
