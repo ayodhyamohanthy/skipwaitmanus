@@ -38,6 +38,7 @@ import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { RESUME_REMOVED_LINE } from "@shared/referrerAskView";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
@@ -406,6 +407,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               ))}
             </ul>
           ) : null}
+          {accepted && request.resumeRemoved ? <p className="mt-2 text-g-meta text-g-ink-2">{RESUME_REMOVED_LINE}</p> : null}
           {accessEnded ? <p className="mt-2 text-g-meta text-g-ink-2">Resume access has ended. Message the Job Seeker here if you still need it.</p> : null}
         </section>
 

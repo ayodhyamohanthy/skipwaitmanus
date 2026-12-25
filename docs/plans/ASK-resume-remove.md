@@ -1,6 +1,6 @@
 # ASK-resume-remove: a seeker can remove a resume from a live ask without withdrawing the ask
 
-**Registration only · 25 Dec 2026 · `todo` · Tier 1.** [D-1260](../decisions/D-1260.md) · `agent/queue/ask-resume-remove` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 25 Dec 2026 · `todo` · Tier 1.** [D-1263](../decisions/D-1263.md) · `agent/queue/ask-resume-remove` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The resume is the person's; the ask is a request for a referral, not a transfer of a document. Today a seeker who wants their document gone has to withdraw the ask or erase the whole account, and "withdraw your request and start again" is the answer that reads worst in a privacy review. Under DPDP, withdrawal of consent does not come with losing your place in the queue.
 
@@ -48,8 +48,8 @@ Issue [#5439](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5439) (24 
 
 - Issue [#5439](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5439) (24 Dec 2026).
 - `server/privateReferralRoutes.ts:828,832`; `server/db.ts:1618`; `server/privacyErasureSteps.ts:111`; `server/referrerAskView.ts`; `shared/referrerAskView.ts`; `client/src/lib/threadApi.ts:209`; `client/src/pages/conversation/SeekerConversation.tsx`; `client/src/pages/conversation/ReferrerConversation.tsx:198,400-409`; `server/storage.ts`; `server/storageCloudflare.ts`.
-- D-1260, D-437, D-153, D-434, D-200, D-085.
+- D-1263, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- ASK-resume-remove: todo — registered by CEO review (D-1260) — 2026-12-25.
+- ASK-resume-remove: in progress — new-provider-19/deepseekv4.1-flash-1214 · cae5 — 2026-12-25 — branch agent/queue/ask-resume-remove

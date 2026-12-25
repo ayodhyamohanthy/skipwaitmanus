@@ -5,7 +5,7 @@ import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, NO_PASS, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_QUIET_REFRESH_MS, QUIET_SOURCE_RETIRE_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
 import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
@@ -116,7 +116,10 @@ describe("locked catalog source snapshot", () => {
     expect(fixture.rows(companyJobSources)[0]).toMatchObject(response === "failure"
       ? { status: "failing", etag: null, lastCount: null, lastFetchedAt: null, updatedAt: NOW }
       : { status: "verified", lastCount: response === "full" ? 2 : null, lastFetchedAt: NOW, updatedAt: NOW });
-    if (response !== "full") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs));
+    if (response === "failure") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs));
+    // A 304 is the board's complete list, unchanged: the postings are still on it, so they are still seen and
+    // lastSeenAt moves to this pass. Nothing else about the row moves.
+    if (response === "304") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs).map(row => ({ ...row, lastSeenAt: NOW })));
   });
 
   it("derives successful status from the locked row and leaves unverified sources unverified", async () => {
@@ -172,7 +175,9 @@ describe("catalog publication ordering", () => {
     expect(events).toEqual(["lock"]);
     events.length = 0;
     await syncOneSource(source, store, NOW, async () => { expect(inTransaction).toBe(false); return fullResponse(); });
-    // One statement carries both jobs, one closes the job the board dropped, one updates the source (JOBS-catalog-sync-scale).
+    // One statement carries both jobs, one closes the job the board dropped and one updates the source
+    // (JOBS-catalog-sync-scale). Both jobs were written, and writing stamps lastSeenAt, so no sighting statement
+    // follows (JOBS-last-seen marks only the unchanged postings, Refs #5628).
     expect(events).toEqual(["lock", "insert", "update", "update"]);
   });
 
@@ -409,14 +414,17 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     ];
     const { fixture, statements, outcome } = await publish(board, seed);
     expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
-    // One insert for the 15 written jobs; one update closes the 5 dropped jobs and one updates the source.
-    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 2 });
+    // One insert for the 15 written jobs; one update closes the 5 dropped jobs, one updates the source, and
+    // one sighting statement per write chunk over the 985 postings the read returned unchanged.
+    // Five sighting statements over the 1,000 rows, five full-read statements over the same rows (JOBS-full-read), one
+    // content write and the source row.
+    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 12 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
     expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
     expect(rows.find(row => row.externalId === "1")).toMatchObject({ id: 1001, title: "Role 1, edited", updatedAt: NOW, lastSeenAt: NOW, firstSeenAt: BEFORE, createdAt: BEFORE });
-    // An unchanged job is not written at all.
-    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: BEFORE });
+    // An unchanged job is not written at all - but it was seen, so its sighting moves and its edit stamp does not.
+    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: NOW });
     expect(rows.find(row => row.externalId === "2000")).toMatchObject({ title: "Role 2000", firstSeenAt: NOW, closedAt: null });
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 1000, lastFetchedAt: NOW, etag: '"next"' });
   });
@@ -425,12 +433,15 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const seed = Array.from({ length: 50 }, (_, index) => stored(index + 1));
     const { fixture, statements, outcome } = await publish(seed.map((_, index) => job(index + 1)), seed);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 50 });
-    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 1 });
+    // The source row and one sighting statement: a replayed publication still marks the postings as seen.
+    // The source row, the sighting, and the full read that listed the same postings.
+    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 3 });
     expect(fixture.rows(catalogJobs).every(row => (row.updatedAt as Date).getTime() === BEFORE.getTime())).toBe(true);
   });
 
   it("a reopened job is written with its close cleared and keeps its row id", async () => {
     const { fixture, statements } = await publish([job(1)], [stored(1, { closedAt: BEFORE })]);
+    // The write that reopens it stamps lastSeenAt, so only the source row is updated besides.
     expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 1 });
     expect(fixture.rows(catalogJobs)).toHaveLength(1);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ id: 1001, closedAt: null, lastSeenAt: NOW });
@@ -438,6 +449,8 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
 
   it("splits a large change into bounded statements", async () => {
     const first = await publish(Array.from({ length: 2 * JOB_CATALOG_WRITE_CHUNK + 50 }, (_, index) => job(index + 1)));
+    // Three inserts and the source row. A new posting is written once: the insert stamps its lastSeenAt, so it is
+    // not marked seen a second time (Refs #5628: a 1,000-job board's first read was 1,000 inserts and 1,000 updates).
     expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 1 });
     const second = await publish([], Array.from({ length: 2 * JOB_CATALOG_CLOSE_CHUNK + 1 }, (_, index) => stored(index + 1)));
     expect(second.outcome).toEqual({ applied: true, closed: 2 * JOB_CATALOG_CLOSE_CHUNK + 1, count: 0 });
@@ -548,18 +561,20 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       dedupeKey: computeJobDedupeKey({ companyId: 3, title: "Role 1", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://careers.example.test/jobs/1" }),
     });
     expect(rows.find(row => row.id === 1001)?.dedupeKey).not.toBe("old-key");
-    expect(rows.find(row => row.id === 1002)).toEqual(seedRow(same));
+    // The row the parser reads the same is not rewritten, but the 304 did return it: lastSeenAt moves.
+    expect(rows.find(row => row.id === 1002)).toEqual({ ...seedRow(same), lastSeenAt: NOW });
     expect(rows.find(row => row.id === 1003)).toEqual(seedRow(closed));
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: source.etag, lastCount: 2, status: "verified", lastFetchedAt: NOW });
   });
 
-  it("writes nothing on a 304 when every stored row already matches or no rows are stored", async () => {
+  it("writes no job content on a 304, sights the rows the board still holds, and writes nothing at all when none are stored", async () => {
     const same = storedJob(1);
     const fixture = fixtureWith([same]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
     expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
-    expect(fixture.rows(catalogJobs)).toEqual([seedRow(same)]);
+    // The bytes are untouched and the sighting is the only write; it leaves updatedAt where it was.
+    expect(fixture.rows(catalogJobs)).toEqual([{ ...seedRow(same), lastSeenAt: NOW }]);
     const empty = fixtureWith([]);
     database.getDb.mockResolvedValue(empty.db);
     const emptyStore = await createDrizzleCatalogSyncStore();
@@ -725,5 +740,81 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     expect(await store.heldForCadence(NOW)).toEqual([
       { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, nextDueAt: new Date(perOrgRead.getTime() + 6 * 60 * 60_000) },
     ]);
+  });
+});
+
+// JOBS-last-seen (owner, 25 Dec 2026): writeJobs writes new, edited and reopened rows and nothing else, so an
+// unchanged posting used to keep the lastSeenAt it was inserted with. The column recorded edits, not sightings,
+// and the retire rule, best-bets ordering and a job page's validThrough all believed it. Measured on live: four
+// boards synced at 10:00 while their postings carried lastSeenAt from 21 to 155 hours earlier.
+describe("JOBS-last-seen: a sighting is not a change", () => {
+  const openRows = (fixture: ReturnType<typeof fixtureFor>) =>
+    fixture.rows(catalogJobs).filter(row => row.closedAt === null).sort((a, b) => a.id - b.id);
+
+  it("moves lastSeenAt on a second sync that changes nothing, and leaves updatedAt alone", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    expect(await syncOneSource(source, store, NOW, async () => fullResponse())).toMatchObject({ ok: true });
+    const afterFirst = openRows(fixture);
+    expect(afterFirst.length).toBeGreaterThan(0);
+    expect(afterFirst.every(row => row.lastSeenAt?.getTime() === NOW.getTime())).toBe(true);
+    const editsAfterFirst = afterFirst.map(row => row.updatedAt?.getTime());
+
+    // The same board again, three hours later, returning the same postings: nothing about them has changed.
+    const LATER = new Date(NOW.getTime() + 3 * 60 * 60_000);
+    expect(await syncOneSource({ ...source, etag: '"replacement"', lastFetchedAt: NOW }, store, LATER, async () => fullResponse('"replacement"')))
+      .toMatchObject({ ok: true });
+    const afterSecond = openRows(fixture);
+
+    // Seen again, so the sighting moved...
+    expect(afterSecond.map(row => row.lastSeenAt?.getTime())).toEqual(afterSecond.map(() => LATER.getTime()));
+    // ...and nothing about the row changed, so the edit stamp did not move with it.
+    expect(afterSecond.map(row => row.updatedAt?.getTime())).toEqual(editsAfterFirst);
+  });
+});
+
+// JOBS-quiet-source (owner, 25 Dec 2026): every other close in this file is evidence from a read. A board nothing reads
+// any more produces no such evidence, so its postings stayed on the site for ever, listed with no end date, claiming to
+// be open months after the employer stopped advertising them. This is the rule that closes them, and it must leave the
+// boards a sweep does read alone.
+describe("a board nothing reads any more (JOBS-quiet-source)", () => {
+  const HOUR = 3_600_000;
+  const quiet = new Date(NOW.getTime() - QUIET_SOURCE_RETIRE_MS - HOUR);
+  const recent = new Date(NOW.getTime() - HOUR);
+  const board = (id: number, lastFetchedAt: Date | null) => ({ ...source, id, lastFetchedAt, updatedAt: BEFORE, createdAt: BEFORE });
+  const job = (id: number, sourceId: number) => ({
+    id, companyId: 3, sourceId, externalId: String(id), title: `Role ${id}`,
+    lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE, closedAt: null,
+  });
+
+  it("closes the postings of a verified board unread for two full passes, and leaves a failing, a fresh and a never-fetched board alone", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [board(7, quiet), board(8, recent), board(9, null), { ...board(10, quiet), status: "failing" }]],
+      [catalogJobs, [job(1001, 7), job(1002, 8), job(1003, 9), job(1004, 10)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 1, postings: 1 });
+    const rows = fixture.rows(catalogJobs);
+    // The unread board's posting is closed, not deleted: the row and its id survive for the read that brings it back.
+    expect(rows.find(row => row.id === 1001)).toMatchObject({ id: 1001, closedAt: NOW });
+    // A board read an hour ago, and a board never fetched at all, are not quiet and keep their postings open.
+    expect(rows.find(row => row.id === 1002)).toMatchObject({ id: 1002, closedAt: null });
+    expect(rows.find(row => row.id === 1003)).toMatchObject({ id: 1003, closedAt: null });
+    // A failing board is quiet because we could not read it, not because nobody reads it: its postings stay up.
+    expect(rows.find(row => row.id === 1004)).toMatchObject({ id: 1004, closedAt: null });
+  });
+
+  it("does nothing when every board is being read", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [board(7, recent)]],
+      [catalogJobs, [job(1001, 7)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 0, postings: 0 });
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ closedAt: null });
   });
 });

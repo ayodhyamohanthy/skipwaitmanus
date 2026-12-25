@@ -472,7 +472,7 @@ export default function GoalReferrer() {
   })();
 
   return (
-    <main data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
+    <div data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
       <div inert={dialogOpen ? true : undefined} aria-hidden={dialogOpen ? "true" : undefined}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -493,6 +493,6 @@ export default function GoalReferrer() {
         {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
       </div>
       {setupDialogOpen ? <GoalSetupDialog initialStep={setupStep ?? 0} access={access} onClose={() => setSetupStep(null)} /> : null}
-    </main>
+    </div>
   );
 }

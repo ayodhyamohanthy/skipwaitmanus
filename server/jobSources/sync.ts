@@ -31,7 +31,7 @@ import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type CatalogEmploymentType, type CatalogSalaryPeriod, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
-import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
+import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS, QUIET_SOURCE_RETIRE_MS } from "./catalogSyncStore";
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 
 export {
@@ -59,6 +59,13 @@ export type CatalogSourceRow = {
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
   etag?: string | null;
+  /**
+   * JOBS-full-read (owner, 25 Dec 2026): this board has postings whose last full read is older than the window, or has
+   * never had one. The sweep then reads it without the conditional request, so the board answers with its real listing
+   * and the full-read stamp is written. Without this a stable board answers 304 for ever, never writes the stamp, and
+   * its pages would carry no validThrough for ever; it also bounds how long a 304 that lies can keep a posting alive.
+   */
+  fullReadDue?: boolean;
   lastCount?: number | null;
 };
 
@@ -111,7 +118,15 @@ export type CatalogSyncStore = {
    * Optional so a harness written before this still satisfies the type.
    */
   noteFetchFailure?(source: CatalogSourceRow, failure: string, now?: Date): Promise<void>;
+  /**
+   * JOBS-quiet-source: close the postings of boards nobody has read for two full passes. Optional so a harness written
+   * before this still satisfies the type; a store that cannot answer retires nothing and the sweep still reads.
+   */
+  retireQuietSources?(now?: Date): Promise<{ sources: number; postings: number; retired: CatalogQuietSource[] }>;
 };
+
+/** A board a sweep closed postings for because nothing had read it (JOBS-quiet-source). */
+export type CatalogQuietSource = { provider: string; boardToken: string; lastFetchedAt: Date | null; postings: number };
 
 /** A per-org board a sweep deliberately did not read, with the read it is waiting on (cadence.ts). */
 export type CatalogCadenceHeld = { provider: string; boardToken: string; lastFetchedAt: Date; nextDueAt: Date };
@@ -312,6 +327,21 @@ export function createJobCatalogSync(
       + `${held.length > 5 ? `; ${held.length - 5} more` : ""})`,
     ];
     const readNotes: string[] = [];
+    // JOBS-quiet-source: before any board is read, close the postings of boards nobody has read for two full passes.
+    // The read below can reopen anything that comes back, so this runs first and never races a publication. A store
+    // that cannot answer fails nothing: a sweep still reads boards even when the quiet pass is unavailable.
+    const quiet = resolved.retireQuietSources
+      ? await resolved.retireQuietSources(now).catch((error) => {
+        captureServerError(error, { lane: "job-catalog-quiet-source" });
+        return null;
+      })
+      : null;
+    if (quiet && quiet.postings > 0) {
+      readNotes.push(`quiet boards: ${quiet.sources} board${quiet.sources === 1 ? "" : "s"} unread for over ${Math.round(QUIET_SOURCE_RETIRE_MS / 3_600_000)}h, `
+        + `${quiet.postings} posting${quiet.postings === 1 ? "" : "s"} closed (`
+        + `${quiet.retired.slice(0, 5).map(board => `${board.provider} ${board.boardToken}, last read ${board.lastFetchedAt instanceof Date ? board.lastFetchedAt.toISOString() : "never"}, ${board.postings}`).join("; ")}`
+        + `${quiet.retired.length > 5 ? `; ${quiet.retired.length - 5} more` : ""})`);
+    }
     const started = clock();
     let processed = 0;
     let failed = 0;
@@ -352,7 +382,7 @@ export function createJobCatalogSync(
         attempted += 1;
         let board: CatalogBoardRead;
         try {
-          board = await read(source);
+          board = await read(source.fullReadDue ? { ...source, etag: null } : source);
         } catch (error) {
           fail(error, source);
           continue;
