@@ -218,9 +218,24 @@ export function withInlinedHeroCss(html: string, readStylesheet: (href: string) 
   const root = html.indexOf('<div id="root"');
   if (bodyStart < 0 || root < bodyStart || html.indexOf('<div id="root"', root + 1) >= 0) throw new Error("withInlinedHeroCss: the page needs exactly one <div id=\"root\"> in its body");
   const markup = html.slice(html.indexOf(">", bodyStart) + 1, root);
-  const critical = criticalCssFor(readStylesheet(link[1]), markup);
+  return withInlinedFirstScreenCss(html, readStylesheet, "hero", markup);
+}
+
+/**
+ * Inlines the rules `markup` needs into the head (`style[data-sw-critical="<name>"]`) and moves the entry
+ * stylesheet to just before `#root` with the script that marks it loaded for `__swReveal`. Used by the landing
+ * hero island and by the /jobs first screen (PERF-jobs-lighthouse).
+ */
+export function withInlinedFirstScreenCss(html: string, readStylesheet: (href: string) => string, name: string, markup: string, extraCss = ""): string {
+  const headEnd = html.indexOf("</head>");
+  const link = HEAD_ENTRY_STYLESHEET.exec(html);
+  if (!link || headEnd < 0 || link.index > headEnd) return html;
+  const bodyStart = html.indexOf("<body");
+  const root = html.indexOf('<div id="root"');
+  if (bodyStart < 0 || root < bodyStart || html.indexOf('<div id="root"', root + 1) >= 0) throw new Error(`withInlinedFirstScreenCss: the page needs exactly one <div id="root"> in its body`);
+  const critical = criticalCssFor(readStylesheet(link[1]), markup) + extraCss;
   return html.slice(0, link.index)
-    + `<style data-sw-critical="hero">${critical}</style>`
+    + `<style data-sw-critical="${name}">${critical}</style>`
     + html.slice(link.index + link[0].length, root)
     + link[0] + BODY_CSS_READY_SCRIPT
     + html.slice(root);
