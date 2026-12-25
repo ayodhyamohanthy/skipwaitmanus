@@ -37817,7 +37817,7 @@
       "packet": "docs/plans/PERF-landing-perf.md",
       "tier": 2,
       "lane": "perf-landing-perf",
-      "branch": "agent/queue/perf-landing-perf",
+      "branch": "agent/queue/perf-landing-perf-20261225",
       "status": "todo",
       "syncedTo": "D-1233",
       "dependsOn": [],
