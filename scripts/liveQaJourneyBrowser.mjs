@@ -11,7 +11,7 @@ import { DEMO, SANDBOX_COMPANY } from "./liveQaJourneyContracts.mjs";
 // GoalLanded, not their loading/sign-in shells. The seeker composer is present only after acceptance.
 const captureReadySelector = (role, pathname) => {
   if (role === "seeker" && pathname === `/explore/${SANDBOX_COMPANY.slug}`) return '[data-skipwait-screen="explore-company"] h1';
-  if (role === "seeker" && pathname === "/landed") return 'main[data-skipwait-screen="landed"] section[aria-label="Your next step"]';
+  if (role === "seeker" && pathname === "/landed") return '[data-skipwait-screen="landed"] section[aria-label="Your next step"]';
   if (role === "referrer" && pathname === "/queue") return '[aria-labelledby="queue-h"] h2';
   const conversation = /^\/conversation\/([1-9]\d*)$/.exec(pathname);
   if (conversation && Number.isSafeInteger(Number(conversation[1]))) {

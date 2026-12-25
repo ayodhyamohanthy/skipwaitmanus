@@ -67,3 +67,13 @@ Remaining cold-load boundary on `/explore` (local trace after PR #4126): entry b
     - Remaining leg, unchanged: a matching valid CI sample meeting 2500 ms on all six routes, then closing #2239.
     - The next build starts from the "Remaining gap" note above, worst route first: the 131 KB entry (react-dom, the tRPC/react-query stack, tailwind-merge), the 39 KB CSS and the Instrument Sans weights.
   - **Rows and owner.** No other row owns the leg, so `dependsOn` stays empty. Nothing waits on the owner.
+- PERF-phone-budget-2500-next: verification re-sync — `new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ce26` — 2026-12-25 — still open; [PR #5515](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5515) (head `6c058a1f5`, merged 2026-12-25T06:35:20Z as `9a8a4846a`) is an ancestor of main. Focused `scripts/perfBudget.test.ts`, `scripts/routePreload.test.ts`, `scripts/prerenderOutput.test.ts` and `client/src/pages/explore.test.tsx` pass 230/230 on `a0e7e0642` (Node 22.21.1). Live site answers 200 on `/`, `/explore`, `/requests`, `/referrer-home`, `/queue`, `/inbox`; `/api/health` reports `ok:true`, `schemaReconciled:true`, `schemaReconcileState:"ready"`, commit `3544ab7dc`. Issue #2239 is still OPEN (label `bug`). The matching CI perf-budget samples are valid 6/6 routes with 0 integrity failures and all six over 2500 ms:
+  - **Readings (ms, `perf-budget-<run>-1-shard1` artifacts).**
+
+    | commit (run) | home | explore | requests | referrer-home | queue | inbox |
+    |---|---:|---:|---:|---:|---:|---:|
+    | PR #5515 head `6c058a1f5` (51739265824) | 3738.5 | 3577.9 | 3036.4 | 3343.5 | 3485.3 | 3993.7 |
+    | main `3544ab7dc` (51787349544, green) | 3807.3 | 3499.5 | 2960.4 | 3362.0 | 3349.9 | 3985.8 |
+    | main `e90b44869` (51794708468, run in progress) | 3675.8 | 3538.7 | 3012.8 | 3352.4 | 4618.5 | 3963.3 |
+
+  - **What remains.** The worst route is `/inbox` (3.96–3.99 s); next are `/` and `/explore` (3.5–3.8 s), `/requests` (2.96–3.04 s), `/referrer-home` (3.34–3.36 s) and `/queue` (3.35 s, spike 4.62 s in the in-progress run). Remaining leg unchanged: a matching valid CI sample meeting 2500 ms on all six routes, then closing issue #2239. The row stays open (`todo`) and moves to the fresh carrier `agent/queue/perf-phone-budget-2500-next-20261224-20261225` (D-1209); no other row owns the leg, so `dependsOn` stays empty and nothing waits on the owner.

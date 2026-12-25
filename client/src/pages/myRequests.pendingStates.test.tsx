@@ -79,7 +79,7 @@ describe("My asks pending states", () => {
     expect(screen.getByText("Expires in 6 days")).toBeTruthy();
     // The count comes from createdAt, not a server expiresAt that would extend it.
     expect(screen.getByText("Expires in 3 days")).toBeTruthy();
-    expect(document.querySelector("main")?.textContent).not.toContain("Ref-");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("Ref-");
   });
 
   it("names the D-047 hold and the D-034 free wait on their rows, with no countdown", async () => {

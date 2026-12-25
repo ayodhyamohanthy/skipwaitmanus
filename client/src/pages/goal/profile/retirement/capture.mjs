@@ -83,7 +83,7 @@ try {
       await page.clock.setFixedTime(new Date("2026-11-19T00:00:00Z"));
       await page.goto(`http://127.0.0.1:4396${pathname}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
       const screen = name.startsWith("work-") ? "work" : "profile";
-      const main = page.locator(`main[data-goal-page="${screen}"][data-skipwait-screen="${fixture.signedIn ? screen : `${screen}-sign-in`}"]`);
+      const main = page.locator(`[data-goal-page="${screen}"][data-skipwait-screen="${fixture.signedIn ? screen : `${screen}-sign-in`}"]`);
       await main.waitFor({ timeout: 30_000 });
       const click = label => main.getByRole("button", { name: label, exact: true });
       if (!fixture.signedIn) await main.locator('[data-g-primary="true"]').getByText("Sign in", { exact: true }).waitFor();
