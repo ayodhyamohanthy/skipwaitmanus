@@ -119,6 +119,14 @@ describe("live QA files its own bugs (D-409)", () => {
 });
 
 // Both mutating UI journeys are manual-only and use the same existing secret transport.
+/** The modes the workflow offers at dispatch, read from the workflow itself. A mode appended to the list
+ * cannot break these tests: the assertions below check that a mode is offered and that its job is manual-only,
+ * which is the rule; the order of the list is not. */
+const modeOptions = () => (LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1] ?? "")
+  .split(",")
+  .map(value => value.trim())
+  .filter(Boolean);
+
 describe.each(["referrer", "seeker"])("live QA %s journey mode", audience => {
   const mode = `${audience}-journey`;
   const start = LIVE_QA.indexOf(`\n  ${mode}:\n`);
@@ -152,7 +160,7 @@ describe("live QA Meanwhile mode", () => {
   const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # PUSH-qa", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
+    expect(modeOptions()).toEqual(expect.arrayContaining(["navigate", "meanwhile", "push"]));
     expect(LIVE_QA).toContain("inputs.mode != 'meanwhile'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'");
     expect(job).toContain("ref: ${{ github.ref }}");
@@ -178,7 +186,7 @@ describe("live QA push mode", () => {
   const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
+    expect(modeOptions()).toEqual(expect.arrayContaining(["navigate", "meanwhile", "push"]));
     expect(LIVE_QA).toContain("inputs.mode != 'push'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'");
     expect(job).toContain("ref: ${{ github.ref }}");

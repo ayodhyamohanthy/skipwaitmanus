@@ -434,7 +434,7 @@
       "lane": "search-universal",
       "branch": "agent/queue/search-universal-links-20261224",
       "status": "todo",
-      "syncedTo": "D-1230",
+      "syncedTo": "D-1142",
       "dependsOn": [
         "QA-device-cloud"
       ],
@@ -456,7 +456,7 @@
         "scripts/qa/bug-1950-label-names.mjs",
         "design/goal-ui/captures/**"
       ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures). D-506 (owner, Dec 10: 'the landing page had url and search'): P0. The Dec 7 landing rebuild (517f94fab) replaced the phone box 'Company, job title or job link' with 'Search companies' on phone and desktop, and /explore still says 'Company, function or industry'. Restore on GlobalLandingHero (desktop and phone, en/es/pt-BR), GoalMobileLanding and /explore: label and placeholder 'Job title, company or job link', form aria-label not 'Company search'; the box's maxLength 120 cuts real job links, so accept a pasted https link up to 2,048 characters and send it to the job-link path untruncated (server SEARCH_QUERY_MAX 200 must not refuse a link). Ship the landing box first as its own PR if the rest of the acceptance takes longer. D-508 (owner, Dec 10): the homepage bar moves to LANDING-link-first (Job link first, Search tagged BETA); this row keeps /explore (D-506 wording, untruncated links, the empty-city notice, the pasted-link role name) and the server query length. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync. Verified 23 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main e7970a98b, live web a4f3ebfaa, live API 8bb870ac8: PR #2277 (head 9dd49d0cf) merged as 4a1cb1473, ancestors of main. Passed live: /api/search?q=product designer kind job-title 20 jobs; Greenhouse link resolves Verkada Product Design Mechanical Engineer (Summer Co-op); stripe.com kind company-website to Stripe (20 jobs); Neutrinos kind company-name to go-neutrinos; product designer in shillong with locationDetails=1 gives locationResult {location: shillong, state: none, query: product designer}; /explore placeholder Job title, company or job link. Row stays todo: live /explore aria-label is Search companies and next step is Search for your company, then request a referral. (fixes 1ea61854c and 988971d23 are on main but not yet deployed to live web); commit button still Find a job/Find your company (Explore.tsx:469), not Search; links over 200 chars refused (SEARCH_QUERY_MAX=200 in shared/search.ts:17; client shows Use 200 characters or fewer to search. at Explore.tsx:538) instead of carrying a link up to 2,048 chars; no 320/390/1280 captures in design/goal-ui/captures/. | D-1142 (#4839): keep this P0 todo on agent/queue/search-universal-links to finish /explore and /api/search; see the packet handoff. No split or closure.",
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures). D-506 (owner, Dec 10: 'the landing page had url and search'): P0. The Dec 7 landing rebuild (517f94fab) replaced the phone box 'Company, job title or job link' with 'Search companies' on phone and desktop, and /explore still says 'Company, function or industry'. Restore on GlobalLandingHero (desktop and phone, en/es/pt-BR), GoalMobileLanding and /explore: label and placeholder 'Job title, company or job link', form aria-label not 'Company search'; the box's maxLength 120 cuts real job links, so accept a pasted https link up to 2,048 characters and send it to the job-link path untruncated (server SEARCH_QUERY_MAX 200 must not refuse a link). Ship the landing box first as its own PR if the rest of the acceptance takes longer. D-508 (owner, Dec 10): the homepage bar moves to LANDING-link-first (Job link first, Search tagged BETA); this row keeps /explore (D-506 wording, untruncated links, the empty-city notice, the pasted-link role name) and the server query length. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync. Verified 23 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main e7970a98b, live web a4f3ebfaa, live API 8bb870ac8: PR #2277 (head 9dd49d0cf) merged as 4a1cb1473, ancestors of main. Passed live: /api/search?q=product designer kind job-title 20 jobs; Greenhouse link resolves Verkada Product Design Mechanical Engineer (Summer Co-op); stripe.com kind company-website to Stripe (20 jobs); Neutrinos kind company-name to go-neutrinos; product designer in shillong with locationDetails=1 gives locationResult {location: shillong, state: none, query: product designer}; /explore placeholder Job title, company or job link. Row stays todo: live /explore aria-label is Search companies and next step is Search for your company, then request a referral. (fixes 1ea61854c and 988971d23 are on main but not yet deployed to live web); commit button still Find a job/Find your company (Explore.tsx:469), not Search; links over 200 chars refused (SEARCH_QUERY_MAX=200 in shared/search.ts:17; client shows Use 200 characters or fewer to search. at Explore.tsx:538) instead of carrying a link up to 2,048 chars; no 320/390/1280 captures in design/goal-ui/captures/. | D-1142 (#4839): keep this P0 todo on agent/queue/search-universal-links to finish /explore and /api/search; see the packet handoff. No split or closure. | 25 Dec 2026 (queue drain): `syncedTo` returns to D-1142. `671c0a502` (24 Dec 17:39Z) re-synced this row to D-1230, but main's D-1230 is the ASK-link-typed-words decision (merged `cf7e7b845`), and that same commit's own packet table lists D-1230 as '/start and /ask composer state, not the /explore box. Unaffected'. The decisions that name this row are D-1142 (keep it open on `agent/queue/search-universal-links`) and D-1217 (unblock: the row stays todo and the remaining leg is device evidence), so the row points back at D-1142.",
       "epic": "D-174"
     },
     {
@@ -16567,8 +16567,11 @@
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [],
+      "syncedTo": "D-1239",
+      "dependsOn": [
+        "PREP-note-referrer-404",
+        "QA-landed-device-journey"
+      ],
       "owns": [
         "client/src/components/requests/RequestStates.tsx",
         "client/src/components/requests/inplaceRetirement.test.ts",
@@ -20144,8 +20147,8 @@
       "tier": 1,
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui-journeys-20261224",
-      "status": "todo",
-      "syncedTo": "D-751",
+      "status": "owner",
+      "syncedTo": "D-1240",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -34422,7 +34425,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
       "syncedTo": "D-1221",
-      "status": "todo",
+      "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -36449,8 +36452,8 @@
       "packet": "docs/plans/CI-deploy-head-move.md",
       "tier": 2,
       "lane": "ci-deploy-head-move",
-      "branch": "agent/queue/ci-deploy-head-move",
-      "status": "in-review",
+      "branch": "agent/queue/ci-deploy-head-move-20261224",
+      "status": "todo",
       "syncedTo": "D-1130",
       "dependsOn": [],
       "epic": "CI",
@@ -36463,7 +36466,7 @@
         "scripts/deployTargetDecision.test.ts",
         "docs/plans/CI-deploy-head-move.md"
       ],
-      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet. D-1241 (CEO review stand-in, 24 Dec 2026): the carrier merged with no open PR and the row sat in-review, so the picker skipped it; remaining resolver work: remove the target=$HEAD_SHA fallback in .github/workflows/deploy-api.yml so a missing/unreadable green target reaches deployTargetDecision.mjs as blocked (9/9 missing-target trials exited 0), decide the unknown-live case so an unreadable production sha fails loudly instead of shipping (3 unknown-live ship), and cover both with red-first tests in scripts/deployTargetDecision.test.ts and the deploy/CI shape suites."
     },
     {
       "id": "FIX-e2e-job-link-locator",
@@ -37535,7 +37538,7 @@
         "docs/plans/tasks/1457-QA-admin-ops-mode.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1228: SEEKER-wait-ui's only remaining acceptance leg is the live signed-in /admin/flow-health panel with the QA admin demo; no Live QA mode visits that route (privacy opens /admin/privacy-requests, safety uses admin APIs, release captures use fictional fixtures). Add a manual-dispatch-only admin-ops mode that signs in as admin@reviewer.skipwait.me (REVIEWER_ADMIN_PASSWORD, REVIEWER_ALLOW_ADMIN=true, D-542) and visits /admin/flow-health at 1280/390/320, asserting the 'First answers after delivery — last 90 days' section (answered/matured captions, empty/error/retry states, baseline preserved) with redacted captures and summary; fails closed without the secret; never the founder account (D-400). No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "D-1228: SEEKER-wait-ui's only remaining acceptance leg is the live signed-in /admin/flow-health panel with the QA admin demo; no Live QA mode visits that route (privacy opens /admin/privacy-requests, safety uses admin APIs, release captures use fictional fixtures). Add a manual-dispatch-only admin-ops mode that signs in as admin@reviewer.skipwait.me (REVIEWER_ADMIN_PASSWORD, REVIEWER_ALLOW_ADMIN=true, D-542) and visits /admin/flow-health at 1280/390/320, asserting the 'First answers after delivery — last 90 days' section (answered/matured captions, empty/error/retry states, baseline preserved) with redacted captures and summary; fails closed without the secret; never the founder account (D-400). No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. | 25 Dec 2026 (red main): `815ad41c0` appended `admin-ops` to the mode options in `.github/workflows/live-qa.yml` and left the two tests that pin that list's tail (`scripts/liveQaInbox.test.ts:235`, `scripts/liveQaWorkflows.test.ts:155,181`) asserting the old tail, so `unit tests` failed on main on three assertions and held up every lane. Fixed in the same row: both tests now read the mode list from the workflow and assert that each mode is offered, so appending a mode cannot break them. The admin-ops job itself is unchanged and the row stays todo."
     },
     {
       "id": "PICKER-red-main-starvation",
@@ -37555,7 +37558,9 @@
         "scripts/next-task.mjs",
         "docs/plans/PICKER-red-main-starvation.md",
         "docs/plans/tasks/1452-PICKER-red-main-starvation.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "scripts/nextTaskCliOutputDrain.test.ts",
+        "scripts/nextTaskClaimTaskCli.test.ts"
       ],
       "note": "CEO review (D-085; D-324, D-082): main red 15:12:30-16:22 UTC 24 Dec 2026 (7ae6c50db; registry property after D-1217, fixed by #5420 for #5419). Four PRs merged into red main with auto-merge armed (#5396, #5413, #5418, #5421); each push started a main CI run and pickNextTaskLegacy (scripts/nextTaskCore.mjs:1527) reads running-after-red as a wait only, so main CI read red only 15:12:30-15:17:27, 15:42:22-15:46:25 and 15:54:43-16:00:13 and no fix-main lock was taken in 70 minutes. Fix per packet docs/plans/PICKER-red-main-starvation.md: during running-after-red with no busy fix-main lock and no fix-main lock merged after the red run's at, hand out fix-main for the last red commit (same lock, continue and --task rules as red); red-first tests in scripts/nextTask.test.ts. No CI workflow, required check, auto-merge arming, lock naming, ciStateFromRuns, product, money, login, privacy or legal change."
     },
@@ -37602,6 +37607,391 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 money-and-funnel review (23 Dec 2026, D-1145): listRefundsAfterPickup(50) missed a synthetic refund behind 200 clean rows. No production loss established. Reproduce positions 200/201 first, then page by descending ledger ID and batch event reads. Preserve D-038/D-147 semantics, preview and alert caps. Read-only under D-065; PR #4575 covers six other scans. Add the separate pickup test file only if needed."
+    },
+    {
+      "id": "PREP-note-referrer-404",
+      "title": "The referrer accepted conversation page gets 404 from GET /api/company-referrals/:id/prep-note for the demo referrer, stopping the signed-in live-qa journey before /landed",
+      "row": "D-048",
+      "packet": "docs/plans/PREP-note-referrer-404.md",
+      "tier": 2,
+      "lane": "prep-note-referrer-404",
+      "branch": "agent/queue/prep-note-referrer-404",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "server/insiderPrepNote.ts",
+        "server/insiderPrepNote.test.ts",
+        "client/src/components/referrer/InsiderPrepNoteCard.tsx",
+        "client/src/components/referrer/insiderPrepNoteCard.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx"
+      ],
+      "note": "D-1239: live-qa journeys run 51593005683 failed at accepted-1280 with 404 GET /api/company-referrals/269/prep-note and a console error before reaching /landed. ReferrerConversation.tsx:390 renders InsiderPrepNoteCard when accepted; the route answers 404 not_available when authorizedContext refuses. Diagnose the failing check, fix it red-first, and prove the signed-in live-qa journey reaches /landed at 1280 and 390.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "QA-landed-device-journey",
+      "title": "Add a /landed visit to the BrowserStack device lane journey so the real-device /landed acceptance leg is covered",
+      "row": "D-048",
+      "packet": "docs/plans/QA-landed-device-journey.md",
+      "tier": 2,
+      "lane": "qa-landed-device-journey",
+      "branch": "agent/queue/qa-landed-device-journey",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.devices.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts"
+      ],
+      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "REQUEST-states-polish",
+      "title": "Fix the two RequestStates findings: 320px slow reassurance under the bottom bar at scrollY 0, and a 503 response duplicating the error title",
+      "row": "D-048",
+      "packet": "docs/plans/REQUEST-states-polish.md",
+      "tier": 2,
+      "lane": "request-states-polish",
+      "branch": "agent/queue/request-states-polish",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/requests/RequestStates.tsx",
+        "client/src/components/requests/requestStates.goal.test.tsx",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx"
+      ],
+      "note": "D-1239: two findings from the D-048-K-kit-request-states verification (GPT-6.3 Astra (Xingchi 1) · 70cf, 23 Dec 2026): at 320px the slow reassurance sits under the sticky bottom bar at scrollY 0; a 503 response duplicates the error title. Fix both red-first; no copy, route, price, money or sign-in behaviour changes.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "CI-pr-unit-changed-scripts",
+      "title": "PR unit job: a changed script that tests run as a child process selects no test (vitest --changed follows imports only), so #5329 went green and broke main (#5350)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-pr-unit-changed-scripts.md",
+      "tier": 2,
+      "syncedTo": "D-1242",
+      "lane": "ci-pr-unit-changed-scripts",
+      "branch": "agent/queue/ci-pr-unit-changed-scripts",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/ciChangedScripts.mjs",
+        "scripts/ciChangedScripts.test.ts",
+        "docs/decisions/D-1242.md",
+        "docs/plans/CI-pr-unit-changed-scripts.md",
+        "docs/plans/tasks/1444-CI-pr-unit-changed-scripts.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1242 CEO review: #5350 — PR #5329 changed scripts/e2e-server.mjs, every required PR check passed and it merged as ff067867b, then main CI failed on scripts/migrationGateCleanup.test.ts [DB-2] (R01: exact deploy-owned drop list, children first) and stayed red from 10:59 to about 11:39 UTC until #5341 added the line. ci.yml:325 runs vitest --changed, which follows imports only; migrationGateCleanup.test.ts runs e2e-server.mjs in a child process (spawnSync, SUBJECT_FILE). Make the PR unit job's selection include tests that run a changed script as a process (forceRerunTriggers or an explicit { script: [tests] } map added to the --changed set), keep it fail-closed (unreadable base or unmapped changed script runs the full shard), and pin it with a red-first unit test: changing scripts/e2e-server.mjs selects scripts/migrationGateCleanup.test.ts."
+    },
+    {
+      "id": "QA-admin-flow-health",
+      "title": "A Live QA mode opens the signed-in /admin/flow-health panel as the QA admin demo, so SEEKER-wait-ui's remaining admin-panel leg has a carrier",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-admin-flow-health.md",
+      "tier": 2,
+      "lane": "qa-admin-flow-health",
+      "branch": "agent/queue/qa-admin-flow-health",
+      "status": "todo",
+      "syncedTo": "D-1240",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-admin-flow-health.mjs",
+        "scripts/liveQaAdminFlowHealth.mjs",
+        "scripts/liveQaAdminFlowHealth.test.ts",
+        "docs/plans/QA-admin-flow-health.md",
+        "docs/plans/tasks/1444-QA-admin-flow-health.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md."
+    },
+    {
+      "id": "PERF-jobs-description-ssr",
+      "title": "P0 job page mobile LCP 12.75s: server-render the job description into the initial HTML so the job page paints inside the 2.5 s budget (#5050)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-description-ssr.md",
+      "tier": 2,
+      "lane": "perf-jobs-description-ssr",
+      "branch": "agent/queue/perf-jobs-description-ssr",
+      "status": "todo",
+      "syncedTo": "D-1243",
+      "dependsOn": [],
+      "owns": [
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "client/src/pages/jobs/JobDescription.tsx",
+        "client/src/pages/jobs/jobDescription.test.tsx",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "shared/jobDescription.ts",
+        "docs/plans/PERF-jobs-description-ssr.md",
+        "docs/qa/jobs-description-ssr.md",
+        "docs/plans/tasks/1444-PERF-jobs-description-ssr.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1243 CEO review: #5050 — Lighthouse mobile on /jobs/452421-senior-full-stack-engineer (production 21e3717c3, simulated 4G, 4x CPU, three cache-busted runs) LCP 12.27 / 12.75 / 7.10 s, worst 12.75 s against the 2.5 s bar and best in class 2.77 s (LinkedIn). The LCP element is the description body p.mt-2.whitespace-pre-wrap, fetched client-side from /api/jobs/:id/description (3.5 KiB, 4.7 s) and not in the served HTML; functions/jobs/[id].ts renders only the facts and the stored snippet. Two of three runs land at the 12 s window.__swReveal fallback. Server-render the description blocks into the initial HTML with the same public read and the summary-only fallback, keep the client loading/error/retry states, and take /api/wall/job-markers off the critical path (PR #5092 covers #5054; do not duplicate). Measure the Pages Function's added latency and the before/after Lighthouse; do not close on a JS-off check."
+    },
+    {
+      "id": "CONSENT-shell-mount",
+      "title": "The consent notice is mounted by five page components, so direct entry to /ask, /plans, /requests, /billing, /signin, /r/:token and the job pages never shows it (#5387)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CONSENT-shell-mount.md",
+      "tier": 2,
+      "lane": "consent-shell-mount",
+      "branch": "agent/queue/consent-shell-mount",
+      "status": "todo",
+      "syncedTo": "D-1244",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/App.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "client/src/components/CookieConsent.placement.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/cookiePanel.test.tsx",
+        "design/goal-ui/captures/consent-shell-mount/",
+        "docs/plans/CONSENT-shell-mount.md",
+        "docs/plans/tasks/1448-CONSENT-shell-mount.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request/pay focus; D-437, D-153, D-434, D-200, D-085): issue #5387. CookieConsent is mounted by five page components out of 304 in client/src/pages (GoalLandingV9.tsx:40, GoalLanding.tsx:237, Explore.tsx:585/615, goal/home/GoalMobileLanding.tsx:32, goal/how-it-works/GoalHowItWorks.tsx:38) and nothing in client/src/App.tsx mounts it (grep -c CookieConsent client/src/App.tsx -> 0), so /ask, /plans, /requests, /billing, /signin, /r/:token and the job pages render no notice at all. Live 24 Dec 2026 (issue #5387, live 435bda8eecf6eec8efdb62f1e6b3b727d4389777, 390x844, skipwait:cookie-consent cleared): /explore renders data-testid=cookie-consent-inline at document y 1073-1157 of an 844 viewport; /ask has no [data-cookie-consent] element after six seconds while the composer and Send are live. Gating is sound (no cookie set; localStorage skipwait:cookie-consent; applyAnalyticsConsent(null) at boot keeps Mixpanel off and Clarity denied), so the gap is a missing choice and missing analytics, not a leak. PR #5196 (open, agent/ui/consent-one-shape) changes the notice shape on the landing and /explore only. Fix per packet docs/plans/CONSENT-shell-mount.md: mount CookieConsent once in client/src/App.tsx and remove the five per-page mounts so every route renders exactly one notice, keeping the storage key, gating, copy and placement behaviour unchanged; red-first tests in CookieConsent.test.tsx and the tests that pin the per-page mount; 1280/390/320 captures. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/CONSENT-shell-mount.md."
+    },
+    {
+      "id": "REFER-dm-kit-copy",
+      "title": "Give each referrer DM kit copy button a distinct name and explain how to copy manually when the clipboard is unavailable",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-dm-kit-copy.md",
+      "tier": 2,
+      "syncedTo": "D-1151",
+      "lane": "refer-dm-kit-copy",
+      "branch": "agent/queue/refer-dm-kit-copy",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ReferrerDmKit.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "design/goal-ui/captures/refer-dm-kit-copy/",
+        "docs/plans/REFER-dm-kit-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515, D-085, D-443; L4). On /referrer-home all three buttons say Copy snippet. The 23 Dec 2026 jsdom probe on ab7f81e24 found 0/3 unique names, 3/3 correct writes and 0/6 manual instructions on missing or denied clipboard. Test first, then identify the template in each button name, confirm only successful writes and show polite manual guidance on failure. Browser only, in the referrer's existing work-email session. Keep the shared link read, QR and DM-KIT-release unchanged."
+    },
+    {
+      "id": "REFER-password-form-touch-targets",
+      "title": "The referrer password sign-in form's Forgot password? link and Email me a code instead button are below the 44x44 phone target rule: 111x16 and 150x20 at 390 and 320 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-password-form-touch-targets.md",
+      "tier": 2,
+      "lane": "refer-password-form-touch-targets",
+      "branch": "agent/queue/refer-password-form-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1229",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx",
+        "client/src/pages/goal/sign-in/referrerPasswordFormTouchTargets.test.tsx",
+        "docs/plans/REFER-password-form-touch-targets.md",
+        "docs/plans/tasks/1458-REFER-password-form-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1229 CEO review (D-515 stand-in, referrer journey sign-in; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 24 Dec 2026 (web/API 7cd82f1f6a652f914b559f375ce37d14f34943fa), Playwright on https://skipwait.me/sign-in?intent=referrer&returnTo=%2Freferrer-setup (the referrer password form, shown when a work email is remembered) at 390x844 and 320x568: Forgot password? link 111x16 at both (x 33, y 491 at 390), Email me a code instead button 150x20 at both (x 121, y 538 at 390), neither with a ::after hit area; every other control on the page meets 44x44 (Switch 59x44, Use a passkey 324x44 at 390 / 254x44 at 320, Sign in 76x44, Terms/Privacy g-hit 44x44). Code read main bcff1ab31: client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx:66-68 Forgot password? Link className text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink; :75 Email me a code instead button className text-g-meta font-semibold text-g-ink underline underline-offset-2; neither carries g-hit (client/src/index.css:489-490, --g-touch: 44px) or min-h-11/max-gdesk:min-h-11; the form is rendered by GoalReferrerCodeForm.tsx:119 and GoalOtpSignIn.tsx:119. REFER-signin-touch-targets (D-1084, PR #4594) fixed the dialog close buttons, the five employer-rules summaries, How it works, Not you? Forget this email and Sign in with password instead, not these two controls. No open row or PR covers it (board and open PRs checked 24 Dec 2026). Fix per packet docs/plans/REFER-password-form-touch-targets.md: give both controls a 44px phone hit area with the existing mechanism (g-hit on both, or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center), desktop unchanged; red-first client/src/pages/goal/sign-in/referrerPasswordFormTouchTargets.test.tsx pinning the classes and the href/click behaviour; 390/320 measurements showing both >= 44x44. No server, API shape, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-form-touch-targets.md."
+    },
+    {
+      "id": "PERF-landing-perf",
+      "title": "P0 Landing mobile Lighthouse performance 52 vs 90 bar and 57 best in class: TBT 933ms, 63 scripts 515KiB, 450ms render-blocking CSS (#5047, #5052, #5053)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-landing-perf.md",
+      "tier": 2,
+      "lane": "perf-landing-perf",
+      "branch": "agent/queue/perf-landing-perf",
+      "status": "todo",
+      "syncedTo": "D-1233",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/src/main.tsx",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/pages/Home.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/heroIslandWidgets.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "functions/_middleware.ts",
+        "docs/plans/PERF-landing-perf.md",
+        "docs/plans/tasks/1461-PERF-landing-perf.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1233 CEO review: #5047, #5052, #5053 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, simulated 4G, 4x CPU, cache-busted, three runs, worst of three: landing performance 52 (runs 53/54/52) vs 90 bar and 57 best in class (LinkedIn); FCP 3.75s, TBT 933ms, CLS 0.0011, bootup 2138ms, main-thread 5299ms (2839ms script eval), 63 script requests / 515KiB, 170KiB unused; desktop 96 / TBT 80ms. Unused JS: main bundle /assets/index-*.js 195KiB with 93KiB unused; GSI client 105KiB with 77KiB unused; landing pulls jobFunctions and InstalledAppBadge on first paint. /assets/index-CIyLGrPb.css render-blocking ~450ms; accounts.google.com used early with no preconnect ~324ms; uses-long-cache-ttl 0.5 with two resources. Code: client/index.html (preloads, inline boot, stylesheet), client/src/main.tsx:38 (InstalledAppBadge lazy import), client/src/components/auth/DeviceAutoPrompt.tsx:18 (GOOGLE_ONE_TAP_SCRIPT_SRC), client/src/pages/Home.tsx, GoalLandingV9.tsx, goal/home/GlobalLandingHero.tsx, heroIslandWidgets.tsx, GoalMobileLanding.tsx, scripts/prerender-public-pages.tsx, functions/_middleware.ts. Static hero island (PR #5272, fc2b667b0) landed 24 Dec so #5048's LCP fix is in main; this row is the score. Fix per packet docs/plans/PERF-landing-perf.md: route-split the landing bundle (jobFunctions, InstalledAppBadge off first paint), take GSI off the critical path or defer until an auth action, inline critical hero CSS and load the rest asynchronously, add preconnect only while GSI is on the critical path, fix the two cache headers, red-first tests, measure with the same instrument before and after, target 90 and above 57. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-landing-perf.md."
+    },
+    {
+      "id": "PERF-jobs-lighthouse",
+      "title": "P0 /jobs mobile Lighthouse performance 46 vs 73 best in class and LCP 11.23s vs 3.71s: the first list waits on signed-in panels and is fetched twice (#5051)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lighthouse.md",
+      "tier": 2,
+      "lane": "perf-jobs-lighthouse",
+      "branch": "agent/queue/perf-jobs-lighthouse",
+      "status": "todo",
+      "syncedTo": "D-1234",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsList.tsx",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "functions/jobs/index.ts",
+        "functions/jobs/[id].ts",
+        "functions/api/[[path]].ts",
+        "client/index.html",
+        "docs/plans/PERF-jobs-lighthouse.md",
+        "docs/plans/tasks/1462-PERF-jobs-lighthouse.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1234 CEO review: #5051 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, simulated 4G, 4x CPU, cache-busted: /jobs performance 39 single run (title: 46 three-run) vs 90 bar and 73 best in class (Naukri); LCP 11.04s single run (title: 11.23s) vs 2.5s bar and 3.71s best in class (LinkedIn); FCP 9.95s, TBT 681ms, CLS 0.0419 (highest on site, inside 0.1 bar); desktop 60 / LCP 4.16s. Related #4987 (live QA /jobs LCP 4204ms), #4818 (list fetched twice), #3661 (country in edge cache key). The live-QA budget rows PERF-jobs-lcp and PERF-jobs-lcp-live are done (LCP 2824ms, usable 4568ms); this row is the Lighthouse benchmark. Code: client/src/pages/jobs/JobsResultsPage.tsx, JobsResultsList.tsx, JobsResultsDetail.tsx; functions/jobs/index.ts, functions/jobs/[id].ts; functions/api/[[path]].ts; client/index.html (streamed /jobs snapshot). PR #4909 (draft, conflicting) carries the signed-in-panel split for #4817; land or supersede it. Fix per packet docs/plans/PERF-jobs-lighthouse.md: land or supersede PR #4909 so public job search does not wait for signed-in panels, stop the first list being fetched twice (#4818), keep the country in the edge cache key (#3661), measure with the same instrument before and after, target 90 performance and 2.5s LCP above 73 / 3.71s. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-jobs-lighthouse.md."
+    },
+    {
+      "id": "PERF-job-page-perf",
+      "title": "P0 Job page mobile Lighthouse performance 35 vs 59 best in class: TBT 1402ms and 7518ms main-thread work (#5049, #5052)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-job-page-perf.md",
+      "tier": 2,
+      "lane": "perf-job-page-perf",
+      "branch": "agent/queue/perf-job-page-perf",
+      "status": "todo",
+      "syncedTo": "D-1235",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobDescription.tsx",
+        "client/src/pages/jobs/jobDescription.test.tsx",
+        "functions/jobs/[id].ts",
+        "client/src/main.tsx",
+        "docs/plans/PERF-job-page-perf.md",
+        "docs/plans/tasks/1463-PERF-job-page-perf.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1235 CEO review: #5049, #5052 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, simulated 4G, 4x CPU, cache-busted, three runs, worst of three: job page https://skipwait.me/jobs/452421-senior-full-stack-engineer performance 35 (runs 35/35/41) vs 90 bar and 59 best in class (Wellfound); FCP 9.03s, TBT 1402ms, CLS 0.0011, bootup 3138ms, main-thread 7518ms; desktop 57 / LCP 5.33s vs landing 96 / 1.08s. Job page LCP fix (PR #5421, f0a1f013c) and CLS fix (PR #5413, c1ab0fadf) landed 24 Dec; this row is the remaining score (main-thread work and script weight). Code: client/src/pages/jobs/JobsResultsDetail.tsx, JobsResultsPage.tsx, JobDescription.tsx; functions/jobs/[id].ts; client/src/main.tsx. Fix per packet docs/plans/PERF-job-page-perf.md: re-measure first with the same instrument, cut the job page's main-thread work and script weight (route-split what the page does not need on first paint, defer non-critical work, remove the unused JavaScript the audit names), record before and after numbers, target 90 and above 59. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-job-page-perf.md."
+    },
+    {
+      "id": "A11Y-job-page-name-mismatch",
+      "title": "P1 Job page mobile a11y: label-content-name-mismatch at 390 in all three runs (#5055)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/A11Y-job-page-name-mismatch.md",
+      "tier": 2,
+      "lane": "a11y-job-page-name-mismatch",
+      "branch": "agent/queue/a11y-job-page-name-mismatch",
+      "status": "todo",
+      "syncedTo": "D-1236",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/A11Y-job-page-name-mismatch.md",
+        "docs/plans/tasks/1464-A11Y-job-page-name-mismatch.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1236 CEO review: #5055 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, 390px, three runs: label-content-name-mismatch on the job page fails in all three mobile runs and not at desktop; non-critical, accessibility score 100; every other surface (landing, /jobs, sign-in, ask, plans, billing) scores 100 at 390 and desktop with zero failing audits. Fix per packet docs/plans/A11Y-job-page-name-mismatch.md: find the control the audit names on the job page at 390 and make its visible text and accessible name agree (WCAG 2.5.3) without changing what it does; red-first test pinning the accessible name; re-run Lighthouse accessibility at 390 and desktop and record zero failing audits. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/A11Y-job-page-name-mismatch.md."
+    },
+    {
+      "id": "QUALITY-unmeasured-lines",
+      "title": "P1 Three quality-bar lines are unmeasured: INP, Play crash-free and ANR, data safety answers (#5056)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-unmeasured-lines.md",
+      "tier": 2,
+      "lane": "quality-unmeasured-lines",
+      "branch": "agent/queue/quality-unmeasured-lines",
+      "status": "todo",
+      "syncedTo": "D-1237",
+      "dependsOn": [],
+      "owns": [
+        "docs/DESIGN-BENCHMARK-AUDIT.md",
+        "docs/DESIGN-BENCHMARKS.md",
+        "scripts/perf-budget.mjs",
+        "docs/plans/QUALITY-unmeasured-lines.md",
+        "docs/plans/tasks/1465-QUALITY-unmeasured-lines.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1237 CEO review: #5056 — measured context 23 Dec 2026, sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372: (1) INP 200ms or under has no lab metric (Lighthouse 12.8.2 has no INP score; CrUX/PSI returns 429 without a key; lab proxy TBT landing 933ms, job page 1402ms, ask 1104ms, billing 1188ms at 4x CPU); (2) crash-free sessions 99.9% and ANR under 0.47% have no Play Console data (Android app not in Play); (3) data safety and policy answers are not filled (Play listing form not filled). Fix per packet docs/plans/QUALITY-unmeasured-lines.md: add a scripted interaction trace (tap, search submit, ask submit, checkout tap) that records INP at 4x CPU or read CrUX once there is traffic and an API key; record the Play vitals once the app is published; complete the data-safety form against what the app actually collects (accounts, resumes, payments, analytics) and check it line by line against the SDK list; write each number, source, date and sample into docs/DESIGN-BENCHMARK-AUDIT.md and docs/DESIGN-BENCHMARKS.md, stating a zero where the number is zero. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUALITY-unmeasured-lines.md."
+    },
+    {
+      "id": "PERF-explore-one-search",
+      "title": "A page that looks ready keeps working: /explore fires two /api/search calls and two /api/companies calls for one query, and /plans can wedge the main thread on the next navigate (#4999)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-one-search.md",
+      "tier": 2,
+      "lane": "perf-explore-one-search",
+      "branch": "agent/queue/perf-explore-one-search",
+      "status": "todo",
+      "syncedTo": "D-1232",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/lib/companyDirectory.ts",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/PERF-explore-one-search.md",
+        "docs/plans/tasks/1461-PERF-explore-one-search.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1232 CEO review: #4999 — measured 24 Dec 2026 on live web/API 7cd82f1f6, /explore?q=wipro at 390x844, fresh profile, Playwright network log: /api/search?q=wipro&locationDetails=1&typos=1 at 2.63s then /api/search?q=wipro&loc=India&locationDetails=1&locDefault=1&typos=1 at 3.36s (same query searched twice); /api/companies twice at 2.63s. Issue #4999 (23 Dec 2026, build bf8938515): /plans rendered and readable, then a normal navigation to /reviewer-sign-in 3-4s after load hung past 100s ('tab 1 is busy running the page's own JavaScript'); identical sign-in on a fresh lease took 27s; two occurrences, one with data. Code: client/src/pages/Explore.tsx:170,211 passes preferredLocation = useDefaultedPreferredLocation() to useUniversalSearch; client/src/lib/useLocationDefault.ts:41-42,49 fills the country with source network when the lookup answers, so the first search fires with no location and the second when the country lands; /jobs already waits (client/src/pages/jobs/JobsResultsPage.tsx:167,208 awaitingDefault); client/src/lib/companyDirectory.ts:33,51 is called by Explore.tsx:113 and Ask.tsx:72; /plans renders PlansV2Connected (client/src/App.tsx:349). Fix per packet: wait for the default-location lookup to settle (bounded by LOCATION_DEFAULT_TIMEOUT_MS 2500ms) before the first /api/search on /explore, one /api/companies read per page load, reproduce the /plans wedge with a profile first and fix or record it; red-first tests; before/after network log and Lighthouse. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-one-search.md."
+    },
+    {
+      "id": "GROWTH-signup-attribution",
+      "title": "Signup attribution: store the journey campaign/channel on the account and split signups in admin (#4845)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-signup-attribution.md",
+      "tier": 2,
+      "lane": "growth-signup-attribution",
+      "branch": "agent/queue/growth-signup-attribution",
+      "status": "todo",
+      "syncedTo": "D-1245",
+      "dependsOn": [],
+      "owns": [
+        "drizzle/schema.ts",
+        "drizzle/deploy/0188_signup_attribution.sql",
+        "shared/signupAttribution.ts",
+        "shared/signupAttribution.test.ts",
+        "server/signupAttribution.ts",
+        "server/signupAttribution.test.ts",
+        "server/accountPreferences.ts",
+        "server/accountPreferences.test.ts",
+        "server/privateReferralRoutes.ts",
+        "server/referralOperatingSystemRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/lib/useSignupAttributionSync.ts",
+        "client/src/lib/useSignupAttributionSync.test.ts",
+        "client/src/App.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/GoalSignupAttributionPanel.tsx",
+        "client/src/pages/goal/admin-ops/GoalSignupAttributionPanel.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "docs/plans/GROWTH-signup-attribution.md",
+        "docs/plans/tasks/1460-GROWTH-signup-attribution.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
     }
   ]
 }

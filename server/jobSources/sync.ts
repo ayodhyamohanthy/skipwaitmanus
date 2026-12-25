@@ -38,7 +38,7 @@ export {
   createDrizzleCatalogSyncStore, dueOldestFirst, dueBusyFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
   JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
   JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
-  planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
+  NO_PASS, planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
   type CatalogDuplicateRow, type CatalogDedupePlan,
 } from "./catalogSyncStore";
 

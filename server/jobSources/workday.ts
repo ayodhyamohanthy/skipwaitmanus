@@ -20,6 +20,7 @@
 import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
 import { fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
 import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
+import { boardCursorValue, boardPassStartedAt } from "./boardCursor";
 
 export const WORKDAY_PAGE_SIZE = 20;
 
@@ -297,6 +298,11 @@ export async function fetchWorkdayJobBoard(
   // read across consecutive sweeps instead of being restarted from the top and never finishing.
   let offset = workdayCursorOf(source.etag);
   const resumed = offset > 0;
+  // JOBS-absence-by-pass (owner, 24 Dec 2026): the stamp of the pass this read belongs to, carried across slices in
+  // the cursor. A read that starts at the top begins a pass; a resumed read keeps the one it was already in. It is
+  // taken once, at the read's start, because every slice of one read belongs to the same pass - including the tail
+  // return below, which is outside the page loop.
+  const passStartedAt = boardPassStartedAt(source.etag) ?? new Date(opts.now?.() ?? Date.now());
   let pagesRead = 0;
   while (pagesRead < budget) {
     // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
@@ -305,7 +311,7 @@ export async function fetchWorkdayJobBoard(
     const readyAt = workdayHostReadyAt(target.host);
     if (readyAt > now) {
       if (pagesRead === 0) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     // Never back to back: hold the host's minimum interval before each request after the first.
     const last = hostLastRequestAt.get(target.host);
@@ -321,7 +327,7 @@ export async function fetchWorkdayJobBoard(
     // must not be read off it. The flag, not the key, is what distinguishes the two shapes.
     if (read.ok && read.notModified) {
       if (pagesRead === 0) return { ok: false, reason: "http_error", status: 304 };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     if (!read.ok) {
       // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
@@ -332,13 +338,13 @@ export async function fetchWorkdayJobBoard(
         return { ok: false, reason: "http_error", status: read.status, ...(read.retryAfterMs === undefined ? {} : { retryAfterMs: read.retryAfterMs }) };
       }
       if (pagesRead === 0) return { ok: false, reason: read.reason };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     bytes += read.bytes;
     const postings = workdayPagePostings(read.payload);
     if (!postings) {
       if (pagesRead === 0) return { ok: false, reason: "invalid_payload" };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     if (boardTotal === null) boardTotal = workdayPageTotal(read.payload);
     pagesRead += 1;
@@ -373,5 +379,5 @@ export async function fetchWorkdayJobBoard(
   // publication said complete over its last 96. Only a read that started at offset 0 and reached the end in one pass
   // may close what it did not return; a resumed read never closes, and the nine-hour absence rule retires what really
   // vanished.
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished && !resumed, passComplete: finished };
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : boardCursorValue(offset, passStartedAt), whole: finished && !resumed, passComplete: finished };
 }

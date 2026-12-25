@@ -51,4 +51,20 @@ You may change:
 
 ## Status
 
-- PICKER-red-main-starvation: todo — registered by CEO review (D-1231), 24 Dec 2026, main `bcff1ab31`.
+- PICKER-red-main-starvation: in review — Claude Code · db76 — 2026-12-25 — branch agent/queue/picker-red-main-starvation.
+  - Built as §1 says: during `running-after-red` with no fix in flight, the picker hands out `fix-main` for `mainCi.sha` on `fixMainLockOf(sha)`, with the same parent and from rules as for `red`.
+    - The claimant's own lock gives `continue`.
+    - A lock someone is still pushing to gives the wait, which now names its holder.
+    - `--task` refuses with the red-main sentence.
+    - `red`, `green`, `running`, lock naming and `ciStateFromRuns` are unchanged.
+    - The heartbeat helpers already received main's red commit during `running-after-red`.
+  - One finding changed where "merged after `mainCi.at`" is read. GitHub deletes a lock's branch when its pull request merges (`delete_branch_on_merge` is on; #5468 and #5456 left no `fix-main` branch), and the picker fetches with `--prune`, so merged locks are almost never in `branches`.
+    - The picker therefore also reads the merged `fix-main` pull requests it already loads: `fixMainMergesOf`, passed from `state()` into `pickNextTask` in `scripts/next-task.mjs`, using `merged_at`.
+    - A merged lock branch that survives still counts, by the same clock as an open lock.
+    - If merges cannot be read, or the red run has no time while merges are on record, today's wait stands. A second `fix-main` is never handed out on a guess.
+  - Tests: `scripts/nextTask.test.ts` has 9 new cases.
+    - On origin/main, 6 fail for their stated reason: it builds instead of `fix-main`, gives no `continue` for the claimant's own lock, no `--task` refusal, and a generic wait that names neither the holder nor the landed lock.
+    - The guards for unknown merges and for `running`/`green` pass both before and after the change, as they should.
+    - Two CLI fixtures had main in `running-after-red` with nobody fixing it, a state that now hands out the fix. `scripts/nextTaskCliOutputDrain.test.ts` and `scripts/nextTaskClaimTaskCli.test.ts` now serve a `fix-main` pull request merged after the red run, so they still reach WAIT and BUILD B with every assertion kept. Both files were added to `owns`.
+    - All 76 picker-related test files pass: 1,384 tests.
+  - Acceptance 3: the real read-only preview, with only main's CI answer replaced by a `running-after-red` pair on main `60a531f8b`, printed `NEXT: FIX RED MAIN (P0) — 60a531f8` on lock `agent/queue/fix-main-60a531f8`. Every other read was live, and nothing was claimed.
