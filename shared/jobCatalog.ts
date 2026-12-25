@@ -119,8 +119,9 @@ export const catalogJobSchema = z
     publishedAt: z.string().datetime().nullable(),
     /**
      * SEO-job-posting-required-fields (owner, 24 Dec 2026): when the sweep last saw this posting still on
-     * its board. Optional and additive, so an older recorded response still parses; it is the only date
-     * the job page can honestly turn into a `validThrough` (shared/jobPostingValidity.ts).
+     * its board. Optional and additive, so an older recorded response still parses. JOBS-full-read (25 Dec 2026):
+     * the job page derives `validThrough` from `lastFullReadAt` (jobsResultsJobSchema), never from this timestamp,
+     * which a 304 moves.
      */
     lastSeenAt: z.string().datetime().nullable().optional(),
   })

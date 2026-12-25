@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorSignInReturnTo, referrerSignInHref } from "@/lib/referrerSignIn";
 import { recordReferDoorAnswer, recordReferDoorSignInStart } from "@/lib/referDoorTelemetry";
 import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER, type ReferDoorAnswer } from "@shared/referDoorContent";
 
@@ -25,7 +25,9 @@ export function PolicyCheck() {
   const [answer, setAnswer] = useState<ReferDoorAnswer | null>(null);
   // D-973: a signed-out referrer entry hands the door a safe same-origin return target; the
   // prerender has no window, and safeReturnTo inside referrerSignInHref rejects anything unsafe.
-  const returnTo = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("returnTo") ?? "";
+  // REFER-door-arrival-return (D-1269): a valid arrival request wins over returnTo, so Yes and
+  // Not sure keep the request the email link named.
+  const returnTo = typeof window === "undefined" ? "/referrer-setup" : referDoorSignInReturnTo(window.location.search);
 
   const choose = (next: ReferDoorAnswer) => {
     setAnswer(next);
@@ -73,7 +75,7 @@ export function PolicyCheck() {
           <div className="mt-3">
             <GoalButton variant="primary" asChild>
               <a
-                href={referrerSignInHref(returnTo || "/referrer-setup")}
+                href={referrerSignInHref(returnTo)}
                 data-testid="refer-commit"
                 onClick={() => recordReferDoorSignInStart()}
               >
