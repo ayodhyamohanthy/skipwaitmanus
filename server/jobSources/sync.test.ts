@@ -46,7 +46,8 @@ function fakeStore() {
     loadSources: Array<[]>;
     applyFetch: Array<Parameters<CatalogSyncStore["applyFetch"]>>;
     markFetchFailed: Array<Parameters<CatalogSyncStore["markFetchFailed"]>>;
-  } = { loadSources: [], applyFetch: [], markFetchFailed: [] };
+    noteFetchFailure: Array<Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>>;
+  } = { loadSources: [], applyFetch: [], markFetchFailed: [], noteFetchFailure: [] };
   return {
     calls,
     async loadSources() { calls.loadSources.push([]); return [verified]; },
@@ -56,6 +57,7 @@ function fakeStore() {
       return { applied: true, closed: publication.notModified ? 0 : 2, count: publication.notModified ? expected.lastCount ?? 0 : publication.jobs.length };
     },
     async markFetchFailed(...args: Parameters<CatalogSyncStore["markFetchFailed"]>) { calls.markFetchFailed.push(args); },
+    async noteFetchFailure(...args: Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>) { calls.noteFetchFailure.push(args); },
   } satisfies CatalogSyncStore & { calls: typeof calls };
 }
 
@@ -122,6 +124,14 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(SYNCABLE_SOURCE_STATUSES).toContain("verified");
     expect(SYNCABLE_SOURCE_STATUSES).toContain("failing");
     expect(SYNCABLE_SOURCE_STATUSES).not.toContain("unverified");
+  });
+
+  // OPS-dead-source-status (owner, 25 Dec 2026): a board that is gone is not a retry. Nothing a run does may read it,
+  // and no successful read may walk it back - the two exits are a repoint and a person's status change.
+  it("never sweeps a dead source, and a successful read leaves it dead", () => {
+    expect(SYNCABLE_SOURCE_STATUSES).not.toContain("dead");
+    expect(statusAfterSuccessfulFetch("dead")).toBe("dead");
+    expect(statusAfterSuccessfulFetch("failing")).toBe("verified");
   });
 
   it("restores a failing source after the next successful fetch (F3)", async () => {
@@ -803,5 +813,42 @@ describe("the resume cursor in a source etag", () => {
     expect(boardCursorOffset("cursor:")).toBeNull();
     expect(isPartialBoardCursor('W/"Original"')).toBe(false);
     expect(isPartialBoardCursor("cursor:20")).toBe(true);
+  });
+});
+
+// OPS-source-failure-record (25 Dec 2026): a source that goes quiet must say why. Three ways it can: a read that
+// answers badly, a read that is refused or throttled, and a read that throws. Before this only the first left any
+// trace, and that trace was the word "failing" with nothing behind it.
+describe("a failed read leaves the reason on the row", () => {
+  const failing = async () => new Response("nope", { status: 500 });
+  const refused = async () => new Response("forbidden", { status: 403 });
+
+  it("records the kind, the reason and the status when the read fails", async () => {
+    const store = fakeStore();
+    await syncOneSource(verified, store, new Date("2026-12-25T00:00:00Z"), failing);
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    const failure = store.calls.markFetchFailed[0][2];
+    expect(failure).toContain("passing: http_error");
+    expect(failure).toContain("status 500");
+  });
+
+  it("records a refusal without marking the board failing, because a 403 is the host's answer, not the board's state", async () => {
+    const store = fakeStore();
+    const outcome = await syncOneSource(verified, store, new Date("2026-12-25T00:00:00Z"), refused);
+    expect(outcome).toMatchObject({ ok: false, held: "refused" });
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(store.calls.noteFetchFailure).toHaveLength(1);
+    const failure = store.calls.noteFetchFailure[0][1];
+    expect(failure).toContain("refused: http_error");
+    expect(failure).toContain("status 403");
+  });
+
+  it("records a read that threw, and the sweep keeps going", async () => {
+    const store = fakeStore();
+    const run = createJobCatalogSync(store, () => true, { read: async () => { throw new Error("socket hang up"); }, writers: 1 });
+    const out = await run({ nowMs: Date.parse("2026-12-25T00:00:00Z") } as never);
+    expect(out.failed).toBe(1);
+    expect(store.calls.noteFetchFailure).toHaveLength(1);
+    expect(store.calls.noteFetchFailure[0][1]).toBe("threw: socket hang up");
   });
 });

@@ -634,14 +634,14 @@ function invalidSearchMessage({ query, invalidReason }: UniversalSearchState): s
  * the error state's retry line (the client filter below keeps working). Events
  * carry no query text, and no state reads availability (D-176).
  */
-/** Discovered-candidate logo: the CSP allows same-origin images only, so a Commons logo can be blocked; a blocked or broken logo degrades to the company's initial, never a broken image. */
+/** Discovered-candidate logo: the server serves a same-origin /company-logo/ path (PERF-explore-company-logos), so the row makes no third-party request; a missing, slow or broken logo degrades to the company's initial, never a broken image. */
 function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const initial = <span aria-hidden="true" data-testid="company-discovery-initial" className="grid size-5 shrink-0 place-items-center rounded-sm bg-g-surface-hover text-[10px] font-semibold text-g-ink-3">{(name.trim().charAt(0) || "?").toUpperCase()}</span>;
   if (!logoUrl || broken) return initial;
-  // The initial stays until the logo has actually painted: a slow or hung Commons
-  // request leaves the initial behind, never a blank box; a blocked or broken logo
+  // The initial stays until the logo has actually painted: a slow or hung same-origin
+  // request leaves the initial behind, never a blank box; a missing or broken logo
   // errors into the same initial.
   return (
     <span className="relative grid size-5 shrink-0 place-items-center">

@@ -9,6 +9,7 @@ import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import { isSourceAdmitted } from "./sourceAdmission";
 import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
+import type { BoardPassEnd } from "./boardCursor";
 
 /**
  * Some employers publish Greenhouse jobs with their own career-site URL template, and the payload's
@@ -148,7 +149,10 @@ export type FetchJobBoardResult =
   // read could never have seen.
   // `whole` says this read reached the end of the board in one pass; `passComplete` says a pass over the board has
   // now landed, which is what lets a company page say "complete" and keep saying it while the next pass runs.
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean }
+  // JOBS-absence-by-pass: `passComplete` is `true` when the read reached the board's own end, `"end"` when the read
+  // was itself a whole pass over the board, and `"cap"` when a pass ended at a provider ceiling and so read no whole
+  // board. The string values carry a distinction a boolean cannot: only a cap end may not close anything.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd }
   | { ok: true; notModified: true; bytes: 0; etag: string }
   // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
   // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.

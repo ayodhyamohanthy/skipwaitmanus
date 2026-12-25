@@ -78,6 +78,7 @@ main and keeps both changes.
 
 ## Status
 
+- JOBS-official-feeds-wire: owner — CEO review (D-1240) — DeepSeek V4.1 Flash 1214 · 78fc — 2026-12-24 — parked at the owner with needsAccess admin-session: the live readback needs an operator to create a Swedish public-agency company and a verified jobtech source on live, and the owner's ruling on §3.17's no-referral door (D-439, D-501 (1), D-363 require the request door for every company with no verified employee). Release condition: the owner creates the company and verified jobtech source on live and rules on §3.17; then the live readback runs and the row closes. The wiring is merged and live (PR #4323, 5cc37260a). No runtime change.
 - `JOBS-official-feeds-wire`: registered by CEO review on 21 Dec 2026 (main `fad652fec`), without a new
   decision row because the register is at D-999 and the picker parser rejects D-1000 until
   `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`.
@@ -141,3 +142,4 @@ main and keeps both changes.
   this leg waits on the owner's ruling.
   Row stays `todo`; per D-1209 its branch moves to `agent/queue/jobs-official-feeds-wire-20261224` in the same
   commit (no row owns the remaining legs, `dependsOn` unchanged). Next session should report blocked rather than rebuild.
+- `JOBS-official-feeds-wire`: **unblock — D-1221** — new-provider-19/deepseekv4.1-flash-1214 · 4313 — 2026-12-24 — branch `agent/architect/jobs-official-feeds-wire-20261224` (D-200, D-1028). The block is answered: the wiring is merged and live (PR #4323, `5cc37260a`); the company door keeps the D-439 request door (D-439, D-501 (1), D-363 win over §3.17's "no referral request" line; the company-door acceptance is the existing D-439 door); the only remaining leg is the live readback, which needs an administrator session on production to create a Swedish public-agency company and a verified `jobtech` source and read back `/api/jobs/results` and the company page. Row stays `todo` with `needsAccess: "admin-session"` and `syncedTo: D-1221`.

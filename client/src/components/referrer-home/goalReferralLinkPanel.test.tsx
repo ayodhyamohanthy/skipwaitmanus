@@ -217,7 +217,10 @@ describe("U2: switch on, the panel renders the server payload", () => {
     const kit = await screen.findByRole("region", { name: "Referrer DM reply and bio kit" });
     expect(panel.compareDocumentPosition(kit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(kit).getByRole("img", { name: `QR code for ${ORIGIN}/refer/wipro/${GENERATED}` })).toBeTruthy();
-    expect(within(kit).getAllByRole("button", { name: "Copy snippet" })).toHaveLength(3);
+    expect(within(kit).getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(3);
+    expect(within(kit).getByRole("button", { name: "Copy snippet: Polite LinkedIn / WhatsApp DM Auto-Reply" })).toBeTruthy();
+    expect(within(kit).getByRole("button", { name: "Copy snippet: LinkedIn Bio / Featured One-Liner" })).toBeTruthy();
+    expect(within(kit).getByRole("button", { name: "Copy snippet: Email Signature & Community Status" })).toBeTruthy();
     expect(callsTo(fetchMock, "/api/referrer-fast-track/me")).toHaveLength(1);
     assertGoalPage(container, HOME_GOAL);
     // D-180 wording on the referrer home: referral requests, never "asks" or credits.

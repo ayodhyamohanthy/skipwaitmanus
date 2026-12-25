@@ -71,6 +71,18 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
  * subscribe, nothing behind a login, no form submission. If a host's robots or terms change, its admission is
  * withdrawn rather than grandfathered.
  */
+// JOBS-sf-hosts (owner, 25 Dec 2026): two more tenants whose boards are the employer's own public careers site.
+// careers.hcltech.com is HCLTech's SuccessFactors Career Site Builder front end (its /go/India/<id>/ URLs are CSB's
+// shape, and its page loads SuccessFactors assets); jobs.sap.com is SAP's own SuccessFactors search. Both are read the
+// same way as Deloitte: the server-rendered /search/?q=&startrow=N page, no login, no form. Measured 25 Dec 2026 from
+// a browser, not yet from the catalog's client: HCLTech's search page renders its shell with no postings to a plain
+// fetch, so its admission is a trial the first create either confirms or refuses, and SAP's page is mid-migration to a
+// new careers site. If either refuses, its admission is withdrawn rather than grandfathered.
+// JOBS-sf-withdrawn (owner, 25 Dec 2026): "Withdraw HCLTech and SAP now. invalid_payload and http_error on a trial
+// admission, twice, is exactly the outcome I wrote the withdrawal rule for." Both were admitted on 25 Dec as trials and
+// both refused on the create that followed: careers.hcltech.com answered invalid_payload (its search page renders its
+// shell with no postings to our fetch, as the admission comment warned it might) and jobs.sap.com answered http_error.
+// A trial admission that refuses is withdrawn rather than grandfathered.
 export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] as const;
 
 /**
@@ -150,11 +162,46 @@ export function phenomHostAdmitted(host: string): boolean {
   return admittedPhenomHosts.some(entry => entry.toLowerCase() === host.toLowerCase());
 }
 
+// JOBS-workday-targets (owner, 25 Dec 2026): "Barclays, Nvidia, BrowserStack as Workday targets ... admitting a public
+// board is a read, not a commitment." Two of the three landed here at once; Nvidia is the one-line follow-up, on top of
+// the walk fix, because its board reports exactly 2,000 - the cap that made Genpact's walk climb - so admitting it
+// before the walk ends at its own end would only buy a fifth non-terminating walk.
+//   barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays  total 409, first "VP, Technology & Operations Executive Re..."
+//   browserstack.wd3.myworkdayjobs.com/External                   total 19,  first "Account Manager - Commercial Sales"
+// Both totals were read 25 Dec 2026 over the CXS search endpoint from a browser, not yet from the catalog's client.
+// browserstack is the tenant that answered 429 `cf-mitigated: challenge` to our Node client on 22 Dec while curl got
+// 200, so a throttled sweep on it is the site's answer to us and not a reader fault: the lane leaves it alone and
+// writes nothing, exactly as D-1099 records. Nvidia carries the same 429 history, so it is admitted to be read and not
+// promised to publish: a challenged sweep writes nothing.
+// JOBS-workday-nvidia (owner, 25 Dec 2026): the fourth of the three lands with the walk fix, read the same way on 25 Dec
+//   nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite   total 2000 (its cap, so a floor, never a size), first
+//                                                          "Senior Data Engineer, Operational Excellence - EDA
+//                                                          Infrastructure"; posting page 200 at
+//                                                          /en-US/NVIDIAExternalCareerSite/job/... with a JobPosting
+//                                                          block; robots.txt 200, `Allow: /NVIDIAExternalCareerSite/`,
+//                                                          `Disallow: /refreshFacet/`.
+// A board that reports the cap is exactly the board a cap end must not close anything on, which is why this line is on
+// top of #5471 rather than beside it.
+// This is a SECOND board, not the company's own. nvidia.com/careers links to jobs.nvidia.com, which is Eightfold, and
+// that is the canonical one. The Workday tenant is additional inventory, admitted because it is still updating - not
+// because we chose it over the board the company points at, and nobody should read this entry as that choice.
+// It is updating: the newest posting carries datePosted 2026-12-24 on its posting page, and a sample of 140 distinct
+// postings across 7 pages at fixed offsets (0, 200, 600, 1000, 1400, 1800, 1980) found 120 of them inside 30 days,
+// 85.7%. That is a SAMPLE, not a whole-board count - the full walk was refused partway - so 85.7% is not a property of
+// all 2,000 postings.
+// The 429 at 1.1s pacing is this host's known behaviour, not a surprise: a paced burst of about 15 requests in 40
+// seconds was refused, the same cf-mitigated challenge browserstack serves. Nvidia will therefore read partially on
+// most sweeps, and that is the accepted outcome - a challenge writes nothing and does not fail the board. Do not raise
+// the pacing to get a whole walk: 1,800 of 2,000 postings every sweep is worth more than a board blocked for a day
+// trying to read all of them.
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
   "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
   "postman.wd108.myworkdayjobs.com/careers",
+  "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+  "browserstack.wd3.myworkdayjobs.com/External",
+  "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
 ] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
@@ -173,6 +220,49 @@ export function workdayTargetAdmitted(target: { host: string; site: string | nul
   if (!target.site) return false;
   const wanted = `${target.host}/${target.site}`.toLowerCase();
   return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted);
+}
+/**
+ * JOBS-careers-page-provider (D-1211, 24 Dec 2026): employer sites we do not read at all, by their own terms or by the
+ * bot protection they put in front of our client. Admission elsewhere in this file says what may be read; this list
+ * says what may not, whatever provider or token names it. An entry covers the host and every host under it
+ * (`hcltech.com` covers `careers.hcltech.com`), because the terms are the company's, not one host's. Each entry names
+ * the page it was measured on, so the refusal is checked and withdrawn when that page changes, never grandfathered.
+ */
+export type RefusedCareerHost = {
+  host: string;
+  kind: "terms" | "bot_challenge";
+  reason: string;
+  evidenceUrl: string;
+  measured: string;
+};
+export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  {
+    host: "hcltech.com",
+    kind: "terms",
+    reason: "HCLTech's terms of use, linked from every careers.hcltech.com page: \"Any use in any manner of manual or automated software, devices, techniques or other processes/procedures to 'crawl' or 'spider' any web pages contained in this Website is strictly prohibited\" and \"not to ... copy web pages or the content of this Website\"",
+    evidenceUrl: "https://www.hcltech.com/terms-use",
+    measured: "2026-12-24",
+  },
+  {
+    host: "wipro.com",
+    kind: "terms",
+    reason: "Wipro's disclaimer, linked from every careers.wipro.com page: \"No material from this site may be copied, modified, reproduced, republished, uploaded, transmitted, posted or distributed in any form without prior written permission from Wipro\"",
+    evidenceUrl: "https://www.wipro.com/disclaimer/",
+    measured: "2026-12-24",
+  },
+  {
+    host: "jobs.sap.com",
+    kind: "bot_challenge",
+    reason: "every posting page answers our client 403 with a Cloudflare \"Just a moment...\" challenge, so a posting can never be read or checked; we do not defeat bot protection (owner, 22 Dec 2026), and D-524 already records SAP's terms against SuccessFactors reads",
+    evidenceUrl: "https://jobs.sap.com/en/jobs/sitemap.xml",
+    measured: "2026-12-24",
+  },
+];
+/** The refusal that covers a host (the entry itself or any host under it), or null. Never a suffix-of-label match. */
+export function refusedCareerHost(host: string): RefusedCareerHost | null {
+  const wanted = String(host ?? "").trim().toLowerCase().replace(/\.$/, "");
+  if (!wanted) return null;
+  return REFUSED_CAREER_HOSTS.find(entry => wanted === entry.host || wanted.endsWith(`.${entry.host}`)) ?? null;
 }
 export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)[number];
 

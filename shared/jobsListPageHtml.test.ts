@@ -2,7 +2,7 @@
 // numbered page links the app renders, so crawlers and agents without JavaScript can read and follow them.
 import { describe, expect, it } from "vitest";
 import { EMPTY_JOBS_RESULTS_FACETS, readJobsResultsUrl, type JobsResultsResponse } from "./jobsResults";
-import { jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell } from "./jobsListPageHtml";
+import { JOBS_FIRST_SCREEN_ID, JOBS_FIRST_SCREEN_MARKUP, jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell, withDeferredEntryScript, withJobsFirstScreen } from "./jobsListPageHtml";
 import { jobPath } from "./jobPath";
 
 const job = {
@@ -90,6 +90,31 @@ describe("renderJobsListPage", () => {
     expect(jobsListCanonicalUrl(3)).toBe("https://skipwait.me/jobs?page=3");
     expect(renderJobsListPage(SHELL, page(), { q: "" }, null, 1)).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
     expect(renderJobsListPage(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
+  });
+});
+
+describe("PERF-jobs-lighthouse first screen", () => {
+  it("inserts the styled first screen right after <body>, once, with the same heading and subtitle React renders", () => {
+    const html = withJobsFirstScreen(SHELL);
+    expect(html.indexOf(`id="${JOBS_FIRST_SCREEN_ID}"`)).toBeGreaterThan(html.indexOf("<body>"));
+    expect(html.indexOf(`id="${JOBS_FIRST_SCREEN_ID}"`)).toBeLessThan(html.indexOf('<div id="root">'));
+    expect(html).toContain('<h1 class="text-g-display text-g-ink">Browse roles worth a referral.</h1>');
+    expect(html).toContain('<p class="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>');
+    expect(html).toContain(`<noscript><style>#${JOBS_FIRST_SCREEN_ID}{display:none}</style></noscript>`);
+    expect(withJobsFirstScreen(html)).toBe(html);
+    expect(withJobsFirstScreen("<html><head></head></html>")).toBe("<html><head></head></html>");
+    expect(JOBS_FIRST_SCREEN_MARKUP).toContain(`id="${JOBS_FIRST_SCREEN_ID}"`);
+  });
+
+  it("moves the built entry module script to the end of the body, after the first screen", () => {
+    const tag = '<script type="module" crossorigin src="/assets/index-AbC123.js"></script>';
+    const shell = SHELL.replace("</head>", `${tag}</head>`);
+    const html = withDeferredEntryScript(shell);
+    expect(html.split("</head>")[0]).not.toContain(tag);
+    expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf('<div id="root">'));
+    expect(html.endsWith(`${tag}</body></html>`)).toBe(true);
+    expect(withDeferredEntryScript(html)).toBe(html);
+    expect(withDeferredEntryScript(SHELL)).toBe(SHELL);
   });
 });
 
