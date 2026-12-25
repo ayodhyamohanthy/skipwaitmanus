@@ -91,14 +91,14 @@ function StageLine({ current }: { current: number }) {
 /** The one frame every state shares: the goal line is the only h1 on the page. */
 function Frame({ screen, stage, children }: { screen: string; stage: number; children: ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p>
       </header>
       <StageLine current={stage} />
       <div className="mt-6 max-w-[760px]">{children}</div>
-    </main>
+    </div>
   );
 }
 
