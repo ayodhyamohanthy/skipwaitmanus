@@ -120,6 +120,33 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingIsland()).toContain("__swLandingScrollY");
   });
 
+  // PERF-landing-perf: the mirror script runs while the parser is still inside the island, so reading
+  // window.scrollY there forced a full synchronous layout of the half-built page (29 ms on the Lighthouse rig,
+  // four times that on its simulated phone) inside the first parse task, before the first paint. On a fresh
+  // parse the page cannot have scrolled yet, and a reload or Back/Forward restore arrives as a scroll event,
+  // so the script records the position from scroll events only and never measures while parsing.
+  it("records pre-mount scroll from scroll events without reading layout while the page parses", () => {
+    const w = window as unknown as { __swLandingScrollY?: number };
+    const reads: string[] = [];
+    const originals = (["scrollY", "pageYOffset"] as const).map(key => [key, Object.getOwnPropertyDescriptor(window, key)] as const);
+    for (const [key] of originals) Object.defineProperty(window, key, { configurable: true, get: () => { reads.push(key); return 240; } });
+    delete w.__swLandingScrollY;
+    try {
+      new Function(LANDING_HERO_MIRROR_SCRIPT.slice("<script>".length, -"</script>".length))();
+      expect(reads).toEqual([]);
+      expect(w.__swLandingScrollY).toBeUndefined();
+      window.dispatchEvent(new Event("scroll"));
+      expect(reads.length).toBeGreaterThan(0);
+      expect(w.__swLandingScrollY).toBe(240);
+    } finally {
+      for (const [key, descriptor] of originals) {
+        if (descriptor) Object.defineProperty(window, key, descriptor);
+        else delete (window as unknown as Record<string, unknown>)[key];
+      }
+      delete w.__swLandingScrollY;
+    }
+  });
+
   // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script lives in
   // LANDING_HERO_MIRROR_SCRIPT. The generated landing must carry the exact script, once.
   it("keeps the hero's mirror script exactly once", () => {

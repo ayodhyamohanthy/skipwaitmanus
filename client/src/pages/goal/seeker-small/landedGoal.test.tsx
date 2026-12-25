@@ -71,6 +71,15 @@ describe("goal landed", () => {
     expect(document.body.textContent ?? "").not.toMatch(/\basks?\b/);
   });
 
+  // REQUEST-states-polish: a 503 whose message repeats the title showed "We could not load your referral
+  // requests." twice; the alert must show the title once.
+  it("shows the error title once when the failure message repeats it", async () => {
+    requestsState.fail = true;
+    renderPage();
+    await screen.findByRole("alert");
+    expect(screen.getAllByText("We could not load your referral requests.")).toHaveLength(1);
+  });
+
   it("says when the thank-you could not be delivered", async () => {
     sendState.delivered = false;
     renderPage();

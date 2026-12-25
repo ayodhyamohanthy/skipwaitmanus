@@ -21,16 +21,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
-    <!-- The owner-approved landing (Dec 7) renders its headline in SW Instrument Sans 500; preloading both
-         weights keeps the h1 from a late font-swap repaint on slow networks, which would become the LCP. -->
-    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
-    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
     <script>
-      // PERF-hero-static-island: the island paints before React, but not before its font. Painting it in a
-      // fallback face and swapping later reflows the headline (the landing's own reveal has waited for
-      // Instrument Sans since PERF-prerender-remount-lcp for exactly this reason). `visibility` keeps the
-      // space reserved, so the wait cannot shift anything; the script after the island removes it, and with
-      // JavaScript off the class is never added and the island simply shows.
       // PERF-hero-static-island: the hero island is prerendered outside #root so it paints before React.
       // A signed-in device must never see the public landing first (D-414 rule 2), so hide the island
       // here, in <head>, before the body is parsed: no flash of the landing for a signed-in person.
@@ -78,6 +69,13 @@
     <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}'></script>
   </head>
   <body>
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
+    <!-- The owner-approved landing (Dec 7) renders its headline in SW Instrument Sans 500. Preloading both weights
+         starts them with the page, so the h1 swaps from its metric-matched fallback early instead of late on a slow
+         network. PERF-landing-perf: they are declared here, first in <body>, not in <head>: Chrome holds the first
+         paint (up to about 100 ms) while a font preload from <head> is loading, and the hero island needs no font to
+         paint. From here the preload scanner still fetches them as early, and the paint no longer waits. -->
     <a id="sw-skip-link" class="sw-skip-link" href="#main-content">Skip to main content</a>
     <style>html.sw-boot #root{visibility:hidden}</style>
     <script>

@@ -78,12 +78,40 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # D-482 / FINAL-open-all §4.1: missing or malformed secrets stop the run before provider contact, naming only
+      # the keys. The demo passwords are masked here too, so nothing this lane types can appear in a log. The
+      # suspended password is required only while the ladder is on (NO_SHOW_EXPECTED=on, D-1165).
+      - name: Mask the demo passwords and refuse the run before any device when one is missing
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ secrets.REVIEWER_SUSPENDED_PASSWORD }}
+          NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
+        shell: bash
+        run: |
+          for value in "$REVIEWER_SEEKER_PASSWORD" "$REVIEWER_REFERRER_PASSWORD" "$REVIEWER_SUSPENDED_PASSWORD" "$BROWSERSTACK_ACCESS_KEY"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+          node --input-type=module -e '
+            import { missingDeviceSecrets } from "./scripts/browserstack-devices.mjs";
+            const missing = missingDeviceSecrets(process.env);
+            if (missing.length) {
+              console.log(`::error::Real-device run refused: missing or malformed repository secret(s): ${missing.join(", ")}. Nothing was dispatched and nothing can be charged.`);
+              process.exit(1);
+            }
+          '
+
       # D-482/D-065: the plan and the device list are read before any session exists, and the run is refused when the
-      # account has no free slot or too few minutes. Nothing is charged either way.
+      # account has no free slot or too few minutes. Nothing is charged either way. DEVICE_BUILD_NAME is passed so the
+      # Android SDK's browserstack.yml groups its sessions under this run's build, the same name the iOS path and the
+      # sessions summary use.
       - name: Resolve the devices and refuse the run when the plan cannot take it for free
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
         run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json --android-yml browserstack.yml
 
       # A deploy landing mid-run swaps the document under the device: run 51269370127 read one build at the gate and a
@@ -109,16 +137,6 @@ jobs:
             echo "::error::production is being redeployed ($first -> $second); refusing to measure a moving document"
             exit 1
           fi
-
-      - name: Mask the demo passwords
-        env:
-          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
-          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
-        shell: bash
-        run: |
-          for value in "$SEEKER" "$REFERRER"; do
-            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
-          done
 
       # NO-SHOW-ban (D-1141, D-1165): the ladder ships dark, and "dark" is a fact about the environment this run is
       # pointed at, not a promise in a pull request. With the switch off the endpoints do not exist, so a live
