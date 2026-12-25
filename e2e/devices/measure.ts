@@ -493,7 +493,8 @@ export type ClearanceBox = { x: number; y: number; width: number; height: number
  * sheet's scrolling body as covering Send when nothing did.
  */
 export type ControlClearance = {
-  control: string;
+  /** The button name the page received; null when the device bridge dropped the argument. */
+  control: string | null;
   found: boolean;
   box: ClearanceBox | null;
   bottomBar: ClearanceBox | null;
@@ -507,9 +508,12 @@ export type ControlClearance = {
 
 /**
  * The page-side reading. Self-contained, because Playwright serializes it into the page: it names nothing outside itself.
- * The control is the first visible button whose text or accessible label is exactly `name`.
+ * The control is the first visible button whose text or accessible label is exactly `name`. The name arrives inside an
+ * object: on the real iPhones (run 51688746759) a bare string argument never reached the page, while every object
+ * argument the other device reads pass did.
  */
-export function readControlClearance(name: string): ControlClearance {
+export function readControlClearance(argument: { name: string }): ControlClearance {
+  const name = typeof argument?.name === "string" ? argument.name : null;
   const round = (box: DOMRect) => ({ x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) });
   const shown = (element: Element) => {
     const box = element.getBoundingClientRect();
@@ -538,7 +542,7 @@ export function readControlClearance(name: string): ControlClearance {
     for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
     return (copy.textContent ?? "").trim().replace(/\s+/g, " ");
   };
-  const control = [...document.querySelectorAll("button")].find(element => shown(element)
+  const control = name === null ? null : [...document.querySelectorAll("button")].find(element => shown(element)
     && (spoken(element) === name || element.getAttribute("aria-label") === name)) ?? null;
   const bar = [...document.querySelectorAll("[data-goal-bottom-bar]")].find(shown) ?? null;
   const viewport = window.visualViewport;
@@ -561,11 +565,12 @@ export function readControlClearance(name: string): ControlClearance {
 
 /** Reads the control's clearance in the page. */
 export async function controlClearance(page: Page, name: string): Promise<ControlClearance> {
-  return page.evaluate(readControlClearance, name);
+  return page.evaluate(readControlClearance, { name });
 }
 
 /** Null when a tap at the control's centre reaches it; otherwise the sentence a failing step reports. */
 export function clearanceVerdict(reading: ControlClearance): string | null {
+  if (reading.control === null) return "the button name did not reach the page (the device bridge dropped the argument)";
   if (!reading.found) return `no visible "${reading.control}" button`;
   if (reading.clear) return null;
   return `"${reading.control}" is covered at its centre by ${reading.hit}`;
