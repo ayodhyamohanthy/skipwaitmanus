@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { activationFunnelSchema } from "@shared/activationFunnel";
 import { flowBaselineSchema } from "@shared/flowBaseline";
+import { signupAttributionSplitSchema, type SignupAttributionSplit } from "@shared/signupAttribution";
 import { ADMIN_ACCESS_MESSAGE, AdminAccessError, bandedRevenueSchema, type BandedRevenue } from "@/components/admin/adminApi";
 import { readApiJson } from "@/lib/apiResponse";
 
@@ -178,6 +179,22 @@ export async function loadFlowHealth(getToken: TokenSource): Promise<FlowHealthR
   const baseline = flowBaselineSchema.safeParse(healthPayload.baseline);
   const revenue = revenueSummarySchema.safeParse(revenuePayload.revenue);
   return { health: health.success ? health.data : EMPTY_FLOW_HEALTH, baseline: baseline.success ? baseline.data : null, revenue: revenue.success ? revenue.data : EMPTY_REVENUE };
+}
+
+// ---------- /admin/signup-attribution (D-1245) ----------
+
+export const SIGNUP_ATTRIBUTION_FALLBACK = "We could not load signup attribution";
+export type SignupAttributionRange = { from: string; to: string };
+
+/** The admin signup attribution split for a YYYY-MM-DD range (`to` exclusive). */
+export async function loadSignupAttribution(getToken: TokenSource, range: SignupAttributionRange): Promise<SignupAttributionSplit> {
+  const params = new URLSearchParams({ from: range.from, to: range.to });
+  const response = await fetch(`/api/admin/signup-attribution?${params.toString()}`, { headers: await bearer(getToken), credentials: "include" });
+  const payload = await readPayload(response, SIGNUP_ATTRIBUTION_FALLBACK);
+  if (!response.ok) throw new Error(errorFrom(payload, SIGNUP_ATTRIBUTION_FALLBACK));
+  const parsed = signupAttributionSplitSchema.safeParse(payload.split);
+  if (!parsed.success) throw new Error(SIGNUP_ATTRIBUTION_FALLBACK);
+  return parsed.data;
 }
 
 // ---------- /admin/schema ----------
