@@ -2,7 +2,7 @@
 
 **Registration only · 26 Dec 2026 · `todo` · Tier 2 · L1.** [D-PENDING](../decisions/D-PENDING-refer-request-verify-return.md) · `agent/queue/refer-request-verify-return` · no dependencies. Implementation needs a separate assignment.
 
-**Human:** A referrer clicks the referral-request email link and lands on the request. D-1269 (`REFER-door-arrival-return`) carries the request id through the door's Accept, Pass, Continue and header Sign in to `/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D<id>`, and after sign-in the referrer reaches `/referrer?request=<id>`. Two hops still drop it: a signed-in account without a verified work email is sent to `/verify` with no return target and lands on `/referrer-home` or `/referrer-setup` after verifying, and a signed-out visitor who clicks the `/referrer` page's header **Sign in** instead of the page's own buttons goes to the door with `returnTo=/referrer-setup`. The request they were notified about is not opened.
+**Human:** A referrer clicks the referral-request email link and lands on the request. D-1269 (`REFER-door-arrival-return`, merged as `303fd65af`, PR #5682) carries the request id through the door's Accept, Pass, Continue and header Sign in to `/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D<id>`, and after sign-in the referrer reaches `/referrer?request=<id>`. Two hops still drop it: a signed-in account without a verified work email is sent to `/verify` with no return target and lands on `/referrer-home` or `/referrer-setup` after verifying, and a signed-out visitor who clicks the `/referrer` page's header **Sign in** instead of the page's own buttons goes to the door with `returnTo=/referrer-setup`. The request they were notified about is not opened.
 
 ## Evidence (26 Dec 2026, main `337090d77`, live web and API `e6b826bc5673c8d8b6bda9dbf4a4671610e9265c`)
 
@@ -22,7 +22,8 @@ Code read on main:
 - `client/src/pages/goal/verify/GoalVerify.tsx:44,52` — reads only `invite` and `company` from the query; no `returnTo`.
 - `client/src/pages/goal/verify/GoalVerify.tsx:161` — the done panel's primary link is `hasPreferences ? "/referrer-home" : "/referrer-setup"` ("Go to referrer home" / "Set up referring").
 - `client/src/pages/goal/verify/GoalVerify.tsx:309-311` — the signed-out verify page's sign-in and passkey links already carry the current path and query, so a `returnTo` on `/verify` survives that entry too.
-- `client/src/pages/goal/sign-in/GoalSignInPage.tsx:100,157,205` — reads `returnTo` through `safeReturnTo` and sends the referrer there after code, password or passkey sign-in; `safeReturnTo` (`client/src/lib/referrerSignIn.ts:23-25`) accepts same-origin paths only.
+- `client/src/pages/goal/sign-in/GoalSignInPage.tsx:100,157,205` — reads `returnTo` through `safeReturnTo` and sends the referrer there after code, password or passkey sign-in; `safeReturnTo` (`client/src/lib/referrerSignIn.ts:24-26`) accepts same-origin paths only.
+- `client/src/lib/referrerSignIn.ts:34-39` — `referDoorSignInReturnTo(search)` (landed with D-1269, PR #5682) already turns a door query into the safe destination (arrival request wins, else safe `returnTo`, else `/referrer-setup`); reuse it rather than adding a second rule.
 
 **No row or open pull request covers it** (board and open pull requests checked 26 Dec 2026):
 
@@ -32,7 +33,7 @@ Code read on main:
 
 ## What to build (`owns`)
 
-- **`client/src/lib/referrerSignIn.ts`** — one pure helper beside `safeReturnTo` that turns a current path plus query into a safe same-origin `returnTo`: a `/referrer?request=<n>` with a positive safe integer `request` is kept (base-10 digits); anything unsafe or off-origin falls back to `/referrer-setup`. Reuse the existing `safeReturnTo` guard.
+- **`client/src/lib/referrerSignIn.ts`** — reuse `referDoorSignInReturnTo(search)` and `safeReturnTo` (landed with D-1269) for the `/referrer` page's current path and query: a `/referrer?request=<n>` with a positive safe integer `request` is kept (base-10 digits); anything unsafe or off-origin falls back to `/referrer-setup`. No second rule.
 - **`client/src/components/goal/GoalAppShell.tsx`** — the signed-out Sign in on a referrer surface passes the current path and query to `referDoorHref` (use `useLocation` and `useSearch` from wouter, as `GoalReferrer.tsx:322-326` does), so `/referrer?request=<id>` keeps the request through the door and sign-in. Surfaces with no request keep today's `/referrer-setup` default.
 - **`client/src/pages/goal/referrer/GoalReferrer.tsx`** — `GoalVerifyGate`'s "Verify your work email" link carries the request as a safe same-origin `returnTo` (`/verify?returnTo=%2Freferrer%3Frequest%3D<id>`, keeping `company` when present). Copy, heading, lock icon and the signed-out links stay unchanged.
 - **`client/src/pages/goal/verify/GoalVerify.tsx`** — read a safe same-origin `returnTo` from the query and use it for the done panel's primary link (`:161`); label it "Review the request" when it targets a request, otherwise keep today's "Go to referrer home" / "Set up referring". Absent or unsafe `returnTo` keeps today's behaviour.
