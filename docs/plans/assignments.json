@@ -37578,7 +37578,7 @@
       "tier": 2,
       "lane": "qa-device-hit-checks",
       "branch": "agent/queue/qa-device-hit-checks-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1238",
       "dependsOn": [],
       "epic": "ROADMAP",
