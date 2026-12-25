@@ -31954,14 +31954,14 @@
     },
     {
       "id": "FREE-credits-card-release",
-      "title": "Release the D-219 (3) verified-card rule for the free allowance: restore the card-validation entry point, prove on the Chargebee TEST site, then flip FREE_CREDITS_REQUIRE_CARD_VALIDATION and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD after the owner's yes (D-219 (3), D-079, D-481)",
+      "title": "Release the D-219 (3) verified-card rule for the free allowance: the switch and constant are already on (RELEASE-nine-switches, 2dee7b0a9); prove the re-gated flow on the Chargebee TEST site, read it back live and record the owner's yes (D-219 (3), D-079, D-481, D-1126, D-1259)",
       "row": "ROADMAP",
       "packet": "docs/plans/FREE-credits-card-release.md",
       "tier": 1,
       "lane": "free-credits-card-release",
       "branch": "agent/queue/free-credits-card-release",
       "status": "owner",
-      "syncedTo": "D-1126",
+      "syncedTo": "D-1259",
       "dependsOn": [],
       "owns": [
         "wrangler.jsonc",
@@ -31975,7 +31975,7 @@
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip."
+      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip. D-1259: the flip already happened — RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, and the client entry point landed as PR #4822 (af678ec59, FREE-credits-card-build done). What remains is the proof and the recorded yes; the server lock behind the on switch is restored by FREE-credits-card-gate (D-1259); syncedTo D-1259."
     },
     {
       "id": "FREE-credits-card-build",
@@ -38199,6 +38199,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1260 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
+    },
+    {
+      "id": "FREE-credits-card-gate",
+      "title": "The D-219 (3) verified-card rule is live in copy only: restore the server lock (locked Free cycles, freeCreditsLocked) under the on switch so /plans shows Validate your card",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FREE-credits-card-gate.md",
+      "tier": 2,
+      "lane": "free-credits-card-gate",
+      "branch": "agent/queue/free-credits-card-gate",
+      "status": "todo",
+      "syncedTo": "D-1259",
+      "dependsOn": [],
+      "owns": [
+        "server/creditCycles.ts",
+        "server/db.ts",
+        "server/adminSupport.ts",
+        "server/billingSettings.ts",
+        "server/creditCycles.cardValidation.test.ts",
+        "server/db.cardValidation.test.ts",
+        "docs/plans/FREE-credits-card-gate.md",
+        "docs/plans/tasks/1468-FREE-credits-card-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1259: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
     },
     {
       "id": "ASK-concurrent-send-deadlock",
