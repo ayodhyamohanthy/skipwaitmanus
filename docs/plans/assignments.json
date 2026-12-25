@@ -36459,7 +36459,7 @@
       "tier": 2,
       "lane": "ci-deploy-head-move",
       "branch": "agent/queue/ci-deploy-head-move-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1246",
       "dependsOn": [],
       "epic": "CI",
