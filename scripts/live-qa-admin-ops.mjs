@@ -137,6 +137,14 @@ export function expectedPanel(report) {
 
 const squash = value => String(value ?? "").replace(/\s+/g, "");
 
+/** Which cohorts an answer holds, without its counts: a live run with empty cohorts proves the empty reading only. */
+export function cohortsOf(report) {
+  return {
+    answered: report.answered.sampleSize > 0 ? "present" : "empty",
+    matured: report.matured.visibleRequests > 0 ? "present" : "empty",
+  };
+}
+
 /**
  * What is wrong with the section's text for this report. Each metric is read as label, value and caption in order, so
  * a dash is matched where the value sits, not anywhere in the title.
@@ -225,6 +233,11 @@ function markdownOf(summary) {
     `|---|${STATES.map(() => "---").join("|")}|`,
     ...rows,
     "",
+    (() => {
+      const live = summary.checks.find(entry => entry.state === "ready" && entry.cohorts)?.cohorts;
+      return live ? `Live answer: answered cohort ${live.answered}, matured cohort ${live.matured}.${live.answered === "empty" && live.matured === "empty" ? " The live states show the empty reading; populated figures are not proven by this run." : ""}` : "Live answer: not read.";
+    })(),
+    "",
     summary.failures.length ? summary.failures.map(value => `- FAIL: ${value}`).join("\n") : "Every state passed at every width.",
     "",
     summary.certification,
@@ -278,8 +291,8 @@ export function flowHealthProver({ outDir = CAPTURE_DIR, persist = writeFile, sa
     const box = await region(page).boundingBox().catch(() => null);
     return Boolean(box) && box.x >= -1 && box.x + box.width <= viewport.width + 1;
   };
-  const record = async (page, viewport, state, problems) => {
-    const check = { viewport: viewport.width, state, status: "failed", simulated: SIMULATED.has(state), baseline: await baselineOf(page), capture: null, snapshot: null, problems: [...problems] };
+  const record = async (page, viewport, state, problems, extra = {}) => {
+    const check = { viewport: viewport.width, state, status: "failed", simulated: SIMULATED.has(state), baseline: await baselineOf(page), capture: null, snapshot: null, problems: [...problems], ...extra };
     checks.push(check);
     if (!(await fits(page, viewport))) check.problems.push("the section is wider than the viewport");
     const name = `${state}-${viewport.width}`;
@@ -305,7 +318,7 @@ export function flowHealthProver({ outDir = CAPTURE_DIR, persist = writeFile, sa
     const ready = await open();
     const live = await reportOf(await loadPage(ready, { expectRead: true }));
     const readyText = await settle(ready, MEDIAN_LABEL);
-    await record(ready, viewport, "ready", panelProblems(readyText, live));
+    await record(ready, viewport, "ready", panelProblems(readyText, live), { cohorts: cohortsOf(live) });
     await ready.close();
 
     // empty (simulated): the same envelope with both cohorts empty reads as "nothing yet", never as a zero.
@@ -335,7 +348,7 @@ export function flowHealthProver({ outDir = CAPTURE_DIR, persist = writeFile, sa
     await broken.getByRole("button", { name: RECHECK_LABEL, exact: true }).click({ timeout: TIMEOUT });
     const retried = await reportOf(await again.catch(() => null));
     const retryText = await settle(broken, MEDIAN_LABEL);
-    await record(broken, viewport, "retry", panelProblems(retryText, retried));
+    await record(broken, viewport, "retry", panelProblems(retryText, retried), { cohorts: cohortsOf(retried) });
     await broken.close();
   };
   return { runViewport };

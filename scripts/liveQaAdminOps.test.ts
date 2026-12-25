@@ -10,7 +10,7 @@ import { companyResponseTimeAdminResponseSchema } from "@shared/companyResponseT
 import { GoalResponseTimePanel } from "@/pages/goal/admin-ops/GoalResponseTimePanel";
 import {
   ADMIN_EMAIL, AdminOpsConfigError, CAPTURE_DIR, RESPONSE_TIME_TITLE, STATES, SUMMARY_PATH, UNAVAILABLE_TEXT, VIEWPORTS,
-  adminIdentityProblem, adminOpsConfig, adminReportSchema, allowedBrowserRequest, completenessProblems, emptyReport,
+  adminIdentityProblem, adminOpsConfig, cohortsOf, adminReportSchema, allowedBrowserRequest, completenessProblems, emptyReport,
   expectedPanel, panelProblems, runAdminOpsQa, sanitizeEvidence,
 } from "./live-qa-admin-ops.mjs";
 
@@ -81,6 +81,12 @@ describe("the response-time report", () => {
     for (const value of cases) {
       expect(adminReportSchema.safeParse(value).success, JSON.stringify(value)).toBe(companyResponseTimeAdminResponseSchema.safeParse(value).success);
     }
+  });
+
+  it("says which cohorts an answer holds, without its counts", () => {
+    expect(cohortsOf(REPORT)).toEqual({ answered: "present", matured: "present" });
+    expect(cohortsOf(emptyReport(REPORT))).toEqual({ answered: "empty", matured: "empty" });
+    expect(JSON.stringify(cohortsOf(SLOW))).not.toMatch(/\d/);
   });
 
   it("builds an empty report from the live one without changing its envelope", () => {
