@@ -112,6 +112,7 @@ async function checkBarLayout(page: Page, bar: Locator) {
     chromeReady: (window as unknown as { __chromeReady?: boolean }).__chromeReady ?? null,
     boundaryError: (window as unknown as { __boundaryError?: string }).__boundaryError ?? null,
     installChunks: ((window as unknown as { __installChunks?: string[] }).__installChunks ?? []),
+    netInstall: ((page as unknown as { __netInstall?: string[] }).__netInstall ?? []).slice(0, 6),
     anchors: document.querySelectorAll("[data-install-bar-anchor]").length,
     goalField: (() => { const node = document.querySelector('[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]') as HTMLInputElement | null; return node ? node.value : null; })(),
     companyRows: document.querySelectorAll('[data-testid^="goal-company-"]').length,
@@ -196,6 +197,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await isolate(context);
       await page.evaluate(() => {
       const seen: string[] = [];
+      window.addEventListener("vite:preloadError", () => seen.push("vite:preloadError"));
+      window.addEventListener("unhandledrejection", event => seen.push(`unhandledrejection: ${String((event as PromiseRejectionEvent).reason).slice(0, 120)}`));
       (window as unknown as { __installChunks?: string[] }).__installChunks = seen;
       const originalFetch = window.fetch;
       window.fetch = async (...args: Parameters<typeof fetch>) => {
@@ -210,6 +213,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         }
       }).observe(document.documentElement, { childList: true, subtree: true });
     });
+    const netInstall: string[] = [];
+    page.on("request", request => { if (/install/i.test(request.url())) netInstall.push(`req ${request.url().split("/").pop()}`); });
+    page.on("requestfailed", request => { if (/install/i.test(request.url())) netInstall.push(`failed ${request.url().split("/").pop()} ${request.failure()?.errorText ?? ""}`); });
+    (page as unknown as { __netInstall?: string[] }).__netInstall = netInstall;
     await page.goto("/explore");
       await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
