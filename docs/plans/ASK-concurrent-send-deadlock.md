@@ -91,4 +91,4 @@ where it happens, and a failure that remains is a 5xx the client may retry, neve
 
 ## Status
 
-- ASK-concurrent-send-deadlock: registered by CEO review (D-515 stand-in, open bug issues focus; D-1261) on 25 Dec 2026 from issue #5463; `todo`.
+- ASK-concurrent-send-deadlock: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3090 — 2026-12-25 — branch agent/queue/ask-concurrent-send-deadlock.
