@@ -240,6 +240,68 @@ describe("MOBILE_INSTALL_BAR", () => {
     expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
   });
 
+  // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): the first-search signal asked for a field no live
+  // component renders, so on /explore a first-time visitor who searched could never trip the gate.
+  it("appears on a first visit when /explore's own search field holds a query and a result row is there", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
+  it("stays away on /explore when the field holds a query but no result row exists yet", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    document.body.append(field);
+    installEvent();
+    render(<InstallBar />);
+    await flushPaint();
+    expect(bar()).toBeNull();
+  });
+
+  // SCORECARD-install-bar-first-search-settle (owner, 25 Dec 2026): the search state can arrive with no event and no
+  // mutation this component sees - a controlled field's value is a property, not an attribute. Two runs with identical
+  // DOM differed only in whether the seen-marker was written, so the gate was decided by a lucky refresh.
+  it("appears when the search state arrives with no event after mount", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(bar()).toBeNull();
+    // The visitor types: the value lands as a property, with no input event and no DOM mutation to observe.
+    field.value = "Wipro";
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
   it("waits for an open dialog (the cookie notice finishes first) and appears after it closes", async () => {
     const notice = document.createElement("div");
     notice.setAttribute("role", "dialog");

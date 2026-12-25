@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Task / tier | `ASK-keyboard-send-clearance` / Tier 2 |
-| Lane / branch | `ask-keyboard-send-clearance` / `agent/queue/ask-keyboard-send-clearance` |
+| Lane / branch | `ask-keyboard-send-clearance` / `agent/queue/ask-keyboard-send-clearance-20261224` |
 | Packet | `docs/plans/ASK-keyboard-send-clearance.md` |
-| Checked | main `378cd51c4`, D-1199 |
-| Depends on | none |
+| Checked | main `4ac884ba9`, D-1246 |
+| Depends on | `QA-device-hit-checks` |
 | Issue | [#5219](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5219) |
 
 ## Why
@@ -53,6 +53,8 @@ Owns: `client/src/components/goal/GoalShell.tsx`, `client/src/pages/Ask.tsx`, `c
 
 ## Status
 
+- ASK-keyboard-send-clearance: done — e663c1655 — Kimi k3.1 pro · 4000 — 2026-12-25 — branch agent/queue/ask-keyboard-send-clearance-20261224 — the accepted build (PR #5337, merge e663c1655, live since 435bda8ee) hides the phone bottom bar while the soft keyboard is open; the remaining real-device leg is met on production builds that carry it. Run 51688746759 (page build a03d52f96): Galaxy S23 session c88dce2b7740ddc32f6395960b9ac15897ec026f at 360x649 and Galaxy S23 Ultra session 27e46083cfeebd53ed26ce998690d9de0f08f555 at 384x692 — keyboard open, ask.send_keyboard_open.box 131,581 213x48 / 139,625 229x48, bottom_bar=none, centre_hit=the control itself, clear=yes; keyboard closed, the bar returns (0,593 360x56 / 0,637 384x56) and clear stays yes. Run 51741083507 (build 80b579d9c): S23 Ultra session 827445c361b600444aad0e48c69a70694494d28e passed the seeker journey with the same reading. /sign-in renders no bottom bar (GoalSignIn.test.tsx). Focused tests 3 files / 42 pass. #5219 closes by the QA filer on this pass (D-409).
+- ASK-keyboard-send-clearance: in progress — Kimi k3.1 pro · 4000 — 2026-12-25 — branch agent/queue/ask-keyboard-send-clearance-20261224
 - ASK-keyboard-send-clearance: in review — Claude Code · db76 (took over the quiet claim of DeepSeek V4.1 Flash 1214 · 31bd, whose build `e8ff26027` this keeps) — 2026-12-24 — branch agent/queue/ask-keyboard-send-clearance.
   - **The change.** `GoalShell` hides the phone bottom bar while the soft keyboard is open: phone width, and the visual viewport more than 120 px shorter than the layout viewport. It fails safe, keeping the bar when the viewport is unknown or the keyboard is closed. Desktop is unchanged. `/sign-in` renders no bottom bar, so its action cannot be covered; `GoalSignIn.test.tsx` pins that.
   - **Tests.** Red first: with `GoalShell.tsx` from main, the two new keyboard tests fail (2 of 42). With the change, 42 pass. This takeover fixed the tests' Set iteration for `pnpm check` and wrote the issue number without `#` so the design-token audit does not read it as a colour. `pnpm check` and the token audit pass.
@@ -64,3 +66,4 @@ Owns: `client/src/components/goal/GoalShell.tsx`, `client/src/pages/Ask.tsx`, `c
   - **Remaining leg, unchanged.** A device run that records the Send button's layout box and passes an `elementFromPoint` centre check on the S23 with the keyboard open, then the #5219 closure.
   - **Waits on `QA-device-hit-checks`** (D-1238), which builds that check in `e2e/devices/journeys.ts`, outside this row's `owns`. The row moves to the fresh carrier `agent/queue/ask-keyboard-send-clearance-20261224` with `dependsOn: ["QA-device-hit-checks"]` (D-1209).
 - 24 Dec 2026: re-synced to D-1199 (new-provider-18/deepseekv4.1-flash-1214 · edfb): D-1199 is the CEO review that registered `ASK-keyboard-send-clearance` and this packet, and the packet matches it (same measurements, `owns`, acceptance and no runtime change); no newer decision changes the row. `syncedTo: D-1199`.
+- 25 Dec 2026: re-synced to D-1246 (Kimi k3.1 pro · 6381): read D-1200 to D-1246; D-1209/D-1238 are already reflected in the row and this packet (fresh carrier `agent/queue/ask-keyboard-send-clearance-20261224`, `dependsOn: ["QA-device-hit-checks"]`, device centre check on the S23), D-1230 and D-1232 share `client/src/pages/Ask.tsx` (D-1230 also `client/src/pages/explore/AskDrawer.tsx`) under the shared-file rule, and D-1244's `/ask` consent mount does not change the keyboard-clearance rule; the remaining device leg is still unverified and no code changes. `syncedTo: D-1246`.
