@@ -399,6 +399,13 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true, employmentTy
     z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
       .transform(value => `${value.replace(" ", "T")}Z`),
   ]).nullable().optional(),
+  // JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting, and the only field the page
+  // derives validThrough from. Null means no honest date: the page then emits no validThrough at all.
+  lastFullReadAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`),
+  ]).nullable().optional(),
   salaryMin: salaryAmount,
   salaryMax: salaryAmount,
   salaryCurrency: z.string().regex(/^[A-Z]{3}$/).nullable(),
@@ -442,7 +449,7 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
       j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
       j.publishedAt AS publishedAt, j.employmentType AS employmentType, j.salaryMin AS salaryMin,
       j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod,
-      j.lastSeenAt AS lastSeenAt`;
+      j.lastSeenAt AS lastSeenAt, j.lastFullReadAt AS lastFullReadAt`;
 
 /** D-771: how many listed company names the stripped-query check reads to spot a word that is part of a name. */
 const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;

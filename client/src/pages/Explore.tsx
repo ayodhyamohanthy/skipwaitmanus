@@ -52,7 +52,6 @@ import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/comp
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { SkippyEntry } from "./explore/SkippyEntry";
-import CookieConsent from "@/components/CookieConsent";
 
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
@@ -586,9 +585,6 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
-        {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
-            and any results it returned, so they can never sit over the search, the commit or a result. */}
-        {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
@@ -618,7 +614,6 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-      {phone ? null : <CookieConsent />}
     </GoalAppShell>
   );
 }
