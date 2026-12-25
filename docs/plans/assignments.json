@@ -37846,7 +37846,7 @@
       "tier": 2,
       "lane": "perf-jobs-lighthouse",
       "branch": "agent/queue/perf-jobs-lighthouse-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1234",
       "dependsOn": [],
       "owns": [
