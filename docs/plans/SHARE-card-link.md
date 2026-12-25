@@ -102,4 +102,4 @@ Full evidence: D-1250 (1).
 
 ## Status
 
-- SHARE-card-link: in progress — DeepSeek V4.1 Flash 1214 · 0fe5 — 2026-12-25 — branch agent/queue/share-card-link.
+- SHARE-card-link: in progress — DeepSeek V4.1 Flash 1214 · 0fe5 — 2026-12-25 — branch agent/queue/share-card-link; token reuse, GET state route, copy builders, ShareWinCard and 1280/390/320 four-state captures (design/goal-ui/captures/share-card-link/PROOF.md, 7ca810004) built and focused tests + check + token audit + build green; unverified: BrowserStack quick session and the live demo-seeker unfurl (pending release).
