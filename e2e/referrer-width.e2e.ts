@@ -81,7 +81,12 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     const main = page.locator("main[data-skipwait-screen]");
     await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     // D-973: signed-out /referrer opens no sign-in dialog; its next step goes through the door.
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // CONSENT-shell-mount: the cookie notice is mounted once above every route in App.tsx, so the one dialog this page
+    // carries is that notice - not a sign-in dialog. This page had no notice before the mount moved.
+    const dialogs = page.getByRole("dialog");
+    await expect(dialogs).toHaveCount(1);
+    await expect(dialogs.first()).toHaveAttribute("aria-label", /^Cookie (choices|notice)$/);
+    await expect(page.getByRole("dialog", { name: /sign in|sign-in|log in/i })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Preview incoming referral requests", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await expect(main.getByRole("link", { name: "Set up as a referrer", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await page.evaluate(() => document.fonts.ready);
@@ -173,7 +178,11 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await expect(page.getByLabel(/^(Work email|Company email)$/)).toBeVisible();
     await page.goto(`${ORIGIN}/referrer`);
     await page.reload();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // CONSENT-shell-mount: the cookie notice is mounted once above every route, so the one dialog this page carries
+    // after a reload is that notice - not a sign-in dialog, which is what this line used to assert by counting zero.
+    const afterReload = page.getByRole("dialog");
+    await expect(afterReload).toHaveCount(1);
+    await expect(afterReload.first()).toHaveAttribute("aria-label", /^Cookie (choices|notice)$/);
     await expect(main.getByRole("link", { name: "Set up as a referrer", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await writeFile(testInfo.outputPath(`activity-${width}.json`), JSON.stringify({ unexpected, errors, consoleMessages }, null, 2));
     expect(unexpected).toEqual([]);
