@@ -6626,7 +6626,7 @@
       "id": "JOURNEY-seeker-10",
       "title": "Prove the seeker journey 10/10 live on phone and desktop before wide seeker outreach: search, company, request, honest next step, referred (D-462)",
       "lane": "journey-seeker-10",
-      "branch": "agent/queue/journey-seeker-10-acceptance",
+      "branch": "agent/queue/journey-seeker-10-acceptance-20261225",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-seeker-10/**"
