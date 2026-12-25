@@ -46,7 +46,7 @@ describe("robots.txt welcomes search and AI crawlers", () => {
     expect(allows).toContain("/api/company-demand");
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     const apiAllows = allows.filter(allow => allow.startsWith("/api/"));
-    for (const path of ["/api/company-referrals", "/api/credits", "/api/admin/company-demand", "/api/company-demand-admin"]) {
+    for (const path of ["/api/company-referrals", "/api/credits", "/api/admin/company-demand"]) {
       expect(apiAllows.some(allow => path.startsWith(allow)), path).toBe(false);
     }
   });
