@@ -148,8 +148,17 @@ export function searchResultsShown(): boolean {
   const params = new URLSearchParams(window.location.search);
   const query = (params.get("q") ?? params.get("query") ?? "").trim();
   if (path === "/explore") {
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
-    const typed = (input?.value ?? query).trim();
+    // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): this asked for `input[aria-label="Search companies"]`,
+    // and no live component renders that field - /explore's search box is `aria-label="Job title, company or job link"`
+    // (Explore.tsx:513 and :705). So on the one page the bar exists for, a first-time visitor who searched could never
+    // trip the gate, and the bar only ever appeared through the returning-visit path: every first-time visitor who
+    // searched once and did not come back never saw it. The signal is now the field that is actually on the page, plus
+    // the result row that proves the search produced something.
+    const goal = document.querySelector<HTMLInputElement>(
+      '[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]',
+    );
+    const directory = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+    const typed = (goal?.value ?? "").trim() || (directory?.value ?? query).trim();
     if (typed && document.querySelector('[data-testid^="goal-company-"]')) return true;
   }
   if (path === "/jobs" && query && (document.querySelector('ul[aria-label="Job results"] li') || document.querySelector('[data-testid="goal-list-row"]'))) return true;

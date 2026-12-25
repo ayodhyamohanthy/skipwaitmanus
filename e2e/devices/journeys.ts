@@ -545,8 +545,24 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
+      // #5484: on a phone the after-success install offer (D-486) opens over the accepted conversation and makes the
+      // page behind it aria-hidden, so the role query cannot see the next step until the sheet is dismissed the way a
+      // person dismisses it. Record that it appeared, close it with its own button, then assert the next step.
+      const markReferred = page.getByRole("button", { name: "Mark as referred", exact: true });
+      const installSheet = page.getByRole("dialog", { name: "Keep SkipWait one tap away" });
+      await expect.poll(async () => (await markReferred.isVisible().catch(() => false)) || (await installSheet.isVisible().catch(() => false)), {
+        timeout: STEP_TIMEOUT,
+        message: "the accepted conversation or the after-success install sheet is on screen",
+      }).toBe(true);
+      if (await installSheet.isVisible().catch(() => false)) {
+        measured.taken.push({ name: "accept.install_sheet", value: "shown" });
+        await installSheet.getByRole("button", { name: /^(Not now|Done)$/ }).click({ timeout: STEP_TIMEOUT });
+        await expect(installSheet).toBeHidden({ timeout: STEP_TIMEOUT }).catch(() => {});
+      } else {
+        measured.taken.push({ name: "accept.install_sheet", value: "not shown" });
+      }
       try {
-        await expect(page.getByRole("button", { name: "Mark as referred", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+        await expect(markReferred).toBeVisible({ timeout: STEP_TIMEOUT });
       } catch (error) {
         // #5484: the S23 read "Accepted" here while this found nothing. The break line carries what the device's tree
         // and DOM held, so the next run says why instead of another guess.

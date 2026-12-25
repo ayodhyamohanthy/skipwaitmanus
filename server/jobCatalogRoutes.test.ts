@@ -168,6 +168,24 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(JSON.stringify(response.body)).not.toContain("private-validator");
   });
 
+  // OPS-dead-source-retire: a dead row is a 200 with no postings, never a 500. `dead` was added to the row and the
+  // admin route and left out of the response enum, so these three companies answered 500 on their public job page.
+  it("serves a dead source with no postings instead of a 500", async () => {
+    const source = { id: 5, companyId: 10, provider: "ashby" as const, boardToken: "infinite", evidenceUrl: "https://jobs.ashbyhq.com/infinite", status: "dead" as const, lastFetchedAt: new Date("2026-12-24T13:00:00Z") };
+    const maybeRefresh = vi.fn();
+    const { app, store } = appWith({ maybeRefresh }, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.source).toMatchObject({ status: "dead", boardToken: "infinite" });
+    expect(res.body.jobs).toEqual([]);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(store.listCatalogJobs).not.toHaveBeenCalled();
+    // Opening a retired page is not a way to re-read the board.
+    expect(maybeRefresh).not.toHaveBeenCalled();
+  });
+
   it("answers unavailable with the switch off", async () => {
     const { app } = appWith({ enabled: false });
     const res = await request(app).get("/api/companies/acme/jobs");
@@ -718,9 +736,10 @@ describe("POST /api/admin/job-sources/:id/status marks a source dead or back (OP
   const harness = (over: Partial<JobCatalogRouteDeps> = {}, current: { status: "failing" | "dead" | "verified" } = { status: "failing" }) => {
     const findSourceById = vi.fn(async (id: number) => (id === 5 ? { ...failing, ...current } : null));
     const setSourceStatus = vi.fn(async (id: number, status: "dead" | "verified", reason?: string | null) => (id === 5 ? { ...failing, ...current, status, ...(reason ? { lastFailure: reason } : {}) } : null));
+    const retireSourceJobs = vi.fn(async (id: number) => (id === 5 ? 3 : 0));
     const recordActivity = vi.fn(async () => undefined);
-    const { app } = appWith({ store: { findSourceById, setSourceStatus } as never, recordActivity, ...over });
-    return { app, findSourceById, setSourceStatus, recordActivity };
+    const { app } = appWith({ store: { findSourceById, setSourceStatus, retireSourceJobs } as never, recordActivity, ...over });
+    return { app, findSourceById, setSourceStatus, retireSourceJobs, recordActivity };
   };
 
   it("marks a source dead and records who did it", async () => {
@@ -732,6 +751,22 @@ describe("POST /api/admin/job-sources/:id/status marks a source dead or back (OP
     expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({
       actorUserId: 1, action: "job_source.marked_dead", outcome: "success", resourceType: "company_job_source", resourceId: 5,
     }));
+  });
+
+  // OPS-dead-source-retire (owner, 25 Dec 2026): Infinite's board 404d, its row was dead, and /explore/infinite still
+  // served three postings from it. The mark now carries the consequence, so the two facts cannot drift apart.
+  it("retires the postings the board published, in the same call as the mark", async () => {
+    const { app, retireSourceJobs } = harness();
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "dead", reason: "404 Not Found on https://jobs.ashbyhq.com/infinite" });
+    expect(res.status).toBe(200);
+    expect(retireSourceJobs).toHaveBeenCalledWith(5);
+  });
+
+  it("retires nothing when the operator asks for the board to be read again", async () => {
+    const { app, retireSourceJobs } = harness({}, { status: "dead" });
+    const res = await request(app).post("/api/admin/job-sources/5/status").send({ status: "verified" });
+    expect(res.status).toBe(200);
+    expect(retireSourceJobs).not.toHaveBeenCalled();
   });
 
   it("marks a source verified again, which is the operator asking for one more read", async () => {
