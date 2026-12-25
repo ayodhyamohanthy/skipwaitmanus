@@ -46,6 +46,8 @@ import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referral
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
 import { REASONS_COACH_LIMIT_MESSAGE, reasonsCoachInputSchema, reasonsCoachRequestKeySchema, reasonsCoachResponseSchema, type ReasonsCoachInput } from "../shared/reasonsCoach";
+import { RESUME_AUTOFILL_ENABLED, resumeAutofillInputSchema, resumeAutofillResponseSchema } from "../shared/resumeAutofill";
+import type { ResumeAutofillRunResult } from "./resumeAutofillRoutes";
 import type { ReasonsCoachBudgetAdmission, ReasonsCoachCapability } from "./reasonsCoachBudgetStore";
 import type { ReasonsCoachCallResult } from "./reasonsCoachProvider";
 import {
@@ -610,6 +612,15 @@ export type SeekerAgentRouteDeps = {
    * stay single-sourced. Optional so an older caller answers 503 until wired.
    */
   clearResumes?: (userId: number) => Promise<{ cleared: number }>;
+  /**
+   * D-443 (2), AGENT-ACT-resume-autofill: the person's own resume-based profile and
+   * reason suggestions (`runResumeAutofill`), always on the grant owner's user id; the
+   * same owned-PDF checks, deterministic derive and shared durable 20/hour per-person
+   * budget stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  resumeAutofill?: (userId: number, attachmentId: number) => Promise<ResumeAutofillRunResult>;
+  /** D-443 (2), AGENT-ACT-resume-autofill: the autofill switch; off answers 404 before key work. */
+  resumeAutofillEnabled?: () => boolean;
   /**
    * D-443 (2), AGENT-ACT-smart-pitch: the person's own resume-grounded starting draft
    * (`getOwnedResumeAttachmentForPitch` + signed PDF URL + `draftSmartReferralPitch`),
@@ -3962,6 +3973,64 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear failed" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-autofill (D-443 (2)): the grant owner's own resume-based suggestions ----
+  // Same owned-PDF flow, deterministic derive and shared per-person 20/hour `resume-autofill-user:<id>`
+  // budget as the person's POST /api/profile/resume-autofill; needs the existing `draft` scope. The
+  // audit detail carries only the attachment id, never a file name, file key, resume text or suggestion text.
+  const resumeAutofillOn = () => (deps.resumeAutofillEnabled ? deps.resumeAutofillEnabled() : RESUME_AUTOFILL_ENABLED);
+  app.post("/api/agent/v1/resume-autofill", resumeLimit, async (req, res) => {
+    if (!deps.enabled() || !resumeAutofillOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const action = "agent.resume_autofill";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeAutofillScope });
+    }
+    const parsed = resumeAutofillInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.resumeAutofillInvalidInput });
+    }
+    const detail = `attachment ${parsed.data.attachmentId}`;
+    if (!deps.resumeAutofill) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeAutofillUnavailable });
+    }
+    try {
+      const result = await deps.resumeAutofill(grant.userId, parsed.data.attachmentId);
+      if (result.ok) {
+        const view = resumeAutofillResponseSchema.parse(result.suggestions);
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+        return noStore(res).json(view);
+      }
+      if (result.retryAfterSeconds !== undefined) res.set("Retry-After", String(result.retryAfterSeconds));
+      switch (result.code) {
+        case "attachment_not_found":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(404).json({ error: AGENT_ERROR.resumeAutofillNotFound });
+        case "pdf_required":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(415).json({ error: AGENT_ERROR.resumeAutofillPdfRequired });
+        case "pdf_limit":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(413).json({ error: AGENT_ERROR.resumeAutofillPdfLimit });
+        case "invalid_pdf":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(422).json({ error: AGENT_ERROR.resumeAutofillInvalidPdf });
+        case "rate_limited":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.resumeAutofillRateLimited });
+        default:
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+          return noStore(res).status(503).json({ error: AGENT_ERROR.resumeAutofillUnavailable });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeAutofillUnavailable });
     }
   });
 
