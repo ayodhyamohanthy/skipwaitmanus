@@ -38549,7 +38549,8 @@
         "scripts/e2eServerBase.test.ts",
         "server/schemaEnumDdl.test.ts",
         "server/alertChannels.test.ts",
-        "server/seekerJobAlerts.test.ts"
+        "server/seekerJobAlerts.test.ts",
+        "scripts/migrationGateCleanup.test.ts"
       ],
       "note": "D-1272 (25 Dec 2026). Found while reading the failing e2e journeys (shard 1/4) log on 2127dec48: the harness's schema-drift report lists about twenty columns where the head enum's final value carries a stray quote - enum('slack','teams','whatsapp''), enum('a256gcm'), enum('pending','leased','sent','failed','unknown','skipped') - while the migrated column carries it without. Not proven to be the cause of the catalog-sync e2e failure it was found beside (tests 219/220/221 of e2e/catalog-sync-scale.e2e.ts, expect(first).toEqual({processed:300, failed:0}) returning itemFailures: 2 from a catalogJobs upsert); registered on its own evidence. First job: identify whether the quote comes from the schema source or from the harness formatter, naming file and line, before editing anything. Acceptance: definitions corrected and the drift report clean, or the row closes as a reading error and the formatter stops printing a type it does not compare. Packet docs/plans/SCHEMA-enum-stray-quote.md."
     },
