@@ -1,6 +1,6 @@
 # MOBILE-tab-bar-cls: the phone bottom tab bar reflows when the lazy More tab loads
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by the pending decision `D-PENDING-mobile-tab-bar-cls`).** [D-PENDING-mobile-tab-bar-cls](../decisions/D-PENDING-mobile-tab-bar-cls.md) · `agent/queue/mobile-tab-bar-cls` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by the decision `D-1276`).** [D-1276](../decisions/D-1276.md) · `agent/queue/mobile-tab-bar-cls` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On a phone, a seeker sees the bottom tab bar change width about 7 seconds after the page loads: the four tabs narrow when the fifth (More) tab arrives. The bar should hold five equal slots from first paint so nothing moves while they read.
 
@@ -52,4 +52,4 @@ Not in scope: the job page's own aside CLS (#5275, D-1213), the desktop rail lay
 
 ## Status
 
-- MOBILE-tab-bar-cls: todo — registered by the CEO review (docs only, pending decision file `D-PENDING-mobile-tab-bar-cls`); no build yet.
+- MOBILE-tab-bar-cls: todo — registered by the CEO review (docs only, decision file `D-1276`); no build yet.
