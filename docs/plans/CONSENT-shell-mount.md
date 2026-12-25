@@ -88,4 +88,5 @@ mount (board and open PRs checked 24 Dec 2026).
 
 ## Status
 
+- CONSENT-shell-mount: takeover ZCode DeepSeek V4.1 Flash 1214 · b645 on 25 Dec 2026 on `agent/ui/consent-shell-mount` (PR #5506): removed the earlier session's TEMP-DIAG commits from InstallBar.tsx, main.tsx, QuietBoundary.tsx and mobile-install-everyone.e2e.ts (`abc29daf5`), merged origin/main, and updated the e2e journeys that now meet the shell notice: feedback-release, open-referrals-release and mobile-install-release answer it, and mobile-install-everyone scrolls the 320x568 Search commit clear of the install bar's place per #2823; CI and live readback pending.
 - CONSENT-shell-mount: registered by CEO review (D-515 stand-in, seeker journey search/request/pay focus; D-1244) on 24 Dec 2026 from issue #5387; `todo`. Taken over by DeepSeek V4.1 Flash 1214 Free · 8bde on 25 Dec 2026 (PR #5506): merged main, removed TEMP-DIAG diagnostics and finished the e2e updates for the shell-mounted notice; landing held while main and the live release are red (D-324, D-520 (5)).
