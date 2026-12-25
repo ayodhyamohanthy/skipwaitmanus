@@ -5,7 +5,7 @@
   "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
   "tier": 1,
   "lane": "process-main-required-checks",
-  "branch": "agent/queue/process-main-required-checks",
+  "branch": "agent/queue/process-merge-group-queue-checks",
   "status": "todo",
   "syncedTo": "D-1266",
   "dependsOn": [],

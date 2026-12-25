@@ -5,7 +5,7 @@
 | Task / tier | `MONEY-verify-0187-obligations` / Tier 2 |
 | Lane / branch | `money-verify-0187-obligations` / `agent/queue/money-verify-0187-obligations` |
 | Packet | `docs/plans/MONEY-verify-0187-obligations.md` |
-| Checked | main `1f6cc031b`, D-1270 |
+| Checked | main `1f6cc031b`, D-1273 |
 | Depends on | none |
 
 ## Why
@@ -137,4 +137,4 @@ nine-field row contract unchanged.
 
 ## Status
 
-- MONEY-verify-0187-obligations: todo — registered by CEO review (D-1270) — 2026-12-25.
+- MONEY-verify-0187-obligations: todo — registered by CEO review (D-1273) — 2026-12-25.
