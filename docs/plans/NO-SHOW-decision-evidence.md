@@ -1,6 +1,6 @@
 # NO-SHOW-decision-evidence: the admin review screen decides a no-show ban without the call time or both attendance statements
 
-**Registration only · 25 Dec 2026 · `todo` · Tier 2.** [D-1259](../decisions/D-1259.md) · `agent/queue/no-show-decision-evidence` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 25 Dec 2026 · `todo` · Tier 2.** [D-1264](../decisions/D-1264.md) · `agent/queue/no-show-decision-evidence` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A reviewer decides a permanent ban on one party's account from a paragraph of prose. The call's start time, duration, who proposed it and what both sides said about attending already exist in `referralCalls` and are named in the notice the person received — they are just not on the screen where the decision is made. D-1141 (9) recorded this as the next UI piece of the no-show ladder.
 
@@ -43,4 +43,4 @@ Not in scope: any rule change to the no-show ladder (D-1141), the ban keys, the 
 
 ## Status
 
-- NO-SHOW-decision-evidence: todo — registered by CEO review (D-1259) — 2026-12-25.
+- NO-SHOW-decision-evidence: todo — registered by CEO review (D-1264) — 2026-12-25.
