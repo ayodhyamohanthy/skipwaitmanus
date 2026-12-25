@@ -161,30 +161,19 @@ describe("Find a referral directory", () => {
     const notice = screen.getByRole("dialog", { name: "Cookie choices" });
     expect(notice.className.split(/\s+/)).toContain("fixed");
     expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
-    expect(screen.queryByTestId("cookie-consent-inline")).toBeNull();
     window.localStorage.removeItem("skipwait:cookie-consent");
   });
-  it("on a phone puts the cookie choices in the page after the first step and its results, never over them (BUG-2382)", async () => {
+  it("on a phone renders the same pinned card, so a first-time visitor sees it without scrolling (CONSENT-visible)", async () => {
     stubMatchMedia(false);
     stubDirectory();
     window.localStorage.removeItem("skipwait:cookie-consent");
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    // One notice only: the in-flow one. A pinned card and its spacer would cover the first screen's commit.
+    // One notice only, and it is the pinned card: the in-flow inline notice sat below the first step, where a
+    // visitor who landed on /explore directly could miss it exactly as they missed the landing's bar.
     const notice = screen.getByRole("dialog", { name: "Cookie choices" });
-    expect(notice.getAttribute("data-testid")).toBe("cookie-consent-inline");
-    expect(notice.className).not.toMatch(/(^|[\s:])(fixed|sticky|absolute)(\s|$)/);
-    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
-    const firstStep = document.getElementById(GOAL_NEXT_STEP_HEADING_ID)?.closest("section");
-    if (!firstStep) throw new Error("no first step");
-    const commit = screen.getByRole("button", { name: "Search" });
-    const follows = (earlier: Node, later: Node) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
-    // Reading and tab order: the search and its commit, then the notice, then the rest of the page.
-    expect(firstStep.contains(notice)).toBe(false);
-    expect(follows(commit, notice)).toBe(true);
-    expect(follows(notice, screen.getByRole("group", { name: "Filter companies" }))).toBe(true);
-    // Results precede the search bar; the cookie notice follows both.
-    expect(notice.nextElementSibling?.textContent).toBe(`${FREE_ASKS_CHIP}.`);
+    expect(notice.className.split(/\s+/)).toContain("fixed");
+    expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Essential only" }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();

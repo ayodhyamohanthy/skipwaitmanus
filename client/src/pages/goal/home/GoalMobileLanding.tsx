@@ -29,7 +29,11 @@ export default function GoalMobileLanding({ heroIsland = false }: { heroIsland?:
       </main>
       <LandingFaq />
       <LandingFooter />
-      <CookieConsent variant="bar" />
+      {/* CONSENT-visible (owner, 24 Dec 2026): the card, not the slim in-flow bar. The bar was written for a
+          one-screen landing (D-414 rule 4: in the flow, so it covers nothing); the page is now 4,364 px tall, so
+          "in the flow" meant "below the fold" and a first-time phone visitor never saw the notice or chose.
+          The card is the variant that pins to the bottom edge on a phone, and it reserves its own space. */}
+      <CookieConsent />
     </div>
   );
 }

@@ -16,12 +16,6 @@ export type { CookieConsentChoice };
 // list this file.
 const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-control border border-g-ink text-g-label text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-12";
 
-// MOBILE-landing-choice (D-414 rule 4): the phone landing's slim bar. Same words and choices
-// as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
-// controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
-// floating over it, so nothing on that screen is ever covered.
-const BAR_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
-
 function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
   // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
   const { global } = useLandingContent();
@@ -54,16 +48,6 @@ function CookieActions({ className, rowClassName, essentialOnly, onChoose }: {
     </div>
   );
 }
-
-// BUG-2382 (D-414 rule 4): the notice for a phone page that has its own first step, such as Explore. A pinned
-// notice sits over whatever that page put at the bottom of its first screen: at 320x568 it hid Explore's
-// whole commit, and at 390x664 the commit's lower edge. This one is part of the page instead, placed by the
-// page after its first step, so there is nothing it can cover at any width, height, zoom or language. Same
-// words and choices as the card (the wording is the owner's privacy text). The controls stay 32px tall so
-// the notice stays slim; .g-hit (index.css) widens each tap area to --g-touch (44px) inside the 6px above
-// and below them. No safe-area padding: mid-page it would only add a blank band in the installed app.
-const INLINE_CLASS = "g-scope mt-4 border-y border-g-hairline py-1.5";
-const INLINE_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 /** Where the floating notice sits: centred, docked to the side of a wide window, or in the page's own flow. */
 export type CookiePlace = "default" | "aside" | "flow";
@@ -130,11 +114,14 @@ const CARD_IN_FLOW = "static mx-auto my-6 max-w-xl max-gdesk:my-0 max-gdesk:max-
 /**
  * Cookie consent banner for the public launch page (first visit). Essential
  * cookies keep sign-in working; optional analytics stay off unless the visitor
- * accepts all. The choice is stored on-device only. `variant="bar"` is the
- * phone landing's slim in-flow bar and `variant="inline"` the slim notice a phone
- * page places after its own first step (both layout only).
+ * accepts all. The choice is stored on-device only.
+ *
+ * CONSENT-visible (owner, 24 Dec 2026): there is one shape. The slim bar and the in-flow inline notice are
+ * gone, because on a phone they put the notice below the fold - the landing at 390 is 4,364 px tall and the
+ * bar sat at y 4271 - so a first-time visitor never chose. Every surface renders this card, which pins to the
+ * bottom edge on a phone and yields only on a wide window.
  */
-export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" | "inline" } = {}) {
+export default function CookieConsent() {
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
@@ -154,7 +141,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   const [lift, setLift] = useState(0);
   const [measureRun, setMeasureRun] = useState(0);
   useLayoutEffect(() => {
-    if (!visible || variant !== "card" || place === "flow") return;
+    if (!visible || place === "flow") return;
     const node = bannerRef.current;
     if (!node) return;
     // A phone keeps the pinned sheet: it is the only place a first-time visitor can see the notice without
@@ -190,12 +177,12 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [visible, variant, place, lift, measureRun]);
+  }, [visible, place, lift, measureRun]);
 
   // A resized window is a new layout: start again from the centred place. A phone's notice that has joined the
   // page stays there (a phone "resizes" every time its address bar hides); turning it to landscape measures again.
   useEffect(() => {
-    if (!visible || variant !== "card") return;
+    if (!visible) return;
     const measureAgain = () => {
       setPlace(current => (current === "flow" && !isWideWindow() ? current : "default"));
       setLift(0);
@@ -203,7 +190,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     };
     window.addEventListener("resize", measureAgain);
     return () => window.removeEventListener("resize", measureAgain);
-  }, [visible, variant]);
+  }, [visible]);
 
   // The banner is fixed, so reserve the same height in flow: footer content and
   // links stay reachable and nothing renders underneath the dialog.
@@ -229,24 +216,6 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     saveCookieConsent(choice);
     setVisible(false);
   };
-
-  if (variant === "inline") {
-    return (
-      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-inline" className={INLINE_CLASS}>
-        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
-        <CookieActions className={INLINE_CHOICE_CLASS} rowClassName="mt-1.5 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
-      </div>
-    );
-  }
-
-  if (variant === "bar") {
-    return (
-      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
-        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-3.5 flex flex-wrap justify-end gap-x-2 gap-y-5" essentialOnly={essentialOnly} onChoose={save} />
-      </div>
-    );
-  }
 
   return (
     <>

@@ -72,6 +72,20 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     return afterFirstPaint(() => setPainted(true));
   }, [enabled]);
 
+  // INSTALL-bar-dialog (owner, 24 Dec 2026): the rule "never over an open dialog" was read once, at mount, and never
+  // again - so a visitor whose first paint carried the cookie notice was told "a dialog is open" for the rest of the
+  // session and the bar could not appear after they answered it. /explore on a phone renders that notice as the card
+  // since CONSENT-visible, which is how the e2e lane caught it (320x568: the bar never appeared after the first
+  // search). The bar still never shows over a dialog; it now notices when the dialog closes.
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const sync = () => setDialogOpen(hasOpenDialog());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (!enabled) return undefined;
     const onInstalled = () => {

@@ -148,7 +148,13 @@ export function searchResultsShown(): boolean {
   const params = new URLSearchParams(window.location.search);
   const query = (params.get("q") ?? params.get("query") ?? "").trim();
   if (path === "/explore") {
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+    // INSTALL-320 (owner, 24 Dec 2026): /explore mounts two search controls - the directory filter ("Search companies")
+    // and the phone composer inside [data-testid="goal-search-input"] ("Job title, company or job link"). This only
+    // ever read the first, so on a phone, where the composer is what a person types into, the bar's "after the first
+    // search that shows results" gate never opened. It was measured on the 320x568 e2e run: one company row on the
+    // page, and the search-seen key still absent.
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]')
+      ?? document.querySelector<HTMLInputElement>('[data-testid="goal-search-input"] input');
     const typed = (input?.value ?? query).trim();
     if (typed && document.querySelector('[data-testid^="goal-company-"]')) return true;
   }

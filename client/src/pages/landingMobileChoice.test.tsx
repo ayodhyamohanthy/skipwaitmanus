@@ -151,9 +151,13 @@ describe("the phone landing", () => {
     expect(url.searchParams.get("intent")).toBe("referrer");
   });
 
-  it("uses the slim cookie bar", () => {
+  it("renders the pinned card, not a bar buried at the end of the page (CONSENT-visible)", () => {
     render(<GoalMobileLanding />);
-    expect(screen.getByTestId("cookie-consent-bar")).toBeTruthy();
+    // The bar sat at y 4271 in a 4,364 px page at 390, so a first-time visitor never saw it. The card pins to
+    // the bottom edge, which is the only place a notice can be answered without scrolling.
+    const notice = screen.getByRole("dialog", { name: "Cookie choices" });
+    expect(notice.className.split(/\s+/)).toContain("fixed");
+    expect(screen.queryByTestId("cookie-consent-bar")).toBeNull();
   });
 });
 
@@ -172,18 +176,15 @@ describe("/how-it-works", () => {
   });
 });
 
-describe("cookie bar (layout only, rule 4)", () => {
-  it("keeps the card's exact words and both choices", () => {
-    const card = render(<CookieConsent />);
-    const cardText = card.getByRole("dialog", { name: /cookie choices/i }).querySelector("p")?.textContent;
-    card.unmount();
-    render(<CookieConsent variant="bar" />);
-    const bar = screen.getByTestId("cookie-consent-bar");
-    expect(bar.querySelector("p")?.textContent).toBe(cardText);
+describe("the phone landing's cookie notice (CONSENT-visible)", () => {
+  it("keeps the card's exact words and both choices, and stores the answer", () => {
+    render(<CookieConsent />);
+    const card = screen.getByRole("dialog", { name: /cookie choices/i });
+    expect(card.querySelector("p")?.textContent).toBeTruthy();
     expect(screen.getByRole("button", { name: "Essential only" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("all");
-    expect(screen.queryByTestId("cookie-consent-bar")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /cookie choices/i })).toBeNull();
   });
 
   it("leaves the card's wording source unchanged", () => {

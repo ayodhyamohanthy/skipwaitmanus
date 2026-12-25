@@ -36,14 +36,6 @@ function expectMinimumBox(link: HTMLElement) {
   }
 }
 
-function expectBarTarget(button: HTMLElement) {
-  expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "h-8"]));
-  // The 44px hit area extends 6px beyond each edge of a 32px choice, even when the row wraps.
-  expect(button.parentElement?.className.split(/\s+/)).toEqual(expect.arrayContaining([
-    "mt-3.5", "flex-wrap", "gap-x-2", "gap-y-5",
-  ]));
-  expect(screen.getByTestId("cookie-consent-bar").className.split(/\s+/)).toContain("pb-[calc(0.5rem+env(safe-area-inset-bottom))]");
-}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -158,33 +150,29 @@ describe("public chrome phone touch targets (D-1121)", () => {
   it.each([
     ["Essential only", "essential"],
     ["Accept all", "all"],
-  ] as const)("keeps both slim bar choices equal 44px hit targets and saves %s unchanged", (label, choice) => {
-    render(<CookieConsent variant="bar" />);
+  ] as const)("keeps both cookie choices equal targets and saves %s unchanged", (label, choice) => {
+    render(<CookieConsent />);
     const notice = within(screen.getByRole("dialog", { name: "Cookie choices" }));
     const buttons = notice.getAllByRole("button");
     expect(buttons.map(button => button.textContent)).toEqual(["Essential only", "Accept all"]);
     expect(new Set(buttons.map(button => button.className)).size).toBe(1);
     expect(notice.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
-    for (const button of buttons) {
-      expect(button.getAttribute("type")).toBe("button");
-      expectBarTarget(button);
-    }
+    for (const button of buttons) expect(button.getAttribute("type")).toBe("button");
     fireEvent.click(notice.getByRole("button", { name: label }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe(choice);
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
-    render(<CookieConsent variant="bar" />);
+    render(<CookieConsent />);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("keeps the unconfigured bar's sole acknowledgement slim and enlarged, saving only essential consent", () => {
+  it("keeps the unconfigured notice's sole acknowledgement, saving only essential consent", () => {
     vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
-    render(<CookieConsent variant="bar" />);
+    render(<CookieConsent />);
     const notice = within(screen.getByRole("dialog", { name: "Cookie notice" }));
     expect(notice.getAllByRole("button")).toHaveLength(1);
     const button = notice.getByRole("button", { name: "Got it" });
     expect(notice.queryByRole("button", { name: "Accept all" })).toBeNull();
-    expectBarTarget(button);
     fireEvent.click(button);
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog")).toBeNull();

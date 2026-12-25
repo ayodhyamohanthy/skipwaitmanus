@@ -104,9 +104,40 @@ async function searchForCompany(page: Page) {
   await settled(page);
 }
 
+/**
+ * INSTALL-320 (owner, 24 Dec 2026): the bar is absent at 320x568 and present at 360 and 390, and an assertion that
+ * only says "element(s) not found" cannot tell a product condition from a layout one. This reports the conditions the
+ * component itself decides on, read from the page at the moment of the check, so the next failure names its cause
+ * instead of costing another cycle to guess at.
+ */
+async function installEligibility(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const band = { top: innerHeight - 100, bottom: innerHeight };
+    const primaries = Array.from(document.querySelectorAll<HTMLElement>('[data-g-primary="true"]')).map(element => {
+      const box = element.getBoundingClientRect();
+      const intersects = box.width > 0 && box.height > 0 && box.top < band.bottom && box.bottom > band.top;
+      return `${(element.textContent ?? "").trim().slice(0, 24)}@${Math.round(box.top)}-${Math.round(box.bottom)}${intersects ? " IN-BAND" : ""}`;
+    });
+    return JSON.stringify({
+      viewport: `${innerWidth}x${innerHeight}`,
+      phone: matchMedia("(max-width: 640px)").matches,
+      installed: matchMedia("(display-mode: standalone)").matches,
+      dialogOpen: document.querySelector('[role="dialog"], [role="alertdialog"]') !== null,
+      barInDom: document.querySelector('[data-testid="install-bar"]') !== null,
+      consentStored: localStorage.getItem("skipwait:cookie-consent"),
+      dismissed: localStorage.getItem("skipwait-install-bar-dismissed-v1"),
+      searchSeen: sessionStorage.getItem("skipwait-install-search-seen-v1"),
+      path: location.pathname,
+      results: document.querySelectorAll('[data-testid^="goal-company-"]').length,
+      bottomBar: document.querySelector("[data-goal-bottom-bar]") !== null,
+      primaries,
+    });
+  });
+}
+
 /** The bar fits a phone: 44px or less, inside the viewport, above the tab bar and clear of every commit button. */
 async function checkBarLayout(page: Page, bar: Locator) {
-  await expect(bar).toBeVisible();
+  await expect(bar, `install bar absent; eligibility: ${await installEligibility(page)}`).toBeVisible();
   const box = await bar.boundingBox();
   expect(box?.height ?? 99, "the bar is at most 44px tall").toBeLessThanOrEqual(44);
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
