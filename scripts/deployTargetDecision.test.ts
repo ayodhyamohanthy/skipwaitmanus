@@ -47,10 +47,16 @@ describe("decideDeployTarget", () => {
     expect(decideDeployTarget({ live: LIVE, target: "" })).toMatchObject({ ship: false, blocked: true });
   });
 
-  it("still deploys rather than guessing when production's own sha is unreadable", () => {
+  it("blocks loudly when production's own sha is unreadable, instead of shipping blind", () => {
     for (const live of ["", "unknown", null, "not-a-sha"]) {
-      expect(decideDeployTarget({ live, target: TARGET }), String(live)).toMatchObject({ ship: true, blocked: false });
+      const decision = decideDeployTarget({ live, target: TARGET });
+      expect(decision, String(live)).toMatchObject({ ship: false, blocked: true });
+      expect(decision.reason).toContain("unreadable");
     }
+  });
+
+  it("blocks loudly when production's sha is unreadable and no green target is readable either", () => {
+    expect(decideDeployTarget({ live: "unknown", target: "" })).toMatchObject({ ship: false, blocked: true });
   });
 
   it("prints the three outputs the workflow reads, with a one-line reason", () => {
@@ -90,8 +96,15 @@ describe("resolve-target uses that decision and fails loudly", () => {
     expect(job).toMatch(/if \[ "\$blocked" = "true" \][\s\S]*?exit 1/);
   });
 
-  it("still deploys when production's sha is unreadable", () => {
+  it("skips the ancestor checks when production's sha is unreadable", () => {
     expect(job).toContain('if [ "$live" != "unknown" ]');
+  });
+
+  it("never falls back to this run's commit when CI reports no green run on main", () => {
+    // D-1241: the fallback let a run deploy its own queued sha when CI had no successful run to point at.
+    expect(job).not.toContain("target=$HEAD_SHA");
+    expect(job).not.toContain("falling back to this run");
+    expect(job).not.toContain('if [ -z "$target" ]');
   });
 });
 
@@ -105,5 +118,18 @@ describe("the CLI", () => {
     ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     expect(out).toContain("blocked=true");
     expect(out).toContain("is_tip=false");
+  });
+
+  it("prints blocked=true when production's sha is unreadable or no green target is readable", () => {
+    for (const args of [
+      ["--live", "unknown", "--target", TARGET, "--tip", TIP, "--head", TIP],
+      ["--live", LIVE, "--target", "", "--tip", TIP, "--head", TIP],
+    ]) {
+      const out = execFileSync(process.execPath, [join(root, "scripts/deployTargetDecision.mjs"), ...args], {
+        encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+      });
+      expect(out, args.join(" ")).toContain("blocked=true");
+      expect(out, args.join(" ")).toContain("is_tip=false");
+    }
   });
 });

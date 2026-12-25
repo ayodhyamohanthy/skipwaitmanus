@@ -602,7 +602,10 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   lastFetchedAt: timestamp("lastFetchedAt"),
   lastCount: int("lastCount"),
   etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
-  status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
+  // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
+  // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
+  lastFailure: varchar("lastFailure", { length: 500 }),
+  status: mysqlEnum("status", ["verified", "unverified", "failing", "dead"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);
@@ -4073,4 +4076,42 @@ export const askEvidenceBriefs = mysqlTable("askEvidenceBriefs", {
   check("askEvidenceBriefs_attempts_ck", sql`attempts >= 0 AND attempts <= 3`),
   check("askEvidenceBriefs_brief_ck", sql`(state = 'ready' AND briefJson IS NOT NULL AND CHAR_LENGTH(briefJson) >= 1) OR (state IN ('pending','unavailable') AND briefJson IS NULL)`),
   check("askEvidenceBriefs_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+// FLYWHEEL-supply-migration (0141, D-473): supply reward grants. Exact 0141
+// migration schema; read-only readiness metadata lives in server/schemaReconcile.ts.
+const supplyRewardAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 7 | 255 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const supplyRewardGrants = mysqlTable("supplyRewardGrants", {
+  id: int("id").autoincrement().primaryKey(),
+  inviterCanonicalPersonId: int("inviterCanonicalPersonId").notNull(),
+  inviterUserId: int("inviterUserId").notNull(),
+  joinerCanonicalPersonId: int("joinerCanonicalPersonId").notNull(),
+  joinerUserId: int("joinerUserId").notNull(),
+  companyKey: supplyRewardAsciiVarchar("companyKey", { length: 255 }).notNull(),
+  companyDomain: supplyRewardAsciiVarchar("companyDomain", { length: 255 }).notNull(),
+  invitationId: int("invitationId").notNull(),
+  status: mysqlEnum("status", ["pending_first_decision", "unlocked", "capped", "expired"]).default("pending_first_decision").notNull(),
+  grantedMonthKey: supplyRewardAsciiVarchar("grantedMonthKey", { length: 7 }),
+  unitsGranted: int("unitsGranted").default(3).notNull(),
+  unitsRemaining: int("unitsRemaining").default(0).notNull(),
+  unlockedAt: datetime("unlockedAt", { fsp: 3 }),
+  expiresAt: datetime("expiresAt", { fsp: 3 }),
+  unlockTransitionEventId: int("unlockTransitionEventId"),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("supply_reward_company_uq").on(table.inviterCanonicalPersonId, table.companyKey),
+  uniqueIndex("supply_reward_joiner_uq").on(table.joinerCanonicalPersonId),
+  uniqueIndex("supply_reward_invitation_uq").on(table.invitationId),
+  index("supply_reward_available_idx").on(table.inviterCanonicalPersonId, table.status, table.expiresAt),
+  index("supply_reward_month_idx").on(table.inviterCanonicalPersonId, table.grantedMonthKey),
+  index("supply_reward_inviter_user_idx").on(table.inviterUserId),
+  index("supply_reward_joiner_user_idx").on(table.joinerUserId),
+  foreignKey({ name: "supply_reward_inviter_person_fk", columns: [table.inviterCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_inviter_user_fk", columns: [table.inviterUserId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_joiner_person_fk", columns: [table.joinerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_joiner_user_fk", columns: [table.joinerUserId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "supply_reward_invitation_fk", columns: [table.invitationId], foreignColumns: [companyCoverageInvitations.id] }).onDelete("cascade").onUpdate("restrict"),
 ]);

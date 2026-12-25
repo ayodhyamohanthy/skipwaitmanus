@@ -38,7 +38,8 @@ const SHELL = [
   '<meta name="twitter:title" content="shell" />',
   '<meta name="twitter:description" content="shell" />',
   '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me"},{"@type":"WebSite","@id":"https://skipwait.me/#website","name":"skipwait.me"}]}</script>',
-  "</head><body><div id=\"root\"></div></body></html>",
+  // PERF-hero-static-island: the hero island container the prerender fills, outside #root.
+  "</head><body><div id=\"sw-hero-island\" data-sw-island=\"hero\" data-sw-island-canonical=\"/\"></div><div id=\"root\"></div></body></html>",
 ].join("");
 
 /** Refs #2344: index.html preloads the landing's headline font; the company shell leaves it out. */
@@ -178,8 +179,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     const written = readdirSync(dist);
     expect(written).not.toContain(".html");
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    // The h1 carries the goal page's display classes; pin the tag, not a bare one.
-    expect(home).toMatch(/<h1[ >]/);
+    // PERF-hero-static-island: the h1 now ships inside the island, which is outside #root and outside the
+    // sw-boot visibility gate, so it paints before React mounts. The snapshot below it is still there.
+    const island = /<div id="sw-hero-island"[^>]*>([\s\S]*?)<\/div>\s*<script/.exec(home)?.[1] ?? "";
+    expect(island).toMatch(/<h1[ >]/);
     expect(home).toContain('data-skipwait-snapshot="landing"');
   });
 
@@ -271,6 +274,61 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
+  it("paints the landing hero from inlined rules and loads the stylesheet just before #root (PERF-landing-perf)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-landing-css-"));
+    try {
+      const stylesheet = '<link rel="stylesheet" crossorigin href="/assets/index-123.css">';
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("</head>", `${stylesheet}</head>`));
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".sw-landing{color:#0a0a0a}.only-the-app{display:grid}");
+      await main(scratch);
+      // Mobile Lighthouse counted the head stylesheet as render-blocking (about 0.4 s on the landing); the hero
+      // island now paints from its own rules, and #root (with the app) still waits for the whole stylesheet.
+      for (const file of ["index.html", "es.html", "pt-br.html"]) {
+        const dom = new JSDOM(readFileSync(path.join(scratch, file), "utf8"));
+        try {
+          const { document } = dom.window;
+          expect(document.head.querySelector('link[rel="stylesheet"]')?.outerHTML ?? null, `${file} has no render-blocking stylesheet`).toBeNull();
+          const critical = document.head.querySelector('style[data-sw-critical="hero"]')?.textContent ?? "";
+          expect(critical, `${file} inlines the hero's rules`).toContain(".sw-landing{color:#0a0a0a}");
+          expect(critical, `${file} inlines only the hero's rules`).not.toContain("only-the-app");
+          const link = document.getElementById("root")?.previousElementSibling?.previousElementSibling;
+          expect(link?.matches('link[rel="stylesheet"]') && link.getAttribute("href"), `${file} loads the stylesheet before #root`).toBe("/assets/index-123.css");
+          expect(document.querySelectorAll('link[rel="stylesheet"]').length, `${file} loads the stylesheet once`).toBe(1);
+        } finally { dom.window.close(); }
+      }
+      // Every other page keeps its stylesheet in the head: none of them has a static first screen to paint
+      // before the stylesheet. jobs-shell.html has one (PERF-jobs-lighthouse), covered by its own test below.
+      for (const file of [APP_SHELL_FILE, "how-it-works.html", ...ROUTE_SHELL_FILES.slice(0, 2)]) {
+        const html = readFileSync(path.join(scratch, file), "utf8");
+        expect(html.slice(0, html.indexOf("</head>")), file).toContain(stylesheet);
+        expect(html, file).not.toContain("data-sw-critical");
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it("paints the /jobs first screen from inlined rules and moves the stylesheet before #root (PERF-jobs-lighthouse)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-jobs-first-screen-"));
+    try {
+      const stylesheet = '<link rel="stylesheet" crossorigin href="/assets/index-123.css">';
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("</head>", `${stylesheet}</head>`));
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".text-g-display{font-size:40px}.only-the-app{display:grid}");
+      await main(scratch);
+      const dom = new JSDOM(readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8"));
+      try {
+        const { document } = dom.window;
+        expect(document.head.querySelector('link[rel="stylesheet"]')).toBeNull();
+        const critical = document.head.querySelector('style[data-sw-critical="jobs"]')?.textContent ?? "";
+        expect(critical).toContain(".text-g-display{font-size:40px}");
+        expect(critical).not.toContain("only-the-app");
+        const link = document.getElementById("root")?.previousElementSibling?.previousElementSibling;
+        expect(link?.matches('link[rel="stylesheet"]') && link.getAttribute("href")).toBe("/assets/index-123.css");
+        expect(document.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(1);
+      } finally { dom.window.close(); }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
     try {
@@ -349,6 +407,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         "</head>",
       ].join(""));
       writeFileSync(path.join(scratch, "index.html"), shell);
+      // PERF-landing-perf: the landing reads the entry stylesheet to inline its hero's rules.
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".sw-landing{color:#0a0a0a}");
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
         "index.html": {
@@ -559,13 +620,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
     }
     const dom = new JSDOM(home);
-    const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
+    const doc = dom.window.document;
+    const views = doc.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    // Each view carries its own h1 (A11Y-nojs-h1): the views are exclusive by width, so a visitor gets exactly
-    // one level-one heading whether or not JavaScript runs, at either width.
-    expect(dom.window.document.querySelectorAll("h1").length).toBe(2);
-    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(1);
-    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    // PERF-hero-static-island: one hero for every width, in the island, so the document carries exactly one
+    // h1 and one search field. The two width-gated halves below it carry none of their own any more - the
+    // duplicate h1 and duplicate id="landing-bar-input" they used to print are gone.
+    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelectorAll('[data-testid="landing-bar-input"]').length).toBe(1);
+    expect(doc.getElementById("landing-bar-input")).not.toBeNull();
+    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(0);
+    expect(doc.getElementById("sw-hero-island")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(doc.getElementById("root")?.contains(doc.getElementById("sw-hero-island") ?? null)).toBe(false);
     dom.window.close();
   });
 
@@ -934,5 +1000,32 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
     await settle(700);
     expect(hidden(dom.window)).toBe(false);
     dom.window.close();
+  });
+
+  it("PERF-jobs-lighthouse: keeps #root hidden while the styled first screen shows, and removes it when the app reveals", async () => {
+    const html = TEMPLATE
+      .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
+      .replace('<link rel="canonical" href="https://skipwait.me/" />', '<link rel="canonical" href="https://skipwait.me/jobs" />')
+      .replace("<body>", '<body><div id="sw-jobs-first-screen"><h1>Browse roles worth a referral.</h1></div>')
+      .replace('<div id="root"></div>', '<div id="root"><main><h1>Browse roles worth a referral.</h1></main></div>');
+    const dom = new JSDOM(html, { url: "https://skipwait.me/jobs", runScripts: "dangerously", pretendToBeVisual: true });
+    const window = dom.window as Window & { __swReveal: () => void; __swSnapshotEarly?: boolean };
+    await settle();
+    expect(hidden(window)).toBe(true);
+    expect(window.__swSnapshotEarly).toBeUndefined();
+    expect(window.document.getElementById("sw-jobs-first-screen")).not.toBeNull();
+    window.__swReveal();
+    expect(hidden(window)).toBe(false);
+    expect(window.document.getElementById("sw-jobs-first-screen")).toBeNull();
+    dom.window.close();
+  });
+});
+
+describe("PERF-phone-budget-2500-next entry boundary", () => {
+  it("loads the landing-island widgets on demand, so their copy decks stay out of the entry", () => {
+    const main = readFileSync(path.join(__dirname, "..", "client", "src", "main.tsx"), "utf8");
+    expect(main).not.toMatch(/^import\s.*heroIslandWidgets/m);
+    expect(main).toContain('import("./pages/goal/home/heroIslandWidgets")');
+    expect(main).toMatch(/getElementById\("sw-hero-island"\)/);
   });
 });

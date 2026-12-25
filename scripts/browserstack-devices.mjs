@@ -156,6 +156,22 @@ export function androidYaml(devices, { buildName = "skipwait-devices" } = {}) {
   ].join("\n");
 }
 
+/**
+ * The secrets this lane cannot run without, by name only (D-482 / FINAL-open-all §4.1: missing or malformed stops
+ * the run before provider contact). The suspended-account journey is required only while NO_SHOW_EXPECTED is `on`
+ * (D-1165), so its password is required only then.
+ */
+export function missingDeviceSecrets(env = {}) {
+  const required = ["BROWSERSTACK_USERNAME", "BROWSERSTACK_ACCESS_KEY", "REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD"];
+  if ((env?.NO_SHOW_EXPECTED ?? "").trim() === "on") required.push("REVIEWER_SUSPENDED_PASSWORD");
+  return required.filter((name, index) => {
+    const value = env?.[name];
+    if (typeof value !== "string" || !value.trim() || value.length > 256 || /[\p{Cc}\uE000-\uF8FF]/u.test(value)) return true;
+    // The BrowserStack pair is a username and key, never whitespace-bearing; a demo password may hold a space.
+    return index < 2 && /\s/.test(value);
+  });
+}
+
 function authorization(env) {
   const username = (env.BROWSERSTACK_USERNAME ?? "").trim();
   const accessKey = (env.BROWSERSTACK_ACCESS_KEY ?? "").trim();
@@ -177,12 +193,34 @@ async function readJson(url, env, fetchImpl) {
 const readPlan = (env, fetchImpl) => readJson(`${API}/plan.json`, env, fetchImpl);
 const readDevices = (env, fetchImpl) => readJson(`${API}/devices.json?realMobile=true`, env, fetchImpl).catch(() => readJson(`${API}/devices.json`, env, fetchImpl));
 
+/**
+ * A build's sessions from Automate's REST API: the provider has no `/sessions.json?build=` filter (it answered HTTP
+ * 404 on every run), so the builds list is read, matched by exact build name, and each matching build's sessions are
+ * read by its hashed id. Sessions of a build renamed or re-created are still found as long as the name matches.
+ */
+export async function sessionsForBuild(buildName, { env = process.env, fetchImpl = fetch } = {}) {
+  const name = (buildName ?? "").trim();
+  if (!name) throw new Error("sessions needs the build name");
+  const builds = await readJson(`${API}/builds.json?limit=100`, env, fetchImpl);
+  const matching = (Array.isArray(builds) ? builds : [])
+    .map(entry => entry?.automation_build)
+    .filter(build => build && build.name === name && build.hashed_id);
+  const sessions = [];
+  for (const build of matching) {
+    const list = await readJson(`${API}/builds/${encodeURIComponent(build.hashed_id)}/sessions.json?limit=100`, env, fetchImpl);
+    for (const entry of Array.isArray(list) ? list : []) {
+      if (entry?.automation_session) sessions.push(entry.automation_session);
+    }
+  }
+  return { builds: matching, sessions };
+}
+
 function refuse(message) {
   console.log(`::error::Real-device run refused: ${message}. Nothing was dispatched and nothing can be charged.`);
   return 1;
 }
 
-async function main(argv, { env = process.env, fetchImpl = fetch } = {}) {
+export async function main(argv, { env = process.env, fetchImpl = fetch } = {}) {
   const [command, ...rest] = argv;
   const flag = name => {
     const index = rest.indexOf(name);
@@ -191,9 +229,16 @@ async function main(argv, { env = process.env, fetchImpl = fetch } = {}) {
   if (command === "sessions") {
     const buildName = rest[0];
     if (!buildName) throw new Error("sessions needs the build name");
-    const sessions = await readJson(`${API}/sessions.json?build=${encodeURIComponent(buildName)}&limit=20`, env, fetchImpl);
-    const rows = (Array.isArray(sessions) ? sessions : []).map(session => [
-      session?.status ?? "unknown", session?.device ?? "", session?.automate_session_id ?? session?.id ?? "", session?.public_url ?? "",
+    const { builds, sessions } = await sessionsForBuild(buildName, { env, fetchImpl });
+    if (!builds.length) {
+      console.log(`no build named ${buildName} in the provider's recent builds`);
+      return 0;
+    }
+    for (const build of builds) {
+      console.log(`build ${build.name}: https://automate.browserstack.com/dashboard/v2/builds/${build.hashed_id}`);
+    }
+    const rows = sessions.map(session => [
+      session.status ?? "unknown", session.device ?? "", session.hashed_id ?? "", session.public_url ?? "", session.name ?? "",
     ].join("\t"));
     console.log(rows.length ? rows.join("\n") : `no session found for build ${buildName}`);
     return 0;

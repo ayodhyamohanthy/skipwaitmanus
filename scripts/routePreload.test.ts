@@ -320,6 +320,21 @@ describe("ROUTE_SHELL_MODULES", () => {
 describe("withoutLandingFontPreloads (Refs #2344)", () => {
   const template = readFileSync(path.resolve(import.meta.dirname, "../client/index.html"), "utf8");
 
+  // PERF-landing-perf: Chrome holds the first paint (up to about 100 ms) while a font preload declared in <head> is
+  // loading, and in that window the 240 KB app bundle arrived and ran first, so Lighthouse charged the whole bundle
+  // to the landing's first paint. Declared first thing in <body> they are found and fetched just as early, but no
+  // longer hold the hero's paint; its metric-matched fallback face covers the short swap.
+  it("declares the landing headline font preloads first in <body>, never in <head> (PERF-landing-perf)", () => {
+    const head = template.slice(0, template.indexOf("</head>"));
+    const body = template.slice(template.indexOf("<body>") + "<body>".length);
+    expect(head).not.toContain("/brand/landing/fonts/");
+    const leading = [...body.matchAll(/<[a-z][^>]*>/gi)].slice(0, 2).map(match => match[0]);
+    expect(leading).toEqual([
+      '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />',
+      '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />',
+    ]);
+  });
+
   it("drops exactly the landing headline font preloads from the real template and nothing else", () => {
     const html = withoutLandingFontPreloads(template);
     expect(template).toContain('href="/brand/landing/fonts/sw-instrument-sans-500.woff2"');

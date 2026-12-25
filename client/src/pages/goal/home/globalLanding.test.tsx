@@ -10,9 +10,13 @@ import GoalMobileLanding from "./GoalMobileLanding";
 import { HOME_FAQ } from "./LandingFaq";
 import { LandingGlobe, applyGlobePresence, linkGlobeCards } from "./LandingGlobe";
 import { LandingHero, LandingMotionToggle } from "./GlobalLandingHero";
-import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
+import { landingIsland, landingSnapshot } from "../../../../../scripts/prerender-public-pages";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { GLOBAL_LANDING, LANDING_GLOBE_COMPANIES } from "@shared/landingContent";
+
+// PERF-hero-static-island: what the browser is served is the island (header and hero, outside #root)
+// followed by the snapshot React may replace (everything below the hero).
+const servedLanding = () => new DOMParser().parseFromString(`${landingIsland()}${landingSnapshot([])}`, "text/html");
 
 afterEach(() => {
   cleanup();
@@ -65,7 +69,7 @@ describe("global landing hero", () => {
   });
 
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    const doc = servedLanding();
     expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     // The globe's art is never in the initial HTML: the box is there, empty, and nothing in it can be pressed yet.
     expect(doc.querySelector('[data-testid="landing-globe"] .sw-globe-art')?.childElementCount).toBe(0);
@@ -256,7 +260,7 @@ describe("the band in pictures and the closed questions", () => {
 
   it("keeps every question on the page, closed, with its answer inside", () => {
     const { container } = render(<GoalLandingV9 />);
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    const doc = servedLanding();
     for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector('[data-skipwait-snapshot="landing"]')]] as const) {
       const items = Array.from(scope?.querySelectorAll<HTMLDetailsElement>('details[data-testid="landing-faq-item"]') ?? []);
       expect(items.map(item => item.querySelector("summary h3")?.textContent), source).toEqual(HOME_FAQ.map(item => item.question));
@@ -316,7 +320,7 @@ describe("global landing header section links (BUG-2381)", () => {
   });
 
   it("serves the same section links and their sections in the initial HTML", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    const doc = servedLanding();
     for (const { label, id } of SECTION_LINKS) {
       for (const nav of ["Main navigation", "Mobile navigation"]) expect(headerLink(doc, nav, label).getAttribute("href")).toBe(`#${id}`);
       expect(doc.getElementById(id)).not.toBeNull();

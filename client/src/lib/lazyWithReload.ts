@@ -20,12 +20,28 @@ export type StaleChunkReloadDeps = {
   /** Session storage, or null where the browser refuses it (some private modes). */
   readonly storage: () => Pick<Storage, "getItem" | "setItem"> | null;
   readonly reload: () => void;
+  /**
+   * BUG-5301: whether the browser reports a connection. A chunk import that fails while offline is the network,
+   * not a stale deploy file; reloading then lands on the browser's offline error page and blanks the page.
+   */
+  readonly online?: () => boolean;
+  /** Subscribes to the browser coming back online; returns an unsubscribe function. */
+  readonly onOnline?: (callback: () => void) => () => void;
+};
+
+const browserOnline = () => typeof navigator === "undefined" || navigator.onLine !== false;
+const browserOnOnline = (callback: () => void) => {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener("online", callback, { once: true });
+  return () => window.removeEventListener("online", callback);
 };
 
 const browserDeps: StaleChunkReloadDeps = {
   now: () => Date.now(),
   storage: () => window.sessionStorage,
   reload: () => window.location.reload(),
+  online: browserOnline,
+  onOnline: browserOnOnline,
 };
 
 /**
@@ -70,6 +86,9 @@ export function staleChunkReloadStarted(): boolean {
  * after the reload, and that second failure must reach the error screen rather than reload on a timer.
  */
 export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps): boolean {
+  // BUG-5301: while offline a failed chunk fetch is the network, not a stale page file; a reload would land on
+  // the browser's offline error page and blank the page.
+  if ((deps.online ?? browserOnline)() === false) return false;
   if (reloadedInThisPageAt > 0) return false;
   try {
     const storage = deps.storage();
@@ -102,7 +121,22 @@ export function isEmptyNamespaceRead(error: unknown): boolean {
 
 /** React.lazy, plus one automatic reload when the page's file is gone after a deploy. */
 export function lazyWithReloadUsing(deps: StaleChunkReloadDeps): typeof lazy {
+  const online = deps.online ?? browserOnline;
+  const onOnline = deps.onOnline ?? browserOnOnline;
   return factory => lazy(() => factory().catch((error: unknown) => {
+    // BUG-5301: a failed import while offline is the network, not a stale page file. Reloading then lands on the
+    // browser's offline error page, so keep the loading fallback and retry the import once the browser is back.
+    if (!online()) {
+      return new Promise((resolve, reject) => {
+        const unsubscribe = onOnline(() => {
+          unsubscribe();
+          factory().then(resolve, (retryError: unknown) => {
+            if ((needsReload(retryError) || isEmptyNamespaceRead(retryError)) && reloadOnceForStaleChunk(deps)) return;
+            reject(retryError);
+          });
+        });
+      });
+    }
     // While the page reloads, stay on the loading fallback instead of flashing the error screen.
     if ((needsReload(error) || isEmptyNamespaceRead(error)) && reloadOnceForStaleChunk(deps)) return new Promise<never>(() => {});
     throw error;

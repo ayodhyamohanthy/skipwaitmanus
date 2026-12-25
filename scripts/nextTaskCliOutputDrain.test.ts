@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseDecisionRegister, pickNextTask, statusBoard } from "./nextTaskCore.mjs";
+import { ciStateFromRuns, fixMainMergesOf, parseDecisionRegister, pickNextTask, statusBoard } from "./nextTaskCore.mjs";
 import { renderBoardSummary, renderPick } from "./nextTaskText.mjs";
 
 const CLI = fileURLToPath(new URL("./next-task.mjs", import.meta.url));
@@ -102,6 +102,11 @@ globalThis.fetch = async (input, options = {}) => {
     return response({ workflow_runs: [run] });
   }
   if (url.includes('/actions/workflows/deploy-api.yml/runs') || url.includes('/actions/workflows/deploy-pages.yml/runs')) return response({ workflow_runs: [] });
+  // PICKER-red-main-starvation (D-1231): in the wait fixture a fix-main pull request merged after the red run, so its
+  // fix is in flight while main's CI re-runs and the picker waits instead of handing out a second fix.
+  if (url.includes('/pulls?state=closed') && process.env.FIXTURE_MODE === 'wait') return response([
+    { number: 7, merged_at: '2026-11-24T00:10:00.000Z', head: { ref: 'agent/queue/fix-main-' + head.slice(0, 8), sha: head, repo: { full_name: 'fixture/repo' } } },
+  ]);
   if (url.includes('/pulls?state=open') || url.includes('/pulls?state=closed')) return response([]);
   if (url.includes('/issues?state=open')) return response([]);
   if (url.includes('/git/ref/tags/api-runtime')) return response({ object: { type: 'commit', sha: head } });
@@ -162,11 +167,11 @@ async function inFixture(status: Status, test: (f: Fixture) => Promise<void> | v
   const f = fixture(status);
   try { await test(f); } finally { rmSync(f.dir, { recursive: true, force: true }); }
 }
-function expectedReadOnly(f: Fixture, mainCi: { state: string }) {
+function expectedReadOnly(f: Fixture, mainCi: { state: string }, extra: Record<string, unknown> = {}) {
   const now = Date.now();
   const common = { tasks: f.tasks, branches: new Map(), openPrs: new Map(), mergedHeads: new Map(), reports: [], now, register: f.register };
   const board = statusBoard(common);
-  const pick = pickNextTask({ ...common, mainCi, claimant: null, avoid: new Set() });
+  const pick = pickNextTask({ ...common, mainCi, claimant: null, avoid: new Set(), ...extra });
   return Buffer.from(`${renderBoardSummary(board)}\n${renderPick(pick, { who: "<your session name>", date: new Date().toLocaleDateString("en-CA"), claimed: false, register: f.register })}\n`);
 }
 function expectedBoard(f: Fixture) {
@@ -175,7 +180,12 @@ function expectedBoard(f: Fixture) {
 describe("actual picker CLI output drain", () => {
   it("drains exact >64KiB WAIT output to a file and a delayed pipe without remote writes", async () => {
     await inFixture("done", async f => {
-      const before = f.refs(), expected = expectedReadOnly(f, { state: "running-after-red" });
+      // The same main CI runs and merged fix-main pull request the wait fixture serves (PICKER-red-main-starvation).
+      const at = "2026-11-24T00:00:00.000Z";
+      const run = { id: 1, head_sha: f.head, head_branch: "main", status: "completed", conclusion: "success", created_at: at, updated_at: at, html_url: "https://example.test/run/1" };
+      const mainCi = ciStateFromRuns([{ ...run, id: 2, status: "in_progress", conclusion: null }, { ...run, conclusion: "failure" }]);
+      const fixMainMerges = fixMainMergesOf([{ merged_at: "2026-11-24T00:10:00.000Z", head: { ref: `agent/queue/fix-main-${f.head.slice(0, 8)}`, repo: { full_name: "fixture/repo" } } }], "fixture/repo");
+      const before = f.refs(), expected = expectedReadOnly(f, mainCi, { fixMainMerges });
       const file = f.runFile([], "wait");
       expect(file.status, file.stderr.toString()).toBe(4);
       expect(file.stderr.length).toBe(0);

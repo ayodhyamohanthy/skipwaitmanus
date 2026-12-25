@@ -20,8 +20,10 @@ import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "nuestro paquete más pequeño";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "nuestro paquete más pequeño";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "nuestro paquete más pequeño", usd: firstPackClaim("USD") ?? "nuestro paquete más pequeño" });
 
 /** The enabled-variant credit rule (D-063): kept whole in the FAQ, mirroring CREDIT_RULE. */
 const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía no hay un empleado verificado disponible espera sin costo y no caduca. Si ha esperado más de ${RECONFIRM_AFTER_DAYS} días cuando un empleado verificado llega a poder verla, te pedimos que la confirmes una vez antes de que se envíe o se cobre. En el momento en que un empleado verificado puede ver tu solicitud de referido, se descuenta 1 crédito de tu saldo; si tu saldo está vacío en ese momento, retenemos la solicitud de referido hasta que añadas saldo. Permanece abierta hasta que alguien la responde o la retiras. El cargo se reembolsa una vez si la retiras antes de que alguien la tome, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso. Una vez que alguien toma la solicitud de referido, el cargo se mantiene, incluso si esa persona declina. Si una solicitud de referido aceptada no se marca como referida a tiempo, o quien refiere se retira, la solicitud de referido se reabre a otros empleados con su cargo intacto, y el cargo se reembolsa si entonces la retiras, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso.`;
@@ -29,7 +31,7 @@ const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía 
 const FAQ_ES: LandingContent["faq"] = [
     { question: "¿Es skipwait.me un portal de empleo público?", answer: "No. Una solicitud de referido solo la ven los empleados verificados de la empresa del enlace de empleo que pegues, y tu currículum permanece privado." },
     { question: "¿Quién puede revisar mi solicitud?", answer: "Solo empleados que verificaron un correo de empresa de ese empleador. Ven el puesto y tu nota breve. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte." },
-    { question: "¿Cuánto cuesta?", answer: `3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${FIRST_PACK_INR} en India, ${FIRST_PACK_USD} en otros países) y nunca caducan. ${CREDIT_RULE_ES}` },
+    { question: "¿Cuánto cuesta?", get answer() { return `3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${firstPack().inr} en India, ${firstPack().usd} en otros países) y nunca caducan. ${CREDIT_RULE_ES}`; } },
     { question: "¿Un referido garantiza una entrevista?", answer: "No. Los empleados eligen si ayudar, y un referido nunca garantiza una entrevista, una oferta ni un empleo. Puedes retirar una solicitud no reclamada en cualquier momento." },
 ];
 

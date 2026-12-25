@@ -7,6 +7,7 @@ import {
   reasonsCoachInputSchema, reasonsCoachResponseSchema, type ReasonsCoachInput,
 } from "@shared/reasonsCoach";
 import type { WhyMeReasons } from "@shared/whyMe";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 export type ReasonsCoachProps = {
   reasons: WhyMeReasons;
@@ -58,7 +59,7 @@ function ActiveReasonsCoach({ input }: { input: ReasonsCoachInput }) {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", "Idempotency-Key": attemptKey, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(parsed.data),
-        signal: AbortSignal.timeout(35_000),
+        signal: timeoutSignal(35_000),
       });
       if (response.status === 429) throw new CoachingLimitError(REASONS_COACH_LIMIT_MESSAGE);
       if (!response.ok) throw new Error("Reasons coaching is unavailable");

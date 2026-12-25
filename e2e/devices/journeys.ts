@@ -22,7 +22,10 @@ import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY, trpcJson } from "../../scripts/liveQaJourneyContracts.mjs";
 import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyCleanup.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
-import { focusWalk, offlineNavigation, pageAudit, performance, report, tapTargets, watchPerformance } from "./measure";
+import {
+  clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, nextStepReading, offlineNavigation,
+  pageAudit, performance, report, tapTargets, watchPerformance,
+} from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
 
@@ -65,6 +68,17 @@ async function mintInviteLink(page: Page, requestId: number): Promise<{ url: str
     throw new Error(`the invite link was not minted: HTTP ${answer.status} ${body?.error ?? "no reason given"}`);
   }
   return { url: body.url, token: body.token };
+}
+
+/**
+ * The mint's refusal, when the ask cannot hold a link. `createAskInvite` mints only for an ask that is still waiting
+ * (`status="pending"`, `waitingForCoverage`, no referrer), and refuses everything else with the typed 409
+ * `ask_not_waiting`; this reads that answer instead of treating it as a broken mint.
+ */
+async function mintRefusal(page: Page, requestId: number): Promise<{ status: number; error: string }> {
+  const answer = await asSignedIn(page, `/api/company-referrals/${requestId}/invite-link`, { method: "POST" });
+  const body = answer.body as { error?: string } | null;
+  return { status: answer.status, error: body?.error ?? "no reason given" };
 }
 
 /** Revokes the link this run minted, so the table holds nothing after the run that it did not hold before. */
@@ -274,6 +288,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   ];
   const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
   let requestId: number | null = null;
+  /** The send's own answer: an ask is either waiting for coverage or covered at creation, and only a waiting one can
+   * hold an invite link. Read from the 201 below, never assumed. */
+  let coverageStatus = "unknown";
   let accepted = false;
   let sendTapped = false;
   let failure: Error | null = null;
@@ -398,6 +415,42 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
         { timeout: STEP_TIMEOUT },
       );
+      // A click that times out cannot say whether the control was missing, renamed or disabled - all three read the
+      // same - so the state it is in is recorded first: every control whose text says send, whether it is disabled,
+      // the composer's own guidance line, the connection and the cost line. A failing run then names its state.
+      const sendState = await page.evaluate(() => {
+        const shown = (element: Element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+        const controls = [...document.querySelectorAll("button,a")]
+          .filter(element => shown(element) && /send/i.test((element.textContent ?? "").trim()));
+        const guidance = document.querySelector('[data-testid="ask-send-guidance"]');
+        const cost = document.querySelector('[data-testid="goal-ask-cost"]');
+        return {
+          labels: controls.map(element => `${element.tagName.toLowerCase()}${(element as HTMLButtonElement).disabled ? "[disabled]" : ""} "${(element.textContent ?? "").trim().slice(0, 40)}"`),
+          guidance: (guidance?.textContent ?? "").trim().slice(0, 120),
+          cost: (cost?.textContent ?? "").trim().slice(0, 80),
+          online: navigator.onLine,
+        };
+      }).catch(() => ({ labels: [], guidance: "", cost: "", online: false }));
+      measured.taken.push({ name: "ask.send_control", value: sendState.labels.join(" | ") || "none" });
+      measured.taken.push({ name: "ask.send_guidance", value: sendState.guidance || "none" });
+      measured.taken.push({ name: "ask.cost_line_at_send", value: sendState.cost || "none" });
+      measured.taken.push({ name: "ask.online", value: String(sendState.online) });
+      // QA-device-hit-checks (#5395, #5219): with the keyboard still open, read what a tap at Send's centre would land on,
+      // in the layout coordinates the page itself uses. Playwright's own hit check maps its point through the visual
+      // viewport, which the keyboard shrinks and pans, and on the S23 it named the sheet's scrolling body as covering a
+      // footer button nothing covered. This gate fails only on a real cover, and names it.
+      const keyboardOpen = await controlClearance(page, "Send referral request");
+      measured.taken.push(...clearanceMeasurements("ask.send_keyboard_open", keyboardOpen));
+      const covered = clearanceVerdict(keyboardOpen);
+      if (covered) throw new Error(`the Send tap would miss: ${covered}`);
+      // Then the tap a person makes: the keyboard closed (the field blurred) and the visual viewport settled first.
+      const keyboard = await closeKeyboard(page);
+      measured.taken.push({
+        name: "ask.keyboard_close",
+        value: `visual height ${keyboard.before ?? "unsupported"} -> ${keyboard.after ?? "unsupported"}`,
+        detail: keyboard.settled ? "settled" : "still changing after 5 s",
+      });
+      measured.taken.push(...clearanceMeasurements("ask.send_keyboard_closed", await controlClearance(page, "Send referral request")));
       sendTapped = true;
       await page.getByRole("button", { name: "Send referral request", exact: true }).click();
       const response = await sent;
@@ -406,6 +459,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         throw new Error(`the send answered ${response.status()} without a request id`);
       }
       requestId = body.requestId as number;
+      coverageStatus = typeof body?.coverageStatus === "string" ? body.coverageStatus : "unknown";
+      measured.taken.push({ name: "ask.coverage_status", value: coverageStatus });
       // The send's own proof is the 201 with a request id, read above. The confirmation is a heading on the desktop flow
       // and not on the phone's (run 51286994802 spent a referral, created the request, and landed back on /explore), so
       // the heading is reported rather than required - asserting it would fail a send that worked.
@@ -424,6 +479,22 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // a navigation"), so land on a settled page before minting through the app's own endpoint.
       await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      // WHY THIS IS NOT ALWAYS A MINT (24 Dec 2026). The demo seeker's ask to a company that has a page is a sandbox
+      // request, and a sandbox request's only reachable referrer is the demo referrer, so coverage is "covered" at
+      // creation (server/db.ts) and the ask is inserted with waitingForCoverage=false. createAskInvite refuses anything
+      // that is not waiting with 409 ask_not_waiting (server/askInvites.ts), and /requests never shows the invite sheet
+      // for such an ask (client/src/pages/MyRequests.tsx). The earlier assertion assumed a waiting ask this seed cannot
+      // produce; it now asserts the guard instead of failing on it.
+      if (coverageStatus !== "waiting_for_company_coverage") {
+        const refusal = await mintRefusal(page, requestId as number);
+        measured.taken.push({ name: "invite.refusal_status", value: String(refusal.status) });
+        measured.taken.push({ name: "invite.refusal_error", value: refusal.error });
+        measured.taken.push({ name: "invite.skipped", value: "ask_covered" });
+        if (refusal.status !== 409 || refusal.error !== "ask_not_waiting") {
+          throw new Error(`a covered ask must refuse a link with 409 ask_not_waiting, and this one answered ${refusal.status} ${refusal.error}`);
+        }
+        return;
+      }
       const invite = await mintInviteLink(page, requestId as number);
       try {
         await page.goto(invite.url, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
@@ -453,8 +524,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
       await queued.click();
-      await page.waitForURL(url => url.pathname === `/conversation/${requestId}`, { timeout: STEP_TIMEOUT });
+      // QA-device-hit-checks (#5465): the iPhone bridge does not report a client-side route change as a navigation, so
+      // waiting for the URL timed out on a page that had already opened the request. The conversation's own action is
+      // the proof it opened; the address is then read from the page itself.
       await expect(page.getByRole("button", { name: "Accept & connect", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect.poll(() => page.evaluate(() => location.pathname), { timeout: STEP_TIMEOUT, message: "the referrer is on the request's conversation" })
+        .toBe(`/conversation/${requestId}`);
     });
 
     await step(page, info, "accept", async () => {
@@ -470,7 +545,29 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
-      await expect(page.getByRole("button", { name: "Mark as referred", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      // #5484: on a phone the after-success install offer (D-486) opens over the accepted conversation and makes the
+      // page behind it aria-hidden, so the role query cannot see the next step until the sheet is dismissed the way a
+      // person dismisses it. Record that it appeared, close it with its own button, then assert the next step.
+      const markReferred = page.getByRole("button", { name: "Mark as referred", exact: true });
+      const installSheet = page.getByRole("dialog", { name: "Keep SkipWait one tap away" });
+      await expect.poll(async () => (await markReferred.isVisible().catch(() => false)) || (await installSheet.isVisible().catch(() => false)), {
+        timeout: STEP_TIMEOUT,
+        message: "the accepted conversation or the after-success install sheet is on screen",
+      }).toBe(true);
+      if (await installSheet.isVisible().catch(() => false)) {
+        measured.taken.push({ name: "accept.install_sheet", value: "shown" });
+        await installSheet.getByRole("button", { name: /^(Not now|Done)$/ }).click({ timeout: STEP_TIMEOUT });
+        await expect(installSheet).toBeHidden({ timeout: STEP_TIMEOUT }).catch(() => {});
+      } else {
+        measured.taken.push({ name: "accept.install_sheet", value: "not shown" });
+      }
+      try {
+        await expect(markReferred).toBeVisible({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        // #5484: the S23 read "Accepted" here while this found nothing. The break line carries what the device's tree
+        // and DOM held, so the next run says why instead of another guess.
+        throw new Error(`${(error as Error)?.message ?? error} [${await nextStepReading(page)}]`);
+      }
       accepted = true;
     });
   } catch (error) {

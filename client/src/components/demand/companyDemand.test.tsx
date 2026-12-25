@@ -230,6 +230,15 @@ describe("CompanyDemandList", () => {
     expect(flag.events).toEqual(["demand_help_clicked"]);
   });
 
+  it("gives the demand entry and seeker help links a 44px phone hit area (SEEKER-touch-targets)", async () => {
+    flag.publicOn = true;
+    respond(200, { companies: [countEntry("acme", "Acme", 5)] });
+    renderInRouter(<CompanyDemandList />);
+    const list = await screen.findByTestId("company-demand-list");
+    expect(within(list).getAllByRole("link")[0].className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: /Request a referral with a job link/ }).className).toContain("g-hit");
+  });
+
   it("follows the signed-in referrer verdict on the demand-list employee line (D-940)", async () => {
     flag.publicOn = true;
     respond(200, { companies: [countEntry("acme", "Acme", 5)] });

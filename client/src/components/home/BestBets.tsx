@@ -5,6 +5,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { readApiJson } from "@/lib/apiResponse";
+import { withTimeBound } from "@/lib/abortSignals";
 import { BEST_BETS_ENABLED, BEST_BETS_PATH, bestBetsResponseSchema, type BestBet } from "@shared/bestBets";
 
 export const BEST_BETS_LOAD_ERROR = "We could not load your best bets. Try again.";
@@ -27,11 +28,12 @@ type BestBetsRequest = {
 };
 
 async function requestBestBets(signal: AbortSignal | undefined, token: string | null, timeoutMs: number, fetchImpl: typeof fetch) {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  // WEBAPP-61 (24 Dec 2026): this used AbortSignal.timeout and AbortSignal.any, which Safari only
+  // grew in 16 and 17.4, so an iPhone on iOS 15 threw on the first line and lost the whole section.
+  const bound = withTimeBound(timeoutMs, signal);
   try {
     const response = await fetchImpl(BEST_BETS_PATH, {
-      credentials: "include", cache: "no-store", signal: combined,
+      credentials: "include", cache: "no-store", signal: bound.signal,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const payload = await readApiJson(response, BEST_BETS_LOAD_ERROR);
@@ -40,8 +42,10 @@ async function requestBestBets(signal: AbortSignal | undefined, token: string | 
     return parsed.data;
   } catch (error) {
     // Only the section's own bound turns into the slow copy; the caller leaving the page is not a failure to report.
-    if (timeout.aborted && !signal?.aborted) throw new BestBetsTimeoutError();
+    if (bound.didTimeOut() && !signal?.aborted) throw new BestBetsTimeoutError();
     throw error;
+  } finally {
+    bound.done();
   }
 }
 

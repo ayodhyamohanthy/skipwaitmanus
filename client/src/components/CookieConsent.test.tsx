@@ -7,7 +7,7 @@ import CookieConsent from "./CookieConsent";
 const { consentV2, clarity } = vi.hoisted(() => ({ consentV2: vi.fn(), clarity: { active: false } }));
 
 vi.mock("wouter", () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 vi.mock("@microsoft/clarity", () => ({ default: { consentV2 } }));
 vi.mock("@/lib/clarity", () => ({ isClarityActive: () => clarity.active }));
@@ -45,6 +45,15 @@ describe("CookieConsent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Essential only" }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+  });
+
+  it("gives the Privacy link a 44px phone hit area in every variant (SEEKER-touch-targets)", () => {
+    for (const variant of ["card", "bar", "inline"] as const) {
+      render(<CookieConsent variant={variant} />);
+      expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Privacy" }).className).toContain("g-hit");
+      cleanup();
+      window.localStorage.removeItem("skipwait:cookie-consent");
+    }
   });
 
   it("stores accept-all and stays hidden on return visits", () => {
