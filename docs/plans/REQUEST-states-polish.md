@@ -1,6 +1,6 @@
 # REQUEST-states-polish
 
-**Status:** todo · **Lane:** request-states-polish · **Branch:** agent/queue/request-states-polish
+**Status:** in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-25 — branch agent/queue/request-states-polish · **Lane:** request-states-polish · **Branch:** agent/queue/request-states-polish
 
 ## Problem
 
