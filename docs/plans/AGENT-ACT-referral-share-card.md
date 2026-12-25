@@ -33,7 +33,7 @@ The card calls only those three routes (`client/src/components/thread/ShareWinCa
 `:58` POST, `:70` DELETE). The public read and image (`server/privateReferralRoutes.ts:1617`,
 `:1626`) serve `/share-card/:token`; they are public, not part of this gap.
 
-The agent API has none of them. `server/seekerAgentRoutes.ts` registers 124 `/api/agent/v1/*` routes
+The agent API has none of them. `server/seekerAgentRoutes.ts` registers 98 distinct `/api/agent/v1/*` route paths (127 route registrations including methods)
 and its only share routes are the waiting-request `share-link` (`:2602` preview, `:2626` metadata,
 `:2650` create, `:2683` revoke; `AGENT-ACT-share-link`, D-725) and `verified-history/share`
 (`:4628`, `:4661`) — a different store (`referralShareCards`, not request share links) and a
