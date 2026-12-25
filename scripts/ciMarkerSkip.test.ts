@@ -551,8 +551,8 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, thirteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof and QA-referrer-prefs-fixture added), Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(17);
+    // ci.yml e2e + capture, fourteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof, QA-referrer-prefs-fixture and QA-admin-ops-mode added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(18);
   });
 });
 

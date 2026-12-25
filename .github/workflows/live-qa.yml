@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), or request-sharing (D-507 dark pre-release probe; reads only)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), request-sharing (D-507 dark pre-release probe; reads only), or admin-ops (QA admin demo on /admin/flow-health first-answers section at 1280/390/320; reads only)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push, admin-ops]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
@@ -802,6 +802,53 @@ jobs:
         with:
           name: live-qa-privacy-${{ steps.privacy.outputs.web_sha || github.run_id }}
           path: live-qa/privacy/
+          retention-days: 14
+
+  # QA-admin-ops-mode (D-1228): manual dispatch only. The QA admin demo (D-542; never the founder, D-400) opens
+  # /admin/flow-health at 1280/390/320 and proves the "First answers after delivery" section: ready and retry against
+  # the live answer, empty and error simulated in the browser only. Reads only; the section alone is captured.
+  admin-ops:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-ops'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the admin demo password
+        env:
+          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
+      - name: Prove the admin flow-health first-answers section
+        id: admin_ops
+        env:
+          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        run: node scripts/live-qa-admin-ops.mjs
+      - name: Upload redacted admin-ops evidence
+        if: ${{ always() && hashFiles('live-qa/admin-ops/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-admin-ops-${{ steps.admin_ops.outputs.web_sha || github.run_id }}
+          path: live-qa/admin-ops/
           retention-days: 14
 
   # QA-final-employer (D-481, packet §2.3): manual dispatch only. The fixed D-393 demo employer opens
