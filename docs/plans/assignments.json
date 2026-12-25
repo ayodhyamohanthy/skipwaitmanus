@@ -38196,6 +38196,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1260 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
+    },
+    {
+      "id": "PROCESS-decision-id-allocation",
+      "title": "P3 Decision ids collide because each lane allocates from branches it cannot see: three lanes claimed D-1250 and two D-1251 on 25 Dec, and the duplicate check refuses the second of each",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-allocation.md",
+      "tier": 2,
+      "lane": "process-decision-id-allocation",
+      "branch": "agent/queue/process-decision-id-allocation",
+      "status": "todo",
+      "syncedTo": "D-1257",
+      "dependsOn": [],
+      "owns": [
+        "docs/decisions/README.md",
+        "scripts/decision-id-assign.mjs",
+        "scripts/decisionIdAssign.test.ts",
+        "docs/plans/PROCESS-decision-id-allocation.md",
+        "docs/plans/tasks/1468-PROCESS-decision-id-allocation.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1257 CEO review (D-085): the decision-id rule says take the highest id across main and every open branch plus one (docs/decisions/README.md rule 2), but each lane computes it from branches it cannot see. Measured 25 Dec 2026 at 15:34 IST across all origin branches: docs/decisions/D-1250.md on three branches (#5568, #5550, and one that inherited it from main after it landed) and D-1251.md on two (#5562 and the PR the duplicate-id queue check refused). Nothing wrong reaches main - the duplicate check refuses the second PR - so the cost is a CI cycle and a hand renumber per collision on the busiest lane. Two fixes recorded, neither built: (a) a single server-side counter, costing a writable register every lane can reach plus a new failure mode when it is unavailable; (b) no id at branch time, assigned at merge, costing every lane the habit of putting a number in its own files and needing a gate that refuses a placeholder on main - closer to what already runs, since scripts/decision-id-assign.mjs assigns D-PENDING rows at merge time and decisionIdCheck refuses a placeholder on main (D-1037). The owner's word is needed before building, because (b) removes the ability to quote a decision number from a branch before it merges. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-decision-id-allocation.md."
     }
   ]
 }
