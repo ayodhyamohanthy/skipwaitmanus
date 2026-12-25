@@ -572,6 +572,11 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           // before a parser fix and write only those whose places or work mode changed.
           const stored = await readStoredJobs(tx, locked.id);
           await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id }, stored), now, writeChunk);
+          // A 304 is the board's complete list, unchanged: every posting on it was still there, so every open
+          // stored row is a sighting. Without this the boards that answer 304 - most of them - keep the lastSeenAt
+          // they were last written with, and the retire rule hides live postings on exactly the boards a sweep
+          // reads most often. Rows already closed were not returned by the board and are not sighted.
+          await markSeen(tx, locked.id, stored.filter(row => row.closedAt === null).map(row => row.id), now, writeChunk);
         } else {
           const stored = await readStoredJobs(tx, locked.id);
           const domains = await companyDomainsOf(tx, locked.companyId);
