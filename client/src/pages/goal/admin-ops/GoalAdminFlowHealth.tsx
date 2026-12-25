@@ -17,6 +17,7 @@ import { EMPTY_BANDED_REVENUE, loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal, number } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
 import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
+import { GoalSignupAttributionPanel } from "./GoalSignupAttributionPanel";
 import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
@@ -175,6 +176,8 @@ export default function GoalAdminFlowHealth() {
               </div>
             </OpsPanel>
           ) : null}
+
+          <GoalSignupAttributionPanel key={userId} className="mt-5" />
 
           <UnmatchedCompanyDomains key={userId} />
 

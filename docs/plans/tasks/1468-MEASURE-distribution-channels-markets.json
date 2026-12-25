@@ -1,0 +1,21 @@
+{
+  "id": "MEASURE-distribution-channels-markets",
+  "title": "Distribution, channels and markets have no number: measure where we actually appear, what each channel produced and the per-market split, with named comparables, dates, samples and a stated zero",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MEASURE-distribution-channels-markets.md",
+  "tier": 2,
+  "lane": "measure-distribution-channels-markets",
+  "branch": "agent/queue/measure-distribution-channels-markets",
+  "status": "todo",
+  "syncedTo": "D-1252",
+  "dependsOn": [],
+  "owns": [
+    "scripts/measureDistribution.mjs",
+    "scripts/measureDistribution.test.ts",
+    "docs/qa/measurement-distribution-channels-markets.md",
+    "docs/plans/MEASURE-distribution-channels-markets.md",
+    "docs/plans/tasks/1468-MEASURE-distribution-channels-markets.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1252 CEO review (D-085): the owner's measurement rule (23 Dec 2026, AGENTS.md) names distribution, channels and markets as domains to measure and says a domain with no measurement is recorded as unmeasured, never described as fine. None of the three has a number: docs/DESIGN-BENCHMARK-AUDIT.md covers design/perf/a11y/discovery/server/awards/peer/field data but not distribution/channels/markets; docs/GROWTH_STRATEGY.md names the channels with no measured numbers; docs/skipwait-launch-submission-drafts-2026-08-21.md holds drafts, not live listings; issue #4845 read 53 accounts since 30 Aug with no attribution (GROWTH-signup-attribution, D-1245, covers signup attribution only); no row or open PR covers it (board and 83 open PRs checked 25 Dec 2026). Fix per packet docs/plans/MEASURE-distribution-channels-markets.md: read-only public measurement script scripts/measureDistribution.mjs with red-first scripts/measureDistribution.test.ts, and docs/qa/measurement-distribution-channels-markets.md recording distribution (live listings, brand profiles, indexed pages per search engine, share of AI answers naming us), channels (per channel, free channels zero cost, reach/engagement/signups/referrer verifications attributed; no attribution recorded as unattributed) and markets (per named geography, never global: indexed pages, signups, verified referrers, jobs covered), each with metric, our value, comparable's value, source, date and sample, a stated zero where the number is zero, and every unmeasured domain named with its missing input. No post, signup, spend or message in the owner's name; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no public comparison page. Packet docs/plans/MEASURE-distribution-channels-markets.md."
+}
