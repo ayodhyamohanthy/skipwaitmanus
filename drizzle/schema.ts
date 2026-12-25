@@ -496,6 +496,9 @@ export const accountPreferences = mysqlTable("accountPreferences", {
   // signup subtag. Both stay null until capture is enabled by the release row.
   language: varchar("language", { length: 16 }),
   signupLanguage: varchar("signupLanguage", { length: 16 }),
+  // D-1245 (0190): the closed experiment/channel labels captured once at signup, beside signupLanguage.
+  signupExperiment: varchar("signupExperiment", { length: 40 }),
+  signupChannel: varchar("signupChannel", { length: 40 }),
   // GIVING-card (0169, D-557): opt-in public giving record; off by default, placement flags expose nothing while off.
   givingCardEnabled: boolean("givingCardEnabled").default(false).notNull(),
   givingCardShowOnLink: boolean("givingCardShowOnLink").default(true).notNull(),
@@ -602,7 +605,10 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   lastFetchedAt: timestamp("lastFetchedAt"),
   lastCount: int("lastCount"),
   etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
-  status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
+  // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
+  // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
+  lastFailure: varchar("lastFailure", { length: 500 }),
+  status: mysqlEnum("status", ["verified", "unverified", "failing", "dead"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);
@@ -652,6 +658,10 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
   firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
+  // JOBS-full-read (owner, 25 Dec 2026): the last full read that actually returned this posting. A 304 asserts the
+  // board's list is unchanged and does not move it, so this is the only timestamp the page may derive validThrough
+  // from. Nullable with no default: a row that predates the column has no honest value and gets none.
+  lastFullReadAt: timestamp("lastFullReadAt"),
   closedAt: timestamp("closedAt"),
   // JOBS-search-scale-migration 0155: nullable, no default; legacy rows stay NULL.
   employmentType: catalogJobEmploymentType("employmentType"),

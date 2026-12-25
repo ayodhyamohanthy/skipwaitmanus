@@ -27,6 +27,12 @@ const ashby = (overrides: Partial<JobDescriptionRecord> = {}) => record({
   provider: "ashby", boardToken: "examplelabs", externalId: "9a8b7c6d-1111-2222-3333-abcdefabcdef",
   evidenceUrl: "https://jobs.ashbyhq.com/examplelabs", applyUrl: "https://jobs.ashbyhq.com/examplelabs/9a8b7c6d-1111-2222-3333-abcdefabcdef", ...overrides,
 });
+/** A board this file has no reader for. Bosch is a SmartRecruiters board with 50 live postings. */
+const smartRecruiters = (overrides: Partial<JobDescriptionRecord> = {}) => record({
+  provider: "smartrecruiters", boardToken: "boschgroup", externalId: "744000168971898",
+  evidenceUrl: "https://jobs.smartrecruiters.com/BoschGroup",
+  applyUrl: "https://jobs.smartrecruiters.com/BoschGroup/744000168971898", ...overrides,
+});
 
 type FetchImpl = NonNullable<NonNullable<Parameters<typeof createPostingDescriptionReader>[0]>["fetchImpl"]>;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -418,5 +424,27 @@ describe("conditional reads: a posting the source says is unchanged is not downl
     test.clock.now += 15 * 60_000;
     await expect(test.reader.read(ashby())).resolves.toEqual({ ok: true, blocks: [{ type: "paragraph", text: `Duties for ${first}.` }] });
     expect(validators(test.calls)).toEqual([undefined, '"board-1"', '"board-1"', '"board-2"']);
+  });
+});
+
+// JOBPAGE-false-removal (25 Dec 2026): every provider that was not Greenhouse or Lever used to be requested
+// from the Ashby board endpoint. Ashby answers 404 for a company that is not on Ashby, and a 404 is read as
+// "posting removed" - so a live Bosch posting (SmartRecruiters, page 200) told the seeker it had been removed.
+// A provider with no reader here must make no request and must never claim a removal.
+describe("a provider this reader does not implement", () => {
+  it("builds no request at all, rather than asking another company's API", () => {
+    expect(postingRequestFor(smartRecruiters())).toBeNull();
+  });
+
+  it("reports the source as unavailable and never as a removed posting, without fetching anything", async () => {
+    const { reader, calls } = harness(() => json({ jobs: [] }, 404));
+    const result = await reader.read(smartRecruiters());
+    expect(result).toEqual({ ok: false, reason: "source_unavailable" });
+    expect(calls).toEqual([]);
+  });
+
+  it("does not turn such a payload into an Ashby board's description", () => {
+    const payload = { id: "744000168971898", name: "Internship 2027", jobAd: { sections: { jobDescription: { text: "<p>Real work</p>" } } } };
+    expect(descriptionFromPayload(smartRecruiters(), payload)).toEqual({ ok: false, reason: "source_unavailable" });
   });
 });

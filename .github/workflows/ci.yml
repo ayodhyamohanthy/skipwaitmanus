@@ -64,21 +64,51 @@ concurrency:
 # `needs:` is the non-required release-capture job waiting on its planner
 # (GATE-release-captures, at the end of this file); no required job reads either.
 jobs:
-  # PROCESS-queue-gate-named (D-166): the queue gate gets its own check name. It used to fail
+  # PROCESS-queue-gate-named (D-166): the queue checks got their own check name. They used to fail
   # inside the required `typecheck` job, so a branch named outside the accepted patterns read as
-  # a code failure and cost a full CI cycle to diagnose. `check` needs this job, so a naming
-  # failure shows here and skips typecheck instead of failing it.
-  queue-gate:
-    name: queue gate (branch naming, D-166)
+  # a code failure and cost a full CI cycle to diagnose.
+  #
+  # PROCESS-queue-checks-named (owner, 25 Dec 2026): the job was named "queue gate (branch naming, D-166)" and
+  # that has been false since 20 Dec 2026 - runQueueGate() short-circuits and passes, because the queue row
+  # requirement was removed from the merge path (founder: speed, not gates). What the job actually runs is the
+  # three checks below, and a red job named after a rule it does not enforce sends every reader hunting the wrong
+  # script. The job is named for what it runs; the retired rule keeps a step that says so rather than vanishing.
+  # PROCESS-queue-checks-split (owner, 25 Dec 2026): four checks in one job meant a red job said "queue gate
+  # (branch naming, D-166)" and named none of the scripts that actually failed, which blocked the queue drain on a
+  # name. Each check is its own job now, so the check name in the pull request's list says which script failed and
+  # the step inside it says the same thing again. None of the four is a required check (branch protection requires
+  # typecheck; the active rulesets require Analyze (javascript-typescript)), so splitting changes no merge condition.
+  queue-branch-naming-retired:
+    # PROCESS-branch-naming-retired: the queue row requirement was removed from the merge path on 20 Dec 2026
+    # (founder: speed, not gates), so runQueueGate() returns 0 before it reads the branch. This job exists so the
+    # rule that was retired keeps a visible place instead of vanishing - and so nobody hunts a gate that is not there.
+    name: queue checks (branch naming retired 20 Dec 2026)
     runs-on: ubuntu-latest
-    # CI-queue-slots (owner, 20 Dec): a branch-name check gates nothing on a push to main, and it should not
-    # compete for a runner with the jobs that gate a deploy. Nothing needs this job (typecheck does not), so
-    # skipping it on a main push costs nothing.
     if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: queue-gate.mjs - branch naming is not a gate (retired 20 Dec 2026)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "PROCESS-branch-naming-retired: the queue row requirement was removed from the merge path on 20 Dec 2026"
+          echo "(founder: speed, not gates). This step runs scripts/queue-gate.mjs, which short-circuits and passes; it is"
+          echo "kept because importers still call its rule functions, not because a branch name can fail this job."
+          node scripts/queue-gate.mjs
+
+  queue-shared-file-drift:
+    # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
+    # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a conflict loop.
+    # Main moved, each branch was left holding an older copy, and git reported ZERO conflicts - a clean merge would
+    # have reverted every row other lanes added since. Appending passes; dropping a line main carries fails, naming
+    # the file and how many lines would be lost.
+    name: queue checks (shared files keep main's lines, D-868)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,38 +116,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Queue gate (branch naming, D-166)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "Accepted branch shapes:"
-          echo "  agent/queue/<row>          a row in docs/plans/assignments.json whose branch is this exact name"
-          echo "  agent/bug/<issue>-<slug>   an open issue labelled bug + automated (or ux-gap), slug from its title,"
-          echo "                             and the pull request body carrying Refs #<issue> with no closing keyword"
-          echo "  docs-only branches         every changed path under docs/ or a top-level .md"
-          echo "  dependabot/*               or a pull request carrying the owner-direct label (the owner applies it)"
-          node scripts/queue-gate.mjs
-      # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
-      # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a
-      # conflict loop. Main moved, each branch was left holding an older copy, and git reported ZERO
-      # conflicts - a clean merge would have reverted every row other lanes added since. Appending passes;
-      # dropping a line main carries fails, naming the file and how many lines would be lost.
-      - name: Shared doc files keep main's lines (D-868)
+      - name: sharedFileDrift.mjs - shared doc files keep main's lines (D-868)
         run: node scripts/sharedFileDrift.mjs
-      # Two branches can take the same next free decision id and nothing notices until one merges: each
-      # branch's own tree is consistent. This fails the branch that loses, before merge, so the loser
-      # renumbers while its change is still its own.
-      - name: No two open pull requests claim the same decision id
+
+  queue-decision-ids:
+    # Two branches can take the same next free decision id and nothing notices until one merges: each branch's own
+    # tree is consistent. This fails the branch that loses, before merge, so the loser renumbers while its change is
+    # still its own.
+    name: queue checks (no two pull requests claim the same decision id)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: decisionIdCollision.mjs - no two open pull requests claim the same decision id
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/decisionIdCollision.mjs
-      # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
-      # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
-      # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
-      # request that adds the migration rather than on the deploy that ships it. The same script runs in the e2e replay,
-      # which is why the failure surfaced there first - after merge.
-      - name: Deploy migrations keep the guarded form
+
+  queue-migrations-form:
+    # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
+    # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
+    # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
+    # request that adds the migration rather than on the deploy that ships it.
+    name: queue checks (deploy migrations keep the guarded form)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: lint-deploy-migrations.sh - deploy migrations keep the guarded form
         run: bash scripts/lint-deploy-migrations.sh
 
   check:
@@ -136,9 +172,12 @@ jobs:
       # The pinned pair, never a branch name. A failed fetch is not fatal: the
       # classifier then reports an unreadable diff and the full steps run.
       - name: Fetch the pinned base and head
-        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
-        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
-        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
@@ -164,7 +203,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
           # separate names so the pull request pair above stays exactly as the shape tests pin it.
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.event.after }}
@@ -172,8 +211,8 @@ jobs:
           # the number 0 from the string "0". The job always starts; this value
           # only lets the classifier fail red when the counts contradict the
           # pinned diff.
-          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
-          # before/after pair above is the only input it is judged on.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
           PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           # M1: only a pull request against the default branch may fast-path.
@@ -259,9 +298,12 @@ jobs:
         with:
           node-version: 22
       - name: Fetch the pinned base and head
-        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
-        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
-        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
@@ -284,12 +326,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
           # separate names so the pull request pair above stays exactly as the shape tests pin it.
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.event.after }}
-          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
-          # before/after pair above is the only input it is judged on.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
           PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
@@ -313,16 +355,36 @@ jobs:
         # and the deploy gate only ever ships a commit whose own CI passed, so the guarantee is unchanged.
         # --changed walks the import graph from the diff, so a shared module pulls in every test that imports it,
         # and an unreadable base falls back to the full shard rather than to a fast green.
+        # CI-changed-script-tests (D-1225, issue #5350): a test that runs a script as a child process never imports
+        # it, so --changed misses it (PR #5329 changed scripts/e2e-server.mjs, passed, and broke main). The
+        # selection script lists those tests for the same base; it adds tests, never removes one, and a failed
+        # selection fails this step under set -e.
+        # CI-pr-unit-changed-scripts (D-1242, issue #5350): a changed script under scripts/ that no test maps to
+        # (no test imports it and no test runs it as a child process) cannot be attributed to any test, so the job
+        # runs the full shard instead of a fast green. An unreadable base fails the selection step under set -e.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         env:
           FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
+          if [ "$FULL_SUITE" != "true" ] && [ -n "${BASE_SHA:-}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            unmapped=$(node scripts/ciChangedScripts.mjs --base "$BASE_SHA")
+            if [ -n "$unmapped" ]; then
+              echo "Changed scripts no test maps to: $unmapped; running the full shard."
+              FULL_SUITE=true
+            fi
+          fi
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else
             pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
+            spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
+            if [ -n "$spawned" ]; then
+              mapfile -t spawned_tests <<< "$spawned"
+              echo "Tests that run a changed script as a process: ${spawned_tests[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"
+            fi
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
       # every script test (the decision register, the queue, these workflow
@@ -343,9 +405,13 @@ jobs:
     name: unit + component + route tests
     runs-on: ubuntu-latest
     needs: test-shard
-    # GATE-unit-ran: a lightened commit reports skipped, never green. `always()` still guards the aggregate
-    # itself (a skipped or failed shard must fail it), so the two conditions are joined rather than replaced.
-    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}
+    # GATE-unit-ran (23 Dec 2026) and GATE-aggregate-never-skips-a-failure (25 Dec 2026). A lightened commit
+    # reports skipped, never green - but a shard that FAILED must fail this check whatever the classifier said.
+    # The old condition skipped the aggregate whenever the suite was lightened, and GitHub counts a skipped
+    # required check as passed, so a docs-only pull request whose shard ran and failed merged with this check
+    # reading "skipped": #5613 did exactly that on 113ac28fc and turned main red. Skipped now means "nothing to
+    # run", never "something ran and broke".
+    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}
     steps:
       - name: Every shard passed
         env:
@@ -368,9 +434,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Fetch the pinned base and head
-        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
-        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
-        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
@@ -393,12 +462,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
           # separate names so the pull request pair above stays exactly as the shape tests pin it.
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.event.after }}
-          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
-          # before/after pair above is the only input it is judged on.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
           PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}

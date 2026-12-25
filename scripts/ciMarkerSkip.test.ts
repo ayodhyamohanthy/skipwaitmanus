@@ -66,7 +66,15 @@ const CAPTURE_JOB = "release captures (${{ matrix.id }})";
 const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/4)";
 /** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
 const E2E_JOB = "e2e journeys";
-const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
+// PROCESS-queue-checks-split (owner, 25 Dec 2026): the four queue checks are four jobs, so a red check names its
+// own script instead of leaving the reader to open a log.
+const QUEUE_JOBS = [
+  "queue checks (branch naming retired 20 Dec 2026)",
+  "queue checks (shared files keep main's lines, D-868)",
+  "queue checks (no two pull requests claim the same decision id)",
+  "queue checks (deploy migrations keep the guarded form)",
+] as const;
+const CI_JOBS = [...REQUIRED_JOBS, ...QUEUE_JOBS, SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
 /**
@@ -186,7 +194,7 @@ describe("H1: every required job starts, and only its own classifier may skip st
     // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
     // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
     // answer, never an event count, a branch, a title or a label.
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}\n");
     for (const job of CLASSIFYING_JOBS) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
@@ -355,9 +363,12 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // `vitest\.config|vitest\.setup` among the paths that run the journeys) runs no
     // vitest, so only an invocation counts: the word itself, not a file name.
     const vitestLines = runnable.split("\n").filter(invokesVitest);
+    // CI-changed-script-tests (D-1225): on a branch push, the tests that run a changed script as a process
+    // (scripts/ciChangedScriptTests.mjs) run after --changed in the same shard; they add files, never a filter.
     expect(vitestLines).toEqual([
       `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
+      `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
       LIGHT_VITEST,
     ]);
   });
@@ -398,18 +409,19 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
     // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
     // answer, never an event count, a branch, a title or a label.
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}\n");
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
   });
 
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
-    // GATE-unit-ran: `always()` stays, so a failed or skipped shard still reaches the aggregate and fails it.
-    // The added term is the shard's own published answer about whether the suite ran, which is what lets the
-    // check report skipped instead of a green that executed nothing.
+    // GATE-unit-ran and GATE-aggregate-never-skips-a-failure (D-1271): `always()` stays, and the shard's own
+    // result is read first, so a failed shard reaches the aggregate and fails it whatever the classifier said.
+    // The suite_ran term only decides the skip when no shard failed - a skipped check must mean "nothing to run",
+    // never "something ran and broke" (#5613 merged that way on 113ac28fc).
     const block = jobBlock(AGGREGATE_JOB);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
-    expect(jobIfs).toEqual(["    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}"]);
+    expect(jobIfs).toEqual(["    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}"]);
     expect(block).not.toContain("id: classify");
     expect(block).not.toContain(FAST_PATH_GATE);
     expect(block).not.toContain("pnpm install");
@@ -429,9 +441,17 @@ describe("D-351: three unit-test shards under the one required check", () => {
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    // GATE-unit-ran adds one more read of the same shard: its suite_ran output, and nothing else about it.
+    // GATE-unit-ran reads the shard's suite_ran output; GATE-aggregate-never-skips-a-failure (D-1271) also reads
+    // its result, so a failed shard fails this check whatever the classifier said. Both reads are the same job,
+    // and nothing else about it: no other job, branch, prefix or label is consulted.
     expect(runnable.match(/needs\.[a-z-]+\.outputs\.[a-z_]+/g)).toEqual(["needs.test-shard.outputs.suite_ran"]);
-    expect(runnable.match(/needs\./g)).toEqual(["needs.", "needs."]);
+    // Every read names the shard job and nothing else: its result (twice - the condition and the step) and its
+    // suite_ran output. No other job, branch, prefix or label is consulted.
+    expect([...new Set(runnable.match(/needs\.[a-z-]+\.[a-z_.]+/g))].sort()).toEqual([
+      "needs.test-shard.outputs.suite_ran",
+      "needs.test-shard.result",
+    ]);
+    expect(runnable.match(/needs\./g)).toHaveLength(3);
     for (const banned of ["startsWith", "head_ref", "ref_name", "agent/reports/", "agent/review/", "agent/heartbeat/", "agent/architect/", "agent/queue/landing"]) {
       expect(runnable, `the aggregate must not read ${banned}`).not.toContain(banned);
     }
@@ -548,8 +568,8 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, thirteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof and QA-referrer-prefs-fixture added), Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(17);
+    // ci.yml e2e + capture, fifteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof, QA-referrer-prefs-fixture, QA-admin-ops-mode and QA-admin-flow-health added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(19);
   });
 });
 

@@ -27,6 +27,9 @@ const DECISIONS_DIR = "docs/decisions";
 const DEPLOY_DIR = "drizzle/deploy";
 const SAME_ROW_PREFIX = 120;
 const ROW_ID = /^\| (D-(\d+)) \|/;
+// PROCESS-decision-id-allocation (D-1275): a decision is a file, so its placeholder is a file too. A branch may
+// carry one and stay green; origin/main may not.
+const PENDING_FILE = /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/;
 const MIGRATION = /(?:^|\/)(\d{4})_[^/]*\.sql$/;
 const SHA = /^[0-9a-f]{40}$/;
 const git = args => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
@@ -61,7 +64,7 @@ const migrationNumber = n => String(n).padStart(4, "0");
  * The rules, with no I/O. `head`, `main` and `base` are docs/DECISIONS.md texts; the migration
  * lists are paths (or file names) under drizzle/deploy/. Returns the violations, empty to pass.
  */
-export function decisionIdViolations({ head = "", main = "", base = "", headFiles = [], mainFiles = [], baseFiles = [], headMigrations = [], mainMigrations = [], baseMigrations = [] } = {}) {
+export function decisionIdViolations({ head = "", main = "", base = "", headFiles = [], mainFiles = [], baseFiles = [], mainPendingFiles = [], headMigrations = [], mainMigrations = [], baseMigrations = [] } = {}) {
   const violations = [];
   const headRows = decisionRows(head, headFiles);
   const mainRows = decisionRows(main, mainFiles);
@@ -78,6 +81,9 @@ export function decisionIdViolations({ head = "", main = "", base = "", headFile
   // still reads D-PENDING has skipped the assigner - the placeholder is never a decision id.
   const pendingOnMain = String(main ?? "").split("\n").filter(line => /^\| D-PENDING \|/.test(line)).length;
   if (pendingOnMain > 0) violations.push(`${DECISIONS} on origin/main carries ${pendingOnMain} row(s) reading D-PENDING. Run node scripts/decision-id-assign.mjs and land the ids.`);
+  // PROCESS-decision-id-allocation (D-1275): the same rule for a decision that is a file.
+  const pendingFilesOnMain = (Array.isArray(mainPendingFiles) ? mainPendingFiles : []).filter(name => PENDING_FILE.test(String(name)));
+  if (pendingFilesOnMain.length > 0) violations.push(`origin/main carries ${pendingFilesOnMain.length} decision file(s) still reading D-PENDING: ${pendingFilesOnMain.join(", ")}. Run node scripts/decision-id-assign.mjs and land the ids.`);
 
   const mainById = new Map(mainRows.map(r => [r.id, r]));
   const added = new Set();
@@ -120,6 +126,12 @@ const decisionFilesAt = ref => {
     return text ? [parseDecisionFile(text)] : [];
   });
 };
+/** The placeholder decision files at `ref` (D-1275): a branch may carry one, origin/main may not. */
+const pendingDecisionFilesAt = ref => {
+  let names;
+  try { names = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]).split("\n").filter(Boolean); } catch { return []; }
+  return names.filter(name => PENDING_FILE.test(name));
+};
 
 /**
  * Run the check. From scope-check it runs on pull requests only (`local: false`); run on its own it
@@ -140,6 +152,7 @@ export function runDecisionIdCheck({ local = false } = {}) {
       headFiles: decisionFilesAt(head),
       mainFiles: decisionFilesAt("origin/main"),
       baseFiles: decisionFilesAt(base),
+      mainPendingFiles: pendingDecisionFilesAt("origin/main"),
       headMigrations: migrationsAt(head),
       mainMigrations: migrationsAt("origin/main"),
       baseMigrations: migrationsAt(base),

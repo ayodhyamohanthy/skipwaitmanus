@@ -128,16 +128,16 @@ export default function GoalInbox() {
 
   if (!isLoaded) {
     return (
-      <main data-skipwait-screen="inbox" data-skipwait-loading="true" className="g-scope pb-10">
+      <div data-skipwait-screen="inbox" data-skipwait-loading="true" className="g-scope pb-10">
         <PageHeading />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
-      </main>
+      </div>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <main data-skipwait-screen="inbox-sign-in" className="g-scope pb-10">
+      <div data-skipwait-screen="inbox-sign-in" className="g-scope pb-10">
         <PageHeading />
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to read and reply. Conversations stay private until a referrer accepts.">
@@ -152,7 +152,7 @@ export default function GoalInbox() {
             <ReferrerPasskeySignInLink returnTo="/inbox" primary={false} />
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -167,7 +167,7 @@ export default function GoalInbox() {
   const plan = planNextStep(activeThreads, visible, loading, isReferrer, threads.length > activeThreads.length);
 
   return (
-    <main data-skipwait-screen="inbox" className="g-scope pb-10">
+    <div data-skipwait-screen="inbox" className="g-scope pb-10">
       <PageHeading />
 
       {/* D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; the seeker
@@ -233,6 +233,6 @@ export default function GoalInbox() {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

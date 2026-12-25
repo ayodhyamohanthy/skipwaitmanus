@@ -7,7 +7,7 @@
 // "Unknown column 'x' in 'field list'", which is how 0185 broke this file and catalog-sync-scale.e2e.ts on 23 Dec 2026.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { eq, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 import mysql, { type ConnectionOptions, type Pool, type RowDataPacket } from "mysql2/promise";
 import { expect, test as base } from "playwright/test";
 import { Headers, Response } from "undici";
@@ -18,10 +18,14 @@ import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow, ty
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
 const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
+// OPS-source-failure-record (25 Dec 2026): the isolated database replays the deploy migrations this suite needs,
+// so a column added to companyJobSources has to be added to that replay or drizzle selects a column that is not there.
+const lastFailureMigration = readFileSync(new URL("../drizzle/deploy/0188_job_source_last_failure.sql", import.meta.url), "utf8");
+const deadStatusMigration = readFileSync(new URL("../drizzle/deploy/0189_job_source_dead_status.sql", import.meta.url), "utf8");
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 type Fixture = { pool: Pool; cron: CatalogSyncStore; page: CatalogSyncStore; source: () => Promise<CatalogSourceRow> };
 interface CountRow extends RowDataPacket { total: number }
-interface JobRow extends RowDataPacket { externalId: string; title: string; closedAt: Date | null; lastSeenAt: Date }
+interface JobRow extends RowDataPacket { externalId: string; title: string; closedAt: Date | null; lastSeenAt: Date; updatedAt: Date }
 interface SourceRow extends RowDataPacket { etag: string | null; lastCount: number | null; lastFetchedAt: Date | null }
 
 function localTarget(): URL {
@@ -58,6 +62,15 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
+      await pool.query(lastFailureMigration);
+      await pool.query(deadStatusMigration);
+      // The list above is hand-kept, so check it against the schema drizzle actually selects: a column the sync
+      // reads but this fixture never creates used to surface as "Failed query" on every test in the file, three
+      // CI rounds after the migration landed (0185 on 23 Dec 2026, 0188 on 25 Dec 2026).
+      const [fixtureColumns] = await pool.query<RowDataPacket[]>("SHOW COLUMNS FROM companyJobSources");
+      const fixtureColumnsCreated = new Set(fixtureColumns.map(row => String(row.Field)));
+      const selected = Object.values(getTableColumns(companyJobSources)).map(column => column.name);
+      expect(selected.filter(name => !fixtureColumnsCreated.has(name)), "this fixture must replay the deploy migration for every column the sync selects").toEqual([]);
       target.pathname = `/${database}`;
       process.env.DATABASE_URL = target.href;
       const runtime = await getDb();
@@ -340,11 +353,13 @@ for (const board of longBoards) {
     expect(short).toMatchObject({ title: "Short role", rawLocation: null, department: null });
     const after = await snapshot(catalog.pool);
     expect(after.sources).toEqual([expect.objectContaining({ status: "verified", etag: '"long-fields"', lastCount: 2, lastFetchedAt: NOW })]);
-    // The next hourly read returns the same long posting. Its fitted text is what is stored, so nothing is rewritten.
+    // The next hourly read returns the same long posting. Its fitted text is what is stored, so nothing is rewritten:
+    // its updatedAt stays at the first read. It was seen again, so its lastSeenAt moves (JOBS-last-seen).
     const nextHour = new Date(NOW.getTime() + 3_600_000);
     const replay = await syncOneSource(await catalog.source(), catalog.cron, nextHour, async () => new Response(JSON.stringify(board.payload()), { headers: { etag: '"long-fields-again"' } }));
     expect(replay).toEqual({ ok: true, closed: 0, count: 2 });
-    const [again] = await catalog.pool.query<JobRow[]>("SELECT externalId, title, closedAt, lastSeenAt FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId");
-    expect(again.map(row => row.lastSeenAt), "an unchanged long posting costs nothing on the next read").toEqual([NOW, NOW]);
+    const [again] = await catalog.pool.query<JobRow[]>("SELECT externalId, title, closedAt, lastSeenAt, updatedAt FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId");
+    expect(again.map(row => [row.title, row.updatedAt]), "an unchanged long posting is not rewritten on the next read").toEqual(rows.map(row => [row.title, NOW]));
+    expect(again.map(row => row.lastSeenAt), "but it was seen again").toEqual([nextHour, nextHour]);
   });
 }

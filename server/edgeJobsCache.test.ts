@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRequest, isDefaultJobsResultsRequest, isPersonalisedRequest, JOBS_CACHE_FRESH_MS } from "../functions/api/[[path]]";
-import { cacheableJobsLocation } from "../shared/edgeJobsCache";
+import { cacheableJobsLocation, cacheableJobsView } from "../shared/edgeJobsCache";
 import { COUNTRY_LABELS } from "../shared/countryLabels";
 
 const STORED_AT = "x-edge-stored-at";
@@ -168,5 +168,73 @@ describe("a country location joins the cache key, free text does not", () => {
     const artifact = JSON.parse(await readFile(new URL("../server/data/gazetteer.json", import.meta.url), "utf8"));
     const fromArtifact = [...new Set(artifact.places.filter((p: { kind: string }) => p.kind === "country").map((p: { name: string }) => p.name))].sort();
     expect([...COUNTRY_LABELS].sort()).toEqual(fromArtifact);
+  });
+});
+
+// PERF-jobs-cold (24 Dec 2026 live pass): a signed-out first visit to /jobs asks for the country-ranked default,
+// `?loc=<country>&locDefault=1&offset=0`, and on a cold colo that request missed the cache twice (the Pages
+// Function's seed read, then the browser). The ranked default is its own entry: `loc` ranks the whole catalog and
+// returns `locationTotal`, `location` filters, so the two answers differ and must never share a key.
+describe("the country-ranked default first page is cached as its own entry", () => {
+  const ranked = (search: string) => cacheableJobsView(new URL(`https://skipwait.me/api/jobs/results${search}`));
+
+  it("keys a ranked country label, case- and space-insensitively, apart from location", () => {
+    expect(ranked("?loc=United+States&locDefault=1&offset=0")).toEqual({ cacheable: true, location: null, ranked: "United States" });
+    expect(ranked("?loc=%20india%20&locDefault=1")).toEqual({ cacheable: true, location: null, ranked: "India" });
+    expect(ranked("?location=India&offset=0")).toEqual({ cacheable: true, location: "India", ranked: null });
+    expect(ranked("?offset=0")).toEqual({ cacheable: true, location: null, ranked: null });
+  });
+
+  it("refuses every other shape of loc or locDefault, so the ranked entries stay bounded by the country list", () => {
+    for (const search of [
+      "?loc=India", // a ranking place the seeker chose is not the connection default
+      "?locDefault=1",
+      "?location=India&locDefault=1",
+      "?loc=Bengaluru&locDefault=1",
+      "?loc=USA&locDefault=1",
+      "?loc=India&locDefault=2",
+      "?loc=India&location=India&locDefault=1",
+      "?loc=India&loc=Germany&locDefault=1",
+      "?loc=India&locDefault=1&offset=50",
+      "?loc=India&locDefault=1&q=engineer",
+    ]) {
+      expect(ranked(search).cacheable, search).toBe(false);
+    }
+  });
+
+  it("leaves the page-snapshot view of a ranked request uncacheable, so a snapshot of the plain page is never served for it", () => {
+    // src/pageSnapshots.ts keys snapshots by `cacheableJobsLocation(url).location` alone.
+    expect(cacheableJobsLocation(new URL("https://skipwait.me/api/jobs/results?loc=India&locDefault=1&offset=0")).cacheable).toBe(false);
+  });
+
+  it("serves a ranked default from its own entry: a miss, then a hit, never the plain or location copy", async () => {
+    const cache = memoryCache();
+    vi.stubGlobal("caches", { default: cache });
+    const upstream = vi.fn(async (input: Request | string) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      return jsonResponse(JSON.stringify({ from: url.search }));
+    });
+    vi.stubGlobal("fetch", upstream);
+    const headers = new Headers(); headers.set(STORED_AT, String(Date.now()));
+    await cache.put(new Request("https://skipwait.me/__edge-cache/api/jobs/results?build=build-1"), new Response('{"from":"plain"}', { status: 200, headers }));
+    await cache.put(new Request("https://skipwait.me/__edge-cache/api/jobs/results?build=build-1&location=United%20States"), new Response('{"from":"location"}', { status: 200, headers }));
+
+    const first = context("https://skipwait.me/api/jobs/results?loc=United+States&locDefault=1&offset=0", { cache });
+    const firstResponse = await onRequest(first.value as never);
+    expect(firstResponse.headers.get("x-edge-cache")).toBe("miss");
+    expect(await firstResponse.text()).toContain("loc=United");
+    await Promise.all(first.waits);
+
+    const again = context("https://skipwait.me/api/jobs/results?loc=united%20states&locDefault=1&offset=0", { cache });
+    const againResponse = await onRequest(again.value as never);
+    expect(againResponse.headers.get("x-edge-cache")).toBe("hit");
+    expect(await againResponse.text()).toContain("loc=United");
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect([...cache.store.keys()].sort()).toEqual([
+      "https://skipwait.me/__edge-cache/api/jobs/results?build=build-1",
+      "https://skipwait.me/__edge-cache/api/jobs/results?build=build-1&loc=United%20States&locDefault=1",
+      "https://skipwait.me/__edge-cache/api/jobs/results?build=build-1&location=United%20States",
+    ]);
+    vi.unstubAllGlobals();
   });
 });

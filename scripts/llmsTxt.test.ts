@@ -475,6 +475,20 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
   });
 
+  it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resume-autofill"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/resume-autofill`");
+    expect(line).toContain("`POST /api/agent/v1/resume-autofill` needs the `draft` scope");
+    expect(line).toContain("takes the strict body `{ attachmentId }` for one of the grant owner's own uploaded PDF resumes");
+    expect(line).toContain("the same shared 20/hour per-person limit and the same deterministic suggestions as the person's own resume autofill");
+    expect(line).toContain("`200` no-store with `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }`, never the resume content");
+    expect(line).toContain("the plain 400/403/404/413/415/422/429/503 answers");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("generating that person's own resume-based profile and reason suggestions from their own uploaded PDF resume through the grant surface");
+  });
+
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -974,6 +988,39 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("returns `{ draft }`");
     expect(line).toContain("same person-owned resume check, AI path, durable per-person cap and deterministic fallback as the person's own **Generate a starting draft**");
     expect(line).toContain("audit log records only the attachment id and `pdfUsed`, never the draft text, resume content, file name or company domain");
+  });
+
+  it("documents the agent reasons-coach route and the truthful acting sentence (D-443, AGENT-ACT-reasons-coach)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("sharpening that person's own three reasons with the reasons coach through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/reasons-coach"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/reasons-coach`");
+    expect(line).toContain("`POST /api/agent/v1/reasons-coach` needs the `draft` scope");
+    expect(line).toContain("`{ reasons: [three reasons of up to 140 characters], roleTitle?, companyName? }`");
+    expect(line).toContain("UUID v4 `Idempotency-Key`");
+    expect(line).toContain("without one it answers `{ questions: [] }`");
+    expect(line).toContain("returns up to three `questions`");
+    expect(line).toContain("same durable free-only daily budget, caps, replay rule and output guard as the person's own **Sharpen this**");
+    expect(line).toContain("charges nothing and moves no credit");
+    expect(line).toContain("audit log never records the reasons, role title, company name, questions or key");
+  });
+
+  it("documents the agent saved ask-draft route and the truthful acting sentence (D-443, D-1223, AGENT-ACT-ask-draft)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading, saving and discarding that person's own saved ask draft through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/ask-draft"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/ask-draft`");
+    expect(line).toContain("`GET /api/agent/v1/ask-draft` lets any live grant read the grant owner's own saved ask draft");
+    expect(line).toContain("`PUT` or `DELETE /api/agent/v1/ask-draft` needs the `draft` scope");
+    expect(line).toContain("`PUT` takes the strict body `{ companySlug, targetRoleUrl, note }` (`note` up to 600 characters; anything else is refused with status 400 and the person's own sentence)");
+    expect(line).toContain("one draft per account, so a save replaces the previous draft");
+    expect(line).toContain("a draft is never sent and never moves credits");
+    expect(line).toContain("the audit log never records the company, job link, note or time");
   });
 
   it("documents the agent request reviewState field and its limits (D-1157)", () => {

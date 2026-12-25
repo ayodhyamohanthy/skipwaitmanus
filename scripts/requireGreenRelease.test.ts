@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, runGate, sameTreeVerdict, unitProblem } from "./require-green-release.mjs";
+import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, unitProblem } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -1278,9 +1278,65 @@ describe("the workflow reports a lightened commit as skipped", () => {
   it("publishes suite_ran from the classifier on the unit shard", () => {
     expect(ci).toMatch(/outputs:\n\s+suite_ran: \$\{\{ steps\.classify\.outputs\.docs_only != 'true'/);
   });
-  it("skips the required aggregate when the suite did not run, and keeps the fail-closed result check", () => {
+  it("skips the required aggregate only when no shard failed and the suite did not run, and keeps the fail-closed result check", () => {
     const aggregate = ci.slice(ci.indexOf("  test:\n"), ci.indexOf("  build:\n"));
-    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && needs\.test-shard\.outputs\.suite_ran == 'true' \}\}/);
+    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && \(needs\.test-shard\.result != 'success' \|\| needs\.test-shard\.outputs\.suite_ran == 'true'\) \}\}/);
     expect(aggregate).toContain('if [ "$SHARDS" != "success" ]');
+  });
+});
+
+// GATE-dispatch (24 Dec 2026): a starved gate asks for its own measurement. A workflow_dispatch run is not in the
+// classifier's lightening condition, so the suites actually run; the gate still refuses until they have. These pin
+// the two halves the deploy log has to carry: what was dispatched (and that an older sha cannot be measured), and
+// the guard that refuses a second dispatch inside the window rather than silently doing nothing.
+describe("requestMeasurement", () => {
+  const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+  const ghFor = ({ tip = NEWER, dispatches = [] as { id: number; created_at: string; head_sha: string }[] } = {}) => {
+    const calls: string[] = [];
+    return {
+      calls,
+      mainTip: async () => tip,
+      ciDispatches: async () => dispatches.map(d => ({ ...run({ id: d.id, head_sha: d.head_sha, event: "workflow_dispatch", created_at: d.created_at }) })),
+      dispatchCi: async () => { calls.push("dispatch"); },
+    };
+  };
+
+  it("dispatches one measurement of main's tip and says it cannot measure an older sha", async () => {
+    const gh = ghFor();
+    const asked = await requestMeasurement({ gh });
+    expect(gh.calls).toEqual(["dispatch"]);
+    expect(asked.dispatched).toBe(true);
+    expect(asked.line).toContain(NEWER);
+    expect(asked.line).toContain("cannot measure an older sha");
+    expect(asked.line).toContain("the suites will run");
+  });
+
+  it("refuses a second dispatch inside the window, naming the run that was already asked for", async () => {
+    const gh = ghFor({ dispatches: [{ id: 4242, created_at: at(5 * 60_000), head_sha: OLDER }] });
+    const asked = await requestMeasurement({ gh });
+    expect(gh.calls).toEqual([]);
+    expect(asked.dispatched).toBe(false);
+    expect(asked.line).toContain("already dispatched");
+    expect(asked.line).toContain("4242");
+    expect(asked.line).toContain("repeatedly lightening");
+  });
+
+  it("dispatches again once the window has passed", async () => {
+    const gh = ghFor({ dispatches: [{ id: 4242, created_at: at(MEASURE_WINDOW_MS + 60_000), head_sha: OLDER }] });
+    const asked = await requestMeasurement({ gh });
+    expect(gh.calls).toEqual(["dispatch"]);
+    expect(asked.dispatched).toBe(true);
+  });
+
+  it("never asks during a recovery, which names its own commit", async () => {
+    const gh = ghFor();
+    const asked = await requestMeasurement({ gh, recovery: true });
+    expect(gh.calls).toEqual([]);
+    expect(asked.line).toBe("");
+  });
+
+  it("lets a failed dispatch surface so the refusal can say it could not ask", async () => {
+    const gh = { mainTip: async () => NEWER, ciDispatches: async () => [], dispatchCi: async () => { throw new Error("HTTP 403 dispatching ci.yml on main"); } };
+    await expect(requestMeasurement({ gh })).rejects.toThrow("HTTP 403");
   });
 });

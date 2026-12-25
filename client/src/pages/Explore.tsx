@@ -25,7 +25,7 @@ import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/g
 import { useIsDesktop } from "@/components/goal/useIsDesktop";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
-import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
@@ -44,7 +44,7 @@ import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { AliasCaption, UniversalSearchResults } from "./explore/UniversalSearchResults";
+import { AliasCaption } from "./explore/AliasCaption";
 import { searchCommit } from "./explore/searchCommit";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
@@ -52,7 +52,6 @@ import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/comp
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { SkippyEntry } from "./explore/SkippyEntry";
-import CookieConsent from "@/components/CookieConsent";
 
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
@@ -65,6 +64,9 @@ const warmExploreAskDrawer = () => import("./explore/ExploreAskDrawer");
 const BestBets = lazy(() => import("@/components/home/BestBets"));
 const CompanyDemandList = lazy(() => import("@/components/demand/CompanyDemandList").then(module => ({ default: module.CompanyDemandList })));
 const DiscoveredCompanyJobs = lazy(() => import("./explore/DiscoveredCompanyJobs").then(module => ({ default: module.DiscoveredCompanyJobs })));
+// PERF-phone-budget-2500-next: the search results (and the job-posting place tables they carry) render only
+// once a search has answered; loading them on demand keeps them out of /explore's first-paint graph.
+const UniversalSearchResults = lazy(() => import("./explore/UniversalSearchResults").then(module => ({ default: module.UniversalSearchResults })));
 
 /** Keep other params and the hash; carry the typed words as `q` and the chosen place as `location` so the search URL is shareable and reloads (#2908, D-602). */
 export function exploreSearchHref(currentHref: string, query: string, location?: string): string {
@@ -167,7 +169,10 @@ export default function Explore() {
   });
   // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
   // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
-  const preferredLocation = useDefaultedPreferredLocation();
+  // PERF-explore-one-search (D-1232): wait for the country-default lookup to settle (bounded by
+  // LOCATION_DEFAULT_TIMEOUT_MS) before the first search, so one query sends one /api/search and the
+  // first list is never worldwide-then-jumping. A saved place or a shared ?location= skips the wait.
+  const { location: preferredLocation, settling: defaultSettling } = useDefaultedPreferredLocationState();
   // SEARCH-dual-bar-chips (D-477): the place field sits inside the one bar. Typing saves after a short
   // pause (D-441, so no search runs on every letter); a Try: preset or "Use my location" saves at once.
   const locationSource = usePreferredLocationSource();
@@ -208,7 +213,7 @@ export default function Explore() {
   useEffect(() => { syncUrl(query, location); }, [query, location]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
-  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network");
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network", defaultSettling);
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
@@ -495,7 +500,7 @@ export default function Explore() {
         <Suspense fallback={null}><BestBets /></Suspense>
         {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
             city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /></Suspense> : null}
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
@@ -580,9 +585,6 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
-        {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
-            and any results it returned, so they can never sit over the search, the commit or a result. */}
-        {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
@@ -612,7 +614,6 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-      {phone ? null : <CookieConsent />}
     </GoalAppShell>
   );
 }
@@ -634,14 +635,14 @@ function invalidSearchMessage({ query, invalidReason }: UniversalSearchState): s
  * the error state's retry line (the client filter below keeps working). Events
  * carry no query text, and no state reads availability (D-176).
  */
-/** Discovered-candidate logo: the CSP allows same-origin images only, so a Commons logo can be blocked; a blocked or broken logo degrades to the company's initial, never a broken image. */
+/** Discovered-candidate logo: the server serves a same-origin /company-logo/ path (PERF-explore-company-logos), so the row makes no third-party request; a missing, slow or broken logo degrades to the company's initial, never a broken image. */
 function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const initial = <span aria-hidden="true" data-testid="company-discovery-initial" className="grid size-5 shrink-0 place-items-center rounded-sm bg-g-surface-hover text-[10px] font-semibold text-g-ink-3">{(name.trim().charAt(0) || "?").toUpperCase()}</span>;
   if (!logoUrl || broken) return initial;
-  // The initial stays until the logo has actually painted: a slow or hung Commons
-  // request leaves the initial behind, never a blank box; a blocked or broken logo
+  // The initial stays until the logo has actually painted: a slow or hung same-origin
+  // request leaves the initial behind, never a blank box; a missing or broken logo
   // errors into the same initial.
   return (
     <span className="relative grid size-5 shrink-0 place-items-center">
