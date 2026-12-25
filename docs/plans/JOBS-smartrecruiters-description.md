@@ -1,0 +1,39 @@
+# JOBS-smartrecruiters-description: the boards this reader cannot read at all
+
+**Registration only · 25 Dec 2026 · `todo` · Tier 2 · P2.** [D-1256](../decisions/D-1256.md) · `agent/queue/jobs-smartrecruiters-description` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** Every Bosch posting on the site has no description. Until this afternoon the page also said the posting had been removed, which was wrong and is fixed separately (PR #5566). What is left is the honest gap: our description reader knows Greenhouse, Lever and Ashby, and Bosch is on SmartRecruiters.
+
+## Evidence (25 Dec 2026)
+
+- Bosch job `747646`, `applyUrl` `https://jobs.smartrecruiters.com/BoschGroup/744000168971898`, published `2026-12-25T08:59:31Z`. The employer's page answers **200** (117,372 bytes) and `api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168971898` answers **200** with the posting's name and its `jobAd.sections`.
+- `server/jobDescriptionSources.ts` `postingRequestFor` had branches for `greenhouse` and `lever` only, then fell through to the Ashby board endpoint for every other provider; `api.ashbyhq.com/posting-api/job-board/boschgroup` answers **404**.
+- `failureReason` maps `404 || 410` to `posting_removed`, so the page rendered "This posting is no longer on Bosch's careers site" for a live posting.
+- After **PR #5566** the page reports `source_unavailable` instead: true, but it still has no description to show or to put in `JobPosting.description`.
+- The same gap exists for **workable**, **personio** and **teamtailor**, which `jobCatalogProviderSchema` carries and no reader implements. No live board of those three is running today.
+
+## What to build (`owns`)
+
+- Add a `smartrecruiters` branch to `postingRequestFor` that builds `https://api.smartrecruiters.com/v1/companies/<companyIdentifier>/postings/<postingId>` from the stored record only, validated the same way the Greenhouse and Lever branches validate their token and id.
+- Add the `descriptionFromPayload` case: reduce `jobAd.sections` (`companyDescription`, `jobDescription`, `qualifications`, `additionalInformation`) to the existing text blocks, keeping the same guarantees - only text nodes leave, a payload for a different posting is `invalid_content`, an empty section set is `no_description`, and a 404 stays `posting_removed` **only when the request was the employer's own posting**.
+- Red-first tests in `server/jobDescriptionSources.test.ts`: the request URL and host for a SmartRecruiters record; a real-shaped `jobAd.sections` payload becoming blocks; a payload for another posting refused; a 429 backing off; and the guard from #5566 still returning `null` for workable, personio and teamtailor.
+- Prove it on Bosch: a job page whose `data-skipwait-job-description` state is `available` with the posting's own text, and a `JobPosting.description` that is the description rather than a stub.
+
+Not in scope: readers for workable, personio or teamtailor (recorded as a known gap, not built here), any change to the Ashby, Greenhouse or Lever readers, and any copy, design, price, money, login, identity, privacy, legal or ranking-order change.
+
+## Acceptance
+
+- A SmartRecruiters posting's page carries its own description, and `JobPosting.description` is that text rather than the 50-character stub.
+- A 404 from the employer's own posting URL still reads as `posting_removed`; a provider with no reader still makes no request at all.
+- `pnpm check`, the full test run on the branch merged with latest main, and required CI green on the exact head (D-082) pass.
+- No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
+
+## Sources
+
+- Live 25 Dec 2026: `https://skipwait.me/jobs/747646`, `https://jobs.smartrecruiters.com/BoschGroup/744000168971898`, `https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168971898`.
+- Code read on main: `server/jobDescriptionSources.ts:51-66,118-121`, `shared/jobCatalog.ts:27-33`.
+- D-1256, D-465, D-452, D-437, D-153, D-085.
+
+## Status
+
+- JOBS-smartrecruiters-description: todo — registered by the D-1256 CEO review (docs only); the false-removal half landed as PR #5566.
