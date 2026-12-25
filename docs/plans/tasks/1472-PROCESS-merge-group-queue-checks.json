@@ -6,15 +6,22 @@
   "tier": 1,
   "lane": "process-merge-group-queue-checks",
   "branch": "agent/queue/process-merge-group-queue-checks",
-  "status": "todo",
-  "syncedTo": "D-1266",
+  "status": "owner",
+  "syncedTo": "D-1275",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "docs/plans/PROCESS-merge-group-queue-checks.md",
     "docs/plans/tasks/1472-PROCESS-merge-group-queue-checks.json",
     "docs/decisions/D-1266.md",
+    ".github/workflows/ci.yml",
+    "scripts/sharedFileDrift.mjs",
+    "scripts/sharedFileDrift.test.ts",
+    "scripts/decisionIdCollision.mjs",
+    "scripts/decisionIdCollision.test.ts",
     "docs/plans/assignments.json"
   ],
-  "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md."
+  "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md. Built 26 Dec 2026 on agent/queue/process-merge-group-queue-checks: merge_group condition on both jobs (full history on the id job), sharedFileDrift.mjs checks each merge-group entry against merge_group.base_sha, decisionIdCollision.mjs resolves the entries from base_sha..head_sha and fails two entries claiming one id or an earlier outside claimant, 144 focused tests pass. Live merge_group run and ruleset contexts wait on owner settings (needsAccess).",
+  "needsAccess": "owner-merge-queue-and-ruleset",
+  "needsAccessReason": "The repository is user-owned (ayodhyamohanthy), so GitHub's merge queue is unavailable (GraphQL repository.mergeQueue(branch:main) answered null on 26 Dec 2026) and no merge_group CI run can exist to prove the two checks report. Ruleset 25433342 is the owner's (D-200 (6)). Release condition: the owner makes a merge queue available (organization-owned repo/plan), a merge_group run shows both checks reporting a conclusion, and the owner adds the two contexts to the ruleset quoting that run."
 }
