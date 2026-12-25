@@ -38685,7 +38685,7 @@
       "lane": "refer-claimed-review-zero-files",
       "branch": "agent/queue/refer-claimed-review-zero-files",
       "status": "todo",
-      "syncedTo": "D-1277",
+      "syncedTo": "D-1279",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer/ClaimedReview.tsx",
