@@ -181,7 +181,7 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  */
 export function nextStoredEtag(
   previous: string | null | undefined,
-  publication: { notModified: boolean; etag?: string | null; passComplete?: boolean | BoardPassEnd },
+  publication: { notModified: boolean; etag?: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd },
   now: Date,
 ): string | null {
   if (publication.notModified) return previous ?? null;
@@ -191,7 +191,10 @@ export function nextStoredEtag(
   // Only a board that actually accumulates uses this column for pass state. Every other provider's column holds its
   // HTTP validator and nothing else, so their reads stay exactly as they were: a response without a validator clears
   // the tag and the next read is unconditional.
-  const usesPassState = resumesAt !== null || publication.passComplete === true || pass.wholePassAt !== null;
+  // A read that says anything about a pass - reached the end, was a whole pass itself, or ended at a provider cap -
+  // is written in the pass-state format, so the row keeps the facts it already carries instead of dropping them.
+  const saysPass = publication.passComplete === true || publication.passComplete === "end" || publication.passComplete === "cap";
+  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null;
   if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
   return formatBoardPass({
     resumesAt,
@@ -201,7 +204,14 @@ export function nextStoredEtag(
     passStartedAt: resumesAt !== null ? pass.passStartedAt ?? now : null,
     // A whole read IS a pass over the board; a resumed read records one only when the reader says the pass reached its
     // end. That is the difference between "the board has been read in full once" and "this slice is the whole board".
-    wholePassAt: publication.passComplete || publicationReadWhole(publication) ? now.getTime() : pass.wholePassAt,
+    // A cap end is not a whole read (owner, 25 Dec 2026): a board of exactly the provider's cap cannot be told from a
+    // truncated one, so the row must not claim it has been read in full. It keeps the marker it already had, and the
+    // page keeps saying "partial" for a board nobody has read whole - which is the truth. The cap check comes first so
+    // it holds whatever else the publication says: publicationReadWhole treats a missing `whole` as whole, and a cap
+    // end must not be able to inherit that reading.
+    wholePassAt: (publication.passComplete !== "cap"
+      && (publication.passComplete === true || publication.passComplete === "end" || publicationReadWhole(publication)))
+      ? now.getTime() : pass.wholePassAt,
   });
 }
 

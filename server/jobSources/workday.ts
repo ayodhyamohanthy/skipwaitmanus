@@ -304,6 +304,19 @@ export async function fetchWorkdayJobBoard(
   // return below, which is outside the page loop.
   const passStartedAt = boardPassStartedAt(source.etag) ?? new Date(opts.now?.() ?? Date.now());
   let pagesRead = 0;
+  // Whether this read ended because a window added nothing, which is the one end that is the board's own end without
+  // the board having said so. It is named separately so the tail return can say which end it reached.
+  let endedByRepeatedWindow = false;
+  // JOBS-accumulate (owner, 25 Dec 2026): Workday caps every search at 2,000 postings, so an offset at or past that cap
+  // has nothing left to read - there is no page 2,001 to ask for. Genpact's cursor climbed to 4,680 doing exactly that,
+  // six requests a sweep for ids it already held, and its walk could never end because the board's own total is the cap
+  // and a capped total is deliberately never trusted as a size. This ends the pass instead of walking past the end.
+  if (offset >= WORKDAY_TOTAL_CAP) {
+    // `cap`, not `end` (JOBS-absence-by-pass, owner, 25 Dec 2026): this pass is over, but the board was not read
+    // whole - a board of exactly the cap cannot be told from a truncated one - so the end may close nothing and must
+    // not mark the board as read in full. boardPassCompletion is what enforces both.
+    return { ok: true, notModified: false, jobs, bytes, etag: null, whole: false, passComplete: "cap" };
+  }
   while (pagesRead < budget) {
     // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
     // finishes on a later sweep rather than fighting for it in this one.
@@ -349,10 +362,15 @@ export async function fetchWorkdayJobBoard(
     if (boardTotal === null) boardTotal = workdayPageTotal(read.payload);
     pagesRead += 1;
     if (postings.length === 0) { finished = true; break; }
+    let added = 0;
     for (const posting of postings) {
       const job = workdayJobOf(target, posting);
-      if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
+      if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); added += 1; }
     }
+    // A window that adds nothing is the end of the board. Past its end the API repeats postings it has already served,
+    // so no short page ever arrives and the walk would otherwise continue forever, one window an hour, re-reading ids
+    // the row already holds. This is the signal that does not depend on trusting the board's reported total.
+    if (added === 0 && pagesRead > 0) { finished = true; endedByRepeatedWindow = true; break; }
     // Nothing new at the top of the board: the caller already holds every id on the first page, so the rest of the
     // walk would only re-read rows it has. This only applies to a read that started at the top.
     if (!resumed && pagesRead === 1 && known && postings.every(posting => {
@@ -379,5 +397,10 @@ export async function fetchWorkdayJobBoard(
   // publication said complete over its last 96. Only a read that started at offset 0 and reached the end in one pass
   // may close what it did not return; a resumed read never closes, and the nine-hour absence rule retires what really
   // vanished.
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : boardCursorValue(offset, passStartedAt), whole: finished && !resumed, passComplete: finished };
+  // JOBS-absence-by-pass (owner, 25 Dec 2026): `end` says this read was itself a pass over the board from the top to
+  // its own end, which is what a repeated window proves when the read started at the top. A resumed read that reaches
+  // the same end is not a whole pass on its own - it is the last window of one - so it says only that it reached the
+  // end (`true`), and boardPassCompletion decides whether that finishes the pass it belongs to.
+  const passComplete = finished ? (endedByRepeatedWindow && !resumed ? "end" as const : true as const) : false;
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : boardCursorValue(offset, passStartedAt), whole: finished && !resumed, passComplete };
 }

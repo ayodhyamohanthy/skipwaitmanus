@@ -158,15 +158,37 @@ export function phenomHostAdmitted(host: string): boolean {
 }
 
 // JOBS-workday-targets (owner, 25 Dec 2026): "Barclays, Nvidia, BrowserStack as Workday targets ... admitting a public
-// board is a read, not a commitment." Two of the three land here; Nvidia is deliberately absent until the Workday walk
-// fix is proven live, because its board reports exactly 2,000 - the cap that made Genpact's walk climb - and admitting
-// it first would only buy a fifth non-terminating walk.
+// board is a read, not a commitment." Two of the three landed here at once; Nvidia is the one-line follow-up, on top of
+// the walk fix, because its board reports exactly 2,000 - the cap that made Genpact's walk climb - so admitting it
+// before the walk ends at its own end would only buy a fifth non-terminating walk.
 //   barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays  total 409, first "VP, Technology & Operations Executive Re..."
 //   browserstack.wd3.myworkdayjobs.com/External                   total 19,  first "Account Manager - Commercial Sales"
 // Both totals were read 25 Dec 2026 over the CXS search endpoint from a browser, not yet from the catalog's client.
 // browserstack is the tenant that answered 429 `cf-mitigated: challenge` to our Node client on 22 Dec while curl got
 // 200, so a throttled sweep on it is the site's answer to us and not a reader fault: the lane leaves it alone and
-// writes nothing, exactly as D-1099 records. Nvidia carries the same 429 history.
+// writes nothing, exactly as D-1099 records. Nvidia carries the same 429 history, so it is admitted to be read and not
+// promised to publish: a challenged sweep writes nothing.
+// JOBS-workday-nvidia (owner, 25 Dec 2026): the fourth of the three lands with the walk fix, read the same way on 25 Dec
+//   nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite   total 2000 (its cap, so a floor, never a size), first
+//                                                          "Senior Data Engineer, Operational Excellence - EDA
+//                                                          Infrastructure"; posting page 200 at
+//                                                          /en-US/NVIDIAExternalCareerSite/job/... with a JobPosting
+//                                                          block; robots.txt 200, `Allow: /NVIDIAExternalCareerSite/`,
+//                                                          `Disallow: /refreshFacet/`.
+// A board that reports the cap is exactly the board a cap end must not close anything on, which is why this line is on
+// top of #5471 rather than beside it.
+// This is a SECOND board, not the company's own. nvidia.com/careers links to jobs.nvidia.com, which is Eightfold, and
+// that is the canonical one. The Workday tenant is additional inventory, admitted because it is still updating - not
+// because we chose it over the board the company points at, and nobody should read this entry as that choice.
+// It is updating: the newest posting carries datePosted 2026-12-24 on its posting page, and a sample of 140 distinct
+// postings across 7 pages at fixed offsets (0, 200, 600, 1000, 1400, 1800, 1980) found 120 of them inside 30 days,
+// 85.7%. That is a SAMPLE, not a whole-board count - the full walk was refused partway - so 85.7% is not a property of
+// all 2,000 postings.
+// The 429 at 1.1s pacing is this host's known behaviour, not a surprise: a paced burst of about 15 requests in 40
+// seconds was refused, the same cf-mitigated challenge browserstack serves. Nvidia will therefore read partially on
+// most sweeps, and that is the accepted outcome - a challenge writes nothing and does not fail the board. Do not raise
+// the pacing to get a whole walk: 1,800 of 2,000 postings every sweep is worth more than a board blocked for a day
+// trying to read all of them.
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
@@ -174,6 +196,7 @@ export const ADMITTED_WORKDAY_TARGETS = [
   "postman.wd108.myworkdayjobs.com/careers",
   "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
   "browserstack.wd3.myworkdayjobs.com/External",
+  "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
 ] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
