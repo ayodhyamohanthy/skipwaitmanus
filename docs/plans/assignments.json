@@ -19727,8 +19727,10 @@
       "tier": 1,
       "lane": "group-provider",
       "branch": "agent/queue/group-provider-independent-seat-proof-20261225",
-      "status": "todo",
-      "syncedTo": "D-1166",
+      "status": "owner",
+      "syncedTo": "D-1248",
+      "needsAccess": "owner-catalog-change",
+      "needsAccessReason": "The remaining §6.2 independent-seat TEST proof needs a Chargebee catalog change: a credit unit and a credit-grant item price (a new SKU/price/term) for the Credit Grants ledger funding route, which D-1166 reserves to the owner. The owner holds the Chargebee catalog/settings. Release condition: the owner's answer on the catalog change; then the row returns to todo for the §6.2 TEST proof (D-1248).",
       "dependsOn": [
         "GROUP-contracts"
       ],
