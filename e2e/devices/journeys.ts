@@ -23,8 +23,8 @@ import { SANDBOX_COMPANY, trpcJson } from "../../scripts/liveQaJourneyContracts.
 import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyCleanup.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 import {
-  clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, offlineNavigation, pageAudit,
-  performance, report, tapTargets, watchPerformance,
+  clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, nextStepReading, offlineNavigation,
+  pageAudit, performance, report, tapTargets, watchPerformance,
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
@@ -545,7 +545,13 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
-      await expect(page.getByRole("button", { name: "Mark as referred", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      try {
+        await expect(page.getByRole("button", { name: "Mark as referred", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        // #5484: the S23 read "Accepted" here while this found nothing. The break line carries what the device's tree
+        // and DOM held, so the next run says why instead of another guess.
+        throw new Error(`${(error as Error)?.message ?? error} [${await nextStepReading(page)}]`);
+      }
       accepted = true;
     });
   } catch (error) {

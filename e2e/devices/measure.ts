@@ -614,3 +614,39 @@ export async function closeKeyboard(page: Page, timeout = 5_000): Promise<{ befo
   }
   return { before, after: last, settled: false };
 }
+
+/**
+ * QA-device-hit-checks (#5484): every button whose text mentions "referred", as the DOM holds it, with anything that
+ * would keep it out of the accessibility tree, plus any open dialog. Runs in the page with no argument (the iPhone
+ * bridge drops a bare one).
+ */
+export function readReferredButtons(): string {
+  const buttons = [...document.querySelectorAll("button, [role=button]")].filter(element => /referred/i.test(element.textContent ?? ""));
+  const found = buttons.map(element => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    const hidden = element.closest("[aria-hidden=true]") ? " aria-hidden ancestor" : element.closest("[inert]") ? " inert ancestor" : "";
+    const disabled = element.getAttribute("aria-disabled") === "true" || (element as HTMLButtonElement).disabled ? " disabled" : "";
+    const text = (element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    return `"${text}" ${style.display}/${style.visibility} ${Math.round(box.width)}x${Math.round(box.height)} at y=${Math.round(box.top)}${hidden}${disabled}`;
+  });
+  const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].map(dialog => {
+    const labelledBy = dialog.getAttribute("aria-labelledby");
+    return (dialog.getAttribute("aria-label") || (labelledBy ? document.getElementById(labelledBy)?.textContent : "") || "unnamed").trim();
+  });
+  return `${found.length ? found.join("; ") : "none in the DOM"}${dialogs.length ? ` | open dialogs: ${dialogs.join(", ")}` : ""}`;
+}
+
+/**
+ * QA-device-hit-checks (#5484): what an accepted conversation's next step held when "Mark as referred" could not be
+ * found, read two ways. On the Galaxy S23 the page read "Accepted" while getByRole found no such button for 45 s, and
+ * Chromium at 390 px finds it even with the install sheet open; the full-page capture on the phone repeats the top of
+ * the page, so the row below the fold was never seen. The role engine's tree of the block is what getByRole searched;
+ * the DOM reading says whether the button exists and what hides it.
+ */
+export async function nextStepReading(page: Page): Promise<string> {
+  const tree = await page.getByRole("region", { name: "Your next step", exact: true }).first().ariaSnapshot({ timeout: 5_000 })
+    .then(text => text.replace(/\s+/g, " ").trim().slice(0, 700), (error: Error) => `unreadable (${error.message.split("\n")[0].slice(0, 80)})`);
+  const dom = await page.evaluate(readReferredButtons).catch((error: Error) => `unreadable (${error.message.split("\n")[0].slice(0, 80)})`);
+  return `next-step tree: ${tree} | referred buttons: ${dom}`;
+}
