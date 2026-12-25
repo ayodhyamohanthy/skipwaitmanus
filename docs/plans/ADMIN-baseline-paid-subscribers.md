@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-paid-subscribers` / `agent/queue/admin-baseline-paid-subscribers` |
 | Depends on | none |
 | Tracked issue | none (code read 25 Dec 2026, main `f52699838`; D-018, D-019, D-153) |
-| Checked | main `f52699838`, D-1268 |
+| Checked | main `f52699838`, D-1271 |
 
 ## Why
 
@@ -62,4 +62,4 @@ No other files are in this row. The panel copy and `shared/flowBaseline.ts`'s `s
 
 ## Status
 
-- ADMIN-baseline-paid-subscribers: todo — registered by CEO review (D-1268), 25 Dec 2026 — main `f52699838`.
+- ADMIN-baseline-paid-subscribers: todo — registered by CEO review (D-1271), 25 Dec 2026 — main `f52699838`.
