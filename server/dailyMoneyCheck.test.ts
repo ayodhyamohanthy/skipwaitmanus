@@ -527,8 +527,9 @@ describe("referred_deadline_stuck over the in-memory database", () => {
 /*
  * D-038-A (F4): `refund_after_pickup`. Once a referrer claimed the ask the credit stays spent
  * (D-034, D-076 (1)), so a withdrawal or expiry refund whose latest pickup-or-release event before
- * it was a claim is a money leak. The refund window is bounded (limit * 4 newest rows); the event
- * read is not, so an old claim cannot hide behind newer rows.
+ * it was a claim is a money leak. Every refund row is read in keyset pages, and the event read has no
+ * time window, so an old claim cannot hide behind newer rows. The paging, ordering and limits are
+ * proven against enforced SQL in dailyMoneyCheck.pickup.test.ts (MONEY-check-pickup-scan).
  */
 describe("refund_after_pickup over the in-memory database", () => {
   beforeEach(() => {
@@ -572,14 +573,14 @@ describe("refund_after_pickup over the in-memory database", () => {
   });
 
   it("finds an old claim behind more than limit x 4 newer rows for other asks", async () => {
-    // The refund window covers the newest limit * 4 refund rows, and the event read has no window,
-    // so a ten-day-old claim still convicts a recent refund among 30 newer rows for other asks.
-    // (The kit ignores ORDER BY, so this pins the unbounded event lookup, not the ordering.)
+    // The event read has no time window, so a ten-day-old claim still convicts a recent refund
+    // among 30 newer rows for other asks. (The kit ignores ORDER BY, so this pins the unbounded
+    // event lookup, not the ordering; dailyMoneyCheck.pickup.test.ts proves the ordering.)
     const newerRefunds = Array.from({ length: 30 }, (_, i) => refund(700 + i, "withdrawal_refund", at(2 * DAY), 900 + i));
     seedHeldAsks({
       asks: [askRow()],
       events: [event(39, "claim", at(10 * DAY))],
-      // The leak's id is the highest (newest under ORDER BY id DESC), so the bounded window holds it.
+      // The leak's id is the highest (newest under ORDER BY id DESC).
       spends: [refund(800, "withdrawal_refund", at(HOUR)), ...newerRefunds],
     });
 
@@ -593,8 +594,9 @@ describe("refund_after_pickup over the in-memory database", () => {
       spends: [refund(61, "withdrawal_refund", at(2 * DAY)), refund(62, "expiry_refund", at(DAY))],
     });
 
-    // Two leaks, one slot: the query's LIMIT bounds what the email can carry. Which row survives is
-    // the SQL's ORDER BY id DESC, which the in-memory kit ignores by design.
+    // Two leaks, one slot: the scan stops at `limit` findings, which bounds what the email can carry.
+    // Which row survives is the SQL's ORDER BY id DESC, which the in-memory kit ignores by design
+    // (dailyMoneyCheck.pickup.test.ts proves newest-first truncation against enforced ordering).
     expect(await listRefundsAfterPickup(1)).toHaveLength(1);
   });
 

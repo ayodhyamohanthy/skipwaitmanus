@@ -87,7 +87,7 @@ export type CatalogJobUpsert = {
 
 export type CatalogFetchPublication =
   | { notModified: true }
-  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean; passComplete?: boolean };
+  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd };
 
 export type CatalogFetchOutcome =
   | { applied: true; closed: number; count: number }
@@ -182,6 +182,7 @@ export function describeCatalogFailure(kind: CatalogFailureKind, result: FailedB
 
 import { isPerOrgCatalogProvider } from "./cadence";
 import { boardCursorOffset } from "./boardCursor";
+import type { BoardPassEnd } from "./boardCursor";
 
 export { boardCursorOffset, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
 
@@ -240,7 +241,9 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
       jobs: storable.map(job => toUpsert(expected, job)),
       etag: result.etag,
       ...(result.whole ?? boardCursorOffset(result.etag) === null ? {} : { whole: false }),
-      ...(result.passComplete ? { passComplete: true } : {}),
+      // The value is carried, not flattened: a cap end (`"cap"`) must reach the store as a cap, because it is the one
+      // end that may not close a posting nor mark the board read in full.
+      ...(result.passComplete ? { passComplete: result.passComplete } : {}),
     };
   const outcome = await store.applyFetch(expected, publication, now);
   // Superseded responses persisted nothing, including their downloaded count.
