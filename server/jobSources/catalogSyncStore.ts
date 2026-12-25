@@ -11,6 +11,7 @@ import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
+import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
 
 /** Every hourly run reads boards last fetched at least 50 minutes ago (D-452 (8)). */
 export const JOB_CATALOG_REFRESH_MS = 50 * 60_000;
@@ -33,6 +34,20 @@ export const JOB_CATALOG_CLOSE_CHUNK = 500;
  * manual status change by a person. Nothing here recovers it, and statusAfterSuccessfulFetch leaves it alone.
  */
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
+
+/**
+ * JOBS-quiet-source (owner, 25 Dec 2026): how long a board may go without a successful read before its postings are
+ * closed. Everything else in this file closes a posting on evidence from a read - a full list that does not contain it,
+ * or a pass that walked past it - so a board that is never read again closes nothing, and its postings stay on the site
+ * for ever, listed with no end date, claiming to be open months after the employer stopped advertising them. That is the
+ * failure a seeker sees, and no window was deciding it: nothing was deciding it.
+ *
+ * The threshold is the retire window this catalog already reasons about (ABSENCE_RETIRE_AFTER_MS, two full passes over
+ * the longest board). A board being read normally is read every hour or, on the per-org cadence, every six; a board
+ * past two full passes without a successful read is not being read at all. A row that has never been fetched is not
+ * quiet, it is new, and it is left alone.
+ */
+export const QUIET_SOURCE_RETIRE_MS = ABSENCE_RETIRE_AFTER_MS;
 
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
@@ -561,6 +576,42 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         provider: row.provider, boardToken: row.boardToken, lastFetchedAt: row.lastFetchedAt as Date,
         nextDueAt: new Date((row.lastFetchedAt as Date).getTime() + JOB_CATALOG_PER_ORG_REFRESH_MS),
       }]);
+    },
+    /**
+     * JOBS-quiet-source: close the postings of boards nobody reads any more. See QUIET_SOURCE_RETIRE_MS for why this
+     * has to exist at all: every other close in this file is evidence from a read, and a board that is never read
+     * again never produces that evidence.
+     *
+     * Closing, not deleting: a posting that comes back on a later read is reopened by writeJobs and keeps its row and
+     * its id, so this is reversible by the next successful read. One statement per JOB_CATALOG_CLOSE_CHUNK ids, never
+     * one per posting, and only for sources that are still syncable - a board a person marked dead is their judgement
+     * and is not this rule's business.
+     */
+    async retireQuietSources(now = new Date()) {
+      const cutoff = new Date(now.getTime() - QUIET_SOURCE_RETIRE_MS);
+      const quiet = await db.select({
+        id: companyJobSources.id, provider: companyJobSources.provider,
+        boardToken: companyJobSources.boardToken, lastFetchedAt: companyJobSources.lastFetchedAt,
+      }).from(companyJobSources).where(and(
+        inArray(companyJobSources.status, [...SYNCABLE_SOURCE_STATUSES]),
+        // A never-fetched row is new, not quiet: `lt` never matches NULL, and that is the behaviour we want.
+        lt(companyJobSources.lastFetchedAt, cutoff),
+      ));
+      let postings = 0;
+      const retired: Array<{ provider: string; boardToken: string; lastFetchedAt: Date | null; postings: number }> = [];
+      for (const source of quiet) {
+        const open = await db.select({ id: catalogJobs.id }).from(catalogJobs)
+          .where(and(eq(catalogJobs.sourceId, source.id), isNull(catalogJobs.closedAt)));
+        if (open.length === 0) continue;
+        for (let start = 0; start < open.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+          await db.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+            .where(and(eq(catalogJobs.sourceId, source.id), isNull(catalogJobs.closedAt),
+              inArray(catalogJobs.id, open.slice(start, start + JOB_CATALOG_CLOSE_CHUNK).map(row => row.id))));
+        }
+        postings += open.length;
+        retired.push({ provider: source.provider, boardToken: source.boardToken, lastFetchedAt: source.lastFetchedAt, postings: open.length });
+      }
+      return { sources: retired.length, postings, retired };
     },
     async applyFetch(expected, publication, now) {
       return db.transaction(async tx => {
