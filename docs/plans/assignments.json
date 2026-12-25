@@ -34430,7 +34430,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
-      "syncedTo": "D-1260",
+      "syncedTo": "D-1263",
       "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
@@ -37578,7 +37578,7 @@
       "tier": 2,
       "lane": "qa-device-hit-checks",
       "branch": "agent/queue/qa-device-hit-checks-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1238",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -37882,7 +37882,7 @@
       "tier": 2,
       "lane": "perf-job-page-perf",
       "branch": "agent/queue/perf-job-page-perf",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1235",
       "dependsOn": [],
       "owns": [
@@ -38275,6 +38275,114 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1262 CEO review (D-515 stand-in, D-064 supply focus; D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085): live 25 Dec 2026 (main 030256147, API 16db0a40e, web 15e0170d8): GET /api/company-demand answers 200 {\"companies\":[{\"slug\":\"sigmoid\",\"name\":\"Sigmoid\",\"demand\":{\"state\":\"few\"}}]} (public, max-age=300; server/companyDemandRoutes.ts:83-103) and /api/company-demand/sigmoid answers {\"demand\":{\"state\":\"few\"}}; the client mounts CompanyDemandList only in the no-query browse state (client/src/pages/Explore.tsx:595) and useCompanyDemand.ts:24 fetches the list in the browser, while /explore's plain HTML is the prerender snapshot (scripts/prerender-public-pages.tsx:331-334): a live GET https://skipwait.me/explore (200, 27,353 bytes) contains neither Sigmoid nor asking for a referral, though GET /explore/sigmoid does carry 'A few people are asking for a referral at Sigmoid.' in HTML; client/public/robots.txt:27-36 disallows /api/ and allows only /api/search, /api/companies, /api/jobs, /api/company-bonuses and /api/locations, so /api/company-demand is disallowed; client/public/llms.txt never names it; server/publicMcp.ts search_referrals, get_company (line 233) and how_it_works carry no demand answer; neither public demand route has a per-client rate limit (unlike server/searchRoutes.ts:44, SEARCH_RATE_LIMIT 60). Fix per packet docs/plans/AGENT-READ-demand-list.md: shared/exploreDemandHtml.ts demandListMarkup renders the same list from shared/companyDemand.ts copy (heading, count/few sentences, the two help links, escaped, empty at zero); functions/explore/index.ts reads GET /api/company-demand through the API binding with readPublicPageJson and companyDemandListResponseSchema, injects it into /explore's HTML within a bounded wait, and serves today's page unchanged on any failure; server/companyDemandRoutes.ts adds a per-client rate limit with Retry-After on the two public GETs; robots.txt allows /api/company-demand; llms.txt names both reads with shapes, cache and k-anonymity; red-first shared/exploreDemandHtml.test.ts, scripts/exploreDemandFunction.test.ts, scripts/robotsTxt.test.ts, scripts/llmsTxt.test.ts and server/companyDemandRoutes.test.ts. No switch, env key, schema, migration, response shape, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "PROCESS-decision-id-allocation",
+      "title": "P3 Decision ids collide because each lane allocates from branches it cannot see: three lanes claimed D-1250 and two D-1251 on 25 Dec, and the duplicate check refuses the second of each",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-allocation.md",
+      "tier": 2,
+      "lane": "process-decision-id-allocation",
+      "branch": "agent/queue/process-decision-id-allocation",
+      "status": "todo",
+      "syncedTo": "D-1257",
+      "dependsOn": [],
+      "owns": [
+        "docs/decisions/README.md",
+        "scripts/decision-id-assign.mjs",
+        "scripts/decisionIdAssign.test.ts",
+        "docs/plans/PROCESS-decision-id-allocation.md",
+        "docs/plans/tasks/1468-PROCESS-decision-id-allocation.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1257 CEO review (D-085): the decision-id rule says take the highest id across main and every open branch plus one (docs/decisions/README.md rule 2), but each lane computes it from branches it cannot see. Measured 25 Dec 2026 at 15:34 IST across all origin branches: docs/decisions/D-1250.md on three branches (#5568, #5550, and one that inherited it from main after it landed) and D-1251.md on two (#5562 and the PR the duplicate-id queue check refused). Nothing wrong reaches main - the duplicate check refuses the second PR - so the cost is a CI cycle and a hand renumber per collision on the busiest lane. Two fixes recorded, neither built: (a) a single server-side counter, costing a writable register every lane can reach plus a new failure mode when it is unavailable; (b) no id at branch time, assigned at merge, costing every lane the habit of putting a number in its own files and needing a gate that refuses a placeholder on main - closer to what already runs, since scripts/decision-id-assign.mjs assigns D-PENDING rows at merge time and decisionIdCheck refuses a placeholder on main (D-1037). The owner's word is needed before building, because (b) removes the ability to quote a decision number from a branch before it merges. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-decision-id-allocation.md."
+    },
+    {
+      "id": "PROCESS-api-schema-skew-guard",
+      "title": "P1 A web deploy whose Pages functions would reject a field the live API sends must refuse before it ships: a strict shared schema shipped ahead of its reader and every job URL served the landing page for 20 minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-api-schema-skew-guard.md",
+      "tier": 2,
+      "lane": "process-api-schema-skew-guard",
+      "branch": "agent/queue/process-api-schema-skew-guard",
+      "status": "todo",
+      "syncedTo": "D-1258",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "scripts/require-green-release.mjs",
+        "docs/plans/PROCESS-api-schema-skew-guard.md",
+        "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1258 CEO review (D-085): live outage 25 Dec 2026. Deployed API b7fd1ba92 carried lastSeenAt (SEO-job-posting-required-fields); the deployed Pages function 16db0a40e had no lastSeenAt in shared/jobCatalog.ts, and jobsResultsJobSchema ends in .strict() (shared/jobsResults.ts:765), so the unknown key failed validation; functions/jobs/[id].ts:333-339 calls fallback() on a not-ok read before it checks the shell, so every job URL served the landing page with x-skipwait-snapshot-fallback: 1 and cache-control: no-store, including to a Googlebot UA. Measured on /jobs/452421, /jobs/413749, /jobs/709164, /jobs/504626; fixed by deploying the web from b7fd1ba92 (run 51769426153), after which the same URLs answer x-skipwait-snapshot: job with the role's own title and JobPosting. The web deploy's REL-rollback-skew check compares commits, not schemas, so it had nothing to say - both commits were legitimate. Build per packet: a pre-deploy check comparing the two commits' shared/ files for the modules the Pages functions import, refusing when the API's schema is stricter than the reader's, red-first tests, and a refusal in the REL-rollback-skew shape naming both commits and the file. The tolerant boundary is a sibling lane's half and neither replaces the other. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-api-schema-skew-guard.md."
+    },
+    {
+      "id": "PROCESS-main-required-checks",
+      "title": "Restore D-082's required checks on ruleset 25433342 - unit + component + route tests and production build have been required nowhere since 22 Dec, and five merges on 25 Dec went through with a check already failed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-main-required-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-main-required-checks",
+      "status": "todo",
+      "syncedTo": "D-1265",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-main-required-checks.md",
+        "docs/plans/tasks/1471-PROCESS-main-required-checks.json",
+        "docs/decisions/D-1265.md",
+        "docs/decisions/D-082.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1265 (25 Dec 2026). Ruleset `main: green CI only (D-082)` (id 25433342) read live carries only non_fast_forward and deletion; updated_at 2026-12-22T13:50:09-05:00. D-082 claims it requires typecheck, unit + component + route tests and production build. Live required set instead: classic protection `typecheck`, ruleset 25733248 `Analyze (javascript-typescript)`. Merges that went through with a failed check on 25 Dec: #5605 (drift failed 11:21:07Z, merged 11:26:17Z), #5571 (11:01:18Z / 11:14:09Z), #5600 (11:05:07Z / 11:05:59Z, duplicate-id failed 11:07:35Z), #5587 (unit shard 1 started 10:51:24Z, merged 10:53:41Z, failed 10:55:31Z). Change: add required_status_checks (strict false) with the three aggregator contexts to 25433342, preserving non_fast_forward, deletion, the refs/heads/main include and the empty bypass list. Aggregators not shards: unit tests (shard 1/3) is (shard 1/1) on a push. The four queue checks stay out of the set until they report on merge_group (D-1266). D-082's enforcement sentence is corrected with the date and both ruleset ids. Measure and report the first hour's merge throughput as a number. Packet docs/plans/PROCESS-main-required-checks.md."
+    },
+    {
+      "id": "PROCESS-merge-group-queue-checks",
+      "title": "Make the shared-files drift check and the duplicate-decision-id check report on merge_group so they can be required, instead of stalling every queued merge",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-main-required-checks",
+      "status": "todo",
+      "syncedTo": "D-1266",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-merge-group-queue-checks.md",
+        "docs/plans/tasks/1472-PROCESS-merge-group-queue-checks.json",
+        "docs/decisions/D-1266.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md."
+    },
+    {
+      "id": "PROCESS-assignments-per-row",
+      "title": "Split docs/plans/assignments.json into one file per row - the last shared table every lane appends to, and the reason a green docs-only pull request goes unmergeable within minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-assignments-per-row.md",
+      "tier": 1,
+      "lane": "assignments-per-row",
+      "branch": "agent/queue/assignments-per-row",
+      "status": "todo",
+      "syncedTo": "D-1267",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/rows",
+        "docs/plans/assignments.json",
+        "docs/plans/PROCESS-assignments-per-row.md",
+        "docs/plans/tasks/1473-PROCESS-assignments-per-row.json",
+        "docs/decisions/D-1267.md",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/next-task.mjs",
+        "scripts/sharedFileDrift.mjs",
+        "scripts/decision-id-assign.mjs"
+      ],
+      "note": "D-1267 (25 Dec 2026). docs/plans/assignments.json is the last shared table every lane appends to. Main took 33 commits in 18 minutes on 25 Dec; #5602 went fully green on 4b7083d42 and was mergeable:false four minutes later at main 1f6cc031b, three times over, once as a combined two-row PR. The drift gate over the file has not gated since 22 Dec (D-1265): #5605, #5571 and #5600 merged with the D-868 check already failed. Decisions fixed this exact defect on 22 Dec by making each decision a file (docs/decisions/README.md, verbatim: 'A decision is a new file. It is never an append to a shared table'), and the same file lists assignments.json among the shared files that still exist. Change: one file per row under docs/plans/rows/<row-id>.json; a migration script with an equivalence test (same ids, every field byte-identical, stable order); readers take the directory (nextTaskCore and callers, the picker's validateAssignments, sharedFileDrift loses its assignments entry); the index is generated on demand and never committed, as decisions-index.mjs does. Acceptance: two branches that each add a row merge in either order with no conflict, proven by opening both; equivalence test passes; picker lists every row it listed before; assignments.json gone. The merge queue is unavailable on a user-owned repository (D-1265 evidence), so stopping the append is the only durable fix. Packet docs/plans/PROCESS-assignments-per-row.md."
     },
     {
       "id": "REFER-mark-referred-phone",
