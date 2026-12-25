@@ -37359,7 +37359,7 @@
       "tier": 2,
       "lane": "perf-explore-company-logos",
       "branch": "agent/queue/perf-explore-company-logos",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1220",
       "dependsOn": [],
       "owns": [
@@ -37921,7 +37921,7 @@
       "tier": 2,
       "lane": "quality-unmeasured-lines",
       "branch": "agent/queue/quality-unmeasured-lines",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1237",
       "dependsOn": [],
       "owns": [
@@ -38044,6 +38044,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1250: SHARE-unfurl-company made /share-card/:token unfurl naming the company (PR #4835, live), but no screen has created a share card since c8f99e4ae (7 Oct 2026; no decision retired them), and the live seeker win card (VITE_SHARE_WIN_CARD true, ShareWinCard on every accepted conversation) copies text ending in a bare https://skipwait.me (shared/shareWinCard.ts:38), which unfurls as the homepage card #97 is about. Build per packet: getOrCreateReferralShareCard (server/db.ts:5729) keeps the active token (today every call rotates it, line 5732) and issues a new one only after a revoke; signed-in GET /api/referral-share-cards/:requestId answers {active, shareUrl} private no-store; the card's Copy for LinkedIn/Copy link make or reuse the seeker's link and Turn off link revokes it, seeker only, goal primitives, loading/offline/error states, consent-respecting copy/turn-off events. Live leg: a demo seeker's link unfurls 'Referral accepted at <Company> — skipwait.me' on the exact release (moved here from SHARE-unfurl-company). No new switch, env key, schema, migration, dependency, price, money, login, identity, privacy-text or legal-text change; public card facts unchanged."
+    },
+    {
+      "id": "MEASURE-distribution-channels-markets",
+      "title": "Distribution, channels and markets have no number: measure where we actually appear, what each channel produced and the per-market split, with named comparables, dates, samples and a stated zero",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MEASURE-distribution-channels-markets.md",
+      "tier": 2,
+      "lane": "measure-distribution-channels-markets",
+      "branch": "agent/queue/measure-distribution-channels-markets",
+      "status": "todo",
+      "syncedTo": "D-1252",
+      "dependsOn": [],
+      "owns": [
+        "scripts/measureDistribution.mjs",
+        "scripts/measureDistribution.test.ts",
+        "docs/qa/measurement-distribution-channels-markets.md",
+        "docs/plans/MEASURE-distribution-channels-markets.md",
+        "docs/plans/tasks/1468-MEASURE-distribution-channels-markets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1252 CEO review (D-085): the owner's measurement rule (23 Dec 2026, AGENTS.md) names distribution, channels and markets as domains to measure and says a domain with no measurement is recorded as unmeasured, never described as fine. None of the three has a number: docs/DESIGN-BENCHMARK-AUDIT.md covers design/perf/a11y/discovery/server/awards/peer/field data but not distribution/channels/markets; docs/GROWTH_STRATEGY.md names the channels with no measured numbers; docs/skipwait-launch-submission-drafts-2026-08-21.md holds drafts, not live listings; issue #4845 read 53 accounts since 30 Aug with no attribution (GROWTH-signup-attribution, D-1245, covers signup attribution only); no row or open PR covers it (board and 83 open PRs checked 25 Dec 2026). Fix per packet docs/plans/MEASURE-distribution-channels-markets.md: read-only public measurement script scripts/measureDistribution.mjs with red-first scripts/measureDistribution.test.ts, and docs/qa/measurement-distribution-channels-markets.md recording distribution (live listings, brand profiles, indexed pages per search engine, share of AI answers naming us), channels (per channel, free channels zero cost, reach/engagement/signups/referrer verifications attributed; no attribution recorded as unattributed) and markets (per named geography, never global: indexed pages, signups, verified referrers, jobs covered), each with metric, our value, comparable's value, source, date and sample, a stated zero where the number is zero, and every unmeasured domain named with its missing input. No post, signup, spend or message in the owner's name; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no public comparison page. Packet docs/plans/MEASURE-distribution-channels-markets.md."
     }
   ]
 }
