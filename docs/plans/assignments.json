@@ -38176,7 +38176,7 @@
       "tier": 1,
       "lane": "ask-resume-remove",
       "branch": "agent/queue/ask-resume-remove",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1263",
       "dependsOn": [],
       "epic": "ROADMAP",
