@@ -25,7 +25,7 @@ const deadStatusMigration = readFileSync(new URL("../drizzle/deploy/0189_job_sou
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 type Fixture = { pool: Pool; cron: CatalogSyncStore; page: CatalogSyncStore; source: () => Promise<CatalogSourceRow> };
 interface CountRow extends RowDataPacket { total: number }
-interface JobRow extends RowDataPacket { externalId: string; title: string; closedAt: Date | null; lastSeenAt: Date }
+interface JobRow extends RowDataPacket { externalId: string; title: string; closedAt: Date | null; lastSeenAt: Date; updatedAt: Date }
 interface SourceRow extends RowDataPacket { etag: string | null; lastCount: number | null; lastFetchedAt: Date | null }
 
 function localTarget(): URL {
@@ -353,11 +353,13 @@ for (const board of longBoards) {
     expect(short).toMatchObject({ title: "Short role", rawLocation: null, department: null });
     const after = await snapshot(catalog.pool);
     expect(after.sources).toEqual([expect.objectContaining({ status: "verified", etag: '"long-fields"', lastCount: 2, lastFetchedAt: NOW })]);
-    // The next hourly read returns the same long posting. Its fitted text is what is stored, so nothing is rewritten.
+    // The next hourly read returns the same long posting. Its fitted text is what is stored, so nothing is rewritten:
+    // its updatedAt stays at the first read. It was seen again, so its lastSeenAt moves (JOBS-last-seen).
     const nextHour = new Date(NOW.getTime() + 3_600_000);
     const replay = await syncOneSource(await catalog.source(), catalog.cron, nextHour, async () => new Response(JSON.stringify(board.payload()), { headers: { etag: '"long-fields-again"' } }));
     expect(replay).toEqual({ ok: true, closed: 0, count: 2 });
-    const [again] = await catalog.pool.query<JobRow[]>("SELECT externalId, title, closedAt, lastSeenAt FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId");
-    expect(again.map(row => row.lastSeenAt), "an unchanged long posting costs nothing on the next read").toEqual([NOW, NOW]);
+    const [again] = await catalog.pool.query<JobRow[]>("SELECT externalId, title, closedAt, lastSeenAt, updatedAt FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId");
+    expect(again.map(row => [row.title, row.updatedAt]), "an unchanged long posting is not rewritten on the next read").toEqual(rows.map(row => [row.title, NOW]));
+    expect(again.map(row => row.lastSeenAt), "but it was seen again").toEqual([nextHour, nextHour]);
   });
 }

@@ -239,4 +239,4 @@ public reads, safety reports and account deletion stay unchanged.
 
 ## Status
 
-- AGENT-ACT-resume-autofill: todo — registered by the D-1009 CEO review (docs only); no build yet.
+- AGENT-ACT-resume-autofill: in progress — DeepSeek V4.1 Flash · cc01 — 2026-12-25 — branch agent/queue/agent-act-resume-autofill.

@@ -2,7 +2,7 @@
 
 ## State and scope boundary
 
-Tier 1, lane `process-main-required-checks`, branch `agent/queue/process-merge-group-queue-checks`. Registration only: this row does not change `ci.yml` or either script. It records why the four `queue checks (...)` jobs cannot be required on main today, what has to be true before they can be, and what covers the same ground in the meantime.
+Tier 1, lane `process-merge-group-queue-checks`, branch `agent/queue/process-merge-group-queue-checks`. Registration only: this row does not change `ci.yml` or either script. It records why the four `queue checks (...)` jobs cannot be required on main today, what has to be true before they can be, and what covers the same ground in the meantime.
 
 ## The defect
 

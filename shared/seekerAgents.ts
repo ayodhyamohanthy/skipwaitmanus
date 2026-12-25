@@ -1010,6 +1010,22 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: generating resume-based suggestions needs the `draft` scope. */
+  resumeAutofillScope: "This agent cannot check a resume for suggestions",
+  /** D-443 (2), AGENT-ACT-resume-autofill: the body is not the strict { attachmentId } shape. */
+  resumeAutofillInvalidInput: "Choose one of your uploaded PDF resumes.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: missing or another person's attachment. */
+  resumeAutofillNotFound: "That resume is not available in your account.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: the attachment is not a PDF. */
+  resumeAutofillPdfRequired: "Choose a PDF resume, or enter your details yourself.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: the PDF is over 5 MB or 10 pages. */
+  resumeAutofillPdfLimit: "Choose a PDF up to 5 MB and 10 pages.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: the PDF could not be parsed. */
+  resumeAutofillInvalidPdf: "We couldn't read that PDF. Try another PDF, or enter your details yourself.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: the shared per-person 20/hour resume-check budget is spent. */
+  resumeAutofillRateLimited: "You've used 20 resume checks this hour. Try again next hour, or enter your details yourself.",
+  /** D-443 (2), AGENT-ACT-resume-autofill: the autofill flow is unavailable right now. */
+  resumeAutofillUnavailable: "Resume suggestions are unavailable right now. You can still enter your details yourself.",
   /** D-443 (2), AGENT-ACT-smart-pitch: generating the resume-based starting draft needs the `draft` scope. */
   smartPitchScope: "This agent cannot draft a starting pitch",
   /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */

@@ -116,7 +116,10 @@ describe("locked catalog source snapshot", () => {
     expect(fixture.rows(companyJobSources)[0]).toMatchObject(response === "failure"
       ? { status: "failing", etag: null, lastCount: null, lastFetchedAt: null, updatedAt: NOW }
       : { status: "verified", lastCount: response === "full" ? 2 : null, lastFetchedAt: NOW, updatedAt: NOW });
-    if (response !== "full") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs));
+    if (response === "failure") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs));
+    // A 304 is the board's complete list, unchanged: the postings are still on it, so they are still seen and
+    // lastSeenAt moves to this pass. Nothing else about the row moves.
+    if (response === "304") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs).map(row => ({ ...row, lastSeenAt: NOW })));
   });
 
   it("derives successful status from the locked row and leaves unverified sources unverified", async () => {
@@ -172,9 +175,10 @@ describe("catalog publication ordering", () => {
     expect(events).toEqual(["lock"]);
     events.length = 0;
     await syncOneSource(source, store, NOW, async () => { expect(inTransaction).toBe(false); return fullResponse(); });
-    // One statement carries both jobs, one closes the job the board dropped, one updates the source
-    // (JOBS-catalog-sync-scale), and one marks the postings the read returned as seen (JOBS-last-seen).
-    expect(events).toEqual(["lock", "insert", "update", "update", "update"]);
+    // One statement carries both jobs, one closes the job the board dropped and one updates the source
+    // (JOBS-catalog-sync-scale). Both jobs were written, and writing stamps lastSeenAt, so no sighting statement
+    // follows (JOBS-last-seen marks only the unchanged postings, Refs #5628).
+    expect(events).toEqual(["lock", "insert", "update", "update"]);
   });
 
   it.each(["304", "failure", "full"] as const)("a delayed %s cannot overwrite a competing full publication", async response => {
@@ -411,7 +415,7 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const { fixture, statements, outcome } = await publish(board, seed);
     expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
     // One insert for the 15 written jobs; one update closes the 5 dropped jobs, one updates the source, and
-    // one sighting statement per write chunk over the 1,000 postings the read returned.
+    // one sighting statement per write chunk over the 985 postings the read returned unchanged.
     expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 7 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
@@ -434,15 +438,17 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
 
   it("a reopened job is written with its close cleared and keeps its row id", async () => {
     const { fixture, statements } = await publish([job(1)], [stored(1, { closedAt: BEFORE })]);
-    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 2 });
+    // The write that reopens it stamps lastSeenAt, so only the source row is updated besides.
+    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 1 });
     expect(fixture.rows(catalogJobs)).toHaveLength(1);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ id: 1001, closedAt: null, lastSeenAt: NOW });
   });
 
   it("splits a large change into bounded statements", async () => {
     const first = await publish(Array.from({ length: 2 * JOB_CATALOG_WRITE_CHUNK + 50 }, (_, index) => job(index + 1)));
-    // Three inserts, the source row, and one sighting statement per write chunk.
-    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 4 });
+    // Three inserts and the source row. A new posting is written once: the insert stamps its lastSeenAt, so it is
+    // not marked seen a second time (Refs #5628: a 1,000-job board's first read was 1,000 inserts and 1,000 updates).
+    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 1 });
     const second = await publish([], Array.from({ length: 2 * JOB_CATALOG_CLOSE_CHUNK + 1 }, (_, index) => stored(index + 1)));
     expect(second.outcome).toEqual({ applied: true, closed: 2 * JOB_CATALOG_CLOSE_CHUNK + 1, count: 0 });
     // Three closing statements and the source row.
@@ -552,18 +558,20 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       dedupeKey: computeJobDedupeKey({ companyId: 3, title: "Role 1", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://careers.example.test/jobs/1" }),
     });
     expect(rows.find(row => row.id === 1001)?.dedupeKey).not.toBe("old-key");
-    expect(rows.find(row => row.id === 1002)).toEqual(seedRow(same));
+    // The row the parser reads the same is not rewritten, but the 304 did return it: lastSeenAt moves.
+    expect(rows.find(row => row.id === 1002)).toEqual({ ...seedRow(same), lastSeenAt: NOW });
     expect(rows.find(row => row.id === 1003)).toEqual(seedRow(closed));
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: source.etag, lastCount: 2, status: "verified", lastFetchedAt: NOW });
   });
 
-  it("writes nothing on a 304 when every stored row already matches or no rows are stored", async () => {
+  it("writes no job content on a 304, sights the rows the board still holds, and writes nothing at all when none are stored", async () => {
     const same = storedJob(1);
     const fixture = fixtureWith([same]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
     expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
-    expect(fixture.rows(catalogJobs)).toEqual([seedRow(same)]);
+    // The bytes are untouched and the sighting is the only write; it leaves updatedAt where it was.
+    expect(fixture.rows(catalogJobs)).toEqual([{ ...seedRow(same), lastSeenAt: NOW }]);
     const empty = fixtureWith([]);
     database.getDb.mockResolvedValue(empty.db);
     const emptyStore = await createDrizzleCatalogSyncStore();
