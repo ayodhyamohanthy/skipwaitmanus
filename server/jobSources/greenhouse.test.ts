@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeApplyUrl } from "./greenhouse";
 import { catalogJobSchema } from "../../shared/jobCatalog";
 import {
   GREENHOUSE_API_HOST,
@@ -1024,5 +1025,22 @@ describe("street, numeric and region labels (JOBS-1930-location-street-numeric, 
         expect(label, raw).not.toBe("Tel Aviv 1");
       }
     }
+  });
+});
+
+describe("the apply link a seeker is handed", () => {
+  it("substitutes a title placeholder with a slug of the posting's own title", () => {
+    expect(normalizeApplyUrl("https://www.wiz.io/careers/job/4737076006/:title?gh_jid=4737076006", "Strategic Events Manager"))
+      .toBe("https://www.wiz.io/careers/job/4737076006/strategic-events-manager?gh_jid=4737076006");
+  });
+
+  it("drops the segment rather than printing a placeholder when there is no title", () => {
+    expect(normalizeApplyUrl("https://example.com/jobs/1/:title?x=2", "   "))
+      .toBe("https://example.com/jobs/1?x=2");
+  });
+
+  it("leaves an ordinary link untouched", () => {
+    const url = "https://boards.greenhouse.io/wizinc/jobs/4737076006";
+    expect(normalizeApplyUrl(url, "Strategic Events Manager")).toBe(url);
   });
 });

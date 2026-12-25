@@ -1,18 +1,22 @@
 // GoalShell (D-048 §4.1, amended by D-477): 240px labeled desktop sidebar + top bar,
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
-import { ArrowLeft, Bell } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
-import { GoalMoreMenu } from "./GoalMoreMenu";
+import { AlertsTabBadge } from "./AlertsTabBadge";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
 import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
 import { useMobileAppShell } from "./mobileAppShell";
+
+// PERF-phone-budget-2500-next: the More menu (feedback modal, install sheet, radix dialog) is not needed for
+// the first paint; loading it on demand keeps it and its dialog chunk out of every page's route graph.
+const GoalMoreMenu = lazy(() => import("./GoalMoreMenu").then(module => ({ default: module.GoalMoreMenu })));
 
 export type GoalShellCredits =
   | { state: "ready"; count: number }
@@ -34,7 +38,6 @@ export type GoalShellProps = {
   languagePicker?: ReactNode;
   alertsHref: string;
   /** Designer review (W0): signed-out visitors get no bell — /alerts is a dead end without sign-in. */
-  showAlerts?: boolean;
   giveReferralHref?: string;
   hideBottomBar?: boolean;
   drawer?: ReactNode;
@@ -153,6 +156,43 @@ function AccountSlot({ account, variant }: { account: GoalShellProps["account"];
   );
 }
 
+const PHONE_KEYBOARD_QUERY = "(max-width: 640px)";
+/** A soft keyboard takes a large share of the layout viewport; browser chrome takes far less. */
+const KEYBOARD_MIN_SHRINK_PX = 120;
+
+/**
+ * ASK-keyboard-send-clearance (issue 5219): on Android the soft keyboard shrinks the visual viewport
+ * while the layout viewport keeps its height, so the sticky bottom bar stays at the layout bottom and
+ * covers the composer's Send button. True only on a phone while the visual viewport is much shorter
+ * than the layout viewport; an unknown viewport or a closed keyboard keeps the bar.
+ */
+export function usePhoneKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const phone = typeof window.matchMedia === "function" ? window.matchMedia(PHONE_KEYBOARD_QUERY) : null;
+    const update = () => {
+      const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+      const shrunk = viewport.height > 0 && layoutHeight - viewport.height > KEYBOARD_MIN_SHRINK_PX;
+      setOpen(Boolean(phone?.matches) && shrunk);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    phone?.addEventListener("change", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      phone?.removeEventListener("change", update);
+    };
+  }, []);
+  return open;
+}
+
 export function GoalShell({
   active,
   verifiedReferrer,
@@ -163,7 +203,6 @@ export function GoalShell({
   welcome,
   languagePicker,
   alertsHref,
-  showAlerts = true,
   giveReferralHref = REFER_DOOR_ROUTE,
   hideBottomBar = false,
   drawer,
@@ -177,6 +216,10 @@ export function GoalShell({
   children,
 }: GoalShellProps) {
   const items = goalNavFor(verifiedReferrer);
+  // DAILY-RETURN-alerts-centre (owner direction, 23 Dec 2026) put Alerts in the middle of the
+  // navigation, for everyone: a signed-out person lands on the sign-in door, never a dead end.
+  // It is a navigation item like every other one, so it renders once per layout - the desktop
+  // rail and the phone bar - and never again as a second control in the top bar.
   const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const isAskRoute = resolvedPath.startsWith("/ask");
   const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
@@ -191,6 +234,9 @@ export function GoalShell({
   const balanceError = visibleCredits?.state === "error";
   // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
   const app = useMobileAppShell();
+  // ASK-keyboard-send-clearance (issue 5219): the phone bottom bar never covers a keyboard-open action.
+  const keyboardOpen = usePhoneKeyboardOpen();
+  const bottomBarHidden = hideBottomBar || keyboardOpen;
   const sidebarLinkClass = (isCurrent: boolean) => cn(
     "flex h-10 w-full items-center gap-3 rounded-g-tile px-3 text-g-small font-medium transition-colors duration-(--g-dur-hover) ease-g-out",
     isCurrent ? "bg-g-ink font-semibold text-g-surface" : "text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink",
@@ -214,15 +260,16 @@ export function GoalShell({
     <div
       data-testid="goal-shell"
       data-mobile-app-shell={app.enabled ? "" : undefined}
+      data-goal-keyboard-open={keyboardOpen ? "" : undefined}
       className={cn(
         "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
         drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)] min-[1024px]:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
         "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
         balanceError
-          ? hideBottomBar
+          ? bottomBarHidden
             ? "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px),auto)]"
             : "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px-56px),auto)_56px]"
-          : hideBottomBar
+          : bottomBarHidden
             ? "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px),auto)]"
             : "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px-56px),auto)_56px]",
       )}
@@ -258,6 +305,10 @@ export function GoalShell({
             <GOAL_NAV.asks.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate capitalize">{GOAL_NAV.asks.railLabel}</span>
           </a>
+          <a href={alertsHref} aria-current={active === "alerts" ? "page" : undefined} className={sidebarLinkClass(active === "alerts")}>
+            <GOAL_NAV.alerts.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.alerts.railLabel}</span>
+          </a>
           {verifiedReferrer ? (
             <a href={GOAL_NAV.queue.href} aria-current={active === "queue" ? "page" : undefined} className={sidebarLinkClass(active === "queue")}>
               <GOAL_NAV.queue.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -290,7 +341,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <GoalMoreMenu variant="rail" radarHref={radarHref} />
+          <Suspense fallback={null}><GoalMoreMenu variant="rail" radarHref={radarHref} /></Suspense>
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -317,11 +368,6 @@ export function GoalShell({
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
-          {showAlerts ? (
-            <a href={alertsHref} aria-label="Alerts" className="g-hit inline-flex size-9 items-center justify-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11">
-              <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />
-            </a>
-          ) : null}
         </span>
       </header>
 
@@ -339,7 +385,7 @@ export function GoalShell({
       {drawer ? <div className="max-gdesk:hidden max-[1023px]:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
 
       {/* Phone bottom bar */}
-      {!hideBottomBar ? (
+      {!bottomBarHidden ? (
         <nav data-goal-bottom-bar="" aria-label="Primary" className="gdesk:hidden max-gdesk:sticky max-gdesk:bottom-0 max-gdesk:z-20 max-gdesk:col-start-1 max-gdesk:row-start-2 max-gdesk:row-end-[-1] max-gdesk:self-end flex h-14 items-stretch border-t border-g-hairline bg-g-surface">
           {items.map(item => (
             <a
@@ -353,10 +399,10 @@ export function GoalShell({
               )}
             >
               <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              {item.railLabel}
+              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
             </a>
           ))}
-          <GoalMoreMenu variant="bar" radarHref={radarHref} />
+          <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
         </nav>
       ) : null}
     </div>

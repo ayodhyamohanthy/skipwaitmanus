@@ -6,34 +6,31 @@
 import { FileText, Info, Lock } from "lucide-react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import {
-  GoalButton,
-  GoalDrawer,
-  GoalField,
-  GoalFieldError,
-  GoalNum,
-  GoalReasonInput,
-  GoalVerifiedMark,
-  GoalTextInput,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalDrawer } from "@/components/goal/GoalDrawer";
+import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/GoalField";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
+import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
-import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
+import type { AskJobSelection } from "./askJobSelection";
 import type { PublicCompany } from "@shared/companies";
-import type { CatalogJob } from "@shared/jobCatalog";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
-import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_REFUND_CLAUSE, ASK_TRUST_LINE, type AskCostLine } from "@shared/moneyCopy";
+import { askCardPrivacySentence, noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import type { SendProblemField } from "./sendProblemField";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -95,6 +92,8 @@ export type AskDrawerProps = {
   /** VOUCH-ui (D-572): verified past employers and AI summary consent; the parent composer owns the state. */
   evidence?: EvidenceChoicesState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
+  /** PULL-standing-ask: the company's referrer presence, so a card with nobody joined says what the wait is. */
+  presence?: "present" | "none" | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
   costRetry?: AskCostRetry | null;
@@ -107,7 +106,7 @@ export type AskDrawerProps = {
   onPostRuleChange?: (index: number, answer: PostRuleAnswerDraft) => void;
   onChangeRole?: () => void;
   /** D-174: whether a careers-site catalog job is selected, showing read-only title/location/level/link and Change job */
-  jobSelection?: CatalogJob | null;
+  jobSelection?: AskJobSelection | null;
   onChangeJob?: () => void;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): set when the by-level quote is short; the primary action becomes the top-up. */
   topUp: { shortfall: number; href?: string } | null;
@@ -124,7 +123,7 @@ export type AskDrawerProps = {
   /** A press on a blocked Send (button or keyboard): marks the attempt so the reason shows as an error. */
   onBlockedSend?: () => void;
   /** The first field to fix before Send can go; a press moves focus there. */
-  sendProblemField?: "link" | "resume" | "reasons" | null;
+  sendProblemField?: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked?: boolean;
   onSaveDraft: (() => void) | null;
@@ -140,6 +139,10 @@ export type AskDrawerProps = {
 /** A catalog level is a plain number; only a known 1-10 level has an honest label. */
 const jobLevelLabel = (level: number): string | null =>
   Number.isInteger(level) && level >= 1 && level <= 10 ? JOB_LEVEL_LABELS[level as JobLevel] : null;
+
+/** The cost line is a clause that may have no full stop; the merged block reads it as a sentence. The stop sits
+ * outside the live region so the cost line's own text stays exactly the price, unchanged for screen readers. */
+const sentenceStop = (line: string): string => (/[.!?]$/.test(line) ? "" : ".");
 
 export function AskDrawer(props: AskDrawerProps) {
   const { company, sent } = props;
@@ -177,21 +180,31 @@ export function AskDrawer(props: AskDrawerProps) {
     </div>
   ) : (
     <>
-      {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
-      <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
+      {/* PULL-standing-ask: the privacy half of the wait, above the money block and only when nobody has joined. */}
+      {props.presence === "none" ? (
+        <p data-testid="goal-ask-privacy" className="text-pretty text-g-meta text-g-ink-2">{askCardPrivacySentence()}</p>
+      ) : null}
+      {/* ASK-copy-merge (owner, 23 Dec 2026): one block, one sentence, all four facts - price, charge
+          condition, refund, link. The price clause is the cost line itself, so the number is readable
+          before the tap; the refund clause and the link are what the old second sentence added. The two
+          used to say the charge condition twice and cost five lines at 390 between them. */}
       {isRefundDetail ? (
+        <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
+          <span data-testid="goal-ask-cost" aria-live="polite" className="font-medium text-g-ink">{props.cost.line}</span>{sentenceStop(props.cost.line)}{" "}
+          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+        </p>
+      ) : (
         <>
-          <p className="hidden text-pretty text-g-meta text-g-ink-2 gdesk:block">{props.cost.detail}</p>
-          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-start gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
-            <span className="min-w-0">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
-            <Link href="/refunds" className="shrink-0 whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Refund policy</Link>
-          </p>
+          {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
+          <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
+          <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
         </>
-      ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
+      )}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
-      {/* D-438 (switch off): optional answer-time context after the cost; it never gates Send. */}
-      <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={company?.name ?? null} />
-      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
+      {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
+          so only the trust fact stays. It is the one a nervous person needs - whether this is a scam - and it
+          keeps the block above Send shorter than it was. */}
+      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{ASK_TRUST_LINE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
         <div data-testid="ask-send-guidance" className="mt-2">
@@ -202,6 +215,12 @@ export function AskDrawer(props: AskDrawerProps) {
       ) : null}
       {props.creditRecovery ? <Link href="/plans" className="inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
       {props.error ? <div data-testid="ask-send-error" className="mt-1"><GoalFieldError role="alert">{props.error}</GoalFieldError></div> : null}
+      {/* D-1141: the no-show consequence at the sheet's own commit surface, in the same words /ask shows and the
+          server enforces (shared/noShowPolicy.ts). It sits in the footer above Send rather than in the scrolling
+          body: the footer is the only part of the sheet on screen when a thumb reaches the button, and the body
+          scrolls, so a warning in the body is one a person can send without ever passing it (issue #5322). Same
+          component as /ask, so the two surfaces cannot say different consequences for the same act. */}
+      <NoShowConsequence role="seeker" className="mt-3 text-pretty text-g-meta text-g-ink-3" />
       <div className="mt-4 flex items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-[1fr_2fr]">
         {props.onSaveDraft ? (
           <GoalButton variant="ghost" touch="large" busy={props.draftState === "saving"} busyLabel="Saving…" onClick={props.onSaveDraft}>
@@ -223,10 +242,10 @@ export function AskDrawer(props: AskDrawerProps) {
   );
 
   return (
-    <GoalDrawer open={props.open} onOpenChange={props.onOpenChange} title={sent ? "Referral request sent" : "Request a referral"} context={props.context ?? undefined} closeLabel="Close" footer={footer}>
+    <GoalDrawer open={props.open} onOpenChange={props.onOpenChange} title={sent ? (sent.waitingForCoverage ? "Referral request saved" : "Referral request sent") : "Request a referral"} context={props.context ?? undefined} closeLabel="Close" footer={footer}>
       {sent ? (
         <div className="grid gap-2" role="status">
-          <p className="text-g-heading text-g-ink">Referral request sent to {sent.company}.</p>
+          <p className="text-g-heading text-g-ink">{sent.waitingForCoverage ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</p>
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
           <SentInviteOffer sent={sent} />
@@ -266,9 +285,9 @@ export function AskDrawer(props: AskDrawerProps) {
               <div className="rounded-g-control border border-g-hairline bg-g-surface-sunken p-3">
                 <h3 className="break-words text-g-label text-g-ink">{props.jobSelection.title}</h3>
                 <p className="mt-1 break-words text-g-meta text-g-ink-3">
-                  {props.jobSelection.locations.join(" · ") || (isPlaceholderLocation(props.jobSelection.rawLocation ?? "") ? "" : props.jobSelection.rawLocation) || "Location not stated"}
+                  {(props.jobSelection.locations ?? []).join(" · ") || (isPlaceholderLocation(props.jobSelection.rawLocation ?? "") ? "" : props.jobSelection.rawLocation) || "Location not stated"}
                 </p>
-                <p className="mt-0.5 break-words text-g-meta text-g-ink-3">{jobLevelLabel(props.jobSelection.level) ?? "Level not stated"}</p>
+                <p className="mt-0.5 break-words text-g-meta text-g-ink-3">{props.jobSelection.level ? jobLevelLabel(props.jobSelection.level) ?? "Level not stated" : "Level not stated"}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a
@@ -303,6 +322,7 @@ export function AskDrawer(props: AskDrawerProps) {
                 <div className="flex items-center gap-2">
                   <GoalTextInput
                     id={linkId}
+                    data-ask-send-field="link"
                     readOnly
                     aria-readonly="true"
                     type="url"
@@ -324,6 +344,7 @@ export function AskDrawer(props: AskDrawerProps) {
               ) : (<>
                 <GoalTextInput
                   id={linkId}
+                  data-ask-send-field="link"
                   autoFocus
                   type="url"
                   inputMode="url"
@@ -354,7 +375,7 @@ export function AskDrawer(props: AskDrawerProps) {
             {!props.signedIn ? (
               <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
             ) : props.resume ? (
-              <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
+              <div data-ask-send-field="resume" className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
                 <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
                 <span title={props.resume.name} className="min-w-0 truncate text-g-body text-g-ink">{props.resume.name}</span>
                 <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
@@ -363,7 +384,7 @@ export function AskDrawer(props: AskDrawerProps) {
                 </label>
               </div>
             ) : (
-              <label className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
+              <label data-ask-send-field="resume" className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
                 <FileText aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Add your resume
                 <input id={resumeId} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" onChange={event => { props.onPickResume(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
@@ -371,7 +392,7 @@ export function AskDrawer(props: AskDrawerProps) {
             )}
           </GoalField>
 
-          <fieldset ref={reasonsRef} className="grid gap-2">
+          <fieldset ref={reasonsRef} data-ask-send-field="reasons" className="grid gap-2">
             <legend className="text-g-label text-g-ink">Why me</legend>
             <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
             {props.reasons.map((reason, index) => (

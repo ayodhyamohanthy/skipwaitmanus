@@ -42,7 +42,7 @@ let serverProcess: ReturnType<typeof spawn> | undefined;
 let base = "";
 
 test.beforeAll(async () => {
-  expect(readFileSync(coachPath, "utf8")).toContain("export const REASONS_COACH_ENABLED = false;");
+  expect(readFileSync(coachPath, "utf8")).toContain('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);');
   serverProcess = spawn(process.execPath, [serverScript], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
   serverProcess.stderr?.on("data", chunk => { stderr += String(chunk); });
@@ -68,7 +68,7 @@ test.afterAll(async () => {
       serverProcess?.once("exit", () => { clearTimeout(timer); resolveExit(undefined); });
     });
   }
-  expect(readFileSync(coachPath, "utf8")).toContain("export const REASONS_COACH_ENABLED = false;");
+  expect(readFileSync(coachPath, "utf8")).toContain('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);');
 });
 
 async function openContext(browser: Browser, width: number, state: State): Promise<BrowserContext> {
@@ -139,6 +139,9 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/auth/passkey/availability") return json(200, { available: false });
     if (url.pathname === "/api/auth/passkey/list") return json(200, { passkeys: [] });
     // CIRCLE-release (D-565): the composer's circle coverage reads the seeker's circles; this seeker is in none.
+    // PERF-first-api-cold-start (D-1024): the shell starts the API container at parse time on a route with no
+    // prefetch of its own. Session-free, answer unused, nothing written - expected, so not an unmocked request.
+    if (url.pathname === "/api/health") return json(200, { ok: true });
     if (url.pathname === "/api/circles" && method === "GET") return json(200, { circles: [] });
     // OPEN-release: the sent state offers "Open to referrals"; this seeker has not opted in.
     if (url.pathname === "/api/open-referrals/seeker/state" && method === "GET") return json(200, { consent: false });
@@ -150,7 +153,9 @@ async function openContext(browser: Browser, width: number, state: State): Promi
 }
 
 async function fillAsk(page: Page) {
-  const link = page.getByLabel("Job link");
+  // The /explore search box is labelled "Job title, company or job link", which Playwright's
+  // substring label match also resolves, so the composer field is anchored at the start.
+  const link = page.getByLabel(/^Job link/);
   await link.fill("https://careers.wipro.com/jobs/1234567-product-designer");
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);

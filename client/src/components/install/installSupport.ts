@@ -52,8 +52,10 @@ export function useDeferredInstallPrompt(enabled = true): InstallEvent | null {
   useEffect(() => {
     if (!enabled) { setEvent(null); return undefined; }
     const update = () => setEvent(peekDeferredInstallPrompt());
+    // Refs #5167: subscribe before the read, so a beforeinstallprompt that fires during mount is not missed.
+    const unsubscribe = subscribeInstallPrompt(update);
     update();
-    return subscribeInstallPrompt(update);
+    return unsubscribe;
   }, [enabled]);
   return enabled ? event : null;
 }
@@ -146,8 +148,17 @@ export function searchResultsShown(): boolean {
   const params = new URLSearchParams(window.location.search);
   const query = (params.get("q") ?? params.get("query") ?? "").trim();
   if (path === "/explore") {
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
-    const typed = (input?.value ?? query).trim();
+    // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): this asked for `input[aria-label="Search companies"]`,
+    // and no live component renders that field - /explore's search box is `aria-label="Job title, company or job link"`
+    // (Explore.tsx:513 and :705). So on the one page the bar exists for, a first-time visitor who searched could never
+    // trip the gate, and the bar only ever appeared through the returning-visit path: every first-time visitor who
+    // searched once and did not come back never saw it. The signal is now the field that is actually on the page, plus
+    // the result row that proves the search produced something.
+    const goal = document.querySelector<HTMLInputElement>(
+      '[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]',
+    );
+    const directory = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+    const typed = (goal?.value ?? "").trim() || (directory?.value ?? query).trim();
     if (typed && document.querySelector('[data-testid^="goal-company-"]')) return true;
   }
   if (path === "/jobs" && query && (document.querySelector('ul[aria-label="Job results"] li') || document.querySelector('[data-testid="goal-list-row"]'))) return true;
@@ -172,13 +183,29 @@ export function afterFirstPaint(callback: () => void): () => void {
   return () => { cancelled = true; window.clearTimeout(timer); };
 }
 
-/** Keeps an eye on browser events that can change the bar's gate without a DOM mutation. */
+/**
+ * Keeps an eye on browser events that can change the bar's gate without a DOM mutation.
+ *
+ * The refresh runs on the next task, once per burst of events, never inside the event that triggered it
+ * (ASK-link-typed-words, D-1230). The `input` and `change` listeners are on the document's capture phase, so they
+ * run before React handles the same keystroke. A state update scheduled there is flushed in the microtask between
+ * the two listeners, together with any start-up render still waiting, which re-renders a controlled field with its
+ * old value: the typed text is set back to "" and React's onChange never fires (the /ask job link on CI run
+ * 51621649779). Deferring also keeps the layout read in `measure` off every keystroke.
+ */
 export function usePageRefresh(refresh: () => void, enabled = true): void {
   const current = useRef(refresh);
   current.current = refresh;
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return undefined;
-    const run = () => current.current();
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const run = () => {
+      if (pending !== null) return;
+      pending = setTimeout(() => {
+        pending = null;
+        current.current();
+      }, 0);
+    };
     const events = ["resize", "scroll", "popstate", "hashchange", "pushState", "replaceState", "online", "offline"] as const;
     for (const name of events) window.addEventListener(name, run, name === "scroll" ? { passive: true } : undefined);
     document.addEventListener("input", run, true);
@@ -192,6 +219,8 @@ export function usePageRefresh(refresh: () => void, enabled = true): void {
       document.removeEventListener("change", run, true);
       document.removeEventListener("submit", run, true);
       observer?.disconnect();
+      if (pending !== null) clearTimeout(pending);
+      pending = null;
     };
   }, [enabled]);
 }

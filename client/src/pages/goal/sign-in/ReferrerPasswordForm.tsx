@@ -64,7 +64,7 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode,
             onChange={event => { setPassword(event.target.value); setError(""); }} />
         </GoalField>
         <div className="mt-1">
-          <Link href="/forgot-password" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+          <Link href="/forgot-password?intent=referrer" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">
             Forgot password?
           </Link>
         </div>
@@ -72,7 +72,7 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode,
       {error ? <p role="alert" className="mt-3 rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson">{error}</p> : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <GoalButton variant={passkeyPrimary ? "outline" : "primary"} busy={busy} busyLabel="Signing in…" disabledReason={email.trim() && password ? undefined : "Enter your work email and password first."} onClick={() => { void submit(); }}>Sign in</GoalButton>
-        <button type="button" className="text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => onUseCode(email)}>Email me a code instead</button>
+        <button type="button" className="text-g-meta font-semibold text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center" onClick={() => onUseCode(email)}>Email me a code instead</button>
       </div>
     </form>
   );

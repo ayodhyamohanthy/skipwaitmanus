@@ -18,6 +18,7 @@ import {
   type PaidCatalogPlan,
 } from "@shared/planCatalog";
 import type { PlanCatalogResponse } from "@shared/billingCatalog";
+import { PLAN_FAMILY_IDS } from "@shared/planFamily";
 import { money } from "./format";
 import type { CreditSummary } from "./billingApi";
 
@@ -98,9 +99,13 @@ function carryoverFeature(carryover: Carryover): string {
   return carryover === 0 ? "Unused plan credits end with the cycle" : `Unused plan credits carry over ${carryover === 1 ? "1 month" : `up to ${carryover} months`}`;
 }
 
-/** A catalog plan the account is paying for right now (renewing, or ending at term end). */
+/**
+ * A catalog plan or a banded plan the account is paying for right now (renewing, or ending at term
+ * end). D-968: the banded plans on sale are paid plans too; retired and unknown ids still read Free.
+ */
 export function hasActivePaidPlan(summary: CreditSummary | null): boolean {
-  return activePaidPlan(summary) !== null;
+  if (!summary || (summary.subscriptionStatus !== "active" && summary.subscriptionStatus !== "non_renewing")) return false;
+  return paidPlan(summary.plan) !== undefined || (PLAN_FAMILY_IDS as readonly string[]).includes(summary.plan);
 }
 
 /**

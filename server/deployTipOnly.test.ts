@@ -16,8 +16,14 @@ describe("DEPLOY-tip-only", () => {
     expect(workflow).toContain("https://skipwait.me/api/health");
   });
 
-  it("stops a stale run at the release gate and never skips a manual dispatch", () => {
-    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n {4}if: github\.event_name == 'workflow_dispatch' \|\| needs\.resolve-target\.outputs\.is_tip == 'true'/);
+  it("stops a stale run at the release gate, and a dispatched run obeys the same decision", () => {
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept a dispatch as an alternative to the
+    // resolve-target decision. Every automatic deploy is a dispatch, so that exemption discarded the decision and
+    // five runs rebuilt the commit production already served while reporting success. A dispatch now obeys it too.
+    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
+    // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
+    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
   });
 
   it("records the commit it deployed rather than assuming it got the tip", () => {
@@ -33,9 +39,10 @@ describe("DEPLOY-tip-only", () => {
 /**
  * DEPLOY-newest-tested-at-execution (21 Dec 2026, PR #4208): resolve-target asks CI which main commit it
  * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`) instead of
- * walking back a fixed 60 commits, and falls back to this run's commit when CI reports none. The commit
- * deployed is still one whose own CI concluded green. This runs the real reader script out of the
- * workflow against the answers it must give.
+ * walking back a fixed 60 commits, and leaves the target empty when CI reports none so the deploy
+ * decision blocks loudly instead of falling back to this run's commit (D-1241). The commit deployed is
+ * still one whose own CI concluded green. This runs the real reader script out of the workflow against
+ * the answers it must give.
  */
 describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", () => {
   const script = /status=success&per_page=1" \\\n\s+\| node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
@@ -48,15 +55,17 @@ describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", 
     expect(read(JSON.stringify({ workflow_runs: [{ head_sha: "a".repeat(40) }] }))).toBe("a".repeat(40));
   });
 
-  it("answers empty when CI reports no successful run or an unreadable body, so the fallback runs", () => {
+  it("answers empty when CI reports no successful run or an unreadable body, so no target is chosen", () => {
     expect(read(JSON.stringify({ workflow_runs: [] }))).toBe("");
     expect(read(JSON.stringify({}))).toBe("");
     expect(read("not json")).toBe("");
   });
 
-  it("falls back to this run's commit with a warning when CI reports no successful main run", () => {
-    expect(workflow).toContain("CI reports no successful run on main yet; falling back to this run's commit");
-    expect(workflow).toContain("target=$HEAD_SHA");
+  it("leaves the target empty when CI reports no successful main run instead of falling back to this run's commit (D-1241)", () => {
+    expect(workflow).not.toContain("CI reports no successful run on main yet; falling back to this run's commit");
+    expect(workflow).not.toContain('if [ -z "$target" ]');
+    expect(workflow).not.toMatch(/if \[ -z "\$target" \]; then[\s\S]{0,200}target=\$HEAD_SHA/);
+    expect(workflow).toContain('--live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA"');
   });
 });
 

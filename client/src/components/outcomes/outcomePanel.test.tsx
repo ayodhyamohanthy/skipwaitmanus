@@ -404,3 +404,28 @@ describe("OutcomePanel retry, conflict and privacy states", () => {
     auth.signedIn = true; auth.userId = "user-1"; auth.token = "token-1"; auth.getToken.mockResolvedValue("token-1");
   });
 });
+
+describe("OutcomePanel dialog trigger state (D-153, D-437)", () => {
+  it("announces the outcome sheet dialog state on the Record an outcome trigger", async () => {
+    stubFetch((method) => (method === "GET" ? json(state()) : json({})));
+    renderPanel();
+    const record = await screen.findByRole("button", { name: "Record an outcome" });
+    expect(record.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(record.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(record);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(record.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("announces the outcome sheet dialog state on the Correct update trigger", async () => {
+    const current = state({ own: own({ value: "interview", revision: 2 }), revision: 2 });
+    stubFetch((method) => (method === "GET" ? json(current) : json({ report: current.own, revision: 2, replayed: false })));
+    renderPanel();
+    const correct = await screen.findByRole("button", { name: "Correct update" });
+    expect(correct.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(correct.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(correct);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(correct.getAttribute("aria-expanded")).toBe("true");
+  });
+});

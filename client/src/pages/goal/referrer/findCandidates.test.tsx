@@ -139,7 +139,7 @@ describe("FindCandidates", () => {
     auth.isSignedIn = false;
     render(<FindCandidates />);
     const link = screen.getByRole("link", { name: "Sign in" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer%2Ffind-candidates");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%2Ffind-candidates");
     expect(screen.getByText("Sign in with your work email to find opted-in candidates at your company.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });

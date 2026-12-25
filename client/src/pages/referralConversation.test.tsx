@@ -104,7 +104,7 @@ describe("ReferralConversation thread", () => {
       expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
       const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
-      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601");
       expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
       // D-838: the only signed-out request is the public referrer passkey availability probe.
       expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
@@ -125,7 +125,7 @@ describe("ReferralConversation thread", () => {
       expect(within(gate).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
       expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
       const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
-      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
       // D-838: the only signed-out request is the public referrer passkey availability probe.
       expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
     } finally {
@@ -1084,5 +1084,44 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     fireEvent.click(reasons[3]!);
     fireEvent.click(within(sheet).getByRole("button", { name: /^Pass$/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("/one-click-review") && String((init as RequestInit | undefined)?.body).includes("declined"))).toBe(true));
+  });
+});
+
+// REFER-conversation-accept-step-focus (D-1047): the conversation page's accept step behaves like the
+// queue's (MyCompanyInbox.tsx:489-499,542,552-553,563): opening Accept & connect moves focus into the
+// step and announces the open state on the opener; closing without accepting returns focus to it.
+describe("ReferralConversation accept step focus (REFER-conversation-accept-step-focus)", () => {
+  const pendingConversation = () => vi.fn(async (url: string) => {
+    if (String(url).endsWith("/mine")) return ok({ requests: [] });
+    if (String(url).endsWith("/preview")) return ok({ request: referrerPreview });
+    if (String(url).includes("/messages")) return ok({ messages: [] });
+    return fail(404, "gone");
+  });
+
+  it("moves focus into the accept step and announces the open state on the opener", async () => {
+    stubFetch(pendingConversation());
+    renderPage();
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(opener.getAttribute("aria-controls")).toBeNull();
+    fireEvent.click(opener);
+    const group = await screen.findByRole("group", { name: "Accept this request" });
+    expect(opener.getAttribute("aria-expanded")).toBe("true");
+    expect(group.id).not.toBe("");
+    expect(opener.getAttribute("aria-controls")).toBe(group.id);
+    expect(group.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.getAttribute("type")).toBe("radio");
+  });
+
+  it("returns focus to the opener when the accept step is cancelled", async () => {
+    stubFetch(pendingConversation());
+    renderPage();
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    fireEvent.click(opener);
+    await screen.findByRole("group", { name: "Accept this request" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: "Accept this request" })).toBeNull();
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(opener);
   });
 });

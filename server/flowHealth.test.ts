@@ -243,7 +243,7 @@ describe("D-828 coverage gaps across a listed company's domain family", () => {
       loadReferrerProfiles: async () => referrers,
       loadCompanyDomains: async () => neutrinosDomains,
     }), { nowMs: NOW, operatorDomains: [] });
-    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 0, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 0, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverageSummary?.totalCompanies).toBe(1);
     expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
   });

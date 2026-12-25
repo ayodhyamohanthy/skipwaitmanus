@@ -8,7 +8,10 @@ import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchBillingState } from "./employerBillingData";
 
-const TEMPLATE = readFileSync(path.resolve(__dirname, "../../../../index.html"), "utf8");
+const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../../index.html"), "utf8");
+// PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
+const PREFETCH = readFileSync(path.resolve(__dirname, "../../../../public/sw-prefetch.js"), "utf8");
+const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
 const SIGNED_IN = "sw-signed-in";
 const ACCOUNT = "/api/employer/account";
 const SPEND = "/api/employer/spend-history";
@@ -16,6 +19,13 @@ const HINT = "sw-home-prefetch-ok";
 const HOLDER = "__swEmployerBilling";
 
 type Answer = { status: number; body?: unknown } | "network-error";
+/**
+ * PERF-first-api-cold-start (D-1024): a route with no prefetch of its own starts the API container with one session-free
+ * read. What these cases protect is that an idle or signed-out page sends nothing that carries the session, so the
+ * assertions filter the recorded calls instead of pinning an exact array: a new session-free warm read cannot fail the
+ * shard, and a session-bearing one still does.
+ */
+const sessionBearing = (calls: Array<{ url: string; credentials: unknown }>) => calls.filter(call => call.credentials !== "omit");
 type Started = { at: number; account: Promise<{ status: number }>; spend: Promise<{ status: number }> };
 const opened: JSDOM[] = [];
 afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
@@ -29,7 +39,8 @@ function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, a
       if (marks.hint) window.localStorage.setItem(HINT, "1");
       if (marks.signedIn) window.localStorage.setItem(SIGNED_IN, "1");
       Object.assign(window, { fetch: (target: string, init?: { credentials?: unknown }) => {
-        calls.push({ url: target, credentials: init?.credentials });
+        // PERF-phone-budget-2500-next: auth.me is started on every route; the route-specific reads are asserted here.
+        if (!target.startsWith("/api/trpc/auth.me") && !target.startsWith("/api/credits/summary") && !target.startsWith("/api/trust/score-summary")) calls.push({ url: target, credentials: init?.credentials });
         const reply = answer(target);
         if (reply === undefined) return new Promise(() => {});
         if (reply === "network-error") return Promise.reject(new TypeError("Failed to fetch"));
@@ -54,16 +65,16 @@ describe("index.html starts the billing read early (PERF-employer-routes-lcp)", 
     expect(started.__swHomeBundle).toBeUndefined();
   });
 
-  it("starts nothing on /employer/billing on a device where nobody signed in, so signed-out visitors send no request", () => {
+  it("starts nothing session-bearing on /employer/billing on a device where nobody signed in", () => {
     const { calls, started } = boot("https://skipwait.me/employer/billing");
-    expect(calls).toEqual([]);
+    expect(sessionBearing(calls)).toEqual([]);
     expect(started[HOLDER]).toBeUndefined();
   });
 
-  it("starts nothing on other routes even when this browser signed someone in", () => {
+  it("starts nothing session-bearing on other routes even when this browser signed someone in", () => {
     for (const url of ["https://skipwait.me/", "https://skipwait.me/employer", "https://skipwait.me/employer/talent", "https://skipwait.me/post-opportunity"]) {
       const { calls, started } = boot(url, { signedIn: true });
-      expect(calls, url).toEqual([]);
+      expect(sessionBearing(calls), url).toEqual([]);
       expect(started[HOLDER], url).toBeUndefined();
     }
   });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { companyDirectoryResponseSchema } from "../shared/companies";
-import { attachCompanyIdentities, createCompanyDirectory, isOpenReferrer } from "./companyDirectory";
+import { attachCompanyIdentities, createCompanyDirectory, directoryVersionTag, isOpenReferrer } from "./companyDirectory";
 import { planDomainChanges, CompanyInputError } from "./companyDirectoryAdmin";
 import { seedCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord, type ReferrerCandidate } from "./companyDirectorySource";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -37,6 +37,29 @@ const domains: CompanyDomainRecord[] = [
   { companyId: 2, domain: "beta.io", isPrimary: true },
 ];
 
+// PERF-companies-etag: the tag is what lets a 304 stand for the exact body, so it must move on every input change.
+describe("the public list version tag", () => {
+  it("is stable for the same rows and independent of their order", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toBe(directoryVersionTag([beta, acme], [...domains].reverse()));
+  });
+
+  it.each([
+    ["an edited company", () => directoryVersionTag([{ ...acme, name: "ACME Ltd" }, beta], domains)],
+    // Production hashes only the listed records, so hiding one removes it from the hashed set.
+    ["a hidden company", () => directoryVersionTag([beta], domains.filter(row => row.companyId !== 1))],
+    ["a renamed slug", () => directoryVersionTag([{ ...acme, slug: "acme-inc" }, beta], domains)],
+    ["a new domain", () => directoryVersionTag([acme, beta], [...domains, { companyId: 2, domain: "beta.dev", isPrimary: false }])],
+    ["a removed domain", () => directoryVersionTag([acme, beta], domains.filter(row => row.domain !== "acme.co.uk"))],
+    ["a primary flip", () => directoryVersionTag([acme, beta], domains.map(row => row.domain === "acme.co.uk" ? { ...row, isPrimary: true } : row))],
+  ])("changes on %s", (_label, changed) => {
+    expect(changed()).not.toBe(directoryVersionTag([acme, beta], domains));
+  });
+
+  it("is a quoted strong validator", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toMatch(/^"[a-f0-9]{64}"$/);
+  });
+});
+
 describe("company directory availability", () => {
   it("opens a company for one verified, unpaused, unsuspended referrer with free capacity", async () => {
     const directory = createCompanyDirectory(source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } }));
@@ -46,6 +69,26 @@ describe("company directory availability", () => {
     const listed = await directory.list();
     expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
     expect(listed).not.toHaveProperty("openCount");
+    expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
+  });
+
+  // PERF-companies-list (owner, 22 Dec 2026): the public list carries no presence and no availability (D-176), yet it
+  // used to read every referrer candidate for every directory domain and their slot counts and then drop both. Those
+  // two queries are what made /api/companies slow; the list must not make them at all.
+  it("reads only the two directory tables, never the referrer joins", async () => {
+    const src = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 0 } });
+    const calls = { companies: 0, domains: 0, slots: 0 };
+    const counted: CompanyDirectorySource = {
+      loadCompanies: async () => { calls.companies += 1; return src.loadCompanies(); },
+      loadDomains: async () => { calls.domains += 1; return src.loadDomains(); },
+      loadReferrerCandidates: src.loadReferrerCandidates,
+      loadAllocatedSlotCounts: async ids => { calls.slots += 1; return src.loadAllocatedSlotCounts(ids); },
+    };
+    const listed = await createCompanyDirectory(counted).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(listed.companies.map(entry => entry.domains)).toEqual([["acme.com", "acme.co.uk"], ["beta.io"]]);
+    expect(src.candidateQueries).toEqual([]);
+    expect(calls).toEqual({ companies: 1, domains: 1, slots: 0 });
     expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
   });
 
@@ -256,5 +299,18 @@ describe("admin domain changes", () => {
   ])("refuses to remove %s", (_label, add, remove, message) => {
     expect(() => planDomainChanges(owned, add, remove)).toThrow(CompanyInputError);
     expect(() => planDomainChanges(owned, add, remove)).toThrow(message);
+  });
+});
+
+describe("the public list does not compute what it strips (P0-api-slowdown-no-deploy)", () => {
+  it("never asks for referrer candidates or allocated slots", async () => {
+    // The public payload carries no availability, no count and no presence (D-176, D-174
+    // public-payload), so reading referrer candidates and allocated slots for every listed
+    // domain was work whose result toPublicCompany threw away. Measured 235-297 ms of app time
+    // per /api/companies call against a 50 ms database round trip before this changed.
+    const stub = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } });
+    const listed = await createCompanyDirectory(stub).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(stub.candidateQueries).toEqual([]);
   });
 });

@@ -1,0 +1,15 @@
+{
+  "id": "P0-container-capacity",
+  "title": "The company page render path loses its origin during an API cutover: 9 of 104 pages failed at one request in flight for about two minutes while the JSON directory route answered 200 in 0.35s",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-container-capacity.md",
+  "tier": 2,
+  "lane": "p0-container-capacity",
+  "branch": "agent/queue/p0-container-capacity",
+  "status": "todo",
+  "syncedTo": "D-1128",
+  "dependsOn": [],
+  "priority": "P0",
+  "priorityBy": "D-1128",
+  "note": "Coordinator direction (23 Dec 2026, 00:22 IST), recorded in D-1128. Evidence captured in flight at concurrency 1 during the 00:21 API cutover: 9 of 104 pages failed for about two minutes, 8 no-answer timeouts and 1 503 whose body was the generic Company information unavailable fallback, with no snapshot header, no data-company-seo-state attribute and cache-control no-store; the JSON directory route answered 200 in 0.35s with app;dur=177. So the data layer stayed healthy and the page render path lost its origin, which puts the fix in the render path behaviour during a cutover, not in the data layer. Scale is a handful of pages for one to two minutes; the earlier counts of 39, 102, 136, 255 and 312 came from a twelve-way probe and are upper bounds from that load. No owner claimed."
+}

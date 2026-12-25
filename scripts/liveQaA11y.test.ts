@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, SEARCH, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
 const root = path.resolve(__dirname, "..");
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
@@ -453,13 +453,15 @@ describe("targets under the phone's bottom bar are re-measured after scrolling (
 });
 
 describe("the referrer checks make and clean up their own demo request (QA-a11y-precision)", () => {
-  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string };
+  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string; debit?: boolean };
   type Reply = { status: number; body: unknown };
-  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows.
-  function sandbox(options: { free?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
+  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows,
+  // and the D-393/D-458 sandbox top-up that replenishes the demo seeker's free bucket at request creation.
+  function sandbox(options: { free?: number; purchased?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
     const rows: Row[] = [...(options.leftovers ?? [])];
     const ledger: { id: number; kind: string; credits: number; bucket: string; reference: { type: string; id: string }; createdAt: string }[] = [];
     let free = options.free ?? 3;
+    const purchased = options.purchased ?? 0;
     let nextId = 900;
     let documents = 0;
     let lostCreate = Boolean(options.loseFirstCreateReply);
@@ -468,7 +470,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const entry = (kind: string, credits: number, ref: string) => ledger.push({ id: ledger.length + 1, kind, credits, bucket: "cycle", reference: { type: "referral_request", id: ref }, createdAt: "2026-12-03T00:00:00.000Z" });
     const api = {
       get: async (target: string): Promise<Reply> => {
-        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: 0, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free } } } };
+        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free + purchased, ledger: { balance: free + purchased } } } };
         if (target === "/api/companies/wipro") return { status: 200, body: { company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } } };
         if (target === "/api/company-referrals/mine") return { status: 200, body: { requests: rows.map(({ key: _key, ...row }) => row) } };
         if (target.startsWith("/api/credits/ledger")) return { status: 200, body: { entries: ledger } };
@@ -481,7 +483,15 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
           const key = headers?.["Idempotency-Key"] ?? "";
           let row = rows.find(item => item.key === key);
           if (!row) {
-            row = { id: nextId++, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key };
+            const id = nextId++;
+            // D-393/D-458: the sandbox seeker's free bucket is topped up to the room its pending requests leave.
+            const held = rows.filter(item => item.status === "pending" && item.debit).length;
+            const topUp = Math.max(0, Math.max(1, 3 - held) - free);
+            if (topUp > 0) {
+              free += topUp;
+              ledger.push({ id: ledger.length + 1, kind: "admin_adjustment", credits: topUp, bucket: "cycle", reference: { type: "sandbox_topup", id: String(id) }, createdAt: "2026-12-03T00:00:00.000Z" });
+            }
+            row = { id, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key, debit: true };
             rows.push(row);
             free -= 1;
             entry("credit_spend", -1, `${row.id}#1`);
@@ -502,7 +512,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     };
     return { api, rows, posts, ledger };
   }
-  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com" });
+  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com", debit: status === "pending" });
 
   it("creates one covered demo request from the free allowance and withdraws it, leaving none and proving both ledger keys", async () => {
     const server = sandbox();
@@ -539,11 +549,26 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(server.posts.filter(target => target.endsWith("/withdraw"))).toEqual(["/api/company-referrals/40/withdraw"]);
   });
 
-  it("spends nothing and creates nothing without a free allowance", async () => {
-    const server = sandbox({ free: 0 });
+  it("creates the demo request when pending sandbox requests hold the free allowance, because the server tops up the sandbox free bucket", async () => {
+    // Three other pending sandbox requests hold all three free credits; the a11y sweep leaves them alone.
+    const others: Row[] = [41, 42, 43].map(id => ({ id, status: "pending", pitch: "QA-network-other run", companyDomain: "wipro.com", debit: true }));
+    const server = sandbox({ free: 0, leftovers: others });
     const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0003" });
+    expect(created.problems).toEqual([]);
+    expect(created.id).toBe(900);
+    expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43, 900]);
+    const cleanup = await withdrawA11yDemoRequests(server.api, { proveLedgerFor: created.id });
+    expect(cleanup.problems).toEqual([]);
+    expect(cleanup.withdrawn).toEqual([900]);
+    expect(cleanup.ledger.map((row: { reference: { id: string } }) => row.reference.id)).toEqual(["900#1", "900#refund#1"]);
+    expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43]);
+  });
+
+  it("sends nothing when the demo seeker's wallet is not free-only", async () => {
+    const server = sandbox({ purchased: 1 });
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0004" });
     expect(created.id).toBeNull();
-    expect(created.problems.join(" ")).toMatch(/free-only allowance/);
+    expect(created.problems.join(" ")).toMatch(/free-only/);
     expect(server.posts).toEqual([]);
   });
 
@@ -626,7 +651,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(summary.demoRequest).toEqual(expect.objectContaining({ id: 900, swept: [40], withdrawn: [900], remaining: [], ledgerKeys: ["900#1", "900#refund#1"] }));
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
       "seeker /api/company-referrals/40/withdraw", "seeker /api/company-referrals",
-      "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+      "referrer inbox", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
     ]);
     expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
@@ -642,17 +667,17 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(events).toEqual([]);
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
     expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
-    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(3);
   });
 
-  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280 and 390 with no failure and no write beyond the run-owned demo request", async () => {
+  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280, 390 and 320 with no failure and no write beyond the run-owned demo request", async () => {
     const server = sandbox();
     const { events, run } = runnerFixture(server);
     const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
     const seeker = summary.roles.find((role: { role: string }) => role.role === "a11y-seeker");
-    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
+    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390, 320].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
-      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
     ]);
   });
 
@@ -689,16 +714,18 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(summary.roles[0].routes.some(entry => entry.route === "/release")).toBe(false);
   });
 
-  it("retries at most three times and records the /release failure when the release keeps moving", async () => {
+  it("D-848: records an inconclusive run and files no bugs when the release keeps moving through every attempt", async () => {
     const server = sandbox();
     const { signIns, run } = runnerFixture(server);
     const release = releaseFetch({ web: ["b", "c", "d", "e", "f", "g"].map(sha) });
     const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
-    expect(code).toBe(1);
+    expect(code).toBe(0);
     expect(release.reads()).toEqual({ api: 6, web: 6 });
     expect(signIns).toHaveLength(6);
     expect(summary.release.web).toBe(sha("f"));
-    expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+    expect(summary.inconclusive).toBe(true);
+    expect(summary.roles).toEqual([]);
+    expect(planIssueActions({ summary, openIssues: [], runUrl: "https://example.test/run" })).toEqual([]);
     expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
   });
 
@@ -717,5 +744,14 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const demoProblem = referrer.routes.find((entry: { route: string }) => entry.route === "/demo-request");
     expect(demoProblem?.fails.some((text: string) => /could not be withdrawn/.test(text))).toBe(true);
     expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+  });
+});
+
+describe("seeker journey search selector (BUG-4915)", () => {
+  it("matches the /explore combobox accessible name", () => {
+    const explore = readFileSync(path.join(root, "client/src/pages/Explore.tsx"), "utf8");
+    const label = /role="combobox"[\s\S]{0,200}?aria-label="([^"]+)"/.exec(explore)?.[1];
+    expect(label).toBeTruthy();
+    expect(SEARCH).toContain(`aria-label="${label}"`);
   });
 });

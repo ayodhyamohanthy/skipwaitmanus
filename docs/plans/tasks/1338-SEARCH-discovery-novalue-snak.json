@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-discovery-novalue-snak",
   "branch": "agent/queue/search-discovery-novalue-snak",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-999",
   "dependsOn": [],
   "epic": "ROADMAP",

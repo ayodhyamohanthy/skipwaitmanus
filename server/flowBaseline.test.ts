@@ -254,8 +254,31 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(11, "acme.com")],
     }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });
 
-    expect(baseline.demand[0]).toEqual({ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 5, verifiedReferrers: 1 });
-    expect(baseline.demand[1]).toEqual({ companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0 });
+    expect(baseline.demand[0]).toEqual({ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 5, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 });
+    expect(baseline.demand[1]).toEqual({ companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0 });
+  });
+
+  it("shows available and paused-or-full referrers in the waiting demand row (D-1092)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "beta.com", "pending", NOW - 2 * DAY),
+        request(2, "acme.com", "pending", NOW - 2 * DAY),
+      ],
+      loadReferrerProfiles: async () => [
+        referrer(11, "acme.com"),
+        referrer(15, "beta.com", { referralCapacity: 1 }),
+        referrer(16, "beta.com", { paused: true }),
+      ],
+      loadAllocatedSlotCounts: async () => new Map([[15, 1]]),
+    }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });
+
+    // beta.com's two verified referrers are paused or at capacity: it is not covered.
+    expect(baseline.demand.find(row => row.companyDomain === "beta.com")).toEqual({
+      companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 2, availableReferrers: 0, pausedOrFull: 2,
+    });
+    expect(baseline.demand.find(row => row.companyDomain === "acme.com")).toEqual({
+      companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0,
+    });
   });
 
   it("reports the full waiting-demand company count before the top-12 slice (D-799)", async () => {
@@ -285,7 +308,7 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(99, "skipwait.me"), referrer(20, "acme.com")],
     }), { nowMs: NOW, operatorDomains: operator });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
     // D-800: weekly history counts only real asks; operator-domain asks are excluded.
     const current = baseline.weeks[baseline.weeks.length - 1];
@@ -304,7 +327,7 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(20, "admin.example"), referrer(21, "acme.com")],
     }), { nowMs: NOW, operatorDomains: [] });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "admin.example")).toMatchObject({ waitingAsks: 0 });
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
     // D-800: weekly history counts only real asks; admin and suspended seekers' asks are excluded.
@@ -328,7 +351,7 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(11, "acme.com")],
     }), { nowMs: DEC20, operatorDomains: operator });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 5, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 5, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     const current = baseline.weeks[baseline.weeks.length - 1];
     expect(current).toMatchObject({ weekStart: "2026-12-14", asks: 1, accepted: 0, waiting: 1, uncovered: 0 });
   });
@@ -401,8 +424,8 @@ describe("D-018 baseline aggregation", () => {
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.demand).toEqual([
-      { companyDomain: "old.example", waitingAsks: 1, oldestWaitingDays: 40, verifiedReferrers: 1 },
-      { companyDomain: "new.example", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0 },
+      { companyDomain: "old.example", waitingAsks: 1, oldestWaitingDays: 40, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 },
+      { companyDomain: "new.example", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0 },
     ]);
     // Coverage's waitingAsks reads the same all-time waiting map.
     expect(baseline.coverage.find(row => row.companyDomain === "old.example")).toMatchObject({ waitingAsks: 1 });
@@ -417,7 +440,7 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(11, "acme.com")],
     }), { nowMs: NOW, operatorDomains: [] });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 40, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 40, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toEqual({
       companyDomain: "acme.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 2,
     });
@@ -730,7 +753,7 @@ describe("D-828 listed company domain family", () => {
       loadCompanyDomains: async () => neutrinosDomains,
     }), { nowMs: DEC20, operatorDomains: [] });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage).toEqual([{ companyDomain: "neutrinos.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 3 }]);
     expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
     expect(baseline.demandSummary).toEqual({ totalCompanies: 1, shownCompanies: 1 });
@@ -755,7 +778,7 @@ describe("D-828 listed company domain family", () => {
       loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
       loadCompanyDomains: async () => [{ companyId: 9, domain: "acme.example", isPrimary: true }, { companyId: 9, domain: "acme-old.example", isPrimary: false }],
     }), { nowMs: DEC20, operatorDomains: [] });
-    expect(unrelated.demand).toEqual([{ companyDomain: "goneutrinos.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0 }]);
+    expect(unrelated.demand).toEqual([{ companyDomain: "goneutrinos.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0 }]);
     expect(unrelated.weeks[unrelated.weeks.length - 1]).toMatchObject({ uncovered: 1 });
   });
 
@@ -771,7 +794,7 @@ describe("D-828 listed company domain family", () => {
       ],
     }), { nowMs: DEC20, operatorDomains: operator });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.example", waitingAsks: 2, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.example", waitingAsks: 2, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.example"]);
     expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ asks: 2, uncovered: 0 });
   });

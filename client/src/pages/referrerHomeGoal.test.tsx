@@ -44,7 +44,7 @@ function setOffline() {
   window.dispatchEvent(new Event("offline"));
 }
 
-type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number; domain?: string; companyName?: string | null; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean };
+type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number; domain?: string; companyName?: string | null; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean; profileHandle?: string | null; profileDown?: boolean };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   const preferences = { referralCapacity: options.capacity ?? 3, preferAreas: options.areas ?? ["Design"], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: options.notifyNewAsk ?? true, paused: options.paused ?? false };
@@ -66,7 +66,10 @@ function stubHome(options: HomeStub = {}) {
     }
     if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok({ preferences: { ...preferences, ...JSON.parse(String(init.body)) } });
     if (path.endsWith("/referrer-preferences")) return ok({ preferences });
-    if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: options.reverifyDays === undefined ? iso(now - 20 * DAY) : iso(now - (30 - options.reverifyDays) * DAY), referralCapacity: 3 } });
+    if (path.endsWith("/profile/me")) {
+      if (options.profileDown) return unavailable();
+      return ok({ profile: { workEmailVerifiedAt: options.reverifyDays === undefined ? iso(now - 20 * DAY) : iso(now - (30 - options.reverifyDays) * DAY), referralCapacity: 3, ...(options.profileHandle ? { handle: options.profileHandle } : {}) } });
+    }
     if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: options.neverReviewed ? 0 : 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: 100 } });
     if (path.includes("scope=new")) return ok({ requests: options.fresh ?? [ask(31, now - 2 * DAY), ask(32, now - 2 * DAY, { expiresAt: iso(now + 5 * HOUR) })], hasEverReviewed: options.neverReviewed === null ? undefined : !options.neverReviewed });
     if (path.includes("scope=completed")) return ok({ requests: options.neverReviewed ? [] : [{ id: 40, companyDomain: "wipro.com", status: "approved", isClaimedByYou: true, unreadMessageCount: 0, createdAt: iso(now - 10 * DAY) }] });
@@ -250,13 +253,13 @@ describe("Goal /referrer-home", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/referrer-search/aggregate"))).toBe(true));
   });
 
-  it("keeps requests behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", () => {
+  it("routes signed-out requests through the employer-policy door; only the public passkey availability probe runs", () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     const link = screen.getByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-home");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-home");
     expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 
@@ -274,6 +277,13 @@ describe("Goal /referrer-home", () => {
     expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Verified work history" }).getAttribute("href")).toBe("/verified-history");
     expect(screen.getByRole("link", { name: "Share a referral drive" }).getAttribute("href")).toBe("/drives/new");
+  });
+
+  it("offers the public referrals link to a verified referrer", async () => {
+    stubHome({ fresh: [] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
   });
 
   it("shows the Become a referrer link only before verification", async () => {
@@ -317,6 +327,30 @@ describe("Goal /referrer-home", () => {
     expect(screen.queryByText(/People can find verified referrers/)).toBeNull();
   });
 
+  it("links the first-time empty state to the public profile when the handle is known", async () => {
+    stubHome({ fresh: [], neverReviewed: true, profileHandle: "kavya-menon" });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Your first referral request will appear here.")).toBeTruthy();
+    expect(screen.getByTestId("goal-empty-state").textContent).toContain("Referral requests for Wipro now reach you privately. Share your profile when you are ready.");
+    expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/p/kavya-menon");
+  });
+
+  it("links the first-time empty state to the handle step when no handle is set", async () => {
+    stubHome({ fresh: [], neverReviewed: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Your first referral request will appear here.")).toBeTruthy();
+    expect(screen.getByTestId("goal-empty-state")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/profile?focus=handle");
+  });
+
+  it("keeps the first-time empty state and handle-step link when the profile read fails", async () => {
+    stubHome({ fresh: [], neverReviewed: true, profileDown: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Your first referral request will appear here.")).toBeTruthy();
+    expect(screen.getByTestId("goal-empty-state")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/profile?focus=handle");
+  });
+
   it("resumes a paused queue with a real preferences write", async () => {
     const fetchMock = stubHome({ paused: true });
     renderWithQuery(<ReferrerHome />);
@@ -330,6 +364,7 @@ describe("Goal /referrer-home", () => {
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByTestId("goal-empty-state")).toBeTruthy();
     expect(screen.getByText("No referral requests right now.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Share my profile" })).toBeNull();
     expect(screen.queryByTestId("goal-referrer-sample-rows")).toBeNull();
   });
 
@@ -479,13 +514,13 @@ describe("Goal /referrer-setup", () => {
     assertGoalPage(container, SETUP_GOAL);
   });
 
-  it("keeps setup behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", async () => {
+  it("routes signed-out setup through the employer-policy door; only the public passkey availability probe runs", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerSetup />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 

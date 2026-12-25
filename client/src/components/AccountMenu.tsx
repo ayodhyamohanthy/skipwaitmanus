@@ -9,7 +9,7 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowLeftRight, BadgeCheck, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, Megaphone, MessageSquare, MessageSquarePlus, Settings, Share2, ShieldCheck, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, Link2, LogOut, Megaphone, MessageSquare, MessageSquarePlus, Settings, Share2, ShieldCheck, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -23,7 +23,7 @@ import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { useSkippyAvailable } from "@/lib/skippyAccess";
 import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
-import { selectableLanguages } from "@/lib/i18n";
+import { selectableLanguages } from "@/lib/i18nStore";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 
@@ -91,6 +91,7 @@ function ReferrerMenuItems() {
     <MenuItem icon={BriefcaseBusiness} label="My Company Inbox" onSelect={() => setLocation("/inbox")} />
     <MenuItem icon={BarChart3} label="My impact" onSelect={() => setLocation("/referrer/impact")} />
     <MenuItem icon={Megaphone} label="Share a referral drive" onSelect={() => setLocation("/drives/new")} />
+    <MenuItem icon={Link2} label="Public referrals link" onSelect={() => setLocation("/referrer/wall-link")} />
   </>;
 }
 

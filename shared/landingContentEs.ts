@@ -16,11 +16,14 @@ import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "nuestro paquete más pequeño";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "nuestro paquete más pequeño";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "nuestro paquete más pequeño", usd: firstPackClaim("USD") ?? "nuestro paquete más pequeño" });
 
 /** The enabled-variant credit rule (D-063): kept whole in the FAQ, mirroring CREDIT_RULE. */
 const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía no hay un empleado verificado disponible espera sin costo y no caduca. Si ha esperado más de ${RECONFIRM_AFTER_DAYS} días cuando un empleado verificado llega a poder verla, te pedimos que la confirmes una vez antes de que se envíe o se cobre. En el momento en que un empleado verificado puede ver tu solicitud de referido, se descuenta 1 crédito de tu saldo; si tu saldo está vacío en ese momento, retenemos la solicitud de referido hasta que añadas saldo. Permanece abierta hasta que alguien la responde o la retiras. El cargo se reembolsa una vez si la retiras antes de que alguien la tome, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso. Una vez que alguien toma la solicitud de referido, el cargo se mantiene, incluso si esa persona declina. Si una solicitud de referido aceptada no se marca como referida a tiempo, o quien refiere se retira, la solicitud de referido se reabre a otros empleados con su cargo intacto, y el cargo se reembolsa si entonces la retiras, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso.`;
@@ -28,9 +31,15 @@ const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía 
 const FAQ_ES: LandingContent["faq"] = [
     { question: "¿Es skipwait.me un portal de empleo público?", answer: "No. Una solicitud de referido solo la ven los empleados verificados de la empresa del enlace de empleo que pegues, y tu currículum permanece privado." },
     { question: "¿Quién puede revisar mi solicitud?", answer: "Solo empleados que verificaron un correo de empresa de ese empleador. Ven el puesto y tu nota breve. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte." },
-    { question: "¿Cuánto cuesta?", answer: `3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${FIRST_PACK_INR} en India, ${FIRST_PACK_USD} en otros países) y nunca caducan. ${CREDIT_RULE_ES}` },
+    { question: "¿Cuánto cuesta?", get answer() { return `3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${firstPack().inr} en India, ${firstPack().usd} en otros países) y nunca caducan. ${CREDIT_RULE_ES}`; } },
     { question: "¿Un referido garantiza una entrevista?", answer: "No. Los empleados eligen si ayudar, y un referido nunca garantiza una entrevista, una oferta ni un empleo. Puedes retirar una solicitud no reclamada en cualquier momento." },
 ];
+
+// 23 Dec 2026 (LANDING-hero-referrer-presence amendment): the English hero now carries the Ashby
+// conversion claim with its attribution in h1Sr. These translations keep their existing hero rather
+// than ship a translated 40%/3% number without a translated attribution and sample, which would be a
+// number without its source. When the copy is translated with the attribution intact, the claim moves
+// here too.
 
 export const LANDING_ES: LandingContent = {
   title: "Consigue un referido de un empleado verificado",
@@ -57,7 +66,7 @@ export const LANDING_ES: LandingContent = {
     { href: "/explore", label: "Explora empresas", summary: "Empieza con una empresa. Te ayudamos a hacer una solicitud bien pensada." },
     { href: "/jobs", label: "Explora puestos", summary: "Puestos publicados que merecen un referido." },
     { href: "/wall", label: "Vacantes internas", summary: "Señales de contratación compartidas en privado por empleados verificados." },
-    { href: "/referrer", label: "Para empleados", summary: "Verifica tu correo de trabajo para revisar solicitudes privadas en tu empresa." },
+    { href: REFER_DOOR_ROUTE, label: "Para empleados", summary: "Verifica tu correo de trabajo para revisar solicitudes privadas en tu empresa." },
     ...(CREDIT_PACKS_ON_SALE
       ? [{ href: "/premium", label: "Comprar créditos", summary: "Los créditos de referido extra se venden en paquetes únicos que nunca caducan." }]
       : [{ href: "/premium", label: "Paquetes de créditos", summary: "Los paquetes de créditos están en pausa mientras actualizamos nuestros planes." }]),
@@ -119,7 +128,7 @@ export const LANDING_ES: LandingContent = {
   footerBlurb: "Una vía más humana. Empleados verificados, solicitudes privadas, su decisión. skipwait.me está en beta.",
   footerCols: [
     { title: "Producto", links: [["/explore", "Explora empresas"], ["/jobs", "Explora puestos"], ["/pricing", "Precios"], ["/plans", "Planes"]] },
-    { title: "Personas", links: [["/referrer", "Únete para referir"], ["/help", "Ayuda"], ["/contact", "Contacto"]] },
+    { title: "Personas", links: [[REFER_DOOR_ROUTE, "Únete para referir"], ["/help", "Ayuda"], ["/contact", "Contacto"]] },
     { title: "Guías", links: [["/what-is-skipwait", "Qué es skipwait.me"], ["/how-to-apply-for-jobs", "Cómo aplicar a empleos"], ["/job-applying-platforms", "Plataformas para aplicar a empleos"], ["/skipwait-vs-job-boards", "Referido frente a portales"], ["/job-referral-platforms", "Plataformas de referidos"]] },
     { title: "Legal", links: [["/terms", "Términos"], ["/privacy", "Privacidad"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelación"]] },
   ],

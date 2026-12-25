@@ -35,6 +35,10 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
   "/sign-in": Object.freeze(["src/pages/SignIn.tsx"]),
   "/requests": Object.freeze(["src/pages/MyRequests.tsx"]),
+  // PERF-phone-budget-2500-next: /queue had no shell of its own, so the landing index.html served it with no
+  // page hint and the queue waited for the entry, then MyCompanyInbox, then its data. Its own shell starts the
+  // page chunk with the HTML.
+  "/queue": Object.freeze(["src/pages/MyCompanyInbox.tsx"]),
   // PERF-referrer-routes-lcp: slow-4G LCP 4440–4724 ms at 390 and 4452–4572 ms at 1280 on the landing
   // fallback; the shell starts both lazy levels with the HTML (A/B in docs/qa/perf-referrer-routes-lcp.md).
   "/referrer/impact": Object.freeze(["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"]),
@@ -52,10 +56,11 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
  * /requests' 58-chunk graph (135 KB Brotli) competed with the entry on slow 4G; leaving the two
  * largest shared chunks (seo, schemas) to load after the entry measured 56 chunks / 92 KB and
  * 4/4 green at 390 (mean LCP 4008 -> 3890 ms, commit usable 3996 -> 3882 ms).
+ * PERF-phone-budget-2500-next: the 2500 ms real-page budget measures when the page is usable, and a
+ * skipped chunk is discovered only after the entry executes (1630 -> 2939 ms on /requests), so the
+ * shells preload their whole static graph again; the entry is 35 KB gzip lighter after the i18n split.
  */
-export const ROUTE_SHELL_SKIP_SHARED_CHUNKS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  "/requests": Object.freeze(["_seo-", "_schemas-", "_useCreditBalance-", "_index-", "_feedback-", "_InstallPrompt-", "_referrerData-"]),
-});
+export const ROUTE_SHELL_SKIP_SHARED_CHUNKS: Readonly<Record<string, readonly string[]>> = Object.freeze({});
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
 const moduleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/);

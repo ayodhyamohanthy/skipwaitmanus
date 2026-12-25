@@ -128,3 +128,11 @@ ranking-order change. The free allowance stays 3 a month at any level with no ca
 - FREE-credits-card-release: owner — registered by CEO review (D-939), 2026-12-20. Waits for the
   owner's yes to the D-219 (3) verified-card rule; then the client entry point, Chargebee TEST-site
   QA and the flip.
+- FREE-credits-card-release: split — CEO review D-1126 — 2026-12-22. This row is now the flip alone.
+  The client entry point moved to `FREE-credits-card-build` (`docs/plans/FREE-credits-card-build.md`),
+  which lands it on `main` behind the off switch, so the release condition can finally run in the
+  order this packet states: the Chargebee TEST-site QA on a page that is already on `main`, then the
+  owner's yes, then `FREE_CREDITS_REQUIRE_CARD_VALIDATION` and
+  `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` with the copy lines and the two pins. The build existed
+  and was green the whole time — PR #4111, `MERGEABLE`, checks `SUCCESS` — as a draft no session
+  might land, because this row is the owner's and held the build half with it.

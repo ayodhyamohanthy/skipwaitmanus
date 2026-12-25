@@ -3,13 +3,25 @@
 import { Container, getContainer } from "@cloudflare/containers";
 
 const CONTAINER_ENV_KEYS = [
+  // READY-exercises-product: the readiness probe latency budget rides the release.
+  "READY_PRODUCT_BUDGET_MS",
+  // NO-SHOW-ban (D-1141): the pepper a permanent ban's email and mobile hashes are salted with, so
+  // the banned identities table never holds an address in the clear. Rotating it invalidates every
+  // stored ban hash, so it is a container secret, not a switch.
+  "NO_SHOW_BAN_PEPPER",
+  "NO_SHOW_BAN_ENABLED",
   "COMPANY_CLAIM_ENABLED",
   "GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED",
+  // RELEASE-nine-switches (owner, 23 Dec 2026): each of these reverses alone from its own Worker var.
+  "ERASURE_COMPLETION_ENABLED", "AGENT_PAYMENT_GRANTS_ENABLED", "WEB_PUSH_ENABLED",
+  "REASONS_COACH_ENABLED", "REFERRER_CONTINUITY_ENABLED", "REFERRER_EMPLOYMENT_CHANGE_ENABLED",
+  "DEMO_TEST_BILLING_ENABLED", "FREE_CREDITS_REQUIRE_CARD_VALIDATION",
   "ADMIN_SMOKE_SECRET", "COMPANY_RESPONSE_SIGNAL_ENABLED", "BONUS_PAGES_ENABLED", "UNMATCHED_DOMAINS_ENABLED", "BYOR_LINK_ENABLED", "REFERRER_PREFERENCE_ROUTING_ENABLED", "AI_MODEL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_BASE_URL",
   "BUILT_IN_FORGE_API_KEY", "BUILT_IN_FORGE_API_URL", "BILLING_ENV", "BILLING_LEDGER_READ_TOKEN", "CHARGEBEE_API_KEY",
   "CHARGEBEE_LIVE_API_KEY", "CHARGEBEE_LIVE_DOMAIN", "CHARGEBEE_LIVE_ENABLED",
   "CHARGEBEE_LIVE_SITE", "CHARGEBEE_LIVE_WEBHOOK_SECRET", "CHARGEBEE_SITE",
   "CHARGEBEE_WEBHOOK_SECRET",
+  "COMPANIES_HOUSE_API_KEY",
   "DATABASE_URL", "ENABLE_ADMIN_BOOTSTRAP", "ENABLE_ADMIN_SMOKE_FIXTURE",
   "ERROR_ALERT_FROM_EMAIL", "SHARE_IMPACT_CARD_ENABLED", "JWT_SECRET", "NODE_ENV", "OAUTH_SERVER_URL",
   "OPPORTUNITY_HIRING_NOW_TTL_DAYS", "OPPORTUNITY_MAX_OPEN_PER_USER",
@@ -64,7 +76,7 @@ import { buildJobsTickRequest, isInternalApiPath, JOBS_SWEEPS_CRON, withoutJobsT
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
-import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmPageSnapshots } from "./pageSnapshots";
+import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -177,21 +189,23 @@ export default {
     // for each configured country and store it. The tick has just woken the container, so these renders are cheap
     // and the next first visitor in each country reads bytes. A failure here never fails the tick: the snapshot is
     // an optimisation, and the container path is still there.
+    // PERF-first-api-cold-start (D-1024): the same tick also refreshes the directory copy, so /explore's first
+    // paint reads bytes instead of waiting out the container's cold start.
     if (scope === "main") {
       ctx.waitUntil((async () => {
-        const countries = snapshotCountriesOf(env);
-        if (!env.PAGE_SNAPSHOTS || countries.length === 0) return;
+        if (!env.PAGE_SNAPSHOTS) return;
+        const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
+        const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
         // The container renders the same URL a visitor would ask for; the canonical host is the site's own.
         const origin = "https://skipwait.me";
-        const results = await warmPageSnapshots({
-          store: d1SnapshotStore(env.PAGE_SNAPSHOTS),
-          countries,
-          buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
-          origin,
-          fetchPage: url => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } })),
-          now: () => Date.now(),
-        });
-        console.log(`[snapshot] ${results.map(r => `${r.country ?? "none"}=${r.stored ? "stored" : r.reason ?? r.status}`).join(" ")}`);
+        const fetchPage = (url: string) => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } }));
+        const countries = snapshotCountriesOf(env);
+        if (countries.length > 0) {
+          const results = await warmPageSnapshots({ store, countries, buildId, origin, fetchPage, now: () => Date.now() });
+          console.log(`[snapshot] ${results.map(r => `${r.country ?? "none"}=${r.stored ? "stored" : r.reason ?? r.status}`).join(" ")}`);
+        }
+        const directory = await warmDirectorySnapshot({ store, buildId, origin, fetchPage, now: () => Date.now() });
+        console.log(`[snapshot] directory=${directory.stored ? "stored" : directory.reason ?? directory.status}`);
       })().catch(error => console.log(`[snapshot] warm failed: ${error instanceof Error ? error.message : String(error)}`)));
     }
   },

@@ -17,7 +17,10 @@ const { go, getToken, capture, state } = vi.hoisted(() => ({
 }));
 vi.mock("@shared/reach", async original => ({ ...await original<typeof ReachModule>(), get REACH_TELEMETRY_ENABLED() { return state.enabled; } }));
 vi.mock("@/lib/sentry", () => ({ captureClientError: capture }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, userId: state.signedIn ? "fixture-seeker" : null, getToken, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
@@ -80,7 +83,7 @@ describe("explicit company resolutions from released /jobs", () => {
     const fetchMock = respond(); mount();
     fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
     expect(readReferralDraft()).toMatchObject({ name: "Private candidate canary", targetUrl: resultJob().applyUrl });
-    expect(go).toHaveBeenCalledWith("/start");
+    expect(go).toHaveBeenCalledWith(`/ask?jobUrl=${encodeURIComponent(resultJob().applyUrl)}`);
     expect(resolutions(fetchMock)).toHaveLength(0);
     pending.resolve(null);
     await waitFor(() => expect(resolutions(fetchMock)).toHaveLength(1));
@@ -94,7 +97,7 @@ describe("explicit company resolutions from released /jobs", () => {
     const fetchMock = respond(); mount();
     fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
     expect(readReferralDraft()?.targetUrl).toBe(resultJob().applyUrl);
-    expect(go).toHaveBeenCalledWith("/start");
+    expect(go).toHaveBeenCalledWith(`/ask?jobUrl=${encodeURIComponent(resultJob().applyUrl)}`);
     expect(getToken).not.toHaveBeenCalled();
     expect(resolutions(fetchMock)).toHaveLength(0);
   });
@@ -117,7 +120,7 @@ describe("explicit company resolutions from released /jobs", () => {
     await screen.findByRole("heading", { name: "Summary" });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), { target: { value: "only typed" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Request a referral" })); });
-    expect(go).toHaveBeenCalledWith("/start");
+    expect(go).toHaveBeenCalledWith(`/ask?jobUrl=${encodeURIComponent(resultJob().applyUrl)}`);
     expect(resolutions(fetchMock)).toHaveLength(0);
     expect(getToken).not.toHaveBeenCalled();
     fireEvent.submit(screen.getByRole("search", { name: "Search jobs" }));
@@ -164,7 +167,7 @@ describe("explicit company resolutions from released /jobs", () => {
     });
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
-    expect(go).toHaveBeenCalledWith("/start");
+    expect(go).toHaveBeenCalledWith(`/ask?jobUrl=${encodeURIComponent(resultJob().applyUrl)}`);
     expect(readReferralDraft()?.targetUrl).toBe(resultJob().applyUrl);
     await waitFor(() => expect(capture).toHaveBeenCalledTimes(1));
     expect(resolutions(fetchMock)).toHaveLength(2);
@@ -185,7 +188,7 @@ describe("explicit company resolutions from released /jobs", () => {
     screen.getByRole("button", { name: "Request a referral" }).focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(resolutions(fetchMock)).toHaveLength(1));
-    expect(go).toHaveBeenCalledWith("/start");
+    expect(go).toHaveBeenCalledWith(`/ask?jobUrl=${encodeURIComponent(resultJob().applyUrl)}`);
     expect(readReferralDraft()?.targetUrl).toBe(resultJob().applyUrl);
   });
 });

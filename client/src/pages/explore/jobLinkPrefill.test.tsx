@@ -175,6 +175,21 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url: "https://boards.greenhouse.io/wipro/jobs/42", preview: null, company: WIPRO })).toBe("You can still send it; we check the company when you send.");
   });
 
+  it("says nothing about reachability when the link already sits on the company's own site", () => {
+    // Owner, 21 Dec 2026: SAP and Tesla career pages answer the local company match, so the reachability
+    // line was saying "we could not reach this job link" next to "Matches SAP's careers site". The line
+    // changes nothing the seeker can do, so it does not show.
+    const unreachable = preview("https://careers.wipro.com/jobs/42", { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." });
+    expect(jobLinkLine({ url: "https://careers.wipro.com/jobs/42", preview: unreachable, company: WIPRO })).toBeNull();
+    expect(jobLinkLine({ url: "https://www.wipro.com/careers/search", preview: unreachable, company: WIPRO })).toBeNull();
+  });
+
+  it("keeps the reachability line for a link it cannot place", () => {
+    const unreachable = preview("https://jobs.example.com/42", { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." });
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: WIPRO })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: null })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
+  });
+
   it("shows nothing for an empty or invalid field, or a link it never fetched", () => {
     expect(jobLinkLine({ url: "", preview: null, company: WIPRO })).toBeNull();
     expect(jobLinkLine({ url: "not a link", preview: null, company: WIPRO })).toBeNull();

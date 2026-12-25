@@ -1,8 +1,8 @@
 // JOBS-numbered-pages (D-612, D-443): the server-rendered /jobs HTML carries the same 50-role page, total and
 // numbered page links the app renders, so crawlers and agents without JavaScript can read and follow them.
 import { describe, expect, it } from "vitest";
-import { EMPTY_JOBS_RESULTS_FACETS, type JobsResultsResponse } from "./jobsResults";
-import { jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell } from "./jobsListPageHtml";
+import { EMPTY_JOBS_RESULTS_FACETS, readJobsResultsUrl, type JobsResultsResponse } from "./jobsResults";
+import { JOBS_FIRST_SCREEN_ID, JOBS_FIRST_SCREEN_MARKUP, jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell, withDeferredEntryScript, withJobsFirstScreen } from "./jobsListPageHtml";
 import { jobPath } from "./jobPath";
 
 const job = {
@@ -93,7 +93,34 @@ describe("renderJobsListPage", () => {
   });
 });
 
+describe("PERF-jobs-lighthouse first screen", () => {
+  it("inserts the styled first screen right after <body>, once, with the same heading and subtitle React renders", () => {
+    const html = withJobsFirstScreen(SHELL);
+    expect(html.indexOf(`id="${JOBS_FIRST_SCREEN_ID}"`)).toBeGreaterThan(html.indexOf("<body>"));
+    expect(html.indexOf(`id="${JOBS_FIRST_SCREEN_ID}"`)).toBeLessThan(html.indexOf('<div id="root">'));
+    expect(html).toContain('<h1 class="text-g-display text-g-ink">Browse roles worth a referral.</h1>');
+    expect(html).toContain('<p class="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>');
+    expect(html).toContain(`<noscript><style>#${JOBS_FIRST_SCREEN_ID}{display:none}</style></noscript>`);
+    expect(withJobsFirstScreen(html)).toBe(html);
+    expect(withJobsFirstScreen("<html><head></head></html>")).toBe("<html><head></head></html>");
+    expect(JOBS_FIRST_SCREEN_MARKUP).toContain(`id="${JOBS_FIRST_SCREEN_ID}"`);
+  });
+
+  it("moves the built entry module script to the end of the body, after the first screen", () => {
+    const tag = '<script type="module" crossorigin src="/assets/index-AbC123.js"></script>';
+    const shell = SHELL.replace("</head>", `${tag}</head>`);
+    const html = withDeferredEntryScript(shell);
+    expect(html.split("</head>")[0]).not.toContain(tag);
+    expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf('<div id="root">'));
+    expect(html.endsWith(`${tag}</body></html>`)).toBe(true);
+    expect(withDeferredEntryScript(html)).toBe(html);
+    expect(withDeferredEntryScript(SHELL)).toBe(SHELL);
+  });
+});
+
 describe("streamed /jobs page (D-744)", () => {
+  const MODULE_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
+
   it("splits the rewritten shell at the opening root so the head can be sent before the API answers", () => {
     const parts = splitJobsListShell(SHELL, 1);
     expect(parts).not.toBeNull();
@@ -121,5 +148,136 @@ describe("streamed /jobs page (D-744)", () => {
     expect(streamed?.body).toContain("childNodes.length>1");
     expect(streamed?.body).not.toContain("<title>");
     expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
+  });
+
+  it("Refs #4987: puts the page seed after the early-reveal script so the snapshot is not held behind the seed JSON", () => {
+    const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+    const streamed = renderJobsListStream(shell, page(), { q: "Engineer" }, null, 1);
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    const reveal = html.indexOf("__swSnapshotEarly");
+    const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+    expect(reveal).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(reveal);
+    expect(html.indexOf("</body>")).toBeGreaterThan(seed);
+  });
+
+  it("Refs #4987: keeps the static snapshot when the API answer is missing so the page paints before React mounts", () => {
+    const streamed = renderJobsListStream(SHELL, null, { q: "" }, null, 1);
+    expect(streamed).not.toBeNull();
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).toContain("Search published roles, save the ones you like, and request a private referral from a verified employee at the company.");
+    expect(html).toContain("childNodes.length>1");
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
+  });
+
+  it("Refs #4987: keeps the static snapshot in the full render when the API answer is missing", () => {
+    const html = renderJobsListPage(SHELL, null, { q: "" }, null, 1);
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).not.toContain('data-skipwait-jsonld="jobs-list"');
+  });
+
+  it("Refs #4987: puts a ranked-only seed after the early-reveal script when the plain answer is missing", () => {
+    const shell = SHELL.replace("</body>", '<script>window.__swSnapshotEarly = true;</script></body>');
+    const ranked = { key: "/api/jobs/results?loc=India&locDefault=1&offset=0", response: page() };
+    const streamed = renderJobsListStream(shell, null, { q: "" }, null, 1, new Date(), ranked);
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    const reveal = html.indexOf("__swSnapshotEarly");
+    const seed = html.indexOf('data-skipwait-jobs-seed="1"');
+    expect(html).toContain('data-skipwait-snapshot="jobs"');
+    expect(reveal).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(reveal);
+  });
+
+  it("D-925: starts the app entry module in the first chunk before the root so a slow API cannot hold module execution", () => {
+    const parts = splitJobsListShell(MODULE_SHELL, 1);
+    expect(parts).not.toBeNull();
+    const start = '<script>import("/assets/index-AbC123.js");</script>';
+    expect(parts?.head).toContain(start);
+    expect(parts?.head.indexOf(start)).toBeLessThan(parts?.head.indexOf('<div id="root">') ?? -1);
+    expect(parts?.head.endsWith('<div id="root">')).toBe(true);
+    // The no-JS list still arrives whole in the second chunk, and the shell without an entry is unchanged.
+    const streamed = renderJobsListStream(MODULE_SHELL, page(), { q: "Engineer" }, null, 1);
+    expect(streamed?.head).toContain(start);
+    expect(streamed?.body).toContain("data-skipwait-snapshot=\"jobs\"");
+    expect(splitJobsListShell(SHELL, 1)?.head).not.toContain("import(");
+    // A foreign or repeated module script is not started.
+    expect(splitJobsListShell(SHELL.replace("<head>", '<head><script type="module" src="https://cdn.example/x.js"></script>'), 1)?.head).not.toContain("import(");
+    expect(splitJobsListShell(SHELL.replace("<head>", '<head><script type="module" src="/assets/a.js"></script><script type="module" src="/assets/b.js"></script>'), 1)?.head).not.toContain("import(");
+  });
+});
+
+describe("D-1029: a ranked loc page", () => {
+  const inPlace = { ...job, id: 92, title: "Bengaluru Engineer", locations: ["Bengaluru"], locationMatch: true };
+  const elsewhere = { ...job, id: 93, title: "London Engineer", locations: ["London"], locationMatch: false };
+  const ranked = (changes: Partial<JobsResultsResponse> = {}) => page({ jobs: [inPlace, elsewhere], total: 11800, locationTotal: 324, ...changes });
+  const filters = { q: "dev", location: undefined, loc: "Bengaluru" };
+
+  it("renders the paged list's count line, split headings and page links carrying loc", () => {
+    const html = jobsListMarkup(ranked(), filters, null, 1);
+    expect(html).toContain('<p role="status"><strong>324</strong> in Bengaluru · <strong>11,800</strong> across all locations</p>');
+    expect(html).toContain("<h2>Matching jobs in Bengaluru</h2>");
+    expect(html).toContain("<h2>Matching jobs in other locations</h2>");
+    expect(html.indexOf("Matching jobs in Bengaluru")).toBeLessThan(html.indexOf("Bengaluru Engineer"));
+    expect(html.indexOf("Bengaluru Engineer")).toBeLessThan(html.indexOf("Matching jobs in other locations"));
+    expect(html.indexOf("Matching jobs in other locations")).toBeLessThan(html.indexOf("London Engineer"));
+    expect(html).toContain('href="/jobs?q=dev&amp;loc=Bengaluru&amp;page=2" rel="next" aria-label="Next page"');
+    expect(html).toContain('href="/jobs?q=dev&amp;loc=Bengaluru&amp;page=236" aria-label="Page 236"');
+  });
+
+  it("says truthfully when no in-place job is on this page", () => {
+    const noHere = jobsListMarkup(ranked({ jobs: [elsewhere] }), filters, null, 1);
+    expect(noHere).toContain("No more jobs in Bengaluru on this page. Here are jobs in other locations.");
+    expect(noHere).not.toContain("<h2>Matching jobs in Bengaluru</h2>");
+    expect(noHere).toContain("<h2>Matching jobs in other locations</h2>");
+    const emptyPlace = jobsListMarkup(ranked({ jobs: [elsewhere], locationTotal: 0 }), filters, null, 1);
+    expect(emptyPlace).toContain("No matching jobs in Bengaluru right now. Here are jobs in other locations.");
+  });
+
+  it("keeps the total line and flat list for an older API without locationTotal", () => {
+    const flat = jobsListMarkup(page({ jobs: [inPlace, elsewhere], total: 11800 }), filters, null, 1);
+    expect(flat).toContain("<strong>11,800</strong> jobs match this search.");
+    expect(flat).not.toContain("<h2>Matching jobs in ");
+    expect(flat).not.toContain("in Bengaluru ·");
+    expect(flat.match(/<ul aria-label="Job results">/g)?.length).toBe(1);
+  });
+
+  it("never ranks over a strict location filter and escapes the place text", () => {
+    const strict = jobsListMarkup(ranked(), { q: "dev", location: "Bengaluru" }, null, 1);
+    expect(strict).toContain("<strong>11,800</strong> jobs match this search.");
+    expect(strict).not.toContain("<h2>Matching jobs in ");
+    const escaped = jobsListMarkup(ranked(), { q: "dev", location: undefined, loc: "<Bengaluru>" }, null, 1);
+    expect(escaped).toContain("&lt;Bengaluru&gt;");
+    expect(escaped).not.toContain("<Bengaluru>");
+  });
+
+  it("keeps the ranked total in the ItemList JSON-LD", () => {
+    const html = renderJobsListPage(SHELL, ranked(), filters, null, 1);
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="jobs-list">(.*?)<\/script>/.exec(html ?? "");
+    const parsed = JSON.parse(ld?.[1] ?? "null") as { numberOfItems: number };
+    expect(parsed.numberOfItems).toBe(11800);
+  });
+});
+
+describe("JOBS-country-default-ranked (D-1122): the guessed country ranks on the server-rendered page too", () => {
+  const inPlace = { ...job, id: 92, title: "India Engineer", locations: ["Bengaluru"], locationMatch: true };
+  const elsewhere = { ...job, id: 93, title: "London Engineer", locations: ["London"], locationMatch: false };
+  const response = page({ jobs: [inPlace, elsewhere], total: 716, locationTotal: 44 });
+
+  it("states the same ranked counts, split and page links for ?company=stripe&loc=India, and 716 for ?company=stripe", () => {
+    const ranked = jobsListMarkup(response, readJobsResultsUrl("?company=stripe&loc=India").filters, null, 1);
+    expect(ranked).toContain('<p role="status"><strong>44</strong> in India · <strong>716</strong> across all locations</p>');
+    expect(ranked).toContain("<h2>Matching jobs in India</h2>");
+    expect(ranked).toContain("<h2>Matching jobs in other locations</h2>");
+    expect(ranked.indexOf("India Engineer")).toBeLessThan(ranked.indexOf("Matching jobs in other locations"));
+    expect(ranked.indexOf("Matching jobs in other locations")).toBeLessThan(ranked.indexOf("London Engineer"));
+    expect(ranked).toContain('href="/jobs?company=stripe&amp;loc=India&amp;page=2"');
+    const all = jobsListMarkup(response, readJobsResultsUrl("?company=stripe").filters, null, 1);
+    expect(all).toContain('<p role="status"><strong>716</strong> jobs match this search.</p>');
+    expect(all).not.toContain("<h2>Matching jobs in ");
+    expect(all).toContain("London Engineer");
   });
 });

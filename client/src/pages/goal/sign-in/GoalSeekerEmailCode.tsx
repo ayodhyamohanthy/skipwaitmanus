@@ -10,12 +10,13 @@ import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { apiFetch } from "@/lib/apiFetch";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { EMAIL_LINK_VERIFY_PATH, PASSWORD_EVERYONE_ENABLED, SEEKER_PASSWORD_SAVE_PATH } from "@shared/emailSignIn";
 import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { canOfferPasswordSave, markFirstSignInDone } from "./passwordOfferPolicy";
 import { postSignInDestination } from "./signInCompletionNavigation";
+import { SEEKER_DEFAULT_RETURN_TO } from "./seekerReturnTo";
 import { trackSignupComplete } from "@/lib/journeyEvents";
 
 export const SEND_PATH = "/api/auth/workos/email-code/send";
@@ -48,13 +49,16 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
   const [notice, setNotice] = useState("");
   const { resendIn, setResendIn } = useCodeResendCountdown();
   const cleanEmail = email.trim().toLowerCase();
+  // D-1101: the emailed link returns the seeker to the page that asked for sign-in. The default /explore needs no
+  // query, so the default email link stays byte-identical to today's.
+  const sendPayload = (value: string) => ({ email: value, ...(returnTo && returnTo !== SEEKER_DEFAULT_RETURN_TO ? { returnTo } : {}) });
 
   async function send(event?: FormEvent) {
     event?.preventDefault();
     if (busy || !cleanEmail || !online) return;
     setBusy(true); setError(""); setWorkEmail(false); setNotice("");
     try {
-      const result = await postJson(SEND_PATH, { email: cleanEmail });
+      const result = await postJson(SEND_PATH, sendPayload(cleanEmail));
       if (result.ok && result.body.sent) { setStage("code"); setCode(""); setNotice(""); setResendIn(CODE_RESEND_SECONDS); onCodeEntry?.(true); }
       else { setError(resendRefusalText(result.body.error || "We could not send the email. Try again shortly.", result.status === 429 ? result.body.retryAfterSeconds : undefined)); setWorkEmail(result.body.code === "use_work_email_code"); }
     } catch { setError("We could not send the email. Check your connection and try again."); }
@@ -65,7 +69,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
     if (busy || resending || !cleanEmail || !online) return;
     setResending(true); setError("");
     try {
-      const result = await postJson(SEND_PATH, { email: cleanEmail });
+      const result = await postJson(SEND_PATH, sendPayload(cleanEmail));
       if (result.ok && result.body.sent) { setNotice(codeResentMessage(cleanEmail)); setResendIn(CODE_RESEND_SECONDS); }
       else {
         setNotice("");
@@ -141,7 +145,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
         </button>
       ) : null}
       <FormError text={error} />
-      {workEmail ? <p className="text-g-meta text-g-crimson"><a href={referrerSignInHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a></p> : null}
+      {workEmail ? <p className="text-g-meta text-g-crimson"><a href={referDoorHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a></p> : null}
       {!online ? <p role="status" className="text-g-meta text-g-ink-2">{OFFLINE_REASON}</p> : null}
       <GoalButton type="submit" variant={fallbackPrimary ? "outline" : "primary"} className="w-full" busy={busy} busyLabel="Sending…"
         disabledReason={!online ? OFFLINE_REASON : cleanEmail ? undefined : "Enter your email"}>Email me a sign-in link</GoalButton>

@@ -346,9 +346,15 @@ describe("the picker hands out the highest level with eligible work first (D-509
     expect(higherRed).toMatchObject({ kind: "wait", gate: "BROKEN" });
   });
 
-  it("--task still hands only the named row, under the normal rules, and says its level", () => {
-    const got = pick([task("PLAIN"), p0("BROKEN")], { only: "PLAIN" });
-    expect(got).toMatchObject({ kind: "build", task: { id: "PLAIN" }, priority: { level: "P2", rule: "other base and v1 work" } });
+  it("--task hands only the named row and says its level, but never over a higher level that is claimable", () => {
+    // This test used to pin the opposite: a named P2 handed out while a P0 row sat claimable. That is the leak the
+    // owner reported on 21 Dec 2026 - "No p0 then p1 then p2" - so the expectation is now the refusal, with the
+    // higher row named, and the hand-out still happens once nothing above the row is claimable.
+    expect(pick([task("PLAIN"), p0("BROKEN")], { only: "PLAIN" })).toMatchObject({
+      kind: "ineligible", task: { id: "PLAIN" }, takeInstead: { id: "BROKEN", level: "P0" },
+    });
+    const held = pick([task("PLAIN"), p0("BROKEN")], { only: "PLAIN", branches: [["agent/queue/broken", claimBy(OTHER, "BROKEN")]] });
+    expect(held).toMatchObject({ kind: "build", task: { id: "PLAIN" }, priority: { level: "P2", rule: "other base and v1 work" } });
   });
 
   it("says the level and its rule on every hand-out, the red-main fix included", () => {
@@ -540,4 +546,36 @@ globalThis.fetch = async input => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+describe("a named row never beats the order (D-509, owner Dec 21 2026: \"No p0 then p1 then p2\")", () => {
+  it("refuses --task on a P2 row while a P0 row is claimable, and names the P0 to take instead", () => {
+    const tasks = [p0("URGENT"), task("LATER")];
+    const picked = pick(tasks, { only: "LATER" });
+    expect(picked.kind).toBe("ineligible");
+    expect(picked.task?.id).toBe("LATER");
+    expect((picked as { takeInstead?: unknown }).takeInstead).toEqual({ id: "URGENT", level: "P0" });
+    expect(String((picked as { reason?: string }).reason)).toContain("URGENT");
+    expect(String((picked as { reason?: string }).reason)).toContain("P2");
+  });
+
+  it("refuses --task on a P1 row while a P0 row is claimable", () => {
+    const tasks = [p0("URGENT"), task("MID")];
+    const picked = pick(tasks, { only: "MID", register: [recent("D-600", ["MID"])] });
+    expect(picked.kind).toBe("ineligible");
+    expect((picked as { takeInstead?: unknown }).takeInstead).toEqual({ id: "URGENT", level: "P0" });
+  });
+
+  it("hands the named P2 row out once every P0 and P1 row is not claimable", () => {
+    const tasks = [p0("HELD"), task("LATER")];
+    const picked = pick(tasks, { only: "LATER", branches: [["agent/queue/held", claimBy(OTHER, "HELD")]] });
+    expect(picked.kind).toBe("build");
+    expect(picked.task?.id).toBe("LATER");
+  });
+
+  it("still hands out a named P0 row, and a P2 row named while no higher row exists", () => {
+    const tasks = [p0("URGENT"), task("LATER")];
+    expect(pick(tasks, { only: "URGENT" }).task?.id).toBe("URGENT");
+    expect(pick([task("ONLY")], { only: "ONLY" }).task?.id).toBe("ONLY");
+  });
 });

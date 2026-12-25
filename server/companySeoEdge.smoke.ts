@@ -62,7 +62,7 @@ function smokeElement(html: string, selector: string, update: (next: string) => 
 const SHELL = `<!doctype html>
 <html lang="en"><head>
   <meta charset="UTF-8" />
-  <title>Get referred by a verified employee — skipwait.me</title>
+  <title>Search jobs and ask a verified employee for a referral — skipwait.me</title>
   <meta name="description" content="Generic shell" />
   <link rel="canonical" href="https://skipwait.me/" />
   <link rel="stylesheet" href="/assets/index-current.css" />
@@ -112,7 +112,8 @@ async function main(): Promise<void> {
       res.end(JSON.stringify(document));
       return;
     }
-    if (req.url === "/api/company-seo/directory/reviewer" || req.url === "/api/company-seo/directory/no-such-company-zzz") {
+    if (req.url === "/api/company-seo/directory/reviewer" || req.url === "/api/company-seo/directory/no-such-company-zzz"
+      || req.url === "/api/company-seo/directory/cedarworks-com-0123456789abcdef") {
       res.writeHead(404, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({
         version: 1, state: "not_found",
@@ -121,15 +122,21 @@ async function main(): Promise<void> {
       }));
       return;
     }
-    if (req.url === "/api/companies/reviewer") {
+    if (req.url === "/api/companies/reviewer" || req.url === "/api/companies/cedarworks-com-0123456789abcdef") {
+      const slug = req.url.endsWith("/reviewer") ? "reviewer" : "cedarworks";
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({
         company: {
-          slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+          slug, name: slug === "reviewer" ? "reviewer.skipwait.me" : "Cedarworks", initials: slug === "reviewer" ? "RS" : "CW",
           industry: "", location: "", functions: [], blurb: "",
-          domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+          domains: slug === "reviewer" ? ["reviewer.skipwait.me"] : ["cedarworks.com"], referrerPresence: "none",
         },
       }));
+      return;
+    }
+    if (req.url === "/api/companies/cedarworks-com-0123456789abcdef/alias") {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ slug: "cedarworks" }));
       return;
     }
     res.writeHead(404, { "content-type": "application/json" });
@@ -209,6 +216,25 @@ async function main(): Promise<void> {
     assert(missingHtml.includes("Company not found") && missingHtml.includes('<meta name="robots" content="noindex,follow">'), "unknown directory company must render the real 404 page");
     assert(containerSeen.map(seen => seen.path).join(",") === "/api/company-seo/directory/no-such-company-zzz,/api/companies/no-such-company-zzz", "the public company gate must run once and find no page");
     console.log("PASS unknown directory company: container 404 + company gate 404 -> real noindex 404 page, not the 503 fallback");
+
+    containerSeen.length = 0;
+    pagesSeen.length = 0;
+    const retiredResponse = await handleCompanySeoEdge(
+      new Request("https://skipwait.me/explore/cedarworks-com-0123456789abcdef"),
+      {
+        enabled: true, now: () => now, deadlineMs: 5_000,
+        containerFetch: toLocal(container.url), originFetch: toLocal(pages.url),
+        htmlRewriter: () => new SmokeHtmlRewriter(),
+      },
+    );
+    assert(retiredResponse.status === 301, `retired directory slug expected 301, got ${retiredResponse.status}`);
+    assert(retiredResponse.headers.get("location") === "https://skipwait.me/explore/cedarworks", "retired directory slug must redirect to the current /explore address");
+    assert(containerSeen.map(seen => seen.path).join(",")
+      === "/api/company-seo/directory/cedarworks-com-0123456789abcdef,/api/companies/cedarworks-com-0123456789abcdef,/api/companies/cedarworks-com-0123456789abcdef/alias",
+      "edge must read the directory answer, the renamed company gate and the alias once");
+    assert(pagesSeen.length === 0, "a retired-slug redirect must not need the Pages origin");
+    assert(containerSeen.every(seen => seen.cookie === undefined && seen.authorization === undefined), "retired-slug container requests leaked credentials");
+    console.log("PASS retired directory slug: directory 404 -> renamed company gate -> alias 301 to the current address");
 
     containerSeen.length = 0;
     pagesSeen.length = 0;

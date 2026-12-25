@@ -267,12 +267,13 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests and the reproduced employer routes, none of them an indexable public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests, /queue and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
+      "/queue": ["src/pages/MyCompanyInbox.tsx"],
       "/referrer/impact": ["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"],
       "/employer/talent": ["src/pages/TalentDiscovery.tsx", "src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
       "/employer/billing": ["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
@@ -284,8 +285,8 @@ describe("ROUTE_SHELL_MODULES", () => {
     for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(indexable, route).not.toContain(route);
   });
 
-  it("skips only the two measured shared chunks for /requests (PERF-requests-usable-live)", () => {
-    expect(ROUTE_SHELL_SKIP_SHARED_CHUNKS).toEqual({ "/requests": ["_seo-", "_schemas-", "_useCreditBalance-", "_index-", "_feedback-", "_InstallPrompt-", "_referrerData-"] });
+  it("preloads the whole static graph for every shell route (PERF-phone-budget-2500-next: skipped chunks were discovered only after the entry ran)", () => {
+    expect(ROUTE_SHELL_SKIP_SHARED_CHUNKS).toEqual({});
     for (const route of Object.keys(ROUTE_SHELL_SKIP_SHARED_CHUNKS)) expect(ROUTE_SHELL_MODULES[route], route).toBeDefined();
   });
 
@@ -299,6 +300,8 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
     expect(app).toMatch(/<Route path="\/requests" component=\{MyRequests\} \/>/);
+    expect(app).toMatch(/const MyCompanyInbox = lazy\(\(\) => import\("\.\/pages\/MyCompanyInbox"\)\)/);
+    expect(app).toMatch(/<Route path="\/queue" component=\{MyCompanyInbox\} \/>/);
     expect(app).toMatch(/const ReferrerImpact = lazy\(\(\) => import\("\.\/pages\/ReferrerImpact"\)\)/);
     expect(app).toMatch(/<Route path="\/referrer\/impact">\s*<AppShell><ReferrerImpact \/><\/AppShell>/);
     expect(read("src/pages/ReferrerImpact.tsx")).toMatch(/const GoalReferrerImpact = lazy\(\(\) => import\("\.\/goal\/referrer\/GoalReferrerImpact"\)\)/);
@@ -316,6 +319,21 @@ describe("ROUTE_SHELL_MODULES", () => {
 
 describe("withoutLandingFontPreloads (Refs #2344)", () => {
   const template = readFileSync(path.resolve(import.meta.dirname, "../client/index.html"), "utf8");
+
+  // PERF-landing-perf: Chrome holds the first paint (up to about 100 ms) while a font preload declared in <head> is
+  // loading, and in that window the 240 KB app bundle arrived and ran first, so Lighthouse charged the whole bundle
+  // to the landing's first paint. Declared first thing in <body> they are found and fetched just as early, but no
+  // longer hold the hero's paint; its metric-matched fallback face covers the short swap.
+  it("declares the landing headline font preloads first in <body>, never in <head> (PERF-landing-perf)", () => {
+    const head = template.slice(0, template.indexOf("</head>"));
+    const body = template.slice(template.indexOf("<body>") + "<body>".length);
+    expect(head).not.toContain("/brand/landing/fonts/");
+    const leading = [...body.matchAll(/<[a-z][^>]*>/gi)].slice(0, 2).map(match => match[0]);
+    expect(leading).toEqual([
+      '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />',
+      '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />',
+    ]);
+  });
 
   it("drops exactly the landing headline font preloads from the real template and nothing else", () => {
     const html = withoutLandingFontPreloads(template);

@@ -14,8 +14,14 @@
 // (C6 Bank, whose evidence named linkedin.com rather than an official domain) is left out, so the 134 not
 // already in the seed are kept here and the seed still names each employer once.
 import type { JobsIndexSeedEntry } from "./jobsIndexSeed";
+import type { JobsIndexProvider } from "../shared/jobsIndex";
 
-export type JobsIndexSeedBoard = { readonly provider: "greenhouse" | "ashby" | "lever"; readonly token: string; readonly region?: "eu" };
+/**
+ * D-1105: the recorded board's provider is any provider the index can read, not a hand-kept trio. The type follows
+ * the shared provider list so a provider added there is recordable here without a second edit, and a provider whose
+ * name is not registered fails loudly in `recordedSeedBoard` rather than recording nothing.
+ */
+export type JobsIndexSeedBoard = { readonly provider: JobsIndexProvider; readonly token: string; readonly region?: "eu" };
 /** The headquarters country is recorded only where a source states it (JOBS-index-seed-boards-3); the sweep never reads it. */
 export type JobsIndexSeedBoardEntry = Omit<JobsIndexSeedEntry, "country"> & { readonly country?: string; readonly board: JobsIndexSeedBoard };
 

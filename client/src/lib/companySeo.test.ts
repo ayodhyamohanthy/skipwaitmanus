@@ -142,10 +142,17 @@ describe("public company fetch", () => {
     expect((await fetchCompanySeo(lookup)).document?.state).toBe("unavailable");
     expect(captureClientError).toHaveBeenCalledExactlyOnceWith(new Error("Company information could not be refreshed. Please try again."), { source: "company-seo", status: 503 });
   });
-  it.each([200, 404, 503, 500])("rejects a ready body under inconsistent HTTP %s", async status => {
-    const body = status === 200 ? unavailable() : ready();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(body, status)));
+  // COMPANY-seo-thin-page: 200 with state "unavailable" is the thin page the directory door answers now, so that pair
+  // is legal and pinned below. Every other mismatched pair is still refused, and the state is what tells a thin page
+  // from a real one, never the status.
+  it.each([404, 503, 500])("rejects a ready body under inconsistent HTTP %s", async status => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(ready(), status)));
     await expect(fetchCompanySeo(lookup)).rejects.toThrow("Company information could not be refreshed.");
+  });
+  it("accepts 200 with state unavailable, the thin page for a company we know", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(unavailable(), 200)));
+    const result = await fetchCompanySeo(lookup);
+    expect(result.document?.state).toBe("unavailable");
   });
   it.each([
     () => response("<html>private server detail</html>", 200, "text/html"),

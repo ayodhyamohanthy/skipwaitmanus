@@ -58,10 +58,10 @@ describe("GoalLanding (D-120)", () => {
     expect(screen.getByText(/hidden until a referrer accepts/)).toBeTruthy();
   });
 
-  it("links to referrer onboarding as a plain link, not a second commit", () => {
+  it("links to referrer onboarding through the door as a plain link, not a second commit", () => {
     render(<GoalLanding />);
     const link = screen.getAllByText("Join as a referrer").pop()!.closest("a")!;
-    expect(link.getAttribute("href")).toBe("/referrer");
+    expect(link.getAttribute("href")).toBe("/refer");
     expect(link.getAttribute("data-g-primary")).toBeNull();
   });
 

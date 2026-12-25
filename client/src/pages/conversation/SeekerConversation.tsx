@@ -18,12 +18,13 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { OutcomeCapturePrompt } from "@/components/outcome-capture/OutcomeCapturePrompt";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitStatus } from "@/components/requests/AtsSubmitStatus";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../goal/sign-in/ReferrerPasskeySignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
@@ -263,6 +264,7 @@ export function SeekerConversation(props: Props) {
         </div>
 
         {isAccepted(request) ? <OutcomePanel key={request.id} requestId={request.id} viewer="seeker" companyName={company} /> : null}
+        {isAccepted(request) ? <OutcomeCapturePrompt key={`capture-${request.id}`} requestId={request.id} viewer="seeker" companyName={company} /> : null}
 
         <p className="mt-6 border-t border-g-hairline pt-4 text-pretty text-g-meta text-g-ink-2">{HONESTY}</p>
         <p className="mt-2 text-pretty text-g-meta text-g-ink-3">
@@ -285,7 +287,7 @@ export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
   const conversationPath = typeof window !== "undefined" && window.location.pathname.startsWith("/conversation")
     ? `${window.location.pathname}${window.location.search}`
     : returnPath;
-  const workEmailHref = referrerSignInHref(conversationPath);
+  const workEmailHref = referDoorHref(conversationPath);
   return (
     <GoalAppShell active={referrerPath ? "inbox" : "asks"} pageTitle="Conversation">
       <div data-skipwait-screen="referral-conversation-sign-in" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">

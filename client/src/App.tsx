@@ -4,12 +4,15 @@ import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
+import { standDownHeroIslandOffRoute } from "@/lib/heroIsland";
+import { isMixpanelActive } from "@/lib/mixpanel";
+import { trackLandingView } from "@/lib/journeyEvents";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
 import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { askRedirectTarget } from "./lib/fastTrackHandoff";
+import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
@@ -173,6 +176,13 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
 function Router() {
   const [path] = useLocation();
+  // D-715: every later page counts too, not just the landing. Guarded so nothing fires before consent
+  // and nothing fires after a withdrawal; the route is normalised to a closed allow-list inside.
+  useEffect(() => { if (isMixpanelActive()) trackLandingView(path); }, [path]);
+  // PERF-hero-static-island: the island is the landing's. A client-side navigation away from its canonical
+  // path removes it, so an app screen never carries the website header; it can only ever remove off that path,
+  // so the landing keeps its island however many times this runs.
+  useEffect(() => { standDownHeroIslandOffRoute(path); }, [path]);
   // PERF-phone-budget-2500 (issue 2239): the company SEO skeleton is only for the company routes; every
   // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
   const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);
@@ -195,9 +205,7 @@ function Router() {
           <Route path="/request-share/:token" component={RequestShare} />
           <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
-          <Route path="/request">
-            <Redirect to={askRedirectTarget(typeof window === "undefined" ? "" : window.location.search)} />
-          </Route>
+          <Route path="/request" component={RequestRedirect} />
           <Route path="/requests" component={MyRequests} />
           <Route path="/verify">
             <AppShell><Verify /></AppShell>
@@ -301,9 +309,19 @@ function Router() {
           <Route path="/circles">
             {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
           </Route>
-          <Route path="/groups/claim" component={GoalGroupClaim} />
-          <Route path="/groups/claim/:token" component={GoalGroupClaim} />
-          <Route path="/groups/permissions" component={GoalGroupPermissions} />
+          {/* RELEASE-group-plan-off (owner, 23 Dec 2026): every group surface follows the one switch. A claim
+              link is the worst thing to leave reachable while the plan is dark - it is the URL a person may hold
+              from before or be sent, and it promises a seat waiting to be claimed. Dark means not found, not a
+              page that cannot claim. */}
+          <Route path="/groups/claim">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupClaim /> : <NotFound />}
+          </Route>
+          <Route path="/groups/claim/:token">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupClaim /> : <NotFound />}
+          </Route>
+          <Route path="/groups/permissions">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupPermissions /> : <NotFound />}
+          </Route>
           <Route path="/groups">
             {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
           </Route>

@@ -131,6 +131,9 @@ MOVED_SURFACES.add("components/home/BestBets.tsx");
 // behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
 MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
 MOVED_SURFACES.add("pages/RequestShare.tsx");
+// REFER-coverage-invite-sender (D-1004): new goal-native company-coverage invitation sheet (GoalButton,
+// GoalIconButton and goal tokens only), mounted only by the moved MyRequests page.
+MOVED_SURFACES.add("components/requests/CoverageInviteSheet.tsx");
 // OUTCOME-ui (D-426): the private independent outcome panel and the company-page count line, new and
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
@@ -208,6 +211,9 @@ MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
 // goal-native (GoalWorkEmailStepUp and goal tokens only), mounted only by the moved company pages
 // and demand lines.
 MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
+// REFER-door-arrival (owner, 22 Dec 2026): the arrival card on the referrer door, new and goal-native
+// (GoalButton and goal tokens only), mounted only by the moved ReferDoor page.
+MOVED_SURFACES.add("components/refer/ReferralRequestCard.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

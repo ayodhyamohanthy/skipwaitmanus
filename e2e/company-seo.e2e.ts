@@ -233,12 +233,15 @@ test("directory lookup serves sourced jobs, honest other states and the eligible
   expect(empty.status()).toBe(200);
   expect(await empty.json()).toMatchObject({ state: "empty", indexable: false, jobs: [], total: 0 });
 
-  // Failing and stale sources answer 503 with Retry-After and no-store: never a healthy empty list.
+  // COMPANY-seo-thin-page (owner, 22 Dec 2026): a failing, stale or expired source answers its own page at 200 with
+  // no-store, never a healthy empty list and no longer the 503 apology that fired 83 alerts between 17 and 22 Dec.
+  // The document is still state "unavailable", indexable false and total null, so a thin page is countable in our
+  // own logs and can never pass for a real one. Only a directory read that throws is still a 503, pinned below.
   for (const path of [`/api/company-seo/directory/${slugs.failing}`, `/api/company-seo/directory/${slugs.stale}`, `/api/company-seo/directory/${slugs.expired}`]) {
     const unavailable = await request.get(path);
-    expect(unavailable.status()).toBe(503);
+    expect(unavailable.status()).toBe(200);
     expect(unavailable.headers()["cache-control"]).toBe("no-store");
-    expect(Number(unavailable.headers()["retry-after"])).toBeGreaterThan(0);
+    expect(unavailable.headers()["retry-after"]).toBeUndefined();
     expect(await unavailable.json()).toMatchObject({ state: "unavailable", jobs: [], total: null, indexable: false });
   }
 

@@ -9,6 +9,28 @@ import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import { isSourceAdmitted } from "./sourceAdmission";
 import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
+import type { BoardPassEnd } from "./boardCursor";
+
+/**
+ * Some employers publish Greenhouse jobs with their own career-site URL template, and the payload's
+ * `absolute_url` then carries the literal placeholder segment `:title` (measured 21 Dec 2026 on Wiz:
+ * https://www.wiz.io/careers/job/4737076006/:title?gh_jid=4737076006). Wiz's router tolerates it today; the
+ * next employer's will not, and a literal placeholder is never a link we should hand a seeker. Substitute a
+ * slug of the posting's own title, and drop the segment when there is no title to build one from.
+ */
+export function normalizeApplyUrl(url: string, title: string): string {
+  if (!url.includes(":title")) return url;
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return url; }
+  const segments = parsed.pathname.split("/");
+  const index = segments.findIndex(segment => segment === ":title");
+  if (index === -1) return url;
+  const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  if (slug) segments[index] = slug;
+  else segments.splice(index, 1);
+  parsed.pathname = segments.join("/").replace(/\/{2,}/g, "/");
+  return parsed.toString();
+}
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
 
@@ -122,9 +144,22 @@ export type NormalizedCatalogJob = {
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  // JOBS-accumulate: `whole` says whether this read reached the end of the board. A reader that does not set it read
+  // the board whole; a reader that stopped partway sets it false, because a publication must not close a posting the
+  // read could never have seen.
+  // `whole` says this read reached the end of the board in one pass; `passComplete` says a pass over the board has
+  // now landed, which is what lets a company page say "complete" and keep saying it while the next pass runs.
+  // JOBS-absence-by-pass: `passComplete` is `true` when the read reached the board's own end, `"end"` when the read
+  // was itself a whole pass over the board, and `"cap"` when a pass ended at a provider ceiling and so read no whole
+  // board. The string values carry a distinction a boolean cannot: only a cap end may not close anything.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd }
   | { ok: true; notModified: true; bytes: 0; etag: string }
-  | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" });
+  // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
+  // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
+  // JOBS-phenom-evidence (owner, 24 Dec 2026): a payload refusal and a budget stop carry the sentence a reader wrote
+  // about what it saw - the field that failed, the counts, the status - so an admin is not left with a bare reason.
+  // Optional and additive: every reader that says nothing keeps the shape it already had.
+  | (GuardedFetchFailure | { ok: false; reason: "invalid_payload"; detail?: string } | { ok: false; reason: "budget_exhausted"; detail?: string });
 
 export async function fetchGreenhouseJobBoard(
   source: { provider: string; boardToken: string; etag?: string | null },
@@ -160,8 +195,26 @@ export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
-  // D-524: an unadmitted provider is denied before any provider I/O.
-  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
+  // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
+  // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,
+  // whose token is host plus site. Without the token here an admitted Workday tenant was still refused as
+  // `invalid_input` before the reader ran, which is what kept Expedia dark after its admission.
+  // JOBS-phenom (D-1126): phenom is admitted per host, and the host is the token, exactly as for Workday and
+  // SuccessFactors. Without the token here every phenom row was refused as `invalid_input` before its reader ran, so
+  // an admitted phenom board could not be created or read at all - the same failure that kept Expedia dark.
+  const tenantKey = source.provider === "successfactors" || source.provider === "workday" || source.provider === "phenom"
+    ? source.boardToken : undefined;
+  if (!isSourceAdmitted(source.provider, tenantKey)) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  if (source.provider === "successfactors") {
+    const { fetchSuccessFactorsJobBoard } = await import("./successFactors");
+    return fetchSuccessFactorsJobBoard(source, opts);
+  }
+  if (source.provider === "workday") {
+    const { fetchWorkdayJobBoard } = await import("./workday");
+    return fetchWorkdayJobBoard(source, opts);
+  }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }
@@ -176,6 +229,24 @@ export async function fetchJobBoard(
   if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
+  }
+  if (source.provider === "smartrecruiters") {
+    const { fetchSmartRecruitersJobBoard } = await import("./smartRecruiters");
+    return fetchSmartRecruitersJobBoard(source, opts);
+  }
+  if (source.provider === "phenom") {
+    const { fetchPhenomJobBoard } = await import("./phenom");
+    return fetchPhenomJobBoard(source, opts);
+  }
+  if (source.provider === "careers_page") {
+    const { fetchCareersPageJobBoard } = await import("./careersPage");
+    return fetchCareersPageJobBoard(source);
+  }
+  if (source.provider === "jobtech") {
+    // JobTech has no host-style board token: the source row carries the employer
+    // name in boardToken, which the JobSearch API filters by.
+    const { fetchJobTechJobs } = await import("./officialFeeds");
+    return fetchJobTechJobs(source.boardToken, opts);
   }
   return { ok: false, reason: "invalid_input" };
 }
@@ -849,7 +920,7 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: job.departments?.[0]?.name ?? null,
-      applyUrl: job.absolute_url,
+      applyUrl: normalizeApplyUrl(job.absolute_url, job.title),
       snippet: plainTextSnippet(job.content),
       publishedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toISOString() : null,
       ...(employmentType ? { employmentType } : {}),

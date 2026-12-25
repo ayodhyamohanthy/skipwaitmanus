@@ -11,7 +11,7 @@ import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { findListedCompanyByName, useCompanyDirectory } from "@/lib/companyDirectory";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { fetchPersonalInviteCode, requestCompany, type TokenSource } from "@/components/referrer-home/referrerData";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -39,7 +39,7 @@ function SignedOutPanel({ mode }: { mode: Mode }) {
       <div className="mt-5">
         {mode === "request"
           ? <SignInButton className="inline-flex h-(--g-control-h) items-center justify-center gap-2 rounded-g-control bg-g-ink px-[14px] text-g-label text-white">Sign in</SignInButton>
-          : <GoalButton variant="primary" asChild><Link href={referrerSignInHref("/invite?mode=invite")}>Sign in with work email</Link></GoalButton>}
+          : <GoalButton variant="primary" asChild><Link href={referDoorHref("/invite?mode=invite")}>Sign in with work email</Link></GoalButton>}
       </div>
       <p className="sr-only">{copy.goal}</p>
     </section>

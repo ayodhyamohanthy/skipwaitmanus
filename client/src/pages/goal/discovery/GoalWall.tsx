@@ -224,6 +224,7 @@ export default function GoalWall() {
     <div className="mt-6 grid gap-1 text-g-meta text-g-ink-2">
       <p>Work here? <a href="/post-opportunity" className="text-g-ink underline underline-offset-[3px]">Share an opening you can refer for</a></p>
       {canShareDrive ? <p><a href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</a></p> : null}
+      {canShareDrive ? <p><a href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px]">Public referrals link</a></p> : null}
       <p>For employers: <a href="/employer" className="text-g-ink underline underline-offset-[3px]">sponsor roles</a>, always shown as a labelled featured listing.</p>
     </div>
   );

@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-resume-autofill.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `0c71289cb`, live API `a7e404c3c`, D-1009, 21 Dec 2026 |
+| Checked | main `1e8581c9f` (25 Dec 2026 re-check: `shared/resumeAutofill.ts:6` `RESUME_AUTOFILL_ENABLED = true`, `server/resumeAutofillRoutes.ts:44` route, `server/seekerAgentRoutes.ts` 0 `resume-autofill` routes, `server/seekerAgentDeps.ts:271` Pick has `listResumes`/`uploadResume`/`clearResumes` and no `resumeAutofill`, `shared/seekerAgents.ts` no autofill entry, `client/public/llms.txt` no autofill mention), live API `a7e404c3c`, D-1009, 21 Dec 2026 |
 
 ## Why
 

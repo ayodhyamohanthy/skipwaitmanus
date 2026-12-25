@@ -78,6 +78,68 @@ main and keeps both changes.
 
 ## Status
 
+- JOBS-official-feeds-wire: owner — CEO review (D-1240) — DeepSeek V4.1 Flash 1214 · 78fc — 2026-12-24 — parked at the owner with needsAccess admin-session: the live readback needs an operator to create a Swedish public-agency company and a verified jobtech source on live, and the owner's ruling on §3.17's no-referral door (D-439, D-501 (1), D-363 require the request door for every company with no verified employee). Release condition: the owner creates the company and verified jobtech source on live and rules on §3.17; then the live readback runs and the row closes. The wiring is merged and live (PR #4323, 5cc37260a). No runtime change.
 - `JOBS-official-feeds-wire`: registered by CEO review on 21 Dec 2026 (main `fad652fec`), without a new
   decision row because the register is at D-999 and the picker parser rejects D-1000 until
-  `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`. Build not started.
+  `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`.
+- `JOBS-official-feeds-wire`: **in progress** by DeepSeek V4.1 Flash · a41f (claim `81c826198`,
+  21 Dec 2026; auto-land held because main CI was running and the live release was red). Build started.
+- `JOBS-official-feeds-wire`: **build complete** — `jobtech` is the eighth catalog provider and
+  `fetchJobBoard` dispatches it to `fetchJobTechJobs` with the source row's `boardToken` as the
+  employer; `sourceAdmission` admits only JobTech via a separate D-452 (4) entry (the 17 D-524
+  groups unchanged; `public_sector_feeds` names JobTech cleared and USAJOBS/NCS/EURES not cleared);
+  company SEO checks the public `arbetsformedlingen.se/platsbanken/annonser` path. The JobTech
+  reader now keeps only hits naming the requested employer (case/space-insensitive) because the
+  API's `employer=` filter is a text search that also matched `Arbetsförmedlingen Södra Skåne`,
+  `Hänvisning till Arbetsförmedlingen` and, for `Region Stockholm`, `Kriminalvården`. **Company door
+  conflict:** no public-sector no-referral state was added; D-439, D-501 (1) and D-363 require the
+  request door for every company with no verified employee, so the existing no-referrer waiting
+  request and CTA remain and §3.17's "no referral request" line needs the owner's ruling. Proof:
+  focused Vitest 8 files / 245 tests and `server/jobSources` + `shared` 172 files / 4,781 tests (the
+  employer filter was red first); `pnpm check`, design-token audit, migration lint, deploy-trigger
+  check and `pnpm build` pass. Live JobTech readback remains unverified: no Swedish-agency company
+  or `jobtech` source is seeded, the admin create route writes `unverified`, and `loadSources` reads
+  only `verified`/`failing`, so an operator must create a company and a verified source (or add a
+  seed row) after deploy; the company-page-with-no-request proof does not exist because of the
+  conflict.
+- `JOBS-official-feeds-wire`: **todo — verification re-sync (D-986)** — DeepSeek V4.1 · f544 — 2026-12-24 —
+  against main `8ca5678f5` and live web/API `21c4f7e71`, both containing PR #4323 (merge `5cc37260a`).
+  **Passed:** PR #4323's wiring is on main and live — `jobtech` is in `jobCatalogProviderSchema`
+  (`shared/jobCatalog.ts:39`), `sourceAdmission` admits only JobTech through `D452_CLEARED_SOURCES`
+  (`server/jobSources/sourceAdmission.ts:189-196`), `fetchJobBoard` dispatches `jobtech` to
+  `fetchJobTechJobs` (`server/jobSources/greenhouse.ts:241`), `boardUrlsFor` uses the public
+  `arbetsformedlingen.se/platsbanken/annonser` path (`server/companySeoSources.ts:87`), and the reader
+  keeps only hits naming the requested employer (`server/jobSources/officialFeeds.ts:112-131`).
+  **Not passed:** the live JobTech readback — no Swedish-agency company or `jobtech` source is live:
+  `GET https://skipwait.me/api/companies/search?q=arbetsformedlingen` (and `q=skatteverket`) returns no
+  companies, the 875-company `/api/companies` list has no Swedish public agency,
+  `/api/companies/arbetsformedlingen/jobs` answers 404 `Unknown company`, and
+  `/api/jobs/results?q=Arbetsf%C3%B6rmedlingen` returns `total: 0` (the 269 live `location=Sweden` jobs all
+  belong to 32 hosted-board companies, none from JobTech). Per the build status above, an operator must
+  create a company and a verified `jobtech` source (or seed a row) after deploy. The
+  company-page-with-no-referral-request leg also remains unproved: PR #4323 kept the existing request door
+  because D-439, D-501 (1) and D-363 require it for a company with no verified employee (live
+  `/explore/legora` shows "Request now · goes to Legora employees as they join"), so §3.17's "no referral
+  request where no referrer can exist" still needs the owner's ruling. Row stays `todo`;
+  `docs/plans/assignments.json` unchanged.
+- `JOBS-official-feeds-wire`: **todo — verification re-sync (D-986, D-1209)** — DeepSeek V4.1 Flash 1214 · 966f — 2026-12-24 —
+  against main `997235691` and live API `4e6217ac6` / web `435bda8ee`, all containing PR #4323 (merge `5cc37260a`).
+  **Passed:** the wiring is on main and live — `jobtech` is in `jobCatalogProviderSchema`
+  (`shared/jobCatalog.ts:39`), `sourceAdmission` admits only JobTech through `D452_CLEARED_SOURCES`
+  (`server/jobSources/sourceAdmission.ts:191`), `fetchJobBoard` dispatches `jobtech` to `fetchJobTechJobs`
+  (`server/jobSources/greenhouse.ts:241`), `boardUrlsFor` uses `https://arbetsformedlingen.se/platsbanken/annonser`
+  (`server/companySeoSources.ts:87`), and the reader keeps only hits naming the requested employer
+  (`server/jobSources/officialFeeds.ts:112-131`).
+  **Not passed, live readback:** no Swedish public-agency company or `jobtech` source is live —
+  `GET /api/companies/search?q=arbetsformedlingen` and `q=skatteverket` return no companies, the 875-company
+  `/api/companies` list has none, `GET /api/companies/arbetsformedlingen/jobs` answers 404 `Unknown company`,
+  `GET /api/jobs/results?q=Arbetsf%C3%B6rmedlingen` returns `total: 0`, and the 269 live `location=Sweden` jobs
+  belong to 32 hosted-board companies (legora through salesforce), none from JobTech. An operator must create a
+  Swedish public-agency company and a verified `jobtech` source after deploy (the admin create route requires an
+  existing company and a board proof read with at least one posting).
+  **Not passed, company door:** §3.17's "no referral request where no referrer can exist" conflicts with D-439,
+  D-501 (1) and D-363 (live `/explore/legora` still shows "Request now · goes to Legora employees as they join");
+  this leg waits on the owner's ruling.
+  Row stays `todo`; per D-1209 its branch moves to `agent/queue/jobs-official-feeds-wire-20261224` in the same
+  commit (no row owns the remaining legs, `dependsOn` unchanged). Next session should report blocked rather than rebuild.
+- `JOBS-official-feeds-wire`: **unblock — D-1221** — new-provider-19/deepseekv4.1-flash-1214 · 4313 — 2026-12-24 — branch `agent/architect/jobs-official-feeds-wire-20261224` (D-200, D-1028). The block is answered: the wiring is merged and live (PR #4323, `5cc37260a`); the company door keeps the D-439 request door (D-439, D-501 (1), D-363 win over §3.17's "no referral request" line; the company-door acceptance is the existing D-439 door); the only remaining leg is the live readback, which needs an administrator session on production to create a Swedish public-agency company and a verified `jobtech` source and read back `/api/jobs/results` and the company page. Row stays `todo` with `needsAccess: "admin-session"` and `syncedTo: D-1221`.

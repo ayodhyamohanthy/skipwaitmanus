@@ -2,9 +2,11 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { oneRequestSentence } from "@shared/referrerPresenceCopy";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
@@ -134,12 +136,22 @@ describe("Find a referral directory", () => {
     window.localStorage.removeItem("skipwait:cookie-consent");
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Find your company" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Job title, company or job link" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
     expect(document.querySelector("[data-goal-bottom-bar]")).toBeTruthy();
     window.localStorage.removeItem("skipwait:cookie-consent");
+  });
+  it("D-506: names the search box for what it searches, never \"Search companies\"", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Get referred.")).toBeTruthy();
+    const boxes = screen.getAllByRole("searchbox");
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(box.getAttribute("aria-label")).toBe("Job title, company or job link");
+    expect(screen.queryByRole("searchbox", { name: "Search companies" })).toBeNull();
+    expect(screen.getByText("Search a job title, a company or paste a job link.")).toBeTruthy();
   });
   it("keeps the desktop cookie choices as the floating card with its reserved space", async () => {
     stubDirectory();
@@ -165,19 +177,18 @@ describe("Find a referral directory", () => {
     expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
     const firstStep = document.getElementById(GOAL_NEXT_STEP_HEADING_ID)?.closest("section");
     if (!firstStep) throw new Error("no first step");
-    const commit = screen.getByRole("button", { name: "Find your company" });
+    const commit = screen.getByRole("button", { name: "Search" });
     const follows = (earlier: Node, later: Node) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
     // Reading and tab order: the search and its commit, then the notice, then the rest of the page.
     expect(firstStep.contains(notice)).toBe(false);
     expect(follows(commit, notice)).toBe(true);
     expect(follows(notice, screen.getByRole("group", { name: "Filter companies" }))).toBe(true);
-    // It sits below the results slot (which renders between the first step and this line), so a search's
-    // results are never pushed under the notice.
+    // Results precede the search bar; the cookie notice follows both.
     expect(notice.nextElementSibling?.textContent).toBe(`${FREE_ASKS_CHIP}.`);
     fireEvent.click(within(notice).getByRole("button", { name: "Essential only" }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Find your company" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
     window.localStorage.removeItem("skipwait:cookie-consent");
   });
   it("renders the goal directory in alphabetical order from GET /api/companies", async () => {
@@ -216,7 +227,7 @@ describe("Find a referral directory", () => {
     stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     fireEvent.change(search, { target: { value: "tcs" } });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
     expect(screen.queryByRole("link", { name: /^Wipro / })).toBeNull();
@@ -272,7 +283,7 @@ describe("Find a referral directory", () => {
     const list = screen.getByRole("list", { name: "Companies" });
     fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
     expect(within(list).getAllByRole("link")).toHaveLength(48);
-    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     fireEvent.change(search, { target: { value: "Company 0" } });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^9 companies$/);
     expect(within(list).getAllByRole("link")).toHaveLength(9);
@@ -323,7 +334,7 @@ describe("Find a referral directory", () => {
     stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: "zzz-no-such-company" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: "zzz-no-such-company" } });
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
     expect(screen.getByText("Try a wider search. If your company is missing, request it and we’ll open the door.")).toBeTruthy();
     expect(screen.queryAllByRole("link", { name: /open to requests|not open yet/ })).toHaveLength(0);
@@ -420,6 +431,50 @@ describe("Explore company door (goal, W2)", () => {
     expect(go).not.toHaveBeenCalledWith(expect.stringContaining("/ask"), expect.anything());
   });
 
+  it("names each posted role's ask button for that role, so a screen reader can tell them apart", async () => {
+    const posts = [
+      { id: 31, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Product Designer", targetRoleUrl: null, location: "Bengaluru", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+      { id: 32, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Backend Engineer", targetRoleUrl: null, location: "Hyderabad", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+    ];
+    stubDirectory(ALL_OPEN, posts);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    // Measured on /explore/razorpay, 22 Dec 2026: 26 ask buttons, every one named "Ask for a referral", so the
+    // list is unusable with a screen reader. Each button now names its own role.
+    const names = (await screen.findAllByRole("button", { name: /^Ask for a referral for / })).map(button => button.getAttribute("aria-label"));
+    expect(names).toContain("Ask for a referral for Product Designer");
+    expect(names).toContain("Ask for a referral for Backend Engineer");
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("says a company has no verified referrer yet, and where a request there goes, instead of implying one exists (P0, 22 Dec 2026)", async () => {
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: "none" as const } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.getByText("Your request stays private while it waits, and nothing is spent until an employee can see it.")).toBeTruthy();
+    expect(screen.queryByText(/One request to a verified employee of this company/)).toBeNull();
+  });
+
+  it("never claims a verified employee exists when the company carries no presence at all (P0, 22 Dec 2026)", async () => {
+    // The defect the coordinator saw on the served page: with no presence on the company, the old line claimed a
+    // verified employee regardless of whether one had ever joined, and it did so signed out as well as signed in.
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: undefined as unknown as "present" } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.queryByText(/One request to a verified employee/)).toBeNull();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
+  });
+
+  it("keeps the one-request line for a company that does have a verified referrer", async () => {
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: "present" as const } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
+  });
+
   it("a linkless post after a linked one never keeps the stale link or pass check, and carries no post identity (D-174 sequence)", async () => {
     const posts = [
       { id: 21, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Product Designer", targetRoleUrl: "https://careers.wipro.com/jobs/design", location: "Bengaluru", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
@@ -469,7 +524,7 @@ describe("Explore company door (goal, W2)", () => {
     expect(await heroName()).toBeTruthy();
     // D-176: no open/not-open pill; the goal line and the commit carry the truth.
     expect(screen.queryByText("People open to referral requests")).toBeNull();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
@@ -503,7 +558,7 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.queryByText(COVERAGE_WAIT_REASON)).toBeNull();
     const commit = screen.getByRole("button", { name: "Ask for a referral" });
     expect(commit.getAttribute("data-g-primary")).toBe("true");
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
   });
 
@@ -512,7 +567,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     expect(await heroName()).toBeTruthy();
     expect(screen.queryByText(COVERAGE_WAIT_REASON)).toBeNull();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(COVERAGE_WAIT_REASON.includes("credit")).toBe(false);
     expect(COVERAGE_WAIT_REASON.toLowerCase().includes("asks")).toBe(false);
   });
@@ -625,7 +680,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     expect(await screen.findByText("QA Walk-in Role")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     // No claim section, no directory-only facts or sections invented for an opening-only page.
-    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Company dashboard" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Company responsiveness" })).toBeNull();
     expect(paths(fetchMock).some(path => path.includes("/jobs"))).toBe(false);
     expect(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByText(MONEY_SENTENCE)).toBeTruthy();
@@ -673,9 +728,9 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
-    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
+    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(container).toBeTruthy();
   });
 
@@ -683,8 +738,8 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Unlisted Widgets" } });
-    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Unlisted Widgets" } });
+    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" }));
     expect(go).toHaveBeenCalledWith("/ask");
     expect(container).toBeTruthy();
   });
@@ -696,11 +751,11 @@ describe("Goal redesign of the find surfaces", () => {
     try {
       renderWithQuery(<Explore />);
       await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
-      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Engineer in Bengaluru" } });
+      fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Engineer in Bengaluru" } });
       expect(window.location.pathname).toBe("/explore");
       expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer in Bengaluru");
       expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
-      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "" } });
+      fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "" } });
       expect(new URLSearchParams(window.location.search).get("q")).toBeNull();
       expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
     } finally {
@@ -718,9 +773,9 @@ describe("Goal redesign of the find surfaces", () => {
       return json(404, { error: "not found" });
     }));
     const { container } = renderWithQuery(<Explore />);
-    await screen.findByRole("button", { name: "Find your company" });
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
-    const commit = within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" });
+    await screen.findByRole("button", { name: "Search" });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
+    const commit = within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" });
     expect(commit.getAttribute("aria-disabled")).toBe("true"); // the commit waits, honestly
     fireEvent.click(commit);
     expect(go).not.toHaveBeenCalledWith("/ask");
@@ -734,8 +789,8 @@ describe("Goal redesign of the find surfaces", () => {
     }));
     const { container } = renderWithQuery(<Explore />);
     await screen.findByText("We couldn’t load companies.");
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
-    const commit = within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
+    const commit = within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" });
     expect(commit.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(commit);
     expect(go).not.toHaveBeenCalledWith("/ask");
@@ -747,8 +802,8 @@ describe("Goal redesign of the find surfaces", () => {
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro has no Design function; the query still matches
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
-    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
+    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" }));
     expect(go).not.toHaveBeenCalledWith("/ask");
     expect(container).toBeTruthy();
   });
@@ -776,9 +831,9 @@ describe("Goal redesign of the find surfaces", () => {
     const { container } = renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro has no Design function
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
-    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
+    fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { state: { exploreDrawer: true } });
     expect(container).toBeTruthy();
   });
 
@@ -787,9 +842,9 @@ describe("Goal redesign of the find surfaces", () => {
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro and TCS have no Design function
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "technology services" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "technology services" } });
     const step = screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL });
-    expect(within(step).getByRole("button", { name: "Find your company" }).getAttribute("aria-disabled")).toBe("true");
+    expect(within(step).getByRole("button", { name: "Search" }).getAttribute("aria-disabled")).toBe("true");
     expect(within(step).getByText("Clear the filters to see matching companies.")).toBeTruthy();
   });
 
@@ -811,11 +866,11 @@ describe("Goal redesign of the find surfaces", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "false");
     const off = renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." });
-    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Company dashboard" })).toBeNull();
     off.unmount();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
-    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
   });
 
@@ -826,7 +881,7 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
-    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/verify");
@@ -838,7 +893,7 @@ describe("Goal redesign of the find surfaces", () => {
     authState.isSignedIn = false;
     accessState.status = "signed-out";
     renderWithQuery(<ExploreCompany />);
-    await screen.findByRole("link", { name: "Claim this company" });
+    await screen.findByRole("link", { name: "Company dashboard" });
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/refer");
   });
@@ -928,7 +983,7 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     await screen.findByTestId("goal-directory-summary");
     return screen.getByTestId("search-dual-bar");
   };
-  const words = () => screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement;
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
   const place = () => screen.getByRole("combobox", { name: "Your location" }) as HTMLInputElement;
   afterEach(() => {
     flags.typeahead = false;
@@ -938,11 +993,11 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
 
   it("holds the words, a place field and the one black commit in one bordered pill", async () => {
     const bar = await barOf();
-    expect(within(bar).getByRole("combobox", { name: "Search companies" })).toBeTruthy();
+    expect(within(bar).getByRole("combobox", { name: "Job title, company or job link" })).toBeTruthy();
     expect(within(bar).getByRole("combobox", { name: "Your location" })).toBeTruthy();
     expect(words().placeholder).toBe("Job title, company or job link");
     expect(place().placeholder).toBe("City, country or Remote");
-    const commit = within(bar).getByRole("button", { name: "Find your company" });
+    const commit = within(bar).getByRole("button", { name: "Search" });
     expect(commit.getAttribute("data-g-primary")).toBe("true");
     expect(bar.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     // One bordered pill: the hairline divider sits between the words and the place (border-g-hairline).
@@ -992,6 +1047,24 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(empty.textContent).not.toContain("stripe careers job link");
   });
 
+  it("D-463: with no selected place, announces the server's inline city miss once before other jobs and the search bar", async () => {
+    searchState.value = "?q=product%20manager%20in%20bengaluru";
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product manager in bengaluru", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Manager", locations: ["Pune"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none", locationMatch: false }],
+      locationResult: { location: "bengaluru", state: "none", query: "product manager" },
+    } });
+    renderWithQuery(<Explore />);
+    const otherJobs = await screen.findByRole("list", { name: "Matching jobs in other locations" });
+    expect(place().value).toBe("");
+    expect(paths(fetchMock).filter(path => path.startsWith("/api/search?"))).toEqual(["/api/search?q=product+manager+in+bengaluru&locationDetails=1&typos=1"]);
+    const notice = screen.getByTestId("universal-search-no-location-jobs");
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(notice.textContent).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+    expect(notice.compareDocumentPosition(otherJobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(otherJobs.compareDocumentPosition(screen.getByTestId("search-dual-bar")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
     await barOf();
     fireEvent.change(place(), { target: { value: "Pune" } });
@@ -1012,6 +1085,7 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     } });
     renderWithQuery(<Explore />);
     await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
     expect(paths(fetchMock).find(path => path.startsWith("/api/search"))).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1&typos=1");
     expect(words().value).toBe("Engineer in Bengaluru");
     expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
@@ -1122,14 +1196,60 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
   });
 
-  it("carries a pasted job link with no open catalog job to /ask?jobUrl=", async () => {
-    const link = "https://boards.greenhouse.io/stripe/jobs/777";
+  it.each([
+    { source: "catalog", action: "Enter", length: 200 },
+    { source: "preview", action: "click", length: 201 },
+    { source: "catalog", action: "click", length: 300 },
+    { source: "preview", action: "Enter", length: 2048 },
+  ])("$action keeps the role and full $length-character pasted $source posting ahead of company suggestions", async ({ action, source, length }) => {
+    const user = userEvent.setup();
+    const link = "https://careers.tcs.com/jobs/701?team=design%20systems&ref=a%2Bb&source=".padEnd(length, "x");
+    const title = "Product Designer";
+    const posting = { companySlug: "tcs", companyName: "TCS" };
+    const { openToReferrals: _open, ...suggestion } = company("tcs");
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-link", query: link, companies: [{ ...suggestion, referrerPresence: "present" }], discovered: [], catalogState: "ok",
+      jobs: source === "catalog" ? [{ ...posting, id: 701, title, locations: ["Bengaluru"], applyUrl: link, publishedAt: null, level: 5, referrerPresence: "present" }] : [],
+      jobLink: source === "preview" ? { ...posting, url: link, roleTitle: title, employerConfidence: "direct-domain", status: "fresh" } : null,
+    } });
+    renderWithQuery(<Explore />);
+    const box = words();
+    await user.click(box);
+    await user.paste(link);
+    expect(box.value).toBe(link);
+    await screen.findByRole("option", { name: "TCS" });
+    const searches = paths(fetchMock).filter(path => path.startsWith("/api/search?"));
+    expect(searches.map(path => new URL(path, "https://skipwait.me").searchParams.get("q"))).toEqual([link]);
+    const result = within(screen.getByTestId("universal-search-results"));
+    expect(result.getByRole("link", { name: /Product Designer/ }).getAttribute("href")).toBe(link);
+    if (action === "Enter") await user.keyboard("{Enter}");
+    else await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
+    expect(go).not.toHaveBeenCalledWith("/explore/tcs");
+    const drawer = within(await screen.findByTestId("goal-drawer"));
+    expect(await drawer.findByText("TCS · Product Designer")).toBeTruthy();
+    const field = drawer.getByLabelText<HTMLInputElement>(/Job link/);
+    expect(field.value).toBe(link);
+    fireEvent.change(field, { target: { value: "https://careers.tcs.com/jobs/702" } });
+    expect(drawer.queryByText("TCS · Product Designer")).toBeNull();
+    // The same action must work on the mounted composer, not just during lazy loading.
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(drawer.getByText("TCS · Product Designer")).toBeTruthy();
+    expect(field.value).toBe(link);
+  });
+
+  it.each(["click", "Enter"])("%s carries an unmatched job link to the same /ask?jobUrl= destination as the fallback link", async action => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/777?source=profile&ref=a%2Bb";
     searchState.value = `?q=${encodeURIComponent(link)}`;
     stubDirectory(ALL_OPEN, [], { search: { kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
     renderWithQuery(<Explore />);
     const empty = await screen.findByTestId("company-search-no-match");
     expect(within(empty).getByRole("link", { name: "Request a referral with this job link" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
     expect(within(empty).queryByText(/Paste a https?:\/\//)).toBeNull();
+    if (action === "Enter") fireEvent.keyDown(words(), { key: "Enter" });
+    else fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
   it("shows no place field when the universal search is off: there is nothing to rank there", async () => {
@@ -1138,12 +1258,12 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
     const bar = screen.getByTestId("search-dual-bar");
-    expect(within(bar).getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
+    expect(within(bar).getByRole("searchbox", { name: "Job title, company or job link" })).toBeTruthy();
     expect(within(bar).queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Your location" })).toBeNull();
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
-    expect((screen.getByRole("searchbox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Stripe");
+    expect((screen.getByRole("searchbox", { name: "Job title, company or job link" }) as HTMLInputElement).value).toBe("Stripe");
   });
 });
 
@@ -1171,18 +1291,32 @@ describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
     expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer", "", "Remote")).toBe("/explore?location=Remote");
   });
 
-  it("a shared /explore?q=Engineer&location=Bengaluru link opens in Bengaluru and saves it", async () => {
+  it("a shared /explore location overrides the saved city, ranks its jobs first and carries through to /jobs", async () => {
     window.localStorage.setItem("skipwait:preferred-location", "Mumbai");
     window.localStorage.setItem("skipwait:preferred-location-source", "typed");
     searchState.value = "?q=Engineer&location=Bengaluru";
     window.history.replaceState(null, "", "/explore?q=Engineer&location=Bengaluru");
-    stubDirectory();
+    const job = { companySlug: "wipro", companyName: "Wipro", publishedAt: null, level: 5, referrerPresence: "none" };
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "Engineer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      locationResult: { location: "Bengaluru", state: "matched" },
+      jobs: [
+        { ...job, id: 1, title: "Cloud Engineer", locations: ["Pune"], applyUrl: "https://wipro.com/careers/1", locationMatch: false },
+        { ...job, id: 2, title: "Software Engineer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/2", locationMatch: true },
+      ],
+    } });
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    expect((screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Engineer");
+    expect((screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement).value).toBe("Engineer");
     expect(place().value).toBe("Bengaluru");
     expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
     expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
+    const local = await screen.findByText("Software Engineer");
+    expect(local.compareDocumentPosition(screen.getByText("Cloud Engineer")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/jobs?q=Engineer&loc=Bengaluru");
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
   it("typing, picking a Try: chip and clearing the location keep the URL in step", async () => {
@@ -1201,9 +1335,8 @@ describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
   });
 });
 
-// SEARCH-job-title-word-company (D-802): a job-title word ("sales") with a directory suggestion that
-// merely starts with it ("Salesloft") is still a job-title answer, so Enter and Find take the first job's
-// company and link instead of opening the prefix suggestion; an exact company answer still opens it.
+// D-802 and SPEC-first-ask A: a prefix suggestion is not a company selection. Only an
+// explicit choice of a company or a role should take the seeker away from the jobs.
 describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () => {
   const salesloft = {
     slug: "salesloft", name: "Salesloft", initials: "SL", industry: "Software", location: "Remote",
@@ -1223,35 +1356,90 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
   const typeSales = async () => {
     stubDirectory(ALL_OPEN, [], { search: salesAnswer });
     renderWithQuery(<Explore />);
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "sales" } });
     await screen.findByRole("option", { name: "Salesloft" });
     return box;
   };
 
-  it("Enter opens the first job's company with its link, not /explore/salesloft", async () => {
+  it.each(["Enter", "Search"])("%s carries a job-title answer to the roles, not to the first hit's company", async action => {
     const box = await typeSales();
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    if (action === "Enter") fireEvent.keyDown(box, { key: "Enter" });
+    else fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/jobs?q=sales");
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).not.toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
     expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
-    const drawer = await screen.findByTestId("goal-drawer");
-    expect((within(drawer).getByLabelText(/Job link/) as HTMLInputElement).value).toBe(salesJob.applyUrl);
+    expect(screen.queryByTestId("goal-drawer")).toBeNull();
   });
 
-  it("Find opens the first job's company with its link, not /explore/salesloft", async () => {
+  it("requesting a referral from a title result opens that role with its posting link", async () => {
     await typeSales();
-    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
-    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
-    expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
+    fireEvent.click(screen.getByRole("button", { name: `Ask for a referral for ${salesJob.title} at TCS` }));
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { state: { exploreDrawer: true } });
+    expect(go).toHaveBeenCalledTimes(1);
+    const drawer = within(await screen.findByTestId("goal-drawer"));
+    expect(await drawer.findByText(`TCS · ${salesJob.title}`)).toBeTruthy();
+    expect(drawer.getByLabelText<HTMLInputElement>(/Job link/).value).toBe(salesJob.applyUrl);
+  });
+
+  it("Enter honors a highlighted company instead of running the title search", async () => {
+    const box = await typeSales();
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { name: "Salesloft" }).id);
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/salesloft");
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("Search opens the exact company, never a different company's job", async () => {
+    stubDirectory(ALL_OPEN, [], { search: { ...salesAnswer, kind: "company-name", query: "Salesloft" } });
+    renderWithQuery(<Explore />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Salesloft" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=salesloft", { state: { exploreDrawer: true } });
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
   it("an exact Salesloft company answer still opens /explore/salesloft on Enter", async () => {
     stubDirectory(ALL_OPEN, [], { search: { ...salesAnswer, kind: "company-name", query: "Salesloft", jobs: [] } });
     renderWithQuery(<Explore />);
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "Salesloft" } });
     await screen.findByRole("option", { name: "Salesloft" });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(go).toHaveBeenCalledWith("/explore/salesloft");
+  });
+});
+
+// PERF-explore-company-logos (D-1220, #4992): a discovered company's logo is served from our own
+// origin (/company-logo/...), never hotlinked from commons.wikimedia.org; with no logo the row keeps
+// the company initial.
+describe("discovered company logo (PERF-explore-company-logos)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => { flags.typeahead = false; });
+  const answer = (discovered: unknown[]) => ({ kind: "company-name", query: "google", companies: [], discovered, jobLink: null, jobs: [], catalogState: "ok" });
+  const typeGoogle = async (discovered: unknown[]) => {
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: answer(discovered) });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    return { fetchMock, option };
+  };
+
+  it("renders the same-origin logo path and makes no third-party request", async () => {
+    const { fetchMock, option } = await typeGoogle([{ name: "Google", domain: "google.com", logoUrl: "/company-logo/Google_2015_logo.svg", source: "wikidata" }]);
+    const img = option.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("/company-logo/Google_2015_logo.svg");
+    expect(option.innerHTML).not.toContain("commons.wikimedia.org");
+    expect(paths(fetchMock).some(path => /^https?:\/\//.test(path))).toBe(false);
+  });
+
+  it("shows the company initial when no logo is served", async () => {
+    const { option } = await typeGoogle([{ name: "Google", domain: "google.com", source: "wikidata" }]);
+    expect(within(option).getByTestId("company-discovery-initial")).toBeTruthy();
+    expect(option.querySelector("img")).toBeNull();
   });
 });

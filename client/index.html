@@ -21,95 +21,61 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
-    <!-- The owner-approved landing (Dec 7) renders its headline in SW Instrument Sans 500; preloading both
-         weights keeps the h1 from a late font-swap repaint on slow networks, which would become the LCP. -->
-    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
-    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
+    <script>
+      // PERF-hero-static-island: the hero island is prerendered outside #root so it paints before React.
+      // A signed-in device must never see the public landing first (D-414 rule 2), so hide the island
+      // here, in <head>, before the body is parsed: no flash of the landing for a signed-in person.
+      (function () {
+        try {
+          if (localStorage.getItem("sw-signed-in") === "1") document.documentElement.classList.add("sw-signed-in");
+        } catch (e) {}
+      })();
+    </script>
+    <style>html.sw-signed-in #sw-hero-island{display:none}</style>
     <meta name="git-commit" content="%VITE_GIT_COMMIT_SHA%" />
     <meta name="application-name" content="skipwait.me" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>Get referred by a verified employee — skipwait.me</title>
-    <meta name="description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <title>Search jobs and ask a verified employee for a referral — skipwait.me</title>
+    <meta name="description" content="skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins." />
     <link rel="canonical" href="https://skipwait.me/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="skipwait.me" />
-    <meta property="og:title" content="Get referred by a verified employee — skipwait.me" />
-    <meta property="og:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <meta property="og:title" content="Search jobs and ask a verified employee for a referral — skipwait.me" />
+    <meta property="og:description" content="skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins." />
     <meta property="og:url" content="https://skipwait.me/" />
     <meta property="og:image" content="https://skipwait.me/brand/og-v2.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="skipwait.me: Get referred by a verified employee" />
+    <meta property="og:image:alt" content="skipwait.me: Search jobs and ask a verified employee for a referral" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Get referred by a verified employee — skipwait.me" />
-    <meta name="twitter:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <meta name="twitter:title" content="Search jobs and ask a verified employee for a referral — skipwait.me" />
+    <meta name="twitter:description" content="skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins." />
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
-    <script>
-      // Refs #2975: this runs in <head>, before the blocking stylesheet and entry script are discovered, so a slow
-      // phone starts its data request at HTML parse instead of waiting for the CSS download first.
-      // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
-      // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
-      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict). On a device
-      // where someone signed in (the app's sw-signed-in mark) but no referrer bundle loaded yet, it asks the ungated access
-      // check first and starts the gated bundle only when the server says a verified referrer whose session needs no
-      // work-email code (D-057), so a seeker never sends it (BUG-2089) and a signed-out device sends nothing.
-      try {
-        var homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1";
-        var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
-        if (homeHint && location.pathname === "/referrer-home") {
-          window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
-        } else if (homeHint && location.pathname === "/inbox") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
-        } else if (location.pathname === "/inbox" && localStorage.getItem("sw-signed-in") === "1") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
-            .catch(function () { return null; }) };
-        } else if (location.pathname === "/employer/billing" && localStorage.getItem("sw-signed-in") === "1") {
-          // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
-          // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
-          // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
-          window.__swEmployerBilling = { at: Date.now(),
-            account: fetch("/api/employer/account", { credentials: "include" }),
-            spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
-        } else if (location.pathname === "/requests") {
-          // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
-          // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
-          // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
-          // the shell and app download. Do not gate on the sw-signed-in localStorage hint: a valid cookie session
-          // can exist before this browser has ever run the app (live QA signs in by API; an email link opens a
-          // fresh tab), and that hint is absent there, so /requests used to fall back to the serial reads. The
-          // server enforces the session; a signed-out visit costs three tiny 401 GETs and shows the same sign-in
-          // prompt, while the page takes each signed-in answer once (fetchMyRequests, fetchOpenReferralInbox,
-          // fetchSkippyAvailable) and otherwise asks again.
-          window.__swRequests = { at: Date.now(),
-            mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
-            interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
-            skippy: fetch("/api/skippie/access", { credentials: "include" }) };
-          // PERF-requests-usable / BUG-2665: auth.me is the gate that holds every /requests line until
-          // it answers (isLoaded). Starting it here overlaps the server read with the shell and entry
-          // download; main.tsx takes this answer once for the matching cookie-authenticated batch and
-          // otherwise asks the server normally.
-          window.__swAuthMe = { at: Date.now(),
-            response: fetch("/api/trpc/auth.me?batch=1&input=" + encodeURIComponent('{"0":{"json":null,"meta":{"values":["undefined"]}}}'), { credentials: "include" }) };
-        } else if (location.pathname === "/explore") {
-          // PERF-phone-budget-2500 (#2239): /explore's directory and default-location reads start with the
-          // HTML, in parallel with the entry and route chunks, instead of after auth.me and the first render.
-          // The page takes each answer once (takePrefetchedExplore) and otherwise asks the server normally.
-          window.__swExplore = { at: Date.now(),
-            companies: fetch("/api/companies", { credentials: "same-origin" }),
-            location: fetch("/api/locations/default", { credentials: "same-origin" }) };
-        }
-      } catch (e) {}
+    <!-- PERF-phone-budget-2500-next: the early route-data prefetch is an external same-origin script so the
+         container's enforced CSP (script-src 'self') runs it exactly as Pages does; the inline copy it replaced
+         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script.
+         It also starts auth.me on every route, which wakes the API container (PERF-first-api-cold-start, D-1024). -->
+    <script src="/sw-prefetch.js" async></script>
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Search jobs and ask a verified employee for a referral. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
-      <script type="application/ld+json">
-      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
-    </script>
+    <!-- Cloudflare Web Analytics, the field-data source docs/DESIGN-BENCHMARK-AUDIT.md section 12 records:
+         lab numbers cannot show real-user LCP or INP. script-src already allows
+         static.cloudflareinsights.com (functions/_middleware.ts) and the beacon posts to the same origin,
+         so connect-src 'self' covers it. -->
+    <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}'></script>
   </head>
   <body>
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
+    <!-- The owner-approved landing (Dec 7) renders its headline in SW Instrument Sans 500. Preloading both weights
+         starts them with the page, so the h1 swaps from its metric-matched fallback early instead of late on a slow
+         network. PERF-landing-perf: they are declared here, first in <body>, not in <head>: Chrome holds the first
+         paint (up to about 100 ms) while a font preload from <head> is loading, and the hero island needs no font to
+         paint. From here the preload scanner still fetches them as early, and the paint no longer waits. -->
     <a id="sw-skip-link" class="sw-skip-link" href="#main-content">Skip to main content</a>
     <style>html.sw-boot #root{visibility:hidden}</style>
     <script>
@@ -117,10 +83,18 @@
       // or half-built pieces. A hard timer guarantees the page is never left hidden.
       document.documentElement.classList.add("sw-boot");
       window.__swReveal = function () {
+        // PERF-landing-perf: the landings paint their hero from inlined rules (style[data-sw-critical]) and load
+        // the stylesheet just before #root, so a failsafe timer below can fire while it is still loading. #root
+        // waits for it instead of showing unstyled; the script after that link sets __swCssReady once the
+        // stylesheet has loaded or failed, then reveals.
+        if (!window.__swCssReady && document.querySelector("style[data-sw-critical]")) { window.__swRevealWanted = true; return; }
         document.documentElement.classList.remove("sw-boot");
         document.documentElement.classList.remove("sw-static-shell-visible");
         var shell = document.getElementById("sw-static-shell");
         if (shell && shell.parentNode) shell.parentNode.removeChild(shell);
+        // PERF-jobs-lighthouse: the /jobs first screen painted from the inlined rules; the app replaces it.
+        var firstScreen = document.getElementById("sw-jobs-first-screen");
+        if (firstScreen && firstScreen.parentNode) firstScreen.parentNode.removeChild(firstScreen);
       };
       // If the app bundle never even parses (blocked or failed script), reveal the static
       // snapshot after 2.5s so the page still has content. If the bundle IS alive but simply
@@ -147,10 +121,64 @@
       };
       // PERF-prerender-remount-lcp: when the body's early reveal is waiting for the brand font, that
       // script's own 1.8 s failsafe owns the reveal; this timer must not paint fallback text first.
-      setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && !document.getElementById("sw-jobs-first-screen") && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      // BOOT-failsafe-visible (owner, 22 Dec 2026): `html.sw-boot #root{visibility:hidden}` made every failure to
+      // mount invisible by construction - a person got a white page and the skip link, with no error, no reload and
+      // no clue, and we got no signal either. Eight seconds is the wait: the app needs its first API round trip
+      // before it can mount (auth.me is the first call on every route), so a shorter timer would fire on a page
+      // that is slow but working. This is the number; do not shorten it without measuring that first call.
+      var MOUNT_FAILSAFE_MS = 8000;
+      setTimeout(function () {
+        if (window.__swMounted) return;
+        // The app never mounted: reveal, and say so instead of leaving an empty page. React renders into #root, so
+        // a late mount replaces this block on its own.
+        window.__swReveal();
+        var root = document.getElementById("root");
+        if (root && !root.firstChild) {
+          root.setAttribute("data-sw-mount-failed", "1");
+          var box = document.createElement("div");
+          box.setAttribute("role", "alert");
+          box.style.cssText = "max-width:34rem;margin:4rem auto;padding:0 1rem;font:16px/1.5 system-ui,sans-serif";
+          var heading = document.createElement("p");
+          heading.style.cssText = "font-weight:600;margin:0 0 .5rem";
+          heading.textContent = "This page did not finish loading.";
+          var body = document.createElement("p");
+          body.style.cssText = "margin:0 0 1rem";
+          body.textContent = "Something on our side stopped the page from starting. Reloading usually fixes it.";
+          var retry = document.createElement("button");
+          retry.type = "button";
+          retry.textContent = "Reload the page";
+          retry.style.cssText = "padding:.6rem 1rem;border:1px solid currentColor;border-radius:6px;background:none;font:inherit;cursor:pointer";
+          retry.onclick = function () { location.reload(); };
+          box.appendChild(heading); box.appendChild(body); box.appendChild(retry);
+          root.appendChild(box);
+        }
+        // Report it if the SDK is alive. A bundle that never parsed cannot report through itself, which is why the
+        // visible error above matters more than this line: the page tells the person, and the deploy check tells us.
+        try {
+          if (window.Sentry && typeof window.Sentry.captureMessage === "function") {
+            window.Sentry.captureMessage("app did not mount within " + MOUNT_FAILSAFE_MS + "ms", { level: "error", tags: { boot: "mount_failsafe" } });
+          }
+        } catch (e) {}
+      }, MOUNT_FAILSAFE_MS);
       setTimeout(window.__swReveal, 12000);
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>
+    <div id="sw-hero-island" data-sw-island="hero" data-sw-island-canonical="/"></div>
+    <script>
+      // PERF-hero-static-island: Pages serves this document for every route without its own shell, so the
+      // island is only kept on the page whose canonical path is this one (BOOT-no-wrong-snapshot). Removed
+      // synchronously, before the parser reaches the app bundle, so no other route ever paints the hero.
+      (function () {
+        try {
+          var island = document.getElementById("sw-hero-island");
+          if (!island) return;
+          var trim = function (p) { return p.length > 1 ? p.replace(/\/+$/, "") : p; };
+          var canonical = trim(island.getAttribute("data-sw-island-canonical") || "/");
+          if (trim(location.pathname) !== canonical) island.parentNode.removeChild(island);
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <div id="sw-static-shell" aria-hidden="true">
       <div class="sw-static-frame">
@@ -173,11 +201,14 @@
           if (!root) return;
           var path = location.pathname.replace(/\/+$/, "") || "/";
           var isLanding = path === "/" || path === "/es" || path === "/pt-br";
+          // PERF-jobs-lighthouse: the /jobs first screen is already the early content; #root waits for React.
+          var firstScreen = Boolean(document.getElementById("sw-jobs-first-screen"));
           var own = typeof window.__swSnapshotIsThisPage === "function" && window.__swSnapshotIsThisPage();
           var hasContent = Boolean(root.querySelector("main")) || (root.textContent || "").trim().length > 0;
           var signedIn = false;
           try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
           if (own && hasContent && !isLanding && !window.__swLandingEarly) {
+            if (firstScreen) return;
             window.__swSnapshotEarly = true;
             var shown = false;
             var show = function () {
@@ -194,7 +225,11 @@
             Promise.all(["400", "500", "600", "700"].map(function (w) {
               return fonts.load(w + ' 1em "Instrument Sans"', "Abc 123 skipwait.me").catch(function () {});
             })).then(show, show);
-            setTimeout(show, 1800);
+            // Refs #4987: the streamed /jobs snapshot can arrive after a slow stylesheet, so cap its font
+            // wait at the 2.5 s navigation deadline; otherwise the snapshot stayed hidden until React mounted.
+            var jobsSnapshot = Boolean(root.querySelector('[data-skipwait-snapshot="jobs"]'));
+            var failsafe = jobsSnapshot && typeof bootNow === "function" ? Math.max(0, 2500 - bootNow()) : 1800;
+            setTimeout(show, failsafe);
             return;
           }
           if (isLanding) {
@@ -203,7 +238,7 @@
             if (signedIn && !window.__swLandingEarly) document.documentElement.classList.add("sw-static-shell-visible");
             return;
           }
-          document.documentElement.classList.add("sw-static-shell-visible");
+          if (!firstScreen) document.documentElement.classList.add("sw-static-shell-visible");
         } catch (e) {
           document.documentElement.classList.add("sw-static-shell-visible");
         }

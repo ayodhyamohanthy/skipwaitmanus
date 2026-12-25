@@ -3,7 +3,7 @@
 // requested with `fetched: false`, so the composer can stay silent instead of
 // claiming "We could not reach this job link." for a link it never asked for.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { extractRoleTitle, previewJobLink, resetJobLinkPreviewCache } from "./jobLinkPreview";
+import { extractRoleTitle, isJobPostingUrl, previewJobLink, resetJobLinkPreviewCache } from "./jobLinkPreview";
 
 const page = (head: string) => `<!doctype html><html><head>${head}</head><body><main>role</main></body></html>`;
 const ld = (value: unknown) => `<script type="application/ld+json">${JSON.stringify(value)}</script>`;
@@ -239,5 +239,124 @@ describe("extractRoleTitle metadata scanner regressions", () => {
   it("reads quoted and unquoted metadata values after attributes without values", () => {
     expect(extractRoleTitle(page('<meta disabled property=og:title content="Design &amp; Research">'))).toBe("Design & Research");
     expect(extractRoleTitle(page("<meta disabled name='og:title' content=Engineer>"))).toBe("Engineer");
+  });
+});
+
+describe("ASK-careers-page-role-title: a page title is a role title only from a job posting", () => {
+  const careerTitle = "Stripe Careers | Shape the Future of the Global Economy";
+  const boardTitle = "Robinhood is hiring! Join our team and help us democratize finance for all.";
+
+  it("names one job posting only for a job id path segment or a job id query parameter", () => {
+    expect(isJobPostingUrl("https://boards.greenhouse.io/robinhood/jobs/999999999")).toBe(true);
+    expect(isJobPostingUrl("https://boards.greenhouse.io/robinhood")).toBe(false);
+    expect(isJobPostingUrl("https://stripe.com/careers")).toBe(false);
+    expect(isJobPostingUrl("https://stripe.com/jobs/2")).toBe(true);
+    expect(isJobPostingUrl("https://stripe.com/jobs/search?gh_jid=8447237")).toBe(true);
+    expect(isJobPostingUrl("https://stripe.com/careers/7200090e-a3fe-49f4-8e02-f2df58d46d1a")).toBe(true);
+    expect(isJobPostingUrl("https://careers.microsoft.com/v2/global/en/home.html")).toBe(false);
+    expect(isJobPostingUrl("not a url")).toBe(false);
+  });
+
+  it("rejects a careers page or board page title and keeps a JSON-LD JobPosting title", () => {
+    expect(extractRoleTitle(page(title(careerTitle)), undefined, { jobPostingUrl: false })).toBeUndefined();
+    expect(extractRoleTitle(page(og(boardTitle)), undefined, { jobPostingUrl: false })).toBeUndefined();
+    const posting = page(ld({ "@context": "https://schema.org", "@type": "JobPosting", title: "Senior Designer" }) + title(careerTitle));
+    expect(extractRoleTitle(posting, undefined, { jobPostingUrl: false })).toBe("Senior Designer");
+    expect(extractRoleTitle(page(title("Analyst")), undefined, { jobPostingUrl: true })).toBe("Analyst");
+  });
+
+  it("rejects a careers/board page phrase even when the URL carries a job id", () => {
+    expect(extractRoleTitle(page(title(boardTitle)), undefined, { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Acme Careers")), undefined, { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Open roles at Acme")), undefined, { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Microsoft Careers Stage")), undefined, { jobPostingUrl: true })).toBeUndefined();
+  });
+
+  it("previews a careers page without calling its slogan the role title", async () => {
+    const url = "https://stripe.com/careers";
+    const fetcher = vi.fn(async () => body(url, page(og(careerTitle) + title(careerTitle))));
+    const result = await previewJobLink(url, async () => "stripe.com", fetcher);
+    expect(result.roleTitle).toBeUndefined();
+    expect(result).toMatchObject({ status: "fresh", fetched: true, companyDomain: "stripe.com", canonicalUrl: url });
+    expect(result.reason).toBe("Company identified from the job link.");
+  });
+
+  it("previews a board page and a dead job link redirected to the board without a slogan title", async () => {
+    const board = "https://boards.greenhouse.io/robinhood";
+    const boardResult = await previewJobLink(board, async () => "robinhood.com", async () => body(board, page(og(boardTitle) + title(boardTitle))));
+    expect(boardResult.roleTitle).toBeUndefined();
+    expect(boardResult).toMatchObject({ fetched: true, status: "fresh" });
+    const dead = "https://boards.greenhouse.io/robinhood/jobs/999999999";
+    const deadResult = await previewJobLink(dead, async () => "robinhood.com", async () => body("https://careers.robinhood.com/", page(og(boardTitle) + title("Home"))));
+    expect(deadResult.roleTitle).toBeUndefined();
+    expect(deadResult.canonicalUrl).toBe(dead);
+  });
+
+  it("still takes a job title from a JSON-LD posting, a /jobs/2 URL and a gh_jid URL", async () => {
+    const ldResult = await previewJobLink("https://stripe.com/careers", async () => "stripe.com", async () => body("https://stripe.com/careers",
+      page(ld({ "@type": "JobPosting", title: "Senior Designer" }) + title(careerTitle))));
+    expect(ldResult.roleTitle).toBe("Senior Designer");
+    const direct = await previewJobLink("https://careers.roletitle.test/jobs/2", async () => "roletitle.test", async () => body("https://careers.roletitle.test/jobs/2", page(title("Analyst"))));
+    expect(direct.roleTitle).toBe("Analyst");
+    const gh = "https://stripe.com/jobs/search?gh_jid=8447237";
+    const ghResult = await previewJobLink(gh, async () => "stripe.com", async () => body(gh, page(title("People Support Associate"))));
+    expect(ghResult.roleTitle).toBe("People Support Associate");
+  });
+});
+
+describe("ASK-role-title-slogan: a job posting's page title is never a slogan or a generic word", () => {
+  it("rejects a slogan page title even from a job-posting URL", () => {
+    expect(extractRoleTitle(page(title("We're hiring | Harness")), "Harness", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(og("We're hiring | Harness")), "Harness", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("We’re hiring | Harness")), "Harness", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("We are hiring | Harness")), "Harness", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Now hiring | Acme")), "Acme", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Hiring now | Acme")), "Acme", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Start your career at Acme")), "Acme", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Find your next role at Acme")), "Acme", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Job opportunities at Acme")), "Acme", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(title("Apply now | Acme")), "Acme", { jobPostingUrl: true })).toBeUndefined();
+  });
+
+  it("rejects a generic page title even from a job-posting URL", () => {
+    expect(extractRoleTitle(page(title("Positions")), "JFrog", { jobPostingUrl: true })).toBeUndefined();
+    expect(extractRoleTitle(page(og("Positions")), "JFrog", { jobPostingUrl: true })).toBeUndefined();
+    for (const generic of ["Openings", "Vacancies", "Jobs", "Careers", "Home", "Stage", "Search", "Results", "Job search", "Job board", "Apply", "Application"]) {
+      expect(extractRoleTitle(page(title(generic)), undefined, { jobPostingUrl: true })).toBeUndefined();
+    }
+  });
+
+  it("trims a site-name or slogan suffix after a real role title", () => {
+    expect(extractRoleTitle(page(title("Junior Manager Operational Planning (m/f/d) | Lead Your Journey - with Flix.")), undefined, { jobPostingUrl: true }))
+      .toBe("Junior Manager Operational Planning (m/f/d)");
+    expect(extractRoleTitle(page(title("Staff Product Manager | Harness")), "Harness", { jobPostingUrl: true })).toBe("Staff Product Manager");
+  });
+
+  it("keeps a JSON-LD JobPosting title even when the page title is a slogan", () => {
+    const html = page(ld({ "@type": "JobPosting", title: "Staff Product Manager – Runtime Protection" }) + title("We're hiring | Harness"));
+    expect(extractRoleTitle(html, "Harness", { jobPostingUrl: true })).toBe("Staff Product Manager – Runtime Protection");
+  });
+
+  it("keeps the existing accepted role titles", () => {
+    for (const role of ["Analyst", "People Support Associate", "Staff Engineer at Acme", "Product Manager - Acme", "Senior Designer"]) {
+      expect(extractRoleTitle(page(title(role)), undefined, { jobPostingUrl: true })).toBe(role);
+    }
+  });
+
+  it("previews the three live job links without a slogan roleTitle", async () => {
+    const harness = "https://www.harness.io/company/jobs/apply?gh_jid=5324184007&gh_jid=5324184007";
+    const harnessResult = await previewJobLink(harness, async () => "harness.io", async () => body(harness, page(title("We're hiring | Harness"))));
+    expect(harnessResult.roleTitle).toBeUndefined();
+    expect(harnessResult).toMatchObject({ status: "fresh", fetched: true, companyDomain: "harness.io" });
+
+    const jfrog = "https://join.jfrog.com/job/?job=8506015&gh_jid=8506015";
+    const jfrogResult = await previewJobLink(jfrog, async () => "jfrog.com", async () => body(jfrog, page(title("Positions"))));
+    expect(jfrogResult.roleTitle).toBeUndefined();
+    expect(jfrogResult).toMatchObject({ status: "fresh", fetched: true, companyDomain: "jfrog.com" });
+
+    const flix = "https://flix.careers/job/8970602002?gh_jid=8970602002";
+    const flixResult = await previewJobLink(flix, async () => "flix.careers", async () => body(flix, page(title("Junior Manager Operational Planning (m/f/d) | Lead Your Journey - with Flix."))));
+    expect(flixResult.roleTitle).toBe("Junior Manager Operational Planning (m/f/d)");
+    expect(flixResult).toMatchObject({ status: "fresh", fetched: true, companyDomain: "flix.careers" });
   });
 });

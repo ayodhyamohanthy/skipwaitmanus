@@ -9,6 +9,17 @@ import * as Sentry from "@sentry/node";
 import { isServerSentryActive } from "./sentry";
 
 export const WEBHOOK_UNAUTHORIZED_ACTION = "chargebee.webhook.unauthorized";
+/**
+ * PAY-probe-signature (owner, 22 Dec 2026): our own unauthenticated probe proves the webhook still refuses a delivery
+ * with no secret, but it is not a delivery a provider attempted, so it must not appear in the daily money check as a
+ * security finding - that trains everyone to ignore the line. A probe identifies itself with this exact header and its
+ * refusal is recorded under its own action instead of the alarm action. The delivery is still refused, still recorded,
+ * and still visible; nothing about the refusal changes. A real delivery never carries the header, so the alarm action
+ * keeps meaning exactly "something Chargebee sent was refused".
+ */
+export const WEBHOOK_PROBE_HEADER = "x-skipwait-probe";
+export const WEBHOOK_PROBE_VALUE = "chargebee-webhook-auth";
+export const WEBHOOK_PROBE_REFUSED_ACTION = "chargebee.webhook.probe_refused";
 export const WEBHOOK_UNAUTHORIZED_CAPTURE_INTERVAL_MS = 10 * 60_000;
 export const MAX_PENDING_WEBHOOK_UNAUTHORIZED_WRITES = 10;
 
@@ -16,6 +27,28 @@ export type WebhookUnauthorizedRecorder = (input: { action: string; outcome: "fa
 
 let lastCaptureAtMs: number | null = null;
 let pendingWrites = 0;
+
+/** True only for the exact probe signature; anything else is treated as a real delivery. */
+export function isWebhookProbe(header: string | undefined | null): boolean {
+  return typeof header === "string" && header.trim() === WEBHOOK_PROBE_VALUE;
+}
+
+/**
+ * A refusal we caused ourselves. Recorded under its own action, so the alarm count stays about deliveries a provider
+ * attempted, and the row still says the endpoint refused an unauthenticated delivery.
+ */
+export function recordWebhookProbeRefused(recordActivity: WebhookUnauthorizedRecorder | undefined): void {
+  if (!recordActivity) return;
+  if (pendingWrites >= MAX_PENDING_WEBHOOK_UNAUTHORIZED_WRITES) return;
+  pendingWrites += 1;
+  try {
+    void recordActivity({ action: WEBHOOK_PROBE_REFUSED_ACTION, outcome: "failure", resourceType: "chargebee_webhook" })
+      .catch(() => undefined)
+      .finally(() => { pendingWrites = Math.max(0, pendingWrites - 1); });
+  } catch {
+    pendingWrites = Math.max(0, pendingWrites - 1);
+  }
+}
 
 export function recordWebhookUnauthorized(recordActivity: WebhookUnauthorizedRecorder | undefined, nowMs: number = Date.now()): void {
   if (recordActivity && pendingWrites < MAX_PENDING_WEBHOOK_UNAUTHORIZED_WRITES) {

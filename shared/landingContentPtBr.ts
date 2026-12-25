@@ -16,11 +16,14 @@ import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "nosso menor pacote";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "nosso menor pacote";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "nosso menor pacote", usd: firstPackClaim("USD") ?? "nosso menor pacote" });
 
 /** The enabled-variant credit rule (D-063): kept whole in the FAQ, mirroring CREDIT_RULE. */
 const CREDIT_RULE_PT_BR = `Uma solicitação de indicação em uma empresa onde ainda não há um funcionário verificado disponível espera sem custo e não expira. Se ela tiver esperado mais de ${RECONFIRM_AFTER_DAYS} dias quando um funcionário verificado passar a poder vê-la, pedimos que você a confirme uma vez antes de ela ser enviada ou cobrada. No momento em que um funcionário verificado puder ver sua solicitação de indicação, 1 é descontado do seu saldo; se o seu saldo estiver vazio nesse momento, retemos a solicitação de indicação até você adicionar saldo. Ela fica aberta até alguém responder ou você retirá-la. A cobrança é reembolsada uma vez se você retirar antes de alguém aceitá-la, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso. Depois que alguém aceita a solicitação de indicação, a cobrança se mantém, mesmo se a pessoa desistir. Se uma solicitação de indicação aceita não for marcada como indicada a tempo, ou quem indica desistir, a solicitação de indicação reabre para outros funcionários com a cobrança mantida, e a cobrança é reembolsada se você então a retirar, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso.`;
@@ -28,9 +31,15 @@ const CREDIT_RULE_PT_BR = `Uma solicitação de indicação em uma empresa onde 
 const FAQ_PT_BR: LandingContent["faq"] = [
     { question: "O skipwait.me é um site de emprego público?", answer: "Não. Uma solicitação de indicação só é visível para os funcionários verificados da empresa do link da vaga que você cola, e seu currículo fica privado." },
     { question: "Quem pode avaliar minha solicitação?", answer: "Somente funcionários que verificaram um e-mail de empresa desse empregador. Eles veem a vaga e sua nota curta. Seu nome e seu currículo ficam ocultos até um funcionário aceitar indicar você." },
-    { question: "Quanto custa?", answer: `3 indicações grátis por mês; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${FIRST_PACK_INR} na Índia, ${FIRST_PACK_USD} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}` },
+    { question: "Quanto custa?", get answer() { return `3 indicações grátis por mês; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${firstPack().inr} na Índia, ${firstPack().usd} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}`; } },
     { question: "Uma indicação garante entrevista?", answer: "Não. Os funcionários escolhem se ajudam, e uma indicação nunca garante entrevista, oferta ou emprego. Você pode retirar uma solicitação não reclamada a qualquer momento." },
 ];
+
+// 23 Dec 2026 (LANDING-hero-referrer-presence amendment): the English hero now carries the Ashby
+// conversion claim with its attribution in h1Sr. These translations keep their existing hero rather
+// than ship a translated 40%/3% number without a translated attribution and sample, which would be a
+// number without its source. When the copy is translated with the attribution intact, the claim moves
+// here too.
 
 export const LANDING_PT_BR: LandingContent = {
   title: "Consiga uma indicação de um funcionário verificado",
@@ -57,7 +66,7 @@ export const LANDING_PT_BR: LandingContent = {
     { href: "/explore", label: "Explorar empresas", summary: "Comece por uma empresa. Ajudamos você a fazer uma solicitação bem pensada." },
     { href: "/jobs", label: "Explorar vagas", summary: "Vagas publicadas que merecem uma indicação." },
     { href: "/wall", label: "Vagas internas", summary: "Sinais de contratação compartilhados em particular por funcionários verificados." },
-    { href: "/referrer", label: "Para funcionários", summary: "Verifique seu e-mail de trabalho para avaliar solicitações privadas na sua empresa." },
+    { href: REFER_DOOR_ROUTE, label: "Para funcionários", summary: "Verifique seu e-mail de trabalho para avaliar solicitações privadas na sua empresa." },
     ...(CREDIT_PACKS_ON_SALE
       ? [{ href: "/premium", label: "Comprar créditos", summary: "Créditos de indicação extras são vendidos em pacotes únicos que nunca expiram." }]
       : [{ href: "/premium", label: "Pacotes de créditos", summary: "Os pacotes de créditos estão pausados enquanto atualizamos nossos planos." }]),
@@ -119,7 +128,7 @@ export const LANDING_PT_BR: LandingContent = {
   footerBlurb: "Um caminho mais humano. Funcionários verificados, solicitações privadas, a decisão deles. skipwait.me está em beta.",
   footerCols: [
     { title: "Produto", links: [["/explore", "Explorar empresas"], ["/jobs", "Explorar vagas"], ["/pricing", "Preços"], ["/plans", "Planos"]] },
-    { title: "Pessoas", links: [["/referrer", "Junte-se para indicar"], ["/help", "Ajuda"], ["/contact", "Contato"]] },
+    { title: "Pessoas", links: [[REFER_DOOR_ROUTE, "Junte-se para indicar"], ["/help", "Ajuda"], ["/contact", "Contato"]] },
     { title: "Guias", links: [["/what-is-skipwait", "O que é o skipwait.me"], ["/how-to-apply-for-jobs", "Como se candidatar a vagas"], ["/job-applying-platforms", "Plataformas de candidatura"], ["/skipwait-vs-job-boards", "Indicação versus sites de emprego"], ["/job-referral-platforms", "Plataformas de indicações"]] },
     { title: "Legal", links: [["/terms", "Termos"], ["/privacy", "Privacidade"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelamento"]] },
   ],

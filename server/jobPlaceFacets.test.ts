@@ -102,14 +102,13 @@ describe("location filter options (FIRSTVISIT-location-facets)", () => {
       entry(["Toronto, Canada"], 5),
     ];
     const facets = jobPlaceFacets(entries, resolver());
-    expect(facets["Georgia, United States"]).toBe(19);
-    expect(facets["Pennsylvania, United States"]).toBe(15);
-    expect(facets["Arizona, United States"]).toBe(15);
-    expect(facets["Texas, United States"]).toBe(15);
-    expect(facets["Florida, United States"]).toBe(15);
+    // D-1040: the bare row's AZ/FL/GA/PA/TX only contributes the codes that name no country (FL, TX); Georgia's
+    // count comes from the city-anchored row alone.
+    expect(facets["Georgia, United States"]).toBe(4);
+    // D-1040: the ambiguous codes in the bare row no longer resolve at all, so they contribute to no state option.
+    expect(facets["Gabon"]).toBe(2);
     expect(facets["California, United States"]).toBe(6);
     expect(facets["Washington, United States"]).toBe(3);
-    expect(facets["Gabon"]).toBe(2);
     expect(facets["Azerbaijan"]).toBe(1);
     expect(facets["Canada"]).toBe(5);
     expect(facets["Pa, Boucle du Mouhoun, Burkina Faso"]).toBeUndefined();

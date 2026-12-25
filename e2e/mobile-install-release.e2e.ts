@@ -1,5 +1,5 @@
 // MOBILE-install-release (D-459): the released install prompt, journeyed against the shared MySQL E2E server's built
-// bundle with MOBILE_INSTALL_PROMPT really on (no transform). On a phone at 390x664 and 320x568, a confirmed success
+// bundle with MOBILE_INSTALL_PROMPT really on (no transform). On a phone at 390x664, 360x780 and 320x568, a confirmed success
 // (a seeker's request sent, a referrer's acceptance) offers SkipWait once. Android gets the browser's own install
 // prompt and iPhone Safari gets the two steps. The offer waits for any open dialog (the request drawer, the cookie
 // notice) and never comes back after an answer. At 1280 nothing is offered and the browser keeps its own install offer.
@@ -11,6 +11,11 @@ import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
+
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_PROMPT = true;";
@@ -130,8 +135,8 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
-  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  await searchBox(page).fill(companyName);
+  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
   await expect(find).not.toHaveAttribute("aria-disabled", "true");
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
@@ -157,7 +162,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   return requestId;
 }
 
-for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
 
@@ -171,7 +176,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       try {
         await devSignIn(context, "Install Seeker");
         await page.goto("/explore");
-        await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+        await expect(searchBox(page)).toBeVisible();
         expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
         await settled(page);
         // Never on a first visit: eligibility alone shows nothing.

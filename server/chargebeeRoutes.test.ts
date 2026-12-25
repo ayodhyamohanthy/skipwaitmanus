@@ -146,6 +146,63 @@ describe("Chargebee webhook route", () => {
     expect(alertUnmatchedPayment).toHaveBeenCalledWith(expect.objectContaining({ reason: "unpriced_amount" }));
   });
 
+  // PAY-event-log (owner, 22 Dec 2026): a subscription changing state must leave a trace in the activity log, not
+  // only in the current state - if a customer disputes a cancellation, the moment it changed is the evidence.
+  it("records one activity row per subscription event, applied or parked, with the provider's event id", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "log-secret");
+    const app = express(); app.use(express.json());
+    const activity: Array<{ action: string; outcome?: string; resourceId?: string | number; metadata?: Record<string, unknown> }> = [];
+    const answers = [{ status: "applied" }, { status: "ignored", reason: "unknown_subscription" }];
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      recordActivity: async input => { activity.push(input); },
+      applySubscriptionEvent: async () => answers.shift() ?? { status: "applied" },
+    });
+    const cancelled = { id: "ev_16CYkqVeOCgPKBMoy", event_type: "subscription_cancelled", content: { subscription: { id: "AzqPtjVeO6DFEBGsi", status: "cancelled" } } };
+    const unlinked = { id: "ev_never_seen", event_type: "subscription_cancelled", content: { subscription: { id: "sub_never_seen", status: "cancelled" } } };
+    await request(app).post("/api/chargebee/webhook").set("Authorization", auth("log-secret")).send(cancelled);
+    await request(app).post("/api/chargebee/webhook").set("Authorization", auth("log-secret")).send(unlinked);
+    expect(activity).toContainEqual(expect.objectContaining({
+      action: "billing.subscription_event", outcome: "success", resourceId: "AzqPtjVeO6DFEBGsi",
+      metadata: expect.objectContaining({ eventId: "ev_16CYkqVeOCgPKBMoy", eventType: "subscription_cancelled", status: "applied" }),
+    }));
+    expect(activity).toContainEqual(expect.objectContaining({
+      action: "billing.subscription_event", outcome: "failure", resourceId: "sub_never_seen",
+      metadata: expect.objectContaining({ eventId: "ev_never_seen", status: "ignored", reason: "unknown_subscription" }),
+    }));
+  });
+
+  // PAY-invoice-queued (owner, 22 Dec 2026): invoice #1 was parked as an activity line only, so when the subscription
+  // landed 39 minutes later nothing could go back and resolve it. The park is now a queue row as well as an alert.
+  it("queues an unmatched paid invoice durably, carrying its subscription id, and still alerts at once", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = express(); app.use(express.json());
+    const queued: Array<{ eventId: string; reason: string; detail?: string; subscriptionId?: string }> = [];
+    const alerted: unknown[] = [];
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      resolveHostedPage: vi.fn(async () => undefined),
+      fulfillPayment: vi.fn(async () => ({ status: "credited" })),
+      applySubscriptionEvent: vi.fn(async () => ({ status: "applied" })),
+      recordActivity: vi.fn(async () => undefined),
+      alertUnmatchedPayment: vi.fn(async input => { alerted.push(input); }),
+      enqueueBillingReview: async input => { queued.push(input); },
+    });
+    const payload = { id: "ev_inv_1", event_type: "payment_succeeded", content: { transaction: { amount: 22900, currency_code: "INR" }, invoice: { id: "1", subscription_id: "AzqPtjVeO6DFEBGsi" } } };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ eventId: "ev_inv_1", reason: "unapplied_event", subscriptionId: "AzqPtjVeO6DFEBGsi" });
+    expect(queued[0].detail).toContain("invoice=1");
+    expect(queued[0].detail).toContain("amount=22900 INR");
+    // The alert still fires: a queue row nobody reads is slower than an email.
+    expect(alerted).toHaveLength(1);
+    vi.unstubAllEnvs();
+  });
+
   it("keeps a credit-pack payment on the pack path and never on the plan arm", async () => {
     vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
     const app = express(); app.use(express.json());
@@ -614,5 +671,40 @@ describe("Chargebee webhook GROUP-payments dispatch", () => {
       refund: expect.objectContaining({ eventId: "ev_group_refund_1", invoiceId: "inv-group-1", refundAmount: 22900 }),
     }));
     expect(applyPaymentRefund).not.toHaveBeenCalled();
+  });
+});
+
+describe("a paid plan invoice takes the subscription's own status (21 Dec Rs 229 case)", () => {
+  it("binds the plan as cancelled, never as a blind active, when the delivery carries a cancelled subscription", async () => {
+    // The real founder purchase, replayed: pay_UETpPSpAvAIuUq, customer 16Bl2NVeO6kTE2cDy, subscription
+    // AzqPtjVeO6DFEBGsi, skipwait_early_to_mid_monthly-INR, invoice #1, 22900 INR - paid at 04:50 and cancelled
+    // at 05:14. Binding that as "active" leaves the account looking subscribed forever with nothing to correct it.
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    const app = express(); app.use(express.json());
+    const resolveHostedPage = vi.fn(async () => ({ hostedPageId: "hp_229", passThruContent: "bp_229", pageState: "succeeded", paid: true }));
+    const applySubscriptionEvent = vi.fn(async () => ({ status: "applied" }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const recordActivity = vi.fn(async () => undefined);
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), resolveHostedPage, fulfillPayment, applySubscriptionEvent, recordActivity });
+    const payload = {
+      id: "ev_16Bl2NVeO6l702cEJ", event_type: "payment_succeeded",
+      content: {
+        transaction: { id: "pay_UETpPSpAvAIuUq", amount: 22900, currency_code: "INR", customer_id: "16Bl2NVeO6kTE2cDy" },
+        invoice: { id: "1", subscription_id: "AzqPtjVeO6DFEBGsi", total: 22900, currency_code: "INR" },
+        subscription: { id: "AzqPtjVeO6DFEBGsi", status: "cancelled", currency_code: "INR", customer_id: "16Bl2NVeO6kTE2cDy", subscription_items: [{ item_price_id: "skipwait_early_to_mid_monthly-INR" }] },
+      },
+    };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    // The plan arm is the last call: its eventId is prefixed "paid:".
+    expect(applySubscriptionEvent).toHaveBeenLastCalledWith(expect.objectContaining({
+      eventId: "paid:ev_16Bl2NVeO6l702cEJ",
+      subscriptionId: "AzqPtjVeO6DFEBGsi",
+      eventType: "payment_succeeded",
+      status: "cancelled",
+      currency: "INR",
+    }));
+    expect(fulfillPayment).not.toHaveBeenCalled();
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.plan_payment_fulfilled", metadata: expect.objectContaining({ subscriptionStatus: "cancelled" }) }));
   });
 });

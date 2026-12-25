@@ -52,13 +52,17 @@ red live release.
   every existing rule, verdict text and exit code unchanged). The `--recovery` path keeps reading
   `RECOVERY_COMMIT`.
 - **`.github/workflows/deploy-api.yml`**: pass the resolved target to all three gate invocations as
-  `RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}` (release-gate `:187-192`, migrate-db re-check
-  `:268-271`, deploy re-check `:347-351`); keep `GITHUB_SHA` untouched (it is the workflow commit). Do not change
-  `deploy-pages.yml`: it has no `resolve-target` and ships `github.sha`, which is the commit the gate already
-  judges.
+  `RELEASE_TARGET_SHA` (release-gate `:187-192` and deploy re-check `:347-351` directly from resolve-target;
+  migrate-db re-check `:268-271` through source-retirement, which already needs resolve-target and publishes the
+  target as a job output). The migrate-db re-check uses that published target instead of a new `needs` edge
+  because `server/cloudflareContainerRelease.test.ts:59`, which is outside this row's `owns`, pins migrate-db's
+  three dependencies; all three gates still judge the one resolved target. Keep `GITHUB_SHA` untouched (it is the
+  workflow commit). Do not change `deploy-pages.yml`: it has no `resolve-target` and ships `github.sha`, which is
+  the commit the gate already judges.
 - **Red-first tests** in `scripts/requireGreenRelease.test.ts`: the gate judges `RELEASE_TARGET_SHA` when set and
   falls back to `GITHUB_SHA`; `workflowSha` stays `GITHUB_SHA`; a non-SHA or empty `RELEASE_TARGET_SHA` falls
-  back; the workflow passes `RELEASE_TARGET_SHA` on all three gate steps (shape pin).
+  back; the workflow passes `RELEASE_TARGET_SHA` on all three gate steps (shape pin, including the migrate-db
+  target through source-retirement).
 - **This packet**: Status line and evidence.
 - **`docs/plans/tasks/1336-DEPLOY-gate-target-sha.json`** and **`docs/plans/assignments.json`**: the row.
 
@@ -68,8 +72,9 @@ change.
 
 ## 10/10 precheck (D-437)
 
-- **The commit that ships is the commit the gate checked:** the release gate, the migrate-db re-check and the
-  deploy re-check all judge `needs.resolve-target.outputs.target`, the same SHA the deploy job checks out.
+- **The commit that ships is the commit the gate checked:** the release gate, the migrate-db re-check (target
+  published by source-retirement) and the deploy re-check all judge the resolved target, the same SHA the deploy
+  job checks out.
 - **A cancelled CI run on the run's own commit no longer refuses a green target:** the gate reads the target's CI
   runs, so a green target deploys even when the triggering commit's CI was cancelled.
 - **No weaker guarantee:** the gate still refuses a target with no green CI run, a red or cancelled run, a
@@ -92,4 +97,9 @@ change.
 
 ## Status
 
-- DEPLOY-gate-target-sha: todo — registered by CEO review (D-998) — 2026-12-21.
+- DEPLOY-gate-target-sha: done — d191a24c7 — DeepSeek V4.1 Flash · 91f3 — 2026-12-21 — branch agent/queue/deploy-gate-target-sha. The release gate now judges RELEASE_TARGET_SHA when it is a full 40-hex commit, and all three API gate steps pass the resolved target; migrate-db reads it through source-retirement, keeping its pinned needs unchanged.
+- Evidence — DEPLOY-gate-target-sha — DeepSeek V4.1 Flash · 91f3 — 2026-12-21
+  Branch agent/queue/deploy-gate-target-sha @ d191a24c7, merged with origin/main aa0b2ec73.
+  Red first: new release-target and workflow-shape tests failed before the script/workflow fixes.
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 1,640 files passed / 28,936 tests passed / 70 skipped / 6 failed (3 known macOS script-harness failures branchHygiene, syncClone, syncTidy; 3 server flakes workosAuth, chatMoneyGuardRoutes, skippieAdmin all passed focused) · build 0.
+  Live: pending deploy (incident #4262 open). Left out / follow-ups: none.

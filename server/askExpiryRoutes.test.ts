@@ -40,6 +40,36 @@ describe("ask expiry routes", () => {
     expect(typeof fresh.expiresAt).toBe("string");
   });
 
+  it("starts independent seeker reads together after expiry reconciliation", async () => {
+    const reconcile = Promise.withResolvers<{ expiredRequestIds: number[] }>();
+    const list = Promise.withResolvers<unknown[]>();
+    const calls: string[] = [];
+    const app = setup({
+      reconcileExpiredPendingReferrals: async () => { calls.push("reconcile"); return reconcile.promise; },
+      listJobSeekerCompanyReferrals: async () => { calls.push("list"); return list.promise; },
+      getOpenAskSlots: async () => { calls.push("slots"); throw new Error("slot lookup unavailable"); },
+      hasEverCreatedReferralRequest: async () => { calls.push("history"); throw new Error("history lookup unavailable"); },
+      resolveCompanyIdentities: async () => new Map(),
+      getBlockedReferralRequestIds: async (_userId, ids) => new Set(ids.filter(id => id === staleRow.id)),
+    });
+    const response = request(app).get("/api/company-referrals/mine").set("x-test-user", "seeker").then(result => result);
+    try {
+      await vi.waitFor(() => expect(calls).toEqual(["reconcile"]));
+      reconcile.resolve({ expiredRequestIds: [500] });
+      await vi.waitFor(() => expect([...calls].sort()).toEqual(["history", "list", "reconcile", "slots"]));
+    } finally {
+      reconcile.resolve({ expiredRequestIds: [500] });
+      list.resolve([staleRow, freshRow]);
+      await response;
+    }
+    const result = await response;
+    expect(result.status).toBe(200);
+    expect(result.body.requests.map((row: { id: number }) => row.id)).toEqual([freshRow.id]);
+    expect(result.body.expiredRequestIds).toEqual([500]);
+    expect(result.body.hasEverAsked).toBe(true);
+    expect(result.body).not.toHaveProperty("slots");
+  });
+
   it("fails open when reconciliation throws: listing still succeeds", async () => {
     const app = setup({
       listJobSeekerCompanyReferrals: async () => [freshRow],

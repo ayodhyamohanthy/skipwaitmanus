@@ -459,6 +459,22 @@ export function stripJobSearchWord(query: string): { query: string; words: reado
   return { query: kept.join(" "), words };
 }
 
+/**
+ * D-955 (SEARCH-bare-jobs-query): a query made only of job-search words ("jobs", "vacancies",
+ * "job openings", "open positions", "job vacancies") — one word or a short phrase, with an optional
+ * leading "open" before a job-search word. Returns the typed words lowercased; null for every other
+ * query (a role query, a place, a company name, "open" alone). Callers keep a listed company whose
+ * own name is the query whole.
+ */
+export function isBareJobSearchQuery(query: string): readonly string[] | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > 3) return null;
+  const words = tokens.map(token => token.toLowerCase());
+  const allJobWords = words.every(word => JOB_SEARCH_QUERY_WORDS.has(word));
+  const openPhrase = words.length >= 2 && words[0] === "open" && words.slice(1).every(word => JOB_SEARCH_QUERY_WORDS.has(word));
+  return allJobWords || openPhrase ? words : null;
+}
+
 /** D-795: the typed words before trailing job-search words ("bengaluru jobs" -> "bengaluru"), else null. */
 export function leadingPlaceCandidate(query: string): string | null {
   const tokens = query.trim().split(/\s+/).filter(Boolean);
@@ -807,6 +823,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitLevel: jobLevelSchema.optional(),
   /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
   splitPlaceOnly: z.literal(true).optional(),
+  /** D-955: true when the whole query was a bare job-search phrase ("jobs", "vacancies", "open positions"), answered as the unfiltered jobs list; absent when none. */
+  splitBareJobQuery: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,
@@ -875,7 +893,7 @@ export function jobsResultsPagination(page: number, total: number): JobsResultsP
 }
 
 export const JOBS_RESULTS_URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
+const SINGLE_FILTER_KEYS = ["location", "loc", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
 
 export interface ParsedJobsResultsUrl {
   filters: JobsResultsFilters;
@@ -903,8 +921,21 @@ export function readJobsResultsUrl(search: string): ParsedJobsResultsUrl {
   if (!parsed.success || !page.success || invalidId || repeated) {
     return { filters: { q, location: undefined, industry: undefined }, selectedId: null, page: 1, error: JOBS_RESULTS_URL_ERROR };
   }
-  const { offset: _offset, ...filters } = parsed.data;
+  const { offset: _offset, loc, ...rest } = parsed.data;
+  // D-1029: location (the strict filter) wins when both arrive; a ranked place never doubles a filter.
+  const filters = rest.location !== undefined || loc === undefined ? rest : { ...rest, loc };
   return { filters, selectedId, page: page.data, error: null };
+}
+
+/**
+ * D-1029: the one located-jobs no-match sentence shared by the /explore paged list and /jobs:
+ * an empty in-place section says whether other places hold jobs on this page, never implying the place is empty.
+ */
+export function locatedJobsNoMatchSentence(location: string, locationTotal: number | undefined, hasElsewhere: boolean): string {
+  const suffix = hasElsewhere ? " Here are jobs in other locations." : "";
+  return locationTotal !== undefined && locationTotal > 0
+    ? `No more jobs in ${location} on this page.${suffix}`
+    : `No matching jobs in ${location} right now.${suffix}`;
 }
 
 /** Canonical /jobs query string: page 1 and the default sort are omitted, so a filter change resets to page 1. */
@@ -916,6 +947,8 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
   for (const slug of parsed.company ?? []) params.append("company", slug);
   for (const key of SINGLE_FILTER_KEYS) {
     const value = parsed[key];
+    // D-1029: location and loc are mutually exclusive in a /jobs URL; the strict filter wins.
+    if (key === "loc" && parsed.location !== undefined) continue;
     if (value !== undefined && !(key === "sort" && value === "newest")) params.set(key, String(value));
   }
   if (parsedPage > 1) params.set("page", String(parsedPage));

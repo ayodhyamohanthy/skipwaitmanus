@@ -57,3 +57,22 @@ describe("withoutJobParam", () => {
     expect(withoutJobParam("")).toBe("");
   });
 });
+
+describe("D-1029: loc in the /jobs address", () => {
+  it("keeps loc across filter and page changes", () => {
+    visit("/jobs?q=dev&loc=Bengaluru");
+    const { result } = renderHook(() => useJobsResultsNavigation());
+    expect(result.current.filters).toEqual({ q: "dev", loc: "Bengaluru" });
+    act(() => result.current.filter({ ...result.current.filters, workMode: "remote" }));
+    expect(window.location.search).toBe("?q=dev&loc=Bengaluru&workMode=remote");
+    act(() => result.current.goToPage(2));
+    expect(window.location.search).toBe("?q=dev&loc=Bengaluru&workMode=remote&page=2");
+  });
+
+  it("drops loc when the address also carries a strict location filter", () => {
+    visit("/jobs?q=dev&loc=Bengaluru&location=India");
+    const { result } = renderHook(() => useJobsResultsNavigation());
+    expect(result.current.filters).toEqual({ q: "dev", location: "India" });
+    expect(window.location.search).toBe("?q=dev&location=India");
+  });
+});

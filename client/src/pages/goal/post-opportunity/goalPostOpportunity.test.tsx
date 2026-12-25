@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "../../PostOpportunity";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { OPPORTUNITY_RULE_TEXT_MESSAGES } from "@shared/opportunityAskRules";
 
 const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
@@ -64,17 +64,17 @@ describe("Goal /post-opportunity access gate", () => {
     expectPageHeading("Verify your work email first.");
   });
 
-  it("keeps signed-out visitors on the work-email sign-in gate", async () => {
+  it("keeps signed-out visitors on the referrer's door gate", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async () => ok(unverified));
     vi.stubGlobal("fetch", fetchMock);
     renderPost();
     expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
-    // Packet guardrail 2: a referrer sign-in link is the canonical helper href, never a
-    // hand-written URL. referrerSignInHref("/post-opportunity") is the single source.
+    // Packet guardrail 2: a referrer entry link is the canonical helper href, never a
+    // hand-written URL. referDoorHref("/post-opportunity") is the single source (D-973).
     const link = screen.getByRole("link", { name: "Verify work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fpost-opportunity");
+    expect(link.getAttribute("href")).toBe(referDoorHref("/post-opportunity"));
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fpost-opportunity");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
     expectPageHeading("Verify your work email first.");
   });

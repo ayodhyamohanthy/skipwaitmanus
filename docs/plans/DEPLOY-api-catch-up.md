@@ -48,13 +48,23 @@ A deploy is owed only when every check holds, in this order; the first that fail
 
 1. The CI run concluded `success`.
 2. It was a `push` to `main`.
-3. Its head is still `main`'s tip; otherwise the newer commit's own CI decides.
+3. It was a green CI on `main`; being `main`'s tip is **not** required. The tip requirement was removed
+   on 22 Dec 2026, the way the web twin removed it on 21 Dec 2026 (D-388). The dispatched run resolves
+   its own target - the newest main commit whose own CI concluded green - so that commit, not this CI
+   head, is the subject of checks 5-7 below. While the requirement held, main took merges every couple
+   of minutes, so a green CI that was no longer the tip skipped with "main moved on", and when the
+   tip's own CI concluded red nothing shipped the green commit underneath it. Measured 22 Dec 2026:
+   `9409c6b10` (04:38:41Z), `13cfbbf85` (04:40:28Z), `b3b19eaa0` (04:41:07Z) and `2fad18ac1` (04:42:51Z)
+   all concluded green on main, the catch-up raised at 04:43:47Z skipped with "main moved on to
+   `ef7ee8542`; that commit's own CI decides", and the four fixes only went live because a later
+   commit's own Deploy API run resolved `c8e3963c1` as its target.
 4. The live API commit is readable: `https://skipwait.me/api/health`, JSON `commitSha`, a full
    40-character lowercase SHA. Anything else (unreachable, not JSON, short or missing SHA) skips with a
    warning.
-5. The live commit differs from the head (otherwise it is already live).
-6. The live commit is an ancestor of the head; otherwise skip with a warning and never override it.
-7. A file changed between the live commit and the head matches Deploy API's own `on.push.paths`, read
+5. The live commit differs from the target (otherwise production already serves what a dispatch would
+   build, and the dispatch is a no-op success nobody can act on).
+6. The live commit is an ancestor of the target; otherwise skip with a warning and never override it.
+7. A file changed between the live commit and the target matches Deploy API's own `on.push.paths`, read
    from `deploy-api.yml`, never copied.
 8. No rollback is in force or under way. Every `rollback.yml` target is a commit on `main`, so a
    rolled-back live commit is always an ancestor of `main`'s tip and check 6 never sees it. So: no
@@ -97,8 +107,8 @@ API `main` already carries, and every session whose landing a red light 4 holds.
   a real deploy failure, an unreadable live commit or a non-ancestor live commit is left alone with a
   warning in the run's annotations and summary; any GitHub read error fails the catch-up run red
   (visible) and dispatches nothing.
-- **Empty and error states:** no API-path change, already live, `main` moved on, CI not green, a run
-  already queued: each a one-line notice naming the commits.
+- **Empty and error states:** no API-path change, production already serves the newest green commit,
+  CI not green, a run already queued: each a one-line notice naming the commits.
 - **Trust:** the dispatch is the documented manual recovery (`docs/DEPLOY.md`), run by
   `github-actions[bot]`, the same path the web twin has used since D-388.
 

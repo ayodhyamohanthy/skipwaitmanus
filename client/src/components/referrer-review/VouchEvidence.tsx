@@ -6,7 +6,8 @@
 // the raw resume and work email addresses never reach this component.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalErrorState, GoalNum, GoalSkeletonRows } from "@/components/goal";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { readApiJson } from "@/lib/apiResponse";
 import { workKindLabel } from "@/components/profile/workItems";
 import { ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";

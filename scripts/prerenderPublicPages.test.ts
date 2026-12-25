@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
+import { entrySnapshots, landingIsland, landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
@@ -126,13 +126,19 @@ describe("breadcrumbs point at real pages", () => {
 
 describe("crawlable landing and public snapshots", () => {
   it("writes the goal landing's headline, hero, role entry points, and every explore link", () => {
-    const html = landingSnapshot(policyLinks);
+    // PERF-hero-static-island: the header and the hero moved into the island, outside #root. The cold page is
+    // island plus snapshot, which is what a crawler reads - so the assertions stay on the same user-visible
+    // content, read from where it now lives, rather than on the island merely existing.
+    const html = `${landingIsland()}${landingSnapshot(policyLinks)}`;
     // The concept h1: two light lines plus the visually hidden continuation, then the wordmark slot.
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
-    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
-    // Both the phone and desktop have the same field before the bundle loads.
-    expect(html.split(`placeholder="${GLOBAL_LANDING.barPlaceholder}"`)).toHaveLength(3);
+    // PERF-hero-static-island: the island's hero is responsive, so the cold page carries ONE headline, ONE wordmark
+    // slot and ONE search field, visible at every width - the phone half no longer repeats the hero. The content is
+    // the same as before; what changed is that it is not duplicated per half.
+    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(1);
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html.split(`placeholder="${GLOBAL_LANDING.barPlaceholder}"`)).toHaveLength(2);
     expect(html).not.toContain("data-sw-bar-tab");
     expect(html).toContain(GLOBAL_LANDING.seekerSubmit);
     expect(html).toContain(GLOBAL_LANDING.rules[0].line);
@@ -140,9 +146,9 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain('href="/explore/stripe"');
     expect(html).toContain('href="/explore/infosys"');
     expect(html).toContain('href="/explore"');
-    // REFER-door (D-511): both referral actions now go to the door, which keeps the sign-in unchanged.
+    // REFER-door (D-511, D-973): both referral actions and the footer link go to the door, which keeps the sign-in unchanged.
     expect(html).toContain('href="/refer"');
-    expect(html).toContain('href="/referrer"');
+    expect(html).not.toContain('href="/referrer"');
     for (const link of ["/jobs", "/wall", "/premium", "/pricing", "/plans", "/about", "/contact", "/support"]) expect(html).toContain(`href="${link}"`);
     expect(html).toContain(homeLinks(policyLinks));
   });
@@ -166,6 +172,18 @@ describe("crawlable landing and public snapshots", () => {
       expect(snapshot.description).toBe(publicRoute(snapshot.route)!.description);
       expect(snapshot.description.length).toBeLessThanOrEqual(160);
     }
+  });
+
+  it("sends every employee-verify CTA in the public snapshots through the referrer's door (D-973)", () => {
+    const all = [...publicSnapshots(), ...entrySnapshots()];
+    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify"]) {
+      const snapshot = all.find(item => item.route === route)!;
+      expect(snapshot.markup, route).not.toContain('href="/referrer"');
+      expect(snapshot.markup, route).toContain('href="/refer"');
+    }
+    // The wall's post-opportunity link stays: that page now goes through the door itself.
+    const wall = all.find(item => item.route === "/wall")!;
+    expect(wall.markup).toContain('href="/post-opportunity"');
   });
 
   // AGENT-copy-auto-send-snapshot (D-711, D-153): the no-JS /developers snapshot matches the live page:
@@ -221,7 +239,7 @@ describe("crawlable landing and public snapshots", () => {
     expect(wall.markup).toContain("never an employee name, a candidate name or a resume");
     expect(wall.markup).toContain("GET /api/opportunities");
     expect(wall.markup).toContain("GET /api/drives");
-    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/referrer"]) expect(wall.markup).toContain(`href="${link}"`);
+    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/refer"]) expect(wall.markup).toContain(`href="${link}"`);
     const html = renderPublicPage(template, route("/wall"), wall.markup);
     expect(html).toContain('"@type":"WebPage"');
     expect(html).toContain('"name":"Referrals offered by verified employees"');
@@ -235,7 +253,9 @@ describe("crawlable landing and public snapshots", () => {
     // anyone at a company is open to referrals.
     const availability = /open to referral requests?|available referrers?|availability(?! varies)|people at these companies|open doors? at launch/i;
     for (const publicRoute of PUBLIC_ROUTES) expect(publicRoute.description, publicRoute.route).not.toMatch(availability);
-    const snapshot = landingSnapshot(policyLinks);
+    // The h1 is in the island now, so the D-176 check covers the whole cold page: neither half may advertise
+    // employee availability.
+    const snapshot = `${landingIsland()}${landingSnapshot(policyLinks)}`;
     expect(snapshot).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(snapshot).not.toMatch(availability);
     const home = readFileSync(join(__dirname, "..", "client/src/pages/Home.tsx"), "utf8");
@@ -288,7 +308,7 @@ describe("public footer and /plans title say referral, never credit (D-588)", ()
 
   it("keeps every href and the footer order while the labels change", () => {
     expect(LANDING_EXPLORE.map(link => link.href)).toEqual([
-      "/explore", "/jobs", "/wall", "/referrer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
+      "/explore", "/jobs", "/wall", "/refer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
     ]);
   });
 

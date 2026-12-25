@@ -1,7 +1,7 @@
 // D-148: wires the plans page to the seeker's own picked level (flag-gated by the route in App.tsx).
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/_core/auth";
-import type { PlanPriceBook } from "@shared/planFamily";
+import { planFamilyEntry, type PlanPriceBook } from "@shared/planFamily";
 import { browserPaymentRoute } from "@/lib/paymentRoute";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { useBandedSales } from "@/components/plans/bandedSales";
@@ -11,7 +11,7 @@ import Plans from "./Plans";
 import PlansV2 from "./PlansV2";
 
 function PlansV2ConnectedContent() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const utils = trpc.useUtils();
   const level = trpc.profile.level.useQuery(undefined, { enabled: Boolean(isSignedIn), retry: false, staleTime: 60_000 });
   const save = trpc.profile.setLevel.useMutation({ onSuccess: () => utils.profile.level.invalidate() });
@@ -23,7 +23,11 @@ function PlansV2ConnectedContent() {
   // BANDED-ui: buying follows the server's banded offer. D-055: the referrer role is
   // never offered a purchase, so it never reads the offer and keeps the read-only page.
   const isReferrer = searchParams?.get("role") === "referrer";
-  const banded = useBandedSales({ book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn, enabled: !isReferrer });
+  // A pending cookie session is not a visitor. Avoid fetching its offer under both query keys.
+  const banded = useBandedSales({
+    book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn,
+    enabled: !isReferrer && (isLoaded || isSignedIn),
+  });
   const sales = isReferrer ? undefined : banded;
   // PLANS-claim-signin-return (D-776): a signed-in return with a claim marker resumes that plan's hosted
   // checkout once, stripping the marker before the request so reload, back or a re-render never repeats it.
@@ -38,12 +42,20 @@ function PlansV2ConnectedContent() {
       if (claim.present) stripClaimFromLocation();
       return;
     }
-    if (!readyOffer) return;
+    // P0-plans-cart (22 Dec 2026): a claim no longer waits for the availability read. Waiting here left a
+    // returning buyer on a page that never opened their checkout whenever the read was slow or failed; the
+    // plan id and billing route are static and the server checks on-sale, band and founding places when it
+    // creates the cart. A ready offer that already says no still skips the pointless POST.
     claimHandled.current = true;
     if (claim.present) stripClaimFromLocation();
-    if (!claim.plan || !readyOffer.onSale || readyOffer.memberPlan !== null) return;
-    const row = readyOffer.plans.find(plan => plan.planId === claim.plan);
-    if (!row || row.byApplication || row.foundingPlacesLeft <= 0) return;
+    if (!claim.plan) return;
+    if (readyOffer) {
+      if (!readyOffer.onSale || readyOffer.memberPlan !== null) return;
+      const row = readyOffer.plans.find(plan => plan.planId === claim.plan);
+      if (!row || row.byApplication || row.foundingPlacesLeft <= 0) return;
+    } else if (planFamilyEntry(claim.plan).byApplication) {
+      return;
+    }
     void buyPlan(claim.plan);
   }, [isSignedIn, isReferrer, claim.present, claim.plan, readyOffer, buyPlan]);
   if (!isSignedIn) return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} />;

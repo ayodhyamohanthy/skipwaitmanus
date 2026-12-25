@@ -1,0 +1,22 @@
+{
+  "id": "REFER-dialog-background-inert",
+  "title": "The /referrer sign-in and setup dialogs are custom modals that leave the page behind them in the accessibility tree and never return focus to the opener: make the background inert while either dialog is open and restore focus to the opener on close (D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-dialog-background-inert.md",
+  "tier": 2,
+  "lane": "refer-dialog-background-inert",
+  "branch": "agent/queue/refer-dialog-background-inert",
+  "status": "todo",
+  "syncedTo": "D-1094",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/referrerGoal.test.tsx",
+    "client/src/pages/referrer.otp.test.tsx",
+    "docs/plans/REFER-dialog-background-inert.md",
+    "docs/plans/tasks/1377-REFER-dialog-background-inert.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main f5e096b73): client/src/pages/goal/referrer/GoalReferrer.tsx:111-142 GoalSignInDialog and :145-256 GoalSetupDialog are custom modals (fixed overlay div + section role=dialog aria-modal=true with trapTab :100-109 and Escape close); the background main (:477) and its header, the Set up as a referrer button (:484), the workspace nav (:487), the Your private impact link (:488) and the workspace (:490) are not inert or aria-hidden while either dialog is open, and on close (:493-494) focus is not returned to the opener; the sign-in dialog auto-opens on load for a signed-out visitor (:374); the repo's Radix GoalDrawer (client/src/components/goal/GoalDrawer.tsx:54) and GoalSheet (client/src/components/goal/GoalSheet.tsx:8) use Dialog.Root modal, which marks the outside content aria-hidden, while the two custom dialogs do not. A screen-reader user on /referrer with the dialog open can still reach the background button, nav links and impact link; a keyboard user who closes the dialog loses focus to the body. Fix per packet docs/plans/REFER-dialog-background-inert.md: in GoalReferrer.tsx make the background inert (inert or aria-hidden=true on the background wrapper, dialog outside it) while signInOpen or setupStep !== null, and restore focus to the opener (the Set up as a referrer button ref, or the heading when the dialog auto-opened) on close; red-first tests in referrerGoal.test.tsx and referrer.otp.test.tsx; keep the dialog copy, Tab trap, Escape close and flows unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-dialog-background-inert.md."
+}

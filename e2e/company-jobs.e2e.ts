@@ -80,6 +80,10 @@ for (const width of [1280, 390]) {
       if (url.pathname === "/api/job-link/preview" && request.method() === "POST") {
         return json({ canonicalUrl: "https://careers.example.com/platform-engineer", status: "fresh", employerConfidence: "verified", companyDomain: "example.com", companyName: "Example Works" });
       }
+      // PERF-first-api-cold-start (D-1024): index.html starts the API container at parse time on a route with no
+      // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
+      // writes nothing; it is expected, not unexpected.
+      if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Synthetic browse must not write" }, 405);
@@ -201,6 +205,10 @@ for (const width of [320, 360, 390, 1280]) {
       const request = route.request();
       const url = new URL(request.url());
       const json = (body: object | null, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // PERF-first-api-cold-start (D-1024): index.html starts the API container at parse time on a route with no
+      // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
+      // writes nothing; it is expected, not unexpected.
+      if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Signed-out header check must stay read-only" }, 405);

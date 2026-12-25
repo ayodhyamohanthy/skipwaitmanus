@@ -1,0 +1,31 @@
+{
+  "id": "CONSENT-shell-mount",
+  "title": "The consent notice is mounted by five page components, so direct entry to /ask, /plans, /requests, /billing, /signin, /r/:token and the job pages never shows it (#5387)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/CONSENT-shell-mount.md",
+  "tier": 2,
+  "lane": "consent-shell-mount",
+  "branch": "agent/queue/consent-shell-mount",
+  "status": "todo",
+  "syncedTo": "D-1244",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/App.tsx",
+    "client/src/pages/GoalLandingV9.tsx",
+    "client/src/pages/GoalLanding.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/goal/home/GoalMobileLanding.tsx",
+    "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+    "client/src/components/CookieConsent.test.tsx",
+    "client/src/components/CookieConsent.placement.test.tsx",
+    "client/src/pages/explore.test.tsx",
+    "client/src/pages/landingMobileChoice.test.tsx",
+    "client/src/pages/cookiePanel.test.tsx",
+    "design/goal-ui/captures/consent-shell-mount/",
+    "docs/plans/CONSENT-shell-mount.md",
+    "docs/plans/tasks/1448-CONSENT-shell-mount.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey search/request/pay focus; D-437, D-153, D-434, D-200, D-085): issue #5387. CookieConsent is mounted by five page components out of 304 in client/src/pages (GoalLandingV9.tsx:40, GoalLanding.tsx:237, Explore.tsx:585/615, goal/home/GoalMobileLanding.tsx:32, goal/how-it-works/GoalHowItWorks.tsx:38) and nothing in client/src/App.tsx mounts it (grep -c CookieConsent client/src/App.tsx -> 0), so /ask, /plans, /requests, /billing, /signin, /r/:token and the job pages render no notice at all. Live 24 Dec 2026 (issue #5387, live 435bda8eecf6eec8efdb62f1e6b3b727d4389777, 390x844, skipwait:cookie-consent cleared): /explore renders data-testid=cookie-consent-inline at document y 1073-1157 of an 844 viewport; /ask has no [data-cookie-consent] element after six seconds while the composer and Send are live. Gating is sound (no cookie set; localStorage skipwait:cookie-consent; applyAnalyticsConsent(null) at boot keeps Mixpanel off and Clarity denied), so the gap is a missing choice and missing analytics, not a leak. PR #5196 (open, agent/ui/consent-one-shape) changes the notice shape on the landing and /explore only. Fix per packet docs/plans/CONSENT-shell-mount.md: mount CookieConsent once in client/src/App.tsx and remove the five per-page mounts so every route renders exactly one notice, keeping the storage key, gating, copy and placement behaviour unchanged; red-first tests in CookieConsent.test.tsx and the tests that pin the per-page mount; 1280/390/320 captures. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/CONSENT-shell-mount.md."
+}

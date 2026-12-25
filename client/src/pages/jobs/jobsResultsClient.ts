@@ -1,6 +1,7 @@
 import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { readApiJson } from "@/lib/apiResponse";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
 export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
@@ -26,7 +27,8 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   const { offset, loc, ...filters } = parsed;
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
   if (loc) params.set("loc", loc);
-  // D-514/D-772: mark a location that is only the connection's country default, so a typed place wins.
+  // D-514/D-1122: a ranked place (loc) that is only the connection's country default is marked locDefault=1,
+  // so the server still reads no place as chosen and a typed place in the words splits and wins over it.
   if (locationDefault) params.set("locDefault", "1");
   params.set("offset", String(offset));
   const response = await fetch(`/api/jobs/results?${params}`, { signal });
@@ -37,6 +39,11 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
     throw new Error(JOBS_RESULTS_LOAD_ERROR);
   }
   return page.data;
+}
+
+/** /jobs → /ask: the selected role opens the ask composer directly with its link carried, never the /jobs query. */
+export function jobsResultsAskHref(roleUrl: string): string {
+  return `/ask?${new URLSearchParams({ jobUrl: normalizeTargetRoleUrl(roleUrl) }).toString()}`;
 }
 
 /** Same existing composer handoff as GoalJobs; catalog IDs never reach savedRoles. */
@@ -58,6 +65,9 @@ export function prepareJobsResultsReferral(roleUrl: string): void {
     if (saved?.targetUrl !== targetUrl || saved.name !== name) throw new Error("Draft not stored");
     localStorage.setItem("bridge-target-url", targetUrl);
     localStorage.removeItem("skipwait-job-source");
+    // The direct /ask target is the same composer handoff a company door saves: replace any older
+    // tab-scoped prefill so the job the seeker picked on /jobs is the one that fills the form.
+    if (!saveAskPrefill({ companySlug: null, targetRoleUrl: targetUrl, note: "" })) throw new Error("Prefill not stored");
   } catch {
     throw new Error("We could not save this job link on your device. Copy the listing URL and paste it to continue.");
   }

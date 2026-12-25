@@ -1,6 +1,6 @@
 // MOBILE-install-everyone (D-488): the released phone install bar journeyed against the shared
 // MySQL E2E server's built bundle with MOBILE_INSTALL_BAR really on (no transform). On a phone at
-// 390x664 and 320x568: a signed-out first visit offers nothing before a search shows results; the
+// 390x664, 360x780 and 320x568: a signed-out first visit offers nothing before a search shows results; the
 // slim bar appears after that search, sits above the tab bar, is at most 44px tall and never covers
 // the primary commit; Add calls the saved Android prompt once or opens iPhone Safari's two steps;
 // Close keeps it away for 30 days; the phone menu keeps the permanent "Add to home screen" item;
@@ -13,6 +13,11 @@ import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
 import { expect, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
+
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_BAR = true;";
@@ -94,7 +99,7 @@ async function settled(page: Page) {
 }
 
 async function searchForCompany(page: Page) {
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  await searchBox(page).fill(companyName);
   await expect(page.locator('[data-testid^="goal-company-"]').first()).toBeVisible();
   await settled(page);
 }
@@ -169,7 +174,7 @@ async function showBarFromTheTop(page: Page) {
   throw new Error("a primary commit still sits in the install bar's place after five scrolls");
 }
 
-for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
 
@@ -179,7 +184,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/explore");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
       await settled(page);
       await expect(barRegion(page), "never before the first search or second visit").toHaveCount(0);
@@ -209,7 +214,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       // A new browser session is the second visit: the bar shows at the start without a search.
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page)).toBe(true);
       await showBarFromTheTop(page);
       const bar = barRegion(page);
@@ -250,7 +255,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/explore");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       await answerCookieNotice(page);
       await settled(page);
       await expect(barRegion(page)).toHaveCount(0);

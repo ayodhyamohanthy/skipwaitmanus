@@ -11,7 +11,10 @@ import { fetchMyRequests, fetchOpenReferralInbox } from "./requestsApi";
 import { fetchSkippyAvailable } from "@/lib/skippyAccess";
 import { AUTH_ME_PREFETCH_MAX_AGE_MS, REQUESTS_PREFETCH_MAX_AGE_MS, takePrefetchedAuthMe } from "@/lib/requestsPrefetch";
 
-const TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
+const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
+// PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
+const PREFETCH = readFileSync(path.resolve(__dirname, "../../../public/sw-prefetch.js"), "utf8");
+const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
 const SIGNED_IN = "sw-signed-in";
 const MINE = "/api/company-referrals/mine";
 const INTERESTS = "/api/open-referrals/seeker/interests";
@@ -35,7 +38,8 @@ function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, a
       if (marks.hint) window.localStorage.setItem(HINT, "1");
       if (marks.signedIn) window.localStorage.setItem(SIGNED_IN, "1");
       Object.assign(window, { fetch: (target: string, init?: { credentials?: unknown }) => {
-        calls.push({ url: target, credentials: init?.credentials });
+        // PERF-phone-budget-2500-next: credits and trust are started on every signed-in route; the route reads are asserted here.
+        if (!target.startsWith("/api/credits/summary") && !target.startsWith("/api/trust/score-summary")) calls.push({ url: target, credentials: init?.credentials });
         const reply = answer(target);
         if (reply === undefined) return new Promise(() => {});
         if (reply === "network-error") return Promise.reject(new TypeError("Failed to fetch"));
@@ -52,10 +56,10 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
   it("starts the mine, open-referral, Skippy access and auth.me reads with the session cookie on /requests when this browser signed someone in", () => {
     const { calls, started } = boot("https://skipwait.me/requests", { signedIn: true });
     expect(calls).toEqual([
+      { url: AUTH_ME, credentials: "include" },
       { url: MINE, credentials: "include" },
       { url: INTERESTS, credentials: "include" },
       { url: SKIPPY, credentials: "include" },
-      { url: AUTH_ME, credentials: "include" },
     ]);
     expect(typeof started[HOLDER]?.at).toBe("number");
     expect(typeof started[AUTH_HOLDER]?.at).toBe("number");
@@ -68,39 +72,51 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
   it("starts the reads and auth.me on /requests without the signed-in localStorage hint, as a cookie-only session (live QA) has", () => {
     const { calls, started } = boot("https://skipwait.me/requests");
     expect(calls).toEqual([
+      { url: AUTH_ME, credentials: "include" },
       { url: MINE, credentials: "include" },
       { url: INTERESTS, credentials: "include" },
       { url: SKIPPY, credentials: "include" },
-      { url: AUTH_ME, credentials: "include" },
     ]);
     expect(typeof started[HOLDER]?.at).toBe("number");
     expect(typeof started[AUTH_HOLDER]?.at).toBe("number");
   });
 
-  it("starts nothing on other routes even when this browser signed someone in", () => {
+  it("starts only auth.me on other routes even when this browser signed someone in", () => {
+    // PERF-phone-budget-2500-next: auth.me is a public GET (null when signed out) and starts on every route, which
+    // also starts the API container (PERF-first-api-cold-start, D-1024). No route prefetch and no other early read.
     for (const url of ["https://skipwait.me/", "https://skipwait.me/requests/12", "https://skipwait.me/conversation/4201"]) {
       const { calls, started } = boot(url, { signedIn: true });
-      expect(calls, url).toEqual([]);
+      expect(calls.map(call => call.url), url).toEqual([AUTH_ME]);
       expect(started[HOLDER], url).toBeUndefined();
-      expect(started[AUTH_HOLDER], url).toBeUndefined();
+      expect(started[AUTH_HOLDER], url).toBeDefined();
     }
     // /explore starts its own directory and default-location reads (PERF-phone-budget-2500, issue 2239).
     const explore = boot("https://skipwait.me/explore", { signedIn: true });
-    expect(explore.calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
+    expect(explore.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/companies", "/api/locations/default"]);
     expect(explore.started[HOLDER]).toBeUndefined();
   });
 
   it("leaves the existing employer billing, referrer-home and inbox starts unchanged", () => {
     const billing = boot("https://skipwait.me/employer/billing", { signedIn: true });
-    expect(billing.calls.map(call => call.url)).toEqual(["/api/employer/account", "/api/employer/spend-history"]);
+    expect(billing.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/employer/account", "/api/employer/spend-history"]);
     expect(billing.started.__swEmployerBilling).toBeDefined();
     expect(billing.started[HOLDER]).toBeUndefined();
     const home = boot("https://skipwait.me/referrer-home", { hint: true, signedIn: true });
-    expect(home.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle"]);
+    expect(home.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/referrer/home-bundle"]);
     expect(home.started[HOLDER]).toBeUndefined();
     const inbox = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
-    expect(inbox.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle?parts=inbox"]);
+    expect(inbox.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/referrer/home-bundle?parts=inbox"]);
     expect(inbox.started[HOLDER]).toBeUndefined();
+  });
+
+  it("starts the API container on every route with the early auth.me read (PERF-first-api-cold-start)", () => {
+    // Every /api request goes to one Cloudflare Container that stops when idle; the first request after a quiet
+    // spell pays the start (measured at up to 8.7 s on /ask). auth.me is a public GET that answers null when signed
+    // out, so starting it at HTML parse time wakes the container while the page's own reads are still downloading.
+    const ask = boot("https://skipwait.me/ask");
+    expect(ask.calls).toEqual([{ url: AUTH_ME, credentials: "include" }]);
+    expect(boot("https://skipwait.me/explore").calls.map(call => call.url)).toEqual([AUTH_ME, "/api/companies", "/api/locations/default"]);
+    expect(boot("https://skipwait.me/requests").calls.map(call => call.url)).toContain(AUTH_ME);
   });
 });
 

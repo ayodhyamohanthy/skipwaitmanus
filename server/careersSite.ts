@@ -22,6 +22,7 @@ import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
 import { nothingToReadHere } from "./jobSources/officialCareers";
+import { refusedCareerHost, type RefusedCareerHost } from "./jobSources/sourceAdmission";
 import {
   careersLinksOf, careersPathCandidates, detectAts, pickDetection, readsAsCareersPage, registrable, robotsSitemaps,
   sitemapCareersPage, sitemapLocs, type AtsDetection, type PickedBoard,
@@ -56,6 +57,12 @@ export type CareersSite = {
   /** A complete list read from the company's own job pages, when no board is readable. */
   schemaJobs: NormalizedCatalogJob[] | null;
   checkedAt: number;
+  /**
+   * JOBS-careers-page-detail (owner, 22 Dec 2026): why a site produced no jobs, in one sentence.
+   * Without it the only thing a caller could say was "http_error", which is how a real careers page
+   * (career.spendesk.com, 10 open roles) read as an unreadable board with nothing to diagnose.
+   */
+  detail?: string;
 };
 export type CareersSiteDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number };
 
@@ -129,9 +136,41 @@ function mergeDetections(found: AtsDetection[]): AtsDetection[] {
   return Array.from(merged.values()).sort((a, b) => b.count - a.count);
 }
 
+/** D-1211: the sentence that names why a refused host is not read, with its evidence, for administrators. */
+const refusalSentence = (entry: RefusedCareerHost) =>
+  `${entry.host} is not read (${entry.kind === "terms" ? "its own terms forbid it" : "its pages challenge our client"}, measured ${entry.measured}, ${entry.evidenceUrl}, D-1211)`;
+
+/**
+ * JOBS-careers-probe-terms-refusal (D-1211, D-1224): every read of the probe asks this first, so a host whose own terms
+ * forbid automated reading, or whose pages challenge our client, gets no request at all: not its robots.txt, not a page
+ * a permitted site links, not the target of a same-site redirect, not a job page its sitemap lists. Each refusal is
+ * remembered so the result can say why there is nothing to read.
+ */
+function refuseListedHosts(io: BoardIo, refused: Map<string, RefusedCareerHost>): BoardIo {
+  const refusal = (host: string): GuardedFetchFailure | null => {
+    const entry = refusedCareerHost(host);
+    if (!entry) return null;
+    refused.set(entry.host, entry);
+    return { ok: false, reason: "refused_host", detail: refusalSentence(entry) };
+  };
+  // A permitted read returns the inner read's own promise, adding no await: the probe's background reads keep the
+  // order they had before this guard, so a lookup's answer still finds the careers-site check where it was.
+  return {
+    text: (url, host) => { const refused = refusal(host); return refused ? Promise.resolve(refused) : io.text(url, host); },
+    json: (url, host) => { const refused = refusal(host); return refused ? Promise.resolve(refused) : io.json(url, host); },
+    leverPace: io.leverPace,
+  };
+}
+
 /** One check of a company's official site. Never throws. */
 export async function detectCareersSite(company: DiscoveredCompanyRef, deps: CareersSiteDeps = {}): Promise<CareersSite> {
   const nowMs = (deps.now ?? Date.now)();
+  // D-1211: a refused official domain is "nothing to read here" before any request, robots.txt included.
+  const refusedDomain = refusedCareerHost(company.domain);
+  if (refusedDomain) {
+    return { domain: registrable(company.domain) || company.domain, state: "none", careersUrl: null, board: null, schemaJobs: null, checkedAt: nowMs, detail: refusalSentence(refusedDomain) };
+  }
+  const refused = new Map<string, RefusedCareerHost>();
   const robotsFailures = new WeakSet<object>();
   const definitiveRobotsFailure = (result: { reason: string; status?: number }) =>
     nothingToReadHere(result) && !(result.reason === "http_error" && result.status === 404);
@@ -161,7 +200,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
     json: (url, host) => base.json(url, host),
     leverPace: base.leverPace,
   });
-  const io = memoIo(backoffIo(observeRobots(deps.io ?? careerIo), deps.now ?? Date.now));
+  const io = memoIo(backoffIo(observeRobots(refuseListedHosts(deps.io ?? careerIo, refused)), deps.now ?? Date.now));
   const deadlineAt = Date.now() + (deps.deadlineMs ?? CAREERS_SITE_DEADLINE_MS);
   const domain = registrable(company.domain) || company.domain;
   let reads = 0;
@@ -254,16 +293,34 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   //    careers page itself is read by the official-careers probe (server/jobSources/officialCareers.ts).
   let schemaJobs: NormalizedCatalogJob[] | null = null;
   let harvestUnsure = false;
+  let detail: string | undefined;
   if (careersUrl && !picked?.readable && sitemapWhole) {
-    const harvest = await readJsonLdJobs(io, jobPageCandidates(sitemapUrls, domain), company, { nowMs, deadlineAt });
+    const candidates = jobPageCandidates(sitemapUrls, domain);
+    const harvest = await readJsonLdJobs(io, candidates, company, { nowMs, deadlineAt });
     if (harvest.status === "complete" && harvest.jobs.length) schemaJobs = harvest.jobs;
     // A job page that could not be read now (not refused, not malformed) may list jobs: check again later.
     harvestUnsure = harvest.status === "incomplete" && !["robots", "invalid_page", "over_cap"].includes(harvest.reason);
+    if (!schemaJobs) {
+      if (!candidates.length) detail = `the careers page at ${careersUrl} was found and its sitemap read in full, but the sitemap lists no job pages, so there was no JobPosting data to read and no board to read instead`;
+      else if (harvest.status === "incomplete") detail = `the careers page at ${careersUrl} was found, but its job pages could not all be read now (${harvest.reason}), so a partial list cannot be published`;
+      else detail = `the careers page at ${careersUrl} was found and ${candidates.length} job page(s) were read, but none carried schema.org JobPosting data and the site has no readable board`;
+    }
+  } else if (careersUrl && !picked?.readable) {
+    detail = `the careers page at ${careersUrl} was found, but the site's sitemap could not be read in full, so its job pages are not a whole list`;
+  } else if (!careersUrl) {
+    detail = transient
+      ? `no careers page was named by ${domain} and a read failed, so this is a retry rather than an empty site`
+      : `${domain} names no careers page on its own site and has no board on it`;
   }
 
+  // D-1211: when the jobs or the careers page sit on a refused host, that refusal is the honest reason, not "no page".
+  if (refused.size && !schemaJobs && !picked?.readable) {
+    const named = Array.from(refused.values()).map(refusalSentence).join("; ");
+    detail = careersUrl ? `the careers page at ${careersUrl} was found, but ${named}` : `${domain} names no careers page we may read: ${named}`;
+  }
   const found = careersUrl !== null || picked !== null;
   const state = found ? (harvestUnsure ? "degraded" : "found") : transient ? "degraded" : "none";
-  return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs };
+  return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs, ...(detail ? { detail } : {}) };
 }
 
 type Entry = { site: CareersSite; company: DiscoveredCompanyRef; viewedAt: number };

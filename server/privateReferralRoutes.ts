@@ -55,7 +55,7 @@ import { VOUCH_EVIDENCE_ENABLED } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError } from "./vouchEvidenceStore";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
-import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, companySlugFromDomain } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
 import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, isWorkEmailDomain, resolveAskJobContext } from "./db";
@@ -168,6 +168,8 @@ export type PrivateReferralRouteDeps = {
   reconfirmWaitingAsk?: typeof reconfirmWaitingAsk;
   /** Safe BYOR status projection only; omitted while the server feature flag is off. */
   listAskInvitesForRequests?: (userId: number, requestIds: number[]) => Promise<Map<number, AskInviteMine>>;
+  /** REFER-coverage-invite-sender (D-1004): the caller's own active company-coverage invite codes, keyed by request id. */
+  listCoverageInviteCodesForRequests?: (userId: number, requestIds: number[]) => Promise<Map<number, string>>;
   hasEverCreatedReferralRequest?: (userId: number) => Promise<boolean>;
   hasEverReviewedReferral?: (userId: number) => Promise<boolean>;
   listMyPaymentReceipts?: (userId: number, role?: "job_seeker" | "referrer") => Promise<unknown[]>;
@@ -294,6 +296,13 @@ export type PrivateReferralRouteDeps = {
 };
 
 /** A database driver message (query text and bound params) must never reach a client. */
+/**
+ * A state the person is simply in, not a failure: the referral is not accepted yet, or the request is not
+ * this account's. These were 500s because the pattern only matched "after approval" while the database
+ * throws "after the referral is accepted", so a normal early press looked like a server fault.
+ */
+const SHARE_CARD_NOT_ELIGIBLE = /only available after (?:approval|the referral is accepted)|not part of this private referral/i;
+
 export function isDriverErrorMessage(message: unknown): boolean {
   return typeof message === "string" && /^Failed query:|\bparams:|\bER_[A-Z_]{3,}\b|\bsql(?:State|Message)\b|You have an error in your SQL syntax/i.test(message);
 }
@@ -307,6 +316,21 @@ async function defaultEmploymentChangeGate(userId: number): Promise<{ managed: b
     const snapshot = await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now: new Date() });
     return { managed: snapshot.authority === "managed", currentCompanyDomain: snapshot.employment === "verified" ? snapshot.companyDomain : null };
   });
+}
+
+/**
+ * A banded preview that keeps failing is not a retry story, it is a broken allocation read. Failures are counted in
+ * one rolling hour and reported to the error tracker on the fifth, then every fifth, so a client retry can never hide
+ * a rate that a person needs to see. Exported for the test.
+ */
+export const BANDED_QUOTE_FAILURE_ALERT_AFTER = 5;
+const bandedQuoteFailures: number[] = [];
+export function recordBandedQuoteFailure(nowMs: number): { count: number; alert: boolean } {
+  bandedQuoteFailures.push(nowMs);
+  const hourAgo = nowMs - 60 * 60_000;
+  while (bandedQuoteFailures.length > 0 && bandedQuoteFailures[0] < hourAgo) bandedQuoteFailures.shift();
+  const count = bandedQuoteFailures.length;
+  return { count, alert: count % BANDED_QUOTE_FAILURE_ALERT_AFTER === 0 };
 }
 
 export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferralRouteDeps) {
@@ -983,6 +1007,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(isValidationError ? 400 : 500).json({ error: message });
     }
   });
+
   // D-132/D-110 (flag ASK_LEVEL_COST): the pre-send cost quote for the compose
   // screen - "This ask costs N credits. You have M. Add K more." The link is
   // normalized exactly as at creation, so the quote always matches the charge.
@@ -1005,7 +1030,22 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         const quoteInput = catalogJobId || opportunityId
           ? { catalogJobId, opportunityId, targetRoleUrl: url ? normalizeTargetRoleUrl(url) : undefined }
           : normalizeTargetRoleUrl(url);
-        const quote = bandedAskQuoteSchema.parse(await (deps.previewBandedAskCost ?? defaultBandedAskQuote)(identity.account.id, quoteInput));
+        // BUG-quote-500: a preview that fails is a retryable condition, not a server fault. The accepted cost this
+        // preview returns is the charge itself, so a degraded price here would be an invented money figure. It is
+        // deliberately NOT retried inside this request: the preview opens a for-update transaction that can create and
+        // reconcile the caller's wallet, and retrying a failed locking transaction inside one request is where a lock
+        // or a duplicate hold would come from. The client's own retry is a fresh request, which is the safe place.
+        let previewed: unknown;
+        try {
+          previewed = await (deps.previewBandedAskCost ?? defaultBandedAskQuote)(identity.account.id, quoteInput);
+        } catch (error) {
+          const { count, alert } = recordBandedQuoteFailure(Date.now());
+          captureServerError(error, { area: "referral_quote", shape: "banded_preview_failed", count });
+          if (alert) captureServerError(new Error("Banded quote preview is failing repeatedly"), { area: "referral_quote", shape: "banded_preview_failing", count });
+          res.set("Retry-After", "30");
+          return res.status(503).json({ error: "We could not price this referral request just now. Try again in a moment." });
+        }
+        const quote = bandedAskQuoteSchema.parse(previewed);
         res.set("Cache-Control", "private, no-store");
         return res.json(quote);
       }
@@ -1017,11 +1057,22 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           }))({ ...(catalogJobId ? { catalogJobId } : {}), ...(opportunityId ? { opportunityId } : {}) })
         : assignJobLevel({ url: normalizeTargetRoleUrl(url) }).level;
       const cost = askLevelCostEnabled() ? creditsForLevel(level) : 1;
-      const summary = (await deps.getCreditSummary?.(identity.account.id, "job_seeker")) as { totalAvailable?: unknown } | undefined;
+      // BUG-quote-500: the price comes from the target role, never from the wallet. A balance we could not read
+      // costs the user the balance line, not the price, so the quote still answers with a numeric cost and a null
+      // balance. A blank balance would read as zero on a money page, so the client says it could not load it.
+      // One second read, and only after a read that came back without a number: a throw is never retried here,
+      // because the summary call opens the same kind of locking transaction the banded preview does.
+      const readSummary = async (): Promise<{ ok: boolean; summary?: { totalAvailable?: unknown } }> => {
+        try {
+          return { ok: true, summary: (await deps.getCreditSummary?.(identity.account.id, "job_seeker")) as { totalAvailable?: unknown } | undefined };
+        } catch { return { ok: false }; }
+      };
+      const first = await readSummary();
+      const summary = first.ok && typeof first.summary?.totalAvailable !== "number" ? (await readSummary()).summary : first.summary;
       const totalAvailable = typeof summary?.totalAvailable === "number" ? summary.totalAvailable : null;
-      if (totalAvailable === null) return res.status(500).json({ error: "We could not load your referral credits" });
+      if (totalAvailable === null) captureServerError(new Error("Ask quote answered without a balance"), { area: "referral_quote", shape: "balance_unknown" });
       res.set("Cache-Control", "private, no-store");
-      res.json({ level, cost, totalAvailable, shortfall: Math.max(0, cost - totalAvailable) });
+      res.json({ level, cost, totalAvailable, shortfall: totalAvailable === null ? null : Math.max(0, cost - totalAvailable) });
     } catch (error) {
       captureServerError(error, { area: "referral_quote" });
       res.status(500).json({ error: "We could not load the referral cost. Try again." });
@@ -1389,7 +1440,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const link = await deps.getOrCreateReferrerFastTrackLink(identity.account.id);
       const origin = publicOutboundOrigin(req);
       const url = `${origin}/fast/${encodeURIComponent(link.linkCode)}`;
-      const vanityUrl = `${origin}/refer/${encodeURIComponent(link.companyDomain.split(".")[0] || link.companyDomain)}/${encodeURIComponent(link.vanityAlias)}`;
+      const vanityUrl = `${origin}/refer/${encodeURIComponent(companySlugFromDomain(link.companyDomain))}/${encodeURIComponent(link.vanityAlias)}`;
       record({ actorUserId: identity.account.id, action: "referrer_fast_track.link_accessed", outcome: "success", resourceType: "referrer_fast_track", companyDomain: link.companyDomain, metadata: { active: link.isActive } });
       res.set("Cache-Control", "private, no-store");
       // D-089.server (§4.6): the screen name the referrer chose, only while the switch is on.
@@ -1489,7 +1540,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const shareUrl = `${publicOutboundOrigin(req)}/share-card/${encodeURIComponent(card.shareToken)}`;
       record({ actorUserId: identity.account.id, action: "referral_share_card.created", outcome: "success", resourceType: "referral_share_card", resourceId: requestId, companyDomain: card.companyDomain, metadata: { status: card.status } });
       res.set("Cache-Control", "private, no-store"); res.status(201).json({ shareToken: card.shareToken, shareUrl, companyDomain: card.companyDomain, status: "accepted" });
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not create a share card"; res.status(/only available after approval|not part of this private referral/i.test(message) ? 403 : 500).json({ error: message }); }
+    } catch (error) { const message = error instanceof Error ? error.message : "We could not create a share card"; res.status(SHARE_CARD_NOT_ELIGIBLE.test(message) ? 403 : 500).json({ error: message }); }
   });
   app.delete("/api/referral-share-cards/:requestId", async (req, res) => {
     try {
@@ -1499,7 +1550,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const result = await (deps.revokeReferralShareCard ?? revokeReferralShareCard)(identity.account.id, requestId);
       record({ actorUserId: identity.account.id, action: "referral_share_card.revoked", outcome: "success", resourceType: "referral_share_card", resourceId: requestId, metadata: { revoked: result.revoked } });
       res.set("Cache-Control", "private, no-store"); res.json(result);
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not remove that share card"; res.status(/only available after approval|not part of this private referral/i.test(message) ? 403 : 500).json({ error: message }); }
+    } catch (error) { const message = error instanceof Error ? error.message : "We could not remove that share card"; res.status(SHARE_CARD_NOT_ELIGIBLE.test(message) ? 403 : 500).json({ error: message }); }
   });
   app.get("/api/referral-share-cards/public/:shareToken", async (req, res) => {
     try {
@@ -1568,7 +1619,17 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       try {
         if (deps.reconcileExpiredPendingReferrals) expiredRequestIds = (await deps.reconcileExpiredPendingReferrals(identity.account.id, Date.now())).expiredRequestIds ?? [];
       } catch { expiredRequestIds = []; }
-      const listed = await deps.listJobSeekerCompanyReferrals?.(identity.account.id) ?? [];
+      // These reads all depend on expiry reconciliation, but not on each other. Start the
+      // independent slot/history reads while the list and its private projections are loading.
+      const listedRead = deps.listJobSeekerCompanyReferrals?.(identity.account.id);
+      const slotsRead = (async () => {
+        try { return await deps.getOpenAskSlots?.(identity.account.id, Date.now()); } catch { return undefined; }
+      })();
+      const historyRead = (async () => {
+        // Fail closed: a payload doubt must never show first-timer sample rows.
+        try { return await deps.hasEverCreatedReferralRequest?.(identity.account.id) ?? true; } catch { return true; }
+      })();
+      const listed = await listedRead ?? [];
       const toExpiresAt = (row: Record<string, unknown>): string | null => {
         const createdAt = row.createdAt;
         if (typeof createdAt !== "string" && !(createdAt instanceof Date)) return null;
@@ -1604,12 +1665,23 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           } catch (error) { captureServerError(error, { area: "ask_invite_mine_projection" }); }
         }
       }
+      // REFER-coverage-invite-sender (D-1004): the waiting request already holds an active company-coverage
+      // invitation; project its code to its owner only, never to a covered, non-waiting or other user's row.
+      const coverageEligible = (row: Record<string, unknown>) => row.status === "pending" && (row.waitingForCoverage === true || row.waitingForCoverage === 1) && row.referrerId == null;
+      const coverageIds = requests.filter(coverageEligible).map(row => Number(row.id)).filter(id => Number.isInteger(id) && id > 0);
+      if (coverageIds.length) {
+        try {
+          const listCodes = deps.listCoverageInviteCodesForRequests ?? (await import("./db")).listActiveCoverageInviteCodesForRequests;
+          const codes = await listCodes(identity.account.id, coverageIds);
+          requests = requests.map(row => {
+            if (!coverageEligible(row)) return row;
+            const code = codes.get(Number(row.id));
+            return typeof code === "string" && code ? { ...row, coverageInviteCode: code } : row;
+          });
+        } catch (error) { captureServerError(error, { area: "coverage_invite_mine_projection" }); }
+      }
       record({ actorUserId: identity.account.id, action: "company_referral.seeker_home_viewed", outcome: "success", resourceType: "request_home", metadata: { requestCount: requests.length, expiredCount: expiredRequestIds.length } });
-      // Counted after the expiry reconcile above, so expired asks have already freed their slots.
-      let slots: OpenAskSlots | undefined;
-      try { slots = await deps.getOpenAskSlots?.(identity.account.id, Date.now()); } catch { slots = undefined; }
-      let hasEverAsked = true; // fail closed: a payload doubt must never show first-timer sample rows
-      try { hasEverAsked = deps.hasEverCreatedReferralRequest ? await deps.hasEverCreatedReferralRequest(identity.account.id) : true; } catch { hasEverAsked = true; }
+      const [slots, hasEverAsked] = await Promise.all([slotsRead, historyRead]);
       res.json({ requests, expiredRequestIds, hasEverAsked, ...(slots ? { slots } : {}) });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); res.status(500).json({ error: "We could not load your referral requests" }); }
   });

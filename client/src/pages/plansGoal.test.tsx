@@ -50,6 +50,7 @@ const ledger = (creditsPerMonth: number, balance: number) => ({
 const freeSummary = { plan: "free", monthlyAllowance: 0, monthlyCreditsRemaining: 0, totalAvailable: 3, subscriptionStatus: null, subscriptionCurrentTermEnd: null, slots: slots("free", "Free", 3), ledger: ledger(0, 3) };
 const startSummary = { plan: "start", monthlyAllowance: 10, monthlyCreditsRemaining: 7, totalAvailable: 9, subscriptionStatus: "active", subscriptionCurrentTermEnd: "2026-11-06T00:00:00.000Z", slots: slots("start", "Start", 8), ledger: ledger(10, 9) };
 const outSummary = { ...freeSummary, totalAvailable: 0, ledger: ledger(0, 0) };
+const bandedSummary = { plan: "early_to_mid", monthlyAllowance: 3, monthlyCreditsRemaining: 1, totalAvailable: 2, subscriptionStatus: "active", subscriptionCurrentTermEnd: "2027-01-20T00:00:00.000Z", slots: slots("early_to_mid", "Early to Mid", 8), ledger: ledger(3, 1) };
 const settled = { id: 1, provider: "chargebee", amount: 499, currency: "USD", tokenCount: 3, status: "paid", providerInvoiceId: "INV-1001", createdAt: "2026-10-02T10:00:00.000Z" };
 const refunded = { ...settled, id: 2, amount: 999, status: "refunded", providerInvoiceId: "INV-1002" };
 const refundedInr = { ...refunded, id: 3, amount: 9900, currency: "INR", tokenCount: 1, providerInvoiceId: "INV-1003", createdAt: "2026-09-06T06:00:00.000Z" };
@@ -242,6 +243,30 @@ describe("Goal /billing plan and cancel states", () => {
     expect(plan.getByText(/open at once/).textContent).toBe("1 of 8 open at once");
     expect(plan.getByText(/referral requests each month/).textContent).toBe("10 referral requests each month");
     expect(plan.getByText("Nothing else is charged. You keep everything until the term ends.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel renewal" })).toBeNull();
+  });
+
+  it("shows a banded member their own plan, renew date and Cancel renewal instead of Free (D-968)", async () => {
+    const fetchMock = stubBilling({ summary: bandedSummary });
+    render(<Billing />);
+    expect(await screen.findByText("Early to Mid · Renews 20 Jan 2027")).toBeTruthy();
+    expect(screen.queryByText("Free plan")).toBeNull();
+    expect(screen.queryByText("Your plan is Free. Compare plans before you change anything.")).toBeNull();
+    expect(screen.getByText("Your plan renews on 20 Jan 2027. Compare plans before then.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel renewal" }));
+    const confirmation = within(screen.getByRole("dialog", { name: "Before you go" }));
+    expect(confirmation.getByText(/You keep Early to Mid until 20 Jan\./)).toBeTruthy();
+    expect(called(fetchMock, "/subscription-cancel")).toBe(0);
+    fireEvent.click(confirmation.getByRole("button", { name: "Cancel anyway" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(CANCEL_PATH, expect.objectContaining({ method: "POST" })));
+  });
+
+  it("shows a banded plan that already ends its end date and no Cancel renewal control (D-968)", async () => {
+    stubBilling({ summary: { ...bandedSummary, subscriptionStatus: "non_renewing" } });
+    render(<Billing />);
+    expect(await screen.findByText("Early to Mid · Ends 20 Jan 2027")).toBeTruthy();
+    expect(screen.queryByText("Free plan")).toBeNull();
+    expect(screen.getByText("Your plan ends on 20 Jan 2027. Nothing else is charged.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel renewal" })).toBeNull();
   });
 

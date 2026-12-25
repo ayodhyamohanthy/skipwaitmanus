@@ -3,14 +3,25 @@
 // The app still mounts over it for people. Every failure falls back to today's response; nothing here
 // can break the page.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
+import { demandHelpLine } from "../../shared/companyDemand";
+import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
 import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { jobPostingValidThrough } from "../../shared/jobPostingValidity";
+import { jobDescriptionResponseSchema, type JobDescriptionBlock, type JobDescriptionResponse } from "../../shared/jobDescription";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
+import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
 import { z } from "zod";
 
 const SITE = "https://skipwait.me";
-/** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
-export const APP_SHELL_PATH = "/app-shell";
+/**
+ * PERF-jobs-description-ssr (D-1243, #5050): the /jobs route shell the build saves (scripts/prerender-public-pages.tsx).
+ * A job page mounts JobPathRedirect -> JobExplorer -> JobsResultsPage, the graph this shell preloads, and its snapshot
+ * reveals once the four Instrument Sans weights load, which this shell starts with the HTML. The generic /app-shell
+ * carried the company-page graph and no font preloads: slow-4G 390 LCP 2.2 s -> 2.0 s and the page usable
+ * 4.1 s -> 3.7 s (A/B in docs/qa/jobs-description-ssr.md).
+ */
+export const JOB_PAGE_SHELL_PATH = "/jobs-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
 
@@ -57,6 +68,7 @@ export function jobPageDescription(job: JobsResultsJob): string {
 }
 
 const SNIPPET_MAX = 400;
+const EMPLOYEE_INVITATION_NOTE = `${REFERRER_MONEY_SENTENCE} You decide whether to refer, following your employer’s process.`;
 
 /** D-871: the one description string the page and the JobPosting markup share. The stored snippet is cut
  * on a word boundary (≤ 400 characters) and ends with the careers-site sentence, so it never stops mid-word. */
@@ -71,8 +83,24 @@ export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyNam
   return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
 }
 
+/** PERF-job-page-description-lcp (D-1214): the full description blocks as escaped text nodes, with the
+ * same goal classes the React JobDescription uses, so the served HTML paints the LCP paragraph early and
+ * the React repaint is not a larger element. Provider text is never interpreted as markup. */
+function descriptionBlocksMarkup(blocks: readonly JobDescriptionBlock[]): string {
+  return blocks.map(block => {
+    if (block.type === "heading") {
+      const tag = block.level === 2 ? "h3" : block.level === 3 ? "h4" : "h5";
+      return `<${tag} class="mt-5 text-g-label text-g-ink [overflow-wrap:anywhere]">${escapeHtml(block.text)}</${tag}>`;
+    }
+    if (block.type === "paragraph") return `<p class="mt-3 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">${escapeHtml(block.text)}</p>`;
+    const tag = block.ordered ? "ol" : "ul";
+    const items = block.items.map(item => `<li class="whitespace-pre-wrap [overflow-wrap:anywhere]">${escapeHtml(item)}</li>`).join("");
+    return `<${tag} class="mt-3 grid gap-1.5 pl-5 text-g-body text-g-ink-2 ${block.ordered ? "list-decimal" : "list-disc"}">${items}</${tag}>`;
+  }).join("");
+}
+
 /** Visible role facts only; every field comes from the employer's stored posting, never invented. */
-export function jobPageMarkup(job: JobsResultsJob): string {
+export function jobPageMarkup(job: JobsResultsJob, description: JobDescriptionResponse | null = null): string {
   const title = escapeHtml(job.title);
   const company = escapeHtml(job.companyName);
   const companyHref = `/explore/${encodeURIComponent(job.companySlug)}`;
@@ -81,6 +109,8 @@ export function jobPageMarkup(job: JobsResultsJob): string {
   const summary = escapeHtml(jobPageSnippet(job));
   const requestHref = `/ask?jobUrl=${encodeURIComponent(job.applyUrl)}`;
   const employment = job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null;
+  const invitation = `<aside aria-label="For employees"><a data-job-page-invitation href="${escapeHtml(REFER_DOOR_ROUTE)}">${escapeHtml(demandHelpLine(job.companyName))}</a><p>${escapeHtml(EMPLOYEE_INVITATION_NOTE)}</p></aside>`;
+  const descriptionMarkup = description?.state === "available" ? descriptionBlocksMarkup(description.blocks) : "";
   return `<main data-skipwait-snapshot="job">`
     + `<nav aria-label="Breadcrumb"><a href="/">skipwait.me</a> › <a href="/jobs">Jobs</a> › ${title}</nav>`
     + `<h1>${title}</h1>`
@@ -93,8 +123,9 @@ export function jobPageMarkup(job: JobsResultsJob): string {
     + `</ul>`
     + `<p><a data-job-page-primary href="${escapeHtml(requestHref)}">Request a referral</a></p>`
     + `<p><a href="${escapeHtml(job.applyUrl)}" rel="nofollow noopener">View this role on ${company}’s careers site</a></p>`
-    + `<section aria-labelledby="job-description"><h2 id="job-description">Description</h2><p>${summary}</p></section>`
+    + `<section aria-labelledby="job-description"><h2 id="job-description">Description</h2><p class="mt-2 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">${summary}</p>${descriptionMarkup}</section>`
     + `<p>Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with ${company}.</p>`
+    + invitation
     + `<p><a href="${escapeHtml(companyHref)}">More about ${company} on skipwait.me</a> · <a href="/jobs">Browse more jobs</a></p>`
     + `</main>`;
 }
@@ -132,6 +163,12 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
   if (posted) posting.datePosted = posted;
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
+  // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
+  // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
+  // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
+  const validThrough = jobPostingValidThrough(job.lastSeenAt, posted);
+  if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
     posting.applicantLocationRequirements = applicantCountries(addresses);
@@ -152,26 +189,68 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   return posting;
 }
 
+/** PERF-job-page-perf (D-1233): the rules of the app stylesheet that the served job snapshot uses to paint.
+ * The snapshot is the LCP, so it must not wait for the 42 KiB app stylesheet (render-blocking, ~750 ms on 4G).
+ * Kept in the function rather than in a build asset so the Pages Function can inline it into the served head;
+ * every class jobPageMarkup or the build can emit for the snapshot is covered (jobDescription.test.tsx pins them). */
+const JOB_PAGE_CRITICAL_CSS = [
+  ':root{--g-canvas:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-font-sans:"Instrument Sans",system-ui,sans-serif;--spacing:.25rem}',
+  'html{background:var(--g-canvas);font-family:var(--g-font-sans);line-height:1.5;-webkit-text-size-adjust:100%;scroll-behavior:smooth}',
+  'body{margin:0;min-width:320px;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);letter-spacing:0}',
+  'h1,h2,h3,h4,h5{font-size:inherit;font-weight:inherit}',
+  'h1,h2{font-family:var(--g-font-sans);font-weight:600}',
+  'h1,h2,h3,h4,h5,p,ol,ul{margin:0;padding:0}',
+  'a{color:inherit;text-decoration:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+  'ol,ul{list-style:none}',
+  '.mt-2{margin-top:calc(var(--spacing)*2)}',
+  '.mt-3{margin-top:calc(var(--spacing)*3)}',
+  '.mt-5{margin-top:calc(var(--spacing)*5)}',
+  '.grid{display:grid}',
+  '.gap-1\\.5{gap:calc(var(--spacing)*1.5)}',
+  '.pl-5{padding-left:calc(var(--spacing)*5)}',
+  '.whitespace-pre-wrap{white-space:pre-wrap}',
+  '.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}',
+  '.text-g-body{font-size:16px;line-height:24px;letter-spacing:0;font-weight:400}',
+  '.text-g-label{font-size:14px;line-height:20px;letter-spacing:.01em;font-weight:600}',
+  '.text-g-ink{color:var(--g-ink)}',
+  '.text-g-ink-2{color:var(--g-ink-2)}',
+  '.list-decimal{list-style-type:decimal}',
+  '.list-disc{list-style-type:disc}',
+].join("");
+
+/** Inline the snapshot's critical CSS in place of the render-blocking app stylesheet link, and load the sheet
+ * asynchronously; without JS the noscript link still delivers it. Returns the shell unchanged when it has no
+ * stylesheet link (tests and non-page shells). */
+function withCriticalJobStyles(html: string): string {
+  return html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)"\s*\/?>/, (_, href: string) =>
+    `<style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style>`
+    + `<link rel="preload" as="style" href="${href}" />`
+    + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`
+    + `<noscript><link rel="stylesheet" href="${href}" /></noscript>`);
+}
+
 /** Rewrite the app shell for one job: title, description, canonical, share tags, JobPosting data and body. */
-export function renderJobPage(shell: string, job: JobsResultsJob): string | null {
+export function renderJobPage(shell: string, job: JobsResultsJob, description: JobDescriptionResponse | null = null): string | null {
   if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
-  const description = escapeHtml(jobPageDescription(job));
+  const descriptionText = escapeHtml(jobPageDescription(job));
   const jsonLd = jobPageJsonLd(job);
   const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
-    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${descriptionText}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => `<link rel="canonical" href="${escapeHtml(canonical)}" />`)
     .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/, () => `<meta property="og:title" content="${title}" />`)
-    .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/, () => `<meta property="og:description" content="${description}" />`)
+    .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/, () => `<meta property="og:description" content="${descriptionText}" />`)
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
-    .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job)}</div>`);
-  return jsonLd === null
-    ? html
-    : html.replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script></head>`);
+    .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${descriptionText}" />`)
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job, description)}</div>`);
+  // PERF-job-page-description-lcp (D-1214): the client reads these validated preloads on first paint.
+  const preloads = `<script type="application/json" data-skipwait-job-page>${safeJson(job)}</script>`
+    + (description === null ? "" : `<script type="application/json" data-skipwait-job-description>${safeJson(description)}</script>`);
+  const headScripts = preloads + (jsonLd === null ? "" : `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script>`);
+  return withCriticalJobStyles(html).replace("</head>", () => `${headScripts}</head>`);
 }
 
 function notFoundDocument(shell: string | null): string {
@@ -194,6 +273,24 @@ async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPag
     url, schema: JOB_READ_SCHEMA, fetcher: api,
     headers: { "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
   });
+}
+
+/** PERF-job-page-description-lcp (D-1214): one bounded best-effort read of the job's full description.
+ * A failure, timeout or malformed answer returns null and the page keeps the snippet; it never breaks the page. */
+const DESCRIPTION_READ_TIMEOUT_MS = 2000;
+async function readDescription(api: Fetcher | undefined, url: string): Promise<JobDescriptionResponse | null> {
+  try {
+    const init: RequestInit = {
+      headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
+      signal: AbortSignal.timeout(DESCRIPTION_READ_TIMEOUT_MS),
+    };
+    const response = await (api ? api.fetch(url, init) : fetch(url, init));
+    if (!response.ok) return null;
+    const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
@@ -226,8 +323,11 @@ export const onRequest: PagesFunction<Env> = async context => {
     return new Response(notFoundDocument(null), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
-  const shellPromise = context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
-  const read = await readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`);
+  const shellPromise = context.env.ASSETS.fetch(new URL(JOB_PAGE_SHELL_PATH, context.request.url)).catch(() => null);
+  const [read, descriptionRead] = await Promise.all([
+    readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`),
+    readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`),
+  ]);
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
   if (!read.ok && read.status === 404) {
@@ -249,7 +349,8 @@ export const onRequest: PagesFunction<Env> = async context => {
     target.search = new URL(context.request.url).search;
     return new Response(null, { status: 301, headers: { location: `${target.pathname}${target.search}`, "cache-control": "public, max-age=300" } });
   }
-  const html = renderJobPage(shell, job);
+  const description = descriptionRead && descriptionRead.jobId === job.id ? descriptionRead : null;
+  const html = renderJobPage(shell, job, description);
   if (html === null) {
     return fallback(context, `[job-page] fell back for ${segment}: app shell is not the expected template`);
   }
