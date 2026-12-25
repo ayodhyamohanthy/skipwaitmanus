@@ -114,3 +114,4 @@ Why: on a phone the hero is on screen early (observed first paint 428 / 552 / 53
 - PERF-landing-perf: todo — registered by the D-1233 CEO review (docs only); no build yet.
 - PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf
 - PERF-landing-perf: open on a fresh carrier — Claude Code · db76 — 2026-12-25 — #5504 merged as `72f050400` and is live in `80b579d9c`. Local worst of three is 94, but live worst stays 78: the landing reveal waits for stylesheet-only fonts, so the app bundle finishes before the first paint (see "Live result"). Next work: branch `agent/queue/perf-landing-perf-20261225`.
+- PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf-20261225
