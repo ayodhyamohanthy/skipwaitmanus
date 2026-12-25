@@ -786,10 +786,10 @@ describe("a board nothing reads any more (JOBS-quiet-source)", () => {
     lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE, closedAt: null,
   });
 
-  it("closes the postings of a board unread for two full passes and leaves a board read an hour ago alone", async () => {
+  it("closes the postings of a verified board unread for two full passes, and leaves a failing, a fresh and a never-fetched board alone", async () => {
     const fixture = createInMemoryDrizzle([
-      [companyJobSources, [board(7, quiet), board(8, recent), board(9, null)]],
-      [catalogJobs, [job(1001, 7), job(1002, 8), job(1003, 9)]],
+      [companyJobSources, [board(7, quiet), board(8, recent), board(9, null), { ...board(10, quiet), status: "failing" }]],
+      [catalogJobs, [job(1001, 7), job(1002, 8), job(1003, 9), job(1004, 10)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
@@ -800,6 +800,8 @@ describe("a board nothing reads any more (JOBS-quiet-source)", () => {
     // A board read an hour ago, and a board never fetched at all, are not quiet and keep their postings open.
     expect(rows.find(row => row.id === 1002)).toMatchObject({ id: 1002, closedAt: null });
     expect(rows.find(row => row.id === 1003)).toMatchObject({ id: 1003, closedAt: null });
+    // A failing board is quiet because we could not read it, not because nobody reads it: its postings stay up.
+    expect(rows.find(row => row.id === 1004)).toMatchObject({ id: 1004, closedAt: null });
   });
 
   it("does nothing when every board is being read", async () => {
