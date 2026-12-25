@@ -1,6 +1,6 @@
 # MONEY-check-pickup-scan: find older refunds after pickup
 
-Todo · [D-1145](../decisions/D-1145.md) · Tier 2 · lane `money-check-pickup-scan` · `agent/queue/money-check-pickup-scan` · no dependencies.
+In review · [D-1145](../decisions/D-1145.md) · Tier 2 · lane `money-check-pickup-scan` · `agent/queue/money-check-pickup-scan` · no dependencies.
 
 **10/10 target:** An operator gets the newest qualifying refunds once each, even after many clean pages. An incomplete read must fail visibly, never look like a clean check. The scan moves no money.
 
@@ -22,3 +22,21 @@ Add a failing position-201 test at limit 50 alongside the passing position-200 c
 **Scope:** `server/dailyMoneyCheck.ts`, `server/dailyMoneyCheck.test.ts` (add `server/dailyMoneyCheck.pickup.test.ts` only if a focused suite is needed), this packet, its task JSON and `docs/plans/assignments.json`. No payment, refund, ledger, login, identity, schema, configuration or user-facing changes. Synthetic fixtures only; no real payments (D-065).
 
 **Verification and recovery:** Run `pnpm vitest run server/dailyMoneyCheck`, `pnpm check`, token audit, migration lint, deploy-trigger check, full Vitest and `pnpm build`; require exact-head CI. Verify the deployed API revision and scheduled check result before claiming live coverage. If reads fail or exceed budget, report incomplete coverage, revert the scan change if needed and rerun the read-only check after repair. Escalate actual discrepancies under the [payments runbook](../PAYMENTS_TEST_RUNBOOK.md); never auto-correct balances.
+
+## Evidence (Dec 25)
+
+- **Red first:** `server/dailyMoneyCheck.pickup.test.ts` runs the real `listRefundsAfterPickup` through drizzle's MySQL proxy driver over an evaluator that enforces each generated query's filters, `ORDER BY`, `LIMIT` and time cutoff. `getDb` keeps its first client, so one stable client forwards to each test's rows. On `a78cd3d88`, 11 of 16 cases failed for their stated reason, including the position-201 leak returning nothing at limit 50. The position-200 control and the semantic cases passed.
+- **Build:** refunds are read newest id first in `MONEY_CHECK_BATCH` keyset pages, each page strictly below the last id the page before returned. Each page gets one event read for its asks, itself paged by id under the same limit, instead of one unbounded lookup per refund. That read is cut at the page's newest refund time unless a refund has no time.
+- **Per-refund judgement is unchanged:** the greatest `claim`/`claim_lapse`/`referred_lapse`/`step_back` event id at or before the refund, or any event when the refund has no time. A decline or pass never releases.
+- **Safety:** rows are listed once by ledger id. A page that does not move, or any failed read, throws, so the job run fails visibly instead of reading clean. Reference parsing keeps the positive integer before `#` and skips everything else before any event read.
+- **What the cases cover:** both kinds across three pages (450 rows), empty and exactly full clean pages, and no claim, all three releases, re-claim, future events, timestamp ties, decline and pass. They also cover event id against time order, unrelated asks, malformed references, absent time, several refunds on one ask, repeated rows across pages, a stalled cursor, later refund-page and event-read failures, newest-first truncation that stops reading once the limit is met (limit 3 reads 2 pages of 1,190 rows), a 521-event history in bounded event pages, one event query per refund page, and limit 0 reading nothing.
+- **Unchanged:** the job's `refund_after_pickup` line, the 50-finding preview and the 60-line email cap.
+- **Checks:**
+  - `server/dailyMoneyCheck*`: 7 files, 141 tests.
+  - `pnpm check`, token audit, `lint-deploy-migrations.sh`, `check-deploy-triggers.mjs` and `pnpm build`: all pass.
+  - Full Vitest: see the pull request.
+- **Live coverage is not claimed yet.** It needs the deployed API revision and the next scheduled `daily-money-check` run.
+
+## Status
+
+- MONEY-check-pickup-scan: in review — Claude Code · db76 — 2026-12-25 — branch agent/queue/money-check-pickup-scan
