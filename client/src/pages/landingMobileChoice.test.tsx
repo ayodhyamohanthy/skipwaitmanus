@@ -188,7 +188,8 @@ describe("cookie bar (layout only, rule 4)", () => {
 
   it("leaves the card's wording source unchanged", () => {
     // I18N-es-pt-landing: the wording moved to the LANDING_EN singleton when the banner went locale-aware; pin the English bytes there.
-    const source = readFileSync(path.resolve(process.cwd(), "shared/landingContent.ts"), "utf8");
+    // PERF-phone-budget-2500-next: the banner's copy lives in shared/cookieCopy.ts so the banner does not pull the landing deck.
+    const source = readFileSync(path.resolve(process.cwd(), "shared/cookieCopy.ts"), "utf8");
     expect(source).toContain('cookieStrong: "Cookies, honestly."');
     expect(source).toContain('cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads."');
   });
