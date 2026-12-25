@@ -1344,12 +1344,13 @@ export const isRegistrationLanding = report =>
 
 /**
  * D-1125: the merge commit a landed report names ("PR #4705 merged as 07441e860", "PR #5124 merged
- * bfd6d78da", "PR #5113 merged (5afa0151a", "PR #5100 (merge `7acbfee44`, ...)"). Null when the note
- * names no merge; the caller then keeps today's state (fail-open).
+ * bfd6d78da", "PR #5113 merged (5afa0151a", "PR #5100 (merge `7acbfee44`, ...)"), and since D-1212 the
+ * same forms with "into main" or "to main" after the verb ("PR #5324 merged into main as c6b04863d").
+ * Null when the note names no merge; the caller then keeps today's state (fail-open).
  */
 export function reportMergeSha(note) {
   if (typeof note !== "string") return null;
-  const match = /\bmerged?\s+(?:as\s+)?\(?`?([0-9a-f]{7,40})\b/i.exec(note)
+  const match = /\bmerged?\s+(?:(?:into|to)\s+main\s+)?(?:as\s+)?\(?`?([0-9a-f]{7,40})\b/i.exec(note)
     ?? /\bmerge\s+commit\s+`?([0-9a-f]{7,40})\b/i.exec(note);
   return match ? match[1] : null;
 }
@@ -1513,7 +1514,7 @@ export function decisionsSince(register, syncedTo) {
 }
 
 /** D-085: the one thing the next agent should do (D-083). */
-function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, claimant, avoid = new Set(), register = null, provenance = null, only = null, noAhead = false }) {
+function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, claimant, avoid = new Set(), register = null, provenance = null, only = null, noAhead = false, fixMainMerges = [] }) {
   // PICKER-claim-task (D-353 (2)): `--task <id>` restricts the pick to that one task; anything it cannot be handed is refused.
   const target = only ? tasks.find(t => t.id === only) ?? null : null;
   if (only && !target) return { kind: "ineligible", task: null, id: only, reason: `no task ${only} in docs/plans/assignments.json` };
@@ -1524,14 +1525,21 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // non-landing work on branches, and this wait is the answer only when nothing else is eligible.
   let mainHold = null;
   if (mainCi.state === "running-after-red") mainHold = { kind: "wait", mainRed: true, reason: "main's CI is running again after a failure; run this again when it finishes" };
-  if (mainCi.state === "red") {
+  // PICKER-red-main-starvation (D-1231): while main's CI re-runs after a red run (each armed merge starts a new run),
+  // the fix of the last red commit is handed out as for red, unless a fix is already in flight. Without the red
+  // commit there is nothing to name, so today's wait stands.
+  const rerun = mainCi.state === "running-after-red" && typeof mainCi.sha === "string" && /^[0-9a-f]{8,40}$/.test(mainCi.sha);
+  if (mainCi.state === "red" || rerun) {
     // One fix-main lock at a time: a newer red commit while someone is fixing main does not open a second lock.
     const current = fixMainLockOf(mainCi.sha);
     const locks = fixMainLocks(branches, now);
     const mine = claimant ? locks.find(l => l.holder === claimant && (!l.quiet || l.lock === current)) : null;
     if (mine) return only ? refuse(`you are fixing red main on ${mine.lock}; finish that first (D-324)`) : { kind: "continue", of: "fix-main", sha: mine.sha8, url: mainCi.url, lock: mine.lock };
     const busy = locks.find(l => !l.quiet);
+    const landed = rerun && !busy ? fixMainLandedSince({ branches, fixMainMerges, redAt: mainCi.at, now }) : null;
     if (busy) mainHold = { kind: "wait", mainRed: true, reason: `main is red; ${busy.holder ?? "another agent"} is fixing it on ${busy.lock}` };
+    else if (landed?.lock) mainHold = { kind: "wait", mainRed: true, reason: `main's CI is running again after ${landed.lock} landed; run this again when it finishes` };
+    else if (landed) { /* merges unknown: today's running-after-red wait stands */ }
     else {
       const held = locks.find(l => l.lock === current);
       if (only) return refuse(`main is red (${String(mainCi.sha).slice(0, 8)}) and nobody is fixing it: its fix comes first (D-324). Run --claim without --task to take it`);
@@ -2104,6 +2112,42 @@ function fixMainLocks(branches, now) {
       return { lock, id, sha8: id.slice("fix-main-".length), holder, at, quiet: quiet(at) };
     })
     .sort((a, b) => b.at - a.at);
+}
+
+const FIX_MAIN_LOCK = /^agent\/queue\/fix-main-[0-9a-f]{8}$/;
+
+/**
+ * PICKER-red-main-starvation (D-1231): a fix of red main that landed after the red run finished, so main's CI is now
+ * running on it, or null. GitHub deletes a lock's branch when its pull request merges and the picker fetches with
+ * --prune, so a merged lock is read from the merged pull requests (`fixMainMerges`: { lock, at } with the merge time)
+ * as well as from a merged lock branch that survives, by the same clock as an open lock. Merged pull requests that
+ * could not be read, or a red run with no time while any merge is on record, answer { unknown: true }: a second
+ * fix-main is never handed out on a guess.
+ */
+function fixMainLandedSince({ branches, fixMainMerges, redAt, now }) {
+  if (!Array.isArray(fixMainMerges)) return { unknown: true };
+  const { workAt } = clock(branches, now);
+  const merged = [
+    ...fixMainMerges.filter(m => FIX_MAIN_LOCK.test(m?.lock ?? "") && Number.isFinite(m.at)).map(m => ({ lock: m.lock, at: m.at })),
+    ...[...branches].filter(([name, info]) => FIX_MAIN_LOCK.test(name) && info.merged).map(([lock, info]) => {
+      const id = lock.slice("agent/queue/".length);
+      return { lock, at: workAt({ work: lock, slug: slugOf(lock), owner: holderOf(info, id) }) };
+    }),
+  ].sort((a, b) => b.at - a.at);
+  if (!Number.isFinite(redAt)) return merged.length ? { unknown: true } : null;
+  return merged.find(m => m.at > redAt) ?? null;
+}
+
+/**
+ * PICKER-red-main-starvation: the fix-main pull requests GitHub reports merged, as { lock, at } for the picker. Reads
+ * the closed pull requests the picker already loads; null when they could not be read.
+ */
+export function fixMainMergesOf(closedPulls, repo) {
+  if (!Array.isArray(closedPulls)) return null;
+  return closedPulls
+    .filter(p => p?.merged_at && p.head?.repo?.full_name === repo && FIX_MAIN_LOCK.test(p.head?.ref ?? ""))
+    .map(p => ({ lock: p.head.ref, at: Date.parse(p.merged_at) }))
+    .filter(m => Number.isFinite(m.at));
 }
 
 /** D-085: what `--heartbeat` keeps alive, whatever main's CI says. mainSha: main's red commit, if any. */

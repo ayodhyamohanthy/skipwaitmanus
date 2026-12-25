@@ -26,8 +26,8 @@ function manifestOf(overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
     manifest_version: 3,
     name: "Refer me on SkipWait",
-    version: "1.0.0",
-    permissions: ["activeTab"],
+    version: "1.1.0",
+    permissions: ["activeTab", "scripting"],
     action: { default_popup: "popup.html" },
     ...overrides,
   });
@@ -43,7 +43,7 @@ const popupFiles = () => ({
 describe("manifest permission pin", () => {
   it("accepts the shipped Chromium source manifest", () => {
     const manifest = validateManifest(readFileSync(join(SOURCE, "manifest.json"), "utf8"), "chromium");
-    expect(manifest.permissions).toEqual(["activeTab"]);
+    expect(manifest.permissions).toEqual(["activeTab", "scripting"]);
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.content_scripts).toBeUndefined();
     expect(manifest.background).toBeUndefined();
@@ -51,6 +51,9 @@ describe("manifest permission pin", () => {
 
   it.each([
     ["extra permission", { permissions: ["activeTab", "tabs"] }],
+    ["scripting without activeTab", { permissions: ["scripting"] }],
+    ["activeTab alone (no page read)", { permissions: ["activeTab"] }],
+    ["tabs permission", { permissions: ["activeTab", "scripting", "tabs"] }],
     ["storage permission", { permissions: ["activeTab", "storage"] }],
     ["cookies permission", { permissions: ["activeTab", "cookies"] }],
     ["webRequest permission", { permissions: ["activeTab", "webRequest"] }],
@@ -194,7 +197,7 @@ describe("buildExtension", () => {
       "manifest.json", "popup.css", "popup.html", "popup.js",
     ]);
     const manifest = JSON.parse(new TextDecoder().decode(chromiumZip["manifest.json"]));
-    expect(manifest.permissions).toEqual(["activeTab"]);
+    expect(manifest.permissions).toEqual(["activeTab", "scripting"]);
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.action.default_popup).toBe("popup.html");
     expect(manifest.commands._execute_action.suggested_key.default).toBe("Alt+Shift+R");
@@ -202,7 +205,7 @@ describe("buildExtension", () => {
 
     const firefoxZip = readExtensionZip(new Uint8Array(readFileSync(firefox.zipPath)));
     const firefoxManifest = JSON.parse(new TextDecoder().decode(firefoxZip["manifest.json"]));
-    expect(firefoxManifest.permissions).toEqual(["activeTab"]);
+    expect(firefoxManifest.permissions).toEqual(["activeTab", "scripting"]);
     expect(firefoxManifest.browser_specific_settings.gecko).toEqual({
       id: "refer-me@skipwait.me",
       strict_min_version: "140.0",
@@ -263,9 +266,11 @@ describe("source manifest pins", () => {
     expect(manifest.default_locale).toBeUndefined();
   });
 
-  it("requests only activeTab and declares no collection surfaces", () => {
+  it("requests only activeTab and scripting, and declares no collection surfaces", () => {
     const manifest = JSON.parse(readFileSync(join(SOURCE, "manifest.json"), "utf8"));
-    expect(manifest.permissions).toEqual(["activeTab"]);
+    // 1.1.0 reads the posting in the clicked tab, so `scripting` is part of the pin now. The exact pair, not a
+    // subset: a build that adds a third permission still fails here, which is the point of the pin.
+    expect(manifest.permissions).toEqual(["activeTab", "scripting"]);
     expect(manifest).not.toHaveProperty("host_permissions");
     expect(manifest).not.toHaveProperty("optional_permissions");
     expect(manifest).not.toHaveProperty("content_scripts");

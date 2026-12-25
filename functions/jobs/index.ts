@@ -3,7 +3,7 @@
 import { edgeCountryOf } from "../../shared/billingRegion";
 import { countryName } from "../../shared/jobPostingPlace";
 import { jobsResultsPageCount, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsResponse } from "../../shared/jobsResults";
-import { JOBS_SEED_WAIT_MS, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, type JobsPageSeed } from "../../shared/jobsListPageHtml";
+import { JOBS_SEED_WAIT_MS, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, withDeferredEntryScript, withJobsFirstScreen, withJobsLocationDefault, type JobsPageSeed } from "../../shared/jobsListPageHtml";
 import { readPublicPageJson } from "../../shared/publicPageRead";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
@@ -126,16 +126,20 @@ export const onRequest: PagesFunction<Env> = async context => {
       answers.ranked = response && { key: rankedKey, response };
     });
     const shellResponse = await shellPromise;
-    const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
-    if (shell === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable");
+    const shellText = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
+    if (shellText === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable");
+    // PERF-jobs-lighthouse: the app starts in this country instead of asking /api/locations/default again.
+    const shell = country ? withJobsLocationDefault(shellText, country) : shellText;
+    // PERF-jobs-lighthouse: the first screen paints from the inlined rules before the stylesheet and scripts.
+    const pageShell = withDeferredEntryScript(withJobsFirstScreen(shell));
     if (answers.plain !== undefined && (!rankedRead || answers.ranked !== undefined)) {
       if (!answers.plain && !answers.ranked) return fallback(context, "[jobs-page] fell back: results unreadable for page 1");
-      const html = renderJobsListPage(shell, answers.plain, filters, selectedId, 1, undefined, answers.ranked);
+      const html = renderJobsListPage(pageShell, answers.plain, filters, selectedId, 1, undefined, answers.ranked);
       if (html === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
-      return new Response(html, { status: 200, headers });
+      return new Response(withDeferredEntryScript(html), { status: 200, headers });
     }
     // On a country stream, a visitor who cleared their place needs the plain answer instead.
-    const parts = splitJobsListShell(shell, 1,
+    const parts = splitJobsListShell(pageShell, 1,
       answers.ranked === null ? null : rankedKey,
       rankedKey && answers.plain !== null ? plainKey : null,
     );
@@ -146,7 +150,10 @@ export const onRequest: PagesFunction<Env> = async context => {
       const complete = rankedRead ? Promise.all([plainRead, rankedRead]) : plainRead;
       void complete.then(() => { clearTimeout(timer); resolve(); });
     });
-    const body = ready.then(() => renderJobsListStream(parts, answers.plain ?? null, filters, selectedId, 1, undefined, answers.ranked)?.body ?? `</div>${parts.tail}`);
+    const body = ready.then(() => {
+      const rendered = renderJobsListStream(parts, answers.plain ?? null, filters, selectedId, 1, undefined, answers.ranked);
+      return withDeferredEntryScript(rendered?.body ?? `</div>${parts.tail}`);
+    });
     return streamJobsListPage(parts.head, body, headers);
   }
   let page = state.page;
@@ -163,7 +170,8 @@ export const onRequest: PagesFunction<Env> = async context => {
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
   if (shell === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell unreadable`);
-  const html = renderJobsListPage(shell, results, state.filters, state.selectedId, page);
+  const pageShell = withDeferredEntryScript(withJobsFirstScreen(shell));
+  const html = renderJobsListPage(pageShell, results, state.filters, state.selectedId, page);
   if (html === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell is not the expected template`);
-  return new Response(context.request.method === "HEAD" ? null : html, { status: 200, headers: pageHeaders() });
+  return new Response(context.request.method === "HEAD" ? null : withDeferredEntryScript(html), { status: 200, headers: pageHeaders() });
 };

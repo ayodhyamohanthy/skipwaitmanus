@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
@@ -221,7 +221,7 @@ export function LandingMotionToggle() {
   );
 }
 
-export function LandingHero() {
+export function LandingHero({ island = false }: { island?: boolean } = {}) {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
   useLandingIntroState();
@@ -237,6 +237,16 @@ export function LandingHero() {
     onRequest: url => setLocation(requestFormHref(url)),
   });
   const { accept, inputRef } = bar;
+  // BUG-5169: the snapshot's mirror script writes window.__swLandingQuery on every input event, so a
+  // keystroke can land after this render read the initial value but before React commits the landing
+  // over the snapshot DOM. Re-read it once after mount while the field is still untouched, so the
+  // words the visitor typed are not dropped at the hand-over.
+  useLayoutEffect(() => {
+    const typed = boot().__swLandingQuery;
+    if (typeof typed === "string" && typed !== bar.value) bar.change(typed);
+    // Only at mount: once the snapshot DOM is gone, the field's own state is the truth.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (boot().__swLandingFocus) {
       inputRef.current?.focus();
@@ -268,7 +278,7 @@ export function LandingHero() {
           <p className="mt-4 text-g-meta text-g-ink-3" data-testid="landing-search-wordmark-lead">
             Search open roles at these companies and ask; your request waits free until an employee joins.
           </p>
-          <HeroLogoSlot company={company} present={presentWordmarks} />
+          <HeroLogoSlot company={company} present={presentWordmarks} islandId={island ? "sw-island-wordmarks" : undefined} />
           {/* Offer search presets only once there are words, never alongside a posting. */}
           {bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
@@ -283,11 +293,11 @@ export function LandingHero() {
             </div>
           ) : null}
         </div>
-        <LandingGlobe pick={pick} />
+        <LandingGlobe pick={pick} island={island} />
       </div>
       <div className="sw-hero-footer">
         <p className="sw-qualifier">{copy.qualifier.map(line => <span key={line}>{line}</span>)}</p>
-        <LandingMotionToggle />
+        {island ? <div id="sw-island-motion" /> : <LandingMotionToggle />}
       </div>
     </section>
   );

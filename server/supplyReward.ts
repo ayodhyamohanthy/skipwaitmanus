@@ -2,17 +2,15 @@
 // allocation helpers, private aggregate summary and the 10% monthly guardrail.
 //
 // The storage table is created by `drizzle/deploy/0141_supply_reward_grants.sql`.
-// Its Drizzle model is declared here for the runtime queries while the
-// migration child's schema/reconcile stage (drizzle/schema.ts,
-// server/schemaReconcile.ts) is still pending; both describe the same 17
-// columns and named keys.
+// Its Drizzle model is exported from `drizzle/schema.ts` and re-exported here
+// for the runtime queries; `server/schemaReconcile.ts` carries the matching
+// read-only readiness metadata.
 //
 // Every path is dark while SUPPLY_REWARD_V2_ENABLED is false: the existing
 // one-credit coverage reward and the included/free/purchased allocator run
 // unchanged, and no supplyRewardGrants read or write occurs.
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
-import { datetime, index, int, mysqlEnum, mysqlTable, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import {
   canonicalPeople,
   companies,
@@ -22,6 +20,7 @@ import {
   profiles,
   referralRequests,
   referralTransitionEvents,
+  supplyRewardGrants,
   tokenTransactions,
   users,
   verifiedLoginAliases,
@@ -34,33 +33,7 @@ import { writeLedgerRow, type LedgerTx } from "./creditLedger";
 import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { isDuplicateKeyError } from "./dbErrors";
 
-export const supplyRewardGrants = mysqlTable("supplyRewardGrants", {
-  id: int("id").autoincrement().primaryKey(),
-  inviterCanonicalPersonId: int("inviterCanonicalPersonId").notNull(),
-  inviterUserId: int("inviterUserId").notNull(),
-  joinerCanonicalPersonId: int("joinerCanonicalPersonId").notNull(),
-  joinerUserId: int("joinerUserId").notNull(),
-  companyKey: varchar("companyKey", { length: 255 }).notNull(),
-  companyDomain: varchar("companyDomain", { length: 255 }).notNull(),
-  invitationId: int("invitationId").notNull(),
-  status: mysqlEnum("status", ["pending_first_decision", "unlocked", "capped", "expired"]).default("pending_first_decision").notNull(),
-  grantedMonthKey: varchar("grantedMonthKey", { length: 7 }),
-  unitsGranted: int("unitsGranted").default(3).notNull(),
-  unitsRemaining: int("unitsRemaining").default(0).notNull(),
-  unlockedAt: datetime("unlockedAt", { fsp: 3 }),
-  expiresAt: datetime("expiresAt", { fsp: 3 }),
-  unlockTransitionEventId: int("unlockTransitionEventId"),
-  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
-  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
-}, table => [
-  uniqueIndex("supply_reward_company_uq").on(table.inviterCanonicalPersonId, table.companyKey),
-  uniqueIndex("supply_reward_joiner_uq").on(table.joinerCanonicalPersonId),
-  uniqueIndex("supply_reward_invitation_uq").on(table.invitationId),
-  index("supply_reward_available_idx").on(table.inviterCanonicalPersonId, table.status, table.expiresAt),
-  index("supply_reward_month_idx").on(table.inviterCanonicalPersonId, table.grantedMonthKey),
-  index("supply_reward_inviter_user_idx").on(table.inviterUserId),
-  index("supply_reward_joiner_user_idx").on(table.joinerUserId),
-]);
+export { supplyRewardGrants };
 export type SupplyRewardGrantRow = typeof supplyRewardGrants.$inferSelect;
 
 type SupplyRewardTx = Pick<LedgerTx, "select" | "insert" | "update">;
