@@ -73,26 +73,22 @@ jobs:
   # requirement was removed from the merge path (founder: speed, not gates). What the job actually runs is the
   # three checks below, and a red job named after a rule it does not enforce sends every reader hunting the wrong
   # script. The job is named for what it runs; the retired rule keeps a step that says so rather than vanishing.
-  queue-gate:
-    name: queue checks (shared files, decision ids, migrations form)
+  # PROCESS-queue-checks-split (owner, 25 Dec 2026): four checks in one job meant a red job said "queue gate
+  # (branch naming, D-166)" and named none of the scripts that actually failed, which blocked the queue drain on a
+  # name. Each check is its own job now, so the check name in the pull request's list says which script failed and
+  # the step inside it says the same thing again. None of the four is a required check (branch protection requires
+  # typecheck; the active rulesets require Analyze (javascript-typescript)), so splitting changes no merge condition.
+  queue-branch-naming-retired:
+    # PROCESS-branch-naming-retired: the queue row requirement was removed from the merge path on 20 Dec 2026
+    # (founder: speed, not gates), so runQueueGate() returns 0 before it reads the branch. This job exists so the
+    # rule that was retired keeps a visible place instead of vanishing - and so nobody hunts a gate that is not there.
+    name: queue checks (branch naming retired 20 Dec 2026)
     runs-on: ubuntu-latest
-    # CI-queue-slots (owner, 20 Dec): a branch-name check gates nothing on a push to main, and it should not
-    # compete for a runner with the jobs that gate a deploy. Nothing needs this job (typecheck does not), so
-    # skipping it on a main push costs nothing.
     if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      # The retired rule keeps a step, so nobody hunts a rule that no longer exists. It cannot fail: queue-gate.mjs
-      # returns 0 before reading the branch.
       - name: queue-gate.mjs - branch naming is not a gate (retired 20 Dec 2026)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,26 +97,62 @@ jobs:
           echo "(founder: speed, not gates). This step runs scripts/queue-gate.mjs, which short-circuits and passes; it is"
           echo "kept because importers still call its rule functions, not because a branch name can fail this job."
           node scripts/queue-gate.mjs
-      # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
-      # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a
-      # conflict loop. Main moved, each branch was left holding an older copy, and git reported ZERO
-      # conflicts - a clean merge would have reverted every row other lanes added since. Appending passes;
-      # dropping a line main carries fails, naming the file and how many lines would be lost.
+
+  queue-shared-file-drift:
+    # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
+    # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a conflict loop.
+    # Main moved, each branch was left holding an older copy, and git reported ZERO conflicts - a clean merge would
+    # have reverted every row other lanes added since. Appending passes; dropping a line main carries fails, naming
+    # the file and how many lines would be lost.
+    name: queue checks (shared files keep main's lines, D-868)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: sharedFileDrift.mjs - shared doc files keep main's lines (D-868)
         run: node scripts/sharedFileDrift.mjs
-      # Two branches can take the same next free decision id and nothing notices until one merges: each
-      # branch's own tree is consistent. This fails the branch that loses, before merge, so the loser
-      # renumbers while its change is still its own.
+
+  queue-decision-ids:
+    # Two branches can take the same next free decision id and nothing notices until one merges: each branch's own
+    # tree is consistent. This fails the branch that loses, before merge, so the loser renumbers while its change is
+    # still its own.
+    name: queue checks (no two pull requests claim the same decision id)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: decisionIdCollision.mjs - no two open pull requests claim the same decision id
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/decisionIdCollision.mjs
-      # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
-      # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
-      # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
-      # request that adds the migration rather than on the deploy that ships it. The same script runs in the e2e replay,
-      # which is why the failure surfaced there first - after merge.
+
+  queue-migrations-form:
+    # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
+    # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
+    # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
+    # request that adds the migration rather than on the deploy that ships it.
+    name: queue checks (deploy migrations keep the guarded form)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
       - name: lint-deploy-migrations.sh - deploy migrations keep the guarded form
         run: bash scripts/lint-deploy-migrations.sh
 
