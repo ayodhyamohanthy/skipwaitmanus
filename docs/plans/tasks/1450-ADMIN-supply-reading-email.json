@@ -1,0 +1,23 @@
+{
+  "id": "ADMIN-supply-reading-email",
+  "title": "The D-064 weekly supply reading never reaches the founder's Monday ops email: the email carries Jobs coverage alone and the corridor numbers exist only behind the admin flow-health sign-in (D-064, D-018)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-supply-reading-email.md",
+  "tier": 2,
+  "lane": "admin-supply-reading-email",
+  "branch": "agent/queue/admin-supply-reading-email",
+  "status": "done",
+  "syncedTo": "D-1219",
+  "dependsOn": [],
+  "owns": [
+    "server/flowBaselineEmail.ts",
+    "server/flowBaselineEmail.test.ts",
+    "server/dailyOpsCheck.ts",
+    "server/dailyOpsCheck.test.ts",
+    "server/scheduledJobRegistry.ts",
+    "docs/plans/ADMIN-supply-reading-email.md",
+    "docs/plans/tasks/1450-ADMIN-supply-reading-email.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1219 CEO review (D-064 supply focus; D-064, D-018, D-060, D-174, D-176, D-400, D-153, D-437, D-434, D-515, D-085): on main cccb00bec docs/SUPPLY_SPRINT.md:166,187-189 makes the Monday reading record verified/available referrers, companies with 1+/2+/3+ available, active outside referrers 7 days and median time to first decision from /admin/flow-health, while server/dailyOpsCheck.ts:157-166 on a UTC Monday appends only formatJobsCoverageEmail (deps :31-38 have jobsCoverage and no flow baseline) and server/scheduledJobRegistry.ts:154-159 describes job coverage only; getReferralFlowBaseline (server/flowBaseline.ts:282) is wired only to GET /api/admin/flow-health (server/privateReferralRoutes.ts:2417,2426; live signed-out 403 Administrator access is required). Fixture on main cccb00bec (Monday 2026-12-21T12:00Z): buildFlowBaseline returns acme.com 2 waiting/6d/2 verified/1 available/1 paused, beta.com 1/4d/1/0/1, coverageSummary 1+/2+/3+ = 1/0/0, external active last7d 1; createDailyOpsCheck Monday email contains Jobs coverage only and no Waiting demand/Available now/at or above lines. Fix per packet docs/plans/ADMIN-supply-reading-email.md: new server/flowBaselineEmail.ts formatSupplyReadingEmail validating with flowBaselineSchema.safeParse (invalid -> Supply reading (D-064): unavailable... no counts), rendering generated time, verified companies, 1+/2+/3+ counts (absent optional -> not reported), waiting demand total + top-12 company lines with waiting/oldest/verified/available/paused, external referrers active 7d/window, median time to first decision and the /admin/flow-health link; server/dailyOpsCheck.ts flowBaseline dep (default getReferralFlowBaseline(now.getTime())) read in try/catch inside the existing Monday block and appended to the same single email after Jobs coverage; server/scheduledJobRegistry.ts description names the supply reading; red-first server/flowBaselineEmail.test.ts and server/dailyOpsCheck.test.ts. Shares server/dailyOpsCheck.ts with JOBS-coverage-report (todo, needsAccess admin-session) and server/scheduledJobRegistry.ts with OUTCOME-capture-wire (todo, needsAccess demo-accounts). No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-supply-reading-email.md."
+}

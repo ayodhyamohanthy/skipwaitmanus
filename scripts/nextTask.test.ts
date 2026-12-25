@@ -160,57 +160,39 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
     expect(validateAssignments(real, exists, realRegister)).toEqual([]);
   });
 
-  it("hands the live registry's first eligible row in that row's own kind, and never that row again", () => {
-    // D-149 keeps the two live regressions first. Owner-registered follow-ups
-    // remain together immediately afterward; all existing rows keep their order.
-    expect(real.tasks.slice(0, 4).map(t => t.id)).toEqual([
-      "P0-ask-link-signin", "P1-queue-attestation", "PREMIUM-total-label", "D-067-outbox-fixture-repair",
-    ]);
-    // D-272 replaced the old literal pin on one row with a property. The owner's finite acceptance findings on
-    // PR #952 (2026-11-02) measured the first version of that property as non-discriminating, the same class as
-    // D-254/D-273: it returned early on `stop`/`wait` (zero assertions ran), asserted `build` unconditionally (so a
-    // legitimate architect-first registry false-red), and let a `resync`/`architect` re-hand of a closed row through.
-    // The property below has no early return: the picker and the independent empty-board oracle are compared on the
-    // very next line, whether the answer is a task, `none` or `wait`.
+  it("agrees with the independent oracle on the live registry, whatever its first row happens to be", () => {
+    // D-272's property, minus the part that pinned live data. It used to pin the registry's first four rows by id
+    // and assert that the first eligible row was handed in one particular kind, so a legitimate change to any of
+    // those rows turned main red and - because a deploy only takes a commit whose own CI is green - blocked every
+    // deploy behind it (24 Dec 2026: row SEARCH-universal, with two merged fixes waiting on a green commit). The
+    // resolver's behaviour is pinned on fixtures in the next test and on the 16 fixed boards after it. What stays
+    // here is the half that is a property of the resolver rather than of the data: the picker and the independent
+    // oracle agree on the real registry, the row it hands is one it may hand, and the D-202 badge matches the
+    // register. If the registry itself is in a state nobody expected, that is `validateAssignments` and the
+    // registry owner's business, not a deploy blocker hidden inside a picker test.
     const emptyBoard = { mainCi: green, branches: new Map(), openPrs: new Map(), now: NOW, claimant: null };
     const first = pickNextTask({ tasks: real.tasks, register: realRegister, ...emptyBoard });
     const oracle = emptyBoardEligibleRow(real.tasks, realRegister);
-    // A real assertion counter (finding 3): `check` *is* the assertion, so the pin below counts assertions that
-    // actually executed, not labels pushed onto an array. Every line below is unconditional — there is no early return.
-    let ran = 0;
-    const check = <T,>(actual: T) => { ran += 1; return expect(actual); };
-    // 1. The pick and the independently restated oracle agree — row and kind. A picker answering `none` or `wait`
-    //    while a row is eligible, or returning any other row, fails here, before any phase below can be skipped.
-    check(outcomeOf(first)).toEqual(oracle);
-    // 2. The live registry always has work, so every phase below runs and the count pin is a fixed number.
-    check(oracle.kind).not.toBe("none");
-    const picked = (first as { task: { id: string; status: string; dependsOn?: string[]; syncedTo?: string } }).task;
-    // 3. A pick that carries a task hands a row the picker may hand: never closed, and every dependency done.
-    check(picked.status).not.toBe("done");
-    const doneIds = new Set(real.tasks.filter((t: { status?: string }) => t.status === "done").map(t => t.id));
-    check((picked.dependsOn ?? []).filter(d => !doneIds.has(d))).toEqual([]);
-    // 4. A `resync` exactly when a newer decision names the row (D-202), so the resync badge cannot be dropped.
-    check(newestAffectingDecision(picked, realRegister) === null).toBe(oracle.kind !== "resync");
-    // 5. Done-closure for every task-carrying kind: closing the handed row never hands that row again, and the next
-    //    pick still agrees with the oracle recomputed on the closed registry.
-    const closed = real.tasks.map((t: { id?: string }) => (t.id === oracle.id ? { ...t, status: "done" } : t));
-    const after = pickNextTask({ tasks: closed, register: realRegister, ...emptyBoard });
-    check(outcomeOf(after).id).not.toBe(oracle.id);
-    check(outcomeOf(after)).toEqual(emptyBoardEligibleRow(closed, realRegister));
-    // 6. Restamp closure on the live registry (finding 2). A row stamped behind a decision that names it is handed as
-    //    `resync`; stamping it at that decision clears the badge, and the very next pick is a `build` of that same
-    //    row. A synthetic board cannot show this: it runs the real ordering, lane and `owns` rules over the real rows.
-    const firstId = oracle.id as string;
-    const stamped = [decisionEntry("D-1"), decisionEntry("D-2", [firstId])];
-    const behind = real.tasks.map((t: { id?: string }) => (t.id === firstId ? { ...t, syncedTo: "D-1" } : t));
-    check(outcomeOf(pickNextTask({ tasks: behind, register: stamped, ...emptyBoard }))).toEqual({ kind: "resync", id: firstId });
-    const cleared = real.tasks.map((t: { id?: string }) => (t.id === firstId ? { ...t, syncedTo: "D-2" } : t));
-    const clearedPick = pickNextTask({ tasks: cleared, register: stamped, ...emptyBoard });
-    check(outcomeOf(clearedPick)).toEqual({ kind: oracle.kind, id: firstId });
-    check(outcomeOf(clearedPick)).toEqual(emptyBoardEligibleRow(cleared, stamped));
-    // 7. Unconditional assertion-count pin: nothing above returns early, so the property always runs exactly these
-    //    ten assertions. A property that exits with zero assertions, or silently skips a phase, cannot satisfy it.
-    expect(ran).toBe(10);
+    expect(outcomeOf(first)).toEqual(oracle);
+    expect(oracle.kind).not.toBe("none");
+    const picked = (first as { task: { id: string; status: string; dependsOn?: string[] } }).task;
+    expect(picked.status).not.toBe("done");
+    const doneIds = new Set(real.tasks.filter((t: { id?: string; status?: string }) => t.status === "done").map((t: { id?: string }) => t.id));
+    expect((picked.dependsOn ?? []).filter(d => !doneIds.has(d))).toEqual([]);
+    expect(newestAffectingDecision(picked, realRegister) === null).toBe(oracle.kind !== "resync");
+  });
+
+  it("hands the first eligible row as resync while a newer decision names it, and as build once it is stamped", () => {
+    // The live-registry half of that property, moved onto fixtures, because the row's own kind cannot decide this:
+    // the register can. A picker that dropped the badge, or kept it after a stamp, fails one of these four lines,
+    // and the second assertion in each pair is the independent oracle rather than the same code path again.
+    const stamped = [decisionEntry("D-1"), decisionEntry("D-2", ["FIXTURE-first"])];
+    const behind = [task("FIXTURE-first", { syncedTo: "D-1" })];
+    expect(outcomeOf(pick(behind, { register: stamped }))).toEqual({ kind: "resync", id: "FIXTURE-first" });
+    expect(outcomeOf(pick(behind, { register: stamped }))).toEqual(emptyBoardEligibleRow(behind, stamped));
+    const cleared = [task("FIXTURE-first", { syncedTo: "D-2" })];
+    expect(outcomeOf(pick(cleared, { register: stamped }))).toEqual({ kind: "build", id: "FIXTURE-first" });
+    expect(outcomeOf(pick(cleared, { register: stamped }))).toEqual(emptyBoardEligibleRow(cleared, stamped));
   });
 
   it("restates the first-pick property on 16 fixed boards, each rejecting a specific wrong picker", () => {
@@ -2751,5 +2733,92 @@ describe("PICKER-superseded-bug-pr: board real pull request state", () => {
     });
     expect(rows[0].prState).toBe("closed/reopened");
     expect(renderBoard(rows)).toContain("pr closed/reopened");
+  });
+});
+
+// PICKER-red-main-starvation (D-1231, evidence #5422): on 24 Dec 2026 main stayed red for 70 minutes while four armed
+// pull requests merged; every merge started a main CI run, and running-after-red only waited, so the fix stage was
+// handed out only in the gaps between runs and nobody took it. While main's CI re-runs after a red run, its fix is
+// now handed out exactly as for red, unless a fix is already in flight: a fix-main lock someone is still pushing to, or
+// one that merged after the red run finished (GitHub deletes a lock's branch when its pull request merges, so the
+// merged pull requests are read too).
+describe("PICKER-red-main-starvation: red main's fix is handed out while main's CI re-runs (D-1231)", () => {
+  const RED_SHA = "d".repeat(40);
+  const RED_AT = NOW - HOUR;
+  const rerun = { state: "running-after-red", sha: RED_SHA, url: "https://ci/main/red", at: RED_AT };
+  const LOCK = "agent/queue/fix-main-dddddddd";
+  const EARLIER = "agent/queue/fix-main-cccccccc";
+  type Merge = { lock: string; at: number };
+  const pickRerun = (tasks: ReturnType<typeof task>[], opts: { branches?: [string, Branch][]; claimant?: string; only?: string; ci?: object; fixMainMerges?: Merge[] | null } = {}) =>
+    pickNextTask({
+      tasks, mainCi: opts.ci ?? rerun, branches: new Map(opts.branches ?? []), openPrs: new Map(), prCi: new Map(), prFacts: new Map(),
+      mergedHeads: new Map(), reports: [], now: NOW, claimant: opts.claimant ?? null, register: [],
+      ...(opts.only ? { only: opts.only } : {}), ...(opts.fixMainMerges !== undefined ? { fixMainMerges: opts.fixMainMerges } : {}),
+    });
+  // An owner row with no packet has nothing to build, so the honest answer for the rest of the queue is the wait itself.
+  const nothingElse = () => task("A", { status: "owner", packet: null });
+
+  it("running-after-red with no fix-main lock hands out fix-main for the red commit, and the preview says FIX RED MAIN", () => {
+    const result = pickRerun([task("A")]);
+    expect(result).toMatchObject({ kind: "fix-main", sha: RED_SHA, url: "https://ci/main/red", lock: LOCK, parent: null, from: null });
+    expect(renderPick(result, { who: "Qwen · s1", date: "2026-12-25", claimed: false })).toContain("FIX RED MAIN (P0) — dddddddd");
+  });
+
+  it("running-after-red while someone is fixing main: wait, with branch work where eligible, never a second fix-main", () => {
+    const busy: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 0.2)];
+    expect(pickRerun([task("A")], { branches: [busy] })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
+    const waited = pickRerun([nothingElse()], { branches: [busy] });
+    expect(waited).toMatchObject({ kind: "wait", mainRed: true });
+    expect(waited.reason).toContain(`Kimi · s2 is fixing it on ${EARLIER}`);
+  });
+
+  it("running-after-red after a fix-main lock merged since the red run: wait for that run, never a second fix-main", () => {
+    // GitHub deleted the lock's branch with the merge, so only the merged pull request records it.
+    const fromPull = pickRerun([nothingElse()], { fixMainMerges: [{ lock: EARLIER, at: RED_AT + 10 * 60_000 }] });
+    expect(fromPull).toMatchObject({ kind: "wait", mainRed: true });
+    expect(fromPull.reason).toContain(`after ${EARLIER} landed`);
+    expect(pickRerun([task("A")], { fixMainMerges: [{ lock: EARLIER, at: RED_AT + 10 * 60_000 }] })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
+    // A merged lock branch that survived (not yet pruned) counts by the same clock as an open lock.
+    const survived: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 0.5, true)];
+    const fromBranch = pickRerun([nothingElse()], { branches: [survived] });
+    expect(fromBranch).toMatchObject({ kind: "wait", mainRed: true });
+    expect(fromBranch.reason).toContain(`after ${EARLIER} landed`);
+  });
+
+  it("running-after-red after a fix-main lock merged before the red run finished: that fix did not hold, so fix-main again", () => {
+    expect(pickRerun([task("A")], { fixMainMerges: [{ lock: EARLIER, at: RED_AT - 10 * 60_000 }] })).toMatchObject({ kind: "fix-main", sha: RED_SHA, lock: LOCK });
+    const old: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 1.5, true)];
+    expect(pickRerun([task("A")], { branches: [old] })).toMatchObject({ kind: "fix-main", sha: RED_SHA, lock: LOCK });
+  });
+
+  it("running-after-red with merged pull requests unknown: no fix-main on a guess, today's wait stands", () => {
+    const result = pickRerun([nothingElse()], { fixMainMerges: null });
+    expect(result).toMatchObject({ kind: "wait", mainRed: true });
+    expect(result.reason).toContain("main's CI is running again after a failure");
+  });
+
+  it("running-after-red with the claimant's own fix-main lock: continue it", () => {
+    const mine: [string, Branch] = [LOCK, claimBy("Qwen · s1", "fix-main-dddddddd", 0.3)];
+    expect(pickRerun([task("A")], { branches: [mine], claimant: "Qwen · s1" })).toMatchObject({ kind: "continue", of: "fix-main", lock: LOCK });
+  });
+
+  it("running-after-red with nobody fixing main: --task refuses with the red-main sentence", () => {
+    const result = pickRerun([task("A")], { only: "A" });
+    expect(result).toMatchObject({ kind: "ineligible", task: { id: "A" } });
+    expect(result.reason).toContain("main is red (dddddddd) and nobody is fixing it: its fix comes first (D-324)");
+  });
+
+  it("reads merged fix-main pull requests from the closed list the picker already loads; null when it could not be read", () => {
+    const pull = (ref: string, merged_at: string | null, repo = "o/r") => ({ merged_at, head: { ref, repo: { full_name: repo } } });
+    expect(core.fixMainMergesOf([
+      pull(EARLIER, "2026-12-24T16:20:00Z"), pull(LOCK, null), pull("agent/queue/fix-main-eeeeeeee", "2026-12-24T16:21:00Z", "fork/r"),
+      pull("agent/architect/fix-main-ffffffff", "2026-12-24T16:22:00Z"), pull("agent/queue/a", "2026-12-24T16:23:00Z"),
+    ], "o/r")).toEqual([{ lock: EARLIER, at: Date.parse("2026-12-24T16:20:00Z") }]);
+    expect(core.fixMainMergesOf(null, "o/r")).toBeNull();
+  });
+
+  it("running and green are unchanged: no fix-main is handed out", () => {
+    expect(pickRerun([task("A")], { ci: { state: "running", sha: RED_SHA, url: "https://ci/main/run", at: RED_AT } })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: true });
+    expect(pickRerun([task("A")], { ci: green })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: false });
   });
 });

@@ -55,7 +55,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      actions: read
+      # GATE-dispatch (24 Dec 2026): when the classifier has lightened every commit in the gate's window, the gate
+      # dispatches ci.yml on main to get a measurement it can trust (a dispatch run is not lightened). It still
+      # refuses until that suite has actually run.
+      actions: write
       contents: read
     steps:
       - uses: actions/checkout@v4

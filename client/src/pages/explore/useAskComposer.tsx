@@ -45,6 +45,7 @@ import { countWords } from "@shared/askQuality";
 import { companySlugFromDomain, companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
 import type { AskJobSelection } from "./askJobSelection";
 import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
+import { revealSendProblemField, sendProblemFieldFor, type SendProblemField } from "./sendProblemField";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
@@ -289,7 +290,7 @@ export type AskComposer = {
   /** A press on a blocked Send: mark the attempt so its reason shows as an error beside the button. */
   blockedSend(): void;
   /** The first field the seeker has to fix before Send can go, so a press can take them to it. */
-  sendProblemField: "link" | "resume" | "reasons" | null;
+  sendProblemField: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked: boolean;
   /** D-781: choose a company and role when the link's host cannot be matched; null unless the link is unreadable. */
@@ -340,6 +341,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const isAskPage = typeof window !== "undefined" && window.location.pathname === "/ask";
+  // ASK-mount-probe (#5476): one line per mount, so an e2e failure can say whether the composer was remounted - the
+  // remaining candidate for a typed job link disappearing between the fill and the tap. The count is also readable
+  // from `window.__askComposerMounts`, which is what the harness reports on a send that produced no request.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const probe = window as unknown as { __askComposerMounts?: number };
+    probe.__askComposerMounts = (probe.__askComposerMounts ?? 0) + 1;
+    console.info(`[ask-composer] mount #${probe.__askComposerMounts}`, window.location.pathname);
+  }, []);
   const [prefill] = useState(() => readAskPrefill(device()));
   const [discoveryPick, setDiscoveryPick] = useState(() => isAskPage ? readDiscoveryHandoff() : null);
   const [discoverySelection, setDiscoverySelection] = useState<DiscoveredCompanyRequest | null>(() => {
@@ -757,7 +767,16 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
             : contactError ?? null;
   const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : contactError ?? undefined) : jobLinkBlocked ?? undefined;
   const balanceBlocked = Boolean(isSignedIn && cost.blockedReason) && !priceBlocked;
-  const sendProblemField: "link" | "resume" | "reasons" | null = !linkOk ? "link" : isSignedIn && !resumeView ? "resume" : tooLong || words < MIN_WORDS ? "reasons" : null;
+  // ASK-send-tap-goes-somewhere (#5415): the same order the form is read, so the tap moves to the first thing
+  // that is actually missing - including the contact details, which the old three-value version left out.
+  const sendProblemField = sendProblemFieldFor({
+    linkOk,
+    resumeMissing: Boolean(isSignedIn && !resumeView),
+    rulesIncomplete: !postRulesComplete,
+    reasonsTooLong: tooLong,
+    reasonsTooShort: words < MIN_WORDS,
+    contactError,
+  });
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
   // press replaces the toast instead of stacking it; the same words stay inline in crimson beside Send.
   const announceSendProblem = (message: string) => {
@@ -879,7 +898,19 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setSendError(null);
     if (sent) return;
     if (missing || blocked || sendStage !== "idle") {
-      if (missing) { setSendError(missing); announceSendProblem(missing); }
+      if (missing) {
+        setSendError(missing);
+        announceSendProblem(missing);
+        // ASK-send-tap-goes-somewhere (#5415): the person lands on the field, so the field has to say what is wrong
+        // there too - guidance only beside Send leaves them looking at an empty box with no words. The reasons field
+        // and the contact fields already carry their own line once the send is attempted; these two do not.
+        if (sendProblemField === "link") setLinkTouched(true);
+        if (sendProblemField === "resume") setResumeError(missing);
+        // After the render, not during it: the state updates above replace the field's subtree, and a focus taken
+        // before that commit is thrown away with the node.
+        const reveal = () => revealSendProblemField(sendProblemField);
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(reveal); else setTimeout(reveal, 0);
+      }
       else if (blocked) announceSendProblem(blocked);
       return;
     }

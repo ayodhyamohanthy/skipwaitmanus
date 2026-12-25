@@ -1412,3 +1412,34 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
     expect(go).toHaveBeenCalledWith("/explore/salesloft");
   });
 });
+
+// PERF-explore-company-logos (D-1220, #4992): a discovered company's logo is served from our own
+// origin (/company-logo/...), never hotlinked from commons.wikimedia.org; with no logo the row keeps
+// the company initial.
+describe("discovered company logo (PERF-explore-company-logos)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => { flags.typeahead = false; });
+  const answer = (discovered: unknown[]) => ({ kind: "company-name", query: "google", companies: [], discovered, jobLink: null, jobs: [], catalogState: "ok" });
+  const typeGoogle = async (discovered: unknown[]) => {
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: answer(discovered) });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    return { fetchMock, option };
+  };
+
+  it("renders the same-origin logo path and makes no third-party request", async () => {
+    const { fetchMock, option } = await typeGoogle([{ name: "Google", domain: "google.com", logoUrl: "/company-logo/Google_2015_logo.svg", source: "wikidata" }]);
+    const img = option.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("/company-logo/Google_2015_logo.svg");
+    expect(option.innerHTML).not.toContain("commons.wikimedia.org");
+    expect(paths(fetchMock).some(path => /^https?:\/\//.test(path))).toBe(false);
+  });
+
+  it("shows the company initial when no logo is served", async () => {
+    const { option } = await typeGoogle([{ name: "Google", domain: "google.com", source: "wikidata" }]);
+    expect(within(option).getByTestId("company-discovery-initial")).toBeTruthy();
+    expect(option.querySelector("img")).toBeNull();
+  });
+});

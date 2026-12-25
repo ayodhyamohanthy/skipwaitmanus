@@ -49,12 +49,37 @@ export const jobCatalogProviderSchema = z.enum([
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
-export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing"]);
+/**
+ * OPS-dead-source-status (owner, 25 Dec 2026): `dead` is a status a person sets, and it is in this enum because this
+ * enum is the shape the PUBLIC response serialises, not only the shape the store writes. It was added to the row, the
+ * admin route and the migration and left out here, so every company whose board was marked dead answered
+ * `GET /api/companies/:slug/jobs` with a 500 - the response failed its own parse after a successful read.
+ *
+ * An enum that can be written but not served is a trap: when a status value is added, check every schema that
+ * serialises it (the row, the admin route, this response, and the coverage reads in server/jobsCoverage*), not just
+ * the ones that store it.
+ */
+export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing", "dead"]);
 export type JobSourceStatus = z.infer<typeof jobSourceStatusSchema>;
 
 export const workModeSchema = z.enum(["onsite", "hybrid", "remote", "unknown"]);
 export type WorkMode = z.infer<typeof workModeSchema>;
 
+/**
+ * What "complete" means here, because it was read wrong once and a field name is not a definition.
+ *
+ * JOBS-accumulate (owner, 24 Dec 2026): "complete" answers the question a reader is asking - has this board ever been
+ * read in full - not "did the last pass happen to finish". A board read whole once keeps saying "complete" while a
+ * later pass runs, and `boardCoverage.resumesAt` carries where that pass has reached, so the two facts stay separate
+ * instead of the label alternating every time a walk restarts. `boardReadWholeEver` in server/jobSources/boardCursor.ts
+ * is the function that decides it.
+ *
+ * It is deliberately NOT a statement about the last pass, and it is not a claim about a company's openings as a whole:
+ * a verified board that has been read whole says "complete" even when the provider's own board holds more than its
+ * published count admits (Workday caps its `total` at 2000), and the page's own copy still says the list covers this
+ * source only. "partial" means a pass is in flight and no pass has ever landed; "unavailable" means there is no source
+ * to read. A cursor in the response (`nextCursor`) is the public route paginating the rows it has, not a partial read.
+ */
 export const catalogCompletenessSchema = z.enum(["complete", "partial", "unavailable"]);
 export type CatalogCompleteness = z.infer<typeof catalogCompletenessSchema>;
 

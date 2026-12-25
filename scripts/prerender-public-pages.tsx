@@ -47,6 +47,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
+import { withInlinedHeroCss } from "./criticalCss";
 import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
@@ -775,20 +776,26 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
+  // PERF-landing-perf (D-1233): the landings paint their hero island from its own inlined rules and load the entry
+  // stylesheet just before #root, so the first paint no longer waits on the whole stylesheet (mobile Lighthouse
+  // counted it as about 0.4 s of render-blocking time). Pages that also serve as the fallback for routes without a
+  // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
+  const stylesheetText = (href: string): string => readFileSync(path.join(dist, href), "utf8");
+  const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } }), landing.length);
+  write("/", landingPage(renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
-  write("/es", renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } }), landingEs.length);
+  write("/es", landingPage(renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } })), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
-  write("/pt-br", renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } }), landingPtBr.length);
+  write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });

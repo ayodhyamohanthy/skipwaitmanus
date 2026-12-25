@@ -128,58 +128,115 @@ function parseDeclarations(source) {
 
 const COLOUR_VALUE = /^(#[0-9a-f]{3,8}|rgba?\([^()]*\)|hsla?\([^()]*\)|oklch\([^()]*\))$/i;
 
-/** R9 (D-224): one .dark .g-scope block with color-scheme plus exactly the 27 goal colour tokens; comments are stripped first so they cannot hide a second rule. */
+/**
+ * The two document-level tokens index.css paints html and body with (`background: var(--g-canvas)`,
+ * `color: var(--g-ink)`); the html.dark block mirrors them so those paints resolve dark without
+ * changing the light table.
+ */
+export const GOAL_DARK_DOCUMENT_TOKENS = Object.freeze(["--g-canvas", "--g-ink"]);
+
+/** R9 (D-224; dark canvas): one .dark .g-scope block with color-scheme plus exactly the 27 goal colour tokens, and one html.dark block mirroring the canvas and ink tokens; comments are stripped first so they cannot hide a second rule. */
 function auditGoalDark(source) {
   const findings = [];
   const fail = token => findings.push({ file: GOAL_DARK_CSS, rule: "R9", token });
   const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-  const block = stripped.match(/^\.dark\s+\.g-scope\s*\{([\s\S]*)\}$/);
-  if (!block) {
+  if (stripped.includes("@")) fail("@-rules and imports are not allowed");
+  const blocks = [];
+  const rule = /^([^{}]+?)\s*\{([^{}]*)\}\s*/;
+  let rest = stripped;
+  while (rest) {
+    const match = rule.exec(rest);
+    if (!match) break;
+    blocks.push({ selector: match[1].replace(/\s+/g, " ").trim(), body: match[2] });
+    rest = rest.slice(match[0].length);
+  }
+  if (rest) {
+    fail("unexpected or malformed rules outside the dark blocks");
+    return findings;
+  }
+  const scopedBlocks = blocks.filter(block => block.selector === ".dark .g-scope");
+  const documentBlocks = blocks.filter(block => block.selector === "html.dark");
+  for (const block of blocks) {
+    if (block.selector !== ".dark .g-scope" && block.selector !== "html.dark") fail(`unexpected selector: ${block.selector.slice(0, 60)}`);
+  }
+  if (scopedBlocks.length !== 1) {
     fail("only one .dark .g-scope block is allowed");
     return findings;
   }
-  if (stripped.includes("@")) fail("@-rules and imports are not allowed");
-  const body = block[1];
-  if (/[{}]/.test(body)) {
-    fail("nested or extra rules are not allowed");
+  if (documentBlocks.length !== 1) {
+    fail("one html.dark document block is required");
     return findings;
   }
-  const seen = new Map();
-  let colourScheme = 0;
-  for (const part of body.split(";")) {
-    const statement = part.trim();
-    if (!statement) continue;
-    const declaration = statement.match(/^([a-z-]+|--[a-z0-9-]+)\s*:\s*(.+)$/i);
-    if (!declaration) {
-      fail(`invalid declaration: ${statement.slice(0, 40)}`);
-      continue;
+  const parse = (body, onDeclaration) => {
+    if (/[{}]/.test(body)) {
+      fail("nested or extra rules are not allowed");
+      return;
     }
-    const name = declaration[1];
-    const value = declaration[2].trim();
+    for (const part of body.split(";")) {
+      const statement = part.trim();
+      if (!statement) continue;
+      const declaration = statement.match(/^([a-z-]+|--[a-z0-9-]+)\s*:\s*(.+)$/i);
+      if (!declaration) {
+        fail(`invalid declaration: ${statement.slice(0, 40)}`);
+        continue;
+      }
+      onDeclaration(declaration[1], declaration[2].trim());
+    }
+  };
+  const seen = new Map();
+  const scopedValues = new Map();
+  let colourScheme = 0;
+  parse(scopedBlocks[0].body, (name, value) => {
     if (name.toLowerCase() === "color-scheme") {
       colourScheme += 1;
       if (value.toLowerCase() !== "dark") fail(`color-scheme must be dark, got ${value}`);
-      continue;
+      return;
     }
     if (!name.startsWith("--g-")) {
       fail(`unexpected property: ${name}`);
-      continue;
+      return;
     }
     if (!GOAL_COLOUR_TOKENS.includes(name)) {
       fail(`unknown or non-colour token: ${name}`);
-      continue;
+      return;
     }
     if (!COLOUR_VALUE.test(value)) {
       fail(`invalid colour value for ${name}: ${value}`);
-      continue;
+      return;
     }
     seen.set(name, (seen.get(name) ?? 0) + 1);
-  }
+    scopedValues.set(name, value);
+  });
   if (colourScheme !== 1) fail(`color-scheme must appear exactly once, found ${colourScheme}`);
   for (const name of GOAL_COLOUR_TOKENS) {
     const count = seen.get(name) ?? 0;
     if (count === 0) fail(`missing ${name}`);
     else if (count > 1) fail(`duplicate ${name}`);
+  }
+  const documentSeen = new Map();
+  let documentScheme = 0;
+  parse(documentBlocks[0].body, (name, value) => {
+    if (name.toLowerCase() === "color-scheme") {
+      documentScheme += 1;
+      if (value.toLowerCase() !== "dark") fail(`html.dark color-scheme must be dark, got ${value}`);
+      return;
+    }
+    if (!GOAL_DARK_DOCUMENT_TOKENS.includes(name)) {
+      fail(`html.dark may only mirror ${GOAL_DARK_DOCUMENT_TOKENS.join(" and ")}, got ${name}`);
+      return;
+    }
+    if (!COLOUR_VALUE.test(value)) {
+      fail(`invalid colour value for ${name}: ${value}`);
+      return;
+    }
+    if (value.toLowerCase() !== (scopedValues.get(name) ?? "").toLowerCase()) fail(`html.dark ${name} must equal the .dark .g-scope value`);
+    documentSeen.set(name, (documentSeen.get(name) ?? 0) + 1);
+  });
+  if (documentScheme !== 1) fail(`html.dark color-scheme must appear exactly once, found ${documentScheme}`);
+  for (const name of GOAL_DARK_DOCUMENT_TOKENS) {
+    const count = documentSeen.get(name) ?? 0;
+    if (count === 0) fail(`html.dark missing ${name}`);
+    else if (count > 1) fail(`html.dark duplicate ${name}`);
   }
   return findings;
 }

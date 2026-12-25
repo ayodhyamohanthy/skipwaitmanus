@@ -22,12 +22,13 @@ const COLOUR_TOKENS = Object.entries(G_VARS as Record<string, string>)
   .map(([name]) => name);
 const darkFile = (source: string, file = "client/src/styles/goalDark.css") => ({ path: file, source });
 const darkSource = () =>
-  `.dark .g-scope {\n  color-scheme: dark;\n${COLOUR_TOKENS.map(name => `  ${name}: #123456;`).join("\n")}\n}`;
+  `.dark .g-scope {\n  color-scheme: dark;\n${COLOUR_TOKENS.map(name => `  ${name}: #123456;`).join("\n")}\n}\nhtml.dark {\n  color-scheme: dark;\n  --g-canvas: #123456;\n  --g-ink: #123456;\n}`;
 const darkRules = (source: string, file?: string) => rules([], { cssFiles: [darkFile(source, file)] });
 const addToDarkBlock = (source: string, addition: string) => {
-  const end = source.lastIndexOf("}");
+  const end = source.indexOf("}");
   return `${source.slice(0, end)}${addition}${source.slice(end)}`;
 };
+const darkWithDocBlock = (body: string) => darkSource().replace(/\nhtml\.dark \{[\s\S]*\}$/, `\nhtml.dark {\n${body}\n}`);
 
 describe("A1: the live migration-union hex check is unchanged", () => {
   it("passes an approved kit hex and a third-party brand hex", () => {
@@ -179,6 +180,23 @@ describe("R9: the dark counterpart is one scoped block over the 27 light colour 
   });
   it("rejects malformed syntax", () => {
     expect(darkRules(darkSource().replace(/\}\s*$/, ""))).toContain("R9");
+  });
+  it("accepts the html.dark document block that mirrors the canvas and ink tokens", () => {
+    expect(darkRules(darkSource())).toEqual([]);
+  });
+  it("rejects a missing html.dark block or one with an extra or unknown declaration", () => {
+    expect(darkRules(darkSource().replace(/\nhtml\.dark \{[\s\S]*\}$/, ""))).toContain("R9");
+    expect(darkRules(darkWithDocBlock("  color-scheme: dark;\n  --g-canvas: #123456;\n  --g-ink: #123456;\n  background: #123456;"))).toContain("R9");
+    expect(darkRules(darkWithDocBlock("  color-scheme: dark;\n  --g-canvas: #123456;\n  --g-surface: #123456;\n  --g-ink: #123456;"))).toContain("R9");
+    expect(darkRules(darkWithDocBlock("  color-scheme: dark;\n  --g-canvas: #123456;"))).toContain("R9");
+  });
+  it("rejects a drifted document value, a light color-scheme or a non-dark selector", () => {
+    expect(darkRules(darkWithDocBlock("  color-scheme: dark;\n  --g-canvas: #654321;\n  --g-ink: #123456;"))).toContain("R9");
+    expect(darkRules(darkWithDocBlock("  color-scheme: dark;\n  --g-canvas: #123456;\n  --g-ink: #654321;"))).toContain("R9");
+    expect(darkRules(darkWithDocBlock("  color-scheme: light;\n  --g-canvas: #123456;\n  --g-ink: #123456;"))).toContain("R9");
+    expect(darkRules(darkSource().replace("html.dark", ":root"))).toContain("R9");
+    expect(darkRules(darkSource().replace("html.dark", "body.dark"))).toContain("R9");
+    expect(darkRules(`${darkSource()}\nhtml.dark { color-scheme: dark; --g-canvas: #123456; --g-ink: #123456; }`)).toContain("R9");
   });
   it("rejects a changed light palette", () => {
     const real = fs.readFileSync("client/src/index.css", "utf8");
