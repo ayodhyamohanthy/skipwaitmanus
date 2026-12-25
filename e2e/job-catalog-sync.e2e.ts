@@ -66,9 +66,9 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       // reads but this fixture never creates used to surface as "Failed query" on every test in the file, three
       // CI rounds after the migration landed (0185 on 23 Dec 2026, 0188 on 25 Dec 2026).
       const [fixtureColumns] = await pool.query<RowDataPacket[]>("SHOW COLUMNS FROM companyJobSources");
-      const created = new Set(fixtureColumns.map(row => String(row.Field)));
+      const fixtureColumnsCreated = new Set(fixtureColumns.map(row => String(row.Field)));
       const selected = Object.values(getTableColumns(companyJobSources)).map(column => column.name);
-      expect(selected.filter(name => !created.has(name)), "this fixture must replay the deploy migration for every column the sync selects").toEqual([]);
+      expect(selected.filter(name => !fixtureColumnsCreated.has(name)), "this fixture must replay the deploy migration for every column the sync selects").toEqual([]);
       target.pathname = `/${database}`;
       process.env.DATABASE_URL = target.href;
       const runtime = await getDb();
