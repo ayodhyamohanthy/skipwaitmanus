@@ -59,6 +59,16 @@
  * not a plain repository path, or one entry that is not a string runs the full
  * suite. `--no-renames` already reports both sides of a move, so code moved
  * into `docs/` still names its old path.
+ *
+ * CI-main-tip-is-measured (25 Dec 2026, owner decision). The docs-light answer
+ * is a pull-request answer only. A push to main is still read from its own
+ * before/after pair, but it is never lightened: the release gate ships a tip
+ * only when that tip's own CI ran the suites, or when the nearest ancestor that
+ * did has nothing but documentation since. A lightened tip therefore has no
+ * evidence of its own and stalls every deploy behind the next code merge - two
+ * catch-ups refused that way on 25 Dec 2026 (Deploy API runs 51811523655 and
+ * 51814071299). The cost is the full suite on docs-only merges to main; the
+ * benefit is that the gate stops refusing a tip nobody measured.
  */
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 import { readFileSync } from "node:fs";
@@ -194,10 +204,13 @@ function contradiction(reason, changedFiles, mode = null) {
  */
 export function decide({ eventName, base, head, diff, eventClaimedEmpty = false, baseIsDefaultBranch = false, pushIsMain = false } = {}) {
   const mode = diff && typeof diff.mode === "string" ? diff.mode : null;
-  // CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, with the
-  // same trusted read and the same allow-list a docs-only pull request needs. This is the event that
-  // actually costs a cycle: a docs-only commit pushed to main used to run the whole matrix, and every
-  // full run on main also moves the deploy target forward. No other push, dispatch or re-run qualifies.
+  // CI-main-tip-is-measured (25 Dec 2026): a push to main is read from its own before/after pair, and that
+  // read never lightens. A lightened tip has no suite evidence of its own, and the release gate ships a tip
+  // only when its own CI ran the suites or its nearest measured ancestor has nothing but documentation since -
+  // so a docs-only merge stalled every deploy behind the next code merge (Deploy API runs 51811523655 and
+  // 51814071299, 25 Dec 2026). The read itself is unchanged, and no other push, dispatch or re-run qualifies.
+  // Pull request selection is untouched: there the author is present and the read saves a cycle on work that
+  // is not shipped yet.
   if (eventName === "push") {
     if (!isTrue(pushIsMain)) return substantive("not a pull request, and not a push to main: every other push, dispatch and re-run runs the full required steps");
     const pushBase = parseSha(base);
@@ -213,18 +226,13 @@ export function decide({ eventName, base, head, diff, eventClaimedEmpty = false,
     if (pushFiles.length === 0 || pushFiles.length !== diff.files.length || diff.identical) {
       return substantive("the push diff is empty or its two reads disagree, so it is not trusted as documentation only");
     }
-    const pushDocsOnly = mode === TRUSTED_MODE && diff.files.every((file) => isDocsOnlyPath(file));
-    if (pushDocsOnly) {
-      return {
-        markerOnly: false,
-        docsOnly: true,
-        contradiction: false,
-        reason: `${pushFiles.length} file(s) changed on a push to main, every one of them documentation on the allow-list`,
-        changedFiles: pushFiles.length,
-        mode,
-      };
-    }
-    return substantive(`${pushFiles.length} file(s) changed on a push to main`, pushFiles.length, mode);
+    // CI-main-tip-is-measured (25 Dec 2026): documentation or not, a push to main runs the full suite. The
+    // allow-list still answers for pull requests; on main the suite is the evidence the release gate needs.
+    return substantive(
+      `${pushFiles.length} file(s) changed on a push to main: a push to main always runs the full suite, because the release gate needs the tip's own suite evidence`,
+      pushFiles.length,
+      mode,
+    );
   }
   if (eventName !== "pull_request") {
     return substantive("not a pull request event: every push, dispatch and re-run runs the full required steps");
@@ -323,7 +331,7 @@ export function classify(env = {}, read = readGitDiff) {
   const eventClaimedEmpty = isTrue(source.EVENT_CLAIMED_EMPTY);
   const baseIsDefaultBranch = isTrue(source.BASE_IS_DEFAULT_BRANCH);
   const pushIsMain = isTrue(source.PUSH_IS_MAIN);
-  // CI-docs-light-on-main: a push to main is read exactly like a pull request, from its own before/after pair.
+  // CI-main-tip-is-measured: a push to main is read from its own before/after pair, and it is never lightened.
   // The pull request pair keeps its own names, so nothing about that read changed.
   const isPush = eventName === "push";
   const rawBase = isPush ? source.PUSH_BASE_SHA : source.BASE_SHA;

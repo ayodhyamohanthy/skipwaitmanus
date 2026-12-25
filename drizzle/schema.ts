@@ -658,6 +658,10 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
   firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
+  // JOBS-full-read (owner, 25 Dec 2026): the last full read that actually returned this posting. A 304 asserts the
+  // board's list is unchanged and does not move it, so this is the only timestamp the page may derive validThrough
+  // from. Nullable with no default: a row that predates the column has no honest value and gets none.
+  lastFullReadAt: timestamp("lastFullReadAt"),
   closedAt: timestamp("closedAt"),
   // JOBS-search-scale-migration 0155: nullable, no default; legacy rows stay NULL.
   employmentType: catalogJobEmploymentType("employmentType"),

@@ -4,7 +4,7 @@
 import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
+import { applyShellTitle, seoTitleVersion } from "@/lib/pageTitle";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
