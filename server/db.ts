@@ -3168,6 +3168,29 @@ export async function createPreparedCompanyReferralRequestInTx(tx: LedgerTx, han
   return runCompanyReferralRequestTx(tx, userId, input, prepared);
 }
 
+/** A deadlocked or lock-wait-lost create transaction rolled back whole, so one bounded retry re-reads committed
+ * state; the idempotency key and wallet lock still decide a replay (ASK-concurrent-send-deadlock, D-1261). */
+function isCreateLockConflict(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object" && !seen.has(current); depth += 1) {
+    seen.add(current);
+    const typed = current as { code?: unknown; errno?: unknown; cause?: unknown };
+    if (typed.code === "ER_LOCK_DEADLOCK" || typed.errno === 1213 || typed.code === "ER_LOCK_WAIT_TIMEOUT" || typed.errno === 1205) return true;
+    current = typed.cause;
+  }
+  return false;
+}
+
+async function withCreateLockRetry<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isCreateLockConflict(error)) throw error;
+    return operation();
+  }
+}
+
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
   if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
   if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
@@ -3180,7 +3203,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
   // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
   await assertNotOwnEmployer(drizzleOwnEmployerStore(realDb), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
   if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
-  return realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared));
+  return withCreateLockRetry(() => realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared)));
 }
 
 async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: CreateCompanyReferralInput, prepared: PreparedCompanyReferralRequest) {
