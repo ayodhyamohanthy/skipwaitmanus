@@ -16567,8 +16567,11 @@
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [],
+      "syncedTo": "D-1239",
+      "dependsOn": [
+        "PREP-note-referrer-404",
+        "QA-landed-device-journey"
+      ],
       "owns": [
         "client/src/components/requests/RequestStates.tsx",
         "client/src/components/requests/inplaceRetirement.test.ts",
@@ -20144,8 +20147,8 @@
       "tier": 1,
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui-journeys-20261224",
-      "status": "todo",
-      "syncedTo": "D-751",
+      "status": "owner",
+      "syncedTo": "D-1240",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -34422,7 +34425,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
       "syncedTo": "D-1221",
-      "status": "todo",
+      "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -36449,8 +36452,8 @@
       "packet": "docs/plans/CI-deploy-head-move.md",
       "tier": 2,
       "lane": "ci-deploy-head-move",
-      "branch": "agent/queue/ci-deploy-head-move",
-      "status": "in-review",
+      "branch": "agent/queue/ci-deploy-head-move-20261224",
+      "status": "todo",
       "syncedTo": "D-1130",
       "dependsOn": [],
       "epic": "CI",
@@ -36463,7 +36466,7 @@
         "scripts/deployTargetDecision.test.ts",
         "docs/plans/CI-deploy-head-move.md"
       ],
-      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet. D-1241 (CEO review stand-in, 24 Dec 2026): the carrier merged with no open PR and the row sat in-review, so the picker skipped it; remaining resolver work: remove the target=$HEAD_SHA fallback in .github/workflows/deploy-api.yml so a missing/unreadable green target reaches deployTargetDecision.mjs as blocked (9/9 missing-target trials exited 0), decide the unknown-live case so an unreadable production sha fails loudly instead of shipping (3 unknown-live ship), and cover both with red-first tests in scripts/deployTargetDecision.test.ts and the deploy/CI shape suites."
     },
     {
       "id": "FIX-e2e-job-link-locator",
@@ -37602,6 +37605,188 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 money-and-funnel review (23 Dec 2026, D-1145): listRefundsAfterPickup(50) missed a synthetic refund behind 200 clean rows. No production loss established. Reproduce positions 200/201 first, then page by descending ledger ID and batch event reads. Preserve D-038/D-147 semantics, preview and alert caps. Read-only under D-065; PR #4575 covers six other scans. Add the separate pickup test file only if needed."
+    },
+    {
+      "id": "PREP-note-referrer-404",
+      "title": "The referrer accepted conversation page gets 404 from GET /api/company-referrals/:id/prep-note for the demo referrer, stopping the signed-in live-qa journey before /landed",
+      "row": "D-048",
+      "packet": "docs/plans/PREP-note-referrer-404.md",
+      "tier": 2,
+      "lane": "prep-note-referrer-404",
+      "branch": "agent/queue/prep-note-referrer-404",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "server/insiderPrepNote.ts",
+        "server/insiderPrepNote.test.ts",
+        "client/src/components/referrer/InsiderPrepNoteCard.tsx",
+        "client/src/components/referrer/insiderPrepNoteCard.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx"
+      ],
+      "note": "D-1239: live-qa journeys run 51593005683 failed at accepted-1280 with 404 GET /api/company-referrals/269/prep-note and a console error before reaching /landed. ReferrerConversation.tsx:390 renders InsiderPrepNoteCard when accepted; the route answers 404 not_available when authorizedContext refuses. Diagnose the failing check, fix it red-first, and prove the signed-in live-qa journey reaches /landed at 1280 and 390.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "QA-landed-device-journey",
+      "title": "Add a /landed visit to the BrowserStack device lane journey so the real-device /landed acceptance leg is covered",
+      "row": "D-048",
+      "packet": "docs/plans/QA-landed-device-journey.md",
+      "tier": 2,
+      "lane": "qa-landed-device-journey",
+      "branch": "agent/queue/qa-landed-device-journey",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.devices.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts"
+      ],
+      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "REQUEST-states-polish",
+      "title": "Fix the two RequestStates findings: 320px slow reassurance under the bottom bar at scrollY 0, and a 503 response duplicating the error title",
+      "row": "D-048",
+      "packet": "docs/plans/REQUEST-states-polish.md",
+      "tier": 2,
+      "lane": "request-states-polish",
+      "branch": "agent/queue/request-states-polish",
+      "status": "todo",
+      "syncedTo": "D-1239",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/requests/RequestStates.tsx",
+        "client/src/components/requests/requestStates.goal.test.tsx",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx"
+      ],
+      "note": "D-1239: two findings from the D-048-K-kit-request-states verification (GPT-6.3 Astra (Xingchi 1) · 70cf, 23 Dec 2026): at 320px the slow reassurance sits under the sticky bottom bar at scrollY 0; a 503 response duplicates the error title. Fix both red-first; no copy, route, price, money or sign-in behaviour changes.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "CI-pr-unit-changed-scripts",
+      "title": "PR unit job: a changed script that tests run as a child process selects no test (vitest --changed follows imports only), so #5329 went green and broke main (#5350)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-pr-unit-changed-scripts.md",
+      "tier": 2,
+      "syncedTo": "D-1242",
+      "lane": "ci-pr-unit-changed-scripts",
+      "branch": "agent/queue/ci-pr-unit-changed-scripts",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/ciChangedScripts.mjs",
+        "scripts/ciChangedScripts.test.ts",
+        "docs/decisions/D-1242.md",
+        "docs/plans/CI-pr-unit-changed-scripts.md",
+        "docs/plans/tasks/1444-CI-pr-unit-changed-scripts.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1242 CEO review: #5350 — PR #5329 changed scripts/e2e-server.mjs, every required PR check passed and it merged as ff067867b, then main CI failed on scripts/migrationGateCleanup.test.ts [DB-2] (R01: exact deploy-owned drop list, children first) and stayed red from 10:59 to about 11:39 UTC until #5341 added the line. ci.yml:325 runs vitest --changed, which follows imports only; migrationGateCleanup.test.ts runs e2e-server.mjs in a child process (spawnSync, SUBJECT_FILE). Make the PR unit job's selection include tests that run a changed script as a process (forceRerunTriggers or an explicit { script: [tests] } map added to the --changed set), keep it fail-closed (unreadable base or unmapped changed script runs the full shard), and pin it with a red-first unit test: changing scripts/e2e-server.mjs selects scripts/migrationGateCleanup.test.ts."
+    },
+    {
+      "id": "QA-admin-flow-health",
+      "title": "A Live QA mode opens the signed-in /admin/flow-health panel as the QA admin demo, so SEEKER-wait-ui's remaining admin-panel leg has a carrier",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-admin-flow-health.md",
+      "tier": 2,
+      "lane": "qa-admin-flow-health",
+      "branch": "agent/queue/qa-admin-flow-health",
+      "status": "todo",
+      "syncedTo": "D-1240",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-admin-flow-health.mjs",
+        "scripts/liveQaAdminFlowHealth.mjs",
+        "scripts/liveQaAdminFlowHealth.test.ts",
+        "docs/plans/QA-admin-flow-health.md",
+        "docs/plans/tasks/1444-QA-admin-flow-health.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md."
+    },
+    {
+      "id": "PERF-jobs-description-ssr",
+      "title": "P0 job page mobile LCP 12.75s: server-render the job description into the initial HTML so the job page paints inside the 2.5 s budget (#5050)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-description-ssr.md",
+      "tier": 2,
+      "lane": "perf-jobs-description-ssr",
+      "branch": "agent/queue/perf-jobs-description-ssr",
+      "status": "todo",
+      "syncedTo": "D-1243",
+      "dependsOn": [],
+      "owns": [
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "client/src/pages/jobs/JobDescription.tsx",
+        "client/src/pages/jobs/jobDescription.test.tsx",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "shared/jobDescription.ts",
+        "docs/plans/PERF-jobs-description-ssr.md",
+        "docs/qa/jobs-description-ssr.md",
+        "docs/plans/tasks/1444-PERF-jobs-description-ssr.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1243 CEO review: #5050 — Lighthouse mobile on /jobs/452421-senior-full-stack-engineer (production 21e3717c3, simulated 4G, 4x CPU, three cache-busted runs) LCP 12.27 / 12.75 / 7.10 s, worst 12.75 s against the 2.5 s bar and best in class 2.77 s (LinkedIn). The LCP element is the description body p.mt-2.whitespace-pre-wrap, fetched client-side from /api/jobs/:id/description (3.5 KiB, 4.7 s) and not in the served HTML; functions/jobs/[id].ts renders only the facts and the stored snippet. Two of three runs land at the 12 s window.__swReveal fallback. Server-render the description blocks into the initial HTML with the same public read and the summary-only fallback, keep the client loading/error/retry states, and take /api/wall/job-markers off the critical path (PR #5092 covers #5054; do not duplicate). Measure the Pages Function's added latency and the before/after Lighthouse; do not close on a JS-off check."
+    },
+    {
+      "id": "CONSENT-shell-mount",
+      "title": "The consent notice is mounted by five page components, so direct entry to /ask, /plans, /requests, /billing, /signin, /r/:token and the job pages never shows it (#5387)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CONSENT-shell-mount.md",
+      "tier": 2,
+      "lane": "consent-shell-mount",
+      "branch": "agent/queue/consent-shell-mount",
+      "status": "todo",
+      "syncedTo": "D-1244",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/App.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "client/src/components/CookieConsent.placement.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/cookiePanel.test.tsx",
+        "design/goal-ui/captures/consent-shell-mount/",
+        "docs/plans/CONSENT-shell-mount.md",
+        "docs/plans/tasks/1448-CONSENT-shell-mount.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request/pay focus; D-437, D-153, D-434, D-200, D-085): issue #5387. CookieConsent is mounted by five page components out of 304 in client/src/pages (GoalLandingV9.tsx:40, GoalLanding.tsx:237, Explore.tsx:585/615, goal/home/GoalMobileLanding.tsx:32, goal/how-it-works/GoalHowItWorks.tsx:38) and nothing in client/src/App.tsx mounts it (grep -c CookieConsent client/src/App.tsx -> 0), so /ask, /plans, /requests, /billing, /signin, /r/:token and the job pages render no notice at all. Live 24 Dec 2026 (issue #5387, live 435bda8eecf6eec8efdb62f1e6b3b727d4389777, 390x844, skipwait:cookie-consent cleared): /explore renders data-testid=cookie-consent-inline at document y 1073-1157 of an 844 viewport; /ask has no [data-cookie-consent] element after six seconds while the composer and Send are live. Gating is sound (no cookie set; localStorage skipwait:cookie-consent; applyAnalyticsConsent(null) at boot keeps Mixpanel off and Clarity denied), so the gap is a missing choice and missing analytics, not a leak. PR #5196 (open, agent/ui/consent-one-shape) changes the notice shape on the landing and /explore only. Fix per packet docs/plans/CONSENT-shell-mount.md: mount CookieConsent once in client/src/App.tsx and remove the five per-page mounts so every route renders exactly one notice, keeping the storage key, gating, copy and placement behaviour unchanged; red-first tests in CookieConsent.test.tsx and the tests that pin the per-page mount; 1280/390/320 captures. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/CONSENT-shell-mount.md."
+    },
+    {
+      "id": "REFER-dm-kit-copy",
+      "title": "Give each referrer DM kit copy button a distinct name and explain how to copy manually when the clipboard is unavailable",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-dm-kit-copy.md",
+      "tier": 2,
+      "syncedTo": "D-1151",
+      "lane": "refer-dm-kit-copy",
+      "branch": "agent/queue/refer-dm-kit-copy",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ReferrerDmKit.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "design/goal-ui/captures/refer-dm-kit-copy/",
+        "docs/plans/REFER-dm-kit-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515, D-085, D-443; L4). On /referrer-home all three buttons say Copy snippet. The 23 Dec 2026 jsdom probe on ab7f81e24 found 0/3 unique names, 3/3 correct writes and 0/6 manual instructions on missing or denied clipboard. Test first, then identify the template in each button name, confirm only successful writes and show polite manual guidance on failure. Browser only, in the referrer's existing work-email session. Keep the shared link read, QR and DM-KIT-release unchanged."
     }
   ]
 }
