@@ -92,6 +92,9 @@
         document.documentElement.classList.remove("sw-static-shell-visible");
         var shell = document.getElementById("sw-static-shell");
         if (shell && shell.parentNode) shell.parentNode.removeChild(shell);
+        // PERF-jobs-lighthouse: the /jobs first screen painted from the inlined rules; the app replaces it.
+        var firstScreen = document.getElementById("sw-jobs-first-screen");
+        if (firstScreen && firstScreen.parentNode) firstScreen.parentNode.removeChild(firstScreen);
       };
       // If the app bundle never even parses (blocked or failed script), reveal the static
       // snapshot after 2.5s so the page still has content. If the bundle IS alive but simply
@@ -118,7 +121,7 @@
       };
       // PERF-prerender-remount-lcp: when the body's early reveal is waiting for the brand font, that
       // script's own 1.8 s failsafe owns the reveal; this timer must not paint fallback text first.
-      setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && !document.getElementById("sw-jobs-first-screen") && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
       // BOOT-failsafe-visible (owner, 22 Dec 2026): `html.sw-boot #root{visibility:hidden}` made every failure to
       // mount invisible by construction - a person got a white page and the skip link, with no error, no reload and
       // no clue, and we got no signal either. Eight seconds is the wait: the app needs its first API round trip
@@ -198,11 +201,14 @@
           if (!root) return;
           var path = location.pathname.replace(/\/+$/, "") || "/";
           var isLanding = path === "/" || path === "/es" || path === "/pt-br";
+          // PERF-jobs-lighthouse: the /jobs first screen is already the early content; #root waits for React.
+          var firstScreen = Boolean(document.getElementById("sw-jobs-first-screen"));
           var own = typeof window.__swSnapshotIsThisPage === "function" && window.__swSnapshotIsThisPage();
           var hasContent = Boolean(root.querySelector("main")) || (root.textContent || "").trim().length > 0;
           var signedIn = false;
           try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
           if (own && hasContent && !isLanding && !window.__swLandingEarly) {
+            if (firstScreen) return;
             window.__swSnapshotEarly = true;
             var shown = false;
             var show = function () {
@@ -232,7 +238,7 @@
             if (signedIn && !window.__swLandingEarly) document.documentElement.classList.add("sw-static-shell-visible");
             return;
           }
-          document.documentElement.classList.add("sw-static-shell-visible");
+          if (!firstScreen) document.documentElement.classList.add("sw-static-shell-visible");
         } catch (e) {
           document.documentElement.classList.add("sw-static-shell-visible");
         }

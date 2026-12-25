@@ -37676,7 +37676,7 @@
       "syncedTo": "D-1242",
       "lane": "ci-pr-unit-changed-scripts",
       "branch": "agent/queue/ci-pr-unit-changed-scripts",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/ci.yml",
@@ -37849,7 +37849,7 @@
       "tier": 2,
       "lane": "perf-jobs-lighthouse",
       "branch": "agent/queue/perf-jobs-lighthouse-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1234",
       "dependsOn": [],
       "owns": [
@@ -37995,6 +37995,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
+    },
+    {
+      "id": "JOBS-search-redos-tokenizer",
+      "title": "P2 Alert 315 (js/polynomial-redos, high) is a real sink on the /explore search path: a user-typed string reaches a quantified whitespace split in inPlaceRemoteQuery, bounded at 200 characters by the schema in front of it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-search-redos-tokenizer.md",
+      "tier": 2,
+      "lane": "jobs-search-redos-tokenizer",
+      "branch": "agent/queue/jobs-search-redos-tokenizer",
+      "status": "todo",
+      "syncedTo": "D-1249",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "docs/plans/JOBS-search-redos-tokenizer.md",
+        "docs/plans/tasks/1466-JOBS-search-redos-tokenizer.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1249 CEO review (D-085): CodeQL alert 315, js/polynomial-redos, security severity high, opened 21 Dec 2026 01:33 UTC, state open 25 Dec 2026; instance server/jobExplorerStore.ts:911, message: a regex depending on a user-provided value may run slow on strings starting with 'remote in ' and with many repetitions of '  '. Sink read on main a934bb049: shared/jobsResults.ts:369 in inPlaceRemoteQuery does query.trim().split(/\\s+/).filter(Boolean); call site server/jobExplorerStore.ts:911 inPlaceRemoteQuery(query.q) in the D-915 in-place-remote branch (no work mode, exact !== '1', non-empty q, no location or locDefault=1). Bound: q: z.string().trim().max(SEARCH_QUERY_MAX) at shared/jobsResults.ts:116 with SEARCH_QUERY_MAX = 200 at shared/search.ts:17, and the value at the call site is already the parsed schema output, so the worst case is a 200-character run of spaces - a real pattern with a bounded input, not a live denial of service. Not covered by 245d5dd2c (PR #4305, company-slug regexes, different path), so the alert stays open rather than being dismissed as fixed. Fix per packet: replace the quantified split with a single-character class (query.trim().split(/\\s/).filter(Boolean)), red-first in shared/jobsResults.test.ts with a long whitespace run asserting the tokens and a fixed time budget plus the existing D-915 phrase cases, then dismiss alert 315 as fixed with the merge sha in the reason - never narrow the CodeQL threshold. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-search-redos-tokenizer.md."
     }
   ]
 }
