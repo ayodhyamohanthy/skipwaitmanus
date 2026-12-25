@@ -333,6 +333,46 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await collect("plans", () => performance(page));
     await collect("plans", () => tapTargets(page, minimumTarget));
 
+    // D-1239: check the verified seeker before creating anything. Neither the loading shell nor
+    // the sign-in prompt has a next-step section inside the signed-in landed screen.
+    await step(page, info, "seeker-landed", async () => {
+      let pageErrors = 0;
+      let consoleErrors = 0;
+      const onPageError = () => { pageErrors++; };
+      const onConsole = (message: { type(): string }) => {
+        if (message.type() === "error") consoleErrors++;
+      };
+      page.on("pageerror", onPageError);
+      page.on("console", onConsole);
+      try {
+        await page.goto(`${ORIGIN}/landed`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        await page.locator('main[data-skipwait-screen="landed"] section[aria-label="Your next step"]')
+          .waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+        // This is required evidence, unlike the best-effort full-page capture on a broken step.
+        const png = await page.screenshot({ path: info.outputPath("landed.png"), fullPage: false, timeout: 20_000 });
+        const { path, width, height, overflow } = await page.evaluate(() => {
+          const root = document.documentElement;
+          return {
+            path: location.pathname, width: root.clientWidth, height: root.clientHeight,
+            overflow: Math.max(root.scrollWidth, document.body.scrollWidth) - root.clientWidth,
+          };
+        });
+        await info.attach("landed", { body: png, contentType: "image/png" });
+        measured.taken.push(
+          { name: "landed.viewport", value: `${width}x${height}` },
+          { name: "landed.horizontal_overflow_px", value: overflow },
+          { name: "landed.page_errors", value: pageErrors },
+          { name: "landed.console_errors", value: consoleErrors },
+        );
+        if (path !== "/landed" || !(width > 0 && height > 0 && overflow === 0) || pageErrors || consoleErrors) {
+          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`);
+        }
+      } finally {
+        page.off("pageerror", onPageError);
+        page.off("console", onConsole);
+      }
+    });
+
     await step(page, info, "company-search", async () => {
       // The app's own search route (D-508). A fresh signed-in session can land back on /plans from a cold entry, so
       // the search is entered the way a person reaches it (home first) and the arrival is asserted.

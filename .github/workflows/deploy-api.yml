@@ -233,6 +233,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SUSPENDED_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
@@ -306,6 +307,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SUSPENDED_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
       - name: Apply pending production migrations
         env:
@@ -395,6 +397,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SUSPENDED_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
       - name: Ensure admin smoke signing secret exists
@@ -449,6 +452,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SUSPENDED_PASSWORD || '' }}
           EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
