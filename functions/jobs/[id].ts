@@ -13,8 +13,14 @@ import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
 import { z } from "zod";
 
 const SITE = "https://skipwait.me";
-/** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
-export const APP_SHELL_PATH = "/app-shell";
+/**
+ * PERF-jobs-description-ssr (D-1243, #5050): the /jobs route shell the build saves (scripts/prerender-public-pages.tsx).
+ * A job page mounts JobPathRedirect -> JobExplorer -> JobsResultsPage, the graph this shell preloads, and its snapshot
+ * reveals once the four Instrument Sans weights load, which this shell starts with the HTML. The generic /app-shell
+ * carried the company-page graph and no font preloads: slow-4G 390 LCP 2.2 s -> 2.0 s and the page usable
+ * 4.1 s -> 3.7 s (A/B in docs/qa/jobs-description-ssr.md).
+ */
+export const JOB_PAGE_SHELL_PATH = "/jobs-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
 
@@ -270,7 +276,7 @@ export const onRequest: PagesFunction<Env> = async context => {
     return new Response(notFoundDocument(null), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
-  const shellPromise = context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
+  const shellPromise = context.env.ASSETS.fetch(new URL(JOB_PAGE_SHELL_PATH, context.request.url)).catch(() => null);
   const [read, descriptionRead] = await Promise.all([
     readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`),
     readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`),
