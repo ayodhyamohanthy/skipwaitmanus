@@ -38344,7 +38344,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
       "tier": 1,
-      "lane": "process-main-required-checks",
+      "lane": "process-merge-group-queue-checks",
       "branch": "agent/queue/process-merge-group-queue-checks",
       "status": "todo",
       "syncedTo": "D-1266",
@@ -38447,7 +38447,7 @@
       "lane": "a11y-appshell-one-main",
       "branch": "agent/queue/a11y-appshell-one-main",
       "status": "todo",
-      "syncedTo": "D-1271",
+      "syncedTo": "D-1273",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/verify/GoalVerify.tsx",
@@ -38503,6 +38503,48 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1270 CEO review (D-515 stand-in, seeker journey search focus; D-200, D-085): live 25 Dec 2026 (main 601324e6e, live web and API 106c9c04778a0868060539a795d0da6ec95fa9d5), loc=India (the visitor's country default): GET /api/jobs/results?q=software+engineer&loc=India&sort=relevant&offset=0 (the request /explore?q=software+engineer makes per client/src/pages/explore/SearchJobsPaged.tsx:83) returns 50 jobs, 46 of them Cisco (5 employers; offset 50: 31 Cisco, offset 100: 19 Cisco, first 250 rows 113 Cisco); GET /api/search?q=software+engineer&loc=India&offset=0 returns 20 jobs, 20 Cisco (total 4,259, locationTotal 388); without sort=relevant /api/jobs/results returns 50 jobs from 14 employers (21 Cisco); other title queries are mixed (data analyst 11 employers of 20, product manager 15, frontend developer 10, devops engineer 12). Code: server/jobExplorerStore.ts:193 pageOrderBy (:200 relevant branch) orders SQL by exact title (LOWER(j.title) = ?) DESC, prefix, contains, phrase, MATCH score, newest with no per-employer cap; server/search.ts:132 searchCatalogJobs sorts rankJobTitle (rank 0 = normalized title equals query, shared/jobTitleTerms.ts:520), publishedAt DESC, id DESC; searchRankSql (:1790), readCatalogJobRows (:2054) and readCatalogJobPage (:2060) encode the same order in SQL. docs/plans/P0-search-followups.md:8 states the expected result 'exact titles first, several companies'. No row or open PR covers it (board and 97 open PRs checked 25 Dec 2026). Fix per packet docs/plans/SEARCH-employer-diversity.md: cap and spread results by employer in both paths (at most 20% of a page from one employer: 10 of 50, 4 of 20) so another employer's best match comes before any employer's overflow, exact-title matches staying first in kind and inside each employer's own order; named-company jobs and jobs in the chosen location stay first; plain answer equals offset=0; totals unchanged; every matching job reachable exactly once across pages; reads bounded and /api/search p95 measured before/after (<=300 ms); red-first tests in server/jobExplorerStore.test.ts and server/search.test.ts. No change to which jobs match, the rank tiers, /jobs newest sort, response schema, UI copy, data source, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking fairness. Packet docs/plans/SEARCH-employer-diversity.md."
+    },
+    {
+      "id": "PROCESS-unit-aggregate-skip",
+      "title": "The required unit aggregate must fail when any shard failed and skip only when nothing ran - a skipped required check counts as passed, so a docs-only pull request merged red (#5613 on 113ac28fc)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-unit-aggregate-skip.md",
+      "tier": 1,
+      "lane": "unit-aggregate-skip",
+      "branch": "agent/queue/unit-aggregate-skip",
+      "status": "todo",
+      "syncedTo": "D-1271",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/unitAggregateGate.test.ts",
+        "docs/plans/PROCESS-unit-aggregate-skip.md",
+        "docs/plans/tasks/1474-PROCESS-unit-aggregate-skip.json",
+        "docs/decisions/D-1271.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1271 (25 Dec 2026). The aggregate job ci.yml:398 was gated if: always() && needs.test-shard.outputs.suite_ran == 'true', which skips on every lightened (docs-only) commit; GitHub counts a skipped required check as passed. #5613 merged at 12:02:07Z as 113ac28fc with unit tests (shard 1/3) = failure and the aggregate = skipped, because two rows it added shared a branch (duplicate branch, branch slug used twice) and validateAssignments refuses that. Why it went unnoticed: a skipped check renders green in the UI, so every lane read 'unit tests skipped' as 'nothing to test' rather than 'this gate is open'. Change: if: always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true'). Test scripts/unitAggregateGate.test.ts reads the condition out of the workflow, evaluates it against five payloads and runs the job's own shell step with the shard result the condition admitted - 2 of 5 fail on the old condition, 5 of 5 pass on the new one (run both ways). Must not land on a red main: #5619 first. Packet docs/plans/PROCESS-unit-aggregate-skip.md."
+    },
+    {
+      "id": "SCHEMA-enum-stray-quote",
+      "title": "Head enum definitions print with a trailing quote in the e2e schema-drift report while migrated columns do not - find the source and fix it, unproven as the cause of the catalog-sync failure",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SCHEMA-enum-stray-quote.md",
+      "tier": 2,
+      "lane": "schema-enum-stray-quote",
+      "branch": "agent/queue/schema-enum-stray-quote",
+      "status": "todo",
+      "syncedTo": "D-1272",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/SCHEMA-enum-stray-quote.md",
+        "docs/plans/tasks/1475-SCHEMA-enum-stray-quote.json",
+        "docs/decisions/D-1272.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1272 (25 Dec 2026). Found while reading the failing e2e journeys (shard 1/4) log on 2127dec48: the harness's schema-drift report lists about twenty columns where the head enum's final value carries a stray quote - enum('slack','teams','whatsapp''), enum('a256gcm'), enum('pending','leased','sent','failed','unknown','skipped') - while the migrated column carries it without. Not proven to be the cause of the catalog-sync e2e failure it was found beside (tests 219/220/221 of e2e/catalog-sync-scale.e2e.ts, expect(first).toEqual({processed:300, failed:0}) returning itemFailures: 2 from a catalogJobs upsert); registered on its own evidence. First job: identify whether the quote comes from the schema source or from the harness formatter, naming file and line, before editing anything. Acceptance: definitions corrected and the drift report clean, or the row closes as a reading error and the formatter stops printing a type it does not compare. Packet docs/plans/SCHEMA-enum-stray-quote.md."
     }
   ]
 }

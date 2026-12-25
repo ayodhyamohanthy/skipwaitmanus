@@ -6,7 +6,7 @@
 | Lane / branch | `a11y-appshell-one-main` / `agent/queue/a11y-appshell-one-main` |
 | Packet | `docs/plans/A11Y-appshell-one-main.md` |
 | Depends on | none |
-| Checked | main `f735281b9`, D-1271, live web/API `bbebf31baa228f5434aba6f1fdb3cc93027d8c2f` |
+| Checked | main `f735281b9`, D-1273, live web/API `bbebf31baa228f5434aba6f1fdb3cc93027d8c2f` |
 
 ## Why
 
@@ -111,5 +111,5 @@ this row touches only the element that wraps each page body.
 
 ## Status
 
-- A11Y-appshell-one-main: todo — registered by CEO review D-1271 (D-515 stand-in, referrer journey
+- A11Y-appshell-one-main: todo — registered by CEO review D-1273 (D-515 stand-in, referrer journey
   focus; D-085), 25 Dec 2026. Implementation and live proof pending.

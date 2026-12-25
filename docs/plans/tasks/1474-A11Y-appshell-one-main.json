@@ -7,7 +7,7 @@
   "lane": "a11y-appshell-one-main",
   "branch": "agent/queue/a11y-appshell-one-main",
   "status": "todo",
-  "syncedTo": "D-1271",
+  "syncedTo": "D-1273",
   "dependsOn": [],
   "owns": [
     "client/src/pages/goal/verify/GoalVerify.tsx",
