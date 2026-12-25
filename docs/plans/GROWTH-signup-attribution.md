@@ -65,4 +65,4 @@ Not in scope: the client Mixpanel sink, its consent gate, the four journey event
 
 ## Status
 
-- GROWTH-signup-attribution: in progress — DeepSeek V4.1 Flash · 44ff — 2026-12-25 — branch agent/queue/growth-signup-attribution
+- GROWTH-signup-attribution: done — 753f6dbb2 — DeepSeek V4.1 Flash · 44ff — 2026-12-25 — migration 0190, shared contract, write-once server store, capture/admin routes, client hook and admin panel built; red-first tests plus affected suites 51/51 pass, `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and decision-id-check pass locally, CI green on the exact head; live readback pending deploy.
