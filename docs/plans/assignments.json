@@ -5692,7 +5692,7 @@
       "lane": "offer-claim-button-shell",
       "branch": "agent/queue/offer-claim-button-shell-20261225",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-1277",
       "dependsOn": [
         "OFFER-early-bird-contracts"
       ],
@@ -37156,7 +37156,7 @@
       "syncedTo": "D-1274",
       "lane": "explore-drawer-job-link",
       "branch": "agent/queue/explore-drawer-job-link-20261225",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/explore/useAskComposer.tsx",
@@ -37826,7 +37826,7 @@
       "tier": 2,
       "lane": "perf-landing-perf",
       "branch": "agent/queue/perf-landing-perf-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1233",
       "dependsOn": [],
       "owns": [
@@ -38393,7 +38393,7 @@
       "tier": 2,
       "lane": "refer-door-arrival-return",
       "branch": "agent/queue/refer-door-arrival-return",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1269",
       "dependsOn": [],
       "owns": [
@@ -38588,6 +38588,67 @@
         "docs/plans/assignments.json"
       ],
       "note": "Live QA run 51806660160 (25 Dec 2026, 15:24Z, git-commit=2737201df) failed the suspended step on the iPhone 16 Pro Max at getByLabel('Review account email') - 'Element not found or stale' after 45,000 ms - with the device on https://skipwait.me/, the home page; ask-and-accept passed on that device in the same file. The Galaxy reached and submitted the form in the same run, and that refusal belongs to the reviewer reset, not here. Mechanism unmeasured: either signOut(page) plus page.goto('/reviewer-sign-in') did not complete on that session, or the product redirected the reviewer away from the form. Decide it from the run's artifacts (error-context.md, BrowserStack session) before changing anything, then fix the side that is wrong. Proof is a Live QA iPhone run whose suspended-account step reaches the form and reads the rule, the call and the appeal date. No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change beyond that."
+    },
+    {
+      "id": "MOBILE-tab-bar-cls",
+      "title": "Phone tab bar reflows when the lazy More tab loads (CLS ~0.005 on every phone page) (#5412)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-tab-bar-cls.md",
+      "tier": 2,
+      "lane": "mobile-tab-bar-cls",
+      "branch": "agent/queue/mobile-tab-bar-cls",
+      "status": "todo",
+      "syncedTo": "D-1277",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/mobileAppShell.test.tsx",
+        "docs/plans/MOBILE-tab-bar-cls.md",
+        "docs/plans/tasks/1478-MOBILE-tab-bar-cls.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, uncovered bug issues focus; D-1275, D-1213, D-437, D-153, D-434, D-200): #5412 — measured 24 Dec 2026 on the live job page /jobs/709616-senior-software-development-lead-r01575404 (Chromium 412x823 mobile, 4x CPU, Slow 4G, signed out, layout-shift PerformanceObserver): CLS 0.0048 on every run about 7.3s after start; the bar links stay at y 768 and narrow 103->83 px (My referrals x103->83, Alerts x206->166, Inbox x309->250, Find icon x41.5->31.6; four tabs at 103 px become five at 83 px). Code re-read on main 5f343939e: client/src/components/goal/GoalShell.tsx:19 lazy-loads GoalMoreMenu, :389-406 renders the phone bottom bar and :405 renders <Suspense fallback={null}><GoalMoreMenu variant=\"bar\" /></Suspense>; GoalMoreMenu.tsx:51 root is 'flex flex-1 items-stretch', so the fifth tab contributes zero width until its chunk resolves. Fix per packet: give the bar Suspense a fallback that holds the fifth tab slot (flex flex-1 empty aria-hidden placeholder with no name, role or tab stop) so the bar is five equal columns from first paint; More menu button/items/focus and the desktop rail unchanged; red-first test in mobileAppShell.test.tsx. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/MOBILE-tab-bar-cls.md."
+    },
+    {
+      "id": "CI-journeys-server-gate",
+      "title": "A PR that changes server/ or drizzle/ skips the e2e journeys, so #5586 and #5656 merged green and turned main red; add those runtime paths to the journey filter",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-journeys-server-gate.md",
+      "tier": 2,
+      "lane": "ci-journeys-server-gate",
+      "branch": "agent/queue/ci-journeys-server-gate",
+      "status": "todo",
+      "syncedTo": "D-1278",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/CI-journeys-server-gate.md",
+        "docs/plans/tasks/1479-CI-journeys-server-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, open bug/incident issues focus; D-085, D-082, D-1231, D-1275): origin/main 5f343939e, 25 Dec 2026. The 'Does this change reach a journey?' step (.github/workflows/ci.yml:558-587, regex :582) runs the four e2e shards on a branch push only when the diff touches client/, e2e/, shared/, design/, index.html, vite/tailwind/postcss, package.json, pnpm-lock.yaml, ci.yml, scripts/e2e, tsconfig, vitest.config or vitest.setup; its comment (:580-581) excludes server/ on the premise that it cannot decide whether a journey runs. False: scripts/e2e-server.mjs (header lines 4-20) pushes the base schema, runs scripts/apply-deploy-migrations.sh twice against MySQL and runs dist/index.js, so server/ and drizzle/ are journey runtime. Two materialized incidents: PR #5586 (server/jobSources/catalogSyncStore.ts) PR CI run 51778800706 logged the skipped-journey line (shard 1 job 160073118575, 11:40:20Z), shards finished in 30-46 s, e2e journeys green; merged 12:11:06Z as 822d9cd35; main run 51782980480 failed, issue #5628 filed 12:39:26Z with e2e/job-catalog-sync.e2e.ts:330 x3 lastSeenAt 12:00 vs 13:00 and e2e/catalog-sync-scale.e2e.ts:142/:198 written updated 0 vs 1000 and :214 deadlock (4 of 300 boards); main red 12:11:09Z to 13:09:10Z when run 51787349544 on red-main fix #5629 (3544ab7dc) went green (58 min, 8 red runs). PR #5656 (drizzle/deploy/0191_catalog_job_last_full_read.sql, drizzle/schema.ts, functions/jobs/[id].ts, server/jobExplorerStore.ts, server/jobSources/*) PR CI run 51817118125 logged the same line (shard 1 job 160195297854, 16:49:49Z), shards 40-50 s, e2e journeys green; merged 17:21:09Z as 7a505217b; main runs 51821083320, 51824939586, 51826564642, 51830133849 failed on 13 journey tests (Zod Unrecognized key lastFullReadAt in e2e/jobs-index.e2e.ts:328 and board-discovery-release.e2e.ts:144; Unknown column lastFullReadAt in e2e/jobs-results.e2e.ts:18, e2e/job-catalog-sync.e2e.ts x7 and e2e/catalog-sync-scale.e2e.ts x3, replay list e2e/job-catalog-sync.e2e.ts:22-30 omits 0191); issue #5667 filed 18:10:24Z; main red from 17:21:09Z, fix-main-8486be20 claimed 18:40:34Z with no commit by 19:07Z. Cost: journey shards run 5.6-6.7 min in parallel (green run 51807047060), free minutes on a public repo, so about 6 min wall clock per server/drizzle PR push vs 58 + 106+ min red main on 25 Dec. No queue row (1,571 rows) or open PR (99 at 19:06Z) covers the filter. Fix per packet: add server/ and drizzle/ to the :582 regex and fix the comment, keep docs/ and other workflows out, leave functions/ out because the harness never loads it, pin the path list in scripts/ciMarkerSkip.test.ts (red-first). No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "COMPANY-phenom-jobs-empty",
+      "title": "The phenom employers' company pages (Cisco, Adobe, Mastercard) say 'No listed jobs were found' and list zero jobs while the catalog holds 1,221 Cisco, 288 Adobe and 472 Mastercard jobs; evidenceFromBoard drops every job whose applyUrl is on the employer's Workday host",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-phenom-jobs-empty.md",
+      "tier": 2,
+      "lane": "company-phenom-jobs-empty",
+      "branch": "agent/queue/company-phenom-jobs-empty",
+      "status": "todo",
+      "syncedTo": "D-1277",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "docs/plans/COMPANY-phenom-jobs-empty.md",
+        "docs/plans/tasks/1479-COMPANY-phenom-jobs-empty.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, seeker journey search focus; D-200, D-1149, D-430, D-437, D-153): live 25 Dec 2026 (main 337090d77, live web and API 3646e6884): GET /api/company-seo/directory/cisco returns state empty, total 0, jobs [], sources [{key: phenom-1, provider: phenom, boardUrl: https://careers.cisco.com/, checkedAt 2026-12-25T19:00:25.000Z}]; same for adobe (careers.adobe.com) and mastercard (careers.mastercard.com). Raw /explore/cisco HTML carries 'Jobs at Cisco', 'No jobs were returned by these checked careers sources.' and 'Source 1: phenom careers source'; hydrated at 390x844 shows 'No listed jobs were found in the latest careers-source check.' and Retry careers check; same on /explore/adobe and /explore/mastercard. GET /api/companies/cisco/jobs returns 50 jobs, all sourceId 775, applyUrl host cisco.wd5.myworkdayjobs.com, source {provider: phenom, boardToken: careers.cisco.com, status: verified}, syncedAt 2026-12-25T19:00:25.000Z, completeness complete; adobe jobs on adobe.wd5.myworkdayjobs.com, mastercard on mastercard.wd1.myworkdayjobs.com. GET /api/jobs/results?q=cisco&offset=0 total 1,221 (all cisco.wd5.myworkdayjobs.com); q=adobe 288 (adobe.wd5.myworkdayjobs.com); q=mastercard 472 (mastercard.wd1.myworkdayjobs.com). POST https://careers.cisco.com/widgets (the reader's own body) 200, totalHits 1,221, sampled applyUrl on cisco.wd5.myworkdayjobs.com; careers.adobe.com 278 (adobe.wd5.myworkdayjobs.com); careers.mastercard.com 471 (mastercard.wd1.myworkdayjobs.com). /sitemap-pages.xml includes /explore/stripe and not /explore/cisco, /explore/adobe or /explore/mastercard. Code on main 337090d77: server/companySeoSources.ts:135-139 withinDomain/withinBoard, :172-174 evidenceFromBoard drops a job when !onDomain && boardIndex < 0; :127-131 boardUrlsFor phenom returns https://<host>/; server/jobSources/phenom.ts:122 keeps the site's own applyUrl; server/jobSources/sourceAdmission.ts:146-150 ADMITTED_PHENOM_HOSTS = careers.adobe.com, careers.cisco.com, careers.mastercard.com; server/companySeoSources.ts:257-300 readDirectory passes the selected source's unclosed catalog jobs to evidenceFromBoard. No row or open PR covers it (board 1,571 rows and open PRs checked 26 Dec 2026). Fix per packet docs/plans/COMPANY-phenom-jobs-empty.md: make evidenceFromBoard list a phenom board's own postings (accept the applyUrl when it is the employer's own apply target the board's own payload uses) while keeping the domain/board-path rule for every other provider and never accepting a caller link; keep the posting's own applyUrl, posted-date and dedupe rules, the phenom-1 source key, and a state ready document with up to 50 jobs and the true total; red-first tests in server/companySeoSources.test.ts. No change to the phenom reader, catalog, response schema, UI copy, data source, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking fairness. Packet docs/plans/COMPANY-phenom-jobs-empty.md."
     }
   ]
 }
