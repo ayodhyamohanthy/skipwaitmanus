@@ -409,8 +409,9 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     ];
     const { fixture, statements, outcome } = await publish(board, seed);
     expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
-    // One insert for the 15 written jobs; one update closes the 5 dropped jobs and one updates the source.
-    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 2 });
+    // One insert for the 15 written jobs; one update closes the 5 dropped jobs, one updates the source, and
+    // one sighting statement per write chunk over the 1,000 postings the read returned.
+    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 7 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
     expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
@@ -425,20 +426,22 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const seed = Array.from({ length: 50 }, (_, index) => stored(index + 1));
     const { fixture, statements, outcome } = await publish(seed.map((_, index) => job(index + 1)), seed);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 50 });
-    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 1 });
+    // The source row and one sighting statement: a replayed publication still marks the postings as seen.
+    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 2 });
     expect(fixture.rows(catalogJobs).every(row => (row.updatedAt as Date).getTime() === BEFORE.getTime())).toBe(true);
   });
 
   it("a reopened job is written with its close cleared and keeps its row id", async () => {
     const { fixture, statements } = await publish([job(1)], [stored(1, { closedAt: BEFORE })]);
-    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 1 });
+    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 2 });
     expect(fixture.rows(catalogJobs)).toHaveLength(1);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ id: 1001, closedAt: null, lastSeenAt: NOW });
   });
 
   it("splits a large change into bounded statements", async () => {
     const first = await publish(Array.from({ length: 2 * JOB_CATALOG_WRITE_CHUNK + 50 }, (_, index) => job(index + 1)));
-    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 1 });
+    // Three inserts, the source row, and one sighting statement per write chunk.
+    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 4 });
     const second = await publish([], Array.from({ length: 2 * JOB_CATALOG_CLOSE_CHUNK + 1 }, (_, index) => stored(index + 1)));
     expect(second.outcome).toEqual({ applied: true, closed: 2 * JOB_CATALOG_CLOSE_CHUNK + 1, count: 0 });
     // Three closing statements and the source row.

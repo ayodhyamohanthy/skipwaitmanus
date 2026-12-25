@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column, type SQL } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
@@ -434,7 +434,10 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
 async function markSeen(tx: CatalogTx, sourceId: number, externalIds: readonly string[], now: Date): Promise<void> {
   if (externalIds.length === 0) return;
   for (let start = 0; start < externalIds.length; start += JOB_CATALOG_WRITE_CHUNK) {
-    await tx.update(catalogJobs).set({ lastSeenAt: now, updatedAt: catalogJobs.updatedAt })
+    // Drizzle's set() type for a timestamp column does not admit a column reference, though MySQL and the
+    // in-memory testkit both resolve one. The cast is what keeps updatedAt at its current value instead of
+    // letting ON UPDATE CURRENT_TIMESTAMP bump it on every sighting.
+    await tx.update(catalogJobs).set({ lastSeenAt: now, updatedAt: catalogJobs.updatedAt as unknown as SQL })
       .where(and(eq(catalogJobs.sourceId, sourceId), inArray(catalogJobs.externalId, externalIds.slice(start, start + JOB_CATALOG_WRITE_CHUNK))));
   }
 }
