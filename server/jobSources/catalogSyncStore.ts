@@ -593,7 +593,12 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         id: companyJobSources.id, provider: companyJobSources.provider,
         boardToken: companyJobSources.boardToken, lastFetchedAt: companyJobSources.lastFetchedAt,
       }).from(companyJobSources).where(and(
-        inArray(companyJobSources.status, [...SYNCABLE_SOURCE_STATUSES]),
+        // Verified only, deliberately (owner, 25 Dec 2026). A failing board is not a board nobody reads: it is one we
+        // could not read, and a provider outage, a rate limit and an unparseable board all look the same from here.
+        // Closing its postings would take live roles off the site because of our own bad hour, and a seeker who was
+        // looking at one of them does not care that the next good read reopens it. A failing board is retried, so it
+        // is still part of the sweep; a verified board that has gone this long without a successful read is not.
+        eq(companyJobSources.status, "verified"),
         // A never-fetched row is new, not quiet: `lt` never matches NULL, and that is the behaviour we want.
         lt(companyJobSources.lastFetchedAt, cutoff),
       ));
