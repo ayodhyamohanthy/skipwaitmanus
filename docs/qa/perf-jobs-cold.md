@@ -131,3 +131,5 @@ Signed-out browser readback (Chromium; 150 ms RTT, 1.6 Mbps down, 750 kbps up, C
 Zero `/api/notifications` requests on every load. The first cold `curl https://skipwait.me/jobs` returned a 25 KB stream with no seed. The next four returned 323 KB with both seed keys, `/api/jobs/results?offset=0` and `/api/jobs/results?loc=United+States&locDefault=1&offset=0`, in 0.30-1.50 s.
 
 **Remaining check:** let the ranked default key `loc=<country>&locDefault=1&offset=0` join the Worker edge cache as its own entry, then show it `miss/hit/hit` and the cold `/jobs` load served from one cached read.
+
+**Build, 25 Dec 2026.** The ranked default key now joins the Worker edge cache as its own entry (`cacheableJobsView`, `shared/edgeJobsCache.ts`; four new tests in `server/edgeJobsCache.test.ts`). The `miss/hit/hit` control and the cold `/jobs` load are recorded here after the API rolls the change out.
