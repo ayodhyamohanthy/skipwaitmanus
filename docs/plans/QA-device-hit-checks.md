@@ -69,6 +69,7 @@ send-ask: locator.click: Timeout 30000ms exceeded.
 
 ## Status
 
+- QA-device-hit-checks: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/qa-device-hit-checks-20261225. Build: the `accept` step answers the after-success install sheet before it checks for `Mark as referred` (#5484).
 - QA-device-hit-checks: live run failed, row stays open on fresh carrier `agent/queue/qa-device-hit-checks-20261225` — Claude Code · db76 — 2026-12-25. The scheduled device run 51688746759 (journey code `6ffb31b53`, production `a03d52f96`):
   - **Galaxy S23 and S23 Ultra: the S23 leg is met, and #5395 is fixed live.** BrowserStack sessions `c88dce2b7740ddc32f6395960b9ac15897ec026f` (S23) and `27e46083cfeebd53ed26ce998690d9de0f08f555` (S23 Ultra).
     - With the keyboard open, Send was clear at its centre (`centre_hit=the control itself`).
