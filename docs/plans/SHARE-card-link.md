@@ -102,4 +102,4 @@ Full evidence: D-1250 (1).
 
 ## Status
 
-- SHARE-card-link: todo — registered by D-1250 — Claude Code · db76 — 2026-12-25.
+- SHARE-card-link: in progress — DeepSeek V4.1 Flash 1214 · 0fe5 — 2026-12-25 — branch agent/queue/share-card-link.
