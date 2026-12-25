@@ -46,4 +46,4 @@ No other files are in this row. No new dependency, schema, migration, switch, en
 
 ## Status
 
-- QA-admin-ops-mode: todo — registered by the D-1228 SEEKER-wait-ui unblock (docs only); no build yet.
+- QA-admin-ops-mode: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/qa-admin-ops-mode
