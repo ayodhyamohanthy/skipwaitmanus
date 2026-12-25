@@ -16565,7 +16565,7 @@
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
-      "syncedTo": "D-1239",
+      "syncedTo": "D-1252",
       "dependsOn": [
         "PREP-note-referrer-404",
         "QA-landed-device-journey"
@@ -16574,9 +16574,11 @@
         "client/src/components/requests/RequestStates.tsx",
         "client/src/components/requests/inplaceRetirement.test.ts",
         "client/src/pages/goal/seeker-small/GoalLanded.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "scripts/liveQaJourneyBrowser.mjs",
+        "scripts/liveQaJourneyBrowser.test.ts"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty.",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty. Takeover 25 Dec 2026 (Kimi k3.1 pro · 50ee): code already on main as PR #2126 `caa06fb96`; focused request-state/landed/retirement/ratchet/boundary suites 29/29 pass. Canonical live-qa journeys verified through the accepted 1280 capture after the prep-note fix; the accepted capture then failed on the helper's 10s networkidle timeout. D-344(8) allows taking the unowned scripts/liveQaJourneyBrowser.mjs + test (OPS-live-qa-journeys done): the bounded idle wait is now best-effort before the existing ready-selector/error gates, red-first tests 145/145. Remaining: rerun journeys to capture /landed at 1280 and 390, and the real-device /landed leg (QA-landed-device-journey, blocked before allocation on REVIEWER_SUSPENDED_PASSWORD).",
       "epic": "D-048-p3"
     },
     {
@@ -38044,6 +38046,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1250: SHARE-unfurl-company made /share-card/:token unfurl naming the company (PR #4835, live), but no screen has created a share card since c8f99e4ae (7 Oct 2026; no decision retired them), and the live seeker win card (VITE_SHARE_WIN_CARD true, ShareWinCard on every accepted conversation) copies text ending in a bare https://skipwait.me (shared/shareWinCard.ts:38), which unfurls as the homepage card #97 is about. Build per packet: getOrCreateReferralShareCard (server/db.ts:5729) keeps the active token (today every call rotates it, line 5732) and issues a new one only after a revoke; signed-in GET /api/referral-share-cards/:requestId answers {active, shareUrl} private no-store; the card's Copy for LinkedIn/Copy link make or reuse the seeker's link and Turn off link revokes it, seeker only, goal primitives, loading/offline/error states, consent-respecting copy/turn-off events. Live leg: a demo seeker's link unfurls 'Referral accepted at <Company> — skipwait.me' on the exact release (moved here from SHARE-unfurl-company). No new switch, env key, schema, migration, dependency, price, money, login, identity, privacy-text or legal-text change; public card facts unchanged."
+    },
+    {
+      "id": "MONEY-check-banded-group-scan",
+      "title": "The daily money check's banded and group-plan scans stop at a fixed first page (100 purchase rows, 100 term rows, 200 balances, 400 orders, 400 receipts, 200 approved asks) with no pagination, so a duplicate grant or balance mismatch beyond them is never reported (D-065, D-212)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-banded-group-scan.md",
+      "tier": 2,
+      "lane": "money-check-banded-group-scan",
+      "branch": "agent/queue/money-check-banded-group-scan",
+      "status": "todo",
+      "syncedTo": "D-1255",
+      "dependsOn": [],
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.banded.test.ts",
+        "server/dailyMoneyCheck.group.test.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "docs/plans/MONEY-check-banded-group-scan.md",
+        "docs/plans/tasks/1469-MONEY-check-banded-group-scan.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1255 CEO review (D-085, money and funnel numbers focus; D-065, D-212, D-803, D-019, D-153, D-437, D-434, D-200): code read 25 Dec 2026 (main f90f45ce6): the daily money check's banded and group-plan scans read only a fixed first page with no pagination. listBandedMoneyCheckFindings (server/dailyMoneyCheck.ts:794): purchases (referenceType chargebee_invoice, kind purchase) has no orderBy and .limit(limit * 2) (:836-845) where limit is FINDINGS_PREVIEW_LIMIT = 50 (:51), so 100 rows in arbitrary order; terms (referenceType subscription_term, kind plan_grant) .limit(limit * 2) (:858-867), 100 rows; balances bandedReferralBalances .limit(MONEY_CHECK_BATCH) (:881), 200 rows (MONEY_CHECK_BATCH = 200, :43). listGroupPlanMoneyCheckFindings (:947): orders .orderBy(asc(updatedAt), asc(id)).limit(MONEY_CHECK_BATCH * 2) (:951-952), 400 rows, so with more than 400 orders the newest orders are never checked; receipts .orderBy(asc(id)).limit(MONEY_CHECK_BATCH * 2) (:1000-1001), 400 rows, so receipts beyond the first 400 are never checked. listReferredPastDeadline (:507-533) reads approved asks with .limit(MONEY_CHECK_BATCH) (:510), 200 rows, no orderBy, no pagination. Same class as D-803 (MONEY-check-unmatched-refund-scan, rated 8/10), which fixed listUnmatchedRefunds to page through every billing.refund_needs_review row by id (:182-211, loop :191-210). BANDED_SALES_ENABLED=true (wrangler.jsonc:106) and every sale writes purchase/term ledger rows and a bandedReferralBalances row, so the scans grow past their caps. No other open row covers it; PR #4575 (D-1083) stayed open and conflicting since 22 Dec 2026. Fix per packet docs/plans/MONEY-check-banded-group-scan.md: in server/dailyMoneyCheck.ts page each of the six scans through every row by id (the listUnmatchedRefunds pattern: gt(id, afterId), orderBy(asc(id)), limit(MONEY_CHECK_BATCH), stop on a short batch), counting duplicate keys across all pages and keeping each finding's text and every other check unchanged; red-first tests in server/dailyMoneyCheck.banded.test.ts, server/dailyMoneyCheck.group.test.ts and server/dailyMoneyCheck.test.ts over the in-memory drizzle proving a duplicate invoice grant, a duplicate term grant, a balance mismatch, a group-plan order mismatch, a receipt mismatch and a referred-deadline ask past the first page are reported; keep every existing fixture and expectation unchanged. No schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change. Packet docs/plans/MONEY-check-banded-group-scan.md."
     },
     {
       "id": "MEASURE-distribution-channels-markets",
