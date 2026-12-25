@@ -134,7 +134,7 @@ const CARD_IN_FLOW = "static mx-auto my-6 max-w-xl max-gdesk:my-0 max-gdesk:max-
  * phone landing's slim in-flow bar and `variant="inline"` the slim notice a phone
  * page places after its own first step (both layout only).
  */
-export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" | "inline" } = {}) {
+export default function CookieConsent({ variant = "card", stayPinned = false }: { variant?: "card" | "bar" | "inline"; stayPinned?: boolean } = {}) {
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
@@ -160,6 +160,10 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     // A phone keeps the pinned sheet: it is the only place a first-time visitor can see the notice without
     // scrolling to the end of the page, and covering the foot of the first screen is the price of being seen.
     if (!isWideWindow()) return;
+    // CONSENT-first-screen (owner, 25 Dec 2026): a surface that asks to stay pinned never yields to the
+    // page's flow either. The notice is only ever seen if it is on the first screen, and a notice the
+    // visitor has to scroll to is the same as no notice: nobody accepts, and analytics never fires.
+    if (stayPinned) return;
     let watching = true;
     const yieldToFirstStep = () => {
       if (!watching) return;
@@ -190,7 +194,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [visible, variant, place, lift, measureRun]);
+  }, [visible, variant, place, lift, measureRun, stayPinned]);
 
   // A resized window is a new layout: start again from the centred place. A phone's notice that has joined the
   // page stays there (a phone "resizes" every time its address bar hides); turning it to landscape measures again.
