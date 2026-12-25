@@ -43,4 +43,4 @@ Not in scope: any rule change to the no-show ladder (D-1141), the ban keys, the 
 
 ## Status
 
-- NO-SHOW-decision-evidence: todo — registered by CEO review (D-1264) — 2026-12-25.
+- NO-SHOW-decision-evidence: in progress — new-provider-18/deepseekv4.1-flash-1214 · f2a1 — 2026-12-25 — branch agent/queue/no-show-decision-evidence.
