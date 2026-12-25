@@ -37595,7 +37595,7 @@
       "tier": 2,
       "lane": "money-check-pickup-scan",
       "branch": "agent/queue/money-check-pickup-scan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1145",
       "dependsOn": [],
       "owns": [
