@@ -935,6 +935,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
       listJobSources: async (filter) => (await store()).listJobSources(filter),
+      countJobSources: async (filter) => (await store()).countJobSources(filter),
     },
     maybeRefresh: createJobCatalogRefresher(),
   });
