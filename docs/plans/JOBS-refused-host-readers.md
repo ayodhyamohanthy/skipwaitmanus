@@ -5,7 +5,7 @@
 | Task / tier | `JOBS-refused-host-readers` / Tier 2 |
 | Lane / branch | `jobs-refused-host-readers` / `agent/queue/jobs-refused-host-readers` |
 | Packet | `docs/plans/JOBS-refused-host-readers.md` |
-| Checked | main `030256147`, D-1256 |
+| Checked | main `030256147`, D-1261 |
 | Depends on | none |
 
 ## Why
@@ -73,4 +73,4 @@ enforced once in the shared reader so every caller gets it, never per caller.
 
 ## Status
 
-- JOBS-refused-host-readers: registered by CEO review (D-515 stand-in, open bug issues focus; D-1256) on 25 Dec 2026 from issue #5461; `todo`.
+- JOBS-refused-host-readers: registered by CEO review (D-515 stand-in, open bug issues focus; D-1261) on 25 Dec 2026 from issue #5461; `todo`.
