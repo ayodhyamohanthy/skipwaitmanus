@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-READ-demand-list.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `030256147`, live API `16db0a40e`, web `15e0170d8`, 25 Dec 2026, D-1255 |
+| Checked | main `030256147`, live API `16db0a40e`, web `15e0170d8`, 25 Dec 2026, D-1257 |
 
 ## Why
 
@@ -105,7 +105,7 @@ can only find a company's demand line by guessing `/explore/<slug>`.
   - `server/companyDemandRoutes.test.ts`: the public GETs answer 429 with `Retry-After` past the
     limit and still 200 under it; the admin unlisted route is unchanged.
 - **This packet**: Status line and evidence.
-- **`docs/plans/tasks/1469-AGENT-READ-demand-list.json`** and **`docs/plans/assignments.json`**:
+- **`docs/plans/tasks/1470-AGENT-READ-demand-list.json`** and **`docs/plans/assignments.json`**:
   row state only.
 
 No switch, environment key, schema, migration, new response shape or field, dependency, price,
@@ -156,8 +156,8 @@ shows; hydration must not render it twice).
   `shared/companyDemand.ts:165-186`; `client/public/robots.txt:27-36`; `client/public/llms.txt:51`;
   `server/publicMcp.ts:98,233`; `server/searchRoutes.ts:44`; `shared/search.ts:28`;
   `shared/publicPageRead.ts:3-4`; `functions/jobs/index.ts:29-56`.
-- D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085, D-1255.
+- D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085, D-1257.
 
 ## Status
 
-- AGENT-READ-demand-list: todo — registered by CEO review (D-1255) — 2026-12-25.
+- AGENT-READ-demand-list: todo — registered by CEO review (D-1257) — 2026-12-25.
