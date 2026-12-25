@@ -18,13 +18,22 @@ the process asks a lane to rebase, so the conflicted set grows by roughly one pu
 
 The arithmetic is the problem: the file has as many writers as the queue has lanes, and a merge serialises them.
 
+## This is already the repo's convention
+
+`docs/plans/tasks/` holds 170 one-row files today - `0001-agent-act-credits.json`, `0002-JOBS-company-filter-row-click.json`
+and so on - each carrying the same object that sits in the `assignments.json` array, with a numeric prefix that fixes
+its order. So the fragment shape is not a new invention: it is extending a pattern the repo already uses for a tenth
+of its rows to the other 1,359, and then generating the array from all of them instead of maintaining both.
+
+That also answers the order question without inventing anything: the prefix is already how order is expressed.
+
 ## What the change is
 
 Each row lives in its own file. Nothing shared is edited, so nothing conflicts.
 
 ```
-docs/plans/queue/<task-id>.json     one row, exactly the object that is in the array today
-docs/plans/assignments.json         generated: { version, repo, decidedBy, updated, rules, tasks: [...] }
+docs/plans/tasks/<ordinal>-<task-id>.json   one row, exactly the object that is in the array today
+docs/plans/assignments.json                 generated: { version, repo, decidedBy, updated, rules, tasks: [...] }
 ```
 
 - `scripts/queue-index.mjs build` reads every fragment, refuses duplicate ids and duplicate order values, sorts
@@ -33,10 +42,10 @@ docs/plans/assignments.json         generated: { version, repo, decidedBy, updat
 - `scripts/queue-index.mjs check` fails when the committed `assignments.json` is not what the fragments build.
 - A post-merge workflow on `main` runs `build` and commits the result with `[skip ci]`. Pull requests never edit
   `assignments.json`, so a pull request never conflicts on it.
-- Order: the picker's rule today is "list order decides inside a level". A fragment carries an explicit `order`
-  integer, and the generator sorts by it, so order stops being an accident of array position and starts being a
-  value a row owns. Migration assigns the current positions as `order` values, so the picker's answer does not
-  change on the day this lands.
+- Order: the picker's rule today is "list order decides inside a level". The ordinal prefix every fragment already
+  carries is that order, and the generator sorts by it, so order stops being an accident of array position and
+  starts being a value a row owns. Migration keeps each row's current position as its ordinal, so the picker's
+  answer does not change on the day this lands.
 
 ## What has to change with it
 
@@ -51,9 +60,9 @@ generated. What changes is who writes it:
 | `scripts/classifyCiChange.mjs` | treats the array as the queue file | treats `docs/plans/queue/**` as the queue path, so the classifier still recognises queue-only changes |
 | `scripts/branch-cleanup.mjs` | reads the array | unchanged |
 
-The migration is one mechanical commit: a script splits the current array into 1,529 fragments carrying their
-current positions as `order`, the generator rebuilds a byte-identical `assignments.json`, and the check proves
-the round trip before anything else moves. That commit is reviewable as a script plus "no semantic change" -
+The migration is one mechanical commit: a script writes a fragment for each of the 1,359 rows that do not have one
+yet (the 170 in `docs/plans/tasks/` are already fragments and only need to agree with the array), the generator
+rebuilds a byte-identical `assignments.json`, and the check proves the round trip before anything else moves. That commit is reviewable as a script plus "no semantic change" -
 the diff of the generated file must be empty.
 
 ## Sequencing, because it interacts with the open set
