@@ -31,7 +31,7 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
+import { JOBS_FIRST_SCREEN_CSS, JOBS_FIRST_SCREEN_MARKUP, JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
 import { GROUP_PLAN_PAGES_ENABLED } from "../shared/groupPlanPages";
 import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
@@ -47,7 +47,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { withInlinedHeroCss } from "./criticalCss";
+import { withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
 import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
@@ -727,7 +727,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
   // Refs #4987: the streamed /jobs page reveals its snapshot after the four Instrument Sans weights load,
   // so jobs-shell.html starts them with the HTML like the /jobs snapshot and the route shells do.
-  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
+  // PERF-jobs-lighthouse: /jobs paints its first screen from inlined rules before the stylesheet and scripts, so
+  // jobs-shell.html carries the critical CSS for that first screen and loads the entry stylesheet just before #root.
+  const stylesheetText = (href: string): string => readFileSync(path.join(dist, href), "utf8");
+  const jobsShell = withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest);
+  writeFileSync(path.join(dist, "jobs-shell.html"), withInlinedFirstScreenCss(jobsShell, stylesheetText, "jobs", JOBS_FIRST_SCREEN_MARKUP, JOBS_FIRST_SCREEN_CSS));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);
@@ -780,7 +784,6 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // stylesheet just before #root, so the first paint no longer waits on the whole stylesheet (mobile Lighthouse
   // counted it as about 0.4 s of render-blocking time). Pages that also serve as the fallback for routes without a
   // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
-  const stylesheetText = (href: string): string => readFileSync(path.join(dist, href), "utf8");
   const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
