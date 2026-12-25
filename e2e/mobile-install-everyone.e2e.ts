@@ -106,18 +106,6 @@ async function searchForCompany(page: Page) {
 
 /** The bar fits a phone: 44px or less, inside the viewport, above the tab bar and clear of every commit button. */
 async function checkBarLayout(page: Page, bar: Locator) {
-  // TEMP-DIAG (remove before merge): how many times the gate ran and what it saw.
-  const browserState = await page.evaluate(() => ({
-    gate: (window as unknown as { __barDiag?: { runs: number; seen: boolean[] } }).__barDiag ?? null,
-    chromeReady: (window as unknown as { __chromeReady?: boolean }).__chromeReady ?? null,
-    boundaryError: (window as unknown as { __boundaryError?: string }).__boundaryError ?? null,
-    installChunks: ((window as unknown as { __installChunks?: string[] }).__installChunks ?? []),
-    anchors: document.querySelectorAll("[data-install-bar-anchor]").length,
-    goalField: (() => { const node = document.querySelector('[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]') as HTMLInputElement | null; return node ? node.value : null; })(),
-    companyRows: document.querySelectorAll('[data-testid^="goal-company-"]').length,
-    local: Object.entries(localStorage).map(([key, value]) => `${key}=${value}`),
-  }));
-  console.log("DIAG " + JSON.stringify({ ...browserState, netInstall: ((page as unknown as { __netInstall?: string[] }).__netInstall ?? []).slice(0, 6) }));
   await expect(bar).toBeVisible();
   const box = await bar.boundingBox();
   expect(box?.height ?? 99, "the bar is at most 44px tall").toBeLessThanOrEqual(44);
@@ -160,15 +148,12 @@ async function captureBar(page: Page, info: TestInfo, name: string, controls: Lo
 }
 
 /**
- * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
- * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
- * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
- * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ * Where a primary commit sits in the bar's place (at 320x568, "Find your company" or the open search suggestions),
+ * the bar steps aside (D-488) and shows once the person scrolls that commit clear (issue #2823). The anchor is on
+ * the page whenever the bar is eligible; scroll by the covered distance, at most five times, and fail if it stays.
  */
-async function showBarFromTheTop(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await settled(page);
-  await expect(page.locator("[data-install-bar-anchor]"), "a second visit is eligible without a search").toHaveCount(1);
+async function scrollBarPlaceClear(page: Page, why: string) {
+  await expect(page.locator("[data-install-bar-anchor]"), why).toHaveCount(1);
   for (let step = 0; step < 5; step += 1) {
     const covered = await page.evaluate(() => {
       const place = document.querySelector("[data-install-bar-anchor]")?.getBoundingClientRect();
@@ -186,6 +171,18 @@ async function showBarFromTheTop(page: Page) {
   throw new Error("a primary commit still sits in the install bar's place after five scrolls");
 }
 
+/**
+ * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
+ * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
+ * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
+ * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ */
+async function showBarFromTheTop(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settled(page);
+  await scrollBarPlaceClear(page, "a second visit is eligible without a search");
+}
+
 for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
@@ -195,29 +192,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       context.setDefaultNavigationTimeout(60_000);
       await page.setViewportSize(viewport);
       await isolate(context);
-      await page.evaluate(() => {
-      const seen: string[] = [];
-      window.addEventListener("vite:preloadError", () => seen.push("vite:preloadError"));
-      window.addEventListener("unhandledrejection", event => seen.push(`unhandledrejection: ${String((event as PromiseRejectionEvent).reason).slice(0, 120)}`));
-      (window as unknown as { __installChunks?: string[] }).__installChunks = seen;
-      const originalFetch = window.fetch;
-      window.fetch = async (...args: Parameters<typeof fetch>) => {
-        const url = String((args[0] as Request)?.url ?? args[0]);
-        if (/InstallBar|install/i.test(url)) seen.push(url.slice(-80));
-        return originalFetch(...args);
-      };
-      new MutationObserver(() => {
-        for (const node of Array.from(document.querySelectorAll("script[src]"))) {
-          const src = (node as HTMLScriptElement).src;
-          if (/install/i.test(src) && !seen.includes(src.slice(-80))) seen.push(src.slice(-80));
-        }
-      }).observe(document.documentElement, { childList: true, subtree: true });
-    });
-    const netInstall: string[] = [];
-    page.on("request", request => { if (/install/i.test(request.url())) netInstall.push(`req ${request.url().split("/").pop()}`); });
-    page.on("requestfailed", request => { if (/install/i.test(request.url())) netInstall.push(`failed ${request.url().split("/").pop()} ${request.failure()?.errorText ?? ""}`); });
-    (page as unknown as { __netInstall?: string[] }).__netInstall = netInstall;
-    await page.goto("/explore");
+      await page.goto("/explore");
       await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
       await settled(page);
@@ -226,6 +201,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await settled(page);
       await expect(barRegion(page), "eligibility alone shows nothing on the first visit").toHaveCount(0);
       await searchForCompany(page);
+      // CONSENT-shell-mount: the shell mounts the cookie notice as a pinned phone sheet, so answering it no longer
+      // scrolls the page past the first step the way clicking the old in-flow notice did. Where the open search
+      // suggestions push the Search commit into the bar's place (320x568), the bar steps aside (D-488) until the
+      // person scrolls that commit clear (issue #2823), so scroll as they would before asking it to show.
+      await scrollBarPlaceClear(page, "after the first search the bar is eligible");
       const bar = barRegion(page);
       const { add, close } = await checkBarLayout(page, bar);
       await captureBar(page, info, `install-everyone-android-search-${viewport.width}`, [add, close]);
@@ -294,6 +274,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await settled(page);
       await expect(barRegion(page)).toHaveCount(0);
       await searchForCompany(page);
+      // Same scroll as the Android journey: where the open suggestions put the Search commit in the bar's place
+      // (320x568), the bar shows once the person scrolls it clear (D-488, issue #2823).
+      await scrollBarPlaceClear(page, "after the first search the bar is eligible");
       const bar = barRegion(page);
       const { add } = await checkBarLayout(page, bar);
       await captureBar(page, info, `install-everyone-ios-bar-${viewport.width}`, [add]);
