@@ -341,6 +341,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const isAskPage = typeof window !== "undefined" && window.location.pathname === "/ask";
+  // ASK-mount-probe (#5476): one line per mount, so an e2e failure can say whether the composer was remounted - the
+  // remaining candidate for a typed job link disappearing between the fill and the tap. The count is also readable
+  // from `window.__askComposerMounts`, which is what the harness reports on a send that produced no request.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const probe = window as unknown as { __askComposerMounts?: number };
+    probe.__askComposerMounts = (probe.__askComposerMounts ?? 0) + 1;
+    console.info(`[ask-composer] mount #${probe.__askComposerMounts}`, window.location.pathname);
+  }, []);
   const [prefill] = useState(() => readAskPrefill(device()));
   const [discoveryPick, setDiscoveryPick] = useState(() => isAskPage ? readDiscoveryHandoff() : null);
   const [discoverySelection, setDiscoverySelection] = useState<DiscoveredCompanyRequest | null>(() => {
