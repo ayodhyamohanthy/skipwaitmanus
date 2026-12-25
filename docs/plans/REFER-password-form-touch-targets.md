@@ -115,4 +115,4 @@ price, money, login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-password-form-touch-targets: todo — registered by the D-1229 CEO review (docs only); no build yet.
+- REFER-password-form-touch-targets: in progress — Claude Sonnet 4.5 · b607 — 2026-12-25 — branch agent/queue/refer-password-form-touch-targets.
