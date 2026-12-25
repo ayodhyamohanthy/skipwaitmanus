@@ -11,6 +11,7 @@ import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
 import Explore, { exploreSearchHref } from "./Explore";
+import { fetchCompanyDirectory } from "@/lib/companyDirectory";
 import ExploreCompany from "./ExploreCompany";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { FREE_ASKS_CHIP, ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
@@ -77,11 +78,15 @@ const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "v
 /** The goal shell reads the balance and the seeker's setup beside the directory. */
 const setup = (resume: { id: number; fileName: string } | null = null) => ({ goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume });
 
-function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown }; search?: Record<string, unknown> } = {}) {
+function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown }; search?: Record<string, unknown>; locationDefault?: { place: { label: string; countryCode: string } | null }; locationDelayMs?: number } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, directory);
+    if (path === "/api/locations/default" && options.locationDefault !== undefined) {
+      const answer = json(200, options.locationDefault);
+      return options.locationDelayMs ? new Promise(resolve => setTimeout(() => resolve(answer), options.locationDelayMs)) : answer;
+    }
     if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: options.credits ?? 4 } });
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
@@ -1441,5 +1446,55 @@ describe("discovered company logo (PERF-explore-company-logos)", () => {
     const { option } = await typeGoogle([{ name: "Google", domain: "google.com", source: "wikidata" }]);
     expect(within(option).getByTestId("company-discovery-initial")).toBeTruthy();
     expect(option.querySelector("img")).toBeNull();
+  });
+});
+
+// PERF-explore-one-search (D-1232, #4999): one query on /explore sends one search and one directory read.
+describe("PERF-explore-one-search: one query, one search, one directory read", () => {
+  const holder = globalThis as unknown as { __swExplore?: unknown };
+  beforeEach(() => {
+    flags.typeahead = true;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete holder.__swExplore;
+  });
+  afterEach(() => {
+    flags.typeahead = false;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete holder.__swExplore;
+  });
+
+  it("waits for the default location lookup before the first search, so one query sends one /api/search", async () => {
+    searchState.value = "?q=wipro";
+    const fetchMock = stubDirectory(ALL_OPEN, [], {
+      locationDefault: { place: { label: "India", countryCode: "IN" } },
+      locationDelayMs: 400,
+      search: { kind: "job-title", query: "wipro", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" },
+    });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    await waitFor(() => expect(paths(fetchMock).filter(path => path.startsWith("/api/search?"))).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(paths(fetchMock).filter(path => path.startsWith("/api/search?"))).toEqual([
+      "/api/search?q=wipro&loc=India&locationDetails=1&locDefault=1&typos=1",
+    ]);
+  });
+
+  it("shares one directory read between the page and a second caller", async () => {
+    const fetchMock = stubDirectory();
+    await Promise.all([fetchCompanyDirectory(), fetchCompanyDirectory()]);
+    expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual(["/api/companies"]);
+  });
+
+  it("serves the early prefetched /api/companies answer to every caller without a second request", async () => {
+    const fetchMock = stubDirectory();
+    holder.__swExplore = { at: Date.now(), companies: Promise.resolve(json(200, ALL_OPEN)) };
+    const [first, second] = await Promise.all([fetchCompanyDirectory(), fetchCompanyDirectory()]);
+    expect(first.companies.map(item => item.slug)).toEqual(ALL_OPEN.companies.map(item => item.slug));
+    expect(second.companies).toEqual(first.companies);
+    expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual([]);
   });
 });
