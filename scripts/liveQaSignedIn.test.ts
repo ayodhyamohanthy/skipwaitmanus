@@ -97,7 +97,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
             url: () => `${ORIGIN}${current}`,
             evaluate: async () => Boolean(pageScript().sideways || (savedOpen && pageScript().savedSideways)),
             locator: (selector: string) => {
-              if (selector === `main[data-skipwait-screen="${current.slice(1)}"]` && role === "referrer") return scoped("");
+              if (selector === `[data-skipwait-screen="${current.slice(1)}"]` && role === "referrer") return scoped("");
               if (selector !== '[data-skipwait-saved-alerts="live"]') throw new Error("unexpected selector");
               const terminal = {
                 or: () => terminal, first: () => terminal,

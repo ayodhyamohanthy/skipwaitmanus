@@ -210,7 +210,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
     if (Date.now() >= deadlineAt) { transient = true; return null; }
     reads += 1;
     try {
-      const page = await permittedCareerRead(io, url, "text");
+      const page = await permittedCareerRead(io, url, "text", entry => refused.set(entry.host, entry));
       if (page.ok) {
         if (!("text" in page)) return null;
         const finalUrl = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;

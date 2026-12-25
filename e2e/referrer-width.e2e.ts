@@ -78,7 +78,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
       return json({ error: "Unregistered synthetic read" }, 501);
     });
     await page.goto(`${ORIGIN}/referrer`);
-    const main = page.locator("main[data-skipwait-screen]");
+    const main = page.locator("[data-skipwait-screen]");
     await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     // D-973: signed-out /referrer opens no sign-in dialog; its next step goes through the door.
     // CONSENT-shell-mount: the cookie notice is mounted once above every route in App.tsx, so the one dialog this page
@@ -91,7 +91,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await expect(main.getByRole("link", { name: "Set up as a referrer", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await page.evaluate(() => document.fonts.ready);
     const geometry = await page.evaluate(() => {
-      const main = document.querySelector<HTMLElement>("main[data-skipwait-screen]");
+      const main = document.querySelector<HTMLElement>("[data-skipwait-screen]");
       const grid = main?.querySelector<HTMLElement>(":scope > div > section, :scope > section");
       const card = main?.querySelector<HTMLElement>('section[aria-labelledby="goal-next-step-heading"]');
       const button = card?.querySelector<HTMLElement>("[data-g-primary]");

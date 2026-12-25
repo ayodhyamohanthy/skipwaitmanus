@@ -180,7 +180,7 @@ describe("Goal /referrer-home", () => {
     expect(screen.getAllByTestId("goal-num").length).toBeGreaterThan(0);
     expect(screen.getByText(REFERRER_MONEY_SENTENCE)).toBeTruthy();
     assertGoalPage(container, HOME_GOAL);
-    expect(container.querySelector("main.g-scope")).toBeTruthy();
+    expect(container.querySelector('[data-skipwait-screen="referrer-home"].g-scope')).toBeTruthy();
     expect(container.querySelector("main.bg-white")).toBeNull();
     const userCopy = (container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "");
     expect(userCopy).not.toMatch(/\basks?\b/i);
