@@ -80,6 +80,29 @@ Tried and dropped: loading `heroIslandWidgets` as its own chunk cut the entry by
 
 Follow-up observation (pre-existing, not changed here): the hero's fallback face (`SW Instrument Sans Fallback`, `local("Arial")` with `size-adjust`) wraps the "Search open roles..." line onto two lines at 1280 before the brand font arrives (20 px). On a device without Arial (Android, Linux) the fallback is unadjusted, and the headline gains a line at 390 when the brand font swaps in (45 px). The hero now paints earlier, so a slow brand font can show that swap. Fonts are preloaded at High and now compete with 7 KiB of inlined rules instead of a 36 KiB stylesheet.
 
+## Live result (25 Dec 2026, production `80b579d9c`, which contains #5504)
+
+Same instrument against https://skipwait.me/ (cache-busted, three runs): **83 / 78 / 78, worst 78**. Simulated FCP is 2.50-3.02 s and LCP is 2.96-3.46 s; the LCP element is the headline's `span.sw-heading-line`. The inlined rules are live (`style[data-sw-critical]` present), and no render-blocking resource is reported. Before #5504, live was 78 / 92 / 84, worst 78, so the worst run did not move.
+
+Why: on a phone the hero is on screen early (observed first paint 428 / 552 / 538 ms), but the paint is chained behind the full stylesheet:
+
+| Run | Stylesheet ends | App bundle (239 KB) ends | Fonts end | Observed FCP | Simulated FCP |
+|---|---|---|---|---|---|
+| 1 | 335 ms | 373 ms | 323-463 ms | 428 ms | 2.50 s |
+| 2 | 475 ms | 533 ms | 492-584 ms | 552 ms | 2.97 s |
+| 3 | 446 ms | 505 ms | 484-575 ms | 538 ms | 3.02 s |
+
+- The landing's early-reveal script (`scripts/prerender-public-pages.tsx`, the `__swLandingEarly` script) waits for `"Instrument Sans"` at 400, 500, 600 and 700.
+- That family is declared only by the full stylesheet's `@font-face` rules. So the reveal waits for the stylesheet and then three more font downloads (about 18 KB each), and the paint lands 5-10 ms after the last of them.
+- In every run, the 239 KB app bundle finishes before that paint. Lighthouse's simulation therefore charges the whole bundle to FCP and LCP.
+- The headline itself is set in `"SW Instrument Sans"` 500. Its 400 and 500 faces are preloaded in `client/index.html` and declared in the rules the build inlines, so the hero does not need the stylesheet to paint in its brand font.
+
+**Next work (this row, fresh carrier `agent/queue/perf-landing-perf-20261225`):**
+1. Make the landing reveal wait only for the faces the hero island paints with: `"SW Instrument Sans"` 400/500, preloaded and inlined, keeping the 1.8 s failsafe. Do not wait for `"Instrument Sans"` faces that only the full stylesheet declares.
+2. Keep the PERF-prerender-remount-lcp guarantee: no island text may reflow from a fallback face after the reveal, and React's takeover must not record a new, larger LCP. Prove it with the existing 31-property island parity, captures at 390, 1280 and 320, and the LCP element and time across the takeover.
+3. Measure live-like with fast assets as well as the 110 ms harness. The hero must paint before the app bundle finishes; that ordering is what decides the simulated score on a fast host.
+4. Bar: worst of three at or above 90 on the local build and on live after deploy.
+
 ## Sources
 
 - Issues [#5047](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5047), [#5052](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5052), [#5053](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5053) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
@@ -90,3 +113,5 @@ Follow-up observation (pre-existing, not changed here): the hero's fallback face
 
 - PERF-landing-perf: todo — registered by the D-1233 CEO review (docs only); no build yet.
 - PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf
+- PERF-landing-perf: open on a fresh carrier — Claude Code · db76 — 2026-12-25 — #5504 merged as `72f050400` and is live in `80b579d9c`. Local worst of three is 94, but live worst stays 78: the landing reveal waits for stylesheet-only fonts, so the app bundle finishes before the first paint (see "Live result"). Next work: branch `agent/queue/perf-landing-perf-20261225`.
+- PERF-landing-perf: D-942 resync readback — Claude Code · 7b00 — 2026-12-25 — row stays `todo` on the fresh carrier `agent/queue/perf-landing-perf-20261225`: the landed report `d454079f1` covered #5504's first slice only, as db76's `green` report `ccf27c05b` corrects (live worst 78 against the 90 bar), so no status change (D-1129 (2), D-1125).
