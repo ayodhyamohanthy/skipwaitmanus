@@ -151,9 +151,12 @@ describe("the phone landing", () => {
     expect(url.searchParams.get("intent")).toBe("referrer");
   });
 
-  it("uses the slim cookie bar", () => {
+  // CONSENT-shell-mount (owner, 25 Dec 2026): the phone landing no longer mounts the notice; App.tsx mounts it once for
+  // every route. Two mounts would be two notices, so the page asserts it renders none.
+  it("mounts no cookie notice of its own: the shell's notice is the only one", () => {
     render(<GoalMobileLanding />);
-    expect(screen.getByTestId("cookie-consent-bar")).toBeTruthy();
+    expect(screen.queryByTestId("cookie-consent-bar")).toBeNull();
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
   });
 });
 

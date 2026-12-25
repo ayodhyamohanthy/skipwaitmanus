@@ -4,7 +4,6 @@
 // sitemap only while MOBILE_LANDING_V2 is on.
 import { Link } from "wouter";
 import { PublicHeader } from "@/components/nav/PublicNav";
-import CookieConsent from "@/components/CookieConsent";
 import { GoalButton, GoalNextStep } from "@/components/goal";
 import { HOW_IT_WORKS } from "@shared/landingContent";
 import { LandingFooter, LandingProofSections } from "./LandingProofSections";
@@ -35,7 +34,6 @@ export default function GoalHowItWorks() {
         <LandingProofSections />
       </main>
       <LandingFooter />
-      <CookieConsent />
     </div>
   );
 }

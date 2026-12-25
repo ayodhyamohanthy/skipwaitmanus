@@ -16,6 +16,7 @@ import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
+import CookieConsent from "./components/CookieConsent";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 // PERF-phone-budget-2500 (issue 2239): the signed-in shell, the toaster, the company SEO fallback and
@@ -424,4 +425,8 @@ function Router() {
 }
 function PwaSessionContinuity(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(isLoaded&&isSignedIn)markSecureSessionVerified()},[isLoaded,isSignedIn]);return null}const personalInviteStorageKey="skipwait:personal-invite-code";
 function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(typeof window==="undefined")return;const inviteCode=new URLSearchParams(window.location.search).get("invite")?.trim()??"";if(/^r\d+-[a-f0-9]{8}$/i.test(inviteCode))sessionStorage.setItem(personalInviteStorageKey,inviteCode)},[]);useEffect(()=>{if(!isLoaded||!isSignedIn)return;const inviteCode=sessionStorage.getItem(personalInviteStorageKey);if(!inviteCode)return;void fetch("/api/personal-invites/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({inviteCode})}).finally(()=>sessionStorage.removeItem(personalInviteStorageKey))},[isLoaded,isSignedIn]);return null}
-export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><Suspense fallback={null}><AppToaster/></Suspense></SmokeProvider></ThemeProvider></ErrorBoundary>}
+// CONSENT-shell-mount (owner, 25 Dec 2026): the cookie notice was mounted per page, in five of 264 pages, so the
+// routes a visitor lands on showed it and a secondary route did not - /referrer-home had none at all. It is mounted
+// once here, above every route, and no page mounts it: a shell mount beside a leftover page mount is two notices,
+// which is worse than none, so cookieConsentMount.test.ts fails if a second mount appears anywhere.
+export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><Suspense fallback={null}><AppToaster/></Suspense></SmokeProvider></ThemeProvider></ErrorBoundary>}
