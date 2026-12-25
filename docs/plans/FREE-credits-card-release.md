@@ -136,3 +136,11 @@ ranking-order change. The free allowance stays 3 a month at any level with no ca
   `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` with the copy lines and the two pins. The build existed
   and was green the whole time — PR #4111, `MERGEABLE`, checks `SUCCESS` — as a draft no session
   might land, because this row is the owner's and held the build half with it.
+
+
+- FREE-credits-card-release: flip already live — CEO review D-1259 — 2026-12-25. `RELEASE-nine-switches`
+  (`2dee7b0a9`, 23 Dec 2026, owner order) set `FREE_CREDITS_REQUIRE_CARD_VALIDATION` `true` in `wrangler.jsonc:121`
+  and `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` `true` in `shared/planFamily.ts:102`; the client entry point landed as
+  PR #4822 (`af678ec59`, `FREE-credits-card-build` done). The server lock was still retired by D-127, so
+  `FREE-credits-card-gate` (D-1259, `docs/plans/FREE-credits-card-gate.md`) restores it under the on switch. This row
+  keeps `owner` for the Chargebee TEST-site QA, the live 1280/390 readback and the recorded owner yes.
