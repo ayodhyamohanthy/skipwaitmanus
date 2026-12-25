@@ -171,7 +171,7 @@ copy and the unfurl stay unchanged.
   `docs/plans/AGENT-ACT-share-link.md`; `docs/decisions/D-1250.md`; PR #5603 merge `efd55015`.
 - Live probes 25 Dec 2026 on `https://skipwait.me` (main `1f09e6fe4`): session routes 401, agent
   routes 404, share-link control 401.
-- `scripts/seekerAgent*.test.ts` and `server/seekerAgentRequests.test.ts:1094` for the harness.
+- `server/seekerAgent*.test.ts` and `server/seekerAgentRequests.test.ts:1094` for the harness.
 
 ## Status
 
