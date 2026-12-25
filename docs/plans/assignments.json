@@ -5690,7 +5690,7 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-claim-button-shell",
-      "branch": "agent/queue/offer-claim-button-shell",
+      "branch": "agent/queue/offer-claim-button-shell-20261225",
       "status": "todo",
       "syncedTo": "D-477",
       "dependsOn": [
