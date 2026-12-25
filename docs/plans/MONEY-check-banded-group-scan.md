@@ -6,7 +6,7 @@
 | Lane / branch | `money-check-banded-group-scan` / `agent/queue/money-check-banded-group-scan` |
 | Depends on | none |
 | Tracked issue | none (measured on main `f90f45ce6`, 25 Dec 2026; D-065, D-212) |
-| Checked | main `f90f45ce6`, D-1254 |
+| Checked | main `f90f45ce6`, D-1255 |
 
 ## Why
 
@@ -21,7 +21,7 @@ The daily money check (D-065) is the owner's only automated money-safety net. It
 
 This is the same class as D-803 (`MONEY-check-unmatched-refund-scan`, rated 8/10), which fixed `listUnmatchedRefunds` to page through every `billing.refund_needs_review` row by id (`server/dailyMoneyCheck.ts:182-211`, loop `:191-210`). The banded sale is live (`BANDED_SALES_ENABLED: "true"` in `wrangler.jsonc:106`), and every sale writes purchase/term ledger rows and a `bandedReferralBalances` row, so these scans grow past their caps.
 
-The earlier registration (D-1083, PR #4575, branch `docs/ceo-review-money-check-banded-scan-20261222`, opened 22 Dec 2026 from main `0d3961778`) has been open and conflicting since 22 Dec and never reached `docs/plans/assignments.json`. This packet is the refreshed registration under D-1254 (main `f90f45ce6`).
+The earlier registration (D-1083, PR #4575, branch `docs/ceo-review-money-check-banded-scan-20261222`, opened 22 Dec 2026 from main `0d3961778`) has been open and conflicting since 22 Dec and never reached `docs/plans/assignments.json`. This packet is the refreshed registration under D-1255 (main `f90f45ce6`).
 
 ## What to build (`owns`)
 
@@ -57,4 +57,4 @@ No other files are in this row. `server/dailyMoneyCheck.ts` was last changed by 
 
 ## Status
 
-- MONEY-check-banded-group-scan: todo — registered by CEO review (D-1254), 25 Dec 2026 — main `f90f45ce6`; supersedes the unlanded D-1083 registration in PR #4575.
+- MONEY-check-banded-group-scan: todo — registered by CEO review (D-1255), 25 Dec 2026 — main `f90f45ce6`; supersedes the unlanded D-1083 registration in PR #4575.
