@@ -37845,7 +37845,7 @@
       "packet": "docs/plans/PERF-jobs-lighthouse.md",
       "tier": 2,
       "lane": "perf-jobs-lighthouse",
-      "branch": "agent/queue/perf-jobs-lighthouse",
+      "branch": "agent/queue/perf-jobs-lighthouse-20261225",
       "status": "todo",
       "syncedTo": "D-1234",
       "dependsOn": [],
