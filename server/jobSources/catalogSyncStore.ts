@@ -194,7 +194,7 @@ export function nextStoredEtag(
   // A read that says anything about a pass - reached the end, was a whole pass itself, or ended at a provider cap -
   // is written in the pass-state format, so the row keeps the facts it already carries instead of dropping them.
   const saysPass = publication.passComplete === true || publication.passComplete === "end" || publication.passComplete === "cap";
-  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null;
+  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null || pass.capAt !== null;
   if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
   return formatBoardPass({
     resumesAt,
@@ -212,6 +212,10 @@ export function nextStoredEtag(
     wholePassAt: (publication.passComplete !== "cap"
       && (publication.passComplete === true || publication.passComplete === "end" || publicationReadWhole(publication)))
       ? now.getTime() : pass.wholePassAt,
+    // A cap end is recorded as itself, not as silence: the cursor clears, and without this the row would carry nothing
+    // and the page would read "no pass in flight" as complete. A new pass in flight supersedes it, because the pass that
+    // ended at the cap is history once the next one starts.
+    capAt: resumesAt !== null ? null : (publication.passComplete === "cap" ? now.getTime() : pass.capAt),
   });
 }
 
