@@ -151,6 +151,18 @@ async function a11yViolations(page: Page): Promise<string[]> {
   return result.violations.map(violation => `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(" ")).join(" | ")}`);
 }
 
+/** CONSENT-shell-mount: the cookie notice is mounted once above every route, so a first visit opens it. Answer it as a
+ *  visitor does before reading the page: until a choice is made its pinned phone sheet sits over the page's foot, and
+ *  axe rightly reports those controls as overlapping targets. The notice and its choices are CookieConsent's tests. */
+async function answerCookieNotice(page: Page): Promise<void> {
+  const notice = page.getByRole("dialog", { name: /^Cookie (?:choices|notice)$/, exact: true });
+  await expect(notice).toBeVisible();
+  const essential = notice.getByRole("button", { name: "Essential only", exact: true });
+  if (await essential.count()) await essential.click();
+  else await notice.getByRole("button", { name: "Got it", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+}
+
 async function grantViaApi(context: BrowserContext, origin: string, source: "settings" | "after_request", companySlug: string, roleId: number): Promise<void> {
   const page = await context.newPage();
   await page.goto(`${origin}/`);
@@ -204,6 +216,7 @@ test("OPEN-release: real-server seeker opt-in, anonymous referrer card, interest
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(`${origin}/settings?section=privacy`);
       await expect(page.getByRole("heading", { name: "Open to referrals" })).toBeVisible({ timeout: 20_000 });
+      await answerCookieNotice(page);
       await expect(page.locator("#open-referrals-company-picker")).toBeVisible({ timeout: 20_000 });
       await page.selectOption("#open-referrals-function", "Engineering");
       await page.selectOption("#open-referrals-level", "mid");
@@ -263,6 +276,7 @@ test("OPEN-release: real-server seeker opt-in, anonymous referrer card, interest
       await referrerPage.setViewportSize({ width: viewport.width, height: viewport.height });
       await referrerPage.goto(`${origin}/referrer-home`);
       await expect(referrerPage.getByRole("heading", { name: `People open to referrals at ${company.name}` })).toBeVisible({ timeout: 25_000 });
+      await answerCookieNotice(referrerPage);
       await expect(referrerPage.getByRole("button", { name: "Interested" })).toHaveCount(3, { timeout: 20_000 });
       results.push({ state: "referrer-cards", width: viewport.width, overflow: await overflowOf(referrerPage), a11y: await a11yViolations(referrerPage) });
       await capture(referrerPage, `referrer-cards-${viewport.label}`);
@@ -339,6 +353,7 @@ test("OPEN-release: real-server seeker opt-in, anonymous referrer card, interest
       await adminPage.setViewportSize({ width: viewport.width, height: viewport.height });
       await adminPage.goto(`${origin}/admin/open-referrals?start=${start}&companies=${company.companyId}`);
       await expect(adminPage.getByRole("heading", { name: "Judge Open to referrals from honest numbers." })).toBeVisible({ timeout: 20_000 });
+      await answerCookieNotice(adminPage);
       await expect(adminPage.getByRole("heading", { name: "Supplied snapshot" })).toBeVisible({ timeout: 25_000 });
       await expect(adminPage.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
       // No personal data anywhere on the aggregate panel or in its report payload.
