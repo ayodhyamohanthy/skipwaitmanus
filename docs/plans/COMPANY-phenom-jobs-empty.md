@@ -1,6 +1,6 @@
 # COMPANY-phenom-jobs-empty: the phenom employers' company pages say there are no jobs while the catalog holds 1,981
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by D-1280).** [D-1280](../decisions/D-1280.md) · `agent/queue/company-phenom-jobs-empty` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by the pending decision `D-PENDING-company-phenom-jobs-empty`).** [D-PENDING-company-phenom-jobs-empty](../decisions/D-PENDING-company-phenom-jobs-empty.md) · `agent/queue/company-phenom-jobs-empty` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens `/explore/cisco` (or `/explore/adobe`, `/explore/mastercard`) to see the company's open roles and ask for a referral. The page says "No listed jobs were found in the latest careers-source check." and shows no jobs, while the catalog holds 1,221 Cisco, 288 Adobe and 472 Mastercard jobs and `/api/companies/cisco/jobs` returns them. The page is also left out of the sitemap.
 

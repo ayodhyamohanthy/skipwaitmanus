@@ -1,6 +1,6 @@
 # EXPLORE-snapshot-copy: the /explore static HTML still shows the old Kit copy and stale title
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by D-1278).** [D-1278](../decisions/D-1278.md) · `agent/queue/explore-snapshot-copy` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by D-1280).** [D-1280](../decisions/D-1280.md) · `agent/queue/explore-snapshot-copy` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker types "software engineer" in the landing search box and lands on `/explore?q=software+engineer`. The first paint is the old page: "Where would you love to work next? Start with a company." with a list of five companies, and the tab says "Explore companies". The app then replaces it with "Get referred." and the results. On a slow phone the old page stays visible for seconds; a crawler or a no-JS reader sees only the old copy.
 
@@ -46,4 +46,4 @@ Not in scope: the search behaviour, the results, the directory, the response sch
 
 ## Status
 
-- EXPLORE-snapshot-copy: todo — registered by the CEO review (docs only, D-1278); no build yet.
+- EXPLORE-snapshot-copy: todo — registered by the CEO review (docs only, D-1280); no build yet.
