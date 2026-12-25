@@ -918,10 +918,10 @@ export function registerJobCatalogRoutesWithDrizzle(
 ) {
   let storePromise: Promise<JobCatalogStore> | null = null;
   const store = () => (storePromise ??= createDrizzleJobCatalogStore());
-  registerJobCatalogRoutes(app, {
-    resolveIdentity: deps.resolveIdentity,
-    recordActivity: deps.recordActivity,
-    store: {
+  // Declared as the store interface rather than as an anonymous literal, so a method added to JobCatalogStore breaks
+  // this wrapper at the point of change instead of two minutes into a typecheck on an unrelated pull request. It has
+  // cost two cycles that way today (countJobSources), and `dead` will add methods to this same interface.
+  const productionStore: JobCatalogStore = {
       findCompanyBySlug: async (slug) => (await store()).findCompanyBySlug(slug),
       getSourceForCompany: sourceLookupWithSeed(
         async (companyId) => (await store()).getSourceForCompany(companyId),
@@ -936,7 +936,11 @@ export function registerJobCatalogRoutesWithDrizzle(
       findSourceById: async (id) => (await store()).findSourceById(id),
       listJobSources: async (filter) => (await store()).listJobSources(filter),
       countJobSources: async (filter) => (await store()).countJobSources(filter),
-    },
+  };
+  registerJobCatalogRoutes(app, {
+    resolveIdentity: deps.resolveIdentity,
+    recordActivity: deps.recordActivity,
+    store: productionStore,
     maybeRefresh: createJobCatalogRefresher(),
   });
 }
