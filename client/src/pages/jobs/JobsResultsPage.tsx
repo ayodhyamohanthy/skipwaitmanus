@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { z } from "zod";
@@ -19,14 +19,23 @@ import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { readJobPagePreload } from "./jobPagePreload";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
-import BestBets from "@/components/home/BestBets";
+import { QuietBoundary } from "@/components/app-states/QuietBoundary";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
+import { adoptEdgeLocationDefault, adoptedEdgeLocationDefault } from "./edgeLocationDefault";
 import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
+const BestBets = lazyWithReload(() => import("@/components/home/BestBets"));
+
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+// PERF-jobs-lighthouse: adopt the edge's country once, when this lazily loaded chunk first evaluates. That is
+// after the route asks for the page and before it first renders, and outside React's render, so the first render
+// already reads the ranked address and paints the list the edge sent. It does nothing off a bare /jobs address.
+adoptEdgeLocationDefault();
 export { jobsPageRequestKey };
 
 // D-1150: the plain and country-ranked answers are independent. Only validate rows for the exact API key.
@@ -133,7 +142,19 @@ function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
   </>;
 }
 
+/**
+ * PERF-jobs-lighthouse: the streamed /jobs document puts the server-rendered list inside #root, and its cleanup
+ * script removes it only when the app has already drawn something there. React's first commit can be empty (the
+ * route is a lazy chunk), so the list could stay above the page. The page removes it as it mounts, before paint.
+ */
+function useRemoveServerList(): void {
+  useLayoutEffect(() => {
+    document.querySelectorAll('[data-skipwait-snapshot="jobs"]').forEach(node => node.remove());
+  }, []);
+}
+
 export default function JobsResultsPage() {
+  useRemoveServerList();
   const { isSignedIn, isLoaded, userId, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();
@@ -162,7 +183,9 @@ export default function JobsResultsPage() {
   // D-1029: a loc= link is a chosen place, so it also counts as touched and the country default never adds
   // a strict location filter beside it.
   const locationTouched = useRef(nav.filters.location !== undefined || nav.filters.loc !== undefined);
-  const [defaulted, setDefaulted] = useState<string | null>(null);
+  // PERF-jobs-lighthouse: a country adopted from the edge before this render is already in the address and is
+  // the connection's default, exactly as if the effect below had applied it.
+  const [defaulted, setDefaulted] = useState<string | null>(adoptedEdgeLocationDefault);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined && nav.filters.loc === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
   // D-1122: the connection's country is only a guessed place — it ranks (loc, locDefault=1) and is never the
@@ -387,7 +410,11 @@ export default function JobsResultsPage() {
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
-      <BestBets />
+      {isSignedIn ? (
+        <QuietBoundary name="jobs-best-bets">
+          <Suspense fallback={null}><BestBets /></Suspense>
+        </QuietBoundary>
+      ) : null}
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
       {rankedDefault || savedDefault ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
         {rankedDefault
