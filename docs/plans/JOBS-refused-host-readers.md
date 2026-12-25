@@ -38,3 +38,4 @@ Not in scope: changing `REFUSED_CAREER_HOSTS` or the D-452 (4) review, adding an
 ## Status
 
 - JOBS-refused-host-readers: in progress — new-provider-18/deepseekv4.1-flash-1214 · 777e — 2026-12-25 — branch agent/queue/jobs-refused-host-readers.
+- JOBS-refused-host-readers: built — Kimi k3.1 pro · 50ee — 2026-12-25 — takeover on branch agent/queue/jobs-refused-host-readers; preserved `3999ae3e1`, which makes `permittedCareerRead` and `readRobots` consult `refusedCareerHost()` before any `io` call (same-site redirect hops included) so the official-careers probe and a pasted careers link make zero requests to `hcltech.com`, `wipro.com`, `careers.wipro.com` and `jobs.sap.com`; focused `server/jobSources/careerRead.test.ts` 26/26, `server/jobSources/officialCareers.test.ts` 3/3 and `server/search.test.ts` 674/674 pass. Full gate on the branch merged with latest main and required CI on the exact head remain.
