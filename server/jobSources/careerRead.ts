@@ -2,6 +2,7 @@ import { getDomain } from "tldts";
 import { fetchGuardedJson, fetchGuardedText } from "./fetch";
 import type { BoardIo } from "../discoveredJobBoards";
 import { robotsAllows } from "./careerRobots";
+import { refusedCareerHost } from "./sourceAdmission";
 
 // Shared across lookups: bound outbound work and leave one second between requests to each host.
 const hosts = new Map<string, number>();
@@ -33,12 +34,16 @@ export function sameSiteRedirect(from: string, result: { ok: boolean; reason?: s
 /** A site's robots.txt, following its own same-site redirects (RFC 9309 section 2.3.1.2); the rules apply to the host asked. */
 async function readRobots(io: BoardIo, origin: string) {
   let url = `${origin}/robots.txt`;
+  // D-1211/D-1253: a refused host gets no request at all, robots.txt included, and no same-site redirect hop to one.
+  if (refusedCareerHost(new URL(url).hostname)) return { ok: false as const, reason: "refused_host" as const };
   let result = await io.text(url, new URL(url).hostname);
   for (let hop = 0; hop < CAREER_READ_MAX_REDIRECTS; hop += 1) {
     const next = sameSiteRedirect(url, result);
     if (!next) break;
+    const nextHost = new URL(next).hostname;
+    if (refusedCareerHost(nextHost)) return { ok: false as const, reason: "refused_host" as const };
     url = next;
-    result = await io.text(url, new URL(url).hostname);
+    result = await io.text(url, nextHost);
   }
   return result;
 }
@@ -55,6 +60,8 @@ export async function permittedCareerRead(io: BoardIo, url: string, format: "tex
   let current = url;
   for (let hop = 0; ; hop += 1) {
     const parsed = new URL(current);
+    // D-1211/D-1253: consult the refusal list once here so every caller inherits it, before robots.txt or any page.
+    if (refusedCareerHost(parsed.hostname)) return { ok: false as const, reason: "refused_host" as const };
     const robots = await readRobots(io, parsed.origin);
     if (!robots.ok && !(robots.reason === "http_error" && robots.status === 404)) return robots;
     if (robots.ok && !robotsAllows(robots.text, parsed.pathname + parsed.search)) return { ok: false as const, reason: "refused_host" as const };

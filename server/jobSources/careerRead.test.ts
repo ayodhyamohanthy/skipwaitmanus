@@ -201,3 +201,61 @@ describe("the guarded fetcher reports a redirect's target for a page, never for 
       .toEqual({ ok: false, reason: "redirect_refused", status: 301 });
   });
 });
+
+// D-1211/D-1253: a host whose own terms forbid automated reading, or whose pages challenge our client, is refused
+// by the shared reader before any request — robots.txt included — and every same-site redirect hop is checked.
+describe("D-1211 refused hosts are refused by the shared reader before any request", () => {
+  type TextAnswer = Awaited<ReturnType<BoardIo["text"]>>;
+  function recordingIo(answer: (url: string, host: string) => TextAnswer): { io: BoardIo; calls: string[] } {
+    const calls: string[] = [];
+    const io: BoardIo = {
+      text: async (url, host) => { calls.push(url); return answer(url, host); },
+      json: async (url, host) => { calls.push(url); return { ok: false as const, reason: "http_error" as const, status: 404 }; },
+      leverPace: async () => undefined,
+    };
+    return { io, calls };
+  }
+
+  it.each([
+    "https://hcltech.com/careers",
+    "https://www.hcltech.com/careers",
+    "https://wipro.com/careers",
+    "https://careers.wipro.com/jobs/123",
+    "https://jobs.sap.com/en/jobs/1",
+  ])("refuses %s before any io call, robots.txt included", async url => {
+    const { io, calls } = recordingIo(() => ({ ok: true, text: "", bytes: 0 }));
+    expect(await permittedCareerRead(io, url, "text")).toEqual({ ok: false, reason: "refused_host" });
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a feed read for a refused host before any io call", async () => {
+    const { io, calls } = recordingIo(() => ({ ok: true, text: "", bytes: 0 }));
+    expect(await permittedCareerRead(io, "https://careers.wipro.com/api/offers/", "json")).toEqual({ ok: false, reason: "refused_host" });
+    expect(calls).toEqual([]);
+  });
+
+  it("does not follow a same-site redirect from an allowed host into a refused host", async () => {
+    const { io, calls } = recordingIo(url => {
+      if (url === "https://www.sap.com/robots.txt") return { ok: true, text: "", bytes: 0 };
+      if (url === "https://www.sap.com/careers") return { ok: false, reason: "redirect_refused", status: 301, location: "https://jobs.sap.com/en/jobs/" };
+      return { ok: false, reason: "http_error", status: 404 };
+    });
+    expect(await permittedCareerRead(io, "https://www.sap.com/careers", "text")).toEqual({ ok: false, reason: "refused_host" });
+    expect(calls).toEqual(["https://www.sap.com/robots.txt", "https://www.sap.com/careers"]);
+  });
+
+  it("does not follow a robots.txt same-site redirect into a refused host", async () => {
+    const { io, calls } = recordingIo(url => {
+      if (url === "https://www.sap.com/robots.txt") return { ok: false, reason: "redirect_refused", status: 301, location: "https://jobs.sap.com/robots.txt" };
+      return { ok: true, text: "", bytes: 0 };
+    });
+    expect(await permittedCareerRead(io, "https://www.sap.com/careers", "text")).toEqual({ ok: false, reason: "refused_host" });
+    expect(calls).toEqual(["https://www.sap.com/robots.txt"]);
+  });
+
+  it("still reads an allowed host exactly as today", async () => {
+    const { io, calls } = recordingIo(url => url.endsWith("/robots.txt") ? { ok: true, text: "", bytes: 0 } : { ok: true, text: "<h1>Careers</h1>", bytes: 16 });
+    expect(await permittedCareerRead(io, "https://example.com/careers", "text")).toEqual({ ok: true, text: "<h1>Careers</h1>", bytes: 16 });
+    expect(calls).toEqual(["https://example.com/robots.txt", "https://example.com/careers"]);
+  });
+});
