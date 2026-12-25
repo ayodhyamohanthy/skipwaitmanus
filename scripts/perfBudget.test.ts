@@ -30,10 +30,10 @@ function expectFailure(result: ReturnType<typeof buildPerfReport>, code: string)
 }
 
 describe("phone real-page performance report", () => {
-  it("persists report mode and the unchanged 2500 ms budget", () => {
+  it("persists enforce mode and the unchanged 2500 ms budget", () => {
     expect(REAL_PAGE_BUDGET_MS).toBe(2500);
-    expect(PERF_BUDGET_MODE).toBe("report");
-    expect(report()).toMatchObject({ ok: true, mode: "report", budgetMs: 2500, integrityFailures: [], overruns: [] });
+    expect(PERF_BUDGET_MODE).toBe("enforce");
+    expect(report()).toMatchObject({ ok: true, mode: "enforce", budgetMs: 2500, integrityFailures: [], overruns: [] });
   });
 
   it.each([2499.99, 2500])("accepts a valid %s ms real page in enforce mode", realPageMs => {
@@ -55,9 +55,9 @@ describe("phone real-page performance report", () => {
   });
 
   it("never promotes or relaxes the persisted mode from the current samples", () => {
-    expect(homeReport({ realPageMs: 1 }).mode).toBe("report");
-    expect(homeReport({ realPageMs: 99_999 }).mode).toBe("report");
-    expect(homeReport({ realPageMs: 99_999 }).ok).toBe(true);
+    expect(homeReport({ realPageMs: 1 }, "enforce").mode).toBe("enforce");
+    expect(homeReport({ realPageMs: 99_999 }, "enforce").mode).toBe("enforce");
+    expect(homeReport({ realPageMs: 99_999 }, "enforce").ok).toBe(false);
   });
 
   it("retains every audience's exact reading and screenshot in descriptor order", () => {
@@ -175,7 +175,7 @@ describe("phone real-page performance report", () => {
   });
 
   it("produces stable actionable summaries and keeps integrity separate from overruns", () => {
-    const result = report({ measurements: [reading(HOME, { realPageMs: 2700 }), reading(REQUESTS)] });
+    const result = report({ mode: "report", measurements: [reading(HOME, { realPageMs: 2700 }), reading(REQUESTS)] });
     expectFailure(result, "missing_route");
     expect(result.overruns).toEqual([{ id: HOME.id, realPageMs: 2700, budgetMs: 2500 }]);
     expect(result.summary).toContain("FAIL");
