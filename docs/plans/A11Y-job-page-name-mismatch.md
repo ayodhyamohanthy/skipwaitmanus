@@ -43,4 +43,4 @@ Not in scope: every other accessibility audit (all pass), the job page's perform
 
 ## Status
 
-- A11Y-job-page-name-mismatch: todo — registered by the D-1236 CEO review (docs only); no build yet.
+- A11Y-job-page-name-mismatch: in progress — DeepSeek V4.1 Flash 1214 · 7612 — 2026-12-25 — branch agent/queue/a11y-job-page-name-mismatch
