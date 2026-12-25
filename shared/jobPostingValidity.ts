@@ -24,16 +24,20 @@ const timeOf = (value: string | Date | null | undefined): number | null => {
  * so a posting the sweep keeps seeing keeps moving forward. Never earlier than datePosted.
  *
  * Null when the payload carries no lastSeenAt: a page with no honest date emits no validThrough rather
- * than a guess.
+ * than a guess. Null too when the computed time has already passed - a posting the sweep has not seen
+ * for longer than our own window is one we should already have stopped showing, and a validThrough in
+ * the past on a page that still lists the role would contradict the page. The page then carries no
+ * validThrough instead of a date that reads as expired.
  */
 export function jobPostingValidThrough(
   lastSeenAt: string | Date | null | undefined,
   datePosted: string | null | undefined,
+  nowMs: number = Date.now(),
 ): string | null {
   const seen = timeOf(lastSeenAt);
   if (seen === null) return null;
   const posted = timeOf(datePosted);
   const through = posted === null ? seen + ABSENCE_RETIRE_AFTER_MS : Math.max(seen + ABSENCE_RETIRE_AFTER_MS, posted);
-  const date = new Date(through);
-  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+  if (!Number.isFinite(through) || through <= nowMs) return null;
+  return new Date(through).toISOString();
 }
