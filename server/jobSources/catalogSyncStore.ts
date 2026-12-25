@@ -425,21 +425,33 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
  * derived its validThrough from it. Measured 25 Dec: four boards all synced at 10:00 that morning while
  * their postings carried lastSeenAt from 21 to 155 hours before.
  *
- * One statement per chunk over the ids the read returned, never a write per row: a sweep visits every posting
- * on a board and a per-row write would turn a cheap pass into a load problem. `updatedAt` is assigned to
- * itself so the sighting does not register as a change: the column is `ON UPDATE CURRENT_TIMESTAMP`, so
- * without that assignment MySQL would bump it on every sweep and "changed" would collapse into "seen" again,
- * from the other side.
+ * One statement per chunk, never a write per row: a sweep visits every posting on a board and a per-row write
+ * would turn a cheap pass into a load problem. `updatedAt` is assigned to itself so the sighting does not
+ * register as a change: the column is `ON UPDATE CURRENT_TIMESTAMP`, so without that assignment MySQL would
+ * bump it on every sweep and "changed" would collapse into "seen" again, from the other side.
+ *
+ * Only the unchanged rows, and by primary key (Refs #5628). writeJobs already stamps lastSeenAt on every row it
+ * writes, so marking those again wrote each new posting twice: a 1,000-job board's first read became 1,000
+ * inserts and 1,000 updates. And `externalId IN (...)` let MySQL choose a scan on a small table; under
+ * REPEATABLE READ a scanning UPDATE locks every row it examines, so boards syncing side by side locked each
+ * other's postings and deadlocked (4 of 300 boards failed in e2e/catalog-sync-scale). The ids are the stored
+ * rows this publication read under its source lock, so a primary-key update touches those rows and no others.
  */
-async function markSeen(tx: CatalogTx, sourceId: number, externalIds: readonly string[], now: Date): Promise<void> {
-  if (externalIds.length === 0) return;
-  for (let start = 0; start < externalIds.length; start += JOB_CATALOG_WRITE_CHUNK) {
+async function markSeen(tx: CatalogTx, sourceId: number, ids: readonly number[], now: Date, chunk: number): Promise<void> {
+  for (let start = 0; start < ids.length; start += chunk) {
     // Drizzle's set() type for a timestamp column does not admit a column reference, though MySQL and the
     // in-memory testkit both resolve one. The cast is what keeps updatedAt at its current value instead of
     // letting ON UPDATE CURRENT_TIMESTAMP bump it on every sighting.
     await tx.update(catalogJobs).set({ lastSeenAt: now, updatedAt: catalogJobs.updatedAt as unknown as SQL })
-      .where(and(eq(catalogJobs.sourceId, sourceId), inArray(catalogJobs.externalId, externalIds.slice(start, start + JOB_CATALOG_WRITE_CHUNK))));
+      .where(and(eq(catalogJobs.sourceId, sourceId), inArray(catalogJobs.id, ids.slice(start, start + chunk))));
   }
+}
+
+/** Stored rows this read returned that writeJobs left alone: the postings seen again with nothing changed. */
+function unchangedSeenIds(stored: readonly StoredCatalogJob[], returned: readonly CatalogJobUpsert[], written: readonly CatalogJobUpsert[]): number[] {
+  const seen = new Set(returned.map(job => job.externalId));
+  for (const job of written) seen.delete(job.externalId);
+  return stored.filter(row => seen.has(row.externalId)).map(row => row.id);
 }
 
 async function closeJobs(tx: CatalogTx, sourceId: number, ids: readonly number[], now: Date): Promise<void> {
@@ -484,8 +496,8 @@ async function readOtherOpenDuplicates(tx: CatalogTx, sourceId: number, companyI
  * MySQL store. A publication reads the source's stored rows once, writes only the jobs that are new, edited or
  * reopened (many rows a statement) and closes the ones the board dropped (one statement per 500), inside the same
  * locked transaction as before. An unchanged job costs nothing, so a board is as cheap to keep fresh as it is quiet.
- * A row's lastSeenAt is when it was last written from its board; an open row was in the source's last complete
- * read (companyJobSources.lastFetchedAt).
+ * A row's lastSeenAt is when its board last returned it (JOBS-last-seen), and updatedAt is when it last changed;
+ * an open row was in the source's last complete read (companyJobSources.lastFetchedAt).
  */
 export async function createDrizzleCatalogSyncStore(options: { writeChunk?: number } = {}): Promise<CatalogSyncStore> {
   const db = await getDb();
@@ -574,7 +586,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           await writeJobs(tx, plan.write, now, writeChunk);
           // JOBS-last-seen: every posting this read returned has been seen, including the unchanged ones
           // writeJobs skips, so the column means what its name says before the retire rule reads it.
-          await markSeen(tx, locked.id, dedupe.effectiveJobs.map(job => job.externalId), now);
+          await markSeen(tx, locked.id, unchangedSeenIds(stored, dedupe.effectiveJobs, plan.write), now, writeChunk);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
           closed = plan.closeIds.length;
