@@ -38091,6 +38091,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1252 CEO review (D-085): the owner's measurement rule (23 Dec 2026, AGENTS.md) names distribution, channels and markets as domains to measure and says a domain with no measurement is recorded as unmeasured, never described as fine. None of the three has a number: docs/DESIGN-BENCHMARK-AUDIT.md covers design/perf/a11y/discovery/server/awards/peer/field data but not distribution/channels/markets; docs/GROWTH_STRATEGY.md names the channels with no measured numbers; docs/skipwait-launch-submission-drafts-2026-08-21.md holds drafts, not live listings; issue #4845 read 53 accounts since 30 Aug with no attribution (GROWTH-signup-attribution, D-1245, covers signup attribution only); no row or open PR covers it (board and 83 open PRs checked 25 Dec 2026). Fix per packet docs/plans/MEASURE-distribution-channels-markets.md: read-only public measurement script scripts/measureDistribution.mjs with red-first scripts/measureDistribution.test.ts, and docs/qa/measurement-distribution-channels-markets.md recording distribution (live listings, brand profiles, indexed pages per search engine, share of AI answers naming us), channels (per channel, free channels zero cost, reach/engagement/signups/referrer verifications attributed; no attribution recorded as unattributed) and markets (per named geography, never global: indexed pages, signups, verified referrers, jobs covered), each with metric, our value, comparable's value, source, date and sample, a stated zero where the number is zero, and every unmeasured domain named with its missing input. No post, signup, spend or message in the owner's name; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no public comparison page. Packet docs/plans/MEASURE-distribution-channels-markets.md."
+    },
+    {
+      "id": "REFER-mark-referred-phone",
+      "title": "After Accept on a phone, no 'Mark as referred' button: reproduce at 384px, fix the root cause so an accepted request can be marked Referred, and add the missing CI e2e assertion (#5484)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-mark-referred-phone.md",
+      "tier": 2,
+      "lane": "refer-mark-referred-phone",
+      "branch": "agent/queue/refer-mark-referred-phone",
+      "status": "todo",
+      "syncedTo": "D-1260",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "e2e/report-from-conversation.e2e.ts",
+        "e2e/referrer-mark-referred.e2e.ts",
+        "docs/plans/REFER-mark-referred-phone.md",
+        "docs/plans/tasks/1470-REFER-mark-referred-phone.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1260 CEO review (D-085): issue #5484 (25 Dec 2026) — two consecutive real-device runs (51688746759 on production a03d52f96, S23 + S23 Ultra; 51695084307 on production 6ffb31b53, S23 Ultra) ended on an Accepted conversation page with no 'Mark as referred' button; Playwright waited 45 s and reported element(s) not found, while the same page's 'Submit through your company.' goal line rendered. ReferrerConversation.tsx (~line 276) renders the row when !passed && !steppedBack && stage === 'Accepted'. No CI e2e checks 'Mark as referred' after accept (report-from-conversation goes straight to messages; live-qa-referrer-journey checks it at 390px but is skipped). Not yet known whether it is the device bridge's accessibility tree or real for every phone referrer. No row or open PR covers it (board 1562 rows and open PRs checked 25 Dec 2026). Fix per packet docs/plans/REFER-mark-referred-phone.md: reproduce at 384px on a local e2e server, read the DOM, fix the root cause, add a red-first CI e2e assertion."
     }
   ]
 }
