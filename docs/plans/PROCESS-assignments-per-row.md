@@ -26,3 +26,7 @@ Decisions had the same defect and fixed it on 22 Dec 2026 by making each decisio
 - The picker lists every row it listed before, and `validateAssignments` reports the same result on the split tree as on the old one.
 - `docs/plans/assignments.json` is gone and nothing reads it.
 - The shared-files drift check no longer names assignments.json, and a pull request that adds a row passes it without touching any other row's bytes.
+
+## Status
+
+- PROCESS-assignments-per-row: in progress — new-provider-18/deepseekv4.1-flash-1214 · 06fd — 2026-12-25 — branch agent/queue/assignments-per-row
