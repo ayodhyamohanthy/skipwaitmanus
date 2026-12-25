@@ -1,0 +1,28 @@
+{
+  "id": "AGENT-ACT-resume-autofill",
+  "title": "An agent acting for a seeker cannot generate resume-based profile and reason suggestions: the /api/profile/resume-autofill route is session-only and the agent API has no autofill route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-resume-autofill.md",
+  "tier": 2,
+  "lane": "agent-act-resume-autofill",
+  "branch": "agent/queue/agent-act-resume-autofill",
+  "status": "todo",
+  "syncedTo": "D-1009",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/resumeAutofillRoutes.ts",
+    "server/resumeAutofill.ts",
+    "server/resumeAutofill.test.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentResumeAutofill.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-resume-autofill.md",
+    "docs/plans/tasks/1344-AGENT-ACT-resume-autofill.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1009 CEO review (agent readiness, D-443; D-475, D-497, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c, main 0c71289cb) with a well-formed unknown swa_ grant bearer: POST /api/profile/resume-autofill with trusted Origin answers 401 {code:sign_in_required, error:Sign in to use your resume.} (session-only; without Origin 403 forbidden_origin); POST /api/agent/v1/resume-autofill and three alternate paths answer 404 Not found; control GET /api/agent/v1/resumes, /profile, /me answer 401 This agent key is not valid; /ask, /onboarding, /agents 200. Code: shared/resumeAutofill.ts:6 RESUME_AUTOFILL_ENABLED=true; limits :7-16 (20/hour); strict input :19-21; strict response :23-32 (jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights); server/resumeAutofillRoutes.ts:44 route, registered at server/_core/index.ts:10,268, session-only with trusted-origin guard, durable per-user key resume-autofill-user:<userId> (:85-96), owned PDF checks (404/415/413) and deterministic parse+derive (server/resumeAutofillPdf.ts:97, server/resumeAutofill.ts:113); banner on /ask (Ask.tsx:298 via useAskComposer.tsx:370,1112-1115) and /onboarding (GoalOnboarding.tsx:35,166) calls it (ResumeAutofillBanner.tsx:93-114). Grant surface server/seekerAgentRoutes.ts has 101 routes including GET/POST/DELETE /api/agent/v1/resumes (:3297,:3312,:3354) and GET/PUT /api/agent/v1/profile (:2986,:3003) but no autofill route; shared/seekerAgents.ts has resume schemas :523-545 and AGENT_ERROR :666-768 with no autofill entry; server/seekerAgentDeps.ts:252 Pick has listResumes :310, clearResumes :323, uploadResume :493 and no resumeAutofill dep; client/public/llms.txt:51,66 omit resume autofill; MCP tools unchanged; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-resume-autofill.md: extract the owned-PDF flow into exported runResumeAutofill in server/resumeAutofillRoutes.ts (person route byte-identical, same resume-autofill-user:<userId> 20/hour key); add POST /api/agent/v1/resume-autofill behind deps.enabled() and resumeAutofillEnabled() (404 off before identity), agentGuard, draft scope (403 AGENT_ERROR.resumeAutofillScope), strict resumeAutofillInputSchema (400), deps.resumeAutofill -> 200 no-store resumeAutofillResponseSchema, mapped 404/413/415/422/429(Retry-After)/503, attachment-id-only audit event; wire resumeAutofill in server/seekerAgentDeps.ts with the same storageGetBytes selection as server/_core/index.ts:52; add AGENT_ERROR entries in shared/seekerAgents.ts; red-first server/seekerAgentResumeAutofill.test.ts incl. shared 20/hour budget; document in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No schema, migration, person-route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-resume-autofill.md."
+}
