@@ -2808,6 +2808,15 @@ describe("PICKER-red-main-starvation: red main's fix is handed out while main's 
     expect(result.reason).toContain("main is red (dddddddd) and nobody is fixing it: its fix comes first (D-324)");
   });
 
+  it("reads merged fix-main pull requests from the closed list the picker already loads; null when it could not be read", () => {
+    const pull = (ref: string, merged_at: string | null, repo = "o/r") => ({ merged_at, head: { ref, repo: { full_name: repo } } });
+    expect(core.fixMainMergesOf([
+      pull(EARLIER, "2026-12-24T16:20:00Z"), pull(LOCK, null), pull("agent/queue/fix-main-eeeeeeee", "2026-12-24T16:21:00Z", "fork/r"),
+      pull("agent/architect/fix-main-ffffffff", "2026-12-24T16:22:00Z"), pull("agent/queue/a", "2026-12-24T16:23:00Z"),
+    ], "o/r")).toEqual([{ lock: EARLIER, at: Date.parse("2026-12-24T16:20:00Z") }]);
+    expect(core.fixMainMergesOf(null, "o/r")).toBeNull();
+  });
+
   it("running and green are unchanged: no fix-main is handed out", () => {
     expect(pickRerun([task("A")], { ci: { state: "running", sha: RED_SHA, url: "https://ci/main/run", at: RED_AT } })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: true });
     expect(pickRerun([task("A")], { ci: green })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: false });
