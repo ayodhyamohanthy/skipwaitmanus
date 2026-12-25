@@ -185,7 +185,9 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
   // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
   // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
-  const validThrough = jobPostingValidThrough(job.lastSeenAt, posted);
+  // JOBS-full-read: derived from the last full read that returned this posting, never from lastSeenAt, which a 304
+  // moves. A posting whose board has only answered 304 since the column existed has no full read and emits no date.
+  const validThrough = jobPostingValidThrough(job.lastFullReadAt, posted);
   if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
