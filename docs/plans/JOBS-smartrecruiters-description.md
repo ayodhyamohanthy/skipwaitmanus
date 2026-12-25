@@ -12,6 +12,10 @@
 - After **PR #5566** the page reports `source_unavailable` instead: true, but it still has no description to show or to put in `JobPosting.description`.
 - The same gap exists for **workable**, **personio** and **teamtailor**, which `jobCatalogProviderSchema` carries and no reader implements. No live board of those three is running today.
 
+## Read `source_unavailable` as "there is no reader", not "the network hiccuped"
+
+Since PR #5566 a Bosch page carries `data-skipwait-job-description` with `state: unavailable` and `reason: source_unavailable`, and the seeker-facing copy for that reason is *"We couldn't reach Bosch's careers site just now."* with a retry offered (`client/src/pages/jobs/JobDescription.tsx:35`). That copy is honest about what the page knows, but the retry will keep failing until this row is built: the employer's site is reachable - it answered 200 with the posting's own name - and what is missing is a reader for the provider. Anyone who reads the reason as a transient failure will look in the wrong place.
+
 ## What to build (`owns`)
 
 - Add a `smartrecruiters` branch to `postingRequestFor` that builds `https://api.smartrecruiters.com/v1/companies/<companyIdentifier>/postings/<postingId>` from the stored record only, validated the same way the Greenhouse and Lever branches validate their token and id.
