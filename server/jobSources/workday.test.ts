@@ -372,7 +372,8 @@ describe("Workday spacing and budget, because the limit is a short window per cl
     // labels a board that still carries a cursor "partial" (isPartialBoardCursor).
     // The stub serves the same 20 rows each page, so the ids dedupe to 20 while the offset still advances three pages.
     expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 3}`);
+    // JOBS-absence-by-pass: the cursor carries the pass it belongs to (`cursor:<offset>@pass:<iso>`).
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE * 3}@pass:`));
     expect(calls).toBe(3);
   });
 
@@ -428,7 +429,7 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
     // The rows surface (the India slice is the point), and the cursor keeps the board marked partial until a sweep
     // reaches the total the board reports.
     expect(result.ok && result.jobs).toHaveLength(30);
-    expect(result.ok && result.etag).toMatch(/^cursor:\d+$/);
+    expect(result.ok && result.etag).toMatch(/^cursor:\d+@pass:/);
   });
 
   it("reports complete when the read matches the board's total", async () => {
@@ -453,9 +454,9 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 1, sleep: async () => {} });
     expect(result.ok).toBe(true);
     expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE}`);
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE}@pass:`));
     // The same shape the route reads as "partial" (isPartialBoardCursor in sync.ts).
-    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+$/);
+    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+@pass:/);
   });
 
   // Measured live on Salesforce, 23 Dec 2026 18:00Z: the sixteenth window reached the end of a 1,193-posting board,
@@ -497,7 +498,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     );
     expect(JSON.parse(bodies[0]).offset).toBe(WORKDAY_PAGE_SIZE);
     expect(result.ok && result.jobs[0].externalId).toBe("R0021");
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 2}`);
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE * 2}@pass:`));
   });
 
   it("clears the cursor when the read reaches the board's own total, so the board is complete", async () => {
