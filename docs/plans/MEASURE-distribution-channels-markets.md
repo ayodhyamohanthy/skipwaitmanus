@@ -1,6 +1,6 @@
 # MEASURE-distribution-channels-markets: distribution, channels and markets have no number
 
-**Registration only · 25 Dec 2026 · `todo` · Tier 2.** [D-1252](../decisions/D-1252.md) · `agent/queue/measure-distribution-channels-markets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 25 Dec 2026 · `todo` · Tier 2.** [D-1254](../decisions/D-1254.md) · `agent/queue/measure-distribution-channels-markets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The owner's measurement rule names distribution, channels and markets as domains to measure, and says a domain with no measurement is recorded as unmeasured, never described as fine. Today none of the three has a number: no one can say where we actually appear, what each channel produced, or which markets we cover, so "global" is a claim without named markets and no channel can be credited or cut on evidence.
 
@@ -41,4 +41,4 @@ Not in scope: any post, signup, spend or message in the owner's name (D-087/D-08
 
 ## Status
 
-- MEASURE-distribution-channels-markets: todo — registered by CEO review (D-1252) — 2026-12-25.
+- MEASURE-distribution-channels-markets: todo — registered by CEO review (D-1254) — 2026-12-25.
