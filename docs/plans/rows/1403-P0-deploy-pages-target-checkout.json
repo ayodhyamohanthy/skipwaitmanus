@@ -2,7 +2,7 @@
   "id": "P0-deploy-pages-target-checkout",
   "title": "P0: the Pages deploy job checks out the repo before it runs the script that resolves its target",
   "row": "LIVE-OCT22",
-  "packet": "docs/plans/assignments.json",
+  "packet": "docs/plans/rows/1403-P0-deploy-pages-target-checkout.json",
   "tier": 1,
   "lane": "deploy",
   "branch": "agent/bug/pages-target-checkout",

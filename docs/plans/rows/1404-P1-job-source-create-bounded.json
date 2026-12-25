@@ -2,7 +2,7 @@
   "id": "P1-job-source-create-bounded",
   "title": "P1: creating a job source answers instead of hanging, and the board read is bounded",
   "row": "LIVE-OCT22",
-  "packet": "docs/plans/assignments.json",
+  "packet": "docs/plans/rows/1404-P1-job-source-create-bounded.json",
   "tier": 1,
   "lane": "jobs",
   "branch": "agent/bug/job-source-create-bounded",

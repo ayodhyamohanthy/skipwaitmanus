@@ -2,7 +2,7 @@
   "id": "P1-phone-menu-panel-viewport",
   "title": "P1: the public Menu panel is anchored to the viewport so it cannot hang off a 360 or 320 screen",
   "row": "LIVE-OCT22",
-  "packet": "docs/plans/assignments.json",
+  "packet": "docs/plans/rows/1405-P1-phone-menu-panel-viewport.json",
   "tier": 1,
   "lane": "phone",
   "branch": "agent/bug/phone-menu-panel-viewport",
