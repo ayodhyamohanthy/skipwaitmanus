@@ -1278,9 +1278,9 @@ describe("the workflow reports a lightened commit as skipped", () => {
   it("publishes suite_ran from the classifier on the unit shard", () => {
     expect(ci).toMatch(/outputs:\n\s+suite_ran: \$\{\{ steps\.classify\.outputs\.docs_only != 'true'/);
   });
-  it("skips the required aggregate when the suite did not run, and keeps the fail-closed result check", () => {
+  it("skips the required aggregate only when no shard failed and the suite did not run, and keeps the fail-closed result check", () => {
     const aggregate = ci.slice(ci.indexOf("  test:\n"), ci.indexOf("  build:\n"));
-    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && needs\.test-shard\.outputs\.suite_ran == 'true' \}\}/);
+    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && \(needs\.test-shard\.result != 'success' \|\| needs\.test-shard\.outputs\.suite_ran == 'true'\) \}\}/);
     expect(aggregate).toContain('if [ "$SHARDS" != "success" ]');
   });
 });

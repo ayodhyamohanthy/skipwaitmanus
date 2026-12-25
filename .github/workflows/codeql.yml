@@ -1,4 +1,4 @@
-# CodeQL on pull requests and on a weekly schedule, never on a push to main.
+# CodeQL on pull requests, on merge-queue entries and on a weekly schedule, never on a push to main.
 #
 # Pushed to main on 21 Dec 2026: the default-setup dynamic workflow ran three analyses on every push to
 # main. Each push therefore cost three runner slots that no release gate reads, and on 21 Dec 2026 they
@@ -15,6 +15,14 @@ name: CodeQL
 on:
   pull_request:
     branches: [main]
+  # MERGE-QUEUE (25 Dec 2026): a queued pull request is validated on a `gh-readonly-queue/main/...` ref and only
+  # workflows that listen for `merge_group` start there. `Analyze (javascript-typescript)` is a required check on
+  # main (ruleset 25733248), so without this trigger the analysis never runs for a queued entry and the merge queue
+  # waits on a check that will never report - every merge stalls, on every pull request, with no error to read.
+  # The trigger is added here rather than the check being dropped from the ruleset: a required analysis that does
+  # not run is the same hole as no analysis at all.
+  merge_group:
+    types: [checks_requested]
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:

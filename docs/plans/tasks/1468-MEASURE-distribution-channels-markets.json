@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "measure-distribution-channels-markets",
   "branch": "agent/queue/measure-distribution-channels-markets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1252",
   "dependsOn": [],
   "owns": [
