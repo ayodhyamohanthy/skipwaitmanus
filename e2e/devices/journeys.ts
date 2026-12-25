@@ -56,6 +56,19 @@ export function password(role: "seeker" | "referrer" | "suspended"): string {
 }
 
 /**
+ * The /explore search field (issue #5446). Production builds ship the company typeahead (VITE_COMPANY_TYPEAHEAD=true in
+ * deploy-pages.yml), so the field is role="combobox" named "Job title, company or job link" with type="text"; the
+ * non-typeahead build renders <input type="search"> with the same name (role searchbox). Match the field's own role and
+ * accessible name first - the Location combobox /explore also renders must never be chosen - and keep the bare search
+ * input as the last fallback. Pinned on both shapes by e2e/device-search-field.e2e.ts.
+ */
+export function searchFieldLocator(page: Page) {
+  return page.getByRole("combobox", { name: /job title, company or job link/i })
+    .or(page.getByRole("searchbox", { name: /job title, company or job link/i }))
+    .or(page.locator('input[type="search"]')).first();
+}
+
+/**
  * Mints the invite link the product itself mints, through the endpoint the app calls, as the signed-in QA seeker whose
  * ask this journey just sent. Nothing else is minted and nothing is attached to a live referrer: the link belongs to
  * this run's own ask, and it is revoked before the ask is withdrawn. Returns the URL and the token so a measurement can
@@ -348,8 +361,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // Run 51295190412 landed on /explore with an empty search field and no results: the query in the URL did not
       // survive the page's own render, and the journey then waited 30 seconds for a row that was never going to mount.
       // So the search is typed the way a person types it, and the field is read back before the result is expected.
-      const searchField = page.getByPlaceholder(/job title, a company/i).or(page.getByRole("searchbox"))
-        .or(page.locator('input[type="search"]')).first();
+      const searchField = searchFieldLocator(page);
       const fieldUp = await searchField.isVisible({ timeout: 15_000 }).catch(() => false);
       measured.taken.push({ name: "search.field", value: fieldUp ? "visible" : "absent" });
       for (const attempt of fieldUp ? [1, 2] : []) {
