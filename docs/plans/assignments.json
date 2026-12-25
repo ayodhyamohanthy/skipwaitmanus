@@ -2674,12 +2674,10 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-device-cloud",
-      "branch": "agent/queue/qa-device-cloud-20261224",
-      "status": "todo",
-      "syncedTo": "D-495",
-      "dependsOn": [
-        "QA-device-hit-checks"
-      ],
+      "branch": "agent/queue/qa-device-cloud-20261225",
+      "status": "owner",
+      "syncedTo": "D-1246",
+      "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa-devices.yml",
         "scripts/live-qa-devices.mjs",
@@ -2699,7 +2697,7 @@
         "e2e/devices/playwright.android.config.ts",
         "e2e/devices/measure.ts"
       ],
-      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
+      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money. Owner-parked 25 Dec 2026 (DeepSeek V4.1 Flash 1214 · 1b28; D-200, D-377, D-373 (6)): leg 1 met — post-deploy quick runs 51737662633 (web 72f050400, API 72f050400→80b579d9c) and 51739850604 (web 80b579d9c, API 80b579d9c→cdcfb8e90) passed the seeker-ask/referrer-accept journey on iPhone 16 Pro Max Safari and Galaxy S23 Ultra Chrome (sessions e10148a7fd43f21ce2bf576d05b74e427c3094ad, 682f105eae3fccc0c4d7700c4a70e4998679f40c); PR #5531 merged e95994377 (fail-closed demo-password preflight before provider contact, sessions via builds→sessions, Android run build name; packet §4.1 updated). Remaining is the owner's: (1) BrowserStack privacy/no-charge confirmation, then a manual live-qa-devices.yml dispatch with free_confirmed for native share/paste and the per-role passkey prompts (packet §4.1 leg 2); (2) repository secret REVIEWER_SUSPENDED_PASSWORD (absent) and the missing suspended binding path — server/_core/reviewerLogin.ts reads REVIEWER_SUSPENDED_PASSWORD_HASH, but src/worker.ts, scripts/build-deploy-secrets.mjs, deploy-api.yml and reviewer-qa-passwords.yml neither derive nor forward it and .env.example does not declare it (finding for a follow-up row outside this row's owns), plus the suspended demo identity, so the D-1165 suspended-account journey is red on both phones. Release condition: owner completes those two steps, then sets this row back to todo on the fresh carrier to prove native/passkeys and the suspended journey.",
       "epic": "FINAL-open-all"
     },
     {
