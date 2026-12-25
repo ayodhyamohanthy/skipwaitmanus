@@ -1,6 +1,6 @@
 # QUALITY-unmeasured-lines: three lines of the app-store-grade bar have no number yet
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1237](../decisions/D-1237.md) · `agent/queue/quality-unmeasured-lines` · no dependencies. Implementation needs a separate assignment.
+**In progress · 24 Dec 2026 · `in progress` · Tier 2 · P1.** [D-1237](../decisions/D-1237.md) · `agent/queue/quality-unmeasured-lines` · no dependencies. Implementation assigned to DeepSeek V4.1 Flash 1214 · e3ce (25 Dec 2026).
 
 **Human:** The owner's benchmark rule says a claim about a screen that has not been measured is reported as unverified and a domain with no measurement is recorded as unmeasured. Three lines of the bar are unmeasured today, so none of them can be quietly marked done by ticking the bar.
 
@@ -41,4 +41,4 @@ Not in scope: the measured P0/P1 lines (filed as #5047, #5048, #5049, #5051, #50
 
 ## Status
 
-- QUALITY-unmeasured-lines: todo — registered by the D-1237 CEO review (docs only); no build yet.
+- QUALITY-unmeasured-lines: built — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-25 — branch `agent/queue/quality-unmeasured-lines` — `scripts/inp-trace.mjs` runs four scripted interactions (tap on `/`, search submit on `/jobs`, ask submit on `/ask`, checkout tap on `/plans`) at 4x CPU and Slow 4G on 390x844 with `PerformanceObserver` event timing; the pure helpers are pinned by `scripts/inpTrace.test.ts` (7/7). Live run on `d1409aa4a` (25 Dec 2026, 3 runs each, report `docs/qa/inp-trace-20261225.json`): tap 72 ms, search submit 56 ms, ask submit 96 ms, checkout tap 24 ms — worst 96 ms, under the 200 ms bar, labelled a lab proxy (field INP still needs Cloudflare Web Analytics or CrUX once traffic exists). Play Console vitals (crash-free, ANR, DAU/MAU, uninstalls) and the Play data-safety form are recorded as **unmeasured** with the missing input named (Android app not published in Play; form not filled) in `docs/DESIGN-BENCHMARK-AUDIT.md` and `docs/DESIGN-BENCHMARKS.md`.
