@@ -78,7 +78,12 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
 // a browser, not yet from the catalog's client: HCLTech's search page renders its shell with no postings to a plain
 // fetch, so its admission is a trial the first create either confirms or refuses, and SAP's page is mid-migration to a
 // new careers site. If either refuses, its admission is withdrawn rather than grandfathered.
-export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com", "careers.hcltech.com", "jobs.sap.com"] as const;
+// JOBS-sf-withdrawn (owner, 25 Dec 2026): "Withdraw HCLTech and SAP now. invalid_payload and http_error on a trial
+// admission, twice, is exactly the outcome I wrote the withdrawal rule for." Both were admitted on 25 Dec as trials and
+// both refused on the create that followed: careers.hcltech.com answered invalid_payload (its search page renders its
+// shell with no postings to our fetch, as the admission comment warned it might) and jobs.sap.com answered http_error.
+// A trial admission that refuses is withdrawn rather than grandfathered.
+export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] as const;
 
 /**
  * Workday is admitted per career site, never as a provider (same rule as SuccessFactors, D-1033). A Workday token is
