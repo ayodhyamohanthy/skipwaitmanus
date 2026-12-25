@@ -103,8 +103,8 @@ describe("My referrals on the goal shell", () => {
     stub([openAsk(42)], slots(1));
     const { container } = renderPage();
     await screen.findByText("Product Designer");
-    const main = container.querySelector('main[data-skipwait-screen="my-requests"]');
-    expect(main?.className ?? "").not.toMatch(/max-w-\[var\(--g-asks-list-w\)\]|gdesk:border-r/);
+    const page = container.querySelector('[data-skipwait-screen="my-requests"]');
+    expect(page?.className ?? "").not.toMatch(/max-w-\[var\(--g-asks-list-w\)\]|gdesk:border-r/);
   });
 
   it("prioritizes the referred thread over waiting asks without pretending to confirm it here", async () => {
@@ -258,7 +258,7 @@ describe("My referrals on the goal shell", () => {
     expect(accepted?.getAttribute("href")).toBe("/conversation/43");
     expect(within(accepted as HTMLElement).getByTestId("goal-status").textContent).toBe("Accepted");
     // The referrer's private id and note stay out of the list.
-    expect(document.querySelector("main")?.textContent).not.toContain("503");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("503");
     expect(screen.queryByLabelText("Referrer update")).toBeNull();
   });
 

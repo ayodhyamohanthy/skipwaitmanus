@@ -110,8 +110,21 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     measure();
   }, [measure]);
 
+  const currentRefresh = useRef<() => void>(() => undefined);
+  currentRefresh.current = refresh;
   usePageRefresh(refresh, enabled);
   useEffect(() => { if (enabled) refresh(); }, [enabled, refresh]);
+  // SCORECARD-install-bar-first-search-settle (owner, 25 Dec 2026): the first-search state can reach the page without
+  // an event or a mutation this component sees - a controlled field's value is a property, not an attribute, and a page
+  // can arrive at its final state in the same commit that mounts the bar. Measured on CI: the failing run and the
+  // passing run had identical DOM (query in the field, result row present) and differed only in whether
+  // `install-search-seen` was ever written, so the gate depended on one refresh happening to land. Four bounded
+  // re-checks over the first second decide it instead, which makes the signal deterministic rather than lucky.
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return undefined;
+    const timers = [0, 120, 400, 900].map(delay => window.setTimeout(() => currentRefresh.current(), delay));
+    return () => { for (const timer of timers) window.clearTimeout(timer); };
+  }, [enabled]);
   // Measures the fixed bar against any visible primary commit before paint, so it is never painted over one.
   useLayoutEffect(() => { measure(); });
 

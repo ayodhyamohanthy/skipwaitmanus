@@ -1,0 +1,71 @@
+[
+  {
+    "width": 1280,
+    "pass": {
+      "ok": true,
+      "reason": null,
+      "tabs": 1
+    },
+    "focus": {
+      "tag": "button",
+      "text": "Pass privately",
+      "top": 470,
+      "bottom": 506,
+      "innerHeight": 900,
+      "scrollY": 0
+    },
+    "scan": {
+      "fails": [],
+      "findings": [],
+      "violations": []
+    },
+    "writes": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "pass": {
+      "ok": true,
+      "reason": null,
+      "tabs": 1
+    },
+    "focus": {
+      "tag": "button",
+      "text": "Pass privately",
+      "top": 486,
+      "bottom": 530,
+      "innerHeight": 664,
+      "scrollY": 0
+    },
+    "scan": {
+      "fails": [],
+      "findings": [],
+      "violations": []
+    },
+    "writes": [],
+    "pageErrors": []
+  },
+  {
+    "width": 320,
+    "pass": {
+      "ok": true,
+      "reason": null,
+      "tabs": 1
+    },
+    "focus": {
+      "tag": "button",
+      "text": "Pass privately",
+      "top": 262,
+      "bottom": 306,
+      "innerHeight": 568,
+      "scrollY": 316
+    },
+    "scan": {
+      "fails": [],
+      "findings": [],
+      "violations": []
+    },
+    "writes": [],
+    "pageErrors": []
+  }
+]

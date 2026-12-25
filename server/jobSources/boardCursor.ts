@@ -4,6 +4,7 @@
 //   cursor:<offset>  a pass is in flight and the next sweep resumes here.
 //   pass:<iso>       when the pass that cursor belongs to began (JOBS-absence-by-pass, 24 Dec 2026).
 //   done:<epochMs>   a whole pass over the board has landed at least once.
+//   cap:<epochMs>    the last pass ended at a provider's ceiling, so no whole board was read (owner, 25 Dec 2026).
 //
 // They are written together as `cursor:240@pass:2026-12-24T04:00:00.000Z@done:1766551200000` when all hold. Keeping both is the point: a board that
 // has been read whole once keeps saying so while the next pass runs, instead of alternating between complete and
@@ -19,11 +20,19 @@ export type BoardPass = {
   passStartedAt: Date | null;
   /** When a whole pass last landed, or null when the board has never been read in full. */
   wholePassAt: number | null;
+  /**
+   * When a pass last ended at a provider's ceiling, or null when none did. This is its own fact because the row needs it
+   * after the cursor is gone: a cleared cursor with nothing else on it reads as "no pass in flight", and the company
+   * page turns that into "complete" (JOBS-absence-by-pass, owner, 25 Dec 2026). A board nobody read whole must not be
+   * able to say complete by falling silent.
+   */
+  capAt: number | null;
 };
 
 const CURSOR_PATTERN = /(?:^|@)cursor:(\d+)(?:@|$)/;
 const PASS_PATTERN = /(?:^|@)pass:([^@]+)(?:@|$)/;
 const DONE_PATTERN = /(?:^|@)done:(\d+)(?:@|$)/;
+const CAP_PATTERN = /(?:^|@)cap:(\d+)(?:@|$)/;
 
 /** The two facts a stored etag carries. A bare `cursor:<n>` from before this format still parses. */
 export function boardPassOf(etag: string | null | undefined): BoardPass {
@@ -31,11 +40,13 @@ export function boardPassOf(etag: string | null | undefined): BoardPass {
   const cursor = CURSOR_PATTERN.exec(raw);
   const pass = PASS_PATTERN.exec(raw);
   const done = DONE_PATTERN.exec(raw);
+  const cap = CAP_PATTERN.exec(raw);
   const started = pass ? new Date(pass[1]) : null;
   return {
     resumesAt: cursor ? Number(cursor[1]) : null,
     passStartedAt: started && !Number.isNaN(started.getTime()) ? started : null,
     wholePassAt: done ? Number(done[1]) : null,
+    capAt: cap ? Number(cap[1]) : null,
   };
 }
 
@@ -45,6 +56,7 @@ export function formatBoardPass(pass: BoardPass): string | null {
   if (pass.resumesAt !== null) parts.push(`cursor:${pass.resumesAt}`);
   if (pass.passStartedAt instanceof Date) parts.push(`pass:${pass.passStartedAt.toISOString()}`);
   if (pass.wholePassAt !== null) parts.push(`done:${pass.wholePassAt}`);
+  if (pass.capAt !== null) parts.push(`cap:${pass.capAt}`);
   return parts.length > 0 ? parts.join("@") : null;
 }
 
@@ -62,7 +74,7 @@ export function boardPassStartedAt(etag: string | null | undefined): Date | null
 /** The value a part-read board stores: where the next sweep resumes, and when this pass over the board began. */
 export function boardCursorValue(offset: number, passStartedAt: Date): string {
   const place = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
-  return formatBoardPass({ resumesAt: place, passStartedAt, wholePassAt: null }) as string;
+  return formatBoardPass({ resumesAt: place, passStartedAt, wholePassAt: null, capAt: null }) as string;
 }
 
 /**
@@ -103,6 +115,15 @@ export function boardCursorOffset(etag: string | null | undefined): number | nul
 /** Whether this board has ever been read in full. This is what "complete" means on the company page. */
 export function boardReadWholeEver(etag: string | null | undefined): boolean {
   return boardPassOf(etag).wholePassAt !== null;
+}
+
+/**
+ * Whether the last pass over this board ended at a provider's ceiling. Such a board is not whole: the provider reported
+ * its cap, and a board of exactly the cap cannot be told from a truncated one. The company page reads this so a cleared
+ * cursor cannot become a completeness claim (owner, 25 Dec 2026).
+ */
+export function boardEndedAtCap(etag: string | null | undefined): boolean {
+  return boardPassOf(etag).capAt !== null;
 }
 
 /**
