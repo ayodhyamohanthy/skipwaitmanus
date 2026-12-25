@@ -156,7 +156,8 @@ export async function sendAsk(page: Page): Promise<{ body: Record<string, unknow
   } catch (error) {
     // ASK-send-tap-goes-somewhere (#5415): a tap that sends nothing leaves only an inline reason beside Send, so a
     // harness that just waits times out and learns nothing. Read it here and put the words in the failure.
-    throw new Error(`${error instanceof Error ? error.message : String(error)}\nNo ask request was sent. Beside Send the page says: ${await readSendProblem(page)}`);
+    const mounts = await page.evaluate(() => (window as unknown as { __askComposerMounts?: number }).__askComposerMounts ?? null).catch(() => null);
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\nNo ask request was sent. Beside Send the page says: ${await readSendProblem(page)}. Composer mounts on this page: ${mounts ?? "unknown"}`);
   }
 }
 
