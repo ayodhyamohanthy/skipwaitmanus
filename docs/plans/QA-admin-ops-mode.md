@@ -62,3 +62,4 @@ No other files are in this row. No new dependency, schema, migration, switch, en
     - Empty and error are simulated in the test browser only.
     - Captures are the section alone. The full admin page carries revenue and company corridors, and the artifact is readable by anyone who can read this public repository.
     - `scripts/ciMarkerSkip.test.ts` (Playwright job count 17 → 18) was added to `owns`.
+- QA-admin-ops-mode: done — a78cd3d88 — ZCode deepseek-v4.1 · debc — 2026-12-25 — closed as the duplicate carrier during the SEEKER-wait-ui D-986 verification: the `admin-ops` mode is merged (PR #5491 `a78cd3d88`; PR #5495 `0fb3ef16a`) and live-proven (dispatch 51707346711), and `QA-admin-flow-health` (PR #5547 `4e07c252d`, run 51752213113) is the accepted carrier for the same admin-panel leg. No runtime change.
