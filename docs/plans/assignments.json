@@ -38702,6 +38702,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, referrer journey sign-in/review/accept on desktop and phone; D-1263, D-1277, D-437, D-153, D-434, D-200): ASK-resume-remove (D-1263, PR #5641, merge 2737201df) lets a seeker remove their only resume from a live pending ask: DELETE /api/documents/:attachmentId (server/privateReferralRoutes.ts:842) and removeOwnedReferralAttachment (server/db.ts:1633) delete the row and object and keep the request in state, with no remaining-count or status check; the seeker's conversation offers Remove resume for each file (SeekerConversation.tsx:217-240). For a pending request buildClaimedAskDetailView (server/referrerAskView.ts:79-107) sends locked attachments (:95) and carries resumeRemoved only once accepted (:102), so the pending claimed review arrives with attachments: []. REFER-door-arrival-return (D-1269, PR #5682, merge 303fd65af) now carries an arrival link's request into sign-in as /referrer?request=<id> (client/src/lib/referrerSignIn.ts:29-38), so the referral-request email lands on this ClaimedReview screen. ClaimedReview.tsx:75-79 sets approveBlocked to 'A document is needed before approving this request.' when !attachments.length and :100 passes it to GoalButton disabledReason, so Approve can never fire; :247 renders 'A document is required before this request can be submitted.' for an already-submitted request. The server accepts with no attachment: POST /api/company-referrals/:requestId/review (server/privateReferralRoutes.ts:1916), /one-click-review (:1935) and /api/referrer-review-links/:linkToken/decision (:1980) check ethics + vouch only; queue accept (MyCompanyInbox.tsx:285) checks no count; email-review shows 'No files attached' (GoalEmailReviewAction.tsx:407) and enables Accept on vouch + ethics (:430-441); AskInviteLink.tsx:244 says 'No files are attached.' and allows claiming; GoalReferrerHome.tsx:115-131 omits the count at zero. Proof: temporary vitest render of ClaimedReview with attachments: [] shows '0 attached' and 'A document is required before this request can be submitted.', and after choosing 'I know their work' and ticking the official-process box Approve still has aria-disabled=true and clicking does not call onDecide (1/1 passed, main fa77198a3). Fix per packet: drop the !attachments.length branch from approveBlocked so Approve follows handedOff, vouch and ethics only; replace the :247 zero-file line with a truthful line such as 'No resume attached.'; keep the locked-file count, 'Resume ready after acceptance' and accepted-only resumeRemoved unchanged; red-first tests in claimedReview.test.tsx. No server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-zero-files.md."
+    },
+    {
+      "id": "EXPLORE-snapshot-copy",
+      "title": "The /explore static HTML still shows the old Kit copy and stale title: a seeker who searches a job title from the landing box sees 'Where would you love to work next? Start with a company.' and 'Explore companies' before the app renders 'Get referred.' and the results",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-snapshot-copy.md",
+      "tier": 2,
+      "lane": "explore-snapshot-copy",
+      "branch": "agent/queue/explore-snapshot-copy",
+      "status": "todo",
+      "syncedTo": "D-1275",
+      "dependsOn": [],
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "shared/publicRoutes.ts",
+        "client/src/pages/Explore.tsx",
+        "docs/plans/EXPLORE-snapshot-copy.md",
+        "docs/plans/tasks/1479-EXPLORE-snapshot-copy.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, seeker journey focus; D-1275, D-1168, D-394, D-437, D-153, D-434, D-200): live 25 Dec 2026 (web and API e6b826bc5673c8d8b6bda9dbf4a4671610e9265c): the landing search form is action=/explore method=get, so a title search lands on /explore?q=...; GET /explore?q=software+engineer returns 200, 27,720 bytes with <main data-skipwait-snapshot=\"explore\">, title 'Explore companies — skipwait.me', description 'Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.', h1 'Where would you love to work next?', 'Start with a company. We'll help you make a thoughtful ask.' and five launch-company links; the HTML contains neither 'software engineer' nor 'Get referred'. Client Explore.tsx:249 sets title 'Find a referral' and the directory description, :498 renders h1 'Get referred.' with 'Ask a verified employee. Your name and resume stay private until they accept.' and next step 'Search a job title, a company or paste a job link.'; shared/publicRoutes.ts:43 still declares title 'Explore companies' and the four launch names; scripts/prerender-public-pages.tsx:332-337 builds the old snapshot and scripts/prerenderPublicPages.test.ts:229 pins the old h1. Fix per packet: replace the /explore snapshot copy with the current goal UI copy, update the /explore title and description, align the client title/description, red-first prerender test; no search behaviour, results, directory, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EXPLORE-snapshot-copy.md."
     }
   ]
 }
