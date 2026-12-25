@@ -27,6 +27,27 @@ diagnosed.
 - The signed-in live-qa journey (`live-qa.yml` mode `journeys`) reaches and captures `/landed` at
   1280 and 390.
 
+## Diagnosis (25 Dec 2026)
+
+The failing check was the employee check in `authorizedContext`:
+
+- The route required `isVerifiedEmployeeOfCompany(profile, jobs.company)`, which compares one exact domain.
+- The demo referrer's work email is on `reviewer.skipwait.me`. A sandbox request names any company (D-393 (a)), so the check could never pass for the demo referrer.
+- Accepting the request (`oneClickReviewReferralRequest`) and opening its conversation (`getClaimedCompanyReferralDetail`) both apply the D-393 sandbox rule and the company's listed domain family. The prep note, shown on that same accepted page, did not.
+
+Fix (`server/insiderPrepNote.ts`): the route now asks the same question.
+
+- `sandboxAllowsReferrerAction` applies: only the demo referrer acts on a sandbox request, and never on a real one.
+- A sandbox request needs no employment check.
+- A real request needs a verified employee of the company's listed domain family.
+- The assigned-referrer, access-status, own-latest-acceptance and block checks are unchanged.
+
+Red-first tests in `server/insiderPrepNote.test.ts`:
+
+- the demo referrer reads and sends on a sandbox request;
+- a real referrer is refused on a sandbox request, and the demo referrer on a real one;
+- a referrer verified at a sibling listed domain is accepted, while an unlisted company or another domain is refused.
+
 ## Status
 
 - PREP-note-referrer-404: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/prep-note-referrer-404
