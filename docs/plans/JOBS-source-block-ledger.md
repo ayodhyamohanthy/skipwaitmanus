@@ -49,16 +49,32 @@ refused — which is the clean state.
 
 ## Board gone
 
-| Tenant | Source id | Measured |
-| --- | --- | --- |
-| Coursera | 45 | board answers no roles (employer merged its listing); source marked dead 25 Dec |
-| Deel | 53 | board answers no roles; source marked dead 25 Dec |
-| Infinite | 592 | board answers no roles; source marked dead 25 Dec |
+| Tenant | Source id | Board | Measured 25 Dec 2026 | Row |
+| --- | --- | --- | --- | --- |
+| Coursera | 45 | greenhouse/`coursera` | `GET /api/companies/coursera/jobs` 500 while the row was dead; board answers 404 | dead, reason in `lastFailure` |
+| Deel | 53 | ashby/`deel` | `GET /api/companies/deel/jobs` 500 while the row was dead; board answers 404 Not Found | dead, reason in `lastFailure` |
+| Infinite | 592 | ashby/`infinite` | `GET /api/companies/infinite/jobs` 500 while the row was dead; board answers 404 Not Found | dead, reason in `lastFailure`; **still served 3 stale postings** (published 2025-06 to 2026-10, `completeness: partial`, synced 24 Dec 13:00Z) |
 
-These three were changed from failing to dead through `POST /api/admin/job-sources/:id/status` and the action returned
-`{"changed":true,"from":"failing"}` for each. At the time the action stored a status only, which is why this ledger
-exists. It now takes an optional reason and writes it to `lastFailure` (#5500), so the three rows can carry their reason
-as soon as someone sends it; until then the reason above lives here and nowhere else.
+Each row is written through `POST /api/admin/job-sources/:id/status` with `{"status":"dead","reason":"…"}`; the action
+answers `{"changed":true,"from":"…"}` and the reason lands in `lastFailure`, the column the reader's own failure strings
+use (#5500).
+
+Three things this taught, all of them defects rather than notes:
+
+- **A dead mark was overwritten.** Three rows marked dead at 09:0x read back as `failing` at 11:22 carrying the reader's
+  own `lasting: http_error (status 404)`. The sweep had selected them before the mark landed and its failure write won.
+  The mark is now a write a background pass cannot undo: `markFetchFailed` and `noteFetchFailure` return early on a
+  locked row that is `dead` (OPS-dead-source-holds), so the two writers cannot race to a different answer.
+- **A dead row answered its company's public page with a 500.** `dead` was added to the row, the admin route and the
+  migration, and left out of `jobSourceStatusSchema`, which is the shape the PUBLIC response serialises: the route read
+  the row, built the body, and failed its own parse, so `coursera`, `deel` and `infinite` answered 500 on their job
+  pages. The lesson is a rule: an enum that can be set must be checked against every schema that serialises it, not only
+  the ones that store it.
+- **Dead stopped the reads but did not close the rows a board already had.** Infinite still advertised three postings
+  for a board that answers 404, and the absence-by-pass machinery cannot retire them because it only runs on a read and
+  a dead row is never read. The mark now carries the consequence: marking a source dead closes the postings it
+  published, and a dead source serves none even before they are closed (OPS-dead-source-retire). That distinction -
+  between a status and a consequence - is the sentence worth keeping.
 
 ## Earned, for contrast
 
