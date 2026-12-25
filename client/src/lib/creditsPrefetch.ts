@@ -1,7 +1,6 @@
-// PERF-phone-budget-2500-next: sw-prefetch.js starts the seeker's credit summary with the HTML on a
-// signed-in browser, so the shell's credits pill (aria-busy while loading) and the claim-offer check do
-// not wait for the app to mount and then for the network. Two consumers read the same URL, so two early
-// answers are started; each consumer takes one once, and a stale, absent or failed answer asks normally.
+// PERF-phone-budget-2500-next: sw-prefetch.js starts the signed-in seeker's credit balance with the HTML.
+// It starts a second read for Claim offer unless the viewport is known to be below 500px, where the
+// shell hides that slot. Each answer is taken once; a stale, absent or failed answer falls back to a normal read.
 
 /** An early answer older than this is not used: the page asks the server for a fresh one. */
 export const CREDITS_PREFETCH_MAX_AGE_MS = 30_000;

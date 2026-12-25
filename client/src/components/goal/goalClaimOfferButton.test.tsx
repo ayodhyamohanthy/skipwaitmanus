@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { PLAN_FAMILY } from "@shared/planFamily";
-import { GoalClaimOfferButton, LandingClaimOfferPill, useClaimOfferPaidPlanBlocked } from "./GoalClaimOfferButton";
+import { GoalClaimOfferButton, LandingClaimOfferPill, useClaimOfferPaidPlanBlocked, useShellClaimOfferSlots } from "./GoalClaimOfferButton";
 
 vi.mock("wouter", () => ({
   useLocation: () => ["/explore", vi.fn()],
@@ -42,6 +42,73 @@ function PaidPlanProbe({
   });
   return <div data-testid="blocked">{String(blocked)}</div>;
 }
+
+async function renderFreeSeekerSlots() {
+  const fetchSpy = vi.fn(async (url: RequestInfo | URL) => {
+    if (String(url) === "/api/credits/summary?role=job_seeker") {
+      return Response.json({ summary: {
+        plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: 3, totalAvailable: 3,
+        subscriptionStatus: null, subscriptionCurrentTermEnd: null,
+      } });
+    }
+    if (String(url) !== "/api/chargebee/banded/offer") return new Response(null, { status: 404 });
+    return Response.json({
+      onSale: true, memberPlan: null,
+      plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: 5 })),
+    });
+  });
+  vi.stubGlobal("fetch", fetchSpy);
+  function ShellProbe() {
+    const { desktop, mobile } = useShellClaimOfferSlots({
+      isLoaded: true, isSignedIn: true, getToken: stableGetToken, onReferrerSurface: false,
+    });
+    return <>{desktop}{mobile}</>;
+  }
+  await act(async () => { render(<ShellProbe />); });
+  return fetchSpy;
+}
+
+describe("useShellClaimOfferSlots (BUG-4921)", () => {
+  it("checks eligibility only when the shell has room for an offer and withdraws both slots below 500px", async () => {
+    type Listener = (event: { matches: boolean }) => void;
+    const listeners = new Set<Listener>();
+    const media = {
+      matches: false,
+      addEventListener(type: string, listener: Listener) { if (type === "change") listeners.add(listener); },
+      removeEventListener(type: string, listener: Listener) { if (type === "change") listeners.delete(listener); },
+    };
+    vi.stubGlobal("matchMedia", (query: string) => {
+      expect(query).toBe("(min-width: 500px)");
+      return media;
+    });
+    const resize = (matches: boolean) => act(async () => {
+      media.matches = matches;
+      listeners.forEach(listener => listener({ matches }));
+    });
+
+    const fetchSpy = await renderFreeSeekerSlots();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+
+    await resize(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("link", { name: /^Claim offer\s*BETA$/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Claim offer" })).toBeTruthy();
+
+    await resize(false);
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    cleanup();
+    expect(listeners.size).toBe(0);
+  });
+
+  it("keeps eligibility checks and both slots when matchMedia is unavailable", async () => {
+    vi.stubGlobal("matchMedia", undefined);
+    const fetchSpy = await renderFreeSeekerSlots();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByRole("link", { name: /Claim offer/ })).toHaveLength(2);
+  });
+});
 
 describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
   it("shows on release behind EARLY_BIRD_OFFER_ENABLED and stays hidden when the switch is off", () => {
