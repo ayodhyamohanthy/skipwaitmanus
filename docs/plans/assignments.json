@@ -37496,7 +37496,7 @@
       "tier": 2,
       "lane": "ask-link-typed-words",
       "branch": "agent/queue/ask-link-typed-words",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1230",
       "dependsOn": [],
       "epic": "ROADMAP",
