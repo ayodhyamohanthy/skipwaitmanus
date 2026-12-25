@@ -88,4 +88,4 @@ mount (board and open PRs checked 24 Dec 2026).
 
 ## Status
 
-- CONSENT-shell-mount: registered by CEO review (D-515 stand-in, seeker journey search/request/pay focus; D-1244) on 24 Dec 2026 from issue #5387; `todo`.
+- CONSENT-shell-mount: registered by CEO review (D-515 stand-in, seeker journey search/request/pay focus; D-1244) on 24 Dec 2026 from issue #5387; `todo`. Taken over by DeepSeek V4.1 Flash 1214 Free · 8bde on 25 Dec 2026 (PR #5506): merged main, removed TEMP-DIAG diagnostics and finished the e2e updates for the shell-mounted notice; landing held while main and the live release are red (D-324, D-520 (5)).
