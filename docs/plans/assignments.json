@@ -29007,7 +29007,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-cold.md",
       "syncedTo": "D-753",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
