@@ -38588,6 +38588,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "Live QA run 51806660160 (25 Dec 2026, 15:24Z, git-commit=2737201df) failed the suspended step on the iPhone 16 Pro Max at getByLabel('Review account email') - 'Element not found or stale' after 45,000 ms - with the device on https://skipwait.me/, the home page; ask-and-accept passed on that device in the same file. The Galaxy reached and submitted the form in the same run, and that refusal belongs to the reviewer reset, not here. Mechanism unmeasured: either signOut(page) plus page.goto('/reviewer-sign-in') did not complete on that session, or the product redirected the reviewer away from the form. Decide it from the run's artifacts (error-context.md, BrowserStack session) before changing anything, then fix the side that is wrong. Proof is a Live QA iPhone run whose suspended-account step reaches the form and reads the rule, the call and the appeal date. No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change beyond that."
+    },
+    {
+      "id": "AGENT-ACT-referral-share-card",
+      "title": "An agent acting for a seeker cannot read, create or turn off the seeker's referral win share card: GET/POST/DELETE /api/referral-share-cards/:requestId are session-only and the agent API has no share-card route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-referral-share-card.md",
+      "tier": 2,
+      "lane": "agent-act-referral-share-card",
+      "branch": "agent/queue/agent-act-referral-share-card",
+      "status": "todo",
+      "syncedTo": "D-1275",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-referral-share-card.md",
+        "docs/plans/tasks/1477-AGENT-ACT-referral-share-card.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 25 Dec 2026 (main 1f09e6fe4, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/referral-share-cards/1 -> 401 {\"error\":\"Sign in to view your share link\"}, POST ... -> 401 {\"error\":\"Sign in to create a share card\"}, DELETE ... -> 401 {\"error\":\"Sign in to remove a share card\"}; GET /api/agent/v1/referral-share-cards/1 -> 404 {\"error\":\"Not found\"}, GET /api/agent/v1/requests/1/share-card -> 404 {\"error\":\"Not found\"}; control GET /api/agent/v1/requests/1/share-link -> 401 {\"error\":\"This agent key is not valid\"}. Code: session-only routes server/privateReferralRoutes.ts:1580 (POST), :1592 (GET), :1607 (DELETE) over server/db.ts:5769 getOrCreateReferralShareCard, :5798 getReferralShareCardState, :5804 revokeReferralShareCard; client ShareWinCard.tsx:47/58/70 and ReferralConversation.tsx:180; VITE_SHARE_WIN_CARD \"true\" at .github/workflows/deploy-pages.yml:168; SHARE-card-link merged as efd55015 (PR #5603, D-1250). Agent API: server/seekerAgentRoutes.ts has 124 /api/agent/v1 routes with share-link at :2602/:2626/:2650/:2683 and verified-history/share at :4628/:4661, none for share cards; server/seekerAgentDeps.ts:272/:512 wires shareLinks only; client/public/llms.txt:66 lists share-link and no share-card. No row or open PR covers it (board 1,570 rows, 86 open PRs, 25 Dec 2026). Fix per packet docs/plans/AGENT-ACT-referral-share-card.md: add GET/POST/DELETE /api/agent/v1/requests/:requestId/share-card over the same three db functions via new optional deps (GET any live grant -> {active, shareUrl}; POST/DELETE need the send scope, 403 AGENT_ERROR.shareCardScope; 201 new / 200 reused; {revoked}); strict requestId 400; map store errors to 404 not_available (foreign/missing), 403 eligibility message, 503 unavailable, sanitised 500; audit detail names only the request id; llms.txt + llmsTxt.test.ts; red-first tests in server/seekerAgentRequests.test.ts beside :1094. No new scope, switch, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
