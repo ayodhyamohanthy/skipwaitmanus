@@ -1,0 +1,2 @@
+import{al as o}from"./index-D3ygiE3s.js";import{s as c}from"./searchRequest-Ch8y8KCz.js";const m=!1;class n extends Error{constructor(){super("Invalid search"),this.name="CompanySearchInvalidError"}}async function p(r,e){const s=r.trim(),a=await c("/api/companies/search",new URLSearchParams({q:s}),o,{invalidError:()=>new n,signal:e});return{companies:a.companies,discovered:a.discovered??[],discoveryState:a.discoveryState,aliasFor:a.aliasFor}}export{m as C,p as f};
+//# sourceMappingURL=useCompanySearch-O1Etgu_o.js.map

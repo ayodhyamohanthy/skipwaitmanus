@@ -1,0 +1,2 @@
+import{j as r,g as t}from"./index-D3ygiE3s.js";import{p as o}from"./jobPath-BS5p9-hj.js";import p from"./JobExplorer-DEqfbK8a.js";import"./jobsResults-awIR8yx6.js";import"./jobCatalog-CZ7HcsZr.js";import"./jobFunctions-CKpW-QHz.js";import"./search-Bc3w5uFU.js";import"./jobLocation-C5ypc0do.js";function l(){if(typeof window>"u")return null;const e=window.location.pathname.replace(/^\/jobs\//,"").replace(/\/+$/,"");return o(e)?r.jsx(p,{}):r.jsx(t,{to:"/jobs",replace:!0})}export{l as default};
+//# sourceMappingURL=JobPathRedirect-CJrBYG46.js.map

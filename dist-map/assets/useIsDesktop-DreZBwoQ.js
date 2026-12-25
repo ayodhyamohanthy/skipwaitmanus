@@ -1,0 +1,2 @@
+import{r as n}from"./index-D3ygiE3s.js";function s(){const[o,i]=n.useState(()=>typeof window>"u"||typeof window.matchMedia!="function"?!0:window.matchMedia("(min-width: 641px)").matches);return n.useEffect(()=>{if(typeof window.matchMedia!="function")return;const e=window.matchMedia("(min-width: 641px)"),t=()=>i(e.matches);return t(),e.addEventListener("change",t),()=>e.removeEventListener("change",t)},[]),o}export{s as u};
+//# sourceMappingURL=useIsDesktop-DreZBwoQ.js.map

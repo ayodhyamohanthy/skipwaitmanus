@@ -1,0 +1,2 @@
+import{q as s,A as n,w as a,I as o}from"./index-D3ygiE3s.js";const t="referrer_acceptance_required",m="Messages with a referrer open after they accept your request.",c="mutual_follow_required",R=s({reason:o(c),error:a().min(1).max(300)});function E(r){const e=R.safeParse(r);return e.success?e.data:null}const u=s({reason:o(t),error:a().min(1).max(300),senderRole:n(["referrer","member"])});function d(r){const e=u.safeParse(r);return e.success?e.data:null}export{m as D,E as a,u as d,d as p};
+//# sourceMappingURL=directMessages-CchJY97Y.js.map

@@ -1,0 +1,8 @@
+/refund /refunds 301
+/refund/ /refunds 301
+/refund-policy /refunds 301
+/cancellation /cancellations 301
+/cancellation-policy /cancellations 301
+/term /terms 301
+
+/.well-known/oauth-protected-resource/* /.well-known/oauth-protected-resource 200

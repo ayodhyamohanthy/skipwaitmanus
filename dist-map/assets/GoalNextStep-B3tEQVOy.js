@@ -1,0 +1,2 @@
+import{j as e}from"./index-D3ygiE3s.js";const s="goal-next-step-heading",n="Your next step";function r({reason:t,children:a}){return e.jsxs("section",{"aria-labelledby":s,className:"border border-g-hairline p-4 gdesk:p-5",children:[e.jsx("h2",{id:s,className:"text-g-heading text-g-ink",children:n}),t?e.jsx("p",{className:"mt-2 text-g-meta text-g-ink-2",children:t}):null,a]})}export{r as G,s as a};
+//# sourceMappingURL=GoalNextStep-B3tEQVOy.js.map

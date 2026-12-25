@@ -1,0 +1,2 @@
+import{r as t}from"./index-D3ygiE3s.js";function d(e,{minVisibleMs:o=300,slowAfterMs:u=15e3}={}){const[l,r]=t.useState(!1),[c,s]=t.useState(!1),n=t.useRef(null);return t.useEffect(()=>{if(e){n.current=Date.now(),r(!0),s(!1);const i=window.setTimeout(()=>s(!0),u);return()=>window.clearTimeout(i)}s(!1);const w=n.current===null?o:Date.now()-n.current,a=Math.max(0,o-w);if(a===0){r(!1);return}const f=window.setTimeout(()=>r(!1),a);return()=>window.clearTimeout(f)},[e,o,u]),{showSkeleton:e||l,isSlow:e&&c}}export{d as u};
+//# sourceMappingURL=useSlowLoad-DI_GdMfu.js.map

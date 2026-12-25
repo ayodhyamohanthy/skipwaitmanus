@@ -1,0 +1,2 @@
+import{aH as o}from"./index-D3ygiE3s.js";const i={},E=i??{},m=E.VITE_ONE_TAP_PAY_SIGNIN==="true",s="/explore",_="/sign-in?passkeys=manage";function c(n,t,a=m){if(n===_)return _;const e=o(n,t);if(!e)return s;const r=new URL(e,t).pathname.toLowerCase().replace(/\/+$/,"");return!a&&(r==="/premium"||r.startsWith("/premium/"))?s:e}export{s as S,c as s};
+//# sourceMappingURL=seekerReturnTo-QkOSk_vY.js.map
