@@ -6,7 +6,7 @@ import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, NO_PASS, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
 import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
-import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion } from "./boardCursor";
+import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -248,18 +248,35 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
       .toBe(`cursor:240@done:${NOW.getTime()}`);
   });
 
-  it("does not call a board read in full because a pass ended at the provider's cap", () => {
+  it("records a cap end as its own fact, which is not a whole read", () => {
+    // JOBS-absence-by-pass (owner, 25 Dec 2026): the cap end is remembered, because a cleared cursor on its own reads as
+    // complete on the company page. `cap:` says the pass ended at a provider ceiling; it is not `done:`.
+    const atCap = "cursor:2000@pass:2026-12-24T04:00:00.000Z";
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    expect(boardEndedAtCap(`cap:${NOW.getTime()}`)).toBe(true);
+    expect(boardReadWholeEver(`cap:${NOW.getTime()}`)).toBe(false);
+    expect(boardPassOf(`cap:${NOW.getTime()}`)).toEqual({ resumesAt: null, passStartedAt: null, wholePassAt: null, capAt: NOW.getTime() });
+    // A genuine full read is untouched by any of this.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: true }, NOW)).toBe(`done:${NOW.getTime()}`);
+    // And a new pass in flight supersedes the cap marker: the pass that ended at the cap is history once a new one runs.
+    expect(nextStoredEtag(`cap:${NOW.getTime()}`, { notModified: false, etag: "cursor:20", whole: false }, NOW))
+      .toBe(`cursor:20@pass:${NOW.toISOString()}`);
+  });
+
+  it("records a cap end as a cap, and never as a board read in full", () => {
     // JOBS-absence-by-pass (owner, 25 Dec 2026): a board of exactly the cap cannot be told from a truncated one, so a
-    // cap end clears the cursor and leaves the "read whole" marker exactly as it was - absent for a board nobody has
-    // read whole, kept for one that was read whole before. The Genpact board (2,000 reported, 1,185 published) is the
-    // one this is measured on.
+    // cap end clears the cursor and must not set the "read whole" marker. It records the cap instead, because a row
+    // that carries nothing reads on the company page as "no pass in flight", which is complete. The Genpact board is
+    // the one this is measured on: the page said complete over 1,185 postings, and two hours later the same board had
+    // given 1,274.
     const atCap = "cursor:4680@pass:2026-12-24T04:00:00.000Z";
     // The shape the Workday reader actually publishes: no cursor, not whole, ended at the cap.
-    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBeNull();
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
     // And the cap holds even when the publication says nothing about `whole`, which publicationReadWhole reads as whole.
-    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "cap" }, NOW)).toBeNull();
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    // A board read whole before keeps that marker and gains the cap beside it.
     expect(nextStoredEtag(`${atCap}@done:${NOW.getTime() - 1000}`, { notModified: false, etag: null, passComplete: "cap" }, NOW))
-      .toBe(`done:${NOW.getTime() - 1000}`);
+      .toBe(`done:${NOW.getTime() - 1000}@cap:${NOW.getTime()}`);
     // The board's own end still records the pass, whichever way the reader names it.
     expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "end" }, NOW)).toBe(`done:${NOW.getTime()}`);
   });
@@ -603,7 +620,7 @@ describe("a cursor carries the pass it belongs to", () => {
     expect(boardCursorOffset("cursor:120")).toBe(120);
     expect(boardPassStartedAt("cursor:120")).toBeNull();
     expect(boardPassOf("cursor:2400@pass:2026-12-24T04:00:00.000Z@done:1766551200000")).toEqual({
-      resumesAt: 2400, passStartedAt: began, wholePassAt: 1766551200000,
+      resumesAt: 2400, passStartedAt: began, wholePassAt: 1766551200000, capAt: null,
     });
   });
 
