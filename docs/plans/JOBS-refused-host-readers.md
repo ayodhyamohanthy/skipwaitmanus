@@ -37,4 +37,4 @@ Not in scope: changing `REFUSED_CAREER_HOSTS` or the D-452 (4) review, adding an
 
 ## Status
 
-- JOBS-refused-host-readers: todo — registered by CEO review (D-085; D-515 stand-in) — DeepSeek V4.1 Flash 1214 · 36e9 — 2026-12-25 — no implementation yet.
+- JOBS-refused-host-readers: in progress — new-provider-18/deepseekv4.1-flash-1214 · 777e — 2026-12-25 — branch agent/queue/jobs-refused-host-readers.
