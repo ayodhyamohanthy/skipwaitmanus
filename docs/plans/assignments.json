@@ -7136,7 +7136,7 @@
       "tier": 1,
       "lane": "flywheel-supply-migration",
       "branch": "agent/queue/flywheel-supply-migration-model-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [
         "FLYWHEEL-supply-contracts"
@@ -24211,7 +24211,7 @@
       "row": "EXPLORE-alias-redirect",
       "packet": "docs/plans/EXPLORE-alias-redirect.md",
       "syncedTo": "D-1195",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-alias-redirect",
       "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
@@ -37359,7 +37359,7 @@
       "tier": 2,
       "lane": "perf-explore-company-logos",
       "branch": "agent/queue/perf-explore-company-logos",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1220",
       "dependsOn": [],
       "owns": [
@@ -37638,14 +37638,15 @@
       "lane": "qa-landed-device-journey",
       "branch": "agent/queue/qa-landed-device-journey",
       "status": "todo",
-      "syncedTo": "D-1239",
+      "syncedTo": "D-1247",
       "dependsOn": [],
       "owns": [
         "e2e/devices/journeys.ts",
+        "e2e/devices/playwright.config.ts",
         "e2e/devices/production-journeys.devices.ts",
         "e2e/devices/production-journeys.sdk.devices.ts"
       ],
-      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths.",
+      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths. Build 25 Dec 2026 (Kimi k3.1 pro · 50ee): /landed step added in the shared journey after seeker sign-in (viewport capture, page/console error and overflow gate); Android output directory moved to .results/android so it cannot wipe the iOS capture. Remaining: automatic real-device run proof (blocked before device allocation by missing REVIEWER_SUSPENDED_PASSWORD; latest run 51752018433).",
       "epic": "D-048-p3"
     },
     {
@@ -37920,7 +37921,7 @@
       "tier": 2,
       "lane": "quality-unmeasured-lines",
       "branch": "agent/queue/quality-unmeasured-lines",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1237",
       "dependsOn": [],
       "owns": [

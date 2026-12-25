@@ -49,4 +49,4 @@ Not in scope: the landing score (#5047), the /jobs score (#5051), the job page's
 
 ## Status
 
-- PERF-job-page-perf: todo — registered by the D-1235 CEO review (docs only); no build yet.
+- PERF-job-page-perf: in progress — DeepSeek V4.1 Flash · 91f3 — 2026-12-25 — branch agent/queue/perf-job-page-perf (step 1: the job Pages Function inlines the served snapshot's critical CSS and loads the 42 KiB app stylesheet asynchronously; the snapshot still paints, the sheet still applies, and a no-JS link delivers it. Local mobile Lighthouse simulated 4G: LCP 1243 → 950 ms, performance 98 → 98/99. Production before, 25 Dec, worst of three: 73, LCP 5.6 s, TBT 72 ms, after the render-blocking stylesheet's ~750 ms; after measurement pending deploy).
