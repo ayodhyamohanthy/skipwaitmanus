@@ -37565,7 +37565,7 @@
       "packet": "docs/plans/QA-device-hit-checks.md",
       "tier": 2,
       "lane": "qa-device-hit-checks",
-      "branch": "agent/queue/qa-device-hit-checks",
+      "branch": "agent/queue/qa-device-hit-checks-20261225",
       "status": "todo",
       "syncedTo": "D-1238",
       "dependsOn": [],
