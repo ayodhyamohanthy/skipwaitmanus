@@ -1,2 +1,0 @@
-function u(e,t){const o=new AbortController;let n=!1;const i=setTimeout(()=>{n=!0,o.abort()},e),r=()=>{clearTimeout(i),o.abort()};return t&&(t.aborted?r():t.addEventListener("abort",r,{once:!0})),{signal:o.signal,didTimeOut:()=>n,done:()=>{clearTimeout(i),t?.removeEventListener("abort",r)}}}function s(e){const t=new AbortController;return setTimeout(()=>t.abort(new DOMException("The operation timed out.","TimeoutError")),e),t.signal}export{s as t,u as w};
-//# sourceMappingURL=abortSignals-BihIIb71.js.map

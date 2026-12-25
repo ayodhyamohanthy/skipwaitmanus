@@ -1,1 +1,0 @@
-{"version":3,"file":"chargebeeCheckout-C-f_wD_Z.js","sources":["../../client/src/lib/chargebeeCheckout.ts"],"sourcesContent":["export function openChargebeeCheckout(url: string): void {\n  window.location.assign(url);\n}\n"],"names":["openChargebeeCheckout","url"],"mappings":"AAAO,SAASA,EAAsBC,EAAmB,CACvD,OAAO,SAAS,OAAOA,CAAG,CAC5B"}

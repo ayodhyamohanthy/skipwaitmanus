@@ -1,2 +1,0 @@
-const i="skipwait:install-success";let a=!1;function r(){typeof window>"u"||(a=!0,window.dispatchEvent(new Event(i)))}function o(){const e=a;return a=!1,e}function u(...e){const n=new Map;for(const t of e)for(const s of t)n.set(s.id,Math.max(n.get(s.id)??0,s.unreadMessageCount));return Array.from(n.values()).reduce((t,s)=>t+s,0)}async function c(e,n=navigator){if(!(e!==null&&(!Number.isSafeInteger(e)||e<0)))try{e===null||e===0?await n.clearAppBadge?.():await n.setAppBadge?.(e)}catch{}}export{i as I,u as i,r as n,o as t,c as u};
-//# sourceMappingURL=appBadge-BQLMJq-P.js.map

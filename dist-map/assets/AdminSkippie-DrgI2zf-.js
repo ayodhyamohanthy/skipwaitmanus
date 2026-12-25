@@ -1,3 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/GoalAdminSkippie-CkSdz33b.js","assets/index-D3ygiE3s.js","assets/index-gK_dCs0A.css","assets/GoalNextStep-B3tEQVOy.js","assets/GoalStatus-DMtVrqZd.js","assets/AdminGoalFrame-CoXe1lEP.js","assets/pageTitle-5dWwHMYm.js","assets/seo-C4tKBizf.js","assets/publicRoutes-DptyjSoj.js","assets/landingMeta-CfYTkMAP.js","assets/moneyCopy-Bmjfe0t3.js","assets/referral-WPYz5tUA.js"])))=>i.map(i=>d[i]);
-import{j as e,r as i,_ as r}from"./index-D3ygiE3s.js";const t=i.lazy(()=>r(()=>import("./GoalAdminSkippie-CkSdz33b.js"),__vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11])));function a(){return e.jsx(i.Suspense,{fallback:null,children:e.jsx(t,{})})}export{a as default};
-//# sourceMappingURL=AdminSkippie-DrgI2zf-.js.map

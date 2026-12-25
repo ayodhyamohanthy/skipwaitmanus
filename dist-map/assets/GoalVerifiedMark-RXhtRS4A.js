@@ -1,2 +1,0 @@
-import{j as e,c as s}from"./index-D3ygiE3s.js";import{B as n}from"./badge-check-ifrFU0HL.js";function x({children:a,as:r="p",className:i,mutedText:t=!1}){return e.jsxs(r,{"data-testid":"goal-verified-mark",className:s("flex items-center gap-1.5 text-g-meta",t?"text-g-ink-2":"text-g-trust",i),children:[e.jsx(n,{"aria-hidden":"true",className:s("size-4 shrink-0",t&&"text-g-trust"),strokeWidth:1.75}),a]})}export{x as G};
-//# sourceMappingURL=GoalVerifiedMark-RXhtRS4A.js.map

@@ -1,2 +1,0 @@
-import{t as a}from"./index-BkkpU8SG.js";const s={theme:"light",className:"toaster group g-scope",style:{"--normal-bg":"var(--g-surface)","--normal-text":"var(--g-ink)","--normal-border":"var(--g-control-edge)","--border-radius":"8px",fontFamily:"var(--g-font-sans)"}};function e(r,o){return a.error(r,{...o,classNames:{icon:"text-g-crimson"}})}export{s as G,e as g};
-//# sourceMappingURL=goalToaster-D2rH4Lzd.js.map
