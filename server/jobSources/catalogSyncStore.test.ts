@@ -116,7 +116,10 @@ describe("locked catalog source snapshot", () => {
     expect(fixture.rows(companyJobSources)[0]).toMatchObject(response === "failure"
       ? { status: "failing", etag: null, lastCount: null, lastFetchedAt: null, updatedAt: NOW }
       : { status: "verified", lastCount: response === "full" ? 2 : null, lastFetchedAt: NOW, updatedAt: NOW });
-    if (response !== "full") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs));
+    if (response === "failure") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs));
+    // A 304 is the board's complete list, unchanged: the postings are still on it, so they are still seen and
+    // lastSeenAt moves to this pass. Nothing else about the row moves.
+    if (response === "304") expect(fixture.rows(catalogJobs)).toEqual(fixtureFor().rows(catalogJobs).map(row => ({ ...row, lastSeenAt: NOW })));
   });
 
   it("derives successful status from the locked row and leaves unverified sources unverified", async () => {
@@ -555,18 +558,20 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       dedupeKey: computeJobDedupeKey({ companyId: 3, title: "Role 1", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://careers.example.test/jobs/1" }),
     });
     expect(rows.find(row => row.id === 1001)?.dedupeKey).not.toBe("old-key");
-    expect(rows.find(row => row.id === 1002)).toEqual(seedRow(same));
+    // The row the parser reads the same is not rewritten, but the 304 did return it: lastSeenAt moves.
+    expect(rows.find(row => row.id === 1002)).toEqual({ ...seedRow(same), lastSeenAt: NOW });
     expect(rows.find(row => row.id === 1003)).toEqual(seedRow(closed));
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: source.etag, lastCount: 2, status: "verified", lastFetchedAt: NOW });
   });
 
-  it("writes nothing on a 304 when every stored row already matches or no rows are stored", async () => {
+  it("writes no job content on a 304, sights the rows the board still holds, and writes nothing at all when none are stored", async () => {
     const same = storedJob(1);
     const fixture = fixtureWith([same]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
     expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
-    expect(fixture.rows(catalogJobs)).toEqual([seedRow(same)]);
+    // The bytes are untouched and the sighting is the only write; it leaves updatedAt where it was.
+    expect(fixture.rows(catalogJobs)).toEqual([{ ...seedRow(same), lastSeenAt: NOW }]);
     const empty = fixtureWith([]);
     database.getDb.mockResolvedValue(empty.db);
     const emptyStore = await createDrizzleCatalogSyncStore();
