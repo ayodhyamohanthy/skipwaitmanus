@@ -38223,6 +38223,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1259: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
+    },
+    {
+      "id": "PICKER-local-state-batch",
+      "title": "localState spawns one git status per checked-out branch and one rev-parse per local branch on every pick: batch the ref reads and skip the status reads on merged branches that localSyncIssues never reads (297 status spawns, 222 on merged branches, on the shared clone's 357 branches and 535 worktrees)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-local-state-batch.md",
+      "tier": 2,
+      "lane": "picker-local-state-batch",
+      "branch": "agent/queue/picker-local-state-batch",
+      "status": "todo",
+      "syncedTo": "D-1264",
+      "dependsOn": [],
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskLocalStateCost.test.ts",
+        "docs/plans/PICKER-local-state-batch.md",
+        "docs/plans/tasks/1471-PICKER-local-state-batch.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1264 CEO review (D-085, D-515 stand-in, D-520): a live picker claim on the shared clone started 14:32 IST and exited 15:40:42 IST (68 min 34 s); the Node inspector paused it at 15:37 (elapsed 1:05:36) and again about a minute later, both in localState at scripts/next-task.mjs:1384 (read('-C', path, 'status', '--porcelain')). Layout then: 535 worktrees, 357 local branches, 297 checked out in a worktree, 222 of those 297 merged into origin/main. Measured: status --porcelain 0.170-0.663 s over five sampled worktrees (mean 0.373 s; one sample during the run 1.006 s), rev-parse 0.019 s mean; 297 status spawns ~111 s at the mean before CPU contention. Code (scripts/next-task.mjs:1370-1397 on main 17a887f1a): one status spawn per worktree-backed local branch, one rev-parse --verify -q refs/heads/<branch> per local branch, then two spawns per dirty/ahead row (origin ref, merge-base --is-ancestor). localSyncIssues (scripts/nextTaskCore.mjs:2240-2243) returns at its merged check before reading dirty, and all three localState call sites (1900, 2079, 2169) pass local only there, so 222 of the 297 status spawns are unused. PICKER-claim-cost (done) batched only the unpublished counts and kept every dirty check; no open row or PR covers these spawns. Fix per packet docs/plans/PICKER-local-state-batch.md: read current tips once (second for-each-ref refs/heads, with today's rev-list fallback when a branch moved and a per-branch fallback when the read is unreadable), read origin refs once (for-each-ref refs/remotes/origin) and the merged set once (for-each-ref --merged refs/remotes/origin/main refs/heads), with per-branch fallbacks so an unknown never reads as merged; skip status --porcelain for branches merged into origin/main, keep it for every unmerged worktree-backed branch; preserve local rows, mainBehind and localSyncIssues output. Red-first real-git tests in scripts/nextTaskLocalStateCost.test.ts: zero status calls for merged worktree branches and one for each unmerged, batched read counts pinned, identical local/localSyncIssues results, moved-during-scan old count, unreadable-read fallback, missing origin/main; measure spawn counts and wall time before/after on the shared-clone layout. No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-local-state-batch.md."
     }
   ]
 }
