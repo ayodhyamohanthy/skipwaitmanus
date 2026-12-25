@@ -22,3 +22,4 @@
 ## Status
 
 - CI-pr-unit-changed-scripts: todo — registered by CEO review (D-1242) — DeepSeek V4.1 Flash 1214 · b98e — 2026-12-24 — no implementation yet.
+- CI-pr-unit-changed-scripts: in progress — new-provider-18/deepseekv4.1-flash-1214 · 71c2 — 2026-12-25 — branch agent/queue/ci-pr-unit-changed-scripts

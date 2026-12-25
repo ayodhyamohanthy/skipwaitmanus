@@ -49,3 +49,5 @@ Own only `client/src/components/referrer-home/ReferrerDmKit.tsx`, `client/src/co
 ## Status
 
 23 Dec 2026: CEO review (D-515, D-085) registered the task. Implementation and live proof pending.
+
+- REFER-dm-kit-copy: in progress — Claude Code · 7b00 — 2026-12-25 — branch agent/queue/refer-dm-kit-copy
