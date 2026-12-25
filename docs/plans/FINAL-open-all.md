@@ -63,7 +63,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` true (`wrangler.jsonc:114`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026) | `PRIVACY-erasure-release` (owner; the switch is already on and the row keeps the acceptance and the legal disposition; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
-| Free allowance verified card (D-079, D-219 (3)) | built: hosted card page, webhook, validation heal and the client entry point on main (PR #4822, `af678ec59`, `FREE-credits-card-build` done); the server lock is still retired and is restored by `FREE-credits-card-gate` (D-1253) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION=true` (`wrangler.jsonc:121`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD=true` (`shared/planFamily.ts:102`) | `FREE-credits-card-gate` (D-1253, todo: restore the locked Free cycle and `freeCreditsLocked` under the on switch), then `FREE-credits-card-release` (D-939/D-1126/D-1253, owner: Chargebee TEST-site QA, live readback and the recorded yes; the flip is already live) |
+| Free allowance verified card (D-079, D-219 (3)) | built: hosted card page, webhook, validation heal and the client entry point on main (PR #4822, `af678ec59`, `FREE-credits-card-build` done); the server lock is still retired and is restored by `FREE-credits-card-gate` (D-1256) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION=true` (`wrangler.jsonc:121`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD=true` (`shared/planFamily.ts:102`) | `FREE-credits-card-gate` (D-1256, todo: restore the locked Free cycle and `freeCreditsLocked` under the on switch), then `FREE-credits-card-release` (D-939/D-1126/D-1256, owner: Chargebee TEST-site QA, live readback and the recorded yes; the flip is already live) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -523,7 +523,7 @@ Recounted on main `d1a2bdb0f`, over the same switch set as §5.13. There is stil
 
 
 
-### 5.15 December 25 recount: no dark switch, and one turned-on switch whose rule was copy only (D-481, D-1253)
+### 5.15 December 25 recount: no dark switch, and one turned-on switch whose rule was copy only (D-481, D-1256)
 
 Recounted on main `e351ea781`, over the same switch set as §5.11–§5.14 — the `= false` constants in `shared/`, `server/`
 and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example`
@@ -553,7 +553,7 @@ reads. There is still **no switched-off feature without a finishing row or a rec
   says "verified card required" (`16db0a40e`). But the server lock D-127 retired was never restored:
   `openCycleTx` (`server/creditCycles.ts:64-80`) grants the three free referrals without a card,
   `creditSummaryFromWallet` (`server/db.ts:6360`) hardcodes `freeCreditsLocked: false`, so `isFreeCardLocked`
-  (`SeekerCreditsCard.tsx:82`) is never true and the restored "Validate your card" action never shows. D-1253
+  (`SeekerCreditsCard.tsx:82`) is never true and the restored "Validate your card" action never shows. D-1256
   registers Tier 2 `FREE-credits-card-gate` (todo) to restore the lock under the on switch, and keeps
   `FREE-credits-card-release` at `owner` for the Chargebee TEST-site QA, live readback and the recorded yes. §0's
   account-deletion and free-allowance switch cells are corrected.

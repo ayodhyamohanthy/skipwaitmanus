@@ -31948,14 +31948,14 @@
     },
     {
       "id": "FREE-credits-card-release",
-      "title": "Release the D-219 (3) verified-card rule for the free allowance: the switch and constant are already on (RELEASE-nine-switches, 2dee7b0a9); prove the re-gated flow on the Chargebee TEST site, read it back live and record the owner's yes (D-219 (3), D-079, D-481, D-1126, D-1253)",
+      "title": "Release the D-219 (3) verified-card rule for the free allowance: the switch and constant are already on (RELEASE-nine-switches, 2dee7b0a9); prove the re-gated flow on the Chargebee TEST site, read it back live and record the owner's yes (D-219 (3), D-079, D-481, D-1126, D-1256)",
       "row": "ROADMAP",
       "packet": "docs/plans/FREE-credits-card-release.md",
       "tier": 1,
       "lane": "free-credits-card-release",
       "branch": "agent/queue/free-credits-card-release",
       "status": "owner",
-      "syncedTo": "D-1253",
+      "syncedTo": "D-1256",
       "dependsOn": [],
       "owns": [
         "wrangler.jsonc",
@@ -31969,7 +31969,7 @@
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip. D-1253: the flip already happened — RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, and the client entry point landed as PR #4822 (af678ec59, FREE-credits-card-build done). What remains is the proof and the recorded yes; the server lock behind the on switch is restored by FREE-credits-card-gate (D-1253); syncedTo D-1253."
+      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip. D-1256: the flip already happened — RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, and the client entry point landed as PR #4822 (af678ec59, FREE-credits-card-build done). What remains is the proof and the recorded yes; the server lock behind the on switch is restored by FREE-credits-card-gate (D-1256); syncedTo D-1256."
     },
     {
       "id": "FREE-credits-card-build",
@@ -38075,7 +38075,7 @@
       "lane": "free-credits-card-gate",
       "branch": "agent/queue/free-credits-card-gate",
       "status": "todo",
-      "syncedTo": "D-1253",
+      "syncedTo": "D-1256",
       "dependsOn": [],
       "owns": [
         "server/creditCycles.ts",
@@ -38088,7 +38088,7 @@
         "docs/plans/tasks/1468-FREE-credits-card-gate.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1253: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
+      "note": "D-1256: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
     }
   ]
 }

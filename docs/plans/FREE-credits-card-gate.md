@@ -1,11 +1,11 @@
-# FREE-credits-card-gate: restore the D-219 (3) verified-card lock under the on switch (D-1253)
+# FREE-credits-card-gate: restore the D-219 (3) verified-card lock under the on switch (D-1256)
 
 | Field | Value |
 |---|---|
 | Task / tier | `FREE-credits-card-gate` / Tier 2 |
 | Lane / branch | `free-credits-card-gate` / `agent/queue/free-credits-card-gate` |
 | Packet | `docs/plans/FREE-credits-card-gate.md` |
-| Checked | main `e351ea781`, D-1253 |
+| Checked | main `e351ea781`, D-1256 |
 | Depends on | none (`FREE-credits-card-build` is done and its entry point is on main) |
 
 ## Why
@@ -18,7 +18,7 @@ The lock behind that copy is still the one D-127 deleted (`20c9d3769`):
 - The client entry point restored by `FREE-credits-card-build` (PR #4822, `af678ec59`) shows `CardValidationAction` only when `isFreeCardLocked` is true (`SeekerCreditsCard.tsx:82`, `PlansV2.tsx:95,105`); because the server never reports locked, `/plans` always shows "Start with 3 free" and "Validate your card" never appears.
 - `server/creditCycles.cardValidation.test.ts:29-37` and `server/db.cardValidation.test.ts:49-61` pin D-127's retirement.
 
-Full evidence: D-1253 (1).
+Full evidence: D-1256 (1).
 
 **The person's moment (D-454).** A seeker reads that the three free referrals need a verified card, or sees no request for one and wonders whether their free month is actually active. One truthful state is shown in both places (Hirsh, Mar & Peterson 2012: uncertainty about a cost is reduced by a plain statement of what is required and what is free).
 
@@ -65,5 +65,5 @@ Full evidence: D-1253 (1).
 
 ## Status
 
-- FREE-credits-card-gate: todo — registered by D-1253 — CEO review — 2026-12-25.
+- FREE-credits-card-gate: todo — registered by D-1256 — CEO review — 2026-12-25.
 - The owner's release leg (Chargebee TEST-site QA, live readback and the recorded yes) stays on `FREE-credits-card-release` (`docs/plans/FREE-credits-card-release.md`).
