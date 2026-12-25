@@ -594,7 +594,7 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-test-inbox-signin",
-      "branch": "agent/queue/qa-test-inbox-signin-2",
+      "branch": "agent/queue/qa-test-inbox-signin-2-20261225",
       "status": "todo",
       "syncedTo": "D-1194",
       "dependsOn": [
