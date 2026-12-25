@@ -727,3 +727,35 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     ]);
   });
 });
+
+// JOBS-last-seen (owner, 25 Dec 2026): writeJobs writes new, edited and reopened rows and nothing else, so an
+// unchanged posting used to keep the lastSeenAt it was inserted with. The column recorded edits, not sightings,
+// and the retire rule, best-bets ordering and a job page's validThrough all believed it. Measured on live: four
+// boards synced at 10:00 while their postings carried lastSeenAt from 21 to 155 hours earlier.
+describe("JOBS-last-seen: a sighting is not a change", () => {
+  const openRows = (fixture: ReturnType<typeof fixtureFor>) =>
+    fixture.rows(catalogJobs).filter(row => row.closedAt === null).sort((a, b) => a.id - b.id);
+
+  it("moves lastSeenAt on a second sync that changes nothing, and leaves updatedAt alone", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    expect(await syncOneSource(source, store, NOW, async () => fullResponse())).toMatchObject({ ok: true });
+    const afterFirst = openRows(fixture);
+    expect(afterFirst.length).toBeGreaterThan(0);
+    expect(afterFirst.every(row => row.lastSeenAt?.getTime() === NOW.getTime())).toBe(true);
+    const editsAfterFirst = afterFirst.map(row => row.updatedAt?.getTime());
+
+    // The same board again, three hours later, returning the same postings: nothing about them has changed.
+    const LATER = new Date(NOW.getTime() + 3 * 60 * 60_000);
+    expect(await syncOneSource({ ...source, etag: '"replacement"', lastFetchedAt: NOW }, store, LATER, async () => fullResponse('"replacement"')))
+      .toMatchObject({ ok: true });
+    const afterSecond = openRows(fixture);
+
+    // Seen again, so the sighting moved...
+    expect(afterSecond.map(row => row.lastSeenAt?.getTime())).toEqual(afterSecond.map(() => LATER.getTime()));
+    // ...and nothing about the row changed, so the edit stamp did not move with it.
+    expect(afterSecond.map(row => row.updatedAt?.getTime())).toEqual(editsAfterFirst);
+  });
+});

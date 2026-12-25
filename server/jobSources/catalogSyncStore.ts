@@ -426,13 +426,15 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
  * their postings carried lastSeenAt from 21 to 155 hours before.
  *
  * One statement per chunk over the ids the read returned, never a write per row: a sweep visits every posting
- * on a board and a per-row write would turn a cheap pass into a load problem. `updatedAt` is deliberately not
- * touched - that column means "changed", this one means "seen", and they are different facts.
+ * on a board and a per-row write would turn a cheap pass into a load problem. `updatedAt` is assigned to
+ * itself so the sighting does not register as a change: the column is `ON UPDATE CURRENT_TIMESTAMP`, so
+ * without that assignment MySQL would bump it on every sweep and "changed" would collapse into "seen" again,
+ * from the other side.
  */
 async function markSeen(tx: CatalogTx, sourceId: number, externalIds: readonly string[], now: Date): Promise<void> {
   if (externalIds.length === 0) return;
   for (let start = 0; start < externalIds.length; start += JOB_CATALOG_WRITE_CHUNK) {
-    await tx.update(catalogJobs).set({ lastSeenAt: now })
+    await tx.update(catalogJobs).set({ lastSeenAt: now, updatedAt: catalogJobs.updatedAt })
       .where(and(eq(catalogJobs.sourceId, sourceId), inArray(catalogJobs.externalId, externalIds.slice(start, start + JOB_CATALOG_WRITE_CHUNK))));
   }
 }
