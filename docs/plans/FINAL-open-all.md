@@ -61,9 +61,9 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Suggesting a company (`/api/company-suggestions`) | built and live | on | `QA-final-safety` |
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
 | Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
-| Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `PRIVACY-erasure-release` (owner; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
+| Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` true (`wrangler.jsonc:114`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026) | `PRIVACY-erasure-release` (owner; the switch is already on and the row keeps the acceptance and the legal disposition; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
-| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111 — `MERGEABLE`, checks `SUCCESS`, still a draft because its row is the owner's) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-build` (D-1126, todo: land the entry point behind the off switch), then `FREE-credits-card-release` (D-939, owner: the flip after the Chargebee TEST-site QA and the owner's yes) |
+| Free allowance verified card (D-079, D-219 (3)) | built: hosted card page, webhook, validation heal and the client entry point on main (PR #4822, `af678ec59`, `FREE-credits-card-build` done); the server lock is still retired and is restored by `FREE-credits-card-gate` (D-1253) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION=true` (`wrangler.jsonc:121`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD=true` (`shared/planFamily.ts:102`) | `FREE-credits-card-gate` (D-1253, todo: restore the locked Free cycle and `freeCreditsLocked` under the on switch), then `FREE-credits-card-release` (D-939/D-1126/D-1253, owner: Chargebee TEST-site QA, live readback and the recorded yes; the flip is already live) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -520,3 +520,43 @@ Recounted on main `d1a2bdb0f`, over the same switch set as §5.13. There is stil
 - **Client fixes and the web deploy.** The web deploys the commit the live API serves (REL-web-follows-api).
   - While main was red (15:12–16:22 UTC), the two dispatched API deploys for `c1ab0fadf` and `cccb00bec` stopped after resolving their target. Client-only fixes from that hour (job-page CLS `c1ab0fadf`, Send focus #5417) therefore ride on the `bcff1ab31` API rollout that was running at this recount.
   - The general case, a catch-up skipped and never raised again, is `DEPLOY-web-catch-up-no-retry` (done). No new row is needed.
+
+
+
+### 5.15 December 25 recount: no dark switch, and one turned-on switch whose rule was copy only (D-481, D-1253)
+
+Recounted on main `e351ea781`, over the same switch set as §5.11–§5.14 — the `= false` constants in `shared/`, `server/`
+and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example`
+switches, the `server/billingSettings.ts` flags, every `*_ENABLED` name read in code and every `VITE_*` flag the client
+reads. There is still **no switched-off feature without a finishing row or a recorded deliberate-off decision**.
+
+- **Off in production.** The only `false` values in production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design),
+  `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` (`GROUP-release`, owner) and `VITE_REASONS_COACH_ENABLED`
+  (`REASONS-coach-release`, owner; the server flag is on — the deliberate hide §5.14 records). The off code constants
+  are `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`), `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`),
+  `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`) and `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`), plus
+  the deliberately off `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`,
+  `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` and `REVIEWER_LOGIN_ENABLED`.
+  `GROUP_DELEGATED_SEND_ENABLED` stays under the off Group Plan (`GROUP-release`). No new dark switch.
+- **The nine-switch release stands.** `RELEASE-nine-switches` (`2dee7b0a9`, 23 Dec 2026, owner order: "all nine
+  built-but-off features go live") set nine switches `true` in `wrangler.jsonc` and the client build env. Their
+  owner rows (`ERASURE_COMPLETION_ENABLED` → `PRIVACY-erasure-release`, `AGENT_PAYMENT_GRANTS_ENABLED` →
+  `AGENT-PAY-release`, `WEB_PUSH_ENABLED` → `PUSH-notifications`, `REASONS_COACH_ENABLED` →
+  `REASONS-coach-release`, `REFERRER_CONTINUITY_ENABLED`/`REFERRER_EMPLOYMENT_CHANGE_ENABLED` →
+  `D-057-referrer-continuity.release`/`.employment-release`, `DEMO_TEST_BILLING_ENABLED` →
+  `QA-demo-test-billing-release`, `FREE_CREDITS_REQUIRE_CARD_VALIDATION` → below) stay open for their acceptance
+  proofs and owner yes, not for a flip that already happened.
+- **The defect this recount found: one turned-on switch whose rule is copy only.** `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+  is `true` in `wrangler.jsonc:121` and `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` is `true` in
+  `shared/planFamily.ts:102` since `2dee7b0a9`, so live `/pricing` says "with a verified card" and live `/plans`
+  says "verified card required" (`16db0a40e`). But the server lock D-127 retired was never restored:
+  `openCycleTx` (`server/creditCycles.ts:64-80`) grants the three free referrals without a card,
+  `creditSummaryFromWallet` (`server/db.ts:6360`) hardcodes `freeCreditsLocked: false`, so `isFreeCardLocked`
+  (`SeekerCreditsCard.tsx:82`) is never true and the restored "Validate your card" action never shows. D-1253
+  registers Tier 2 `FREE-credits-card-gate` (todo) to restore the lock under the on switch, and keeps
+  `FREE-credits-card-release` at `owner` for the Chargebee TEST-site QA, live readback and the recorded yes. §0's
+  account-deletion and free-allowance switch cells are corrected.
+- **Open bug and incident issues (29).** Every open issue labelled bug or incident has a merged fix or a live
+  `agent/bug/<n>` branch (checked 25 Dec 2026), so none is unowned; the ones whose fix merged stay open only for the
+  live proof D-409 asks of the filer and hold no build. No new row is needed.
