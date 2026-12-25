@@ -58,3 +58,5 @@ No other files are in this row. `server/dailyMoneyCheck.ts` was last changed by 
 ## Status
 
 - MONEY-check-banded-group-scan: todo — registered by CEO review (D-1255), 25 Dec 2026 — main `f90f45ce6`; supersedes the unlanded D-1083 registration in PR #4575.
+
+- MONEY-check-banded-group-scan: in progress — Claude Sonnet 4.5 · b607 — 2026-12-25 — branch agent/queue/money-check-banded-group-scan.
