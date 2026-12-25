@@ -19728,7 +19728,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider-independent-seat-proof",
+      "branch": "agent/queue/group-provider-independent-seat-proof-20261225",
       "status": "todo",
       "syncedTo": "D-1166",
       "dependsOn": [
