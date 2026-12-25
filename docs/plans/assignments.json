@@ -16567,7 +16567,7 @@
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
-      "syncedTo": "D-1252",
+      "syncedTo": "D-1256",
       "dependsOn": [
         "PREP-note-referrer-404",
         "QA-landed-device-journey"
@@ -16578,9 +16578,11 @@
         "client/src/pages/goal/seeker-small/GoalLanded.tsx",
         "client/src/test/goalDesignRatchet.baseline.json",
         "scripts/liveQaJourneyBrowser.mjs",
-        "scripts/liveQaJourneyBrowser.test.ts"
+        "scripts/liveQaJourneyBrowser.test.ts",
+        "scripts/live-qa-journeys.mjs",
+        "scripts/liveQaJourneys.test.ts"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty. Takeover 25 Dec 2026 (Kimi k3.1 pro · 50ee): code already on main as PR #2126 `caa06fb96`; focused request-state/landed/retirement/ratchet/boundary suites 29/29 pass. Canonical live-qa journeys verified through the accepted 1280 capture after the prep-note fix; the accepted capture then failed on the helper's 10s networkidle timeout. D-344(8) allows taking the unowned scripts/liveQaJourneyBrowser.mjs + test (OPS-live-qa-journeys done): the bounded idle wait is now best-effort before the existing ready-selector/error gates, red-first tests 145/145. Remaining: rerun journeys to capture /landed at 1280 and 390, and the real-device /landed leg (QA-landed-device-journey, blocked before allocation on REVIEWER_SUSPENDED_PASSWORD).",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty. Takeover 25 Dec 2026 (Kimi k3.1 pro · 50ee): code already on main as PR #2126 `caa06fb96`; focused request-state/landed/retirement/ratchet/boundary suites 29/29 pass. Canonical live-qa journeys run 51771378235 on API e351ea78/web b7fd1ba9 passed accepted-1280 and accepted-390 with the merged best-effort idle wait (PR #5579), then failed seeker-accepted-1280 on 404 GET /api/giving-card/request/313, the documented D-557 404 when the referrer has not opted in. D-344(8) fix-in-place on unowned scripts/live-qa-journeys.mjs + test: allow only that one request and its compensating console 404 on the seeker's own accepted conversation, like /preview; red-first 150/150 focused pass. Remaining: rerun journeys to reach /landed at 1280 and 390, and real-device /landed proof (QA-landed-device-journey, blocked before allocation on REVIEWER_SUSPENDED_PASSWORD).",
       "epic": "D-048-p3"
     },
     {
@@ -38161,6 +38163,39 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1009 CEO review (agent readiness, D-443; D-475, D-497, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c, main 0c71289cb) with a well-formed unknown swa_ grant bearer: POST /api/profile/resume-autofill with trusted Origin answers 401 {code:sign_in_required, error:Sign in to use your resume.} (session-only; without Origin 403 forbidden_origin); POST /api/agent/v1/resume-autofill and three alternate paths answer 404 Not found; control GET /api/agent/v1/resumes, /profile, /me answer 401 This agent key is not valid; /ask, /onboarding, /agents 200. Code: shared/resumeAutofill.ts:6 RESUME_AUTOFILL_ENABLED=true; limits :7-16 (20/hour); strict input :19-21; strict response :23-32 (jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights); server/resumeAutofillRoutes.ts:44 route, registered at server/_core/index.ts:10,268, session-only with trusted-origin guard, durable per-user key resume-autofill-user:<userId> (:85-96), owned PDF checks (404/415/413) and deterministic parse+derive (server/resumeAutofillPdf.ts:97, server/resumeAutofill.ts:113); banner on /ask (Ask.tsx:298 via useAskComposer.tsx:370,1112-1115) and /onboarding (GoalOnboarding.tsx:35,166) calls it (ResumeAutofillBanner.tsx:93-114). Grant surface server/seekerAgentRoutes.ts has 101 routes including GET/POST/DELETE /api/agent/v1/resumes (:3297,:3312,:3354) and GET/PUT /api/agent/v1/profile (:2986,:3003) but no autofill route; shared/seekerAgents.ts has resume schemas :523-545 and AGENT_ERROR :666-768 with no autofill entry; server/seekerAgentDeps.ts:252 Pick has listResumes :310, clearResumes :323, uploadResume :493 and no resumeAutofill dep; client/public/llms.txt:51,66 omit resume autofill; MCP tools unchanged; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-resume-autofill.md: extract the owned-PDF flow into exported runResumeAutofill in server/resumeAutofillRoutes.ts (person route byte-identical, same resume-autofill-user:<userId> 20/hour key); add POST /api/agent/v1/resume-autofill behind deps.enabled() and resumeAutofillEnabled() (404 off before identity), agentGuard, draft scope (403 AGENT_ERROR.resumeAutofillScope), strict resumeAutofillInputSchema (400), deps.resumeAutofill -> 200 no-store resumeAutofillResponseSchema, mapped 404/413/415/422/429(Retry-After)/503, attachment-id-only audit event; wire resumeAutofill in server/seekerAgentDeps.ts with the same storageGetBytes selection as server/_core/index.ts:52; add AGENT_ERROR entries in shared/seekerAgents.ts; red-first server/seekerAgentResumeAutofill.test.ts incl. shared 20/hour budget; document in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No schema, migration, person-route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-resume-autofill.md."
+    },
+    {
+      "id": "ASK-resume-remove",
+      "title": "A seeker can remove a resume from a live ask without withdrawing the ask: delete the bytes, keep the request, and tell the referrer it is gone (#5439)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-resume-remove.md",
+      "tier": 1,
+      "lane": "ask-resume-remove",
+      "branch": "agent/queue/ask-resume-remove",
+      "status": "todo",
+      "syncedTo": "D-1260",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/db.ts",
+        "server/storage.ts",
+        "server/storageCloudflare.ts",
+        "server/_core/index.ts",
+        "server/referrerAskView.ts",
+        "shared/referrerAskView.ts",
+        "client/src/lib/threadApi.ts",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "server/referrerAskView.test.ts",
+        "server/privateReferralRoutes.integration.test.ts",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "docs/plans/ASK-resume-remove.md",
+        "docs/plans/tasks/1470-ASK-resume-remove.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1260 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
     },
     {
       "id": "NO-SHOW-decision-evidence",
