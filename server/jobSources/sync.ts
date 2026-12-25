@@ -59,6 +59,13 @@ export type CatalogSourceRow = {
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
   etag?: string | null;
+  /**
+   * JOBS-full-read (owner, 25 Dec 2026): this board has postings whose last full read is older than the window, or has
+   * never had one. The sweep then reads it without the conditional request, so the board answers with its real listing
+   * and the full-read stamp is written. Without this a stable board answers 304 for ever, never writes the stamp, and
+   * its pages would carry no validThrough for ever; it also bounds how long a 304 that lies can keep a posting alive.
+   */
+  fullReadDue?: boolean;
   lastCount?: number | null;
 };
 
@@ -375,7 +382,7 @@ export function createJobCatalogSync(
         attempted += 1;
         let board: CatalogBoardRead;
         try {
-          board = await read(source);
+          board = await read(source.fullReadDue ? { ...source, etag: null } : source);
         } catch (error) {
           fail(error, source);
           continue;
