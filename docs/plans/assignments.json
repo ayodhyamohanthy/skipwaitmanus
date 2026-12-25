@@ -38196,6 +38196,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1260 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
+    },
+    {
+      "id": "PROCESS-api-schema-skew-guard",
+      "title": "P1 A web deploy whose Pages functions would reject a field the live API sends must refuse before it ships: a strict shared schema shipped ahead of its reader and every job URL served the landing page for 20 minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-api-schema-skew-guard.md",
+      "tier": 2,
+      "lane": "process-api-schema-skew-guard",
+      "branch": "agent/queue/process-api-schema-skew-guard",
+      "status": "todo",
+      "syncedTo": "D-1258",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "scripts/require-green-release.mjs",
+        "docs/plans/PROCESS-api-schema-skew-guard.md",
+        "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1258 CEO review (D-085): live outage 25 Dec 2026. Deployed API b7fd1ba92 carried lastSeenAt (SEO-job-posting-required-fields); the deployed Pages function 16db0a40e had no lastSeenAt in shared/jobCatalog.ts, and jobsResultsJobSchema ends in .strict() (shared/jobsResults.ts:765), so the unknown key failed validation; functions/jobs/[id].ts:333-339 calls fallback() on a not-ok read before it checks the shell, so every job URL served the landing page with x-skipwait-snapshot-fallback: 1 and cache-control: no-store, including to a Googlebot UA. Measured on /jobs/452421, /jobs/413749, /jobs/709164, /jobs/504626; fixed by deploying the web from b7fd1ba92 (run 51769426153), after which the same URLs answer x-skipwait-snapshot: job with the role's own title and JobPosting. The web deploy's REL-rollback-skew check compares commits, not schemas, so it had nothing to say - both commits were legitimate. Build per packet: a pre-deploy check comparing the two commits' shared/ files for the modules the Pages functions import, refusing when the API's schema is stricter than the reader's, red-first tests, and a refusal in the REL-rollback-skew shape naming both commits and the file. The tolerant boundary is a sibling lane's half and neither replaces the other. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-api-schema-skew-guard.md."
     }
   ]
 }
