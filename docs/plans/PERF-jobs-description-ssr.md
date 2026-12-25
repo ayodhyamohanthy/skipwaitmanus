@@ -45,4 +45,4 @@ Live 24 Dec 2026 (web `d77799d80`): `GET https://skipwait.me/jobs/452421-senior-
 
 ## Status
 
-- PERF-jobs-description-ssr: todo — registered by CEO review (D-1243) — DeepSeek V4.1 Flash 1214 · 9427 — 2026-12-24 — no implementation yet.
+- PERF-jobs-description-ssr: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-jobs-description-ssr
