@@ -13,6 +13,7 @@
     "server/jobSources/careerRead.ts",
     "server/jobSources/careerRead.test.ts",
     "server/jobSources/officialCareers.test.ts",
+    "server/careersSite.ts",
     "server/search.test.ts",
     "docs/plans/JOBS-refused-host-readers.md",
     "docs/plans/tasks/1469-JOBS-refused-host-readers.json",

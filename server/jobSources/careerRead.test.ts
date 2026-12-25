@@ -258,4 +258,12 @@ describe("D-1211 refused hosts are refused by the shared reader before any reque
     expect(await permittedCareerRead(io, "https://example.com/careers", "text")).toEqual({ ok: true, text: "<h1>Careers</h1>", bytes: 16 });
     expect(calls).toEqual(["https://example.com/robots.txt", "https://example.com/careers"]);
   });
+
+  it("tells an observer which refused entry stopped a same-site redirect, without changing the answer", async () => {
+    const seen: string[] = [];
+    const { io, calls } = recordingIo(url => url === "https://www.sap.com/robots.txt" ? { ok: true, text: "", bytes: 0 } : { ok: false, reason: "redirect_refused", status: 301, location: "https://jobs.sap.com/en/jobs/" });
+    expect(await permittedCareerRead(io, "https://www.sap.com/careers", "text", entry => seen.push(entry.host))).toEqual({ ok: false, reason: "refused_host" });
+    expect(seen).toEqual(["jobs.sap.com"]);
+    expect(calls).toEqual(["https://www.sap.com/robots.txt", "https://www.sap.com/careers"]);
+  });
 });
