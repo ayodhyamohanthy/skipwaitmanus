@@ -152,7 +152,7 @@ export function runQueueGate() {
     return 0;
 
     ensureOriginMainHistory();
-    const assignments = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
+    const assignments = readRowRegisterAt(git(["rev-parse", "origin/main"]));
     // QUEUE-row-on-branch: a row may arrive on this branch with its code (see tasksWithHeadRows).
     const tasks = tasksWithHeadRows(assignments?.tasks, headTasks());
     if (!knownTaskList(tasks)) {
