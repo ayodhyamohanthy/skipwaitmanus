@@ -106,6 +106,14 @@ async function searchForCompany(page: Page) {
 
 /** The bar fits a phone: 44px or less, inside the viewport, above the tab bar and clear of every commit button. */
 async function checkBarLayout(page: Page, bar: Locator) {
+  // TEMP-DIAG (remove before merge): how many times the gate ran and what it saw.
+  console.log("DIAG " + JSON.stringify(await page.evaluate(() => ({
+    gate: (window as unknown as { __barDiag?: { runs: number; seen: boolean[] } }).__barDiag ?? null,
+    anchors: document.querySelectorAll("[data-install-bar-anchor]").length,
+    goalField: (() => { const node = document.querySelector('[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]') as HTMLInputElement | null; return node ? node.value : null; })(),
+    companyRows: document.querySelectorAll('[data-testid^="goal-company-"]').length,
+    local: Object.entries(localStorage).map(([key, value]) => `${key}=${value}`),
+  }))));
   await expect(bar).toBeVisible();
   const box = await bar.boundingBox();
   expect(box?.height ?? 99, "the bar is at most 44px tall").toBeLessThanOrEqual(44);

@@ -94,6 +94,10 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
 
   const refresh = useCallback(() => {
     if (typeof window === "undefined") return;
+    // TEMP-DIAG (remove before merge): count the gate's evaluations and what it saw.
+    const diag = ((window as unknown as { __barDiag?: { runs: number; seen: boolean[] } }).__barDiag ??= { runs: 0, seen: [] });
+    diag.runs += 1;
+    diag.seen.push(searchResultsShown());
     const nextBlocked = installBarBlockedPath(window.location.pathname);
     setBlockedPath(current => (current === nextBlocked ? current : nextBlocked));
     const nextDialog = hasOpenDialog();
