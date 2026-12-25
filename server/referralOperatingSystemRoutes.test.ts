@@ -100,3 +100,56 @@ describe("admin flow-health baseline block (D-018)", () => {
     expect(withoutBaseline.body.baseline).toBeNull();
   });
 });
+
+// D-1245: the admin signup attribution split is admin-only, no-store, records one view
+// event with no label text, defaults to the last 30 days and rejects a malformed range.
+describe("admin signup attribution split (D-1245)", () => {
+  const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => { const server = express(); server.use(express.json()); registerPrivateReferralRoutes(server, deps); return server; };
+  const identities = {
+    member: { account: { id: 3, openId: "member", role: "user" as const } },
+    admin: { account: { id: 4, openId: "admin", role: "admin" as const } },
+  };
+  const resolveIdentity = async (req: express.Request) => identities[String(req.header("x-test-user")) as keyof typeof identities];
+
+  it("is admin only, no-store, records one view event with no label text, and defaults to the last 30 days", async () => {
+    const activities: Array<Record<string, unknown>> = [];
+    const ranges: Array<{ from: Date; to: Date }> = [];
+    const split = { from: "2026-11-26", to: "2026-12-26", total: 2, experiments: [{ label: "guide", signups: 2 }], channels: [{ label: "linkedin", signups: 1 }, { label: "none", signups: 1 }] };
+    const server = app({ resolveIdentity, recordActivity: async input => { activities.push(input as Record<string, unknown>); }, getSignupAttributionSplit: async range => { ranges.push(range); return split; } });
+    const signedOut = await request(server).get("/api/admin/signup-attribution");
+    expect(signedOut.status).toBe(403);
+    expect(signedOut.body.error).toBe("Administrator access is required");
+    expect((await request(server).get("/api/admin/signup-attribution").set("x-test-user", "member")).status).toBe(403);
+    const admin = await request(server).get("/api/admin/signup-attribution").set("x-test-user", "admin");
+    expect(admin.status).toBe(200);
+    expect(admin.header["cache-control"]).toBe("private, no-store");
+    expect(admin.body.split).toEqual(split);
+    expect(ranges).toHaveLength(1);
+    expect(ranges[0].to.getTime() - ranges[0].from.getTime()).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(ranges[0].to.getUTCHours()).toBe(0);
+    const views = activities.filter(item => item.action === "admin.signup_attribution_viewed");
+    expect(views).toEqual([{ actorUserId: 4, action: "admin.signup_attribution_viewed", outcome: "success", resourceType: "signup_attribution" }]);
+    expect(JSON.stringify(views)).not.toContain("guide");
+    expect(JSON.stringify(views)).not.toContain("linkedin");
+  });
+
+  it("passes an explicit YYYY-MM-DD range through and rejects a malformed or inverted one", async () => {
+    const ranges: Array<{ from: Date; to: Date }> = [];
+    const server = app({ resolveIdentity, getSignupAttributionSplit: async range => { ranges.push(range); return { from: "2026-12-01", to: "2026-12-25", total: 0, experiments: [{ label: "none", signups: 0 }], channels: [{ label: "none", signups: 0 }] }; } });
+    const ok = await request(server).get("/api/admin/signup-attribution?from=2026-12-01&to=2026-12-25").set("x-test-user", "admin");
+    expect(ok.status).toBe(200);
+    expect(ranges[0]).toEqual({ from: new Date("2026-12-01T00:00:00.000Z"), to: new Date("2026-12-25T00:00:00.000Z") });
+    for (const query of ["from=2026-12-25&to=2026-12-01", "from=2026-12-01", "from=nope&to=2026-12-25", "from=2026-12-01&to=2026-02-30"]) {
+      const bad = await request(server).get(`/api/admin/signup-attribution?${query}`).set("x-test-user", "admin");
+      expect(bad.status, query).toBe(400);
+    }
+    expect(ranges).toHaveLength(1);
+  });
+
+  it("answers 503 when the split reader is not wired rather than showing zero", async () => {
+    const server = app({ resolveIdentity });
+    const res = await request(server).get("/api/admin/signup-attribution").set("x-test-user", "admin");
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBeTruthy();
+  });
+});

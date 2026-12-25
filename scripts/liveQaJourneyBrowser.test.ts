@@ -68,7 +68,7 @@ describe("journey browser capture boundary", () => {
       ...[3, 4].map(id => `ready:${id}:[aria-labelledby="queue-h"] h2`),
       ...[5, 6].map(id => `ready:${id}:[data-testid="goal-referrer-conversation"] h1:text-is("Submit through your company.")`),
       ...[7, 8].map(id => `ready:${id}:[data-skipwait-screen="referral-conversation"]:not([data-testid="goal-referrer-conversation"]) input[aria-label="Message"]`),
-      ...[9, 10].map(id => `ready:${id}:main[data-skipwait-screen="landed"] section[aria-label="Your next step"]`),
+      ...[9, 10].map(id => `ready:${id}:[data-skipwait-screen="landed"] section[aria-label="Your next step"]`),
     ]);
     for (let id = 1; id <= 10; id++) {
       expect(h.events).toContain(`viewport:${id}:${id % 2 ? "1280x900" : "390x844"}`);
