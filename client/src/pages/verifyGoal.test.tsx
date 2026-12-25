@@ -115,7 +115,7 @@ describe("Goal /verify", () => {
     assertGoalPage(container, GOAL_PAGE);
     expect(primary(container)).toHaveLength(1);
     expect(container.querySelector("section[aria-labelledby='goal-next-step-heading']")?.contains(primary(container)[0])).toBe(true);
-    expect(container.querySelector("main.g-scope")).toBeTruthy();
+    expect(container.querySelector('[data-skipwait-screen="verify-company"].g-scope')).toBeTruthy();
     // The kit heading and progress bar are replaced, not recoloured.
     expect(screen.queryByText(/Prove you're inside/)).toBeNull();
     expect(container.textContent).not.toMatch(/\bcredits?\b/i);

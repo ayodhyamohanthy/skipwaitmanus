@@ -177,7 +177,7 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         onWithdraw={async () => { await withdrawThreadRequest(request!.id, fetchToken); await reload(); }}
         onProgress={async status => { await recordProgress(request!.id, status, fetchToken); await reload(); }}
         onConfirmReferredEmail={async () => { await confirmReferredBySeeker(request!.id, fetchToken); await reload(); }}
-        extra={request && isAccepted(request) ? <div className="mt-6"><ShareWinCard roleTitle={request.title} companyName={companyName(request)} status={request.status} /></div> : null}
+        extra={request && isAccepted(request) ? <div className="mt-6"><ShareWinCard roleTitle={request.title} companyName={companyName(request)} status={request.status} requestId={request.id} /></div> : null}
       />
     );
   }

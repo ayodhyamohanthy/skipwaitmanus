@@ -101,7 +101,7 @@ async function settle(page, timeout, apiInFlight) {
   let quietSince = null;
   for (;;) {
     const state = await page.evaluate(() => {
-      const main = document.querySelector("main[data-goal-page]");
+      const main = document.querySelector("[data-goal-page]");
       return {
         hasMain: Boolean(main),
         screen: main?.getAttribute("data-skipwait-screen") ?? null,
@@ -129,7 +129,7 @@ async function loadingOf(main, next) {
 }
 
 async function readHomeFacts(page) {
-  const main = page.locator('main[data-goal-page="referrer-home"]');
+  const main = page.locator('[data-goal-page="referrer-home"]');
   const next = main.locator('section[aria-labelledby="goal-next-step-heading"]');
   return {
     ...(await loadingOf(main, next)),
@@ -142,7 +142,7 @@ async function readHomeFacts(page) {
 }
 
 async function readSetupFacts(page) {
-  const main = page.locator('main[data-goal-page="referrer-setup"]');
+  const main = page.locator('[data-goal-page="referrer-setup"]');
   const next = main.locator('section[aria-labelledby="goal-next-step-heading"]');
   const ready = next.locator('section[role="status"]');
   const paragraphs = ready.locator("> p");
