@@ -184,7 +184,7 @@ import { isPerOrgCatalogProvider } from "./cadence";
 import { boardCursorOffset } from "./boardCursor";
 import type { BoardPassEnd } from "./boardCursor";
 
-export { boardCursorOffset, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
+export { boardCursorOffset, boardEndedAtCap, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
 
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult;
   /** How long the board's HTTP read and normalization actually took, when the reader measured it (D-1127). */
