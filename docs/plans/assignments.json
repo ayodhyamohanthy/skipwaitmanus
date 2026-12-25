@@ -36454,7 +36454,7 @@
       "lane": "ci-deploy-head-move",
       "branch": "agent/queue/ci-deploy-head-move-20261224",
       "status": "todo",
-      "syncedTo": "D-1130",
+      "syncedTo": "D-1246",
       "dependsOn": [],
       "epic": "CI",
       "owns": [
