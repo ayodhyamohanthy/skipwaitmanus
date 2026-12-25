@@ -66,7 +66,7 @@ const CAPTURE_JOB = "release captures (${{ matrix.id }})";
 const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/4)";
 /** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
 const E2E_JOB = "e2e journeys";
-const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
+const CI_JOBS = [...REQUIRED_JOBS, "queue checks (shared files, decision ids, migrations form)", SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
 /**

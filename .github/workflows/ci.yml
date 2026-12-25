@@ -64,12 +64,17 @@ concurrency:
 # `needs:` is the non-required release-capture job waiting on its planner
 # (GATE-release-captures, at the end of this file); no required job reads either.
 jobs:
-  # PROCESS-queue-gate-named (D-166): the queue gate gets its own check name. It used to fail
+  # PROCESS-queue-gate-named (D-166): the queue checks got their own check name. They used to fail
   # inside the required `typecheck` job, so a branch named outside the accepted patterns read as
-  # a code failure and cost a full CI cycle to diagnose. `check` needs this job, so a naming
-  # failure shows here and skips typecheck instead of failing it.
+  # a code failure and cost a full CI cycle to diagnose.
+  #
+  # PROCESS-queue-checks-named (owner, 25 Dec 2026): the job was named "queue gate (branch naming, D-166)" and
+  # that has been false since 20 Dec 2026 - runQueueGate() short-circuits and passes, because the queue row
+  # requirement was removed from the merge path (founder: speed, not gates). What the job actually runs is the
+  # three checks below, and a red job named after a rule it does not enforce sends every reader hunting the wrong
+  # script. The job is named for what it runs; the retired rule keeps a step that says so rather than vanishing.
   queue-gate:
-    name: queue gate (branch naming, D-166)
+    name: queue checks (shared files, decision ids, migrations form)
     runs-on: ubuntu-latest
     # CI-queue-slots (owner, 20 Dec): a branch-name check gates nothing on a push to main, and it should not
     # compete for a runner with the jobs that gate a deploy. Nothing needs this job (typecheck does not), so
@@ -86,28 +91,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Queue gate (branch naming, D-166)
+      # The retired rule keeps a step, so nobody hunts a rule that no longer exists. It cannot fail: queue-gate.mjs
+      # returns 0 before reading the branch.
+      - name: queue-gate.mjs - branch naming is not a gate (retired 20 Dec 2026)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Accepted branch shapes:"
-          echo "  agent/queue/<row>          a row in docs/plans/assignments.json whose branch is this exact name"
-          echo "  agent/bug/<issue>-<slug>   an open issue labelled bug + automated (or ux-gap), slug from its title,"
-          echo "                             and the pull request body carrying Refs #<issue> with no closing keyword"
-          echo "  docs-only branches         every changed path under docs/ or a top-level .md"
-          echo "  dependabot/*               or a pull request carrying the owner-direct label (the owner applies it)"
+          echo "PROCESS-branch-naming-retired: the queue row requirement was removed from the merge path on 20 Dec 2026"
+          echo "(founder: speed, not gates). This step runs scripts/queue-gate.mjs, which short-circuits and passes; it is"
+          echo "kept because importers still call its rule functions, not because a branch name can fail this job."
           node scripts/queue-gate.mjs
       # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
       # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a
       # conflict loop. Main moved, each branch was left holding an older copy, and git reported ZERO
       # conflicts - a clean merge would have reverted every row other lanes added since. Appending passes;
       # dropping a line main carries fails, naming the file and how many lines would be lost.
-      - name: Shared doc files keep main's lines (D-868)
+      - name: sharedFileDrift.mjs - shared doc files keep main's lines (D-868)
         run: node scripts/sharedFileDrift.mjs
       # Two branches can take the same next free decision id and nothing notices until one merges: each
       # branch's own tree is consistent. This fails the branch that loses, before merge, so the loser
       # renumbers while its change is still its own.
-      - name: No two open pull requests claim the same decision id
+      - name: decisionIdCollision.mjs - no two open pull requests claim the same decision id
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -117,7 +121,7 @@ jobs:
       # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
       # request that adds the migration rather than on the deploy that ships it. The same script runs in the e2e replay,
       # which is why the failure surfaced there first - after merge.
-      - name: Deploy migrations keep the guarded form
+      - name: lint-deploy-migrations.sh - deploy migrations keep the guarded form
         run: bash scripts/lint-deploy-migrations.sh
 
   check:
