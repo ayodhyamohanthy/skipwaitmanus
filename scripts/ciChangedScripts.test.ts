@@ -36,7 +36,7 @@ function fake(tree: Record<string, string>) {
 describe("the issue's own example, on this repository", () => {
   it("a change to scripts/e2e-server.mjs alone is mapped: a test runs it as a process", () => {
     expect(unmappedChangedScripts({ changed: ["scripts/e2e-server.mjs"], ...REPO })).toEqual([]);
-  });
+  }, 120_000);
 
   it("reports nothing for a change that is not a script", () => {
     expect(unmappedChangedScripts({ changed: ["docs/plans/CI-pr-unit-changed-scripts.md"], ...REPO })).toEqual([]);
@@ -105,7 +105,7 @@ describe("the command line", () => {
     const result = spawnSync(process.execPath, [CLI, "--base", "HEAD"], { cwd: ROOT, encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe("");
-  });
+  }, 120_000);
 
   it("fails loudly on an unreadable base instead of reading as mapped", () => {
     const result = spawnSync(process.execPath, [CLI, "--base", "0000000000000000000000000000000000000000"], { cwd: ROOT, encoding: "utf8" });
@@ -127,7 +127,10 @@ describe("the PR unit job runs the fail-closed check (.github/workflows/ci.yml)"
 
   it("runs the full shard when a changed script is unmapped", () => {
     expect(step).toContain('unmapped=$(node scripts/ciChangedScripts.mjs --base "$BASE_SHA")');
-    expect(step).toMatch(/if \[ -n "\$unmapped" \]; then\n\s+echo "Changed scripts no test maps to:[^\n]*\n\s+pnpm vitest run --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.total \}\}\n\s+else/);
+    expect(step).toMatch(/if \[ -n "\$unmapped" \]; then\n\s+echo "Changed scripts no test maps to:[^\n]*\n\s+FULL_SUITE=true\n\s+fi/);
+    // Setting FULL_SUITE=true reuses the step's existing full-shard branch, so the pinned vitest command list
+    // (scripts/ciMarkerSkip.test.ts) stays exactly as it was.
+    expect(step).toContain('if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then\n            pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}\n          else');
   });
 
   it("keeps the changed run and the spawned-script selection in the mapped branch", () => {

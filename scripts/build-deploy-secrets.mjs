@@ -68,6 +68,12 @@ if (reset === "true" && env.REVIEWER_EMPLOYER_PASSWORD) {
 if (reset === "true" && env.REVIEWER_ADMIN_PASSWORD) {
   secrets.REVIEWER_ADMIN_PASSWORD_HASH = hashOf("REVIEWER_ADMIN_PASSWORD");
 }
+// NO-SHOW-ban (D-1141): the suspended demo identity, the one the real-device run signs in with to prove the
+// suspension notice is on the sign-in screen. Optional like the employer and admin demos: without the plaintext the
+// existing binding stays, and without a binding the identity refuses like any wrong password.
+if (reset === "true" && env.REVIEWER_SUSPENDED_PASSWORD) {
+  secrets.REVIEWER_SUSPENDED_PASSWORD_HASH = hashOf("REVIEWER_SUSPENDED_PASSWORD");
+}
 
 // A workflow preflight runs before migration/deploy jobs, without database or Cloudflare credentials.
 if (out === "--validate-reviewer-reset") {

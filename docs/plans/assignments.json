@@ -2674,12 +2674,10 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-device-cloud",
-      "branch": "agent/queue/qa-device-cloud-20261224",
-      "status": "todo",
-      "syncedTo": "D-495",
-      "dependsOn": [
-        "QA-device-hit-checks"
-      ],
+      "branch": "agent/queue/qa-device-cloud-20261225",
+      "status": "owner",
+      "syncedTo": "D-1246",
+      "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa-devices.yml",
         "scripts/live-qa-devices.mjs",
@@ -2699,7 +2697,7 @@
         "e2e/devices/playwright.android.config.ts",
         "e2e/devices/measure.ts"
       ],
-      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
+      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money. Owner-parked 25 Dec 2026 (DeepSeek V4.1 Flash 1214 · 1b28; D-200, D-377, D-373 (6)): leg 1 met — post-deploy quick runs 51737662633 (web 72f050400, API 72f050400→80b579d9c) and 51739850604 (web 80b579d9c, API 80b579d9c→cdcfb8e90) passed the seeker-ask/referrer-accept journey on iPhone 16 Pro Max Safari and Galaxy S23 Ultra Chrome (sessions e10148a7fd43f21ce2bf576d05b74e427c3094ad, 682f105eae3fccc0c4d7700c4a70e4998679f40c); PR #5531 merged e95994377 (fail-closed demo-password preflight before provider contact, sessions via builds→sessions, Android run build name; packet §4.1 updated). Remaining is the owner's: (1) BrowserStack privacy/no-charge confirmation, then a manual live-qa-devices.yml dispatch with free_confirmed for native share/paste and the per-role passkey prompts (packet §4.1 leg 2); (2) repository secret REVIEWER_SUSPENDED_PASSWORD (absent) and the missing suspended binding path — server/_core/reviewerLogin.ts reads REVIEWER_SUSPENDED_PASSWORD_HASH, but src/worker.ts, scripts/build-deploy-secrets.mjs, deploy-api.yml and reviewer-qa-passwords.yml neither derive nor forward it and .env.example does not declare it (finding for a follow-up row outside this row's owns), plus the suspended demo identity, so the D-1165 suspended-account journey is red on both phones. Release condition: owner completes those two steps, then sets this row back to todo on the fresh carrier to prove native/passkeys and the suspended journey.",
       "epic": "FINAL-open-all"
     },
     {
@@ -5692,7 +5690,7 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-claim-button-shell",
-      "branch": "agent/queue/offer-claim-button-shell",
+      "branch": "agent/queue/offer-claim-button-shell-20261225",
       "status": "todo",
       "syncedTo": "D-477",
       "dependsOn": [
@@ -5721,9 +5719,11 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-early-bird-pricing-ui",
-      "branch": "agent/queue/offer-early-bird-pricing-ui",
-      "status": "todo",
-      "syncedTo": "D-477",
+      "branch": "agent/queue/offer-early-bird-pricing-ui-20261225",
+      "status": "owner",
+      "syncedTo": "D-1254",
+      "needsAccess": "owner-chargebee-test-family",
+      "needsAccessReason": "The Claim-to-hosted-page handshake on a commit containing PR #3601 cannot pass while active SkipWait objects on the Chargebee TEST site span more than one product family (server/catalogSyncPlan.ts:118). The owner holds the Chargebee TEST site: keep the SkipWait items in one product family, then dispatch banded-test-card-qa.yml mode=provision and mode=handshake (TEST site only, no charge). Release: the owner does that provider step and the dispatches; a passing handshake marks this row done.",
       "dependsOn": [
         "OFFER-early-bird-contracts"
       ],
@@ -6019,7 +6019,7 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-acceptance",
+      "branch": "agent/queue/journey-referrer-10-acceptance-20261225",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
@@ -7138,7 +7138,7 @@
       "tier": 1,
       "lane": "flywheel-supply-migration",
       "branch": "agent/queue/flywheel-supply-migration-model-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [
         "FLYWHEEL-supply-contracts"
@@ -9261,8 +9261,8 @@
       "title": "Add optional answer-time context to the composer, own waiting requests and admin flow health (v1, D-438)",
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
-      "status": "todo",
-      "syncedTo": "D-1246",
+      "status": "done",
+      "syncedTo": "D-1250",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
@@ -9295,7 +9295,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, including selectable es/pt and hidden Hindi parity, with 1280/390/320 captures. Checked D-438 through D-480; D-479 remains reserved for PR #2323 and D-480 does not change this metric contract. Build ahead only: the measured backend/index prerequisite in packet section 10.1 remains unfinished despite its merged documentation carrier; keep PR #2352 draft and the switch off until actual dependency acceptance. | Re-sync 25 Dec 2026 (Kimi k3.1 pro · 50ee, D-202/D-1240): syncedTo D-1228 -> D-1246; dependsOn [SEEKER-wait-backend, QA-admin-flow-health] per D-1240; the earlier D-1228 carrier QA-admin-ops-mode merged (PR #5491, a78cd3d88) and its packet records passing live dispatch 51707346711, so both rows cover the same admin-panel leg."
+      "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, including selectable es/pt and hidden Hindi parity, with 1280/390/320 captures. Checked D-438 through D-480; D-479 remains reserved for PR #2323 and D-480 does not change this metric contract. Build ahead only: the measured backend/index prerequisite in packet section 10.1 remains unfinished despite its merged documentation carrier; keep PR #2352 draft and the switch off until actual dependency acceptance. | Re-sync 25 Dec 2026 (Kimi k3.1 pro · 50ee, D-202/D-1240): syncedTo D-1228 -> D-1246; dependsOn [SEEKER-wait-backend, QA-admin-flow-health] per D-1240; the earlier D-1228 carrier QA-admin-ops-mode merged (PR #5491, a78cd3d88) and its packet records passing live dispatch 51707346711, so both rows cover the same admin-panel leg. | Done 25 Dec 2026 (ZCode deepseek-v4.1 · debc, D-986 verification re-sync): remaining admin-panel leg verified live — signed-in Live QA `admin-flow-health` run 51752213113 passed on stable release e95994377, verifying `/admin/flow-health` at 1280/390/320 as the QA admin demo (referral funnel, baseline, \"First answers after delivery — last 90 days\" company response-time section honest empty state, unmatched domains, reach off; no error state, no horizontal scroll, no page error; artifact live-qa-admin-flow-health-e95994377…); duplicate carrier QA-admin-ops-mode closed (PR #5491, live 51707346711); seeker legs stand from runs 51565073623 and 51568590147; signed-out company-response-time and admin endpoints 401 private, no-store; only selectable language English. Row done."
     },
     {
       "id": "SEEKER-wait-expectation",
@@ -16567,7 +16567,7 @@
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
       "status": "todo",
-      "syncedTo": "D-1239",
+      "syncedTo": "D-1256",
       "dependsOn": [
         "PREP-note-referrer-404",
         "QA-landed-device-journey"
@@ -16576,9 +16576,13 @@
         "client/src/components/requests/RequestStates.tsx",
         "client/src/components/requests/inplaceRetirement.test.ts",
         "client/src/pages/goal/seeker-small/GoalLanded.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "scripts/liveQaJourneyBrowser.mjs",
+        "scripts/liveQaJourneyBrowser.test.ts",
+        "scripts/live-qa-journeys.mjs",
+        "scripts/liveQaJourneys.test.ts"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty.",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty. Takeover 25 Dec 2026 (Kimi k3.1 pro · 50ee): code already on main as PR #2126 `caa06fb96`; focused request-state/landed/retirement/ratchet/boundary suites 29/29 pass. Canonical live-qa journeys run 51771378235 on API e351ea78/web b7fd1ba9 passed accepted-1280 and accepted-390 with the merged best-effort idle wait (PR #5579), then failed seeker-accepted-1280 on 404 GET /api/giving-card/request/313, the documented D-557 404 when the referrer has not opted in. D-344(8) fix-in-place on unowned scripts/live-qa-journeys.mjs + test: allow only that one request and its compensating console 404 on the seeker's own accepted conversation, like /preview; red-first 150/150 focused pass. Remaining: rerun journeys to reach /landed at 1280 and 390, and real-device /landed proof (QA-landed-device-journey, blocked before allocation on REVIEWER_SUSPENDED_PASSWORD).",
       "epic": "D-048-p3"
     },
     {
@@ -19729,8 +19733,10 @@
       "tier": 1,
       "lane": "group-provider",
       "branch": "agent/queue/group-provider-independent-seat-proof-20261225",
-      "status": "todo",
-      "syncedTo": "D-1166",
+      "status": "owner",
+      "syncedTo": "D-1248",
+      "needsAccess": "owner-catalog-change",
+      "needsAccessReason": "The remaining §6.2 independent-seat TEST proof needs a Chargebee catalog change: a credit unit and a credit-grant item price (a new SKU/price/term) for the Credit Grants ledger funding route, which D-1166 reserves to the owner. The owner holds the Chargebee catalog/settings. Release condition: the owner's answer on the catalog change; then the row returns to todo for the §6.2 TEST proof (D-1248).",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -24211,7 +24217,7 @@
       "row": "EXPLORE-alias-redirect",
       "packet": "docs/plans/EXPLORE-alias-redirect.md",
       "syncedTo": "D-1195",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "EXPLORE-alias-redirect",
       "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
@@ -31948,14 +31954,14 @@
     },
     {
       "id": "FREE-credits-card-release",
-      "title": "Release the D-219 (3) verified-card rule for the free allowance: restore the card-validation entry point, prove on the Chargebee TEST site, then flip FREE_CREDITS_REQUIRE_CARD_VALIDATION and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD after the owner's yes (D-219 (3), D-079, D-481)",
+      "title": "Release the D-219 (3) verified-card rule for the free allowance: the switch and constant are already on (RELEASE-nine-switches, 2dee7b0a9); prove the re-gated flow on the Chargebee TEST site, read it back live and record the owner's yes (D-219 (3), D-079, D-481, D-1126, D-1259)",
       "row": "ROADMAP",
       "packet": "docs/plans/FREE-credits-card-release.md",
       "tier": 1,
       "lane": "free-credits-card-release",
       "branch": "agent/queue/free-credits-card-release",
       "status": "owner",
-      "syncedTo": "D-1126",
+      "syncedTo": "D-1259",
       "dependsOn": [],
       "owns": [
         "wrangler.jsonc",
@@ -31969,7 +31975,7 @@
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip."
+      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip. D-1259: the flip already happened — RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, and the client entry point landed as PR #4822 (af678ec59, FREE-credits-card-build done). What remains is the proof and the recorded yes; the server lock behind the on switch is restored by FREE-credits-card-gate (D-1259); syncedTo D-1259."
     },
     {
       "id": "FREE-credits-card-build",
@@ -33399,7 +33405,7 @@
       "packet": "docs/plans/PERF-phone-budget-2500-next.md",
       "tier": 2,
       "lane": "perf-phone-budget-2500-next",
-      "branch": "agent/queue/perf-phone-budget-2500-next-20261224",
+      "branch": "agent/queue/perf-phone-budget-2500-next-20261224-20261225",
       "status": "todo",
       "syncedTo": "D-1247",
       "dependsOn": [],
@@ -34424,7 +34430,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
-      "syncedTo": "D-1221",
+      "syncedTo": "D-1263",
       "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
@@ -36453,7 +36459,7 @@
       "tier": 2,
       "lane": "ci-deploy-head-move",
       "branch": "agent/queue/ci-deploy-head-move-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1246",
       "dependsOn": [],
       "epic": "CI",
@@ -36521,8 +36527,8 @@
       "tier": 2,
       "lane": "share-unfurl-company",
       "branch": "agent/queue/share-unfurl-company-20261224",
-      "status": "todo",
-      "syncedTo": "D-1125",
+      "status": "done",
+      "syncedTo": "D-1250",
       "dependsOn": [],
       "owns": [
         "shared/inviteUnfurl.ts",
@@ -36536,7 +36542,7 @@
         "docs/plans/SHARE-unfurl-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
+      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s. D-1250 (25 Dec 2026): done. The build is merged (PR #4835 as 6a0fe88e1) and live (API 15e0170d8): an unknown well-formed token answers the private card ('Private referral link — skipwait.me', noindex), /api/invite-unfurl?kind=share answers available:false and a malformed token 404s; the company-named answer is proven by the row's 67 tests. No screen has created a share card since c8f99e4ae (7 Oct 2026), so the live company-named proof moves to SHARE-card-link, which restores the seeker's link."
     },
     {
       "id": "P0-deploy-web-build-info-missing",
@@ -37219,7 +37225,7 @@
       "tier": 2,
       "lane": "picker-release-ahead-grace",
       "branch": "agent/queue/picker-release-ahead-grace",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1210",
       "dependsOn": [],
       "owns": [
@@ -37359,7 +37365,7 @@
       "tier": 2,
       "lane": "perf-explore-company-logos",
       "branch": "agent/queue/perf-explore-company-logos",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1220",
       "dependsOn": [],
       "owns": [
@@ -37526,8 +37532,8 @@
       "tier": 2,
       "lane": "qa-admin-ops-mode",
       "branch": "agent/queue/qa-admin-ops-mode",
-      "status": "todo",
-      "syncedTo": "D-1228",
+      "status": "done",
+      "syncedTo": "D-1240",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
@@ -37538,7 +37544,7 @@
         "docs/plans/tasks/1457-QA-admin-ops-mode.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1228: SEEKER-wait-ui's only remaining acceptance leg is the live signed-in /admin/flow-health panel with the QA admin demo; no Live QA mode visits that route (privacy opens /admin/privacy-requests, safety uses admin APIs, release captures use fictional fixtures). Add a manual-dispatch-only admin-ops mode that signs in as admin@reviewer.skipwait.me (REVIEWER_ADMIN_PASSWORD, REVIEWER_ALLOW_ADMIN=true, D-542) and visits /admin/flow-health at 1280/390/320, asserting the 'First answers after delivery — last 90 days' section (answered/matured captions, empty/error/retry states, baseline preserved) with redacted captures and summary; fails closed without the secret; never the founder account (D-400). No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. | 25 Dec 2026 (red main): `815ad41c0` appended `admin-ops` to the mode options in `.github/workflows/live-qa.yml` and left the two tests that pin that list's tail (`scripts/liveQaInbox.test.ts:235`, `scripts/liveQaWorkflows.test.ts:155,181`) asserting the old tail, so `unit tests` failed on main on three assertions and held up every lane. Fixed in the same row: both tests now read the mode list from the workflow and assert that each mode is offered, so appending a mode cannot break them. The admin-ops job itself is unchanged and the row stays todo."
+      "note": "D-1228: SEEKER-wait-ui's only remaining acceptance leg is the live signed-in /admin/flow-health panel with the QA admin demo; no Live QA mode visits that route (privacy opens /admin/privacy-requests, safety uses admin APIs, release captures use fictional fixtures). Add a manual-dispatch-only admin-ops mode that signs in as admin@reviewer.skipwait.me (REVIEWER_ADMIN_PASSWORD, REVIEWER_ALLOW_ADMIN=true, D-542) and visits /admin/flow-health at 1280/390/320, asserting the 'First answers after delivery — last 90 days' section (answered/matured captions, empty/error/retry states, baseline preserved) with redacted captures and summary; fails closed without the secret; never the founder account (D-400). No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. | 25 Dec 2026 (red main): `815ad41c0` appended `admin-ops` to the mode options in `.github/workflows/live-qa.yml` and left the two tests that pin that list's tail (`scripts/liveQaInbox.test.ts:235`, `scripts/liveQaWorkflows.test.ts:155,181`) asserting the old tail, so `unit tests` failed on main on three assertions and held up every lane. Fixed in the same row: both tests now read the mode list from the workflow and assert that each mode is offered, so appending a mode cannot break them. The admin-ops job itself is unchanged and the row stays todo. | Done 25 Dec 2026 (ZCode deepseek-v4.1 · debc, D-986 verification for SEEKER-wait-ui): closed as the duplicate carrier — the merged `admin-ops` mode (PR #5491 a78cd3d88, PR #5495 0fb3ef16a) and its passing live dispatch 51707346711 prove the same signed-in `/admin/flow-health` leg as the accepted carrier QA-admin-flow-health (PR #5547 4e07c252d, run 51752213113); row closed, no runtime change."
     },
     {
       "id": "PICKER-red-main-starvation",
@@ -37572,7 +37578,7 @@
       "tier": 2,
       "lane": "qa-device-hit-checks",
       "branch": "agent/queue/qa-device-hit-checks-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1238",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -37595,7 +37601,7 @@
       "tier": 2,
       "lane": "money-check-pickup-scan",
       "branch": "agent/queue/money-check-pickup-scan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1145",
       "dependsOn": [],
       "owns": [
@@ -37638,14 +37644,15 @@
       "lane": "qa-landed-device-journey",
       "branch": "agent/queue/qa-landed-device-journey",
       "status": "todo",
-      "syncedTo": "D-1239",
+      "syncedTo": "D-1247",
       "dependsOn": [],
       "owns": [
         "e2e/devices/journeys.ts",
+        "e2e/devices/playwright.config.ts",
         "e2e/devices/production-journeys.devices.ts",
         "e2e/devices/production-journeys.sdk.devices.ts"
       ],
-      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths.",
+      "note": "D-1239: the device lane (.github/workflows/live-qa-devices-live.yml) runs the two journeys in e2e/devices/production-journeys.devices.ts on real iPhone/iPad and Android devices; neither visits /landed. Add a signed-in /landed visit with capture and no page/console error or overflow, using the existing demo sign-in and cleanup paths. Build 25 Dec 2026 (Kimi k3.1 pro · 50ee): /landed step added in the shared journey after seeker sign-in (viewport capture, page/console error and overflow gate); Android output directory moved to .results/android so it cannot wipe the iOS capture. Remaining: automatic real-device run proof (blocked before device allocation by missing REVIEWER_SUSPENDED_PASSWORD; latest run 51752018433).",
       "epic": "D-048-p3"
     },
     {
@@ -37656,7 +37663,7 @@
       "tier": 2,
       "lane": "request-states-polish",
       "branch": "agent/queue/request-states-polish",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1239",
       "dependsOn": [],
       "owns": [
@@ -37676,7 +37683,7 @@
       "syncedTo": "D-1242",
       "lane": "ci-pr-unit-changed-scripts",
       "branch": "agent/queue/ci-pr-unit-changed-scripts",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/ci.yml",
@@ -37699,7 +37706,7 @@
       "tier": 2,
       "lane": "qa-admin-flow-health",
       "branch": "agent/queue/qa-admin-flow-health",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1240",
       "dependsOn": [],
       "owns": [
@@ -37707,11 +37714,12 @@
         "scripts/live-qa-admin-flow-health.mjs",
         "scripts/liveQaAdminFlowHealth.mjs",
         "scripts/liveQaAdminFlowHealth.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "docs/plans/QA-admin-flow-health.md",
         "docs/plans/tasks/1444-QA-admin-flow-health.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md."
+      "note": "D-1240 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-200, D-378, D-1028, D-085): SEEKER-wait-ui is blocked on one remaining leg - the live signed-in /admin/flow-health panel with the QA admin demo (blocked report 9ee3ed79c, deepseek-v4.1-flash · 0d9f, 24 Dec 2026). No Live QA mode visits that route: mode=privacy opens /admin/privacy-requests, mode=safety uses admin APIs, release-captures and e2e/admin-ops-width.e2e.ts use fictional fixtures. The production admin demo credential exists (D-542, admin@reviewer.skipwait.me with REVIEWER_ADMIN_PASSWORD, the same sign-in mode=privacy uses through POST /api/auth/reviewer/sign-in), but reaching the panel needs a new admin-ops Live QA mode outside the row. Fix per packet docs/plans/QA-admin-flow-health.md: add mode=admin-flow-health to .github/workflows/live-qa.yml (manual dispatch only, masks REVIEWER_ADMIN_PASSWORD, uploads the redacted summary and captures) and scripts/live-qa-admin-flow-health.mjs signing in as the QA admin demo, opening /admin/flow-health at 1280x900, 390x844 and 320x640, checking the panel sections (referral funnel, flow baseline, company response time, reach, unmatched domains) and the company response-time section's ready or honest insufficient-data state, no horizontal scroll at 320/390 and no page error; redacted summary live-qa/admin-flow-health/summary.json; red-first scripts/liveQaAdminFlowHealth.test.ts; never mutate data, submit a form or spend. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QA-admin-flow-health.md. | Done — DeepSeek V4.1 Flash 1214 · 6a13 — 2026-12-25 — branch agent/queue/qa-admin-flow-health: built the admin-flow-health mode (scripts/liveQaAdminFlowHealth.mjs, scripts/live-qa-admin-flow-health.mjs, scripts/liveQaAdminFlowHealth.test.ts 18 tests red first, live-qa.yml mode option + manual-only job); owns widened (D-200) to scripts/ciMarkerSkip.test.ts (Playwright job count 18 -> 19); live dispatch 51752213113 passed on head d535928a4 against stable release API/web e95994377 (QA admin demo signed in with admin role; referral funnel, baseline, company response-time empty reading, unmatched work domains and reach off verified at 1280/390/320; no error state, no horizontal scroll, no page error; artifact live-qa-admin-flow-health-e95994377 holds 3 captures, 3 snapshots and the redacted summary); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; required CI on the exact head follows."
     },
     {
       "id": "PERF-jobs-description-ssr",
@@ -37830,6 +37838,8 @@
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
         "client/src/pages/goal/home/heroIslandWidgets.tsx",
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/landingFallbackFaces.test.ts",
+        "client/src/index.css",
         "scripts/prerender-public-pages.tsx",
         "functions/_middleware.ts",
         "docs/plans/PERF-landing-perf.md",
@@ -37846,7 +37856,7 @@
       "tier": 2,
       "lane": "perf-jobs-lighthouse",
       "branch": "agent/queue/perf-jobs-lighthouse-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1234",
       "dependsOn": [],
       "owns": [
@@ -37872,7 +37882,7 @@
       "tier": 2,
       "lane": "perf-job-page-perf",
       "branch": "agent/queue/perf-job-page-perf",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1235",
       "dependsOn": [],
       "owns": [
@@ -37896,7 +37906,7 @@
       "tier": 2,
       "lane": "a11y-job-page-name-mismatch",
       "branch": "agent/queue/a11y-job-page-name-mismatch",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1236",
       "dependsOn": [],
       "owns": [
@@ -37917,7 +37927,7 @@
       "tier": 2,
       "lane": "quality-unmeasured-lines",
       "branch": "agent/queue/quality-unmeasured-lines",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1237",
       "dependsOn": [],
       "owns": [
@@ -37965,14 +37975,17 @@
       "tier": 2,
       "lane": "growth-signup-attribution",
       "branch": "agent/queue/growth-signup-attribution",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1245",
       "dependsOn": [],
       "owns": [
         "drizzle/schema.ts",
-        "drizzle/deploy/0188_signup_attribution.sql",
+        "drizzle/deploy/0190_signup_attribution.sql",
         "shared/signupAttribution.ts",
         "shared/signupAttribution.test.ts",
+        "shared/journeyDimensions.ts",
+        "e2e/reasons-coach.e2e.ts",
+        "e2e/admin-ops-width.e2e.ts",
         "server/signupAttribution.ts",
         "server/signupAttribution.test.ts",
         "server/accountPreferences.ts",
@@ -37991,7 +38004,570 @@
         "docs/plans/tasks/1460-GROWTH-signup-attribution.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
+      "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0190 (0188 was taken on main) adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
+    },
+    {
+      "id": "JOBS-search-redos-tokenizer",
+      "title": "P2 Alert 315 (js/polynomial-redos, high) is a real sink on the /explore search path: a user-typed string reaches a quantified whitespace split in inPlaceRemoteQuery, bounded at 200 characters by the schema in front of it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-search-redos-tokenizer.md",
+      "tier": 2,
+      "lane": "jobs-search-redos-tokenizer",
+      "branch": "agent/queue/jobs-search-redos-tokenizer",
+      "status": "todo",
+      "syncedTo": "D-1249",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "docs/plans/JOBS-search-redos-tokenizer.md",
+        "docs/plans/tasks/1466-JOBS-search-redos-tokenizer.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1249 CEO review (D-085): CodeQL alert 315, js/polynomial-redos, security severity high, opened 21 Dec 2026 01:33 UTC, state open 25 Dec 2026; instance server/jobExplorerStore.ts:911, message: a regex depending on a user-provided value may run slow on strings starting with 'remote in ' and with many repetitions of '  '. Sink read on main a934bb049: shared/jobsResults.ts:369 in inPlaceRemoteQuery does query.trim().split(/\\s+/).filter(Boolean); call site server/jobExplorerStore.ts:911 inPlaceRemoteQuery(query.q) in the D-915 in-place-remote branch (no work mode, exact !== '1', non-empty q, no location or locDefault=1). Bound: q: z.string().trim().max(SEARCH_QUERY_MAX) at shared/jobsResults.ts:116 with SEARCH_QUERY_MAX = 200 at shared/search.ts:17, and the value at the call site is already the parsed schema output, so the worst case is a 200-character run of spaces - a real pattern with a bounded input, not a live denial of service. Not covered by 245d5dd2c (PR #4305, company-slug regexes, different path), so the alert stays open rather than being dismissed as fixed. Fix per packet: replace the quantified split with a single-character class (query.trim().split(/\\s/).filter(Boolean)), red-first in shared/jobsResults.test.ts with a long whitespace run asserting the tokens and a fixed time budget plus the existing D-915 phrase cases, then dismiss alert 315 as fixed with the merge sha in the reason - never narrow the CodeQL threshold. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-search-redos-tokenizer.md."
+    },
+    {
+      "id": "SHARE-card-link",
+      "title": "The seeker's \"Share the win?\" card pastes their own company-named share link again (create, reuse, turn off), instead of the bare homepage that unfurls as the generic card (#97)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-card-link.md",
+      "tier": 2,
+      "lane": "share-card-link",
+      "branch": "agent/queue/share-card-link",
+      "status": "todo",
+      "syncedTo": "D-1250",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/smartPitchAndShareCards.test.ts",
+        "shared/shareWinCard.ts",
+        "shared/shareWinCard.test.ts",
+        "client/src/components/thread/ShareWinCard.tsx",
+        "client/src/components/thread/shareWinCard.test.tsx",
+        "client/src/pages/ReferralConversation.tsx",
+        "design/goal-ui/content.json",
+        "design/goal-ui/captures/share-card-link/",
+        "docs/plans/SHARE-card-link.md",
+        "docs/plans/tasks/1467-SHARE-card-link.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1250: SHARE-unfurl-company made /share-card/:token unfurl naming the company (PR #4835, live), but no screen has created a share card since c8f99e4ae (7 Oct 2026; no decision retired them), and the live seeker win card (VITE_SHARE_WIN_CARD true, ShareWinCard on every accepted conversation) copies text ending in a bare https://skipwait.me (shared/shareWinCard.ts:38), which unfurls as the homepage card #97 is about. Build per packet: getOrCreateReferralShareCard (server/db.ts:5729) keeps the active token (today every call rotates it, line 5732) and issues a new one only after a revoke; signed-in GET /api/referral-share-cards/:requestId answers {active, shareUrl} private no-store; the card's Copy for LinkedIn/Copy link make or reuse the seeker's link and Turn off link revokes it, seeker only, goal primitives, loading/offline/error states, consent-respecting copy/turn-off events. Live leg: a demo seeker's link unfurls 'Referral accepted at <Company> — skipwait.me' on the exact release (moved here from SHARE-unfurl-company). No new switch, env key, schema, migration, dependency, price, money, login, identity, privacy-text or legal-text change; public card facts unchanged."
+    },
+    {
+      "id": "MONEY-check-banded-group-scan",
+      "title": "The daily money check's banded and group-plan scans stop at a fixed first page (100 purchase rows, 100 term rows, 200 balances, 400 orders, 400 receipts, 200 approved asks) with no pagination, so a duplicate grant or balance mismatch beyond them is never reported (D-065, D-212)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-banded-group-scan.md",
+      "tier": 2,
+      "lane": "money-check-banded-group-scan",
+      "branch": "agent/queue/money-check-banded-group-scan",
+      "status": "done",
+      "syncedTo": "D-1255",
+      "dependsOn": [],
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.banded.test.ts",
+        "server/dailyMoneyCheck.group.test.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "docs/plans/MONEY-check-banded-group-scan.md",
+        "docs/plans/tasks/1469-MONEY-check-banded-group-scan.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1255 CEO review (D-085, money and funnel numbers focus; D-065, D-212, D-803, D-019, D-153, D-437, D-434, D-200): code read 25 Dec 2026 (main f90f45ce6): the daily money check's banded and group-plan scans read only a fixed first page with no pagination. listBandedMoneyCheckFindings (server/dailyMoneyCheck.ts:794): purchases (referenceType chargebee_invoice, kind purchase) has no orderBy and .limit(limit * 2) (:836-845) where limit is FINDINGS_PREVIEW_LIMIT = 50 (:51), so 100 rows in arbitrary order; terms (referenceType subscription_term, kind plan_grant) .limit(limit * 2) (:858-867), 100 rows; balances bandedReferralBalances .limit(MONEY_CHECK_BATCH) (:881), 200 rows (MONEY_CHECK_BATCH = 200, :43). listGroupPlanMoneyCheckFindings (:947): orders .orderBy(asc(updatedAt), asc(id)).limit(MONEY_CHECK_BATCH * 2) (:951-952), 400 rows, so with more than 400 orders the newest orders are never checked; receipts .orderBy(asc(id)).limit(MONEY_CHECK_BATCH * 2) (:1000-1001), 400 rows, so receipts beyond the first 400 are never checked. listReferredPastDeadline (:507-533) reads approved asks with .limit(MONEY_CHECK_BATCH) (:510), 200 rows, no orderBy, no pagination. Same class as D-803 (MONEY-check-unmatched-refund-scan, rated 8/10), which fixed listUnmatchedRefunds to page through every billing.refund_needs_review row by id (:182-211, loop :191-210). BANDED_SALES_ENABLED=true (wrangler.jsonc:106) and every sale writes purchase/term ledger rows and a bandedReferralBalances row, so the scans grow past their caps. No other open row covers it; PR #4575 (D-1083) stayed open and conflicting since 22 Dec 2026. Fix per packet docs/plans/MONEY-check-banded-group-scan.md: in server/dailyMoneyCheck.ts page each of the six scans through every row by id (the listUnmatchedRefunds pattern: gt(id, afterId), orderBy(asc(id)), limit(MONEY_CHECK_BATCH), stop on a short batch), counting duplicate keys across all pages and keeping each finding's text and every other check unchanged; red-first tests in server/dailyMoneyCheck.banded.test.ts, server/dailyMoneyCheck.group.test.ts and server/dailyMoneyCheck.test.ts over the in-memory drizzle proving a duplicate invoice grant, a duplicate term grant, a balance mismatch, a group-plan order mismatch, a receipt mismatch and a referred-deadline ask past the first page are reported; keep every existing fixture and expectation unchanged. No schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change. Packet docs/plans/MONEY-check-banded-group-scan.md."
+    },
+    {
+      "id": "MEASURE-distribution-channels-markets",
+      "title": "Distribution, channels and markets have no number: measure where we actually appear, what each channel produced and the per-market split, with named comparables, dates, samples and a stated zero",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MEASURE-distribution-channels-markets.md",
+      "tier": 2,
+      "lane": "measure-distribution-channels-markets",
+      "branch": "agent/queue/measure-distribution-channels-markets",
+      "status": "todo",
+      "syncedTo": "D-1252",
+      "dependsOn": [],
+      "owns": [
+        "scripts/measureDistribution.mjs",
+        "scripts/measureDistribution.test.ts",
+        "docs/qa/measurement-distribution-channels-markets.md",
+        "docs/plans/MEASURE-distribution-channels-markets.md",
+        "docs/plans/tasks/1468-MEASURE-distribution-channels-markets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1252 CEO review (D-085): the owner's measurement rule (23 Dec 2026, AGENTS.md) names distribution, channels and markets as domains to measure and says a domain with no measurement is recorded as unmeasured, never described as fine. None of the three has a number: docs/DESIGN-BENCHMARK-AUDIT.md covers design/perf/a11y/discovery/server/awards/peer/field data but not distribution/channels/markets; docs/GROWTH_STRATEGY.md names the channels with no measured numbers; docs/skipwait-launch-submission-drafts-2026-08-21.md holds drafts, not live listings; issue #4845 read 53 accounts since 30 Aug with no attribution (GROWTH-signup-attribution, D-1245, covers signup attribution only); no row or open PR covers it (board and 83 open PRs checked 25 Dec 2026). Fix per packet docs/plans/MEASURE-distribution-channels-markets.md: read-only public measurement script scripts/measureDistribution.mjs with red-first scripts/measureDistribution.test.ts, and docs/qa/measurement-distribution-channels-markets.md recording distribution (live listings, brand profiles, indexed pages per search engine, share of AI answers naming us), channels (per channel, free channels zero cost, reach/engagement/signups/referrer verifications attributed; no attribution recorded as unattributed) and markets (per named geography, never global: indexed pages, signups, verified referrers, jobs covered), each with metric, our value, comparable's value, source, date and sample, a stated zero where the number is zero, and every unmeasured domain named with its missing input. No post, signup, spend or message in the owner's name; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no public comparison page. Packet docs/plans/MEASURE-distribution-channels-markets.md."
+    },
+    {
+      "id": "JOBS-refused-host-readers",
+      "title": "Two career readers still request D-1211 refused hosts (HCLTech, Wipro, SAP jobs): the worldwide lookup's official-careers probe and the pasted-link read (#5461)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-refused-host-readers.md",
+      "tier": 2,
+      "lane": "jobs-refused-host-readers",
+      "branch": "agent/queue/jobs-refused-host-readers",
+      "status": "todo",
+      "syncedTo": "D-1253",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/careerRead.ts",
+        "server/jobSources/careerRead.test.ts",
+        "server/jobSources/officialCareers.test.ts",
+        "server/search.test.ts",
+        "docs/plans/JOBS-refused-host-readers.md",
+        "docs/plans/tasks/1469-JOBS-refused-host-readers.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1253 CEO review: #5461 — REFUSED_CAREER_HOSTS and refusedCareerHost() (server/jobSources/sourceAdmission.ts:238-266) refuse hcltech.com, wipro.com and jobs.sap.com by any path (D-1211), and careers_page plus careersSite.ts consult it, but two readers reach those hosts through the shared permittedCareerRead (server/jobSources/careerRead.ts): probeOfficialCareers (server/jobSources/officialCareers.ts:24), queued for every GET /api/discovered-companies/jobs lookup (server/discoveredCompanyJobs.ts:211), and the pasted job link in readJobPostingFromPage (server/search.ts:2200). Consult refusedCareerHost() once in permittedCareerRead and readRobots so a refused host answers { ok: false, reason: \"refused_host\" } before any io call, every same-site redirect hop included; red-first tests in careerRead.test.ts, officialCareers.test.ts and search.test.ts make zero io calls for refused hosts while an allowed host still reads as today. No change to the refusal list, robots handling, pacing, caching, other providers' admission, schema, switches, env, dependencies or copy; packet docs/plans/JOBS-refused-host-readers.md."
+    },
+    {
+      "id": "JOBS-smartrecruiters-description",
+      "title": "P2 Bosch and every SmartRecruiters, Workable, Personio and Teamtailor board carries no job description: the reader implements only Greenhouse, Lever and Ashby",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-smartrecruiters-description.md",
+      "tier": 2,
+      "lane": "jobs-smartrecruiters-description",
+      "branch": "agent/queue/jobs-smartrecruiters-description",
+      "status": "todo",
+      "syncedTo": "D-1256",
+      "dependsOn": [],
+      "owns": [
+        "server/jobDescriptionSources.ts",
+        "server/jobDescriptionSources.test.ts",
+        "docs/plans/JOBS-smartrecruiters-description.md",
+        "docs/plans/tasks/1467-JOBS-smartrecruiters-description.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1256 CEO review (D-085): Bosch job 747646 told a seeker the posting had been removed while jobs.smartrecruiters.com/BoschGroup/744000168971898 answered 200 (117,372 bytes) and api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168971898 answered 200 with the posting's name, published 2026-12-25T08:59:31Z. Cause: server/jobDescriptionSources.ts postingRequestFor had branches for greenhouse and lever only and fell through to the Ashby board endpoint for every other provider (api.ashbyhq.com/posting-api/job-board/boschgroup answers 404), and failureReason maps 404/410 to posting_removed. The false removal is fixed by PR #5566 (the Ashby branch now requires provider === ashby; anything else returns null and reads as source_unavailable). This row is the honest remainder: those boards still carry no description. Build per packet: a smartrecruiters branch in postingRequestFor building https://api.smartrecruiters.com/v1/companies/<companyIdentifier>/postings/<postingId> from the stored record only, a descriptionFromPayload case reducing jobAd.sections (companyDescription, jobDescription, qualifications, additionalInformation) to the existing text blocks, red-first tests, and proof on a Bosch page whose data-skipwait-job-description state is available. workable, personio and teamtailor have the same gap and no reader and are recorded here, not built here. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-smartrecruiters-description.md."
+    },
+    {
+      "id": "AGENT-ACT-resume-autofill",
+      "title": "An agent acting for a seeker cannot generate resume-based profile and reason suggestions: the /api/profile/resume-autofill route is session-only and the agent API has no autofill route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-autofill.md",
+      "tier": 2,
+      "lane": "agent-act-resume-autofill",
+      "branch": "agent/queue/agent-act-resume-autofill",
+      "status": "todo",
+      "syncedTo": "D-1009",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/resumeAutofillRoutes.ts",
+        "server/resumeAutofill.ts",
+        "server/resumeAutofill.test.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentResumeAutofill.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-autofill.md",
+        "docs/plans/tasks/1344-AGENT-ACT-resume-autofill.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1009 CEO review (agent readiness, D-443; D-475, D-497, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c, main 0c71289cb) with a well-formed unknown swa_ grant bearer: POST /api/profile/resume-autofill with trusted Origin answers 401 {code:sign_in_required, error:Sign in to use your resume.} (session-only; without Origin 403 forbidden_origin); POST /api/agent/v1/resume-autofill and three alternate paths answer 404 Not found; control GET /api/agent/v1/resumes, /profile, /me answer 401 This agent key is not valid; /ask, /onboarding, /agents 200. Code: shared/resumeAutofill.ts:6 RESUME_AUTOFILL_ENABLED=true; limits :7-16 (20/hour); strict input :19-21; strict response :23-32 (jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights); server/resumeAutofillRoutes.ts:44 route, registered at server/_core/index.ts:10,268, session-only with trusted-origin guard, durable per-user key resume-autofill-user:<userId> (:85-96), owned PDF checks (404/415/413) and deterministic parse+derive (server/resumeAutofillPdf.ts:97, server/resumeAutofill.ts:113); banner on /ask (Ask.tsx:298 via useAskComposer.tsx:370,1112-1115) and /onboarding (GoalOnboarding.tsx:35,166) calls it (ResumeAutofillBanner.tsx:93-114). Grant surface server/seekerAgentRoutes.ts has 101 routes including GET/POST/DELETE /api/agent/v1/resumes (:3297,:3312,:3354) and GET/PUT /api/agent/v1/profile (:2986,:3003) but no autofill route; shared/seekerAgents.ts has resume schemas :523-545 and AGENT_ERROR :666-768 with no autofill entry; server/seekerAgentDeps.ts:252 Pick has listResumes :310, clearResumes :323, uploadResume :493 and no resumeAutofill dep; client/public/llms.txt:51,66 omit resume autofill; MCP tools unchanged; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-resume-autofill.md: extract the owned-PDF flow into exported runResumeAutofill in server/resumeAutofillRoutes.ts (person route byte-identical, same resume-autofill-user:<userId> 20/hour key); add POST /api/agent/v1/resume-autofill behind deps.enabled() and resumeAutofillEnabled() (404 off before identity), agentGuard, draft scope (403 AGENT_ERROR.resumeAutofillScope), strict resumeAutofillInputSchema (400), deps.resumeAutofill -> 200 no-store resumeAutofillResponseSchema, mapped 404/413/415/422/429(Retry-After)/503, attachment-id-only audit event; wire resumeAutofill in server/seekerAgentDeps.ts with the same storageGetBytes selection as server/_core/index.ts:52; add AGENT_ERROR entries in shared/seekerAgents.ts; red-first server/seekerAgentResumeAutofill.test.ts incl. shared 20/hour budget; document in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No schema, migration, person-route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-resume-autofill.md."
+    },
+    {
+      "id": "ASK-resume-remove",
+      "title": "A seeker can remove a resume from a live ask without withdrawing the ask: delete the bytes, keep the request, and tell the referrer it is gone (#5439)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-resume-remove.md",
+      "tier": 1,
+      "lane": "ask-resume-remove",
+      "branch": "agent/queue/ask-resume-remove",
+      "status": "todo",
+      "syncedTo": "D-1263",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/db.ts",
+        "server/storage.ts",
+        "server/storageCloudflare.ts",
+        "server/_core/index.ts",
+        "server/referrerAskView.ts",
+        "shared/referrerAskView.ts",
+        "client/src/lib/threadApi.ts",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "server/referrerAskView.test.ts",
+        "server/privateReferralRoutes.integration.test.ts",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "docs/plans/ASK-resume-remove.md",
+        "docs/plans/tasks/1470-ASK-resume-remove.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1263 CEO review (D-515 stand-in, privacy and trust focus; D-200, D-085): issue #5439. A resume attached to a submitted ask has no individual delete: DELETE /api/documents/draft (server/privateReferralRoutes.ts:828) clears only unattached uploads (clearUnattachedResumeUploads, server/db.ts:1618); account erasure covers documents (server/privacyErasureSteps.ts:111); there is no delete by document id (DELETE /api/documents/287 answers 404 because the route does not exist); the seeker's thread view carries attachments: [] and only attachmentCount (client/src/lib/threadApi.ts:209); the referrer's accepted view lists the attachments (client/src/pages/conversation/ReferrerConversation.tsx:400-409) and accessEnded (:198) is the existing ended-access state; server/storage.ts and server/storageCloudflare.ts expose no delete. Under DPDP withdrawal of consent does not come with losing your place in the queue. Fix per packet docs/plans/ASK-resume-remove.md: DELETE /api/documents/:attachmentId signed-in and owner only (401/404, never an oracle) that deletes the stored object and the referralAttachments row, keeps the referralRequests row and state, records one document.removed activity event with no file name; removeOwnedReferralAttachment in server/db.ts; storageDelete in server/storage.ts and server/storageCloudflare.ts wired through server/_core/index.ts; a resumeRemoved flag on the ask view (server/referrerAskView.ts, shared/referrerAskView.ts, client/src/lib/threadApi.ts, ReferrerConversation.tsx) so the referrer sees the resume is gone instead of a dead link; a Remove resume action on SeekerConversation.tsx with the warning before removal (the ask stays, the referrer sees it gone, a downloaded copy cannot be recalled); red-first tests. No change to the ask's state, credit, slot, deadline or delivery; no upload, draft-clear, erasure, D-019(e), privacy/legal text, price, money, login, identity, schema, migration, switch, env key, dependency or ranking-order change. Packet docs/plans/ASK-resume-remove.md."
+    },
+    {
+      "id": "FREE-credits-card-gate",
+      "title": "The D-219 (3) verified-card rule is live in copy only: restore the server lock (locked Free cycles, freeCreditsLocked) under the on switch so /plans shows Validate your card",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FREE-credits-card-gate.md",
+      "tier": 2,
+      "lane": "free-credits-card-gate",
+      "branch": "agent/queue/free-credits-card-gate",
+      "status": "todo",
+      "syncedTo": "D-1259",
+      "dependsOn": [],
+      "owns": [
+        "server/creditCycles.ts",
+        "server/db.ts",
+        "server/adminSupport.ts",
+        "server/billingSettings.ts",
+        "server/creditCycles.cardValidation.test.ts",
+        "server/db.cardValidation.test.ts",
+        "docs/plans/FREE-credits-card-gate.md",
+        "docs/plans/tasks/1468-FREE-credits-card-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1259: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
+    },
+    {
+      "id": "ASK-concurrent-send-deadlock",
+      "title": "Concurrent sends through one personal link: a database error answers 400 \"Something went wrong\" and the request is not created (#5463)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-concurrent-send-deadlock.md",
+      "tier": 2,
+      "lane": "ask-concurrent-send-deadlock",
+      "branch": "agent/queue/ask-concurrent-send-deadlock",
+      "status": "todo",
+      "syncedTo": "D-1261",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/companyReferralSelectedCompany.test.ts",
+        "server/db.blockDelivery.test.ts",
+        "docs/plans/ASK-concurrent-send-deadlock.md",
+        "docs/plans/tasks/1469-ASK-concurrent-send-deadlock.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1261 CEO review (D-515 stand-in, open bug issues focus; D-200, D-085): issue #5463. Concurrent sends through one personal link (real MySQL 8, --repeat-each, --workers=4, fresh seeker each copy): 4 of 120 copies failed with POST /api/company-referrals -> 400 {\"error\":\"Something went wrong on our side. Please try again in a moment.\"} and no request created (2/20, 0/20, 2/40, 0/40); workers:1 passed 10/10; the driver error was not captured. Code: the create route (server/privateReferralRoutes.ts:1081) ends in one generic catch (:1269) that answers 400 whenever the error message matches /credit|document|link|company domain|employer behind|submission key|opening/i, else 500, and the res.json wrapper (:338-346) substitutes GENERIC_SERVER_ERROR (:309) when isDriverErrorMessage (:306) matches, so a raw driver message can be answered as a 400; createCompanyReferralRequest (server/db.ts:3171) runs realDb.transaction(tx => runCompanyReferralRequestTx(...)) (:3183) with no deadlock/lock-wait retry, unlike server/feedbackStatusStore.ts:58-60,99, server/openToReferralsReferrerService.ts:121-129, server/reachStore.ts:62,194 and server/groupPlanSendStore.ts:51. Fix per packet docs/plans/ASK-concurrent-send-deadlock.md: reproduce with the server log captured and name the driver error; retry the create transaction once on ER_LOCK_DEADLOCK/1213 or ER_LOCK_WAIT_TIMEOUT/1205; answer any remaining driver failure as 5xx with GENERIC_SERVER_ERROR, never 400, keeping typed refusals and the wrapper; red-first tests. No pricing, credits, refunds, idempotency, caps, routing, delivery, switch, env key, schema, migration, dependency, login, identity, privacy or legal-text change. Packet docs/plans/ASK-concurrent-send-deadlock.md."
+    },
+    {
+      "id": "AGENT-READ-demand-list",
+      "title": "The public demand list is invisible without JavaScript: /explore HTML carries no demand line, /api/company-demand is disallowed in robots.txt, unlisted in llms.txt and unthrottled (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-READ-demand-list.md",
+      "tier": 2,
+      "lane": "agent-read-demand-list",
+      "branch": "agent/queue/agent-read-demand-list",
+      "status": "todo",
+      "syncedTo": "D-1262",
+      "dependsOn": [],
+      "owns": [
+        "shared/exploreDemandHtml.ts",
+        "shared/exploreDemandHtml.test.ts",
+        "functions/explore/index.ts",
+        "scripts/exploreDemandFunction.test.ts",
+        "server/companyDemandRoutes.ts",
+        "server/companyDemandRoutes.test.ts",
+        "shared/companyDemand.ts",
+        "client/public/robots.txt",
+        "scripts/robotsTxt.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-READ-demand-list.md",
+        "docs/plans/tasks/1470-AGENT-READ-demand-list.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1262 CEO review (D-515 stand-in, D-064 supply focus; D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085): live 25 Dec 2026 (main 030256147, API 16db0a40e, web 15e0170d8): GET /api/company-demand answers 200 {\"companies\":[{\"slug\":\"sigmoid\",\"name\":\"Sigmoid\",\"demand\":{\"state\":\"few\"}}]} (public, max-age=300; server/companyDemandRoutes.ts:83-103) and /api/company-demand/sigmoid answers {\"demand\":{\"state\":\"few\"}}; the client mounts CompanyDemandList only in the no-query browse state (client/src/pages/Explore.tsx:595) and useCompanyDemand.ts:24 fetches the list in the browser, while /explore's plain HTML is the prerender snapshot (scripts/prerender-public-pages.tsx:331-334): a live GET https://skipwait.me/explore (200, 27,353 bytes) contains neither Sigmoid nor asking for a referral, though GET /explore/sigmoid does carry 'A few people are asking for a referral at Sigmoid.' in HTML; client/public/robots.txt:27-36 disallows /api/ and allows only /api/search, /api/companies, /api/jobs, /api/company-bonuses and /api/locations, so /api/company-demand is disallowed; client/public/llms.txt never names it; server/publicMcp.ts search_referrals, get_company (line 233) and how_it_works carry no demand answer; neither public demand route has a per-client rate limit (unlike server/searchRoutes.ts:44, SEARCH_RATE_LIMIT 60). Fix per packet docs/plans/AGENT-READ-demand-list.md: shared/exploreDemandHtml.ts demandListMarkup renders the same list from shared/companyDemand.ts copy (heading, count/few sentences, the two help links, escaped, empty at zero); functions/explore/index.ts reads GET /api/company-demand through the API binding with readPublicPageJson and companyDemandListResponseSchema, injects it into /explore's HTML within a bounded wait, and serves today's page unchanged on any failure; server/companyDemandRoutes.ts adds a per-client rate limit with Retry-After on the two public GETs; robots.txt allows /api/company-demand; llms.txt names both reads with shapes, cache and k-anonymity; red-first shared/exploreDemandHtml.test.ts, scripts/exploreDemandFunction.test.ts, scripts/robotsTxt.test.ts, scripts/llmsTxt.test.ts and server/companyDemandRoutes.test.ts. No switch, env key, schema, migration, response shape, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "PROCESS-decision-id-allocation",
+      "title": "P3 Decision ids collide because each lane allocates from branches it cannot see: three lanes claimed D-1250 and two D-1251 on 25 Dec, and the duplicate check refuses the second of each",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-allocation.md",
+      "tier": 2,
+      "lane": "process-decision-id-allocation",
+      "branch": "agent/queue/process-decision-id-allocation",
+      "status": "todo",
+      "syncedTo": "D-1257",
+      "dependsOn": [],
+      "owns": [
+        "docs/decisions/README.md",
+        "scripts/decision-id-assign.mjs",
+        "scripts/decisionIdAssign.test.ts",
+        "docs/plans/PROCESS-decision-id-allocation.md",
+        "docs/plans/tasks/1468-PROCESS-decision-id-allocation.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1257 CEO review (D-085): the decision-id rule says take the highest id across main and every open branch plus one (docs/decisions/README.md rule 2), but each lane computes it from branches it cannot see. Measured 25 Dec 2026 at 15:34 IST across all origin branches: docs/decisions/D-1250.md on three branches (#5568, #5550, and one that inherited it from main after it landed) and D-1251.md on two (#5562 and the PR the duplicate-id queue check refused). Nothing wrong reaches main - the duplicate check refuses the second PR - so the cost is a CI cycle and a hand renumber per collision on the busiest lane. Two fixes recorded, neither built: (a) a single server-side counter, costing a writable register every lane can reach plus a new failure mode when it is unavailable; (b) no id at branch time, assigned at merge, costing every lane the habit of putting a number in its own files and needing a gate that refuses a placeholder on main - closer to what already runs, since scripts/decision-id-assign.mjs assigns D-PENDING rows at merge time and decisionIdCheck refuses a placeholder on main (D-1037). The owner's word is needed before building, because (b) removes the ability to quote a decision number from a branch before it merges. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-decision-id-allocation.md."
+    },
+    {
+      "id": "PROCESS-api-schema-skew-guard",
+      "title": "P1 A web deploy whose Pages functions would reject a field the live API sends must refuse before it ships: a strict shared schema shipped ahead of its reader and every job URL served the landing page for 20 minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-api-schema-skew-guard.md",
+      "tier": 2,
+      "lane": "process-api-schema-skew-guard",
+      "branch": "agent/queue/process-api-schema-skew-guard",
+      "status": "todo",
+      "syncedTo": "D-1258",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "scripts/require-green-release.mjs",
+        "docs/plans/PROCESS-api-schema-skew-guard.md",
+        "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1258 CEO review (D-085): live outage 25 Dec 2026. Deployed API b7fd1ba92 carried lastSeenAt (SEO-job-posting-required-fields); the deployed Pages function 16db0a40e had no lastSeenAt in shared/jobCatalog.ts, and jobsResultsJobSchema ends in .strict() (shared/jobsResults.ts:765), so the unknown key failed validation; functions/jobs/[id].ts:333-339 calls fallback() on a not-ok read before it checks the shell, so every job URL served the landing page with x-skipwait-snapshot-fallback: 1 and cache-control: no-store, including to a Googlebot UA. Measured on /jobs/452421, /jobs/413749, /jobs/709164, /jobs/504626; fixed by deploying the web from b7fd1ba92 (run 51769426153), after which the same URLs answer x-skipwait-snapshot: job with the role's own title and JobPosting. The web deploy's REL-rollback-skew check compares commits, not schemas, so it had nothing to say - both commits were legitimate. Build per packet: a pre-deploy check comparing the two commits' shared/ files for the modules the Pages functions import, refusing when the API's schema is stricter than the reader's, red-first tests, and a refusal in the REL-rollback-skew shape naming both commits and the file. The tolerant boundary is a sibling lane's half and neither replaces the other. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-api-schema-skew-guard.md."
+    },
+    {
+      "id": "PROCESS-main-required-checks",
+      "title": "Restore D-082's required checks on ruleset 25433342 - unit + component + route tests and production build have been required nowhere since 22 Dec, and five merges on 25 Dec went through with a check already failed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-main-required-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-main-required-checks",
+      "status": "todo",
+      "syncedTo": "D-1265",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-main-required-checks.md",
+        "docs/plans/tasks/1471-PROCESS-main-required-checks.json",
+        "docs/decisions/D-1265.md",
+        "docs/decisions/D-082.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1265 (25 Dec 2026). Ruleset `main: green CI only (D-082)` (id 25433342) read live carries only non_fast_forward and deletion; updated_at 2026-12-22T13:50:09-05:00. D-082 claims it requires typecheck, unit + component + route tests and production build. Live required set instead: classic protection `typecheck`, ruleset 25733248 `Analyze (javascript-typescript)`. Merges that went through with a failed check on 25 Dec: #5605 (drift failed 11:21:07Z, merged 11:26:17Z), #5571 (11:01:18Z / 11:14:09Z), #5600 (11:05:07Z / 11:05:59Z, duplicate-id failed 11:07:35Z), #5587 (unit shard 1 started 10:51:24Z, merged 10:53:41Z, failed 10:55:31Z). Change: add required_status_checks (strict false) with the three aggregator contexts to 25433342, preserving non_fast_forward, deletion, the refs/heads/main include and the empty bypass list. Aggregators not shards: unit tests (shard 1/3) is (shard 1/1) on a push. The four queue checks stay out of the set until they report on merge_group (D-1266). D-082's enforcement sentence is corrected with the date and both ruleset ids. Measure and report the first hour's merge throughput as a number. Packet docs/plans/PROCESS-main-required-checks.md."
+    },
+    {
+      "id": "PROCESS-merge-group-queue-checks",
+      "title": "Make the shared-files drift check and the duplicate-decision-id check report on merge_group so they can be required, instead of stalling every queued merge",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
+      "tier": 1,
+      "lane": "process-merge-group-queue-checks",
+      "branch": "agent/queue/process-merge-group-queue-checks",
+      "status": "todo",
+      "syncedTo": "D-1266",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-merge-group-queue-checks.md",
+        "docs/plans/tasks/1472-PROCESS-merge-group-queue-checks.json",
+        "docs/decisions/D-1266.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md."
+    },
+    {
+      "id": "PROCESS-assignments-per-row",
+      "title": "Split docs/plans/assignments.json into one file per row - the last shared table every lane appends to, and the reason a green docs-only pull request goes unmergeable within minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-assignments-per-row.md",
+      "tier": 1,
+      "lane": "assignments-per-row",
+      "branch": "agent/queue/assignments-per-row",
+      "status": "todo",
+      "syncedTo": "D-1267",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/rows",
+        "docs/plans/assignments.json",
+        "docs/plans/PROCESS-assignments-per-row.md",
+        "docs/plans/tasks/1473-PROCESS-assignments-per-row.json",
+        "docs/decisions/D-1267.md",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/next-task.mjs",
+        "scripts/sharedFileDrift.mjs",
+        "scripts/decision-id-assign.mjs"
+      ],
+      "note": "D-1267 (25 Dec 2026). docs/plans/assignments.json is the last shared table every lane appends to. Main took 33 commits in 18 minutes on 25 Dec; #5602 went fully green on 4b7083d42 and was mergeable:false four minutes later at main 1f6cc031b, three times over, once as a combined two-row PR. The drift gate over the file has not gated since 22 Dec (D-1265): #5605, #5571 and #5600 merged with the D-868 check already failed. Decisions fixed this exact defect on 22 Dec by making each decision a file (docs/decisions/README.md, verbatim: 'A decision is a new file. It is never an append to a shared table'), and the same file lists assignments.json among the shared files that still exist. Change: one file per row under docs/plans/rows/<row-id>.json; a migration script with an equivalence test (same ids, every field byte-identical, stable order); readers take the directory (nextTaskCore and callers, the picker's validateAssignments, sharedFileDrift loses its assignments entry); the index is generated on demand and never committed, as decisions-index.mjs does. Acceptance: two branches that each add a row merge in either order with no conflict, proven by opening both; equivalence test passes; picker lists every row it listed before; assignments.json gone. The merge queue is unavailable on a user-owned repository (D-1265 evidence), so stopping the append is the only durable fix. Packet docs/plans/PROCESS-assignments-per-row.md."
+    },
+    {
+      "id": "REFER-door-arrival-return",
+      "title": "The referral-request email link shows the request on /refer but drops its request id at sign-in, landing the referrer on /referrer-setup instead of the waiting request; carry returnTo=/referrer?request=<id> across the door, sign-in and arrival card",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-arrival-return.md",
+      "tier": 2,
+      "lane": "refer-door-arrival-return",
+      "branch": "agent/queue/refer-door-arrival-return",
+      "status": "todo",
+      "syncedTo": "D-1269",
+      "dependsOn": [],
+      "owns": [
+        "shared/referDoorArrival.ts",
+        "shared/referDoorArrival.test.ts",
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/components/refer/ReferralRequestCard.tsx",
+        "client/src/components/refer/PolicyCheck.tsx",
+        "client/src/pages/ReferDoor.tsx",
+        "client/src/pages/referDoor.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "e2e/referrer-sign-in.e2e.ts",
+        "docs/plans/REFER-door-arrival-return.md",
+        "docs/plans/tasks/1472-REFER-door-arrival-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1269 CEO review (D-515): shared/referrerRequestEmail.ts:46-62 sends the referrer /refer?company=&request=<id>&role=&location=&employment=&posted=, and shared/referDoorArrival.ts:29 carries request 'so a later step can open the right one', but ReferralRequestCard.tsx:22 uses referrerSignInHref() for both Accept and Pass, PolicyCheck.tsx:27,76 reads only a returnTo query param the email link never has, and ReferDoor.tsx:44 passes referrerSignInHref() to the header; live read 25 Dec 2026 at 390 on a real arrival link (/refer?company=<company>&request=<id>&role=...&location=...&posted=..., values withheld) showed header Sign in, Continue with work email, Accept and Pass all href /sign-in?intent=referrer&returnTo=%2Freferrer-setup. GoalSignInPage.tsx:100,157,205 assigns that returnTo (default /referrer-setup) and GoalReferrerSetup.tsx:151-167 shows 'You're ready to review referral requests.' with Share my profile / Go to referrer home instead of the request; the destination already works (GoalReferrer.tsx:336-337,407,416,449 renders ClaimedReview for /referrer?request=<id>; referrerGoal.test.tsx:80-101 and referrer.otp.test.tsx:204,235 pin the deep link and claimed review). referDoor.test.tsx:166-194 checks the card links exist but never their href. No row or open PR covers it (board and open PRs checked 25 Dec 2026; REFER-otp-landing-repeat is the repeated /inbox landing; REFER-mark-referred-phone #5596 is the post-Accept phone button; JOURNEY-referrer-10 #5601/#5562 is acceptance evidence; REFER-door-referrer-pages D-973 added returnTo without joining it to arrival request). Fix per packet docs/plans/REFER-door-arrival-return.md: one destination rule (valid arrival company+positive safe integer request -> /referrer?request=<n>, which beats explicit returnTo; else safe returnTo; else /referrer-setup), used by Accept, Pass, Continue and header Sign in; door stays fetch-free, no auto decision, no login/copy/API/schema/money/privacy change; red-first tests and live href probe at 1280 and 390 after deploy."
+    },
+    {
+      "id": "NO-SHOW-decision-evidence",
+      "title": "The admin review screen decides a no-show permanent ban from the report's prose alone: show the call's start time, duration and proposer and the seeker's and referrer's attendance statements side by side before either decision button (#4943, D-1141 (9))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NO-SHOW-decision-evidence.md",
+      "tier": 2,
+      "lane": "no-show-decision-evidence",
+      "branch": "agent/queue/no-show-decision-evidence",
+      "status": "todo",
+      "syncedTo": "D-1264",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/safetyRoutes.ts",
+        "server/safetyRoutes.test.ts",
+        "client/src/components/admin/adminApi.ts",
+        "client/src/components/admin/reviewCases.ts",
+        "client/src/components/admin/reviewCases.test.ts",
+        "client/src/pages/goal/admin/GoalAdminReview.tsx",
+        "client/src/pages/goal/admin/admin.goal.test.tsx",
+        "docs/plans/NO-SHOW-decision-evidence.md",
+        "docs/plans/tasks/1471-NO-SHOW-decision-evidence.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1264 CEO review (D-085; D-515 stand-in, open bug issues focus; D-1141, D-153, D-437, D-200): issue #4943 (23 Dec 2026, no label), recorded in D-1141 (9) when the no-show ladder was built: the reviewer decides a permanent ban from the existing safety-report row (reason, reporter's note, reviewer's note) without the two facts the decision turns on — the call time the report is anchored to and both sides' attendance statements side by side. Code read 25 Dec 2026 (main d6d191018): referralCalls (drizzle/schema.ts:451-465) carries startsAt, minutes (default 15), proposedByUserId, seekerAttendance and referrerAttendance (pending|attended|missed); safetyReports.callId (drizzle/schema.ts:419) links the report to the call; listSafetyReportsAdmin (server/db.ts:1396-1414) selects id, severity, dueAt, reporterUserId, reason, details, referralRequestId, reportedUserId, urgent, status, createdAt, updatedAt — no callId, no call facts, no attendance; getSafetyReportForDecision (server/db.ts:1417-1422) reads callId for the decision path but not the call's facts; reportCase (client/src/components/admin/reviewCases.ts:69-83) builds evidence from details, the linked request, the reported account and the thread copy at filing — no call time or attendance; safetyReportSchema (client/src/components/admin/adminApi.ts:65-83) has no call or attendance fields; server/noShowService.ts:31-38 already types the call row with proposedByUserId, startsAt, minutes, seekerAttendance and referrerAttendance, and the ladder's notice names them (D-1141 (5)). No row, packet or open PR covers it (board and open PRs checked 25 Dec 2026); related rows are P0-device-no-show-state (done) and the NO-SHOW-ban build (D-1141). Fix per packet docs/plans/NO-SHOW-decision-evidence.md: listSafetyReportsAdmin also returns the report's call facts (callId, startsAt, minutes, proposedByUserId and which side proposed it, seekerAttendance, referrerAttendance) joined from referralCalls for reports with a callId, null when none; safetyReportSchema gains the optional call fields; reportCase carries the call time, duration, proposer and both attendance statements as evidence lines; GoalAdminReview shows them side by side before the decision controls with the buttons on the same screen; red-first tests in server/safetyRoutes.test.ts, client/src/components/admin/reviewCases.test.ts and client/src/pages/goal/admin/admin.goal.test.tsx (both statements and the call time rendered before either decision button can be pressed). No rule change to the no-show ladder, ban keys, suspension/appeal machinery or notice text; no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/NO-SHOW-decision-evidence.md."
+    },
+    {
+      "id": "A11Y-appshell-one-main",
+      "title": "23 AppShell routes render two nested <main> landmarks — the shell's #main-content and the page's own <main data-skipwait-screen> — so screen readers announce two mains on /verify, /referrer, /referrer-home, /referrer-setup, /referrer/impact, /referrer/find-candidates, /inbox and 16 more (axe landmark-main-is-top-level, landmark-no-duplicate-main, landmark-unique)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/A11Y-appshell-one-main.md",
+      "tier": 2,
+      "lane": "a11y-appshell-one-main",
+      "branch": "agent/queue/a11y-appshell-one-main",
+      "status": "todo",
+      "syncedTo": "D-1273",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+        "client/src/pages/goal/referrer/FindCandidates.tsx",
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/goal/inbox/GoalInboxChunkLoading.tsx",
+        "client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx",
+        "client/src/pages/goal/settings/GoalSettings.tsx",
+        "client/src/pages/goal/profile/GoalProfile.tsx",
+        "client/src/pages/goal/profile/GoalWork.tsx",
+        "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+        "client/src/pages/goal/alerts/GoalAlerts.tsx",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/goal/plans/GoalBilling.tsx",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx",
+        "client/src/pages/goal/radar/GoalRadar.tsx",
+        "client/src/pages/goal/seeker-small/GoalSuggestCompany.tsx",
+        "client/src/pages/goal/referral-proof/GoalReferralProof.tsx",
+        "client/src/pages/goal/assistants/AssistantLayout.tsx",
+        "client/src/pages/goal/warm-paths/GoalWarmPaths.tsx",
+        "client/src/components/goal/appShellOneMain.test.tsx",
+        "design/goal-ui/captures/a11y-appshell-one-main/",
+        "docs/plans/A11Y-appshell-one-main.md",
+        "docs/plans/tasks/1474-A11Y-appshell-one-main.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey focus; D-437, D-153, D-085): live 25 Dec 2026 (live web/API bbebf31baa228f5434aba6f1fdb3cc93027d8c2f, signed out, axe-core best-practice at 1280 and 390) 23 AppShell-wrapped routes render two <main> elements: the shell's <main id=\"main-content\"> (GoalShell.tsx:378, rendered by AppShell and GoalAppShell) plus the page's own <main data-skipwait-screen=...>. Routes: /verify, /referrer, /referrer-home, /referrer-setup, /referrer/impact, /referrer/find-candidates, /inbox, /verified-history, /settings, /profile, /work, /onboarding, /alerts, /invite, /requests, /billing, /landed, /radar, /suggest-company, /referral-proof, /approve, /assistants, /warm-paths. axe reports landmark-main-is-top-level, landmark-no-duplicate-main and landmark-unique on all 23 at 1280 and 21 of 23 at 390 (/referrer and /settings not flagged at 390 though the DOM holds two <main>). Same class A11Y-public-one-main fixed for /help, /safety and /report (supportGoal.test.tsx:950-985); claimedReview.test.tsx:182-192 pins one main in the app shell for /referrer; live a11y QA runs WCAG tags only so best-practice is unreported. Fix per packet docs/plans/A11Y-appshell-one-main.md: make each listed page's inner <main> a non-landmark container keeping class names, layout, data-skipwait-screen, data-goal-page, data-testid and aria-* (GoalVerify.tsx:94; GoalReferrer.tsx:475; GoalReferrerHome.tsx:238,271; GoalReferrerSetup.tsx:196,209,223,234,245,258; GoalReferrerImpact.tsx:44; FindCandidates.tsx:310,313,321,329,337,345,353; GoalInbox.tsx:131,140,170; GoalInboxChunkLoading.tsx:7; GoalVerifiedHistory.tsx:115; GoalSettings.tsx:87; GoalProfile.tsx:109; GoalWork.tsx:117; GoalOnboarding.tsx:210; GoalAlerts.tsx:143,147,159; GoalInvite.tsx:159; MyRequests.tsx:288,297,462; GoalBilling.tsx:33; GoalLanded.tsx:55,66; GoalRadar.tsx:147,160,174,189; GoalSuggestCompany.tsx:36,64,82; GoalReferralProof.tsx:184,197,211,225; AssistantLayout.tsx:6; GoalWarmPaths.tsx:236); red-first appShellOneMain.test.tsx asserting one main holding the h1 inside GoalShell with the page container not a <main>; axe best-practice zero landmark violations on the 23 routes at 1280/390 and captures. No visible change; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/A11Y-appshell-one-main.md."
+    },
+    {
+      "id": "SEARCH-employer-diversity",
+      "title": "One employer fills a title search's page: 'software engineer' in India returns 46 of 50 Cisco jobs on the /explore request and 20 of 20 on /api/search; cap and interleave results per employer while keeping exact-title matches first",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-employer-diversity.md",
+      "tier": 2,
+      "lane": "search-employer-diversity",
+      "branch": "agent/queue/search-employer-diversity",
+      "status": "todo",
+      "syncedTo": "D-1270",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/search.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-employer-diversity.md",
+        "docs/plans/tasks/1475-SEARCH-employer-diversity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1270 CEO review (D-515 stand-in, seeker journey search focus; D-200, D-085): live 25 Dec 2026 (main 601324e6e, live web and API 106c9c04778a0868060539a795d0da6ec95fa9d5), loc=India (the visitor's country default): GET /api/jobs/results?q=software+engineer&loc=India&sort=relevant&offset=0 (the request /explore?q=software+engineer makes per client/src/pages/explore/SearchJobsPaged.tsx:83) returns 50 jobs, 46 of them Cisco (5 employers; offset 50: 31 Cisco, offset 100: 19 Cisco, first 250 rows 113 Cisco); GET /api/search?q=software+engineer&loc=India&offset=0 returns 20 jobs, 20 Cisco (total 4,259, locationTotal 388); without sort=relevant /api/jobs/results returns 50 jobs from 14 employers (21 Cisco); other title queries are mixed (data analyst 11 employers of 20, product manager 15, frontend developer 10, devops engineer 12). Code: server/jobExplorerStore.ts:193 pageOrderBy (:200 relevant branch) orders SQL by exact title (LOWER(j.title) = ?) DESC, prefix, contains, phrase, MATCH score, newest with no per-employer cap; server/search.ts:132 searchCatalogJobs sorts rankJobTitle (rank 0 = normalized title equals query, shared/jobTitleTerms.ts:520), publishedAt DESC, id DESC; searchRankSql (:1790), readCatalogJobRows (:2054) and readCatalogJobPage (:2060) encode the same order in SQL. docs/plans/P0-search-followups.md:8 states the expected result 'exact titles first, several companies'. No row or open PR covers it (board and 97 open PRs checked 25 Dec 2026). Fix per packet docs/plans/SEARCH-employer-diversity.md: cap and spread results by employer in both paths (at most 20% of a page from one employer: 10 of 50, 4 of 20) so another employer's best match comes before any employer's overflow, exact-title matches staying first in kind and inside each employer's own order; named-company jobs and jobs in the chosen location stay first; plain answer equals offset=0; totals unchanged; every matching job reachable exactly once across pages; reads bounded and /api/search p95 measured before/after (<=300 ms); red-first tests in server/jobExplorerStore.test.ts and server/search.test.ts. No change to which jobs match, the rank tiers, /jobs newest sort, response schema, UI copy, data source, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking fairness. Packet docs/plans/SEARCH-employer-diversity.md."
+    },
+    {
+      "id": "PROCESS-unit-aggregate-skip",
+      "title": "The required unit aggregate must fail when any shard failed and skip only when nothing ran - a skipped required check counts as passed, so a docs-only pull request merged red (#5613 on 113ac28fc)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-unit-aggregate-skip.md",
+      "tier": 1,
+      "lane": "unit-aggregate-skip",
+      "branch": "agent/queue/unit-aggregate-skip",
+      "status": "todo",
+      "syncedTo": "D-1271",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/unitAggregateGate.test.ts",
+        "docs/plans/PROCESS-unit-aggregate-skip.md",
+        "docs/plans/tasks/1474-PROCESS-unit-aggregate-skip.json",
+        "docs/decisions/D-1271.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1271 (25 Dec 2026). The aggregate job ci.yml:398 was gated if: always() && needs.test-shard.outputs.suite_ran == 'true', which skips on every lightened (docs-only) commit; GitHub counts a skipped required check as passed. #5613 merged at 12:02:07Z as 113ac28fc with unit tests (shard 1/3) = failure and the aggregate = skipped, because two rows it added shared a branch (duplicate branch, branch slug used twice) and validateAssignments refuses that. Why it went unnoticed: a skipped check renders green in the UI, so every lane read 'unit tests skipped' as 'nothing to test' rather than 'this gate is open'. Change: if: always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true'). Test scripts/unitAggregateGate.test.ts reads the condition out of the workflow, evaluates it against five payloads and runs the job's own shell step with the shard result the condition admitted - 2 of 5 fail on the old condition, 5 of 5 pass on the new one (run both ways). Must not land on a red main: #5619 first. Packet docs/plans/PROCESS-unit-aggregate-skip.md."
+    },
+    {
+      "id": "SCHEMA-enum-stray-quote",
+      "title": "Head enum definitions print with a trailing quote in the e2e schema-drift report while migrated columns do not - find the source and fix it, unproven as the cause of the catalog-sync failure",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SCHEMA-enum-stray-quote.md",
+      "tier": 2,
+      "lane": "schema-enum-stray-quote",
+      "branch": "agent/queue/schema-enum-stray-quote",
+      "status": "todo",
+      "syncedTo": "D-1272",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/SCHEMA-enum-stray-quote.md",
+        "docs/plans/tasks/1475-SCHEMA-enum-stray-quote.json",
+        "docs/decisions/D-1272.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1272 (25 Dec 2026). Found while reading the failing e2e journeys (shard 1/4) log on 2127dec48: the harness's schema-drift report lists about twenty columns where the head enum's final value carries a stray quote - enum('slack','teams','whatsapp''), enum('a256gcm'), enum('pending','leased','sent','failed','unknown','skipped') - while the migrated column carries it without. Not proven to be the cause of the catalog-sync e2e failure it was found beside (tests 219/220/221 of e2e/catalog-sync-scale.e2e.ts, expect(first).toEqual({processed:300, failed:0}) returning itemFailures: 2 from a catalogJobs upsert); registered on its own evidence. First job: identify whether the quote comes from the schema source or from the harness formatter, naming file and line, before editing anything. Acceptance: definitions corrected and the drift report clean, or the row closes as a reading error and the formatter stops printing a type it does not compare. Packet docs/plans/SCHEMA-enum-stray-quote.md."
+    },
+    {
+      "id": "REFER-mark-referred-phone",
+      "title": "After Accept on a phone, no 'Mark as referred' button: reproduce at 384px, fix the root cause so an accepted request can be marked Referred, and add the missing CI e2e assertion (#5484)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-mark-referred-phone.md",
+      "tier": 2,
+      "lane": "refer-mark-referred-phone",
+      "branch": "agent/queue/refer-mark-referred-phone",
+      "status": "todo",
+      "syncedTo": "D-1260",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "e2e/report-from-conversation.e2e.ts",
+        "e2e/referrer-mark-referred.e2e.ts",
+        "docs/plans/REFER-mark-referred-phone.md",
+        "docs/plans/tasks/1470-REFER-mark-referred-phone.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1260 CEO review (D-085): issue #5484 (25 Dec 2026) — two consecutive real-device runs (51688746759 on production a03d52f96, S23 + S23 Ultra; 51695084307 on production 6ffb31b53, S23 Ultra) ended on an Accepted conversation page with no 'Mark as referred' button; Playwright waited 45 s and reported element(s) not found, while the same page's 'Submit through your company.' goal line rendered. ReferrerConversation.tsx (~line 276) renders the row when !passed && !steppedBack && stage === 'Accepted'. No CI e2e checks 'Mark as referred' after accept (report-from-conversation goes straight to messages; live-qa-referrer-journey checks it at 390px but is skipped). Not yet known whether it is the device bridge's accessibility tree or real for every phone referrer. No row or open PR covers it (board 1562 rows and open PRs checked 25 Dec 2026). Fix per packet docs/plans/REFER-mark-referred-phone.md: reproduce at 384px on a local e2e server, read the DOM, fix the root cause, add a red-first CI e2e assertion."
     }
   ]
 }
