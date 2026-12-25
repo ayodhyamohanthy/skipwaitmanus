@@ -521,12 +521,23 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         return { applied: true, closed, count: count ?? 0 };
       });
     },
-    async markFetchFailed(expected, now = new Date()) {
+    async markFetchFailed(expected, now = new Date(), failure) {
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
         if (!locked || locked.status === "unverified") return;
         // Failure never changes successful freshness, jobs, count or validator.
-        await tx.update(companyJobSources).set({ status: "failing", updatedAt: now })
+        // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
+        await tx.update(companyJobSources).set({ status: "failing", lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now })
+          .where(eq(companyJobSources.id, locked.id));
+      });
+    },
+    async noteFetchFailure(expected, failure, now = new Date()) {
+      // A throttle or a refusal is the host's answer to us, not the board's state: the row keeps its status and
+      // records only what was said, so a source being turned away is visible without looking broken.
+      await db.transaction(async tx => {
+        const locked = await lockSource(tx, expected);
+        if (!locked || locked.status === "unverified") return;
+        await tx.update(companyJobSources).set({ lastFailure: failure.slice(0, 500), updatedAt: now })
           .where(eq(companyJobSources.id, locked.id));
       });
     },

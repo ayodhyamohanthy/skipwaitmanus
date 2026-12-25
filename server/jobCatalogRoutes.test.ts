@@ -941,9 +941,13 @@ describe("listing job sources, the read half of every admin write", () => {
   // OPS-job-sources-list: re-pointing needs the SOURCE id, and nothing could list the rows, so an operator with a
   // company id had to guess. Guessing is how a wrong row was written on 22 Dec 2026.
   const row = (id: number, companyId: number) => ({ id, companyId, provider: "greenhouse", boardToken: `b${id}`, evidenceUrl: `https://boards.greenhouse.io/b${id}#skipwait-jobs-index-proof-v1`, status: "verified" as const, lastFetchedAt: null, lastCount: 3 });
-  const harness = () => {
-    const listJobSources = vi.fn(async (filter: { companyId?: number; limit: number }) =>
-      [row(9, 10), row(8, 10), row(7, 11)].filter(item => filter.companyId === undefined || item.companyId === filter.companyId).slice(0, filter.limit));
+  const harness = (rows: ReturnType<typeof row>[] = [row(9, 10), row(8, 10), row(7, 11)]) => {
+    const matching = (filter: { companyId?: number; status?: string }) =>
+      rows.filter(item => filter.companyId === undefined || item.companyId === filter.companyId)
+        .filter(item => filter.status === undefined || item.status === filter.status);
+    const listJobSources = vi.fn(async (filter: { companyId?: number; status?: string; limit: number }) =>
+      matching(filter).slice(0, filter.limit));
+    const countJobSources = vi.fn(async (filter: { companyId?: number; status?: string }) => matching(filter).length);
     const app = express();
     app.use(express.json());
     registerJobCatalogRoutes(app, {
@@ -954,10 +958,10 @@ describe("listing job sources, the read half of every admin write", () => {
         return who ? { account: { id: 2, role: "user" } } : null;
       },
       recordActivity: async () => undefined,
-      store: { listJobSources, findCompanyBySlug: async (slug: string) => (slug === "acme" ? { id: 10, slug } : null) } as never,
+      store: { listJobSources, countJobSources, findCompanyBySlug: async (slug: string) => (slug === "acme" ? { id: 10, slug } : null) } as never,
       maybeRefresh: vi.fn(),
     } as never);
-    return { app, listJobSources };
+    return { app, listJobSources, countJobSources };
   };
 
   it("returns the rows for a company named by slug, with the ids an operator needs", async () => {
@@ -966,7 +970,37 @@ describe("listing job sources, the read half of every admin write", () => {
     expect(response.status).toBe(200);
     expect(response.body.sources.map((item: { id: number }) => item.id)).toEqual([9, 8]);
     expect(response.body.sources[0].evidenceUrl).toContain("greenhouse.io/b9");
-    expect(listJobSources).toHaveBeenCalledWith({ companyId: 10, limit: 50 });
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: 10, status: undefined, limit: 50 });
+    // OPS-job-sources-truncation: the page says how many rows match, so 200 rows never read as all of them.
+    expect(response.body.total).toBe(2);
+    expect(response.body.truncated).toBe(false);
+  });
+
+  it("honours ?status= and refuses a status it does not know, rather than returning everything", async () => {
+    // OPS-job-sources-filter: the filter used to be accepted and ignored, so a caller believed it had asked a
+    // question and got an answer. The coverage lane could not enumerate failing sources at all.
+    const { app, listJobSources } = harness();
+    const ok = await request(app).get("/api/admin/job-sources?status=verified").set("x-test-user", "admin");
+    expect(ok.status).toBe(200);
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: undefined, status: "verified", limit: 50 });
+    const refused = await request(app).get("/api/admin/job-sources?status=dead").set("x-test-user", "admin");
+    expect(refused.status).toBe(400);
+  });
+
+  it("says the total and marks a page shorter than the match, so 200 rows never read as all of them", async () => {
+    const { app } = harness();
+    const response = await request(app).get("/api/admin/job-sources?limit=1").set("x-test-user", "admin");
+    expect(response.body.sources).toHaveLength(1);
+    expect(response.body.total).toBe(3);
+    expect(response.body.truncated).toBe(true);
+  });
+
+  it("returns the last failure beside the status, so a row that never worked is not silent", async () => {
+    const { app } = harness([{ ...row(5, 10), status: "failing" as const, lastFailure: "refused: http_error (status 403)" }]);
+    const response = await request(app).get("/api/admin/job-sources").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body.sources[0].status).toBe("failing");
+    expect(response.body.sources[0].lastFailure).toContain("status 403");
   });
 
   it("refuses anyone who is not an admin, and an unknown company", async () => {

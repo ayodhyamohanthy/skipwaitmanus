@@ -602,6 +602,9 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   lastFetchedAt: timestamp("lastFetchedAt"),
   lastCount: int("lastCount"),
   etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
+  // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
+  // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
+  lastFailure: varchar("lastFailure", { length: 500 }),
   status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),

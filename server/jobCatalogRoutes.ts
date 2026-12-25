@@ -41,6 +41,8 @@ export type StoredCatalogJob = {
   closedAt: string | null;
 };
 
+export type JobSourceStatus = "verified" | "unverified" | "failing";
+
 export type StoredJobSource = {
   id: number;
   companyId: number;
@@ -51,6 +53,8 @@ export type StoredJobSource = {
   lastFetchedAt: Date | null;
   etag?: string | null;
   lastCount?: number | null;
+  /** OPS-source-failure-record: what the last failed read said, so a row that never worked is not silent. */
+  lastFailure?: string | null;
 };
 
 export type JobCatalogStore = {
@@ -73,7 +77,9 @@ export type JobCatalogStore = {
    * a company's board needs the SOURCE id, the catalog surfaces only the provider and token, and nothing listed
    * the rows - so an operator with a company id had to guess, and guessing is how a wrong row gets written.
    */
-  listJobSources(filter: { companyId?: number; limit: number }): Promise<StoredJobSource[]>;
+  listJobSources(filter: { companyId?: number; status?: JobSourceStatus; limit: number }): Promise<StoredJobSource[]>;
+  /** OPS-job-sources-list: how many rows the filter matches, so a truncated page can say so instead of looking whole. */
+  countJobSources(filter: { companyId?: number; status?: JobSourceStatus }): Promise<number>;
 };
 
 export type JobCatalogRouteDeps = {
@@ -368,8 +374,19 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       if (!company) return res.status(404).json({ error: "Unknown company" });
       companyId = company.id;
     }
-    const sources = await deps.store.listJobSources({ companyId, limit });
-    return res.json({ sources });
+    // OPS-job-sources-filter: a filter that is accepted and ignored is worse than one that is refused, because the
+    // caller believes it asked a question and got an answer. An unknown status is a 400, never a silent full list.
+    const rawStatus = typeof req.query.status === "string" ? req.query.status.trim() : "";
+    if (rawStatus && rawStatus !== "verified" && rawStatus !== "unverified" && rawStatus !== "failing") {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+    const status: JobSourceStatus | undefined = rawStatus ? rawStatus as JobSourceStatus : undefined;
+    const [sources, total] = await Promise.all([
+      deps.store.listJobSources({ companyId, status, limit }),
+      deps.store.countJobSources({ companyId, status }),
+    ]);
+    // OPS-job-sources-truncation: a page shorter than the match says so, so nobody reads 200 as "all of them".
+    return res.json({ sources, total, truncated: sources.length < total });
   });
 
   app.post("/api/admin/job-sources", async (req: Request, res: ExpressResponse) => {
@@ -743,12 +760,15 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
     },
     async listJobSources(filter) {
-      const query = db.select().from(companyJobSources)
-        .where(filter.companyId === undefined ? undefined : eq(companyJobSources.companyId, filter.companyId))
+      const rows = await db.select().from(companyJobSources)
+        .where(sourceWhere(filter))
         .orderBy(desc(companyJobSources.id))
         .limit(filter.limit);
-      const rows = await query;
-      return rows.map(row => ({ id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount }));
+      return rows.map(toStoredSource);
+    },
+    async countJobSources(filter) {
+      const rows = await db.select({ id: companyJobSources.id }).from(companyJobSources).where(sourceWhere(filter));
+      return rows.length;
     },
     async deleteJobSource(id) {
       // The source's own rows go first: a replacement board must not inherit the wrong board's jobs, and the
@@ -760,6 +780,20 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       return { deleted, jobs };
     },
   };
+}
+
+/** OPS-job-sources-list: one place for the filter, so the page and the count cannot disagree. */
+function sourceWhere(filter: { companyId?: number; status?: JobSourceStatus }) {
+  const clauses = [
+    filter.companyId === undefined ? undefined : eq(companyJobSources.companyId, filter.companyId),
+    filter.status === undefined ? undefined : eq(companyJobSources.status, filter.status),
+  ].filter((clause): clause is NonNullable<typeof clause> => clause !== undefined);
+  return clauses.length === 0 ? undefined : clauses.length === 1 ? clauses[0] : and(...clauses);
+}
+
+/** The row the admin list returns: the source itself, plus what its last failed read said. */
+function toStoredSource(row: typeof companyJobSources.$inferSelect) {
+  return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount, lastFailure: row.lastFailure ?? null };
 }
 
 /** Default refresher: run one source through the sync pipeline, errors swallowed. */
