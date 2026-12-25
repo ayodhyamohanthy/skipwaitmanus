@@ -232,32 +232,13 @@ function markdownOf(summary) {
   ].join("\n");
 }
 
-export async function runAdminOpsQa({
-  env = process.env,
-  launch = async () => (await import("playwright")).chromium.launch(),
-  read = canonicalRead,
-  outDir = CAPTURE_DIR,
-  persist = writeFile,
-  makeDir = mkdir,
-  appendSummary = async () => {},
-  setOutput = async () => {},
-} = {}) {
-  let password = "";
-  const sanitize = text => sanitizeEvidence(text, password ? [password] : []);
-  const summary = {
-    origin: ORIGIN,
-    mode: "admin-ops",
-    release: { api: null, web: null },
-    stableRelease: false,
-    signIn: { ok: false, identityVerified: false, status: null },
-    checks: [],
-    failureCode: null,
-    failures: [],
-    certification: "Read-only proof of the signed-in /admin/flow-health \"First answers after delivery\" section with the QA admin demo at 1280, 390 and 320. The empty and error states are simulated in this browser only; the ready and retry states are the live answer. Captures show the section alone.",
-  };
-  const fail = (code, detail) => { throw new AdminOpsQaError(code, detail); };
-  let browser;
+const fail = (code, detail) => { throw new AdminOpsQaError(code, detail); };
 
+/**
+ * The four states at one width, against whatever page the context serves. The runner gives it the signed-in admin demo
+ * on the canonical origin; nothing here signs in, writes or leaves that origin. Each state is pushed onto `checks`.
+ */
+export function flowHealthProver({ outDir = CAPTURE_DIR, persist = writeFile, sanitize = text => sanitizeEvidence(text), checks }) {
   const loadPage = async (page, { expectRead }) => {
     const flowWait = page.waitForResponse(response => samePath(response.url(), FLOW_HEALTH_API) && response.request().method() === "GET", { timeout: TIMEOUT });
     const readWait = expectRead
@@ -299,11 +280,13 @@ export async function runAdminOpsQa({
   };
   const record = async (page, viewport, state, problems) => {
     const check = { viewport: viewport.width, state, status: "failed", simulated: SIMULATED.has(state), baseline: await baselineOf(page), capture: null, snapshot: null, problems: [...problems] };
-    summary.checks.push(check);
+    checks.push(check);
     if (!(await fits(page, viewport))) check.problems.push("the section is wider than the viewport");
     const name = `${state}-${viewport.width}`;
     try {
-      await region(page).screenshot({ path: path.join(outDir, `${name}.png`), timeout: TIMEOUT });
+      // At 320 the section is taller than the viewport, and a capture beyond the viewport draws the off-screen
+      // "Skip to main content" link over the title although it is neither focused nor on screen; hide only it.
+      await region(page).screenshot({ path: path.join(outDir, `${name}.png`), timeout: TIMEOUT, style: "#sw-skip-link { visibility: hidden !important; }" });
       check.capture = `${name}.png`;
       await persist(path.join(outDir, `${name}.yml`), sanitize(await region(page).ariaSnapshot({ timeout: TIMEOUT })));
       check.snapshot = `${name}.yml`;
@@ -355,6 +338,34 @@ export async function runAdminOpsQa({
     await record(broken, viewport, "retry", panelProblems(retryText, retried));
     await broken.close();
   };
+  return { runViewport };
+}
+
+export async function runAdminOpsQa({
+  env = process.env,
+  launch = async () => (await import("playwright")).chromium.launch(),
+  read = canonicalRead,
+  outDir = CAPTURE_DIR,
+  persist = writeFile,
+  makeDir = mkdir,
+  appendSummary = async () => {},
+  setOutput = async () => {},
+} = {}) {
+  let password = "";
+  const sanitize = text => sanitizeEvidence(text, password ? [password] : []);
+  const summary = {
+    origin: ORIGIN,
+    mode: "admin-ops",
+    release: { api: null, web: null },
+    stableRelease: false,
+    signIn: { ok: false, identityVerified: false, status: null },
+    checks: [],
+    failureCode: null,
+    failures: [],
+    certification: "Read-only proof of the signed-in /admin/flow-health \"First answers after delivery\" section with the QA admin demo at 1280, 390 and 320. The empty and error states are simulated in this browser only; the ready and retry states are the live answer. Captures show the section alone.",
+  };
+  let browser;
+  const prover = flowHealthProver({ outDir, persist, sanitize: text => sanitize(text), checks: summary.checks });
 
   try {
     if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_EVENT_NAME !== "workflow_dispatch") fail("invalid_dispatch_context");
@@ -377,7 +388,7 @@ export async function runAdminOpsQa({
     if (identity) fail("identity_unverified");
     summary.signIn.identityVerified = true;
     for (const viewport of VIEWPORTS) {
-      try { await runViewport(context, viewport); }
+      try { await prover.runViewport(context, viewport); }
       catch (error) {
         const code = error instanceof AdminOpsQaError ? error.code : "journey_failed";
         summary.failureCode ??= code;
