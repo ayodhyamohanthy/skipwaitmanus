@@ -2,6 +2,7 @@
 // QA-admin-ops-mode (D-1228): the Live QA `admin-ops` mode's pure contracts. The panel expectations are pinned to the
 // real GoalResponseTimePanel, so the live check cannot drift from the product's words; fixtures are synthetic.
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -216,7 +217,8 @@ describe("the runner fails closed before any browser", () => {
 });
 
 describe("live QA workflow wiring", () => {
-  const workflow = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
+  // jsdom gives this module an http URL, so the workflow is read from the repository root vitest runs in.
+  const workflow = readFileSync(path.resolve(process.cwd(), ".github/workflows/live-qa.yml"), "utf8");
   const start = workflow.indexOf("\n  admin-ops:\n");
   const end = start < 0 ? -1 : workflow.indexOf("\n\n  ", start + 1);
   const job = start < 0 ? "" : workflow.slice(start, end < 0 ? undefined : end);
