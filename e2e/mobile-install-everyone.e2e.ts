@@ -107,17 +107,17 @@ async function searchForCompany(page: Page) {
 /** The bar fits a phone: 44px or less, inside the viewport, above the tab bar and clear of every commit button. */
 async function checkBarLayout(page: Page, bar: Locator) {
   // TEMP-DIAG (remove before merge): how many times the gate ran and what it saw.
-  console.log("DIAG " + JSON.stringify(await page.evaluate(() => ({
+  const browserState = await page.evaluate(() => ({
     gate: (window as unknown as { __barDiag?: { runs: number; seen: boolean[] } }).__barDiag ?? null,
     chromeReady: (window as unknown as { __chromeReady?: boolean }).__chromeReady ?? null,
     boundaryError: (window as unknown as { __boundaryError?: string }).__boundaryError ?? null,
     installChunks: ((window as unknown as { __installChunks?: string[] }).__installChunks ?? []),
-    netInstall: ((page as unknown as { __netInstall?: string[] }).__netInstall ?? []).slice(0, 6),
     anchors: document.querySelectorAll("[data-install-bar-anchor]").length,
     goalField: (() => { const node = document.querySelector('[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]') as HTMLInputElement | null; return node ? node.value : null; })(),
     companyRows: document.querySelectorAll('[data-testid^="goal-company-"]').length,
     local: Object.entries(localStorage).map(([key, value]) => `${key}=${value}`),
-  }))));
+  }));
+  console.log("DIAG " + JSON.stringify({ ...browserState, netInstall: ((page as unknown as { __netInstall?: string[] }).__netInstall ?? []).slice(0, 6) }));
   await expect(bar).toBeVisible();
   const box = await bar.boundingBox();
   expect(box?.height ?? 99, "the bar is at most 44px tall").toBeLessThanOrEqual(44);
