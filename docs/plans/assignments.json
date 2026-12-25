@@ -33401,7 +33401,7 @@
       "lane": "perf-phone-budget-2500-next",
       "branch": "agent/queue/perf-phone-budget-2500-next-20261224",
       "status": "todo",
-      "syncedTo": "D-975",
+      "syncedTo": "D-1247",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
