@@ -605,7 +605,7 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
   // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
   lastFailure: varchar("lastFailure", { length: 500 }),
-  status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
+  status: mysqlEnum("status", ["verified", "unverified", "failing", "dead"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);

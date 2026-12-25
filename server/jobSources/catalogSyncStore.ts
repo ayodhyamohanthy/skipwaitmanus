@@ -26,6 +26,12 @@ export const JOB_CATALOG_SYNC_BATCH = 2000;
 /** Jobs one INSERT statement carries, and row ids one closing UPDATE names. */
 export const JOB_CATALOG_WRITE_CHUNK = 200;
 export const JOB_CATALOG_CLOSE_CHUNK = 500;
+/**
+ * The statuses a run may read. `dead` is deliberately absent (OPS-dead-source-status, owner, 25 Dec 2026): a board
+ * that is gone for good is not a retry, so sweeping it spends the run's budget on an answer that cannot change. The
+ * only exits from dead are an explicit repoint, which writes "verified" once the new board answers with jobs, and a
+ * manual status change by a person. Nothing here recovers it, and statusAfterSuccessfulFetch leaves it alone.
+ */
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
 
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested

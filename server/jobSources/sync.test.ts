@@ -126,6 +126,14 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(SYNCABLE_SOURCE_STATUSES).not.toContain("unverified");
   });
 
+  // OPS-dead-source-status (owner, 25 Dec 2026): a board that is gone is not a retry. Nothing a run does may read it,
+  // and no successful read may walk it back - the two exits are a repoint and a person's status change.
+  it("never sweeps a dead source, and a successful read leaves it dead", () => {
+    expect(SYNCABLE_SOURCE_STATUSES).not.toContain("dead");
+    expect(statusAfterSuccessfulFetch("dead")).toBe("dead");
+    expect(statusAfterSuccessfulFetch("failing")).toBe("verified");
+  });
+
   it("restores a failing source after the next successful fetch (F3)", async () => {
     const row: CatalogSourceRow = { ...verified };
     const okCalls: CatalogSourceRow[] = [];

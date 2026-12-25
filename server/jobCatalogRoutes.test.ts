@@ -61,6 +61,8 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
     repointSource: vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }) => id === 5
       ? { id: 5, companyId: 10, provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, status: "verified" as const, lastFetchedAt: null, lastCount: next.lastCount }
       : null),
+    listJobSources: vi.fn(async () => []),
+    countJobSources: vi.fn(async () => 0),
     markSourceVerified: vi.fn(async (id: number, proof: { lastCount: number; lastFetchedAt: Date }) => id === 5
       ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" as const, lastFetchedAt: proof.lastFetchedAt, lastCount: proof.lastCount }
       : null),
@@ -526,7 +528,7 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
 // Z7 (owner, 22 Dec 2026): the page is served by the source that has published, not by the newest row, so adding a
 // second board to a company that was already serving jobs cannot blank its page.
 describe("pickServedSource chooses by published, then by freshness", () => {
-  const row = (id: number, status: "verified" | "unverified" | "failing", lastFetchedAt: Date | null) => ({ id, status, lastFetchedAt });
+  const row = (id: number, status: "verified" | "unverified" | "failing" | "dead", lastFetchedAt: Date | null) => ({ id, status, lastFetchedAt });
   const published = (...ids: number[]) => new Set(ids);
 
   it("prefers a source with published rows over a newer row that never published", () => {
@@ -551,6 +553,17 @@ describe("pickServedSource chooses by published, then by freshness", () => {
 
   it("answers null for a company with no rows", () => {
     expect(pickServedSource([], published())).toBeNull();
+  });
+
+  // OPS-dead-source-status (owner, 25 Dec 2026): dead is never a state a retry recovers, so the page-open read must
+  // prefer a board nobody has read yet over a board that is gone - and a dead row's last published jobs still win,
+  // because those jobs were real.
+  it("ranks a dead board below an unverified one, and only picks it when it is the only row", () => {
+    const rows = [row(9, "unverified", null), row(4, "dead", new Date("2026-12-24T10:00:00Z"))];
+    expect(pickServedSource(rows, published())?.id).toBe(9);
+    expect(pickServedSource([row(4, "dead", null)], published())?.id).toBe(4);
+    expect(pickServedSource([row(4, "dead", null), row(6, "verified", null)], published())?.id).toBe(6);
+    expect(pickServedSource([row(4, "dead", new Date("2026-12-24T10:00:00Z")), row(9, "unverified", new Date("2026-12-20T10:00:00Z"))], published(4))?.id).toBe(4);
   });
 });
 
@@ -707,6 +720,9 @@ describe("the company source read is deterministic so a replacement always wins"
     // is serving jobs.
     expect(source).toContain(".orderBy(desc(companyJobSources.id)).limit(JOB_SOURCE_ROWS_PER_COMPANY)");
     expect(source).toContain("pickServedSource(rows, new Set(published.map(item => item.sourceId)))");
+    // OPS-dead-source-status: a successful repoint is one of the two exits from dead, and it writes "verified"
+    // directly rather than leaving the row dead until some later read - the board just answered with jobs.
+    expect(source).toContain('status: "verified", lastCount: next.lastCount, verifiedAt: next.verifiedAt, etag: null');
     expect(source).not.toContain(".orderBy(desc(companyJobSources.id)).limit(1)");
   });
 
@@ -983,7 +999,12 @@ describe("listing job sources, the read half of every admin write", () => {
     const ok = await request(app).get("/api/admin/job-sources?status=verified").set("x-test-user", "admin");
     expect(ok.status).toBe(200);
     expect(listJobSources).toHaveBeenCalledWith({ companyId: undefined, status: "verified", limit: 50 });
-    const refused = await request(app).get("/api/admin/job-sources?status=dead").set("x-test-user", "admin");
+    // OPS-dead-source-status: dead is a real status now, so the filter answers it instead of refusing it. The
+    // refusal still holds for a name the route does not know.
+    const dead = await request(app).get("/api/admin/job-sources?status=dead").set("x-test-user", "admin");
+    expect(dead.status).toBe(200);
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: undefined, status: "dead", limit: 50 });
+    const refused = await request(app).get("/api/admin/job-sources?status=archived").set("x-test-user", "admin");
     expect(refused.status).toBe(400);
   });
 

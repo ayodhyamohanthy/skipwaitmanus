@@ -41,7 +41,7 @@ export type StoredCatalogJob = {
   closedAt: string | null;
 };
 
-export type JobSourceStatus = "verified" | "unverified" | "failing";
+export type JobSourceStatus = "verified" | "unverified" | "failing" | "dead";
 
 export type StoredJobSource = {
   id: number;
@@ -49,7 +49,7 @@ export type StoredJobSource = {
   provider: string;
   boardToken: string;
   evidenceUrl: string;
-  status: "verified" | "unverified" | "failing";
+  status: "verified" | "unverified" | "failing" | "dead";
   lastFetchedAt: Date | null;
   etag?: string | null;
   lastCount?: number | null;
@@ -190,12 +190,15 @@ export const JOB_SOURCE_PUBLISHED_ROWS = 5_000;
  *   2. an unverified source, which the catalog never reads.
  * Inside a rank the freshest read wins, then the newest row.
  */
-export function pickServedSource<T extends { id: number; status: "verified" | "unverified" | "failing"; lastFetchedAt?: Date | null }>(
+export function pickServedSource<T extends { id: number; status: JobSourceStatus; lastFetchedAt?: Date | null }>(
   rows: readonly T[],
   publishedSourceIds: ReadonlySet<number>,
 ): T | null {
   if (rows.length === 0) return null;
-  const rank = (row: T) => (publishedSourceIds.has(row.id) ? 0 : row.status === "unverified" ? 2 : 1);
+  // OPS-dead-source-status (owner, 25 Dec 2026): a dead board ranks below even an unverified one. Both are served
+  // without a scheduled read, but an unverified row is a board nobody has read yet and a dead one is a board that is
+  // gone - opening the page must not keep choosing it, and it must never be read as a state a retry recovers.
+  const rank = (row: T) => (publishedSourceIds.has(row.id) ? 0 : row.status === "dead" ? 3 : row.status === "unverified" ? 2 : 1);
   const freshness = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return [...rows].sort((a, b) => rank(a) - rank(b) || freshness(b) - freshness(a) || b.id - a.id)[0] ?? null;
 }
@@ -377,7 +380,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     // OPS-job-sources-filter: a filter that is accepted and ignored is worse than one that is refused, because the
     // caller believes it asked a question and got an answer. An unknown status is a 400, never a silent full list.
     const rawStatus = typeof req.query.status === "string" ? req.query.status.trim() : "";
-    if (rawStatus && rawStatus !== "verified" && rawStatus !== "unverified" && rawStatus !== "failing") {
+    if (rawStatus && rawStatus !== "verified" && rawStatus !== "unverified" && rawStatus !== "failing" && rawStatus !== "dead") {
       return res.status(400).json({ error: "Invalid status" });
     }
     const status: JobSourceStatus | undefined = rawStatus ? rawStatus as JobSourceStatus : undefined;

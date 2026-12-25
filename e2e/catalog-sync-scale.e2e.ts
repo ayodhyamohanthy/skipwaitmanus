@@ -24,6 +24,7 @@ const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_job
 // OPS-source-failure-record (25 Dec 2026): the isolated database replays the deploy migrations this suite needs,
 // so a column added to companyJobSources has to be added to that replay or drizzle selects a column that is not there.
 const lastFailureMigration = readFileSync(new URL("../drizzle/deploy/0188_job_source_last_failure.sql", import.meta.url), "utf8");
+const deadStatusMigration = readFileSync(new URL("../drizzle/deploy/0189_job_source_dead_status.sql", import.meta.url), "utf8");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -64,6 +65,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
       await pool.query(lastFailureMigration);
+      await pool.query(deadStatusMigration);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;
