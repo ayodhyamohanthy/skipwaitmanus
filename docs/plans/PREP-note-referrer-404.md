@@ -26,3 +26,7 @@ diagnosed.
   behaviour changes.
 - The signed-in live-qa journey (`live-qa.yml` mode `journeys`) reaches and captures `/landed` at
   1280 and 390.
+
+## Status
+
+- PREP-note-referrer-404: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/prep-note-referrer-404
