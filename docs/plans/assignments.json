@@ -37882,7 +37882,7 @@
       "tier": 2,
       "lane": "perf-job-page-perf",
       "branch": "agent/queue/perf-job-page-perf",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1235",
       "dependsOn": [],
       "owns": [
@@ -38062,7 +38062,7 @@
       "tier": 2,
       "lane": "money-check-banded-group-scan",
       "branch": "agent/queue/money-check-banded-group-scan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1255",
       "dependsOn": [],
       "owns": [
@@ -38316,6 +38316,101 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1258 CEO review (D-085): live outage 25 Dec 2026. Deployed API b7fd1ba92 carried lastSeenAt (SEO-job-posting-required-fields); the deployed Pages function 16db0a40e had no lastSeenAt in shared/jobCatalog.ts, and jobsResultsJobSchema ends in .strict() (shared/jobsResults.ts:765), so the unknown key failed validation; functions/jobs/[id].ts:333-339 calls fallback() on a not-ok read before it checks the shell, so every job URL served the landing page with x-skipwait-snapshot-fallback: 1 and cache-control: no-store, including to a Googlebot UA. Measured on /jobs/452421, /jobs/413749, /jobs/709164, /jobs/504626; fixed by deploying the web from b7fd1ba92 (run 51769426153), after which the same URLs answer x-skipwait-snapshot: job with the role's own title and JobPosting. The web deploy's REL-rollback-skew check compares commits, not schemas, so it had nothing to say - both commits were legitimate. Build per packet: a pre-deploy check comparing the two commits' shared/ files for the modules the Pages functions import, refusing when the API's schema is stricter than the reader's, red-first tests, and a refusal in the REL-rollback-skew shape naming both commits and the file. The tolerant boundary is a sibling lane's half and neither replaces the other. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-api-schema-skew-guard.md."
+    },
+    {
+      "id": "PROCESS-main-required-checks",
+      "title": "Restore D-082's required checks on ruleset 25433342 - unit + component + route tests and production build have been required nowhere since 22 Dec, and five merges on 25 Dec went through with a check already failed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-main-required-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-main-required-checks",
+      "status": "todo",
+      "syncedTo": "D-1265",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-main-required-checks.md",
+        "docs/plans/tasks/1471-PROCESS-main-required-checks.json",
+        "docs/decisions/D-1265.md",
+        "docs/decisions/D-082.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1265 (25 Dec 2026). Ruleset `main: green CI only (D-082)` (id 25433342) read live carries only non_fast_forward and deletion; updated_at 2026-12-22T13:50:09-05:00. D-082 claims it requires typecheck, unit + component + route tests and production build. Live required set instead: classic protection `typecheck`, ruleset 25733248 `Analyze (javascript-typescript)`. Merges that went through with a failed check on 25 Dec: #5605 (drift failed 11:21:07Z, merged 11:26:17Z), #5571 (11:01:18Z / 11:14:09Z), #5600 (11:05:07Z / 11:05:59Z, duplicate-id failed 11:07:35Z), #5587 (unit shard 1 started 10:51:24Z, merged 10:53:41Z, failed 10:55:31Z). Change: add required_status_checks (strict false) with the three aggregator contexts to 25433342, preserving non_fast_forward, deletion, the refs/heads/main include and the empty bypass list. Aggregators not shards: unit tests (shard 1/3) is (shard 1/1) on a push. The four queue checks stay out of the set until they report on merge_group (D-1266). D-082's enforcement sentence is corrected with the date and both ruleset ids. Measure and report the first hour's merge throughput as a number. Packet docs/plans/PROCESS-main-required-checks.md."
+    },
+    {
+      "id": "PROCESS-merge-group-queue-checks",
+      "title": "Make the shared-files drift check and the duplicate-decision-id check report on merge_group so they can be required, instead of stalling every queued merge",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-merge-group-queue-checks",
+      "status": "todo",
+      "syncedTo": "D-1266",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-merge-group-queue-checks.md",
+        "docs/plans/tasks/1472-PROCESS-merge-group-queue-checks.json",
+        "docs/decisions/D-1266.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md."
+    },
+    {
+      "id": "PROCESS-assignments-per-row",
+      "title": "Split docs/plans/assignments.json into one file per row - the last shared table every lane appends to, and the reason a green docs-only pull request goes unmergeable within minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-assignments-per-row.md",
+      "tier": 1,
+      "lane": "assignments-per-row",
+      "branch": "agent/queue/assignments-per-row",
+      "status": "todo",
+      "syncedTo": "D-1267",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/rows",
+        "docs/plans/assignments.json",
+        "docs/plans/PROCESS-assignments-per-row.md",
+        "docs/plans/tasks/1473-PROCESS-assignments-per-row.json",
+        "docs/decisions/D-1267.md",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/next-task.mjs",
+        "scripts/sharedFileDrift.mjs",
+        "scripts/decision-id-assign.mjs"
+      ],
+      "note": "D-1267 (25 Dec 2026). docs/plans/assignments.json is the last shared table every lane appends to. Main took 33 commits in 18 minutes on 25 Dec; #5602 went fully green on 4b7083d42 and was mergeable:false four minutes later at main 1f6cc031b, three times over, once as a combined two-row PR. The drift gate over the file has not gated since 22 Dec (D-1265): #5605, #5571 and #5600 merged with the D-868 check already failed. Decisions fixed this exact defect on 22 Dec by making each decision a file (docs/decisions/README.md, verbatim: 'A decision is a new file. It is never an append to a shared table'), and the same file lists assignments.json among the shared files that still exist. Change: one file per row under docs/plans/rows/<row-id>.json; a migration script with an equivalence test (same ids, every field byte-identical, stable order); readers take the directory (nextTaskCore and callers, the picker's validateAssignments, sharedFileDrift loses its assignments entry); the index is generated on demand and never committed, as decisions-index.mjs does. Acceptance: two branches that each add a row merge in either order with no conflict, proven by opening both; equivalence test passes; picker lists every row it listed before; assignments.json gone. The merge queue is unavailable on a user-owned repository (D-1265 evidence), so stopping the append is the only durable fix. Packet docs/plans/PROCESS-assignments-per-row.md."
+    },
+    {
+      "id": "REFER-door-arrival-return",
+      "title": "The referral-request email link shows the request on /refer but drops its request id at sign-in, landing the referrer on /referrer-setup instead of the waiting request; carry returnTo=/referrer?request=<id> across the door, sign-in and arrival card",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-arrival-return.md",
+      "tier": 2,
+      "lane": "refer-door-arrival-return",
+      "branch": "agent/queue/refer-door-arrival-return",
+      "status": "todo",
+      "syncedTo": "D-1269",
+      "dependsOn": [],
+      "owns": [
+        "shared/referDoorArrival.ts",
+        "shared/referDoorArrival.test.ts",
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/components/refer/ReferralRequestCard.tsx",
+        "client/src/components/refer/PolicyCheck.tsx",
+        "client/src/pages/ReferDoor.tsx",
+        "client/src/pages/referDoor.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "e2e/referrer-sign-in.e2e.ts",
+        "docs/plans/REFER-door-arrival-return.md",
+        "docs/plans/tasks/1472-REFER-door-arrival-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1269 CEO review (D-515): shared/referrerRequestEmail.ts:46-62 sends the referrer /refer?company=&request=<id>&role=&location=&employment=&posted=, and shared/referDoorArrival.ts:29 carries request 'so a later step can open the right one', but ReferralRequestCard.tsx:22 uses referrerSignInHref() for both Accept and Pass, PolicyCheck.tsx:27,76 reads only a returnTo query param the email link never has, and ReferDoor.tsx:44 passes referrerSignInHref() to the header; live read 25 Dec 2026 at 390 on a real arrival link (/refer?company=<company>&request=<id>&role=...&location=...&posted=..., values withheld) showed header Sign in, Continue with work email, Accept and Pass all href /sign-in?intent=referrer&returnTo=%2Freferrer-setup. GoalSignInPage.tsx:100,157,205 assigns that returnTo (default /referrer-setup) and GoalReferrerSetup.tsx:151-167 shows 'You're ready to review referral requests.' with Share my profile / Go to referrer home instead of the request; the destination already works (GoalReferrer.tsx:336-337,407,416,449 renders ClaimedReview for /referrer?request=<id>; referrerGoal.test.tsx:80-101 and referrer.otp.test.tsx:204,235 pin the deep link and claimed review). referDoor.test.tsx:166-194 checks the card links exist but never their href. No row or open PR covers it (board and open PRs checked 25 Dec 2026; REFER-otp-landing-repeat is the repeated /inbox landing; REFER-mark-referred-phone #5596 is the post-Accept phone button; JOURNEY-referrer-10 #5601/#5562 is acceptance evidence; REFER-door-referrer-pages D-973 added returnTo without joining it to arrival request). Fix per packet docs/plans/REFER-door-arrival-return.md: one destination rule (valid arrival company+positive safe integer request -> /referrer?request=<n>, which beats explicit returnTo; else safe returnTo; else /referrer-setup), used by Accept, Pass, Continue and header Sign in; door stays fetch-free, no auto decision, no login/copy/API/schema/money/privacy change; red-first tests and live href probe at 1280 and 390 after deploy."
     }
   ]
 }
