@@ -353,12 +353,22 @@ jobs:
         # it, so --changed misses it (PR #5329 changed scripts/e2e-server.mjs, passed, and broke main). The
         # selection script lists those tests for the same base; it adds tests, never removes one, and a failed
         # selection fails this step under set -e.
+        # CI-pr-unit-changed-scripts (D-1242, issue #5350): a changed script under scripts/ that no test maps to
+        # (no test imports it and no test runs it as a child process) cannot be attributed to any test, so the job
+        # runs the full shard instead of a fast green. An unreadable base fails the selection step under set -e.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         env:
           FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
+          if [ "$FULL_SUITE" != "true" ] && [ -n "${BASE_SHA:-}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            unmapped=$(node scripts/ciChangedScripts.mjs --base "$BASE_SHA")
+            if [ -n "$unmapped" ]; then
+              echo "Changed scripts no test maps to: $unmapped; running the full shard."
+              FULL_SUITE=true
+            fi
+          fi
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else

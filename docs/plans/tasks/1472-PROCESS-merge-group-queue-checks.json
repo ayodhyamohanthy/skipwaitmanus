@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-merge-group-queue-checks",
+  "title": "Make the shared-files drift check and the duplicate-decision-id check report on merge_group so they can be required, instead of stalling every queued merge",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
+  "tier": 1,
+  "lane": "process-main-required-checks",
+  "branch": "agent/queue/process-merge-group-queue-checks",
+  "status": "todo",
+  "syncedTo": "D-1266",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/PROCESS-merge-group-queue-checks.md",
+    "docs/plans/tasks/1472-PROCESS-merge-group-queue-checks.json",
+    "docs/decisions/D-1266.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md."
+}

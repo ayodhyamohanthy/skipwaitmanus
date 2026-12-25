@@ -6,7 +6,7 @@ import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, NO_PASS, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
 import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
-import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion } from "./boardCursor";
+import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -172,8 +172,9 @@ describe("catalog publication ordering", () => {
     expect(events).toEqual(["lock"]);
     events.length = 0;
     await syncOneSource(source, store, NOW, async () => { expect(inTransaction).toBe(false); return fullResponse(); });
-    // One statement carries both jobs, one closes the job the board dropped, one updates the source (JOBS-catalog-sync-scale).
-    expect(events).toEqual(["lock", "insert", "update", "update"]);
+    // One statement carries both jobs, one closes the job the board dropped, one updates the source
+    // (JOBS-catalog-sync-scale), and one marks the postings the read returned as seen (JOBS-last-seen).
+    expect(events).toEqual(["lock", "insert", "update", "update", "update"]);
   });
 
   it.each(["304", "failure", "full"] as const)("a delayed %s cannot overwrite a competing full publication", async response => {
@@ -248,18 +249,35 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
       .toBe(`cursor:240@done:${NOW.getTime()}`);
   });
 
-  it("does not call a board read in full because a pass ended at the provider's cap", () => {
+  it("records a cap end as its own fact, which is not a whole read", () => {
+    // JOBS-absence-by-pass (owner, 25 Dec 2026): the cap end is remembered, because a cleared cursor on its own reads as
+    // complete on the company page. `cap:` says the pass ended at a provider ceiling; it is not `done:`.
+    const atCap = "cursor:2000@pass:2026-12-24T04:00:00.000Z";
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    expect(boardEndedAtCap(`cap:${NOW.getTime()}`)).toBe(true);
+    expect(boardReadWholeEver(`cap:${NOW.getTime()}`)).toBe(false);
+    expect(boardPassOf(`cap:${NOW.getTime()}`)).toEqual({ resumesAt: null, passStartedAt: null, wholePassAt: null, capAt: NOW.getTime() });
+    // A genuine full read is untouched by any of this.
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: true }, NOW)).toBe(`done:${NOW.getTime()}`);
+    // And a new pass in flight supersedes the cap marker: the pass that ended at the cap is history once a new one runs.
+    expect(nextStoredEtag(`cap:${NOW.getTime()}`, { notModified: false, etag: "cursor:20", whole: false }, NOW))
+      .toBe(`cursor:20@pass:${NOW.toISOString()}`);
+  });
+
+  it("records a cap end as a cap, and never as a board read in full", () => {
     // JOBS-absence-by-pass (owner, 25 Dec 2026): a board of exactly the cap cannot be told from a truncated one, so a
-    // cap end clears the cursor and leaves the "read whole" marker exactly as it was - absent for a board nobody has
-    // read whole, kept for one that was read whole before. The Genpact board (2,000 reported, 1,185 published) is the
-    // one this is measured on.
+    // cap end clears the cursor and must not set the "read whole" marker. It records the cap instead, because a row
+    // that carries nothing reads on the company page as "no pass in flight", which is complete. The Genpact board is
+    // the one this is measured on: the page said complete over 1,185 postings, and two hours later the same board had
+    // given 1,274.
     const atCap = "cursor:4680@pass:2026-12-24T04:00:00.000Z";
     // The shape the Workday reader actually publishes: no cursor, not whole, ended at the cap.
-    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBeNull();
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, whole: false, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
     // And the cap holds even when the publication says nothing about `whole`, which publicationReadWhole reads as whole.
-    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "cap" }, NOW)).toBeNull();
+    expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "cap" }, NOW)).toBe(`cap:${NOW.getTime()}`);
+    // A board read whole before keeps that marker and gains the cap beside it.
     expect(nextStoredEtag(`${atCap}@done:${NOW.getTime() - 1000}`, { notModified: false, etag: null, passComplete: "cap" }, NOW))
-      .toBe(`done:${NOW.getTime() - 1000}`);
+      .toBe(`done:${NOW.getTime() - 1000}@cap:${NOW.getTime()}`);
     // The board's own end still records the pass, whichever way the reader names it.
     expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "end" }, NOW)).toBe(`done:${NOW.getTime()}`);
   });
@@ -392,14 +410,15 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     ];
     const { fixture, statements, outcome } = await publish(board, seed);
     expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
-    // One insert for the 15 written jobs; one update closes the 5 dropped jobs and one updates the source.
-    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 2 });
+    // One insert for the 15 written jobs; one update closes the 5 dropped jobs, one updates the source, and
+    // one sighting statement per write chunk over the 1,000 postings the read returned.
+    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 7 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
     expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
     expect(rows.find(row => row.externalId === "1")).toMatchObject({ id: 1001, title: "Role 1, edited", updatedAt: NOW, lastSeenAt: NOW, firstSeenAt: BEFORE, createdAt: BEFORE });
-    // An unchanged job is not written at all.
-    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: BEFORE });
+    // An unchanged job is not written at all - but it was seen, so its sighting moves and its edit stamp does not.
+    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: NOW });
     expect(rows.find(row => row.externalId === "2000")).toMatchObject({ title: "Role 2000", firstSeenAt: NOW, closedAt: null });
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 1000, lastFetchedAt: NOW, etag: '"next"' });
   });
@@ -408,20 +427,22 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const seed = Array.from({ length: 50 }, (_, index) => stored(index + 1));
     const { fixture, statements, outcome } = await publish(seed.map((_, index) => job(index + 1)), seed);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 50 });
-    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 1 });
+    // The source row and one sighting statement: a replayed publication still marks the postings as seen.
+    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 2 });
     expect(fixture.rows(catalogJobs).every(row => (row.updatedAt as Date).getTime() === BEFORE.getTime())).toBe(true);
   });
 
   it("a reopened job is written with its close cleared and keeps its row id", async () => {
     const { fixture, statements } = await publish([job(1)], [stored(1, { closedAt: BEFORE })]);
-    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 1 });
+    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 2 });
     expect(fixture.rows(catalogJobs)).toHaveLength(1);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ id: 1001, closedAt: null, lastSeenAt: NOW });
   });
 
   it("splits a large change into bounded statements", async () => {
     const first = await publish(Array.from({ length: 2 * JOB_CATALOG_WRITE_CHUNK + 50 }, (_, index) => job(index + 1)));
-    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 1 });
+    // Three inserts, the source row, and one sighting statement per write chunk.
+    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 4 });
     const second = await publish([], Array.from({ length: 2 * JOB_CATALOG_CLOSE_CHUNK + 1 }, (_, index) => stored(index + 1)));
     expect(second.outcome).toEqual({ applied: true, closed: 2 * JOB_CATALOG_CLOSE_CHUNK + 1, count: 0 });
     // Three closing statements and the source row.
@@ -603,7 +624,7 @@ describe("a cursor carries the pass it belongs to", () => {
     expect(boardCursorOffset("cursor:120")).toBe(120);
     expect(boardPassStartedAt("cursor:120")).toBeNull();
     expect(boardPassOf("cursor:2400@pass:2026-12-24T04:00:00.000Z@done:1766551200000")).toEqual({
-      resumesAt: 2400, passStartedAt: began, wholePassAt: 1766551200000,
+      resumesAt: 2400, passStartedAt: began, wholePassAt: 1766551200000, capAt: null,
     });
   });
 
@@ -708,5 +729,37 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     expect(await store.heldForCadence(NOW)).toEqual([
       { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: perOrgRead, nextDueAt: new Date(perOrgRead.getTime() + 6 * 60 * 60_000) },
     ]);
+  });
+});
+
+// JOBS-last-seen (owner, 25 Dec 2026): writeJobs writes new, edited and reopened rows and nothing else, so an
+// unchanged posting used to keep the lastSeenAt it was inserted with. The column recorded edits, not sightings,
+// and the retire rule, best-bets ordering and a job page's validThrough all believed it. Measured on live: four
+// boards synced at 10:00 while their postings carried lastSeenAt from 21 to 155 hours earlier.
+describe("JOBS-last-seen: a sighting is not a change", () => {
+  const openRows = (fixture: ReturnType<typeof fixtureFor>) =>
+    fixture.rows(catalogJobs).filter(row => row.closedAt === null).sort((a, b) => a.id - b.id);
+
+  it("moves lastSeenAt on a second sync that changes nothing, and leaves updatedAt alone", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    expect(await syncOneSource(source, store, NOW, async () => fullResponse())).toMatchObject({ ok: true });
+    const afterFirst = openRows(fixture);
+    expect(afterFirst.length).toBeGreaterThan(0);
+    expect(afterFirst.every(row => row.lastSeenAt?.getTime() === NOW.getTime())).toBe(true);
+    const editsAfterFirst = afterFirst.map(row => row.updatedAt?.getTime());
+
+    // The same board again, three hours later, returning the same postings: nothing about them has changed.
+    const LATER = new Date(NOW.getTime() + 3 * 60 * 60_000);
+    expect(await syncOneSource({ ...source, etag: '"replacement"', lastFetchedAt: NOW }, store, LATER, async () => fullResponse('"replacement"')))
+      .toMatchObject({ ok: true });
+    const afterSecond = openRows(fixture);
+
+    // Seen again, so the sighting moved...
+    expect(afterSecond.map(row => row.lastSeenAt?.getTime())).toEqual(afterSecond.map(() => LATER.getTime()));
+    // ...and nothing about the row changed, so the edit stamp did not move with it.
+    expect(afterSecond.map(row => row.updatedAt?.getTime())).toEqual(editsAfterFirst);
   });
 });

@@ -17,3 +17,8 @@ is unverified.
   resource.
 - The device lane workflow runs the new visit on `tier=quick` and `tier=full`; the run's job summary
   names the session id.
+
+## Status
+
+- QA-landed-device-journey: in progress — Kimi k3.1 pro · 50ee — 2026-12-25 — branch agent/queue/qa-landed-device-journey
+- QA-landed-device-journey: todo — Kimi k3.1 pro · 50ee — 2026-12-25 — `12339e283` adds a required signed-in viewport capture before search and isolates Android output; [run 51752018433](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51752018433) stopped before allocation on `REVIEWER_SUSPENDED_PASSWORD`. Real-device evidence and session IDs pending.

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column, type SQL } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
@@ -194,7 +194,7 @@ export function nextStoredEtag(
   // A read that says anything about a pass - reached the end, was a whole pass itself, or ended at a provider cap -
   // is written in the pass-state format, so the row keeps the facts it already carries instead of dropping them.
   const saysPass = publication.passComplete === true || publication.passComplete === "end" || publication.passComplete === "cap";
-  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null;
+  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null || pass.capAt !== null;
   if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
   return formatBoardPass({
     resumesAt,
@@ -212,6 +212,10 @@ export function nextStoredEtag(
     wholePassAt: (publication.passComplete !== "cap"
       && (publication.passComplete === true || publication.passComplete === "end" || publicationReadWhole(publication)))
       ? now.getTime() : pass.wholePassAt,
+    // A cap end is recorded as itself, not as silence: the cursor clears, and without this the row would carry nothing
+    // and the page would read "no pass in flight" as complete. A new pass in flight supersedes it, because the pass that
+    // ended at the cap is history once the next one starts.
+    capAt: resumesAt !== null ? null : (publication.passComplete === "cap" ? now.getTime() : pass.capAt),
   });
 }
 
@@ -412,6 +416,32 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
 }
 
 /** Open rows the board no longer returns, JOB_CATALOG_CLOSE_CHUNK ids a statement. */
+/**
+ * JOBS-last-seen (owner, 25 Dec 2026): a read that returns a posting has seen it, so its lastSeenAt moves.
+ *
+ * writeJobs only writes new, edited and reopened rows, so an unchanged posting kept the lastSeenAt it was
+ * inserted with. The column recorded edits, not sightings, and everything downstream believed it: the retire
+ * rule read six-day-old sightings on boards swept minutes earlier, best bets ordered by it, and a job page
+ * derived its validThrough from it. Measured 25 Dec: four boards all synced at 10:00 that morning while
+ * their postings carried lastSeenAt from 21 to 155 hours before.
+ *
+ * One statement per chunk over the ids the read returned, never a write per row: a sweep visits every posting
+ * on a board and a per-row write would turn a cheap pass into a load problem. `updatedAt` is assigned to
+ * itself so the sighting does not register as a change: the column is `ON UPDATE CURRENT_TIMESTAMP`, so
+ * without that assignment MySQL would bump it on every sweep and "changed" would collapse into "seen" again,
+ * from the other side.
+ */
+async function markSeen(tx: CatalogTx, sourceId: number, externalIds: readonly string[], now: Date): Promise<void> {
+  if (externalIds.length === 0) return;
+  for (let start = 0; start < externalIds.length; start += JOB_CATALOG_WRITE_CHUNK) {
+    // Drizzle's set() type for a timestamp column does not admit a column reference, though MySQL and the
+    // in-memory testkit both resolve one. The cast is what keeps updatedAt at its current value instead of
+    // letting ON UPDATE CURRENT_TIMESTAMP bump it on every sighting.
+    await tx.update(catalogJobs).set({ lastSeenAt: now, updatedAt: catalogJobs.updatedAt as unknown as SQL })
+      .where(and(eq(catalogJobs.sourceId, sourceId), inArray(catalogJobs.externalId, externalIds.slice(start, start + JOB_CATALOG_WRITE_CHUNK))));
+  }
+}
+
 async function closeJobs(tx: CatalogTx, sourceId: number, ids: readonly number[], now: Date): Promise<void> {
   for (let start = 0; start < ids.length; start += JOB_CATALOG_CLOSE_CHUNK) {
     await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
@@ -542,6 +572,9 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           });
           const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication), boardPassCompletion(locked.etag, publication));
           await writeJobs(tx, plan.write, now, writeChunk);
+          // JOBS-last-seen: every posting this read returned has been seen, including the unchanged ones
+          // writeJobs skips, so the column means what its name says before the retire rule reads it.
+          await markSeen(tx, locked.id, dedupe.effectiveJobs.map(job => job.externalId), now);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
           closed = plan.closeIds.length;

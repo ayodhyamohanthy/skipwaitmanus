@@ -297,6 +297,18 @@ describe("catalog jobs goal page", () => {
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
   });
 
+  it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {
+    desktop = false;
+    const user = userEvent.setup();
+    respond(); mount();
+    const row = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    row.focus(); await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    // The accessible name Lighthouse computes must contain the visible text "Back to results".
+    const back = within(dialog).getByRole("button", { name: /Back to results/i });
+    expect(back.textContent?.trim()).toBe("Back to results");
+  });
+
   it("filters by multi-select companies with live counts and switches between newest and most relevant sort in the URL (JOBS-filters-company-sort)", async () => {
     const fetchMock = respond();
     mount();
