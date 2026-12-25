@@ -38275,6 +38275,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1262 CEO review (D-515 stand-in, D-064 supply focus; D-443, D-086, D-227, D-374, D-064, D-176, D-153, D-437, D-434, D-200, D-085): live 25 Dec 2026 (main 030256147, API 16db0a40e, web 15e0170d8): GET /api/company-demand answers 200 {\"companies\":[{\"slug\":\"sigmoid\",\"name\":\"Sigmoid\",\"demand\":{\"state\":\"few\"}}]} (public, max-age=300; server/companyDemandRoutes.ts:83-103) and /api/company-demand/sigmoid answers {\"demand\":{\"state\":\"few\"}}; the client mounts CompanyDemandList only in the no-query browse state (client/src/pages/Explore.tsx:595) and useCompanyDemand.ts:24 fetches the list in the browser, while /explore's plain HTML is the prerender snapshot (scripts/prerender-public-pages.tsx:331-334): a live GET https://skipwait.me/explore (200, 27,353 bytes) contains neither Sigmoid nor asking for a referral, though GET /explore/sigmoid does carry 'A few people are asking for a referral at Sigmoid.' in HTML; client/public/robots.txt:27-36 disallows /api/ and allows only /api/search, /api/companies, /api/jobs, /api/company-bonuses and /api/locations, so /api/company-demand is disallowed; client/public/llms.txt never names it; server/publicMcp.ts search_referrals, get_company (line 233) and how_it_works carry no demand answer; neither public demand route has a per-client rate limit (unlike server/searchRoutes.ts:44, SEARCH_RATE_LIMIT 60). Fix per packet docs/plans/AGENT-READ-demand-list.md: shared/exploreDemandHtml.ts demandListMarkup renders the same list from shared/companyDemand.ts copy (heading, count/few sentences, the two help links, escaped, empty at zero); functions/explore/index.ts reads GET /api/company-demand through the API binding with readPublicPageJson and companyDemandListResponseSchema, injects it into /explore's HTML within a bounded wait, and serves today's page unchanged on any failure; server/companyDemandRoutes.ts adds a per-client rate limit with Retry-After on the two public GETs; robots.txt allows /api/company-demand; llms.txt names both reads with shapes, cache and k-anonymity; red-first shared/exploreDemandHtml.test.ts, scripts/exploreDemandFunction.test.ts, scripts/robotsTxt.test.ts, scripts/llmsTxt.test.ts and server/companyDemandRoutes.test.ts. No switch, env key, schema, migration, response shape, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "ADMIN-baseline-paid-subscribers",
+      "title": "The D-018 baseline counts cancelled and lapsed banded-plan wallets as paying subscribers: a banded wallet's plan never resets to free after its term ends (D-018, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-paid-subscribers.md",
+      "tier": 2,
+      "lane": "admin-baseline-paid-subscribers",
+      "branch": "agent/queue/admin-baseline-paid-subscribers",
+      "status": "todo",
+      "syncedTo": "D-1265",
+      "dependsOn": [],
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "server/flowBaselineSource.test.ts",
+        "shared/flowBaseline.ts",
+        "docs/plans/ADMIN-baseline-paid-subscribers.md",
+        "docs/plans/tasks/1471-ADMIN-baseline-paid-subscribers.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1265 CEO review (D-085, money and funnel numbers focus; D-018, D-019, D-153, D-437, D-434, D-200): code read 25 Dec 2026 (main f52699838): server/flowBaseline.ts:233 computes paidWallets = wallets.filter(wallet => wallet.plan !== \"free\"), reported as subscribers.paid (:242) and byPlan (:235) under the panel title \"Paying subscribers\" / \"Paid plans — Any plan other than Free\" (client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:76-78). loadSubscriberWallets selects only plan, trialEndsAt and subscriptionCurrentTermEnd (server/flowBaselineSource.ts:18,64), no subscriptionStatus. A banded wallet never leaves its plan: the cancellation branch of applySubscriptionEvent keeps plan: expectedPlan, subscriptionStatus \"cancelled\" and the term dates (server/db.ts:7460-7474; PAY-cancel-keeps-term, owner 22 Dec 2026), and reconcileSeekerWalletTx returns from its banded branch (server/creditCycles.ts:171-184) before the paidPlanLapsed reset to plan \"free\" (:200-205) that only kit plans reach. Entitlements already treat it as ended: activeBand requires subscriptionCurrentTermEnd > now (server/bandedSpend.ts:14-24) and isPaidPlanActive does the same for catalog plans (shared/planEntitlements.ts:133-137). So after the first banded subscriber cancels or lapses, the D-018 paying-subscriber count and plan mix overstate forever; paid_wallet_without_term (:258) does not catch it because the term end is present in the past. No open row or PR covers it. Fix per packet docs/plans/ADMIN-baseline-paid-subscribers.md: select subscriptionStatus and subscriptionCurrentTermStart in loadSubscriberWallets; add one exported predicate in shared/flowBaseline.ts (banded = active/non_renewing/cancelled and termStart <= now < termEnd, catalog = isPaidPlanActive) and count paid and byPlan from it; keep paid_wallet_without_term over stored non-free wallets with null term end; red-first tests in server/flowBaseline.test.ts (cancelled banded past term end not counted, cancelled banded inside term counted, active banded counted, lapsed catalog not counted, null term end flagged and not counted) and server/flowBaselineSource.test.ts (query selects the fields), updating the existing subscribers fixture at :493-509 to pass subscriptionStatus. No schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-baseline-paid-subscribers.md."
     }
   ]
 }
