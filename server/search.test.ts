@@ -20,6 +20,7 @@ import type { JobLinkPreview } from "./jobLinkPreview";
 import * as jobPlaces from "./jobPlaces";
 import * as locationSearch from "./locationSearch";
 import * as database from "./db";
+import { careerIo } from "./jobSources/careerRead";
 import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -407,6 +408,22 @@ describe("runUniversalSearch", () => {
     const board = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ readJobPosting, findCatalogJobByBoard: async () => null }));
     expect(board.kind).toBe("job-link");
     expect(board.jobs).toEqual([]);
+  });
+
+  it("D-1211: a pasted careers link on a refused host makes no request, robots.txt included", async () => {
+    const text = vi.spyOn(careerIo, "text").mockResolvedValue({ ok: false, reason: "network_error" });
+    const json = vi.spyOn(careerIo, "json").mockResolvedValue({ ok: false, reason: "network_error" });
+    try {
+      const live = createUniversalSearchDeps(async () => undefined);
+      const result = await runUniversalSearch("https://careers.wipro.com/jobs/123", deps({ readJobPosting: live.readJobPosting }));
+      expect(text).not.toHaveBeenCalled();
+      expect(json).not.toHaveBeenCalled();
+      expect(result.kind).toBe("job-link");
+      expect(result.jobs).toEqual([]);
+    } finally {
+      text.mockRestore();
+      json.mockRestore();
+    }
   });
 
   it("answers a company name from the directory, presence included", async () => {
