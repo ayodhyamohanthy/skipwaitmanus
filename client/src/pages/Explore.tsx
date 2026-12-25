@@ -44,7 +44,7 @@ import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { AliasCaption, UniversalSearchResults } from "./explore/UniversalSearchResults";
+import { AliasCaption } from "./explore/AliasCaption";
 import { searchCommit } from "./explore/searchCommit";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
@@ -65,6 +65,9 @@ const warmExploreAskDrawer = () => import("./explore/ExploreAskDrawer");
 const BestBets = lazy(() => import("@/components/home/BestBets"));
 const CompanyDemandList = lazy(() => import("@/components/demand/CompanyDemandList").then(module => ({ default: module.CompanyDemandList })));
 const DiscoveredCompanyJobs = lazy(() => import("./explore/DiscoveredCompanyJobs").then(module => ({ default: module.DiscoveredCompanyJobs })));
+// PERF-phone-budget-2500-next: the search results (and the job-posting place tables they carry) render only
+// once a search has answered; loading them on demand keeps them out of /explore's first-paint graph.
+const UniversalSearchResults = lazy(() => import("./explore/UniversalSearchResults").then(module => ({ default: module.UniversalSearchResults })));
 
 /** Keep other params and the hash; carry the typed words as `q` and the chosen place as `location` so the search URL is shareable and reloads (#2908, D-602). */
 export function exploreSearchHref(currentHref: string, query: string, location?: string): string {
@@ -495,7 +498,7 @@ export default function Explore() {
         <Suspense fallback={null}><BestBets /></Suspense>
         {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
             city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /></Suspense> : null}
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
