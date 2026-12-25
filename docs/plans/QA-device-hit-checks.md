@@ -69,6 +69,17 @@ send-ask: locator.click: Timeout 30000ms exceeded.
 
 ## Status
 
+- QA-device-hit-checks: in review — Claude Code · db76 — 2026-12-25 — branch agent/queue/qa-device-hit-checks-20261225. The iPhone fix (#5482) merged. The S23s and the next leg now stop at `accept` (#5484): after Accept the page reads "Accepted" but `getByRole("button", { name: "Mark as referred" })` finds nothing in 45 s, on two runs (51688746759, 51695084307).
+  - Ruled out with evidence:
+    - The after-success install sheet. In Chromium the button stays in the tree with the real sheet open: the `mobile-install-release` referrer test at 360/390/412, one-off local check.
+    - An offline name change. `ask.online=true`, and GoalButton's reason text is a sibling of the button.
+    - A crash. The S23 screenshot, read out of the JSON report, shows the Accepted page and the referral packet rendering.
+    - The product itself. The signed-in referrer journey 51700574703 finds the button at 390 px on production.
+  - Not yet seen: the action row itself. The phone's full-page capture repeats the top of the page, so the row below the fold was never captured.
+  - This change keeps the assertion as it was. Its failure now carries the role engine's tree of the next-step block, every button that mentions "referred" as the DOM holds it (display, visibility, box, an `aria-hidden` or `inert` ancestor, disabled), and any open dialog (`e2e/devices/measure.ts`, `nextStepReading`; fixture `e2e/device-next-step-reading.e2e.ts`).
+  - Still open:
+    - The next scheduled device run, which closes #5465 when the iPhones pass `referrer-queue`.
+    - The `accept` answer from that run's reading.
 - QA-device-hit-checks: live run failed, row stays open on fresh carrier `agent/queue/qa-device-hit-checks-20261225` — Claude Code · db76 — 2026-12-25. The scheduled device run 51688746759 (journey code `6ffb31b53`, production `a03d52f96`):
   - **Galaxy S23 and S23 Ultra: the S23 leg is met, and #5395 is fixed live.** BrowserStack sessions `c88dce2b7740ddc32f6395960b9ac15897ec026f` (S23) and `27e46083cfeebd53ed26ce998690d9de0f08f555` (S23 Ultra).
     - With the keyboard open, Send was clear at its centre (`centre_hit=the control itself`).
