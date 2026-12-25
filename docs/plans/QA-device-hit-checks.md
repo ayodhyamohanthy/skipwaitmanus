@@ -69,6 +69,15 @@ send-ask: locator.click: Timeout 30000ms exceeded.
 
 ## Status
 
+- QA-device-hit-checks: live run failed, row stays open on fresh carrier `agent/queue/qa-device-hit-checks-20261225` — Claude Code · db76 — 2026-12-25. The scheduled device run 51688746759 (journey code `6ffb31b53`, production `a03d52f96`):
+  - **Galaxy S23 and S23 Ultra: the S23 leg is met, and #5395 is fixed live.** BrowserStack sessions `c88dce2b7740ddc32f6395960b9ac15897ec026f` (S23) and `27e46083cfeebd53ed26ce998690d9de0f08f555` (S23 Ultra).
+    - With the keyboard open, Send was clear at its centre (`centre_hit=the control itself`).
+    - The keyboard closed and settled (visual height 382 -> 693).
+    - The send answered with a request id (`coverage_status=covered`).
+    - The referrer queue step then reached `/conversation/<id>`.
+  - **Both S23s failed one step later, at `accept`.** That is outside this row, so it is filed as its own issue. After Accept, the page read "Accepted" with the next-step line "then mark it Referred", but no `button "Mark as referred"` was found within 45 s.
+  - **iPhone and iPad (ios-small, ios-large, tablet) regressed at `send-ask` because of this row's own gate.** The clearance read ran, but its bare string argument never reached the page on the real iPhones, so it failed with `no visible "null" button`. This re-sync passes the name as an object, as every other device read does (tap targets returned values on the same iPhone in the same run). A dropped argument now says so. Tests: `scripts/deviceControlClearance.test.ts`; `e2e/device-send-clearance.e2e.ts` 12/12 with `--repeat-each 3`.
+  - Still open: the iPhone leg, past `referrer-queue`, which closes #5465. It is checked on the next scheduled device run after this merges.
 - QA-device-hit-checks: registered by CEO review (D-1238) on 24 Dec 2026 from issues #5395 and #5465 (Claude Code · db76); `todo`.
 - QA-device-hit-checks: in progress — Claude Code · db76 — 2026-12-24 — branch agent/queue/qa-device-hit-checks
 - QA-device-hit-checks: built — Claude Code · db76 — 2026-12-24. Local proof: `e2e/device-send-clearance.e2e.ts` 4/4, and 20/20 with `--repeat-each 5` under `e2e/playwright.config.ts` (CI env). The device-lane unit tests pass (`scripts/deviceLcpCutoff.test.ts`, `scripts/deviceJourneyCleanup.test.ts`, `scripts/deviceNoShowExpectation.test.ts`, 44/44). Changed e2e files type-check (only the pre-existing `measure.ts:157` shadowing remains). Open leg: the next post-deploy device run must get past `send-ask` and `referrer-queue`. Record its run and session ids here; #5395 and #5465 close on it. No device workflow was dispatched.
