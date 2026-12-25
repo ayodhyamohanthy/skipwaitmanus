@@ -1241,6 +1241,22 @@ describe("a board read whole once says complete while the next pass runs (JOBS-a
     companyJobsResponseSchema.parse(res.body);
   });
 
+  // JOBS-absence-by-pass (owner, 25 Dec 2026): a pass that ended at the provider's cap read no whole board - a board of
+  // exactly the cap cannot be told from a truncated one - so a cleared cursor must not become a completeness claim.
+  // Measured on Genpact: the page said complete over 1,185 postings at 05:00:25Z, and two hours later the same board
+  // had given 1,274. The label was the thing that was wrong.
+  it("says partial when the last pass ended at the provider's cap", async () => {
+    const rows = [1, 2, 3].map((n) => jobRow({ id: n, externalId: String(n) }));
+    const { app, store } = appWith({}, rows);
+    store.getSourceForCompany.mockResolvedValue(sourceWith("cap:1766551200000"));
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("partial");
+    // Nothing to report a resume point for: the next sweep starts at the top, so there is no coverage claim to make.
+    expect(res.body).not.toHaveProperty("boardCoverage");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
   it("refuses a coverage claim that is not a whole non-negative count", async () => {
     const { app, store } = appWith({}, [jobRow()]);
     store.getSourceForCompany.mockResolvedValue(sourceWith("cursor:20"));

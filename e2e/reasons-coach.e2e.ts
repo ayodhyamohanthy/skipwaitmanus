@@ -127,6 +127,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     // VOUCH-evidence (D-572) released: the composer reads saved verified employers; none here.
     if (url.pathname === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (url.pathname === "/api/account/signup-language" && method === "POST") return route.fulfill({ status: 204, body: "" });
+    // D-1245: the shell reports the closed campaign labels once per account per device; nothing to record here.
+    if (url.pathname === "/api/account/signup-attribution" && method === "POST") return route.fulfill({ status: 204, body: "" });
     if (url.pathname.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     // OFFER-early-bird-release (D-474): the released Claim offer check reads the banded offer; off here.
     if (url.pathname === "/api/chargebee/banded/offer") return json(200, { onSale: false });
