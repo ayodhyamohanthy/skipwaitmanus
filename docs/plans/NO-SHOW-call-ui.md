@@ -5,7 +5,7 @@
 | Task / tier | `NO-SHOW-call-ui` / Tier 2 |
 | Lane / branch | `no-show-call-ui` / `agent/queue/no-show-call-ui` |
 | Packet | `docs/plans/NO-SHOW-call-ui.md` |
-| Checked | main `601324e6e`, live web/API `c9e0dcbe5`, D-1269 |
+| Checked | main `601324e6e`, live web/API `c9e0dcbe5`, D-1272 |
 | Depends on | none |
 | Tracked issue | none open (filed with this packet) |
 
@@ -63,7 +63,7 @@ promises a route the product does not offer (D-153, D-437).
 No open row or pull request covers the screen: the board and open PRs checked 25 Dec 2026.
 `P0-device-no-show-state` (done) checks the warning only; PR #5597 registers
 `NO-SHOW-decision-evidence` for the admin review screen (D-1259); `AGENT-ACT-referral-calls`
-(D-1269) adds the grant API, not a person screen.
+(D-1272) adds the grant API, not a person screen.
 
 ## What to build (`owns`)
 
@@ -109,7 +109,7 @@ No open row or pull request covers the screen: the board and open PRs checked 25
   the no-show control sends `reporterWasThere: true` and renders the server's refusal sentence;
   loading, empty and error states render; no user id, name or email appears in the panel.
 - **This packet**, `docs/plans/assignments.json` and
-  `docs/plans/tasks/1475-NO-SHOW-call-ui.json` (row state only).
+  `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only).
 
 No other files are in this row. No server, schema, migration, policy, route, switch, environment
 key, dependency, price, money, login, identity, privacy or legal-text change; the service

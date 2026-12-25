@@ -37225,7 +37225,7 @@
       "tier": 2,
       "lane": "picker-release-ahead-grace",
       "branch": "agent/queue/picker-release-ahead-grace",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1210",
       "dependsOn": [],
       "owns": [
@@ -37882,7 +37882,7 @@
       "tier": 2,
       "lane": "perf-job-page-perf",
       "branch": "agent/queue/perf-job-page-perf",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1235",
       "dependsOn": [],
       "owns": [
@@ -38062,7 +38062,7 @@
       "tier": 2,
       "lane": "money-check-banded-group-scan",
       "branch": "agent/queue/money-check-banded-group-scan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1255",
       "dependsOn": [],
       "owns": [
@@ -38318,6 +38318,127 @@
       "note": "D-1258 CEO review (D-085): live outage 25 Dec 2026. Deployed API b7fd1ba92 carried lastSeenAt (SEO-job-posting-required-fields); the deployed Pages function 16db0a40e had no lastSeenAt in shared/jobCatalog.ts, and jobsResultsJobSchema ends in .strict() (shared/jobsResults.ts:765), so the unknown key failed validation; functions/jobs/[id].ts:333-339 calls fallback() on a not-ok read before it checks the shell, so every job URL served the landing page with x-skipwait-snapshot-fallback: 1 and cache-control: no-store, including to a Googlebot UA. Measured on /jobs/452421, /jobs/413749, /jobs/709164, /jobs/504626; fixed by deploying the web from b7fd1ba92 (run 51769426153), after which the same URLs answer x-skipwait-snapshot: job with the role's own title and JobPosting. The web deploy's REL-rollback-skew check compares commits, not schemas, so it had nothing to say - both commits were legitimate. Build per packet: a pre-deploy check comparing the two commits' shared/ files for the modules the Pages functions import, refusing when the API's schema is stricter than the reader's, red-first tests, and a refusal in the REL-rollback-skew shape naming both commits and the file. The tolerant boundary is a sibling lane's half and neither replaces the other. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-api-schema-skew-guard.md."
     },
     {
+      "id": "PROCESS-main-required-checks",
+      "title": "Restore D-082's required checks on ruleset 25433342 - unit + component + route tests and production build have been required nowhere since 22 Dec, and five merges on 25 Dec went through with a check already failed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-main-required-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-main-required-checks",
+      "status": "todo",
+      "syncedTo": "D-1265",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-main-required-checks.md",
+        "docs/plans/tasks/1471-PROCESS-main-required-checks.json",
+        "docs/decisions/D-1265.md",
+        "docs/decisions/D-082.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1265 (25 Dec 2026). Ruleset `main: green CI only (D-082)` (id 25433342) read live carries only non_fast_forward and deletion; updated_at 2026-12-22T13:50:09-05:00. D-082 claims it requires typecheck, unit + component + route tests and production build. Live required set instead: classic protection `typecheck`, ruleset 25733248 `Analyze (javascript-typescript)`. Merges that went through with a failed check on 25 Dec: #5605 (drift failed 11:21:07Z, merged 11:26:17Z), #5571 (11:01:18Z / 11:14:09Z), #5600 (11:05:07Z / 11:05:59Z, duplicate-id failed 11:07:35Z), #5587 (unit shard 1 started 10:51:24Z, merged 10:53:41Z, failed 10:55:31Z). Change: add required_status_checks (strict false) with the three aggregator contexts to 25433342, preserving non_fast_forward, deletion, the refs/heads/main include and the empty bypass list. Aggregators not shards: unit tests (shard 1/3) is (shard 1/1) on a push. The four queue checks stay out of the set until they report on merge_group (D-1266). D-082's enforcement sentence is corrected with the date and both ruleset ids. Measure and report the first hour's merge throughput as a number. Packet docs/plans/PROCESS-main-required-checks.md."
+    },
+    {
+      "id": "PROCESS-merge-group-queue-checks",
+      "title": "Make the shared-files drift check and the duplicate-decision-id check report on merge_group so they can be required, instead of stalling every queued merge",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-merge-group-queue-checks.md",
+      "tier": 1,
+      "lane": "process-main-required-checks",
+      "branch": "agent/queue/process-merge-group-queue-checks",
+      "status": "todo",
+      "syncedTo": "D-1266",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PROCESS-merge-group-queue-checks.md",
+        "docs/plans/tasks/1472-PROCESS-merge-group-queue-checks.json",
+        "docs/decisions/D-1266.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1266 (25 Dec 2026). All four queue checks in .github/workflows/ci.yml carry if: github.event_name == 'pull_request' (lines 87, 106, 124, 150), so they do not run on a merge-queue entry and a required check with that name would wait forever. Not a one-line condition: queue-decision-ids passes github.event.pull_request.number (ci.yml:131) to scripts/decisionIdCollision.mjs and a merge_group payload carries no pull request number; scripts/sharedFileDrift.mjs compares a branch against main, which on a group ref is main plus the entries. Acceptance: a merge_group run of CI shows both checks reporting a conclusion rather than being absent; decisionIdCollision.mjs has a merge-group test that fails when two entries in one group claim one id; only then do the two contexts join ruleset 25433342's required set. Meanwhile the queue's own conflict ejection covers the outcome but not the evidence. Packet docs/plans/PROCESS-merge-group-queue-checks.md."
+    },
+    {
+      "id": "PROCESS-assignments-per-row",
+      "title": "Split docs/plans/assignments.json into one file per row - the last shared table every lane appends to, and the reason a green docs-only pull request goes unmergeable within minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-assignments-per-row.md",
+      "tier": 1,
+      "lane": "assignments-per-row",
+      "branch": "agent/queue/assignments-per-row",
+      "status": "todo",
+      "syncedTo": "D-1267",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/rows",
+        "docs/plans/assignments.json",
+        "docs/plans/PROCESS-assignments-per-row.md",
+        "docs/plans/tasks/1473-PROCESS-assignments-per-row.json",
+        "docs/decisions/D-1267.md",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/next-task.mjs",
+        "scripts/sharedFileDrift.mjs",
+        "scripts/decision-id-assign.mjs"
+      ],
+      "note": "D-1267 (25 Dec 2026). docs/plans/assignments.json is the last shared table every lane appends to. Main took 33 commits in 18 minutes on 25 Dec; #5602 went fully green on 4b7083d42 and was mergeable:false four minutes later at main 1f6cc031b, three times over, once as a combined two-row PR. The drift gate over the file has not gated since 22 Dec (D-1265): #5605, #5571 and #5600 merged with the D-868 check already failed. Decisions fixed this exact defect on 22 Dec by making each decision a file (docs/decisions/README.md, verbatim: 'A decision is a new file. It is never an append to a shared table'), and the same file lists assignments.json among the shared files that still exist. Change: one file per row under docs/plans/rows/<row-id>.json; a migration script with an equivalence test (same ids, every field byte-identical, stable order); readers take the directory (nextTaskCore and callers, the picker's validateAssignments, sharedFileDrift loses its assignments entry); the index is generated on demand and never committed, as decisions-index.mjs does. Acceptance: two branches that each add a row merge in either order with no conflict, proven by opening both; equivalence test passes; picker lists every row it listed before; assignments.json gone. The merge queue is unavailable on a user-owned repository (D-1265 evidence), so stopping the append is the only durable fix. Packet docs/plans/PROCESS-assignments-per-row.md."
+    },
+    {
+      "id": "REFER-door-arrival-return",
+      "title": "The referral-request email link shows the request on /refer but drops its request id at sign-in, landing the referrer on /referrer-setup instead of the waiting request; carry returnTo=/referrer?request=<id> across the door, sign-in and arrival card",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-arrival-return.md",
+      "tier": 2,
+      "lane": "refer-door-arrival-return",
+      "branch": "agent/queue/refer-door-arrival-return",
+      "status": "todo",
+      "syncedTo": "D-1269",
+      "dependsOn": [],
+      "owns": [
+        "shared/referDoorArrival.ts",
+        "shared/referDoorArrival.test.ts",
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/components/refer/ReferralRequestCard.tsx",
+        "client/src/components/refer/PolicyCheck.tsx",
+        "client/src/pages/ReferDoor.tsx",
+        "client/src/pages/referDoor.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "e2e/referrer-sign-in.e2e.ts",
+        "docs/plans/REFER-door-arrival-return.md",
+        "docs/plans/tasks/1472-REFER-door-arrival-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1269 CEO review (D-515): shared/referrerRequestEmail.ts:46-62 sends the referrer /refer?company=&request=<id>&role=&location=&employment=&posted=, and shared/referDoorArrival.ts:29 carries request 'so a later step can open the right one', but ReferralRequestCard.tsx:22 uses referrerSignInHref() for both Accept and Pass, PolicyCheck.tsx:27,76 reads only a returnTo query param the email link never has, and ReferDoor.tsx:44 passes referrerSignInHref() to the header; live read 25 Dec 2026 at 390 on a real arrival link (/refer?company=<company>&request=<id>&role=...&location=...&posted=..., values withheld) showed header Sign in, Continue with work email, Accept and Pass all href /sign-in?intent=referrer&returnTo=%2Freferrer-setup. GoalSignInPage.tsx:100,157,205 assigns that returnTo (default /referrer-setup) and GoalReferrerSetup.tsx:151-167 shows 'You're ready to review referral requests.' with Share my profile / Go to referrer home instead of the request; the destination already works (GoalReferrer.tsx:336-337,407,416,449 renders ClaimedReview for /referrer?request=<id>; referrerGoal.test.tsx:80-101 and referrer.otp.test.tsx:204,235 pin the deep link and claimed review). referDoor.test.tsx:166-194 checks the card links exist but never their href. No row or open PR covers it (board and open PRs checked 25 Dec 2026; REFER-otp-landing-repeat is the repeated /inbox landing; REFER-mark-referred-phone #5596 is the post-Accept phone button; JOURNEY-referrer-10 #5601/#5562 is acceptance evidence; REFER-door-referrer-pages D-973 added returnTo without joining it to arrival request). Fix per packet docs/plans/REFER-door-arrival-return.md: one destination rule (valid arrival company+positive safe integer request -> /referrer?request=<n>, which beats explicit returnTo; else safe returnTo; else /referrer-setup), used by Accept, Pass, Continue and header Sign in; door stays fetch-free, no auto decision, no login/copy/API/schema/money/privacy change; red-first tests and live href probe at 1280 and 390 after deploy."
+    },
+    {
+      "id": "NO-SHOW-decision-evidence",
+      "title": "The admin review screen decides a no-show permanent ban from the report's prose alone: show the call's start time, duration and proposer and the seeker's and referrer's attendance statements side by side before either decision button (#4943, D-1141 (9))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NO-SHOW-decision-evidence.md",
+      "tier": 2,
+      "lane": "no-show-decision-evidence",
+      "branch": "agent/queue/no-show-decision-evidence",
+      "status": "todo",
+      "syncedTo": "D-1264",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/safetyRoutes.ts",
+        "server/safetyRoutes.test.ts",
+        "client/src/components/admin/adminApi.ts",
+        "client/src/components/admin/reviewCases.ts",
+        "client/src/components/admin/reviewCases.test.ts",
+        "client/src/pages/goal/admin/GoalAdminReview.tsx",
+        "client/src/pages/goal/admin/admin.goal.test.tsx",
+        "docs/plans/NO-SHOW-decision-evidence.md",
+        "docs/plans/tasks/1471-NO-SHOW-decision-evidence.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1264 CEO review (D-085; D-515 stand-in, open bug issues focus; D-1141, D-153, D-437, D-200): issue #4943 (23 Dec 2026, no label), recorded in D-1141 (9) when the no-show ladder was built: the reviewer decides a permanent ban from the existing safety-report row (reason, reporter's note, reviewer's note) without the two facts the decision turns on — the call time the report is anchored to and both sides' attendance statements side by side. Code read 25 Dec 2026 (main d6d191018): referralCalls (drizzle/schema.ts:451-465) carries startsAt, minutes (default 15), proposedByUserId, seekerAttendance and referrerAttendance (pending|attended|missed); safetyReports.callId (drizzle/schema.ts:419) links the report to the call; listSafetyReportsAdmin (server/db.ts:1396-1414) selects id, severity, dueAt, reporterUserId, reason, details, referralRequestId, reportedUserId, urgent, status, createdAt, updatedAt — no callId, no call facts, no attendance; getSafetyReportForDecision (server/db.ts:1417-1422) reads callId for the decision path but not the call's facts; reportCase (client/src/components/admin/reviewCases.ts:69-83) builds evidence from details, the linked request, the reported account and the thread copy at filing — no call time or attendance; safetyReportSchema (client/src/components/admin/adminApi.ts:65-83) has no call or attendance fields; server/noShowService.ts:31-38 already types the call row with proposedByUserId, startsAt, minutes, seekerAttendance and referrerAttendance, and the ladder's notice names them (D-1141 (5)). No row, packet or open PR covers it (board and open PRs checked 25 Dec 2026); related rows are P0-device-no-show-state (done) and the NO-SHOW-ban build (D-1141). Fix per packet docs/plans/NO-SHOW-decision-evidence.md: listSafetyReportsAdmin also returns the report's call facts (callId, startsAt, minutes, proposedByUserId and which side proposed it, seekerAttendance, referrerAttendance) joined from referralCalls for reports with a callId, null when none; safetyReportSchema gains the optional call fields; reportCase carries the call time, duration, proposer and both attendance statements as evidence lines; GoalAdminReview shows them side by side before the decision controls with the buttons on the same screen; red-first tests in server/safetyRoutes.test.ts, client/src/components/admin/reviewCases.test.ts and client/src/pages/goal/admin/admin.goal.test.tsx (both statements and the call time rendered before either decision button can be pressed). No rule change to the no-show ladder, ban keys, suspension/appeal machinery or notice text; no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/NO-SHOW-decision-evidence.md."
+    },
+    {
       "id": "NO-SHOW-call-ui",
       "title": "The live no-show ladder has no screen for agreeing a call or reporting a missed one: no client component calls the call routes under NO_SHOW_BAN_ENABLED=true (D-1141)",
       "row": "ROADMAP",
@@ -38326,7 +38447,7 @@
       "lane": "no-show-call-ui",
       "branch": "agent/queue/no-show-call-ui",
       "status": "todo",
-      "syncedTo": "D-1269",
+      "syncedTo": "D-1272",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -38335,10 +38456,10 @@
         "client/src/pages/conversation/SeekerConversation.tsx",
         "client/src/pages/conversation/ReferrerConversation.tsx",
         "docs/plans/NO-SHOW-call-ui.md",
-        "docs/plans/tasks/1475-NO-SHOW-call-ui.json",
+        "docs/plans/tasks/1477-NO-SHOW-call-ui.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1269 CEO review (D-515 stand-in, D-085; D-1141, D-153, D-437, D-443, D-200): live 25 Dec 2026 (main 601324e6e, web/API c9e0dcbe5): GET /api/no-show/state 200 {\"enabled\":true} (NO_SHOW_BAN_ENABLED true at wrangler.jsonc:147; server/noShowGate.ts:14); with a well-formed unknown swa_ grant bearer the five person routes GET/POST /api/referrals/1/calls, POST /api/referral-calls/1/respond, POST /api/referral-calls/1/attendance and POST /api/safety-reports/no-show answer 401 Sign in to continue (server/noShowRoutes.ts:45,60,80,93,106; session only; service server/noShowService.ts:78,111,128,149; policy shared/noShowPolicy.ts:25,27,78,165; schema drizzle/schema.ts:451-465 referralCalls; store server/noShowStore.ts:54,219; wired server/_core/index.ts:643). The warning is live on both sides (client/src/components/trust/NoShowConsequence.tsx:15-18 from client/src/lib/noShowBan.ts and the session noShowBan at client/src/_core/auth.tsx:163; /ask, AskDrawer.tsx:218, queue accept, conversation accept), but no client component calls any call route: grep over client/src for referral-calls, /api/referrals/, no-show, proposeCall, attendance and startsAt finds only the consequence paragraph; only e2e/no-show-ladder.e2e.ts:19 exercises the service directly. No open row or PR covers the screen: P0-device-no-show-state is the warning only; PR #5597 registers NO-SHOW-decision-evidence for the admin decision (D-1259); AGENT-ACT-referral-calls (D-1269) is the grant API, not a person screen. Build per packet docs/plans/NO-SHOW-call-ui.md: one goal-styled client/src/components/referral/ReferralCallPanel.tsx mounted on SeekerConversation.tsx and ReferrerConversation.tsx for an accepted referral, rendered only when useNoShowBan() is true; list from GET /api/referrals/:requestId/calls; propose (future startsAt, minutes 10-120 default 15) POST /api/referrals/:requestId/calls; Confirm/Decline only on the other side's proposed call POST /api/referral-calls/:callId/respond {accept}; mark own attendance after start POST /api/referral-calls/:callId/attendance {attended}; report a missed call POST /api/safety-reports/no-show {referralRequestId, callId, reporterWasThere: true, details?} only for a confirmed call past start with the consequence copy before confirming; every loading/empty/pending/error/offline state; the server's own refusal sentences shown plainly with no client re-implementation of the policy; accessible named controls, 44px targets, 1280/390/320, goal tokens; red-first client/src/components/referral/referralCallPanel.test.tsx. No server, schema, migration, policy, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/NO-SHOW-call-ui.md."
+      "note": "D-1272 CEO review (D-515 stand-in, D-085; D-1141, D-153, D-437, D-443, D-200): live 25 Dec 2026 (main 601324e6e, web/API c9e0dcbe5): GET /api/no-show/state 200 {\"enabled\":true} (NO_SHOW_BAN_ENABLED true at wrangler.jsonc:147; server/noShowGate.ts:14); with a well-formed unknown swa_ grant bearer the five person routes GET/POST /api/referrals/1/calls, POST /api/referral-calls/1/respond, POST /api/referral-calls/1/attendance and POST /api/safety-reports/no-show answer 401 Sign in to continue (server/noShowRoutes.ts:45,60,80,93,106; session only; service server/noShowService.ts:78,111,128,149; policy shared/noShowPolicy.ts:25,27,78,165; schema drizzle/schema.ts:451-465 referralCalls; store server/noShowStore.ts:54,219; wired server/_core/index.ts:643). The warning is live on both sides (client/src/components/trust/NoShowConsequence.tsx:15-18 from client/src/lib/noShowBan.ts and the session noShowBan at client/src/_core/auth.tsx:163; /ask, AskDrawer.tsx:218, queue accept, conversation accept), but no client component calls any call route: grep over client/src for referral-calls, /api/referrals/, no-show, proposeCall, attendance and startsAt finds only the consequence paragraph; only e2e/no-show-ladder.e2e.ts:19 exercises the service directly. No open row or PR covers the screen: P0-device-no-show-state is the warning only; PR #5597 registers NO-SHOW-decision-evidence for the admin decision (D-1259); AGENT-ACT-referral-calls (D-1272) is the grant API, not a person screen. Build per packet docs/plans/NO-SHOW-call-ui.md: one goal-styled client/src/components/referral/ReferralCallPanel.tsx mounted on SeekerConversation.tsx and ReferrerConversation.tsx for an accepted referral, rendered only when useNoShowBan() is true; list from GET /api/referrals/:requestId/calls; propose (future startsAt, minutes 10-120 default 15) POST /api/referrals/:requestId/calls; Confirm/Decline only on the other side's proposed call POST /api/referral-calls/:callId/respond {accept}; mark own attendance after start POST /api/referral-calls/:callId/attendance {attended}; report a missed call POST /api/safety-reports/no-show {referralRequestId, callId, reporterWasThere: true, details?} only for a confirmed call past start with the consequence copy before confirming; every loading/empty/pending/error/offline state; the server's own refusal sentences shown plainly with no client re-implementation of the policy; accessible named controls, 44px targets, 1280/390/320, goal tokens; red-first client/src/components/referral/referralCallPanel.test.tsx. No server, schema, migration, policy, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/NO-SHOW-call-ui.md."
     },
     {
       "id": "AGENT-ACT-referral-calls",
@@ -38349,7 +38470,7 @@
       "lane": "agent-act-referral-calls",
       "branch": "agent/queue/agent-act-referral-calls",
       "status": "todo",
-      "syncedTo": "D-1269",
+      "syncedTo": "D-1272",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -38360,10 +38481,10 @@
         "client/public/llms.txt",
         "scripts/llmsTxt.test.ts",
         "docs/plans/AGENT-ACT-referral-calls.md",
-        "docs/plans/tasks/1476-AGENT-ACT-referral-calls.json",
+        "docs/plans/tasks/1478-AGENT-ACT-referral-calls.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1269 CEO review (agent readiness, D-443; D-1141, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 25 Dec 2026 (main 601324e6e, web/API c9e0dcbe5): GET /api/no-show/state 200 {\"enabled\":true} (NO_SHOW_BAN_ENABLED true at wrangler.jsonc:147; server/noShowGate.ts:14); with a well-formed unknown swa_ grant bearer (64 hex) the five person routes GET/POST /api/referrals/1/calls, POST /api/referral-calls/1/respond, POST /api/referral-calls/1/attendance and POST /api/safety-reports/no-show answer 401 Sign in to continue (server/noShowRoutes.ts:45,60,80,93,106, session only); control GET /api/agent/v1/requests answers 401 This agent key is not valid; GET/POST /api/agent/v1/requests/1/calls, POST /api/agent/v1/referral-calls/1/respond, POST /api/agent/v1/referral-calls/1/attendance and POST /api/agent/v1/safety-reports/no-show answer 404 Not found. The service is complete: server/noShowService.ts:78 proposeCall, :111 respondToCall, :128 recordAttendance, :149 fileNoShow; policy shared/noShowPolicy.ts:25,27,78,165; schema drizzle/schema.ts:451-465 referralCalls; store server/noShowStore.ts:54,219; wired server/_core/index.ts:643. The grant surface (server/seekerAgentRoutes.ts, 126 /api/agent/v1/* routes, agentGuard :1176) has GET/POST /api/agent/v1/safety-reports (:2954, :2987) but no calls route; server/seekerAgentDeps.ts:271 has no call/no-show dep; shared/seekerAgents.ts AGENT_ERROR (:943, safetyReports* :1086-1090) has no calls sentence; client/public/llms.txt:66 lists the grant REST surface and never names calls or the no-show rule. No open row or PR covers it: PR #5597 registers NO-SHOW-decision-evidence for the admin screen (D-1259); no AGENT-ACT row covers calls or the no-show report. Fix per packet docs/plans/AGENT-ACT-referral-calls.md: add five routes behind deps.enabled() (404) and the no-show switch (404 before identity/parse/store), agentGuard and a 60/min limiter: GET /api/agent/v1/requests/:requestId/calls (any live grant; grant owner must be the request's jobSeekerId, 404 otherwise; view {calls:[{id, startsAt, minutes, status, proposedBy: seeker|referrer, seekerAttendance, referrerAttendance}]} with no user id, name or email), POST /api/agent/v1/requests/:requestId/calls (send scope, 403 AGENT_ERROR.referralCallsScope; strict {startsAt future ISO, minutes 10-120 default 15}; proposeCall on the grant owner; replay of the same proposer/request/startsAt/minutes returns the same callId 200 replayed:true, never a second row; 201 callId replayed:false), POST /api/agent/v1/referral-calls/:callId/respond (send; strict {accept}; respondToCall; same-answer replay 200 status), POST /api/agent/v1/referral-calls/:callId/attendance (send; strict {attended}; recordAttendance; same-answer replay 200 attendance), POST /api/agent/v1/safety-reports/no-show (send; strict {referralRequestId, callId, reporterWasThere, details? <=2000}; fileNoShow; same policy sentences; repeated report by the same reporter 409 AGENT_ERROR.noShowAlreadyReported and no new report; 201 {reportId, reference, suspended}); audit event per call with only the call/report id and state, never the details text, name, email or user id; strict shared schemas and AGENT_ERROR.referralCallsScope/referralCallsUnavailable/referralCallsInvalid/noShowAlreadyReported; wire referralCalls in server/seekerAgentDeps.ts reusing createNoShowStore and listReferralCalls; red-first server/seekerAgentReferralCalls.test.ts; document the routes and the live no-show rule in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No new scope, schema, migration, switch, environment key, MCP tool, dependency, price, money, login, identity, privacy or legal-text change; the person routes, service, policy, store, admin decision and NO-SHOW-call-ui screen stay unchanged. Packet docs/plans/AGENT-ACT-referral-calls.md."
+      "note": "D-1272 CEO review (agent readiness, D-443; D-1141, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 25 Dec 2026 (main 601324e6e, web/API c9e0dcbe5): GET /api/no-show/state 200 {\"enabled\":true} (NO_SHOW_BAN_ENABLED true at wrangler.jsonc:147; server/noShowGate.ts:14); with a well-formed unknown swa_ grant bearer (64 hex) the five person routes GET/POST /api/referrals/1/calls, POST /api/referral-calls/1/respond, POST /api/referral-calls/1/attendance and POST /api/safety-reports/no-show answer 401 Sign in to continue (server/noShowRoutes.ts:45,60,80,93,106, session only); control GET /api/agent/v1/requests answers 401 This agent key is not valid; GET/POST /api/agent/v1/requests/1/calls, POST /api/agent/v1/referral-calls/1/respond, POST /api/agent/v1/referral-calls/1/attendance and POST /api/agent/v1/safety-reports/no-show answer 404 Not found. The service is complete: server/noShowService.ts:78 proposeCall, :111 respondToCall, :128 recordAttendance, :149 fileNoShow; policy shared/noShowPolicy.ts:25,27,78,165; schema drizzle/schema.ts:451-465 referralCalls; store server/noShowStore.ts:54,219; wired server/_core/index.ts:643. The grant surface (server/seekerAgentRoutes.ts, 126 /api/agent/v1/* routes, agentGuard :1176) has GET/POST /api/agent/v1/safety-reports (:2954, :2987) but no calls route; server/seekerAgentDeps.ts:271 has no call/no-show dep; shared/seekerAgents.ts AGENT_ERROR (:943, safetyReports* :1086-1090) has no calls sentence; client/public/llms.txt:66 lists the grant REST surface and never names calls or the no-show rule. No open row or PR covers it: PR #5597 registers NO-SHOW-decision-evidence for the admin screen (D-1259); no AGENT-ACT row covers calls or the no-show report. Fix per packet docs/plans/AGENT-ACT-referral-calls.md: add five routes behind deps.enabled() (404) and the no-show switch (404 before identity/parse/store), agentGuard and a 60/min limiter: GET /api/agent/v1/requests/:requestId/calls (any live grant; grant owner must be the request's jobSeekerId, 404 otherwise; view {calls:[{id, startsAt, minutes, status, proposedBy: seeker|referrer, seekerAttendance, referrerAttendance}]} with no user id, name or email), POST /api/agent/v1/requests/:requestId/calls (send scope, 403 AGENT_ERROR.referralCallsScope; strict {startsAt future ISO, minutes 10-120 default 15}; proposeCall on the grant owner; replay of the same proposer/request/startsAt/minutes returns the same callId 200 replayed:true, never a second row; 201 callId replayed:false), POST /api/agent/v1/referral-calls/:callId/respond (send; strict {accept}; respondToCall; same-answer replay 200 status), POST /api/agent/v1/referral-calls/:callId/attendance (send; strict {attended}; recordAttendance; same-answer replay 200 attendance), POST /api/agent/v1/safety-reports/no-show (send; strict {referralRequestId, callId, reporterWasThere, details? <=2000}; fileNoShow; same policy sentences; repeated report by the same reporter 409 AGENT_ERROR.noShowAlreadyReported and no new report; 201 {reportId, reference, suspended}); audit event per call with only the call/report id and state, never the details text, name, email or user id; strict shared schemas and AGENT_ERROR.referralCallsScope/referralCallsUnavailable/referralCallsInvalid/noShowAlreadyReported; wire referralCalls in server/seekerAgentDeps.ts reusing createNoShowStore and listReferralCalls; red-first server/seekerAgentReferralCalls.test.ts; document the routes and the live no-show rule in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No new scope, schema, migration, switch, environment key, MCP tool, dependency, price, money, login, identity, privacy or legal-text change; the person routes, service, policy, store, admin decision and NO-SHOW-call-ui screen stay unchanged. Packet docs/plans/AGENT-ACT-referral-calls.md."
     }
   ]
 }

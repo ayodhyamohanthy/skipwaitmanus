@@ -5,7 +5,7 @@
 | Task / tier | `AGENT-ACT-referral-calls` / Tier 2 |
 | Lane / branch | `agent-act-referral-calls` / `agent/queue/agent-act-referral-calls` |
 | Packet | `docs/plans/AGENT-ACT-referral-calls.md` |
-| Checked | main `601324e6e`, live web/API `c9e0dcbe5`, D-1269 |
+| Checked | main `601324e6e`, live web/API `c9e0dcbe5`, D-1272 |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
 
@@ -64,7 +64,7 @@ Code facts on `601324e6e`:
   `shared/seekerAgents.ts` `AGENT_ERROR` (`:943`, `safetyReports*` `:1086-1090`) has no calls or
   no-show sentence; `client/public/llms.txt:66` lists the grant REST surface and never names the
   calls or the no-show rule (`grep -c no-show` = 0).
-- No client screen calls the call routes yet: `NO-SHOW-call-ui` (D-1269) is the screen row. The
+- No client screen calls the call routes yet: `NO-SHOW-call-ui` (D-1272) is the screen row. The
   ladder's rule is live and its routes are live; this row gives an agent the same paths under the
   person's own grant.
 
@@ -185,7 +185,7 @@ covers calls or the no-show report.
   marks attendance for that person's own referral calls and can file the no-show report through
   the grant surface.
 - **`scripts/llmsTxt.test.ts`**: pin the new route lines and the corrected acting sentence.
-- **This packet**; `docs/plans/assignments.json`; `docs/plans/tasks/1476-AGENT-ACT-referral-calls.json`.
+- **This packet**; `docs/plans/assignments.json`; `docs/plans/tasks/1478-AGENT-ACT-referral-calls.json`.
 
 No other files are in this row. No new scope, switch, environment key, MCP tool, schema,
 migration, dependency, price, money, refund, login, identity rule, privacy rule or legal-text
