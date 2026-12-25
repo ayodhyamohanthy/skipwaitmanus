@@ -559,7 +559,11 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
     async markFetchFailed(expected, now = new Date(), failure) {
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
-        if (!locked || locked.status === "unverified") return;
+        // OPS-dead-source-holds: a dead row is a person's judgement and a sweep may not undo it. The lock makes this
+        // the deciding read: a sweep that selected the row before the mark landed still sees `dead` here and writes
+        // nothing, so the failure can never win the race. Before this guard, three rows marked dead at 09:0x read back
+        // as `failing` at 11:22 with a failure string written after the mark.
+        if (!locked || locked.status === "unverified" || locked.status === "dead") return;
         // Failure never changes successful freshness, jobs, count or validator.
         // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
         await tx.update(companyJobSources).set({ status: "failing", lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now })
@@ -571,7 +575,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       // records only what was said, so a source being turned away is visible without looking broken.
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
-        if (!locked || locked.status === "unverified") return;
+        if (!locked || locked.status === "unverified" || locked.status === "dead") return;
         await tx.update(companyJobSources).set({ lastFailure: failure.slice(0, 500), updatedAt: now })
           .where(eq(companyJobSources.id, locked.id));
       });

@@ -34,6 +34,37 @@ const fullResponse = (etag: string | null = '"replacement"', ids = [1, 2]) => ne
   id, title: `Replacement role ${id}`, absolute_url: `https://careers.example.test/jobs/${id}`,
 })) }), { headers: etag ? { etag } : {} });
 
+describe("OPS-dead-source-holds: a sweep may not undo a person's dead mark", () => {
+  const deadRow = { ...source, status: "dead" as const, lastFailure: "404 Not Found on https://jobs.ashbyhq.com/infinite" };
+
+  // The race this closes: three rows marked dead at 09:0x read back as `failing` at 11:22 carrying the reader's own
+  // failure string. The sweep had selected them before the mark landed, and its failure write won.
+  it("a failure write that loses the race leaves the row dead and its reason untouched", async () => {
+    const fixture = fixtureFor(deadRow);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.markFetchFailed(source, NOW, "lasting: http_error (status 404)");
+    expect(fixture.rows(companyJobSources)).toEqual(fixtureFor(deadRow).rows(companyJobSources));
+  });
+
+  it("a note-only failure leaves a dead row alone too", async () => {
+    const fixture = fixtureFor(deadRow);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.noteFetchFailure(source, "429 Too Many Requests", NOW);
+    expect(fixture.rows(companyJobSources)).toEqual(fixtureFor(deadRow).rows(companyJobSources));
+  });
+
+  it("a live row still records its failure, so the guard is about dead and nothing else", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.markFetchFailed(source, NOW, "lasting: http_error (status 404)");
+    const [row] = fixture.rows(companyJobSources);
+    expect(row).toMatchObject({ status: "failing", lastFailure: "lasting: http_error (status 404)" });
+  });
+});
+
 describe("locked catalog source snapshot", () => {
   const changes: Array<[string, Partial<CatalogSourceRow>]> = [
     ["company", { companyId: 4 }], ["provider", { provider: "lever" }],
