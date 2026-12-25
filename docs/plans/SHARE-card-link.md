@@ -5,7 +5,7 @@
 | Task / tier | `SHARE-card-link` / Tier 2 |
 | Lane / branch | `share-card-link` / `agent/queue/share-card-link` |
 | Packet | `docs/plans/SHARE-card-link.md` |
-| Checked | main `a934bb049`, D-1248 |
+| Checked | main `a934bb049`, D-1250 |
 | Depends on | none (`SHARE-unfurl-company` is done and live) |
 
 ## Why
@@ -19,7 +19,7 @@ What is still broken:
 - **Nothing creates a card.** No screen has created a share card since commit `c8f99e4ae` (7 Oct 2026), and no decision retired them.
 - **The win card copies the homepage.** The live seeker "Share the win?" card (`client/src/components/thread/ShareWinCard.tsx`, `VITE_SHARE_WIN_CARD: "true"`) copies text ending in a bare `https://skipwait.me` (`shared/shareWinCard.ts:38`). A LinkedIn post made from it unfurls as the homepage card and credits no join to the seeker.
 
-Full evidence: D-1248 (1).
+Full evidence: D-1250 (1).
 
 **The person's moment (D-454).** A seeker has just seen their request accepted. Their feelings:
 - They want to tell people.
@@ -72,7 +72,7 @@ Full evidence: D-1248 (1).
 
 **`design/goal-ui/content.json`:** the "shareWin" copy above, and nothing else.
 
-**This packet**, **`docs/plans/tasks/1466-SHARE-card-link.json`** and **`docs/plans/assignments.json`:** status and evidence only.
+**This packet**, **`docs/plans/tasks/1467-SHARE-card-link.json`** and **`docs/plans/assignments.json`:** status and evidence only.
 
 **Not in scope:**
 - no new switch, environment key, schema, migration or dependency;
@@ -90,7 +90,7 @@ Full evidence: D-1248 (1).
 **Live leg, on the exact release (D-082, D-547)**
 - A seeker's link for an accepted referral unfurls `Referral accepted at <Company> — skipwait.me` with the honest line and no referrer, seeker, role or note.
 - This is checked with a plain `curl -A Twitterbot` and with a demo-seeker run in GitHub Actions (create, unfurl, turn off, cleanup), redacted, with its run id.
-- This leg closes the acceptance `SHARE-unfurl-company` moved here (D-1248 (2)(a)).
+- This leg closes the acceptance `SHARE-unfurl-company` moved here (D-1250 (2)(a)).
 
 **Captures and device proof**
 - Captures at 1280, 390 and 320 of the card in four states: off, on, turned off, and offline. Zero horizontal overflow and zero serious axe issues.
@@ -102,4 +102,4 @@ Full evidence: D-1248 (1).
 
 ## Status
 
-- SHARE-card-link: todo — registered by D-1248 — Claude Code · db76 — 2026-12-25.
+- SHARE-card-link: todo — registered by D-1250 — Claude Code · db76 — 2026-12-25.
