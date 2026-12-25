@@ -32,13 +32,16 @@ const DEFAULT_API_ORIGIN = "https://skipwait.me";
  *
  * The unknown keys are dropped here, before the real schema runs, so every field this page actually uses is
  * still validated exactly as before. A payload missing or misspelling a field it needs still fails.
+ *
+ * z.preprocess, not a transform that parses: a transform throws, and a throw here escapes the read as an
+ * exception rather than a failed parse, which is not how anything else in this function fails.
  */
 const JOB_FIELDS = new Set(Object.keys(jobsResultsJobSchema.shape));
 function knownJobFields(value: unknown): unknown {
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => JOB_FIELDS.has(key)));
 }
-const JOB_READ_SCHEMA = z.object({ job: z.unknown() }).transform(({ job }) => ({ job: jobsResultsJobSchema.parse(knownJobFields(job)) }));
+const JOB_READ_SCHEMA = z.object({ job: z.preprocess(knownJobFields, jobsResultsJobSchema) });
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
