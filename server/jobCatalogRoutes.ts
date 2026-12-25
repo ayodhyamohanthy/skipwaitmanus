@@ -67,6 +67,12 @@ export type JobCatalogStore = {
   /** Re-verifies a source that already exists: the board answered, so the row stops being unverified in place. */
   markSourceVerified(id: number, proof: { lastCount: number; lastFetchedAt: Date }): Promise<StoredJobSource | null>;
   /**
+   * OPS-dead-source-status (owner, 25 Dec 2026): the one hand-written status change. Two values, both meaningful -
+   * `dead` says this board is gone and no run may read it, `verified` says try it again - and it writes `status`
+   * and nothing else, so an operator's judgement never rewrites what the last read said.
+   */
+  setSourceStatus(id: number, status: "dead" | "verified"): Promise<StoredJobSource | null>;
+  /**
    * D-1103 (3)(b): replaces a source's board after a different provider proved itself on a live read. The old
    * board is only ever replaced by a caller that has already read the new one and counted its jobs.
    */
@@ -452,6 +458,50 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
    * can fix it. This is the missing verb: re-read the board, and only if it answers, mark that row verified with the
    * count and the time it answered. A failed read leaves the row exactly as it was and says why.
    */
+  const sourceStatusBodySchema = z.object({ status: z.enum(["dead", "verified"]) }).strict();
+
+  /**
+   * OPS-dead-source-status (owner, 25 Dec 2026): the action that writes a source's status by hand, and the only way
+   * into `dead`. Two values and no others, because both directions are a person's judgement and either one alone
+   * moves the hole: `dead` is an operator saying this board is gone and no run should read it again, and `verified`
+   * is an operator saying try this board again.
+   *
+   * Marking a source verified puts it back in the sweep deliberately, not incidentally: `verified` is in
+   * SYNCABLE_SOURCE_STATUSES, and this action leaves lastFetchedAt alone, so a source that was never read is due on
+   * the sweep's existing "never fetched" rule. The next read then either earns the mark (a successful fetch keeps
+   * verified) or writes the failure and its reason onto the row (markFetchFailed sets failing and lastFailure). The
+   * operator's mark is a decision to re-test, never a claim that the board answers.
+   *
+   * It writes status and nothing else - not lastFailure, not lastCount, not etag, not lastFetchedAt - and setting the
+   * status a source already has is a no-op: no write, no second activity line, no error.
+   */
+  app.post("/api/admin/job-sources/:id/status", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.status_denied", outcome: "denied" }).catch(() => undefined);
+      return res.status(403).json({ error: "Admin only" });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
+    const parsed = sourceStatusBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: 'Send status "dead" or "verified"', code: "invalid_status" });
+    const next = parsed.data.status;
+    const source = await deps.store.findSourceById(id);
+    if (!source) return res.status(404).json({ error: "Unknown job source" });
+    if (source.status === next) {
+      // Idempotent: the operator asked for the state the row is already in. Nothing is written and nothing is logged.
+      return res.json({ changed: false, source, reason: `the source is already ${next}` });
+    }
+    const updated = await deps.store.setSourceStatus(id, next);
+    if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    void deps.recordActivity?.({
+      actorUserId: identity.account.id, action: next === "dead" ? "job_source.marked_dead" : "job_source.marked_verified",
+      outcome: "success", resourceType: "company_job_source", resourceId: id,
+    }).catch(() => undefined);
+    return res.json({ changed: true, from: source.status, source: updated });
+  });
+
   app.post("/api/admin/job-sources/:id/verify", async (req: Request, res: ExpressResponse) => {
     const identity = await deps.resolveIdentity(req);
     if (!identity) return res.status(401).json({ error: "Sign in required" });
@@ -700,7 +750,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
         .limit(JOB_SOURCE_PUBLISHED_ROWS);
       const row = pickServedSource(rows, new Set(published.map(item => item.sourceId)));
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
     },
     async listCatalogJobs(companyId) {
       const rows = await db.select().from(catalogJobs).where(eq(catalogJobs.companyId, companyId));
@@ -740,7 +790,17 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
+    },
+    async setSourceStatus(id, status) {
+      // Only status. lastFailure keeps saying what the last failed read said, lastCount and etag keep describing the
+      // last board that answered, and lastFetchedAt keeps being the sync's own record - an operator deciding a board
+      // is gone (or worth retrying) is not a read, and must not look like one.
+      await db.update(companyJobSources).set({ status }).where(eq(companyJobSources.id, id));
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return toStoredSource(row);
     },
     async markSourceVerified(id, proof) {
       // lastFetchedAt is the catalog's last successful sync and only the sync writes it; the proof's time is the
@@ -749,7 +809,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
     },
     async repointSource(id, next) {
       // The etag belongs to the board that answered, so it is cleared: the next sync must read the new board in
@@ -760,7 +820,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+      return toStoredSource(row);
     },
     async listJobSources(filter) {
       const rows = await db.select().from(companyJobSources)
@@ -794,8 +854,8 @@ function sourceWhere(filter: { companyId?: number; status?: JobSourceStatus }) {
   return clauses.length === 0 ? undefined : clauses.length === 1 ? clauses[0] : and(...clauses);
 }
 
-/** The row the admin list returns: the source itself, plus what its last failed read said. */
-function toStoredSource(row: typeof companyJobSources.$inferSelect) {
+/** The row every single-row read returns: the source itself, plus what its last failed read said. */
+function toStoredSource(row: typeof companyJobSources.$inferSelect): StoredJobSource {
   return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount, lastFailure: row.lastFailure ?? null };
 }
 
@@ -935,6 +995,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       createJobSource: async (input) => (await store()).createJobSource(input),
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
+      setSourceStatus: async (id, status) => (await store()).setSourceStatus(id, status),
       repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
       listJobSources: async (filter) => (await store()).listJobSources(filter),
