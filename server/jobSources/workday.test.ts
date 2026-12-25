@@ -17,13 +17,14 @@ const SALESFORCE = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
 const POSTMAN = "postman.wd108.myworkdayjobs.com/careers";
 const BARCLAYS = "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays";
 const BROWSERSTACK = "browserstack.wd3.myworkdayjobs.com/External";
+const NVIDIA = "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite";
 beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
 
 describe("workday admission", () => {
   it("admits exactly the tenants that answer our client", () => {
     setAdmittedWorkdayTargetsForTests(null);
-    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN, BARCLAYS, BROWSERSTACK]);
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN, BARCLAYS, BROWSERSTACK, NVIDIA]);
   });
 
   it("admits Genpact, Salesforce and Postman by exact host and site, and no neighbouring site on the same host", async () => {
