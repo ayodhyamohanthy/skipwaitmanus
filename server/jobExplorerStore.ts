@@ -391,6 +391,14 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true, employmentTy
     jobsResultsJobSchema.shape.publishedAt,
   ]),
   employmentType: storedEmploymentType,
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): the job page turns this into its
+  // JobPosting validThrough. Raw SQL hands back MySQL TIMESTAMP strings, so it parses exactly as
+  // publishedAt does; absent stays absent, and the page then emits no validThrough.
+  lastSeenAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`),
+  ]).nullable().optional(),
   salaryMin: salaryAmount,
   salaryMax: salaryAmount,
   salaryCurrency: z.string().regex(/^[A-Z]{3}$/).nullable(),
@@ -433,7 +441,8 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
       j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
       j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
       j.publishedAt AS publishedAt, j.employmentType AS employmentType, j.salaryMin AS salaryMin,
-      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod`;
+      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod,
+      j.lastSeenAt AS lastSeenAt`;
 
 /** D-771: how many listed company names the stripped-query check reads to spot a word that is part of a name. */
 const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;
