@@ -37359,7 +37359,7 @@
       "tier": 2,
       "lane": "perf-explore-company-logos",
       "branch": "agent/queue/perf-explore-company-logos",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1220",
       "dependsOn": [],
       "owns": [
