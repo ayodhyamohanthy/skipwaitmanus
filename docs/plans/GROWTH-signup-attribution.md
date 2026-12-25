@@ -1,6 +1,6 @@
 # GROWTH-signup-attribution: store the journey campaign/channel on the account and split signups in admin
 
-**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1230](../decisions/D-1230.md) · `agent/queue/growth-signup-attribution` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 24 Dec 2026 · `todo` · Tier 2 · P1.** [D-1245](../decisions/D-1245.md) · `agent/queue/growth-signup-attribution` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A founder reading the Monday numbers can see how many accounts exist, but not which surface produced any of them — search, LinkedIn, X, Product Hunt or a directory — so no channel can be credited or cut on evidence. The labels the landing link already carries must reach the account and show up as a split, with the unattributed signups counted as `none` rather than hidden.
 
@@ -60,8 +60,8 @@ Not in scope: the client Mixpanel sink, its consent gate, the four journey event
 
 - Issue [#4845](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4845) (23 Dec 2026).
 - `shared/journeyDimensions.ts:21,68,84`; `client/src/lib/journeyEvents.ts:24,46,100`; `drizzle/schema.ts:490-505`; `server/accountPreferences.ts:96-108`; `server/accountLanguage.ts:40-41,84-98`; `client/src/lib/useLanguageSync.ts:16,64`; `client/src/App.tsx:427`; `server/db.ts:1484`; `server/privateReferralRoutes.ts:2417`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`.
-- D-1230, D-715, D-054, D-437, D-153, D-434, D-200, D-085.
+- D-1245, D-715, D-054, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- GROWTH-signup-attribution: todo — registered by the D-1230 CEO review (docs only); no build yet.
+- GROWTH-signup-attribution: todo — registered by the D-1245 CEO review (docs only); no build yet.

@@ -37484,7 +37484,7 @@
       "lane": "growth-signup-attribution",
       "branch": "agent/queue/growth-signup-attribution",
       "status": "todo",
-      "syncedTo": "D-1230",
+      "syncedTo": "D-1245",
       "dependsOn": [],
       "owns": [
         "drizzle/schema.ts",
@@ -37509,7 +37509,7 @@
         "docs/plans/tasks/1460-GROWTH-signup-attribution.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1230 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
+      "note": "D-1245 CEO review: #4845 — the 23 Dec measurement baseline read 53 accounts since 30 Aug and no way to attribute a single one to the surface that produced it. The D-715 client half already computes closed labels (shared/journeyDimensions.ts:21,68,84 normalizeLabel/readCampaign; client/src/lib/journeyEvents.ts:24,46,100 journeyDimensions/trackSignupComplete) but they stop at Mixpanel (consent-gated) and sessionStorage and never reach the account; no admin split exists. Fix per packet: additive migration 0188 adds nullable signupExperiment/signupChannel varchar(40) to accountPreferences (guarded ALTER, rollback drops them); server/signupAttribution.ts write-once within 24 h (COALESCE upsert like recordSignupLanguage) and an aggregate split with the none row never hidden; POST /api/account/signup-attribution (signed-in, 204, never an oracle) and GET /api/admin/signup-attribution (admin-only, no-store); client hook posts journeyDimensions() once per account per device; admin panel on /admin/flow-health. No raw query string, referrer URL, user agent or free text stored; no new dependency, switch, env key, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/GROWTH-signup-attribution.md."
     }
   ]
 }
