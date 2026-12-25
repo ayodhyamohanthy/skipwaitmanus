@@ -274,6 +274,38 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
+  it("paints the landing hero from inlined rules and loads the stylesheet just before #root (PERF-landing-perf)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-landing-css-"));
+    try {
+      const stylesheet = '<link rel="stylesheet" crossorigin href="/assets/index-123.css">';
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("</head>", `${stylesheet}</head>`));
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".sw-landing{color:#0a0a0a}.only-the-app{display:grid}");
+      await main(scratch);
+      // Mobile Lighthouse counted the head stylesheet as render-blocking (about 0.4 s on the landing); the hero
+      // island now paints from its own rules, and #root (with the app) still waits for the whole stylesheet.
+      for (const file of ["index.html", "es.html", "pt-br.html"]) {
+        const dom = new JSDOM(readFileSync(path.join(scratch, file), "utf8"));
+        try {
+          const { document } = dom.window;
+          expect(document.head.querySelector('link[rel="stylesheet"]')?.outerHTML ?? null, `${file} has no render-blocking stylesheet`).toBeNull();
+          const critical = document.head.querySelector('style[data-sw-critical="hero"]')?.textContent ?? "";
+          expect(critical, `${file} inlines the hero's rules`).toContain(".sw-landing{color:#0a0a0a}");
+          expect(critical, `${file} inlines only the hero's rules`).not.toContain("only-the-app");
+          const link = document.getElementById("root")?.previousElementSibling?.previousElementSibling;
+          expect(link?.matches('link[rel="stylesheet"]') && link.getAttribute("href"), `${file} loads the stylesheet before #root`).toBe("/assets/index-123.css");
+          expect(document.querySelectorAll('link[rel="stylesheet"]').length, `${file} loads the stylesheet once`).toBe(1);
+        } finally { dom.window.close(); }
+      }
+      // Every other page keeps its stylesheet in the head: none of them has a static hero to paint first.
+      for (const file of [APP_SHELL_FILE, JOBS_SHELL_FILE, "how-it-works.html", ...ROUTE_SHELL_FILES.slice(0, 2)]) {
+        const html = readFileSync(path.join(scratch, file), "utf8");
+        expect(html.slice(0, html.indexOf("</head>")), file).toContain(stylesheet);
+        expect(html, file).not.toContain("data-sw-critical");
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
     try {
@@ -352,6 +384,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         "</head>",
       ].join(""));
       writeFileSync(path.join(scratch, "index.html"), shell);
+      // PERF-landing-perf: the landing reads the entry stylesheet to inline its hero's rules.
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".sw-landing{color:#0a0a0a}");
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
         "index.html": {
