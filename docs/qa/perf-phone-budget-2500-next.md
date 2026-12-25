@@ -51,3 +51,20 @@ issue #2239 stays open.
 ~0.5–1.5 s per route, dominated by the 131 KB gzip entry (react-dom ~55–60 KB gzip, the tRPC/react-query
 stack, tailwind-merge), the 39 KB gzip CSS and the 70 KB Instrument Sans weights. The next cuts need the
 entry bundle (the tRPC stack or tailwind-merge) or the CSS/font payload.
+
+## 25 Dec 2026: entry cut (landing-island widgets loaded on demand)
+
+CI perf-budget sample on main `80b579d9c` (run 51735934296, artifact `perf-budget-51735934296-1-shard1`,
+6/6 valid routes, 0 integrity failures, 6 overruns): home 3470.8, explore 3284, requests 3152.5,
+referrer-home 3505.4, queue 3118.5, inbox 4084.6 ms. All six are still above 2500 ms.
+
+The entry bundle was 649.5 KB raw (205.4 KB gzip) before this change. `client/src/main.tsx` imported the
+landing-island widgets statically, so every route carried the landing copy decks (English, Spanish, Portuguese),
+the globe/hero widgets and the job-link schema they read. The island exists only on the public landing:
+the widgets are now one dynamic chunk and load only when `#sw-hero-island` is on the page. The build measured
+in this checkout: entry `index-DUT9Nikp.js` 519.8 KB raw (160.5 KB gzip, 148.8 KB brotli), 129.8 KB raw / 44.9 KB
+gzip smaller. The landing keeps its prerendered hero in the HTML; its widgets attach when the chunk arrives.
+
+Remaining entry (mapped from the build source map, minified KB): react-dom 176.6, zod 97.1, tRPC stack 81.2,
+@tanstack/query-core 34.8, tailwind-merge 25.0, App.tsx 25.0, superjson 13.9. CI numbers on this branch are
+not measured yet; issue #2239 stays open.
