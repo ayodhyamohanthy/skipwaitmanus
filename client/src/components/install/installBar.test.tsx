@@ -240,6 +240,43 @@ describe("MOBILE_INSTALL_BAR", () => {
     expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
   });
 
+  // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): the first-search signal asked for a field no live
+  // component renders, so on /explore a first-time visitor who searched could never trip the gate.
+  it("appears on a first visit when /explore's own search field holds a query and a result row is there", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
+  it("stays away on /explore when the field holds a query but no result row exists yet", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    document.body.append(field);
+    installEvent();
+    render(<InstallBar />);
+    await flushPaint();
+    expect(bar()).toBeNull();
+  });
+
   it("waits for an open dialog (the cookie notice finishes first) and appears after it closes", async () => {
     const notice = document.createElement("div");
     notice.setAttribute("role", "dialog");

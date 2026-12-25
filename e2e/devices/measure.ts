@@ -511,8 +511,13 @@ export type ControlClearance = {
  * The control is the first visible button whose text or accessible label is exactly `name`. The name arrives inside an
  * object: on the real iPhones (run 51688746759) a bare string argument never reached the page, while every object
  * argument the other device reads pass did.
+ *
+ * It is an arrow function, like the other device reads that pass an object argument (`readTargets`, `tapSpacing`): run
+ * 51732267554 showed the object argument still did not reach a named `function` declaration on the real iPhones, while
+ * the arrow reads on the same phone in the same run returned their values. Playwright sends only the function's source
+ * text over the device bridge, so the arrow form is the one the bridge carries with its argument.
  */
-export function readControlClearance(argument: { name: string }): ControlClearance {
+export const readControlClearance = (argument: { name: string }): ControlClearance => {
   const name = typeof argument?.name === "string" ? argument.name : null;
   const round = (box: DOMRect) => ({ x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) });
   const shown = (element: Element) => {
@@ -561,7 +566,7 @@ export function readControlClearance(argument: { name: string }): ControlClearan
     hit: hit === control ? "the control itself" : describe(hit),
     clear: Boolean(hit && (hit === control || control.contains(hit))),
   };
-}
+};
 
 /** Reads the control's clearance in the page. */
 export async function controlClearance(page: Page, name: string): Promise<ControlClearance> {
