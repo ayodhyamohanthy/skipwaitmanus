@@ -7,34 +7,18 @@
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
 import { hreflangFor } from "@shared/hreflang";
-import { CANONICAL_ORIGIN, publicBrandHost, publicOrigin } from "@shared/publicOrigin";
+import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
+import { applyPageTitle, applyShellTitle, hostBrand, markTitleWritten, renameBrand, seoTitleVersion, suffix, upsertMeta } from "./pageTitle";
+
+// PERF-phone-budget-2500-next: the title helpers live in ./pageTitle so the goal shell and signed-in
+// pages do not pull the public route registry into every route graph; re-exported here unchanged.
+export { applyPageTitle, applyShellTitle, seoTitleVersion };
 
 /** The host this page is being read on; skipwait.tech describes itself, not .me. */
 function siteOrigin(): string {
   return typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
 }
-/** The title names the host the page is read on; the wordmark in the page body stays as it is. */
-function hostBrand() {
-  return publicBrandHost(typeof location !== "undefined" ? location.hostname : null);
-}
-function suffix() {
-  return ` · ${hostBrand()}`;
-}
-function renameBrand(title: string) {
-  const brand = hostBrand();
-  return brand === "skipwait.me" ? title : title.replace(/skipwait\.me/g, brand);
-}
 const JSON_LD_MARKER = "data-skipwait-jsonld";
-
-// A page that sets its own title bumps this counter. The goal shell reads it
-// while rendering and only falls back to its page name when the page did not
-// write a title in the same commit (WCAG 2.4.2: every page names itself).
-let titleWriteVersion = 0;
-
-/** The current title-write version; read by the shell before children's effects run. */
-export function seoTitleVersion(): number {
-  return titleWriteVersion;
-}
 
 export interface SeoInput {
   title?: string;
@@ -74,48 +58,11 @@ export function applyOwnedSeo(input: SeoInput): () => void {
 // never repairs the gap (see docs/plans/I18N-es-pt-landing.md, 2026-12-07).
 export const SEO_ASSET_BUILD = "2026-12-07-seo-asset-bump-1";
 
-function upsertMeta(attribute: "name" | "property", key: string, content: string) {
-  if (typeof document === "undefined") return;
-  let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
-  if (!tag) { tag = document.createElement("meta"); tag.setAttribute(attribute, key); document.head.appendChild(tag); }
-  tag.setAttribute("content", content);
-}
-
 function upsertCanonical(href: string) {
   if (typeof document === "undefined") return;
   let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
   link.href = href;
-}
-
-function pageTitle(title: string): string {
-  return renameBrand(title ? `${title}${suffix()}` : `${hostBrand()} — Job Referrals`);
-}
-
-/**
- * Sets the browser title for a page that is not in the public route registry
- * (signed-in screens, private landings). It writes only the title and its
- * share copy, never a canonical URL, and records the write so the shell's
- * fallback title does not replace it.
- */
-export function applyPageTitle(title: string) {
-  if (typeof document === "undefined") return;
-  const value = pageTitle(title);
-  document.title = value;
-  upsertMeta("property", "og:title", value);
-  titleWriteVersion += 1;
-}
-
-/**
- * The goal shell's fallback title, applied only when no page set its own title
- * during this commit (`versionAtRender` is read by the shell before children's
- * effects run). A bare brand fallback ("skipwait.me") is left alone.
- */
-export function applyShellTitle(pageName: string, versionAtRender: number) {
-  if (typeof document === "undefined") return;
-  if (titleWriteVersion !== versionAtRender) return;
-  if (!pageName || pageName === "skipwait.me") return;
-  applyPageTitle(pageName);
 }
 
 export function applySeo(input: SeoInput) {
@@ -133,7 +80,7 @@ export function applySeo(input: SeoInput) {
   const url = input.canonicalUrl === undefined ? `${siteOrigin()}${path}` : input.canonicalUrl;
   const title = renameBrand(input.fullTitle ?? (input.title ? `${input.title}${suffix()}` : `${hostBrand()} — Job Referrals`));
   document.title = title;
-  titleWriteVersion += 1;
+  markTitleWritten();
   if (input.description) {
     upsertMeta("name", "description", input.description);
     upsertMeta("property", "og:description", input.description);
