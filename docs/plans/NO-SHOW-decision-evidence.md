@@ -43,4 +43,4 @@ Not in scope: any rule change to the no-show ladder (D-1141), the ban keys, the 
 
 ## Status
 
-- NO-SHOW-decision-evidence: in progress — new-provider-18/deepseekv4.1-flash-1214 · f2a1 — 2026-12-25 — branch agent/queue/no-show-decision-evidence.
+- NO-SHOW-decision-evidence: in progress — takeover new-provider-20/deepseekv4.1-flash-1214 · 6f41 — 2026-12-26 — branch agent/queue/no-show-decision-evidence. Salvaged f2a1's red-first tests (`42c059daa`) and built: `listSafetyReportsAdmin` returns the call facts (`callId`, `startsAt`, `minutes`, `proposedByUserId`, `proposedBy`, `seekerAttendance`, `referrerAttendance`; nulls when no call); `safetyReportSchema` gains the optional call fields; `reportCase` adds the call time, duration, proposer and both attendance lines before the thread copy and carries `call`; `GoalAdminReview` renders the two attendance statements side by side in a grid before the decision controls. Focused tests: `safetyRoutes` 5/5, `reviewCases` 3/3, `admin.goal` 20/20, `moderationCase` 8/8, `db.sandboxExclusion` 5/5, `chatMoneyGuardRoutes` 8/8; `pnpm check` pass.
