@@ -17,3 +17,7 @@ is unverified.
   resource.
 - The device lane workflow runs the new visit on `tier=quick` and `tier=full`; the run's job summary
   names the session id.
+
+## Status
+
+- QA-landed-device-journey: in progress — Kimi k3.1 pro · 50ee — 2026-12-25 — branch agent/queue/qa-landed-device-journey
