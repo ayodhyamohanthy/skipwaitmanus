@@ -38383,6 +38383,34 @@
         "scripts/decision-id-assign.mjs"
       ],
       "note": "D-1267 (25 Dec 2026). docs/plans/assignments.json is the last shared table every lane appends to. Main took 33 commits in 18 minutes on 25 Dec; #5602 went fully green on 4b7083d42 and was mergeable:false four minutes later at main 1f6cc031b, three times over, once as a combined two-row PR. The drift gate over the file has not gated since 22 Dec (D-1265): #5605, #5571 and #5600 merged with the D-868 check already failed. Decisions fixed this exact defect on 22 Dec by making each decision a file (docs/decisions/README.md, verbatim: 'A decision is a new file. It is never an append to a shared table'), and the same file lists assignments.json among the shared files that still exist. Change: one file per row under docs/plans/rows/<row-id>.json; a migration script with an equivalence test (same ids, every field byte-identical, stable order); readers take the directory (nextTaskCore and callers, the picker's validateAssignments, sharedFileDrift loses its assignments entry); the index is generated on demand and never committed, as decisions-index.mjs does. Acceptance: two branches that each add a row merge in either order with no conflict, proven by opening both; equivalence test passes; picker lists every row it listed before; assignments.json gone. The merge queue is unavailable on a user-owned repository (D-1265 evidence), so stopping the append is the only durable fix. Packet docs/plans/PROCESS-assignments-per-row.md."
+    },
+    {
+      "id": "REFER-door-arrival-return",
+      "title": "The referral-request email link shows the request on /refer but drops its request id at sign-in, landing the referrer on /referrer-setup instead of the waiting request; carry returnTo=/referrer?request=<id> across the door, sign-in and arrival card",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-arrival-return.md",
+      "tier": 2,
+      "lane": "refer-door-arrival-return",
+      "branch": "agent/queue/refer-door-arrival-return",
+      "status": "todo",
+      "syncedTo": "D-1269",
+      "dependsOn": [],
+      "owns": [
+        "shared/referDoorArrival.ts",
+        "shared/referDoorArrival.test.ts",
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/components/refer/ReferralRequestCard.tsx",
+        "client/src/components/refer/PolicyCheck.tsx",
+        "client/src/pages/ReferDoor.tsx",
+        "client/src/pages/referDoor.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "e2e/referrer-sign-in.e2e.ts",
+        "docs/plans/REFER-door-arrival-return.md",
+        "docs/plans/tasks/1472-REFER-door-arrival-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1269 CEO review (D-515): shared/referrerRequestEmail.ts:46-62 sends the referrer /refer?company=&request=<id>&role=&location=&employment=&posted=, and shared/referDoorArrival.ts:29 carries request 'so a later step can open the right one', but ReferralRequestCard.tsx:22 uses referrerSignInHref() for both Accept and Pass, PolicyCheck.tsx:27,76 reads only a returnTo query param the email link never has, and ReferDoor.tsx:44 passes referrerSignInHref() to the header; live read 25 Dec 2026 at 390 on a real arrival link (/refer?company=<company>&request=<id>&role=...&location=...&posted=..., values withheld) showed header Sign in, Continue with work email, Accept and Pass all href /sign-in?intent=referrer&returnTo=%2Freferrer-setup. GoalSignInPage.tsx:100,157,205 assigns that returnTo (default /referrer-setup) and GoalReferrerSetup.tsx:151-167 shows 'You're ready to review referral requests.' with Share my profile / Go to referrer home instead of the request; the destination already works (GoalReferrer.tsx:336-337,407,416,449 renders ClaimedReview for /referrer?request=<id>; referrerGoal.test.tsx:80-101 and referrer.otp.test.tsx:204,235 pin the deep link and claimed review). referDoor.test.tsx:166-194 checks the card links exist but never their href. No row or open PR covers it (board and open PRs checked 25 Dec 2026; REFER-otp-landing-repeat is the repeated /inbox landing; REFER-mark-referred-phone #5596 is the post-Accept phone button; JOURNEY-referrer-10 #5601/#5562 is acceptance evidence; REFER-door-referrer-pages D-973 added returnTo without joining it to arrival request). Fix per packet docs/plans/REFER-door-arrival-return.md: one destination rule (valid arrival company+positive safe integer request -> /referrer?request=<n>, which beats explicit returnTo; else safe returnTo; else /referrer-setup), used by Accept, Pass, Continue and header Sign in; door stays fetch-free, no auto decision, no login/copy/API/schema/money/privacy change; red-first tests and live href probe at 1280 and 390 after deploy."
     }
   ]
 }
