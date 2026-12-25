@@ -50,4 +50,4 @@ Out of scope: no runtime product, schema, migration, switch, environment key, de
 
 ## Status
 
-- CI-journeys-server-gate: in progress — DeepSeek V4.1 Flash 1214 · 177a — 2026-12-26 — branch agent/queue/ci-journeys-server-gate.
+- CI-journeys-server-gate: done — 569414598 — DeepSeek V4.1 Flash 1214 · 177a, 2026-12-26 — added `server/` and `drizzle/` to the journey path filter in `.github/workflows/ci.yml` (the journeys run `dist/index.js` built from `server/` against MySQL built by `scripts/e2e-server.mjs prepare` from `drizzle/` and `drizzle/deploy/`), updated the comment and skipped-journey message, kept `docs/`, other workflows and `functions/` out; red-first pin in `scripts/ciMarkerSkip.test.ts` (52/52 pass); `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh` and `node scripts/check-deploy-triggers.mjs` pass; exact-head CI runs all four e2e shards.

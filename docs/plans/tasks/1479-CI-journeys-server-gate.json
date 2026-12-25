@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ci-journeys-server-gate",
   "branch": "agent/queue/ci-journeys-server-gate",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1275",
   "dependsOn": [],
   "owns": [
