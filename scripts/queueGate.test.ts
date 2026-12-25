@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { readRowRegister } from "./nextTaskCore.mjs";
+import { writeSplit } from "./splitAssignments.mjs";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -8,7 +10,7 @@ import { ownerDirectWarning, queueGateViolation } from "./queue-gate.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
+const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row under docs/plans/rows/ with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const tasks = [{ id: "PROCESS-queue-gate", branch: "agent/queue/process-queue-gate" }];
 const check = (branch: string, changed: string[] = [], labels: string[] = [], rows = tasks) =>
   queueGateViolation({ tasks: rows, branch, changed, labels });
@@ -25,7 +27,7 @@ describe("PROCESS-queue-gate", () => {
   it.each(["claude/decision-sync", "agent/instinct/register-rows", "agent/cue/ruling"])("passes %s only when every changed path is a document (D-200: any session)", branch => {
     expect(check(branch, [
       "docs/DECISIONS.md",
-      "docs/plans/assignments.json",
+      "docs/plans/rows/0001-A.json",
       "README.md",
       ".github/CONTRIBUTING.md",
       ".github/copilot-instructions.md",
@@ -62,7 +64,7 @@ describe("PROCESS-queue-gate", () => {
   });
 
   it("allows the branch recorded for every currently open assignment row", () => {
-    const assignments = JSON.parse(readFileSync(new URL("../docs/plans/assignments.json", import.meta.url), "utf8"));
+    const assignments = readRowRegister(fileURLToPath(new URL("../docs/plans/rows", import.meta.url)));
     expect(Array.isArray(assignments.tasks)).toBe(true);
     const openRows = assignments.tasks.filter((task: { status?: string; branch?: string }) => task.status !== "done" && typeof task.branch === "string");
     expect(openRows.length).toBeGreaterThan(0);
@@ -81,7 +83,7 @@ describe("PROCESS-queue-gate", () => {
           stdio: "pipe",
         });
       mkdirSync(join(dir, "scripts"));
-      for (const f of ["queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) {
+      for (const f of ["queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs", "rowRegister.mjs"]) {
         copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
       }
       mkdirSync(join(dir, "docs", "plans"), { recursive: true });
@@ -91,10 +93,7 @@ describe("PROCESS-queue-gate", () => {
         status: "done",
         note: "y".repeat(900),
       }));
-      writeFileSync(
-        join(dir, "docs", "plans", "assignments.json"),
-        JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a" }, ...fillerTasks] }),
-      );
+      writeSplit({ tasks: [{ id: "A", branch: "agent/queue/a" }, ...fillerTasks] }, join(dir, "docs", "plans", "rows"));
       git("init", "-q", "-b", "main");
       git("add", ".");
       git("commit", "-q", "-m", "base");

@@ -4,6 +4,7 @@
 // owner-held for hand-out purposes, says what it waits for, keeps it open and counted, and hands it out
 // again once the field is cleared with no other change.
 import { readFileSync } from "node:fs";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { pickNextTask, statusBoard, validateAssignments } from "./nextTaskCore.mjs";
@@ -115,7 +116,7 @@ describe("D-1028 needsAccess: the board keeps it open and names what it waits fo
 
 describe("D-1028 needsAccess: the live example carries the field", () => {
   it("P0-email-code-server names the admin session its closure needs", () => {
-    const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
+    const real = readRowRegister(path.join(root, "docs/plans/rows"));
     const row = real.tasks.find((t: { id: string }) => t.id === "P0-email-code-server");
     expect(row?.needsAccess).toBe("admin-session");
     expect(typeof row?.needsAccessReason).toBe("string");

@@ -10,7 +10,7 @@
  *
  * Usage: node scripts/taskRows.mjs --check|--write
  */
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROWS_DIR, canonicalRowJson, parseRowFile, rowFileOrder, rowFileName } from "./nextTaskCore.mjs";
@@ -93,6 +93,7 @@ export function runTaskRows(args = process.argv.slice(2)) {
     return 2;
   }
   try {
+    if (!existsSync(ROWS_DIR)) throw new Error(`${ROWS_DIR} is missing`);
     const register = readRegisterRows();
     const missing = missingRowFiles(register, readRowFiles());
     if (missing.length === 0) {

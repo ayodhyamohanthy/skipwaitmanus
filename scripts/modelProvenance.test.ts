@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,7 +22,7 @@ function fixture() {
  execFileSync("git", ["init", "--bare", remote], { stdio: "pipe" });
  must("init", "-b", "main"); must("config", "user.name", "Fixture"); must("config", "user.email", "fixture@example.test"); must("remote", "add", "origin", remote);
  writeFileSync(path.join(work, "docs/plans/t.md"), "# task\n\n## Status\nin progress\n");
- writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+ writeSplit({ version: 1, repo: "o/r", tasks: [task] }, path.join(work, "docs/plans/rows"));
  writeFileSync(path.join(work, "docs/DECISIONS.md"), "# Decisions\n| ID | Date | Decision | Evidence | Notes | Status |\n|---|---|---|---|---|---|\n| D-001 | 2026-10-19 | fixture | e | none | adopted |\n");
  writeFileSync(path.join(work, "server/fixture.ts"), "before\n"); must("add", "."); must("commit", "-m", "root"); const input = must("rev-parse", "HEAD");
  must("push", "-u", "origin", "main");

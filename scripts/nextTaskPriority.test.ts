@@ -4,6 +4,8 @@
 // second session: "all agents should finish p0 tasks then only should go to p1 or p2 or the next". Every open row
 // gets a level on every run, nobody hand-sorts, and the picker hands out the highest level with eligible work first.
 import { execFileSync, spawnSync } from "node:child_process";
+import { readRowRegister } from "./nextTaskCore.mjs";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -461,8 +463,8 @@ describe("auto-land takes the highest level first (D-509, D-371)", () => {
   });
 });
 
-describe("the live queue (docs/plans/assignments.json)", () => {
-  const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
+describe("the live queue (docs/plans/rows/)", () => {
+  const real = readRowRegister(path.join(root, "docs/plans/rows"));
   const register = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
   const later = laterRowsOf(readFileSync(path.join(root, "docs/plans/ROADMAP-versions.md"), "utf8"));
 
@@ -499,9 +501,9 @@ describe("the picker reads the roadmap with the list (D-509, CLI)", () => {
     });
     writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
     writeFileSync(path.join(work, "docs/plans/ROADMAP-versions.md"), roadmap([], ["LATER"]));
-    writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+    writeSplit({
       version: 1, repo: "o/r", tasks: [row("LATER"), row("PLAIN"), row("BROKEN", { title: "P0: sign-in is broken on live" })],
-    }));
+    }, path.join(work, "docs/plans/rows"));
     writeFileSync(path.join(work, "docs/DECISIONS.md"), [
       "# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
       "|---|---|---|---|---|---|", "| D-001 | 2026-11-17 | Fixture | e | Affects tasks: none. | adopted |", "",

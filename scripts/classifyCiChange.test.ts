@@ -70,7 +70,7 @@ describe("A: the verdict comes from the pinned diff", () => {
       "client/src/App.tsx",
       "shared/moneyCopy.ts",
       "docs/DECISIONS.md",
-      "docs/plans/assignments.json",
+      "docs/plans/rows/0001-A.json",
       "docs/plans/CI-architect-real-checks.md",
       ".github/workflows/ci.yml",
       "scripts/classifyCiChange.mjs",
@@ -138,7 +138,7 @@ describe("C: substantive docs and registry changes run the full steps", () => {
       eventName: "pull_request",
       base: SHA_A,
       head: SHA_B,
-      diff: read(["docs/plans/D-100-security-audit.md", "docs/plans/assignments.json"]),
+      diff: read(["docs/plans/D-100-security-audit.md", "docs/plans/rows/0001-A.json"]),
       eventClaimedEmpty: false,
       baseIsDefaultBranch: true,
       branch: "agent/architect/d100-security-audit",
@@ -152,7 +152,7 @@ describe("C: substantive docs and registry changes run the full steps", () => {
       eventName: "pull_request",
       base: SHA_A,
       head: SHA_B,
-      diff: read(["docs/DECISIONS.md", "docs/plans/D-048-dark-mode.md", "docs/plans/assignments.json"]),
+      diff: read(["docs/DECISIONS.md", "docs/plans/D-048-dark-mode.md", "docs/plans/rows/0001-A.json"]),
       eventClaimedEmpty: false,
       baseIsDefaultBranch: true,
       branch: "agent/architect/d048-dark-mode",
@@ -723,7 +723,7 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
 
   const DOCS = [
     "docs/DECISIONS.md",
-    "docs/plans/assignments.json",
+    "docs/plans/rows/0001-A.json",
     "docs/plans/CI-speed-dec17.md",
     "docs/evidence/D-048-K-admin/receipt.json",
     "docs/design/captures/landing@1280.png",
@@ -898,7 +898,7 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
       const code = runCli([], { ...env, ...overrides }, () => read(files), (chunk: string) => { out += chunk; });
       return { code, out };
     };
-    const light = outputOf(["docs/DECISIONS.md", "docs/plans/assignments.json"]);
+    const light = outputOf(["docs/DECISIONS.md", "docs/plans/rows/0001-A.json"]);
     expect(light.code).toBe(0);
     expect(light.out).toContain("docs_only=true");
     expect(light.out).toContain("marker_only=false");
@@ -949,7 +949,7 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
 
 describe("CI-docs-light: the light test set is the script tests plus every test that reads docs", () => {
   const SOURCES: Record<string, string> = {
-    "scripts/queueJsonCanonical.test.ts": 'readFileSync("docs/plans/assignments.json")',
+    "scripts/queueJsonCanonical.test.ts": 'readFileSync("docs/plans/rows/0001-A.json")',
     "server/queueOpenAlerts.test.ts": 'readFileSync(resolve(process.cwd(), "docs/queue-open-alerts-spec.md"))',
     "shared/groupPlan.test.ts": 'readFileSync(new URL("../docs/plans/GROUP-schema-contract.md", import.meta.url))',
     "client/src/components/employer/employerPlans.test.ts": 'readFileSync(path.resolve(__dirname, "../../../../PRICING.md"))',

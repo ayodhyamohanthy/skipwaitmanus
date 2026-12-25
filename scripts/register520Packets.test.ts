@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -42,9 +43,9 @@ describe("REGISTER-520 packet contracts", () => {
     const env = { ...process.env };
     delete env.SKIPWAIT_LEGACY_REVIEW_RULES;
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
-      import { pickNextTask } from "./scripts/nextTaskCore.mjs";
+      import { pickNextTask, readRowRegister } from "./scripts/nextTaskCore.mjs";
       import { readFileSync } from "node:fs";
-      const { tasks } = JSON.parse(readFileSync("docs/plans/assignments.json", "utf8"));
+      const { tasks } = readRowRegister("docs/plans/rows");
       const now = Date.parse("2026-11-21T00:00:00Z");
       const sha = "a".repeat(40);
       const outcomes = ["SKIPPY-fix", "D-174-held-ask-reconfirm"].map(id => {

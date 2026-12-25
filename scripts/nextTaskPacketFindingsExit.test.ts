@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,7 +67,7 @@ function setupOrigin(root: string, { status = "architect", verdict = "findings",
   git("remote", "add", "origin", remote);
   const packet = join(work, task.packet);
   writeFileSync(packet, "# Packet under review\n");
-  writeFileSync(join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [{ ...task, status }] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [{ ...task, status }] }, join(work, "docs/plans/rows"));
   writeFileSync(join(work, "docs/DECISIONS.md"), [
     "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
     "| D-001 | 2026-10-19 | **One** | e | — | adopted |",
