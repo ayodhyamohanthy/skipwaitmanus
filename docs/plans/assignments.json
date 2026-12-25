@@ -38490,7 +38490,7 @@
       "tier": 2,
       "lane": "search-employer-diversity",
       "branch": "agent/queue/search-employer-diversity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1270",
       "dependsOn": [],
       "epic": "ROADMAP",
