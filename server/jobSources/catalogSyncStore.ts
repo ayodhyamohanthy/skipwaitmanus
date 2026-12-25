@@ -604,6 +604,20 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       return [...forcedFirst, ...ordered.filter(row => !row.fullReadDue)];
     },
     /**
+     * JOBS-full-read: whether this board holds an open posting whose last full read is missing or older than the window
+     * validThrough uses. The same rule the sweep applies to the boards it loads, asked for one board, so a read outside
+     * the sweep (a company page's re-read, an admin read) forces the same unconditional read instead of leaving a board
+     * that answers 304 for ever with a sighting and no date. A board holding no open postings has nothing to date and
+     * is never forced, and the read is reduced here rather than in SQL for the same reason the sweep's is.
+     */
+    async needsFullRead(sourceId: number, now = new Date()) {
+      const rows = await db.select({ at: catalogJobs.lastFullReadAt }).from(catalogJobs)
+        .where(and(eq(catalogJobs.sourceId, sourceId), isNull(catalogJobs.closedAt)));
+      if (rows.length === 0) return false;
+      const cutoff = now.getTime() - FULL_READ_REFRESH_MS;
+      return rows.some(row => !(row.at instanceof Date) || row.at.getTime() < cutoff);
+    },
+    /**
      * JOBS-per-org-cadence: the verified per-org boards this sweep deliberately did not read because their six hours
      * had not come round. The run records them in its notes, so a skipped board is never counted as read: a
      * seeker-facing "verified" has to mean "we looked", and a board left out of a sweep has to say so.
