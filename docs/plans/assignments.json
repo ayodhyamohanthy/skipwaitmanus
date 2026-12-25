@@ -38065,6 +38065,51 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1252 CEO review (D-085): the owner's measurement rule (23 Dec 2026, AGENTS.md) names distribution, channels and markets as domains to measure and says a domain with no measurement is recorded as unmeasured, never described as fine. None of the three has a number: docs/DESIGN-BENCHMARK-AUDIT.md covers design/perf/a11y/discovery/server/awards/peer/field data but not distribution/channels/markets; docs/GROWTH_STRATEGY.md names the channels with no measured numbers; docs/skipwait-launch-submission-drafts-2026-08-21.md holds drafts, not live listings; issue #4845 read 53 accounts since 30 Aug with no attribution (GROWTH-signup-attribution, D-1245, covers signup attribution only); no row or open PR covers it (board and 83 open PRs checked 25 Dec 2026). Fix per packet docs/plans/MEASURE-distribution-channels-markets.md: read-only public measurement script scripts/measureDistribution.mjs with red-first scripts/measureDistribution.test.ts, and docs/qa/measurement-distribution-channels-markets.md recording distribution (live listings, brand profiles, indexed pages per search engine, share of AI answers naming us), channels (per channel, free channels zero cost, reach/engagement/signups/referrer verifications attributed; no attribution recorded as unattributed) and markets (per named geography, never global: indexed pages, signups, verified referrers, jobs covered), each with metric, our value, comparable's value, source, date and sample, a stated zero where the number is zero, and every unmeasured domain named with its missing input. No post, signup, spend or message in the owner's name; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no public comparison page. Packet docs/plans/MEASURE-distribution-channels-markets.md."
+    },
+    {
+      "id": "ASK-concurrent-send-deadlock",
+      "title": "Concurrent sends through one personal link: a database error answers 400 \"Something went wrong\" and the request is not created (#5463)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-concurrent-send-deadlock.md",
+      "tier": 2,
+      "lane": "ask-concurrent-send-deadlock",
+      "branch": "agent/queue/ask-concurrent-send-deadlock",
+      "status": "todo",
+      "syncedTo": "D-1255",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/companyReferralSelectedCompany.test.ts",
+        "server/db.blockDelivery.test.ts",
+        "docs/plans/ASK-concurrent-send-deadlock.md",
+        "docs/plans/tasks/1469-ASK-concurrent-send-deadlock.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1255 CEO review (D-515 stand-in, open bug issues focus; D-200, D-085): issue #5463. Concurrent sends through one personal link (real MySQL 8, --repeat-each, --workers=4, fresh seeker each copy): 4 of 120 copies failed with POST /api/company-referrals -> 400 {\"error\":\"Something went wrong on our side. Please try again in a moment.\"} and no request created (2/20, 0/20, 2/40, 0/40); workers:1 passed 10/10; the driver error was not captured. Code: the create route (server/privateReferralRoutes.ts:1081) ends in one generic catch (:1269) that answers 400 whenever the error message matches /credit|document|link|company domain|employer behind|submission key|opening/i, else 500, and the res.json wrapper (:338-346) substitutes GENERIC_SERVER_ERROR (:309) when isDriverErrorMessage (:306) matches, so a raw driver message can be answered as a 400; createCompanyReferralRequest (server/db.ts:3171) runs realDb.transaction(tx => runCompanyReferralRequestTx(...)) (:3183) with no deadlock/lock-wait retry, unlike server/feedbackStatusStore.ts:58-60,99, server/openToReferralsReferrerService.ts:121-129, server/reachStore.ts:62,194 and server/groupPlanSendStore.ts:51. Fix per packet docs/plans/ASK-concurrent-send-deadlock.md: reproduce with the server log captured and name the driver error; retry the create transaction once on ER_LOCK_DEADLOCK/1213 or ER_LOCK_WAIT_TIMEOUT/1205; answer any remaining driver failure as 5xx with GENERIC_SERVER_ERROR, never 400, keeping typed refusals and the wrapper; red-first tests. No pricing, credits, refunds, idempotency, caps, routing, delivery, switch, env key, schema, migration, dependency, login, identity, privacy or legal-text change. Packet docs/plans/ASK-concurrent-send-deadlock.md."
+    },
+    {
+      "id": "JOBS-refused-host-readers",
+      "title": "Two career readers still request D-1211 refused hosts (HCLTech, Wipro, SAP jobs): the worldwide lookup's official-careers probe and the pasted-link read (#5461)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-refused-host-readers.md",
+      "tier": 2,
+      "lane": "jobs-refused-host-readers",
+      "branch": "agent/queue/jobs-refused-host-readers",
+      "status": "todo",
+      "syncedTo": "D-1256",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobSources/careerRead.ts",
+        "server/jobSources/careerRead.test.ts",
+        "server/search.test.ts",
+        "docs/plans/JOBS-refused-host-readers.md",
+        "docs/plans/tasks/1470-JOBS-refused-host-readers.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1256 CEO review (D-515 stand-in, open bug issues focus; D-200, D-085): issue #5461. D-1211 refuses hcltech.com, wipro.com (terms) and jobs.sap.com (bot challenge) via REFUSED_CAREER_HOSTS/refusedCareerHost() (server/jobSources/sourceAdmission.ts:238,262). careersPage.ts:171 and careersSite.ts:151,169 consult it; two readers reach the same hosts through permittedCareerRead (server/jobSources/careerRead.ts) without consulting it: probeOfficialCareers (server/jobSources/officialCareers.ts:24, run for every GET /api/discovered-companies/jobs lookup at server/discoveredCompanyJobs.ts:211) queues https://<domain>/careers, https://www.<domain>/careers, https://jobs.<domain>/ and https://careers.<domain>/; and a pasted job link at server/search.ts:2200 reads with permittedCareerRead(careerIo, requestedUrl, \"text\") after only the forbidden-job-link-host check. Fix per packet docs/plans/JOBS-refused-host-readers.md: consult refusedCareerHost() once in permittedCareerRead and readRobots, answering {ok:false,reason:\"refused_host\"} before any io call for a refused host, each same-site redirect target included; red-first tests in server/jobSources/careerRead.test.ts (probeOfficialCareers for wipro.com makes zero io calls; permittedCareerRead for careers.wipro.com makes zero io calls; redirect target refused) and server/search.test.ts (pasted careers.wipro.com link makes zero io calls); admitted hosts unchanged. No change to REFUSED_CAREER_HOSTS, switch, env key, schema, migration, dependency, pricing, money, login, identity, privacy or legal text. Packet docs/plans/JOBS-refused-host-readers.md."
     }
   ]
 }
