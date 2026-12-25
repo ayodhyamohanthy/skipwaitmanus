@@ -165,4 +165,5 @@ session.
 
 ## Status
 
+- REFER-door-arrival-return: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0372 — 2026-12-25 — branch agent/queue/refer-door-arrival-return.
 - REFER-door-arrival-return: todo — registered by CEO review (D-1269) — 2026-12-25.
