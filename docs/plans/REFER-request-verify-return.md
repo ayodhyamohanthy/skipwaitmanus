@@ -19,7 +19,7 @@ Code read on main:
 - `client/src/pages/goal/referrer/GoalReferrer.tsx:326` — `const doorHref = referDoorHref(currentPath)` (keeps the query); used at `:86` and `:485`.
 - `client/src/components/goal/GoalAppShell.tsx:71` — the shell's signed-out Sign in is `onReferrerSurface ? referDoorHref() : signInHref`; `referDoorHref()` defaults `returnTo` to `/referrer-setup` (`client/src/lib/referrerSignIn.ts:18-20`).
 - `client/src/pages/goal/referrer/GoalReferrer.tsx:104` — `const verifyHref = inviteCompany ? \`/verify?company=${encodeURIComponent(inviteCompany)}\` : "/verify";`, linked at `:109` as "Verify your work email".
-- `client/src/pages/goal/verify/GoalVerify.tsx:44,52` — reads only `invite` and `company` from the query; no `returnTo`.
+- `client/src/pages/goal/verify/GoalVerify.tsx:40,50` — reads only `invite` and `company` from the query; no `returnTo`.
 - `client/src/pages/goal/verify/GoalVerify.tsx:161` — the done panel's primary link is `hasPreferences ? "/referrer-home" : "/referrer-setup"` ("Go to referrer home" / "Set up referring").
 - `client/src/pages/goal/verify/GoalVerify.tsx:309-311` — the signed-out verify page's sign-in and passkey links already carry the current path and query, so a `returnTo` on `/verify` survives that entry too.
 - `client/src/pages/goal/sign-in/GoalSignInPage.tsx:100,157,205` — reads `returnTo` through `safeReturnTo` and sends the referrer there after code, password or passkey sign-in; `safeReturnTo` (`client/src/lib/referrerSignIn.ts:24-26`) accepts same-origin paths only.
