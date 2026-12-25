@@ -8,7 +8,7 @@
 
 import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobsIndexBoardSourceSchema } from "../shared/jobsIndex";
 import { jobMatchesLocation } from "../shared/jobLocation";
@@ -77,6 +77,13 @@ export type JobCatalogStore = {
    * nothing overwrites it afterwards.
    */
   setSourceStatus(id: number, status: "dead" | "verified", reason?: string | null): Promise<StoredJobSource | null>;
+  /**
+   * OPS-dead-source-retire (owner, 25 Dec 2026): marking a source dead retires the postings it published. A board we
+   * cannot read cannot vouch for anything it once served, and the absence-by-pass machinery cannot retire them either
+   * - it only runs on a read, and a dead row is never read - so without this the rows are orphaned forever and the
+   * company page keeps selling jobs whose application link is dead. Returns how many open rows it closed.
+   */
+  retireSourceJobs(id: number): Promise<number>;
   /**
    * D-1103 (3)(b): replaces a source's board after a different provider proved itself on a live read. The old
    * board is only ever replaced by a caller that has already read the new one and counted its jobs.
@@ -275,7 +282,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       // trigger per minute. An unverified row is never synced (the catalog reads only verified and failing), so
       // opening the page must not publish it either.
       const fetchedAt = source.lastFetchedAt?.getTime() ?? 0;
-      if (source.status !== "unverified" && now().getTime() - fetchedAt > STALE_AFTER_MS) {
+      // A dead row is never read, here or in the sweep: opening the page must not be a way to re-read a board an
+      // operator has retired.
+      if (source.status !== "unverified" && source.status !== "dead" && now().getTime() - fetchedAt > STALE_AFTER_MS) {
         const last = lastRefreshAt.get(source.id) ?? 0;
         if (now().getTime() - last > REFRESH_CACHE_MS) {
           lastRefreshAt.set(source.id, now().getTime());
@@ -290,7 +299,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const cursor = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? req.query.cursor : null;
       const offset = cursor === null ? 0 : Number(cursor);
 
-      const all = await deps.store.listCatalogJobs(company.id);
+      // OPS-dead-source-retire: a dead row is an operator saying this board is gone, so its postings are not served
+      // even before the retire below has closed them. The page answers with the row and no jobs rather than a 500 or a
+      // list of dead links.
+      const retired = source.status === "dead";
+      const all = retired ? [] : await deps.store.listCatalogJobs(company.id);
       const open = all.filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
       const places = await loadJobPlaceResolver();
@@ -350,8 +363,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // A verified board with rows is complete unless a pass is in flight and no pass has ever landed (D-175, kept as
         // the floor). Once a whole pass lands the marker keeps the label complete through every later pass, so it no
         // longer alternates every time a walk restarts.
-        completeness: (source.status === "verified" && all.length > 0
-          && (boardReadWholeEver(source.etag) || !isPartialBoardCursor(source.etag)) ? "complete" : "partial") as "complete" | "partial",
+        // A retired board has nothing to be complete about: "partial" would promise a page that will never fill.
+        completeness: (retired ? "unavailable" : source.status === "verified" && all.length > 0
+          && (boardReadWholeEver(source.etag) || !isPartialBoardCursor(source.etag)) ? "complete" : "partial") as "complete" | "partial" | "unavailable",
         // JOBS-accumulate (owner, 23 Dec 2026): "partial" alone left the page saying a board was incomplete without
         // saying how incomplete. A cursor row now carries how many postings the page holds and where the next sweep
         // resumes, so the page states the slice it is showing. No board total: Workday caps its own count at 2000.
@@ -522,6 +536,10 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     }
     const updated = reason ? await deps.store.setSourceStatus(id, next, reason) : await deps.store.setSourceStatus(id, next);
     if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    // OPS-dead-source-retire: the mark carries its consequence in the same call, so a dead row cannot keep serving the
+    // postings it published. A `verified` mark retires nothing - it is the operator asking for the board to be read
+    // again, and the read decides what the rows are.
+    if (next === "dead") await deps.store.retireSourceJobs(id);
     void deps.recordActivity?.({
       actorUserId: identity.account.id, action: next === "dead" ? "job_source.marked_dead" : "job_source.marked_verified",
       outcome: "success", resourceType: "company_job_source", resourceId: id,
@@ -832,6 +850,14 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       if (!row) return null;
       return toStoredSource(row);
     },
+    async retireSourceJobs(id) {
+      // Every open row the source published is closed at once. closedAt is what the catalog and every reader use to
+      // hide a posting, so this is the same retirement the absence-by-pass performs, done on the operator's mark.
+      const now = new Date();
+      const result = await db.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+        .where(and(eq(catalogJobs.sourceId, id), isNull(catalogJobs.closedAt)));
+      return Number((result as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0);
+    },
     async markSourceVerified(id, proof) {
       // lastFetchedAt is the catalog's last successful sync and only the sync writes it; the proof's time is the
       // verification time. Writing it here made a never-synced source look fetched (PERF-source-never-synced).
@@ -1026,6 +1052,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
       setSourceStatus: async (id, status, reason) => (await store()).setSourceStatus(id, status, reason),
+      retireSourceJobs: async (id) => (await store()).retireSourceJobs(id),
       repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
       listJobSources: async (filter) => (await store()).listJobSources(filter),

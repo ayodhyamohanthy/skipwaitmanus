@@ -245,5 +245,13 @@ function revealAfterFirstCommit() {
 }
 // PERF-hero-static-island: the prerendered hero painted before this bundle parsed, and React never renders
 // it, so its interactive pieces (globe art, wordmark rotation, motion control) attach to it in place.
-import { mountHeroIslandWidgets } from "./pages/goal/home/heroIslandWidgets";
-void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000);mountHeroIslandWidgets()});
+// PERF-phone-budget-2500-next: only the public landing has that hero island. Loading its widgets (and the
+// three landing copy decks they read) on demand keeps them out of the entry on every other route, and the
+// hero is already painted from the HTML before this chunk arrives.
+function mountHeroIslandWidgetsWhenPresent() {
+  if (typeof document === "undefined" || !document.getElementById("sw-hero-island")) return;
+  void import("./pages/goal/home/heroIslandWidgets")
+    .then(module => module.mountHeroIslandWidgets())
+    .catch(() => {});
+}
+void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000);mountHeroIslandWidgetsWhenPresent()});

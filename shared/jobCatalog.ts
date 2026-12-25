@@ -49,7 +49,17 @@ export const jobCatalogProviderSchema = z.enum([
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
-export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing"]);
+/**
+ * OPS-dead-source-status (owner, 25 Dec 2026): `dead` is a status a person sets, and it is in this enum because this
+ * enum is the shape the PUBLIC response serialises, not only the shape the store writes. It was added to the row, the
+ * admin route and the migration and left out here, so every company whose board was marked dead answered
+ * `GET /api/companies/:slug/jobs` with a 500 - the response failed its own parse after a successful read.
+ *
+ * An enum that can be written but not served is a trap: when a status value is added, check every schema that
+ * serialises it (the row, the admin route, this response, and the coverage reads in server/jobsCoverage*), not just
+ * the ones that store it.
+ */
+export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing", "dead"]);
 export type JobSourceStatus = z.infer<typeof jobSourceStatusSchema>;
 
 export const workModeSchema = z.enum(["onsite", "hybrid", "remote", "unknown"]);

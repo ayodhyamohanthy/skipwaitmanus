@@ -979,3 +979,12 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
     dom.window.close();
   });
 });
+
+describe("PERF-phone-budget-2500-next entry boundary", () => {
+  it("loads the landing-island widgets on demand, so their copy decks stay out of the entry", () => {
+    const main = readFileSync(path.join(__dirname, "..", "client", "src", "main.tsx"), "utf8");
+    expect(main).not.toMatch(/^import\s.*heroIslandWidgets/m);
+    expect(main).toContain('import("./pages/goal/home/heroIslandWidgets")');
+    expect(main).toMatch(/getElementById\("sw-hero-island"\)/);
+  });
+});

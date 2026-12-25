@@ -3,7 +3,7 @@
 import { edgeCountryOf } from "../../shared/billingRegion";
 import { countryName } from "../../shared/jobPostingPlace";
 import { jobsResultsPageCount, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsResponse } from "../../shared/jobsResults";
-import { JOBS_SEED_WAIT_MS, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, type JobsPageSeed } from "../../shared/jobsListPageHtml";
+import { JOBS_SEED_WAIT_MS, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, withJobsLocationDefault, type JobsPageSeed } from "../../shared/jobsListPageHtml";
 import { readPublicPageJson } from "../../shared/publicPageRead";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
@@ -126,8 +126,10 @@ export const onRequest: PagesFunction<Env> = async context => {
       answers.ranked = response && { key: rankedKey, response };
     });
     const shellResponse = await shellPromise;
-    const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
-    if (shell === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable");
+    const shellText = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
+    if (shellText === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable");
+    // PERF-jobs-lighthouse: the app starts in this country instead of asking /api/locations/default again.
+    const shell = country ? withJobsLocationDefault(shellText, country) : shellText;
     if (answers.plain !== undefined && (!rankedRead || answers.ranked !== undefined)) {
       if (!answers.plain && !answers.ranked) return fallback(context, "[jobs-page] fell back: results unreadable for page 1");
       const html = renderJobsListPage(shell, answers.plain, filters, selectedId, 1, undefined, answers.ranked);

@@ -119,10 +119,9 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
             | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=(JSON.parse(s).workflow_runs||[])[0];process.stdout.write(r?String(r.head_sha):"")}catch{process.stdout.write("")}})')
-          if [ -z "$target" ]; then
-            echo "::warning::CI reports no successful run on main yet; falling back to this run's commit"
-            target=$HEAD_SHA
-          fi
+          # D-1241 (25 Dec 2026): no fallback to this run's commit when CI reports no green run on main. A
+          # missing target reaches deployTargetDecision.mjs as an empty --target and is answered `blocked`
+          # (loudly red) instead of silently deploying the queued sha.
           echo "deploy target: $target"
           # Deploy when production does not carry this commit yet. Comparing against the tip alone starved
           # deploys: with merges arriving faster than CI finishes, every commit stopped being the tip before its

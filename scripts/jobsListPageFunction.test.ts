@@ -307,6 +307,8 @@ describe("functions/jobs (numbered pages)", () => {
       expect(html).not.toContain(jobPath(job(2)));
       expect(html).not.toContain("</script><b>team");
       expect.soft(response.headers.get("cache-control")).toBe("private, no-store");
+      // PERF-jobs-lighthouse: the head names the country this visit was ranked by, once, so the app starts in it.
+      expect(html.split("</head>")[0].match(/<meta name="skipwait-location-default" content="([^"]*)"/g)).toEqual(['<meta name="skipwait-location-default" content="United States"']);
       expect.soft(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(keys(filters).map(key => `https://skipwait.me${key}`).sort());
       expect(seedsOf(html)).toEqual([{ key: plainKey, response: plain }, { key: rankedKey, response: ranked }]);
     });
@@ -326,6 +328,7 @@ describe("functions/jobs (numbered pages)", () => {
       expect(seedsOf(html)).toEqual(method === "HEAD" ? [] : [{ key, response: results() }]);
       expect(html).not.toContain("locDefault=1");
       expect(announcements(html)).toEqual([]);
+      expect(html).not.toContain("skipwait-location-default");
     });
 
     it.each(["plain", "ranked"])("omits a %s read that already failed before the stream opened", async failed => {
@@ -337,7 +340,9 @@ describe("functions/jobs (numbered pages)", () => {
       const response = await run(ctx);
       pending.resolve(Response.json(failed === "plain" ? ranked : plain));
       const expected = failed === "plain" ? keys()[1] : keys()[0];
-      expect(announcements(await response.text())).toEqual([expected.replaceAll("&", "&amp;")]);
+      const html = await response.text();
+      expect(announcements(html)).toEqual([expected.replaceAll("&", "&amp;")]);
+      expect(html.split("</head>")[0]).toContain('<meta name="skipwait-location-default" content="United States" />');
     });
 
     it("reuses the plain cache entry across countries but only reuses a matching country answer", async () => {
