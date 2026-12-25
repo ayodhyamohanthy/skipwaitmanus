@@ -38062,7 +38062,7 @@
       "tier": 2,
       "lane": "money-check-banded-group-scan",
       "branch": "agent/queue/money-check-banded-group-scan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1255",
       "dependsOn": [],
       "owns": [
