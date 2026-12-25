@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -102,5 +103,15 @@ describe("decision id assignment for decision files", () => {
     const result = assignPendingFiles(dir, { table: register(row("D-1257", "**Landed.**")) });
     expect(result.assigned).toBe(0);
     expect(readdirSync(dir)).toEqual(["D-1257.md"]);
+  });
+
+  it("origin/main carries no pending decision file", () => {
+    let names: string[] = [];
+    try {
+      names = execFileSync("git", ["ls-tree", "-r", "--name-only", "origin/main", "docs/decisions"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
+    } catch {
+      return; // no origin/main in this checkout; the gate above still refuses one when it is read
+    }
+    expect(names.filter(name => /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name))).toEqual([]);
   });
 });
