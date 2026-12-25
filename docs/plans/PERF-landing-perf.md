@@ -57,3 +57,4 @@ Not in scope: the static hero island (landed), the landing LCP (#5048), the /job
 ## Status
 
 - PERF-landing-perf: todo — registered by the D-1233 CEO review (docs only); no build yet.
+- PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf
