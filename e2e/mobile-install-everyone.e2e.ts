@@ -109,6 +109,7 @@ async function checkBarLayout(page: Page, bar: Locator) {
   // TEMP-DIAG (remove before merge): how many times the gate ran and what it saw.
   console.log("DIAG " + JSON.stringify(await page.evaluate(() => ({
     gate: (window as unknown as { __barDiag?: { runs: number; seen: boolean[] } }).__barDiag ?? null,
+    chromeReady: (window as unknown as { __chromeReady?: boolean }).__chromeReady ?? null,
     anchors: document.querySelectorAll("[data-install-bar-anchor]").length,
     goalField: (() => { const node = document.querySelector('[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]') as HTMLInputElement | null; return node ? node.value : null; })(),
     companyRows: document.querySelectorAll('[data-testid^="goal-company-"]').length,
