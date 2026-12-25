@@ -96,7 +96,7 @@ export async function recordSignupAttribution(
 }
 
 function sortedRows(counts: Map<string, number>): SignupAttributionRow[] {
-  return [...counts.entries()]
+  return Array.from(counts.entries())
     .map(([label, signups]) => ({ label, signups }))
     .sort((a, b) => b.signups - a.signups || a.label.localeCompare(b.label));
 }

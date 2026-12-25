@@ -35,7 +35,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("signup attribution panel (D-1245)", () => {
   it("renders the split with the none row visible and totals reconciling", async () => {
-    const fetchMock = vi.fn(async () => response());
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => response());
     vi.stubGlobal("fetch", fetchMock);
     setup();
     expect(screen.getByRole("status").textContent).toMatch(/loading/i);
@@ -50,7 +50,7 @@ describe("signup attribution panel (D-1245)", () => {
     expect(within(channels).getByText("none")).toBeTruthy();
     expect(screen.getByText("5")).toBeTruthy();
     expect(screen.getByText(/Experiments sum to 5 and channels sum to 5/)).toBeTruthy();
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/^\/api\/admin\/signup-attribution\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
     expect(init).toMatchObject({ credentials: "include", headers: { Authorization: "Bearer token-a" } });
   });
