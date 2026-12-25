@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { z } from "zod";
@@ -19,7 +19,8 @@ import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { readJobPagePreload } from "./jobPagePreload";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
-import BestBets from "@/components/home/BestBets";
+import { QuietBoundary } from "@/components/app-states/QuietBoundary";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { adoptedEdgeLocationDefault } from "./edgeLocationDefault";
@@ -28,6 +29,8 @@ export { adoptEdgeLocationDefault } from "./edgeLocationDefault";
 import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
+
+const BestBets = lazyWithReload(() => import("@/components/home/BestBets"));
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
 export { jobsPageRequestKey };
@@ -404,7 +407,11 @@ export default function JobsResultsPage() {
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
-      <BestBets />
+      {isSignedIn ? (
+        <QuietBoundary name="jobs-best-bets">
+          <Suspense fallback={null}><BestBets /></Suspense>
+        </QuietBoundary>
+      ) : null}
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
       {rankedDefault || savedDefault ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
         {rankedDefault

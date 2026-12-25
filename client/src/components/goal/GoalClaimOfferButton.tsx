@@ -2,7 +2,7 @@ import { Gift, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { z } from "zod";
-import { readCookieConsent } from "@/components/CookieConsent";
+import { readCookieConsent } from "@/lib/cookieConsent";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedCredits } from "@/lib/creditsPrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
