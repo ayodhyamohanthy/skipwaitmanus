@@ -1,6 +1,6 @@
 # MONEY-check-pickup-scan: find older refunds after pickup
 
-Todo · [D-1145](../decisions/D-1145.md) · Tier 2 · lane `money-check-pickup-scan` · `agent/queue/money-check-pickup-scan` · no dependencies.
+In progress · [D-1145](../decisions/D-1145.md) · Tier 2 · lane `money-check-pickup-scan` · `agent/queue/money-check-pickup-scan` · no dependencies.
 
 **10/10 target:** An operator gets the newest qualifying refunds once each, even after many clean pages. An incomplete read must fail visibly, never look like a clean check. The scan moves no money.
 
@@ -22,3 +22,7 @@ Add a failing position-201 test at limit 50 alongside the passing position-200 c
 **Scope:** `server/dailyMoneyCheck.ts`, `server/dailyMoneyCheck.test.ts` (add `server/dailyMoneyCheck.pickup.test.ts` only if a focused suite is needed), this packet, its task JSON and `docs/plans/assignments.json`. No payment, refund, ledger, login, identity, schema, configuration or user-facing changes. Synthetic fixtures only; no real payments (D-065).
 
 **Verification and recovery:** Run `pnpm vitest run server/dailyMoneyCheck`, `pnpm check`, token audit, migration lint, deploy-trigger check, full Vitest and `pnpm build`; require exact-head CI. Verify the deployed API revision and scheduled check result before claiming live coverage. If reads fail or exceed budget, report incomplete coverage, revert the scan change if needed and rerun the read-only check after repair. Escalate actual discrepancies under the [payments runbook](../PAYMENTS_TEST_RUNBOOK.md); never auto-correct balances.
+
+## Status
+
+- MONEY-check-pickup-scan: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/money-check-pickup-scan
