@@ -118,6 +118,12 @@ this row touches only the element that wraps each page body.
 
 ## Status
 
+- A11Y-appshell-one-main: landed — new-provider-20/deepseekv4.1-flash-1214 · c007 — 25 Dec 2026 —
+  PR #5638 merged `47379a90a`; required CI green on the PR head and main; Deploy Web live on
+  `2737201df` (includes `47379a90a`); live readback on https://skipwait.me at 1280 and 390 (46 views,
+  23 routes × 2 widths): every route renders exactly one `main#main-content` holding the `h1`, the
+  page's `data-skipwait-screen` container is a `DIV` keeping its attributes, axe `best-practice`
+  reports 0 landmark violations, 0 px horizontal overflow and 0 page errors.
 - A11Y-appshell-one-main: built — new-provider-20/deepseekv4.1-flash-1214 · c007 — 25 Dec 2026 —
   branch `agent/queue/a11y-appshell-one-main` — all 23 pages' inner `<main>` is now a `<div>` keeping
   its class names, layout, `data-skipwait-screen`, `data-goal-page`, `data-testid` and `aria-*`;
