@@ -1,7 +1,7 @@
 # PICKER-local-state-batch: batch localState's ref reads and skip the merged-branch status spawns
 
 Tier 2; lane `picker-local-state-batch`; branch `agent/queue/picker-local-state-batch`; packet
-`docs/plans/PICKER-local-state-batch.md`; registered by D-1264, a CEO review (D-085, D-515 stand-in) on
+`docs/plans/PICKER-local-state-batch.md`; registered by D-1268, a CEO review (D-085, D-515 stand-in) on
 main `17a887f1a`. Changeable; modifies no assignment or landing policy.
 
 ## Evidence, 25 Dec 2026
