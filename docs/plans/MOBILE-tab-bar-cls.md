@@ -4,6 +4,13 @@
 
 **Human:** On a phone, a seeker sees the bottom tab bar change width about 7 seconds after the page loads: the four tabs narrow when the fifth (More) tab arrives. The bar should hold five equal slots from first paint so nothing moves while they read.
 
+## Re-sync to D-1277 (26 Dec 2026)
+
+`syncedTo` moves from D-1275 to D-1277. The scope, owns and acceptance above are unchanged.
+
+- **D-1276** registers this row: it confirms the packet's scope (the bar's Suspense fallback holds the fifth slot as an empty `flex flex-1` `aria-hidden` element with no name, role, tab stop or interactive content), the owns list and the red-first `mobileAppShell.test.tsx` acceptance. No change to the packet.
+- **D-1277** affects `OFFER-claim-button-shell` only (its unblock: the build fix is on the fresh carrier `agent/queue/offer-claim-button-shell-20261225` at `26bf7ea39`). It does not change this row's scope, owns, dependencies or acceptance. Note for merge order: that carrier also edits `client/src/components/goal/GoalShell.tsx` (removes `max-[500px]:hidden` from the phone top-bar wrapper at `:326`), which is in this row's owns; the two lanes share the file and each merges main before landing.
+
 ## Evidence (24 Dec 2026; code re-read on main `5f343939e`, 26 Dec 2026)
 
 Issue [#5412](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5412): measured on the live job page `/jobs/709616-senior-software-development-lead-r01575404`, Chromium 412x823 mobile, 4x CPU, Slow 4G (150 ms, 1.6 Mbps), signed out, `layout-shift` PerformanceObserver:
@@ -52,4 +59,5 @@ Not in scope: the job page's own aside CLS (#5275, D-1213), the desktop rail lay
 
 ## Status
 
+- MOBILE-tab-bar-cls: re-sync to D-1277 (D-202) — new-provider-19/deepseekv4.1-flash-1214 · efc9 — 2026-12-26 — docs only. D-1276 registers the row and confirms the packet; D-1277 affects `OFFER-claim-button-shell` only and leaves this row's scope, owns and acceptance unchanged (its carrier also edits `GoalShell.tsx`, shared file, merge order only). `syncedTo` D-1275 -> D-1277.
 - MOBILE-tab-bar-cls: todo — registered by the CEO review (docs only, decision file `D-1276`); no build yet.

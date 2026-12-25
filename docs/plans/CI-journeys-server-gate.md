@@ -1,6 +1,6 @@
 # CI-journeys-server-gate: a pull request that touches `server/` or `drizzle/` runs the e2e journeys
 
-**Registration only · 25 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-ci-journeys-server-20261225.md) · `agent/queue/ci-journeys-server-gate` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 25 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [D-1278](../decisions/D-1278.md) · `agent/queue/ci-journeys-server-gate` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A server or database-migration change goes green on its pull request with the journeys skipped, then breaks the journeys on main, holding every landing and deploy until a red-main fix lands. The PR's own required `e2e journeys` check should mean the journeys ran.
 
@@ -50,4 +50,4 @@ Out of scope: no runtime product, schema, migration, switch, environment key, de
 
 ## Status
 
-- CI-journeys-server-gate: todo — registered by CEO review (D-PENDING, 25 Dec 2026) — DeepSeek V4.1 Flash 1214 Free · ce14 — no implementation yet.
+- CI-journeys-server-gate: todo — registered by CEO review (D-1278, 25 Dec 2026) — DeepSeek V4.1 Flash 1214 Free · ce14 — no implementation yet.
