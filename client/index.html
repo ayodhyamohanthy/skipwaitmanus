@@ -85,6 +85,11 @@
       // or half-built pieces. A hard timer guarantees the page is never left hidden.
       document.documentElement.classList.add("sw-boot");
       window.__swReveal = function () {
+        // PERF-landing-perf: the landings paint their hero from inlined rules (style[data-sw-critical]) and load
+        // the stylesheet just before #root, so a failsafe timer below can fire while it is still loading. #root
+        // waits for it instead of showing unstyled; the script after that link sets __swCssReady once the
+        // stylesheet has loaded or failed, then reveals.
+        if (!window.__swCssReady && document.querySelector("style[data-sw-critical]")) { window.__swRevealWanted = true; return; }
         document.documentElement.classList.remove("sw-boot");
         document.documentElement.classList.remove("sw-static-shell-visible");
         var shell = document.getElementById("sw-static-shell");
