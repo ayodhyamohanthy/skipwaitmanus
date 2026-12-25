@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { fetchCompanyAccess, type CompanyAccess } from "@/components/referrer-home/referrerData";
+import { fetchCompanyAccess, type CompanyAccess } from "@/components/referrer-home/referrerApi";
 import { takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 

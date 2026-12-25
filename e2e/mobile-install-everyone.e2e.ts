@@ -148,15 +148,12 @@ async function captureBar(page: Page, info: TestInfo, name: string, controls: Lo
 }
 
 /**
- * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
- * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
- * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
- * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ * Where a primary commit sits in the bar's place (at 320x568, "Find your company" or the open search suggestions),
+ * the bar steps aside (D-488) and shows once the person scrolls that commit clear (issue #2823). The anchor is on
+ * the page whenever the bar is eligible; scroll by the covered distance, at most five times, and fail if it stays.
  */
-async function showBarFromTheTop(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await settled(page);
-  await expect(page.locator("[data-install-bar-anchor]"), "a second visit is eligible without a search").toHaveCount(1);
+async function scrollBarPlaceClear(page: Page, why: string) {
+  await expect(page.locator("[data-install-bar-anchor]"), why).toHaveCount(1);
   for (let step = 0; step < 5; step += 1) {
     const covered = await page.evaluate(() => {
       const place = document.querySelector("[data-install-bar-anchor]")?.getBoundingClientRect();
@@ -172,6 +169,18 @@ async function showBarFromTheTop(page: Page) {
     await settled(page);
   }
   throw new Error("a primary commit still sits in the install bar's place after five scrolls");
+}
+
+/**
+ * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
+ * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
+ * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
+ * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ */
+async function showBarFromTheTop(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settled(page);
+  await scrollBarPlaceClear(page, "a second visit is eligible without a search");
 }
 
 for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
@@ -192,6 +201,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await settled(page);
       await expect(barRegion(page), "eligibility alone shows nothing on the first visit").toHaveCount(0);
       await searchForCompany(page);
+      // CONSENT-shell-mount: the shell mounts the cookie notice as a pinned phone sheet, so answering it no longer
+      // scrolls the page past the first step the way clicking the old in-flow notice did. Where the open search
+      // suggestions push the Search commit into the bar's place (320x568), the bar steps aside (D-488) until the
+      // person scrolls that commit clear (issue #2823), so scroll as they would before asking it to show.
+      await scrollBarPlaceClear(page, "after the first search the bar is eligible");
       const bar = barRegion(page);
       const { add, close } = await checkBarLayout(page, bar);
       await captureBar(page, info, `install-everyone-android-search-${viewport.width}`, [add, close]);
@@ -260,6 +274,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await settled(page);
       await expect(barRegion(page)).toHaveCount(0);
       await searchForCompany(page);
+      // Same scroll as the Android journey: where the open suggestions put the Search commit in the bar's place
+      // (320x568), the bar shows once the person scrolls it clear (D-488, issue #2823).
+      await scrollBarPlaceClear(page, "after the first search the bar is eligible");
       const bar = barRegion(page);
       const { add } = await checkBarLayout(page, bar);
       await captureBar(page, info, `install-everyone-ios-bar-${viewport.width}`, [add]);
