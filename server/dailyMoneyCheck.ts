@@ -506,8 +506,19 @@ async function listPickupEventsFor(db: MoneyCheckDb, requestIds: number[], refun
  */
 export async function listReferredPastDeadline(nowMs: number, limit: number): Promise<ReferredDeadlineStuckRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  const asks = await db.select({ id: referralRequests.id, referrerId: referralRequests.referrerId }).from(referralRequests)
-    .where(and(eq(referralRequests.status, "approved"), isNotNull(referralRequests.referrerId))).limit(MONEY_CHECK_BATCH);
+  // D-1255: page through every approved ask by id, so a stuck ask past the first MONEY_CHECK_BATCH rows is still seen.
+  const asks: Array<{ id: number; referrerId: number | null }> = [];
+  let afterId = 0;
+  for (;;) {
+    const page = await db.select({ id: referralRequests.id, referrerId: referralRequests.referrerId }).from(referralRequests)
+      .where(and(eq(referralRequests.status, "approved"), isNotNull(referralRequests.referrerId), gt(referralRequests.id, afterId)))
+      .orderBy(asc(referralRequests.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    asks.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    afterId = last.id;
+  }
   const found: ReferredDeadlineStuckRow[] = [];
   for (const ask of asks) {
     if (!ask.referrerId) continue;
@@ -832,22 +843,32 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     findings.push(`banded_paid_unfulfilled_intent: intent #${intent.id} (${intent.site}/${intent.checkoutIntentId}, invoice ${intent.invoiceId}) is ${intent.status} despite invoice bound over a day ago`);
   }
 
-  // 3. Duplicate invoice/term grants
-  const purchases = await db
-    .select({
-      referenceId: tokenTransactions.referenceId,
-    })
-    .from(tokenTransactions)
-    .where(and(
-      eq(tokenTransactions.referenceType, "chargebee_invoice"),
-      eq(tokenTransactions.kind, "purchase")
-    ))
-    .limit(limit * 2);
+  // 3. Duplicate invoice/term grants — page through every row by id (D-1255): a duplicate may sit past the first page.
   const purchaseCounts = new Map<string, number>();
-  for (const p of purchases) {
-    if (p.referenceId) {
-      purchaseCounts.set(p.referenceId, (purchaseCounts.get(p.referenceId) ?? 0) + 1);
+  let afterPurchaseId = 0;
+  for (;;) {
+    const page = await db
+      .select({
+        id: tokenTransactions.id,
+        referenceId: tokenTransactions.referenceId,
+      })
+      .from(tokenTransactions)
+      .where(and(
+        eq(tokenTransactions.referenceType, "chargebee_invoice"),
+        eq(tokenTransactions.kind, "purchase"),
+        gt(tokenTransactions.id, afterPurchaseId)
+      ))
+      .orderBy(asc(tokenTransactions.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    for (const p of page) {
+      if (p.referenceId) {
+        purchaseCounts.set(p.referenceId, (purchaseCounts.get(p.referenceId) ?? 0) + 1);
+      }
     }
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    afterPurchaseId = last.id;
   }
   for (const [refId, cnt] of Array.from(purchaseCounts.entries())) {
     if (cnt > 1) {
@@ -855,21 +876,31 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     }
   }
 
-  const terms = await db
-    .select({
-      idempotencyKey: tokenTransactions.idempotencyKey,
-    })
-    .from(tokenTransactions)
-    .where(and(
-      eq(tokenTransactions.referenceType, "subscription_term"),
-      eq(tokenTransactions.kind, "plan_grant")
-    ))
-    .limit(limit * 2);
   const termCounts = new Map<string, number>();
-  for (const t of terms) {
-    if (t.idempotencyKey) {
-      termCounts.set(t.idempotencyKey, (termCounts.get(t.idempotencyKey) ?? 0) + 1);
+  let afterTermId = 0;
+  for (;;) {
+    const page = await db
+      .select({
+        id: tokenTransactions.id,
+        idempotencyKey: tokenTransactions.idempotencyKey,
+      })
+      .from(tokenTransactions)
+      .where(and(
+        eq(tokenTransactions.referenceType, "subscription_term"),
+        eq(tokenTransactions.kind, "plan_grant"),
+        gt(tokenTransactions.id, afterTermId)
+      ))
+      .orderBy(asc(tokenTransactions.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    for (const t of page) {
+      if (t.idempotencyKey) {
+        termCounts.set(t.idempotencyKey, (termCounts.get(t.idempotencyKey) ?? 0) + 1);
+      }
     }
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    afterTermId = last.id;
   }
   for (const [key, cnt] of Array.from(termCounts.entries())) {
     if (cnt > 1) {
@@ -877,8 +908,19 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     }
   }
 
-  // 4. Per-level balance reconciliation against ledger lots
-  const balances = await db.select().from(bandedReferralBalances).limit(MONEY_CHECK_BATCH);
+  // 4. Per-level balance reconciliation against ledger lots — every page by id (D-1255).
+  const balances: Array<typeof bandedReferralBalances.$inferSelect> = [];
+  let afterBalanceId = 0;
+  for (;;) {
+    const page = await db.select().from(bandedReferralBalances)
+      .where(gt(bandedReferralBalances.id, afterBalanceId))
+      .orderBy(asc(bandedReferralBalances.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    balances.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    afterBalanceId = last.id;
+  }
   for (const balance of balances) {
     const purchases = await db
       .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount })
@@ -948,8 +990,19 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
   const db = await getDb();
   if (!db) return [];
   const findings: string[] = [];
-  const orders = await db.select().from(groupPlanOrders)
-    .orderBy(asc(groupPlanOrders.updatedAt), asc(groupPlanOrders.id)).limit(MONEY_CHECK_BATCH * 2);
+  // D-1255: page every order by id, so orders past the old fixed cap are still reconciled.
+  const orders: Array<typeof groupPlanOrders.$inferSelect> = [];
+  let afterOrderId = "";
+  for (;;) {
+    const page = await db.select().from(groupPlanOrders)
+      .where(gt(groupPlanOrders.id, afterOrderId))
+      .orderBy(asc(groupPlanOrders.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    orders.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    afterOrderId = last.id;
+  }
   for (const order of orders) {
     const allocations = await db.select().from(groupPlanAllocations)
       .where(eq(groupPlanAllocations.orderId, order.id)).orderBy(asc(groupPlanAllocations.id));
@@ -997,8 +1050,18 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       }
     }
   }
-  const receipts = await db.select().from(groupPlanGrantReceipts)
-    .orderBy(asc(groupPlanGrantReceipts.id)).limit(MONEY_CHECK_BATCH * 2);
+  const receipts: Array<typeof groupPlanGrantReceipts.$inferSelect> = [];
+  let afterReceiptId = BigInt(0);
+  for (;;) {
+    const page = await db.select().from(groupPlanGrantReceipts)
+      .where(gt(groupPlanGrantReceipts.id, afterReceiptId))
+      .orderBy(asc(groupPlanGrantReceipts.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    receipts.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    afterReceiptId = last.id;
+  }
   for (const receipt of receipts) {
     const granted = Number(receipt.grantedUnits), revoked = Number(receipt.revokedUnits), remaining = Number(receipt.remainingUnits);
     if (revoked + remaining > granted) {
