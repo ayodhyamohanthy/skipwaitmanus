@@ -362,21 +362,22 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
-          else
+          if [ "$FULL_SUITE" != "true" ] && [ -n "${BASE_SHA:-}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             unmapped=$(node scripts/ciChangedScripts.mjs --base "$BASE_SHA")
             if [ -n "$unmapped" ]; then
               echo "Changed scripts no test maps to: $unmapped; running the full shard."
-              pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
-            else
-              pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
-              spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
-              if [ -n "$spawned" ]; then
-                mapfile -t spawned_tests <<< "$spawned"
-                echo "Tests that run a changed script as a process: ${spawned_tests[*]}"
-                pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"
-              fi
+              FULL_SUITE=true
+            fi
+          fi
+          if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
+          else
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
+            spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
+            if [ -n "$spawned" ]; then
+              mapfile -t spawned_tests <<< "$spawned"
+              echo "Tests that run a changed script as a process: ${spawned_tests[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"
             fi
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
