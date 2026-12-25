@@ -475,6 +475,20 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
   });
 
+  it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resume-autofill"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/resume-autofill`");
+    expect(line).toContain("`POST /api/agent/v1/resume-autofill` needs the `draft` scope");
+    expect(line).toContain("takes the strict body `{ attachmentId }` for one of the grant owner's own uploaded PDF resumes");
+    expect(line).toContain("the same shared 20/hour per-person limit and the same deterministic suggestions as the person's own resume autofill");
+    expect(line).toContain("`200` no-store with `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }`, never the resume content");
+    expect(line).toContain("the plain 400/403/404/413/415/422/429/503 answers");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("generating that person's own resume-based profile and reason suggestions from their own uploaded PDF resume through the grant surface");
+  });
+
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
