@@ -38093,6 +38093,28 @@
       "note": "D-1252 CEO review (D-085): the owner's measurement rule (23 Dec 2026, AGENTS.md) names distribution, channels and markets as domains to measure and says a domain with no measurement is recorded as unmeasured, never described as fine. None of the three has a number: docs/DESIGN-BENCHMARK-AUDIT.md covers design/perf/a11y/discovery/server/awards/peer/field data but not distribution/channels/markets; docs/GROWTH_STRATEGY.md names the channels with no measured numbers; docs/skipwait-launch-submission-drafts-2026-08-21.md holds drafts, not live listings; issue #4845 read 53 accounts since 30 Aug with no attribution (GROWTH-signup-attribution, D-1245, covers signup attribution only); no row or open PR covers it (board and 83 open PRs checked 25 Dec 2026). Fix per packet docs/plans/MEASURE-distribution-channels-markets.md: read-only public measurement script scripts/measureDistribution.mjs with red-first scripts/measureDistribution.test.ts, and docs/qa/measurement-distribution-channels-markets.md recording distribution (live listings, brand profiles, indexed pages per search engine, share of AI answers naming us), channels (per channel, free channels zero cost, reach/engagement/signups/referrer verifications attributed; no attribution recorded as unattributed) and markets (per named geography, never global: indexed pages, signups, verified referrers, jobs covered), each with metric, our value, comparable's value, source, date and sample, a stated zero where the number is zero, and every unmeasured domain named with its missing input. No post, signup, spend or message in the owner's name; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no public comparison page. Packet docs/plans/MEASURE-distribution-channels-markets.md."
     },
     {
+      "id": "JOBS-refused-host-readers",
+      "title": "Two career readers still request D-1211 refused hosts (HCLTech, Wipro, SAP jobs): the worldwide lookup's official-careers probe and the pasted-link read (#5461)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-refused-host-readers.md",
+      "tier": 2,
+      "lane": "jobs-refused-host-readers",
+      "branch": "agent/queue/jobs-refused-host-readers",
+      "status": "todo",
+      "syncedTo": "D-1253",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/careerRead.ts",
+        "server/jobSources/careerRead.test.ts",
+        "server/jobSources/officialCareers.test.ts",
+        "server/search.test.ts",
+        "docs/plans/JOBS-refused-host-readers.md",
+        "docs/plans/tasks/1469-JOBS-refused-host-readers.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1253 CEO review: #5461 — REFUSED_CAREER_HOSTS and refusedCareerHost() (server/jobSources/sourceAdmission.ts:238-266) refuse hcltech.com, wipro.com and jobs.sap.com by any path (D-1211), and careers_page plus careersSite.ts consult it, but two readers reach those hosts through the shared permittedCareerRead (server/jobSources/careerRead.ts): probeOfficialCareers (server/jobSources/officialCareers.ts:24), queued for every GET /api/discovered-companies/jobs lookup (server/discoveredCompanyJobs.ts:211), and the pasted job link in readJobPostingFromPage (server/search.ts:2200). Consult refusedCareerHost() once in permittedCareerRead and readRobots so a refused host answers { ok: false, reason: \"refused_host\" } before any io call, every same-site redirect hop included; red-first tests in careerRead.test.ts, officialCareers.test.ts and search.test.ts make zero io calls for refused hosts while an allowed host still reads as today. No change to the refusal list, robots handling, pacing, caching, other providers' admission, schema, switches, env, dependencies or copy; packet docs/plans/JOBS-refused-host-readers.md."
+    },
+    {
       "id": "JOBS-smartrecruiters-description",
       "title": "P2 Bosch and every SmartRecruiters, Workable, Personio and Teamtailor board carries no job description: the reader implements only Greenhouse, Lever and Ashby",
       "row": "ROADMAP",
@@ -38111,6 +38133,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1256 CEO review (D-085): Bosch job 747646 told a seeker the posting had been removed while jobs.smartrecruiters.com/BoschGroup/744000168971898 answered 200 (117,372 bytes) and api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168971898 answered 200 with the posting's name, published 2026-12-25T08:59:31Z. Cause: server/jobDescriptionSources.ts postingRequestFor had branches for greenhouse and lever only and fell through to the Ashby board endpoint for every other provider (api.ashbyhq.com/posting-api/job-board/boschgroup answers 404), and failureReason maps 404/410 to posting_removed. The false removal is fixed by PR #5566 (the Ashby branch now requires provider === ashby; anything else returns null and reads as source_unavailable). This row is the honest remainder: those boards still carry no description. Build per packet: a smartrecruiters branch in postingRequestFor building https://api.smartrecruiters.com/v1/companies/<companyIdentifier>/postings/<postingId> from the stored record only, a descriptionFromPayload case reducing jobAd.sections (companyDescription, jobDescription, qualifications, additionalInformation) to the existing text blocks, red-first tests, and proof on a Bosch page whose data-skipwait-job-description state is available. workable, personio and teamtailor have the same gap and no reader and are recorded here, not built here. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-smartrecruiters-description.md."
+    },
+    {
+      "id": "AGENT-ACT-resume-autofill",
+      "title": "An agent acting for a seeker cannot generate resume-based profile and reason suggestions: the /api/profile/resume-autofill route is session-only and the agent API has no autofill route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-autofill.md",
+      "tier": 2,
+      "lane": "agent-act-resume-autofill",
+      "branch": "agent/queue/agent-act-resume-autofill",
+      "status": "todo",
+      "syncedTo": "D-1009",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/resumeAutofillRoutes.ts",
+        "server/resumeAutofill.ts",
+        "server/resumeAutofill.test.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentResumeAutofill.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-autofill.md",
+        "docs/plans/tasks/1344-AGENT-ACT-resume-autofill.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1009 CEO review (agent readiness, D-443; D-475, D-497, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c, main 0c71289cb) with a well-formed unknown swa_ grant bearer: POST /api/profile/resume-autofill with trusted Origin answers 401 {code:sign_in_required, error:Sign in to use your resume.} (session-only; without Origin 403 forbidden_origin); POST /api/agent/v1/resume-autofill and three alternate paths answer 404 Not found; control GET /api/agent/v1/resumes, /profile, /me answer 401 This agent key is not valid; /ask, /onboarding, /agents 200. Code: shared/resumeAutofill.ts:6 RESUME_AUTOFILL_ENABLED=true; limits :7-16 (20/hour); strict input :19-21; strict response :23-32 (jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights); server/resumeAutofillRoutes.ts:44 route, registered at server/_core/index.ts:10,268, session-only with trusted-origin guard, durable per-user key resume-autofill-user:<userId> (:85-96), owned PDF checks (404/415/413) and deterministic parse+derive (server/resumeAutofillPdf.ts:97, server/resumeAutofill.ts:113); banner on /ask (Ask.tsx:298 via useAskComposer.tsx:370,1112-1115) and /onboarding (GoalOnboarding.tsx:35,166) calls it (ResumeAutofillBanner.tsx:93-114). Grant surface server/seekerAgentRoutes.ts has 101 routes including GET/POST/DELETE /api/agent/v1/resumes (:3297,:3312,:3354) and GET/PUT /api/agent/v1/profile (:2986,:3003) but no autofill route; shared/seekerAgents.ts has resume schemas :523-545 and AGENT_ERROR :666-768 with no autofill entry; server/seekerAgentDeps.ts:252 Pick has listResumes :310, clearResumes :323, uploadResume :493 and no resumeAutofill dep; client/public/llms.txt:51,66 omit resume autofill; MCP tools unchanged; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-resume-autofill.md: extract the owned-PDF flow into exported runResumeAutofill in server/resumeAutofillRoutes.ts (person route byte-identical, same resume-autofill-user:<userId> 20/hour key); add POST /api/agent/v1/resume-autofill behind deps.enabled() and resumeAutofillEnabled() (404 off before identity), agentGuard, draft scope (403 AGENT_ERROR.resumeAutofillScope), strict resumeAutofillInputSchema (400), deps.resumeAutofill -> 200 no-store resumeAutofillResponseSchema, mapped 404/413/415/422/429(Retry-After)/503, attachment-id-only audit event; wire resumeAutofill in server/seekerAgentDeps.ts with the same storageGetBytes selection as server/_core/index.ts:52; add AGENT_ERROR entries in shared/seekerAgents.ts; red-first server/seekerAgentResumeAutofill.test.ts incl. shared 20/hour budget; document in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No schema, migration, person-route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-resume-autofill.md."
     },
     {
       "id": "NO-SHOW-decision-evidence",
