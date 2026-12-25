@@ -399,9 +399,13 @@ jobs:
     name: unit + component + route tests
     runs-on: ubuntu-latest
     needs: test-shard
-    # GATE-unit-ran: a lightened commit reports skipped, never green. `always()` still guards the aggregate
-    # itself (a skipped or failed shard must fail it), so the two conditions are joined rather than replaced.
-    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}
+    # GATE-unit-ran (23 Dec 2026) and GATE-aggregate-never-skips-a-failure (25 Dec 2026). A lightened commit
+    # reports skipped, never green - but a shard that FAILED must fail this check whatever the classifier said.
+    # The old condition skipped the aggregate whenever the suite was lightened, and GitHub counts a skipped
+    # required check as passed, so a docs-only pull request whose shard ran and failed merged with this check
+    # reading "skipped": #5613 did exactly that on 113ac28fc and turned main red. Skipped now means "nothing to
+    # run", never "something ran and broke".
+    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}
     steps:
       - name: Every shard passed
         env:

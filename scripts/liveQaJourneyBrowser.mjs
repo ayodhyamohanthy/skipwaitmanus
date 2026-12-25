@@ -124,7 +124,11 @@ export function createJourneyClientFactory({ browser, redact, outDir = "live-qa"
           };
           assertPath();
           current.status = response?.status() ?? null;
-          await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS });
+          // D-048-K-kit-request-states verification (25 Dec 2026): the accepted conversation polls live messages every
+          // 5 s, so the network-idle window can expire without the page ever going quiet; the ready selector, error
+          // states and response listeners still decide whether the capture is valid. Other live-QA lanes already
+          // treat this bounded wait as best-effort.
+          await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
           await page.locator(readySelector).waitFor({ state: "visible", timeout: NAV_TIMEOUT_MS });
           assertPath();
           const errors = page.locator('[role="alert"]:visible, [data-testid="goal-error-state"]:visible, [data-skipwait-error="true"]:visible');

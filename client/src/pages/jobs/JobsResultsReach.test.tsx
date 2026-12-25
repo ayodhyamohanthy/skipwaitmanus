@@ -181,7 +181,7 @@ describe("explicit company resolutions from released /jobs", () => {
     const user = userEvent.setup();
     const fetchMock = respond(); mount();
     await user.click(await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ }));
-    await user.click(screen.getByRole("button", { name: "Back to job results" }));
+    await user.click(screen.getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(resolutions(fetchMock)).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: /^Details for Platform Engineer 1/ }));

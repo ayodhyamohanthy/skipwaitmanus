@@ -110,19 +110,31 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
     if (kind === "withdrawn") remaining.delete(id);
   };
   // loadThread (client/src/lib/threadApi.ts) asks /preview before the claimed detail; once the referrer has
-  // claimed the request that probe answers 404 by design (server/privateReferralRoutes.ts). On this run's own
-  // accepted conversation only, that one request and its one browser console line are expected (run 46084378112);
-  // every other page, console or client error still fails the capture, and a failure names what it saw.
-  const capture = async (role, target, name, probeId = null) => {
+  // claimed the request that probe answers 404 by design (server/privateReferralRoutes.ts). D-557 GIVING-card:
+  // beside the referrer's name the seeker's accepted conversation reads /api/giving-card/request/:id, and a
+  // referrer who has not opted in answers 404 by design with the card rendering nothing. On this run's own
+  // accepted conversation only, that request and one compensating browser console line are expected per
+  // by-design 404 (run 46084378112); every other page, console or client error still fails the capture, and a
+  // failure names what it saw.
+  const capture = async (role, target, name, requestId = null) => {
     for (const width of [1280, 390]) {
       const result = await clients[role].capture(target, width);
       const wellFormed = [result.pageErrors, result.consoleErrors, result.clientErrors].every(errors => Array.isArray(errors));
       const client = wellFormed ? [...result.clientErrors] : [];
       const consoleLines = wellFormed ? [...result.consoleErrors] : [];
-      const probeAt = role === "referrer" && target === `/conversation/${probeId}` && probeId
-        ? client.indexOf(`404 GET /api/company-referrals/${probeId}/preview`) : -1;
-      if (probeAt >= 0) {
-        client.splice(probeAt, 1);
+      const expected404 = [];
+      if (requestId && role === "referrer" && target === `/conversation/${requestId}`) {
+        expected404.push({ request: `404 GET /api/company-referrals/${requestId}/preview`, note: "/preview probe" });
+      }
+      if (requestId && role === "seeker" && target === `/conversation/${requestId}`) {
+        expected404.push({ request: `404 GET /api/giving-card/request/${requestId}`, note: "giving-card 404" });
+      }
+      const expectedNotes = [];
+      for (const expected of expected404) {
+        const at = client.indexOf(expected.request);
+        if (at < 0) continue;
+        client.splice(at, 1);
+        expectedNotes.push(expected.note);
         const lineAt = consoleLines.findIndex(line => /^Failed to load resource: the server responded with a status of 404\b/.test(line));
         if (lineAt >= 0) consoleLines.splice(lineAt, 1);
       }
@@ -136,7 +148,7 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
         ...(result.navigationError ? ["navigation failed"] : []),
         ...(wellFormed ? [] : ["malformed capture result"]),
       ];
-      const detail = ok ? `captured${probeAt >= 0 ? "; expected /preview probe" : ""}` : `capture failed${seen.length ? `: ${seen.join(", ")}` : ""}`;
+      const detail = ok ? `captured${expectedNotes.length ? `; expected ${expectedNotes.join(", ")}` : ""}` : `capture failed${seen.length ? `: ${seen.join(", ")}` : ""}`;
       requireStep(`${name}-${width}`, ok, `HTTP ${result.status}; ${detail}`);
     }
   };
@@ -204,7 +216,7 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
     const opened = await clients.referrer.get(`/api/documents/${ask.attachmentId}`);
     requireStep("document-open", opened.status === 200, `HTTP ${opened.status}`);
     await capture("referrer", `/conversation/${ask.id}`, "accepted", ask.id);
-    await capture("seeker", `/conversation/${ask.id}`, "seeker-accepted");
+    await capture("seeker", `/conversation/${ask.id}`, "seeker-accepted", ask.id);
     for (const suffix of ["", "/preview"]) {
       const denied = await clients.seeker.get(`/api/company-referrals/${ask.id}${suffix}`);
       requireStep(`cross-role-denied${suffix}`, denied.status === 403 && denied.body?.code === "work_email_code_required", `HTTP ${denied.status}`);

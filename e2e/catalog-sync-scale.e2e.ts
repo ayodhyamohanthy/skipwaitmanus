@@ -139,7 +139,7 @@ async function jobStatements(pool: Pool): Promise<Record<string, number>> {
 }
 const delta = (after: Record<string, number>, before: Record<string, number>, kind: string) => (after[kind] ?? 0) - (before[kind] ?? 0);
 
-test("a 1,000-job board: the first read inserts it in bounded statements, a replay writes nothing, and an edit writes only what changed", async ({ catalog: { pool, store } }) => {
+test("a 1,000-job board: the first read inserts it in bounded statements, a replay rewrites nothing and only marks it seen, and an edit writes only what changed", async ({ catalog: { pool, store } }) => {
   const source = sourceRow(7);
   await reset(pool, [source]);
   const board = Array.from({ length: 1000 }, (_, index) => job(7, index + 1));
@@ -152,16 +152,20 @@ test("a 1,000-job board: the first read inserts it in bounded statements, a repl
   expect(delta(after, before, "insert")).toBe(5);
   expect(delta(after, before, "update")).toBe(0);
 
-  // The same board again: no job row is written.
+  // The same board again: nothing changed, so no row is rewritten. Each posting was seen, so its lastSeenAt moves
+  // (JOBS-last-seen) in five bounded statements, not 1,000, and its updatedAt stays where the first read put it.
   const second = { ...source, etag: '"v1"', lastCount: 1000, lastFetchedAt: BEFORE };
   before = after;
   expect(await store.applyFetch(second, { notModified: false, jobs: board, etag: '"v2"' }, NOW)).toEqual({ applied: true, closed: 0, count: 1000 });
   after = await jobStatements(pool);
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 0 });
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 1000 });
   expect(delta(after, before, "insert")).toBe(0);
-  expect(delta(after, before, "update")).toBe(0);
+  expect(delta(after, before, "update")).toBe(5);
+  const [seenAgain] = await pool.query<JobRow[]>("SELECT id, externalId, title, closedAt, updatedAt, lastSeenAt, firstSeenAt FROM catalogJobs WHERE externalId = '500'");
+  expect(seenAgain, "a sighting is not a change").toEqual([expect.objectContaining({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: NOW })]);
 
-  // 10 edits, 5 new, 5 gone: 15 rows written by one statement, 5 closed by one.
+  // 10 edits, 5 new, 5 gone: 15 rows written by one statement, 5 closed by one, and the 985 unchanged postings
+  // marked seen in five.
   const third = { ...second, etag: '"v2"', lastFetchedAt: NOW };
   const later = new Date(NOW.getTime() + 3_600_000);
   const edited = [
@@ -171,16 +175,16 @@ test("a 1,000-job board: the first read inserts it in bounded statements, a repl
   before = after;
   expect(await store.applyFetch(third, { notModified: false, jobs: edited, etag: '"v3"' }, later)).toEqual({ applied: true, closed: 5, count: 1000 });
   after = await jobStatements(pool);
-  expect(await written(pool)).toEqual({ inserted: 5, updated: 15 });
+  expect(await written(pool)).toEqual({ inserted: 5, updated: 15 + 985 });
   expect(delta(after, before, "insert")).toBe(1);
-  expect(delta(after, before, "update")).toBe(1);
+  expect(delta(after, before, "update")).toBe(1 + 5);
 
   const [rows] = await pool.query<JobRow[]>("SELECT id, externalId, title, closedAt, updatedAt, lastSeenAt, firstSeenAt FROM catalogJobs ORDER BY id");
   expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
   expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
   const byId = new Map(rows.map(row => [row.externalId, row]));
   expect(byId.get("1")).toMatchObject({ title: "Role 1, edited", updatedAt: later, lastSeenAt: later, firstSeenAt: BEFORE });
-  expect(byId.get("500"), "an unchanged job keeps the row its first read wrote").toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: BEFORE });
+  expect(byId.get("500"), "an unchanged job keeps the row its first read wrote; only its sighting moves").toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: later });
   expect(byId.get("2000")).toMatchObject({ firstSeenAt: later, closedAt: null });
 
   // A job that comes back is reopened on its own row.
@@ -188,7 +192,8 @@ test("a 1,000-job board: the first read inserts it in bounded statements, a repl
   const reopenedAt = new Date(later.getTime() + 3_600_000);
   const closedId = byId.get("996")?.id;
   expect(await store.applyFetch(fourth, { notModified: false, jobs: [...edited, job(7, 996)], etag: '"v4"' }, reopenedAt)).toEqual({ applied: true, closed: 0, count: 1001 });
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 1 });
+  // The reopened row, and the 1,000 open postings this read returned again, marked seen.
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 1 + 1000 });
   const [reopened] = await pool.query<JobRow[]>("SELECT id, externalId, closedAt, lastSeenAt FROM catalogJobs WHERE externalId = '996'");
   expect(reopened).toEqual([expect.objectContaining({ id: closedId, closedAt: null, lastSeenAt: reopenedAt })]);
   const [sources] = await pool.query<RowDataPacket[]>("SELECT etag, lastCount, lastFetchedAt, status FROM companyJobSources WHERE id = 7");
@@ -244,8 +249,11 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   const second = await createJobCatalogSync(store, () => true, { read: secondRead, gapMs: 0 })({ nowMs: NOW.getTime(), windowKey: "2026-12-10T12:00Z" });
   const secondMs = Date.now() - started;
   expect(second).toEqual({ processed: 300, failed: 0 });
-  // 30 boards changed: one edit and one close each. 270 boards cost no job write at all.
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 60 });
+  // 30 boards changed: one edit and one close each, and their 18 unchanged postings marked seen. The 270 boards
+  // that answered 304 write no job content, but they do sight their 20 postings each: a 304 is the board's list
+  // unchanged, and without that sighting those postings keep a lastSeenAt from before the retire window and are
+  // hidden while still live.
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 30 * (1 + 1 + 18) + 270 * 20 });
   const [fresh] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM companyJobSources WHERE lastFetchedAt = ? AND status = 'verified'", [NOW]);
   expect(Number(fresh[0]?.total)).toBe(300);
   const [open] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM catalogJobs WHERE closedAt IS NULL");
