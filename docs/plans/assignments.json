@@ -35513,6 +35513,8 @@
         "docs/plans/tasks/1362-REFER-otp-landing-repeat.json",
         "docs/plans/assignments.json"
       ],
+      "needsAccess": "testmail-inbox",
+      "needsAccessReason": "The last acceptance leg is the live same-tab check at 1280/390 after a work-email code sign-in: /referrer lands on /inbox once, then a later /referrer visit stays on the overview. The code arrives only in the fixed sandbox referrer's Testmail inbox, which only the QA-test-inbox-signin runner's repository secrets can read; its inbox-signin dispatches fail inbox_timeout (51806784518, 51807590445, 51824779347). Clear this when a live inbox-signin run delivers a code.",
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-913, D-990, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 1f5b29b9c): client/src/pages/goal/referrer/GoalReferrer.tsx:353 reads skipwait:employee-sign-in-email from sessionStorage on every render and :424-427 redirects to /inbox whenever employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding(); GoalOtpSignIn.tsx:29-38 (code path; also password at :88 and passkey at :96-99) and WorkEmailSignIn.tsx:22-28 write the key, and nothing in the signed-in flow removes it (only logoutPrivacy.ts:20,22 at sign-out), so a referrer who signs in on /referrer with a work-email code lands on /inbox once and then every later /referrer visit in the same tab (Overview link in GoalWorkspaceNav on /referrer and /referrer/impact, bookmark, back) redirects to /inbox again and re-posts verify-work-email (:397); the Overview workspace (GoalOverview, Preview incoming referral requests) is unreachable until sign-out; referrer.otp.test.tsx:173-189 pins only the first landing, and D-913's one-shot marker fix (REFER-password-signin-landing) does not touch this key. Fix per packet docs/plans/REFER-otp-landing-repeat.md: in GoalReferrer.tsx make the landing one-shot so the first arrival after sign-in still lands on safeReturnTo || /inbox, later /referrer visits stay on the overview without redirecting or re-posting verify-work-email, and the one-time work-email push offer (WebPushControls.tsx:358-369) still sees its first-load signal; keep the enrollment/invite redemption and every other sign-in surface unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx (first landing, later visit stays on overview, fresh sign-in lands once, invite posts once) and webPushControls.test.tsx pass. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-otp-landing-repeat.md."
     },
     {
@@ -37754,7 +37756,7 @@
       "tier": 2,
       "lane": "consent-shell-mount",
       "branch": "agent/queue/consent-shell-mount",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1244",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -37786,7 +37788,7 @@
       "syncedTo": "D-1151",
       "lane": "refer-dm-kit-copy",
       "branch": "agent/queue/refer-dm-kit-copy",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer-home/ReferrerDmKit.tsx",
@@ -38209,7 +38211,7 @@
       "tier": 2,
       "lane": "free-credits-card-gate",
       "branch": "agent/queue/free-credits-card-gate",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1259",
       "dependsOn": [],
       "owns": [
@@ -38491,7 +38493,7 @@
       "tier": 2,
       "lane": "search-employer-diversity",
       "branch": "agent/queue/search-employer-diversity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1270",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38536,7 +38538,7 @@
       "tier": 2,
       "lane": "schema-enum-stray-quote",
       "branch": "agent/queue/schema-enum-stray-quote",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1272",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38544,7 +38546,14 @@
         "docs/plans/SCHEMA-enum-stray-quote.md",
         "docs/plans/tasks/1475-SCHEMA-enum-stray-quote.json",
         "docs/decisions/D-1272.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "server/schemaEnumDdl.test.ts",
+        "server/alertChannels.test.ts",
+        "server/seekerJobAlerts.test.ts",
+        "scripts/migrationGateCleanup.test.ts"
       ],
       "note": "D-1272 (25 Dec 2026). Found while reading the failing e2e journeys (shard 1/4) log on 2127dec48: the harness's schema-drift report lists about twenty columns where the head enum's final value carries a stray quote - enum('slack','teams','whatsapp''), enum('a256gcm'), enum('pending','leased','sent','failed','unknown','skipped') - while the migrated column carries it without. Not proven to be the cause of the catalog-sync e2e failure it was found beside (tests 219/220/221 of e2e/catalog-sync-scale.e2e.ts, expect(first).toEqual({processed:300, failed:0}) returning itemFailures: 2 from a catalogJobs upsert); registered on its own evidence. First job: identify whether the quote comes from the schema source or from the harness formatter, naming file and line, before editing anything. Acceptance: definitions corrected and the drift report clean, or the row closes as a reading error and the formatter stops printing a type it does not compare. Packet docs/plans/SCHEMA-enum-stray-quote.md."
     },
@@ -38618,8 +38627,8 @@
       "tier": 2,
       "lane": "ci-journeys-server-gate",
       "branch": "agent/queue/ci-journeys-server-gate",
-      "status": "todo",
-      "syncedTo": "D-1275",
+      "status": "done",
+      "syncedTo": "D-1278",
       "dependsOn": [],
       "owns": [
         ".github/workflows/ci.yml",
@@ -38639,7 +38648,7 @@
       "lane": "company-phenom-jobs-empty",
       "branch": "agent/queue/company-phenom-jobs-empty",
       "status": "todo",
-      "syncedTo": "D-1277",
+      "syncedTo": "D-1279",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -38650,6 +38659,121 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, seeker journey search focus; D-200, D-1149, D-430, D-437, D-153): live 25 Dec 2026 (main 337090d77, live web and API 3646e6884): GET /api/company-seo/directory/cisco returns state empty, total 0, jobs [], sources [{key: phenom-1, provider: phenom, boardUrl: https://careers.cisco.com/, checkedAt 2026-12-25T19:00:25.000Z}]; same for adobe (careers.adobe.com) and mastercard (careers.mastercard.com). Raw /explore/cisco HTML carries 'Jobs at Cisco', 'No jobs were returned by these checked careers sources.' and 'Source 1: phenom careers source'; hydrated at 390x844 shows 'No listed jobs were found in the latest careers-source check.' and Retry careers check; same on /explore/adobe and /explore/mastercard. GET /api/companies/cisco/jobs returns 50 jobs, all sourceId 775, applyUrl host cisco.wd5.myworkdayjobs.com, source {provider: phenom, boardToken: careers.cisco.com, status: verified}, syncedAt 2026-12-25T19:00:25.000Z, completeness complete; adobe jobs on adobe.wd5.myworkdayjobs.com, mastercard on mastercard.wd1.myworkdayjobs.com. GET /api/jobs/results?q=cisco&offset=0 total 1,221 (all cisco.wd5.myworkdayjobs.com); q=adobe 288 (adobe.wd5.myworkdayjobs.com); q=mastercard 472 (mastercard.wd1.myworkdayjobs.com). POST https://careers.cisco.com/widgets (the reader's own body) 200, totalHits 1,221, sampled applyUrl on cisco.wd5.myworkdayjobs.com; careers.adobe.com 278 (adobe.wd5.myworkdayjobs.com); careers.mastercard.com 471 (mastercard.wd1.myworkdayjobs.com). /sitemap-pages.xml includes /explore/stripe and not /explore/cisco, /explore/adobe or /explore/mastercard. Code on main 337090d77: server/companySeoSources.ts:135-139 withinDomain/withinBoard, :172-174 evidenceFromBoard drops a job when !onDomain && boardIndex < 0; :127-131 boardUrlsFor phenom returns https://<host>/; server/jobSources/phenom.ts:122 keeps the site's own applyUrl; server/jobSources/sourceAdmission.ts:146-150 ADMITTED_PHENOM_HOSTS = careers.adobe.com, careers.cisco.com, careers.mastercard.com; server/companySeoSources.ts:257-300 readDirectory passes the selected source's unclosed catalog jobs to evidenceFromBoard. No row or open PR covers it (board 1,571 rows and open PRs checked 26 Dec 2026). Fix per packet docs/plans/COMPANY-phenom-jobs-empty.md: make evidenceFromBoard list a phenom board's own postings (accept the applyUrl when it is the employer's own apply target the board's own payload uses) while keeping the domain/board-path rule for every other provider and never accepting a caller link; keep the posting's own applyUrl, posted-date and dedupe rules, the phenom-1 source key, and a state ready document with up to 50 jobs and the true total; red-first tests in server/companySeoSources.test.ts. No change to the phenom reader, catalog, response schema, UI copy, data source, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking fairness. Packet docs/plans/COMPANY-phenom-jobs-empty.md."
+    },
+    {
+      "id": "REFER-request-verify-return",
+      "title": "A signed-in unverified referrer who opens the referral-request email link loses the waiting request at the verify gate (/referrer?request=<id> -> /verify -> /referrer-home or /referrer-setup), and the /referrer page's header Sign in drops the request too; carry a safe same-origin returnTo through both",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-request-verify-return.md",
+      "tier": 2,
+      "lane": "refer-request-verify-return",
+      "branch": "agent/queue/refer-request-verify-return",
+      "status": "todo",
+      "syncedTo": "D-1277",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/goal/goalAppShell.identity.test.tsx",
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/REFER-request-verify-return.md",
+        "docs/plans/tasks/1479-REFER-request-verify-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-085, D-515 stand-in, referrer journey focus; D-1269, D-919, D-973, D-437, D-153, D-434, D-200): live read 26 Dec 2026 (main 337090d77, live web and API e6b826bc5673c8d8b6bda9dbf4a4671610e9265c) at 1280x840 and 390x844, signed out, https://skipwait.me/referrer?request=123: header Sign in (desktop sidebar and phone header) href /refer?returnTo=%2Freferrer-setup, while Set up as a referrer and Preview incoming referral requests href /refer?returnTo=%2Freferrer%3Frequest%3D123. Code: GoalReferrer.tsx:326 builds doorHref = referDoorHref(currentPath) (keeps the query) and uses it at :86 and :485; GoalAppShell.tsx:71 renders the shell's signed-out Sign in as referDoorHref() with no argument and referrerSignIn.ts:19-20 defaults returnTo to /referrer-setup. Verify gate: GoalReferrer.tsx:104 builds verifyHref = inviteCompany ? /verify?company=<domain> : \"/verify\" and :109 links Verify your work email to it; GoalVerify.tsx:40,50 reads only invite and company (no returnTo) and the done panel :161 links Go to referrer home / Set up referring to /referrer-home or /referrer-setup, so a signed-in unverified account (a seeker account or a referrer between employers, the state REFER-verify-link-remaining D-919 routes to /verify) who opens /referrer?request=<id> verifies and lands on home or setup, not the waiting request. D-1269 REFER-door-arrival-return merged as 303fd65af (PR #5682) added referDoorSignInReturnTo in referrerSignIn.ts:34-39; this row reuses it. No row or open PR covers it (board 1,571 rows and open PRs checked 26 Dec 2026; REFER-door-arrival-return D-1269 PR #5682 owns the door's four links only and says do not change GoalSignInPage, GoalReferrer, GoalReferrerSetup; REFER-verify-link-remaining D-919 fixed which surfaces link to /verify, not what /verify returns to; REFER-inbox-home-stepup, REFER-otp-landing-repeat and REFER-mark-referred-phone cover other surfaces). Fix per packet docs/plans/REFER-request-verify-return.md: reuse referDoorSignInReturnTo/safeReturnTo in referrerSignIn.ts (keep /referrer?request=<n> for a positive safe integer request, else /referrer-setup); GoalAppShell header Sign in on a referrer surface passes the current path and query to referDoorHref; GoalVerifyGate verify link carries returnTo=/referrer?request=<id> (keeping company when present); GoalVerify reads a safe same-origin returnTo and uses it for the done panel primary link with the Review the request label when it targets a request; red-first tests in referrerSignIn.test.ts, goalAppShell.identity.test.tsx, referrerGoal.test.tsx and verifyGoal.test.tsx; live href readback at 1280 and 390 after release. No login, door, email, API, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "REFER-claimed-review-zero-files",
+      "title": "A pending claimed request whose resumes the seeker removed cannot be approved on /referrer?request=<id>: Approve stays disabled with 'A document is needed before approving this request.' and the page says a document is required before the request can be submitted",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-claimed-review-zero-files.md",
+      "tier": 2,
+      "lane": "refer-claimed-review-zero-files",
+      "branch": "agent/queue/refer-claimed-review-zero-files",
+      "status": "todo",
+      "syncedTo": "D-1279",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "docs/plans/REFER-claimed-review-zero-files.md",
+        "docs/plans/tasks/1479-REFER-claimed-review-zero-files.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, referrer journey sign-in/review/accept on desktop and phone; D-1263, D-1277, D-437, D-153, D-434, D-200): ASK-resume-remove (D-1263, PR #5641, merge 2737201df) lets a seeker remove their only resume from a live pending ask: DELETE /api/documents/:attachmentId (server/privateReferralRoutes.ts:842) and removeOwnedReferralAttachment (server/db.ts:1633) delete the row and object and keep the request in state, with no remaining-count or status check; the seeker's conversation offers Remove resume for each file (SeekerConversation.tsx:217-240). For a pending request buildClaimedAskDetailView (server/referrerAskView.ts:79-107) sends locked attachments (:95) and carries resumeRemoved only once accepted (:102), so the pending claimed review arrives with attachments: []. REFER-door-arrival-return (D-1269, PR #5682, merge 303fd65af) now carries an arrival link's request into sign-in as /referrer?request=<id> (client/src/lib/referrerSignIn.ts:29-38), so the referral-request email lands on this ClaimedReview screen. ClaimedReview.tsx:75-79 sets approveBlocked to 'A document is needed before approving this request.' when !attachments.length and :100 passes it to GoalButton disabledReason, so Approve can never fire; :247 renders 'A document is required before this request can be submitted.' for an already-submitted request. The server accepts with no attachment: POST /api/company-referrals/:requestId/review (server/privateReferralRoutes.ts:1916), /one-click-review (:1935) and /api/referrer-review-links/:linkToken/decision (:1980) check ethics + vouch only; queue accept (MyCompanyInbox.tsx:285) checks no count; email-review shows 'No files attached' (GoalEmailReviewAction.tsx:407) and enables Accept on vouch + ethics (:430-441); AskInviteLink.tsx:244 says 'No files are attached.' and allows claiming; GoalReferrerHome.tsx:115-131 omits the count at zero. Proof: temporary vitest render of ClaimedReview with attachments: [] shows '0 attached' and 'A document is required before this request can be submitted.', and after choosing 'I know their work' and ticking the official-process box Approve still has aria-disabled=true and clicking does not call onDecide (1/1 passed, main fa77198a3). Fix per packet: drop the !attachments.length branch from approveBlocked so Approve follows handedOff, vouch and ethics only; replace the :247 zero-file line with a truthful line such as 'No resume attached.'; keep the locked-file count, 'Resume ready after acceptance' and accepted-only resumeRemoved unchanged; red-first tests in claimedReview.test.tsx. No server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-zero-files.md."
+    },
+    {
+      "id": "EXPLORE-snapshot-copy",
+      "title": "The /explore static HTML still shows the old Kit copy and stale title: a seeker who searches a job title from the landing box sees 'Where would you love to work next? Start with a company.' and 'Explore companies' before the app renders 'Get referred.' and the results",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-snapshot-copy.md",
+      "tier": 2,
+      "lane": "explore-snapshot-copy",
+      "branch": "agent/queue/explore-snapshot-copy",
+      "status": "todo",
+      "syncedTo": "D-1275",
+      "dependsOn": [],
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "shared/publicRoutes.ts",
+        "client/src/pages/Explore.tsx",
+        "docs/plans/EXPLORE-snapshot-copy.md",
+        "docs/plans/tasks/1479-EXPLORE-snapshot-copy.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, seeker journey focus; D-1275, D-1168, D-394, D-437, D-153, D-434, D-200): live 25 Dec 2026 (web and API e6b826bc5673c8d8b6bda9dbf4a4671610e9265c): the landing search form is action=/explore method=get, so a title search lands on /explore?q=...; GET /explore?q=software+engineer returns 200, 27,720 bytes with <main data-skipwait-snapshot=\"explore\">, title 'Explore companies — skipwait.me', description 'Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.', h1 'Where would you love to work next?', 'Start with a company. We'll help you make a thoughtful ask.' and five launch-company links; the HTML contains neither 'software engineer' nor 'Get referred'. Client Explore.tsx:249 sets title 'Find a referral' and the directory description, :498 renders h1 'Get referred.' with 'Ask a verified employee. Your name and resume stay private until they accept.' and next step 'Search a job title, a company or paste a job link.'; shared/publicRoutes.ts:43 still declares title 'Explore companies' and the four launch names; scripts/prerender-public-pages.tsx:332-337 builds the old snapshot and scripts/prerenderPublicPages.test.ts:229 pins the old h1. Fix per packet: replace the /explore snapshot copy with the current goal UI copy, update the /explore title and description, align the client title/description, red-first prerender test; no search behaviour, results, directory, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EXPLORE-snapshot-copy.md."
+    },
+    {
+      "id": "SEO-remote-jobposting",
+      "title": "A 100% remote posting carries no JobPosting block at all: emit TELECOMMUTE plus the employer's own country, and stop the Ashby reader collapsing the board's location to 'Remote'",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-remote-jobposting.md",
+      "tier": 2,
+      "lane": "seo-remote-jobposting",
+      "branch": "agent/queue/seo-remote-jobposting",
+      "status": "todo",
+      "syncedTo": "D-871",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "functions/jobs/[id].ts",
+        "server/jobSources/ashby.ts",
+        "server/jobSources/ashby.test.ts",
+        "server/jobPageJsonLd.test.ts",
+        "docs/plans/SEO-remote-jobposting.md",
+        "docs/plans/tasks/1476-SEO-remote-jobposting.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, 26 Dec 2026, out of the validThrough work: 'a remote posting has no JobPosting block at all, so it has no datePosted, no validThrough and nothing for Google to index.' Measured live 26 Dec 2026: 35 postings sampled across eight boards (aleph, bosch, zomato, swisselect-ag, thought-machine, high-spirits-hospitality, surfly, andela), each page fetched and checked for the data-skipwait-jsonld element; 31 carry a block and 4 do not, all four aleph postings with locations ['Remote']; 18 of aleph's 23 postings are remote-only. Cause: functions/jobs/[id].ts:166-168 jobPageJsonLd returns null when postalAddresses(job.locations) is empty (D-871, not reopened), so the whole JobPosting element is absent and there is no node to carry a date. Spec read before writing any shape: Google Search Central JobPosting structured data, fetched 26 Dec 2026 from https://developers.google.com/search/docs/appearance/structured-data/job-posting (page reports publication 2026-09-08): jobLocationType TELECOMMUTE is required for 100% remote, jobLocation is not required when applicantLocationRequirements is present, applicantLocationRequirements requires at least one country, and TELECOMMUTE jobs must be fully remote. The country was already in the board's payload and our reader threw it away, so this is a bug rather than a judgement call about what country to claim: the Ashby board payload for aleph (https://api.ashbyhq.com/posting-api/job-board/aleph, fetched 26 Dec 2026) states location 'United States' and address.postalAddress.addressCountry 'United States' with workplaceType 'Remote', while our catalog stores locations ['Remote'] and rawLocation null, so the country is present upstream and the Ashby reader drops it. Fix: keep the board's location and address country in server/jobSources/ashby.ts, and add a branch in jobPageJsonLd that emits jobLocationType TELECOMMUTE with applicantLocationRequirements naming that country and no jobLocation; a remote posting that states no country still emits nothing, and the onsite block is unchanged. Red-first tests for the three cases plus the reader. Measure block coverage on the same eight-board sample after deploy and name the aleph count. Two numbers this row does not have and must not claim: the catalog-wide count of postings with no block (the eight-board sample is not the catalog, and the other four sampled boards had zero remote-only postings), and how often a board states a remote role with no country at all, which is the set that still emits nothing after the reader fix; measure both after the reader change and put them in the row before claiming any coverage win. Packet docs/plans/SEO-remote-jobposting.md."
+    },
+    {
+      "id": "JOBS-workday-count-unobservable",
+      "title": "A Workday board larger than the cap cannot be counted from the site: the listing says exactly 2,000 and reads as a size, so say on the response when a board's pass ended at the cap",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-workday-count-unobservable.md",
+      "tier": 2,
+      "lane": "jobs-workday-count-unobservable",
+      "branch": "agent/queue/jobs-workday-count-unobservable",
+      "status": "todo",
+      "syncedTo": "D-1283",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobCatalogRoutes.ts",
+        "server/jobSources/workday.ts",
+        "shared/jobCatalog.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "server/jobSources/workday.test.ts",
+        "docs/plans/JOBS-workday-count-unobservable.md",
+        "docs/plans/tasks/1477-JOBS-workday-count-unobservable.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, 26 Dec 2026, closing the overnight genpact question: our public API cannot show the size of our own largest boards. Measured live 26 Dec 2026: GET /api/companies/genpact/jobs paged from cursor 0 to null returns 40 pages of 50 = 2,000 jobs, the last page is cursor=1950 with nextCursor null and there is no page 2,001; the same call reports total 2000, completeness complete, provider workday. Cause: server/jobSources/workday.ts:50 WORKDAY_TOTAL_CAP = 2000 and :314 ends the pass at that offset, recording the end as cap because a board of exactly the cap cannot be told from a truncated one, while the board's own total is capped at the same number (workday.ts:9); server/jobCatalogRoutes.ts:805 listCatalogJobs returns every row the company holds and the route pages over it, so the listing is honest about the catalog and the catalog is bounded by what a pass can read. Consequence: for a board larger than the cap the site cannot say whether it has 2,000 or 2,117 open, which is why the 25-26 Dec genpact oscillation (2,117 open, repeated window ended the pass, 255 closed, 100 re-added) could not be settled from outside. Fix: an additive field on the source block saying the last pass ended at the cap (passEndedAt cap, or truncatedByCap), plus the same fact in the page copy where the count is stated, keeping every existing key and its meaning for older clients; no change to the cap, the reader's paging, the sweep's writes, the jobs, their order or the facets. Red-first test for a capped board and an uncapped one, live readback on genpact. Packet docs/plans/JOBS-workday-count-unobservable.md. Stamped D-1283, the decision this row needed: the cap is ours, and a listing whose pass ended at it must say so. D-1283 was written for this row and the reader's comment now references it."
     }
   ]
 }

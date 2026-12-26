@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "ci-journeys-server-gate",
   "branch": "agent/queue/ci-journeys-server-gate",
-  "status": "todo",
-  "syncedTo": "D-1275",
+  "status": "done",
+  "syncedTo": "D-1278",
   "dependsOn": [],
   "owns": [
     ".github/workflows/ci.yml",

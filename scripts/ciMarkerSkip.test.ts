@@ -664,3 +664,39 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
     expect(runnableOf(jobBlock(E2E_JOB))).not.toContain("docs_only");
   });
 });
+
+// CI-journeys-server-gate (26 Dec 2026): the journeys run the real built server (dist/index.js)
+// against MySQL built by scripts/e2e-server.mjs prepare from drizzle/ and drizzle/deploy/. A
+// server/ or drizzle/ change can break every journey while the pull request's required
+// `e2e journeys` check reads green (#5586, #5656), so those paths must select the journeys on
+// a branch push.
+describe("CI-journeys-server-gate: server and deploy-migration changes run the journeys", () => {
+  function journeyPathPattern(): RegExp {
+    const step = stepNamed(E2E_SHARD_JOB, "Does this change reach a journey?");
+    const match = /grep -Eq '([^']+)'/.exec(step);
+    if (!match) throw new Error("the journey filter step must carry its grep -Eq path regex");
+    return new RegExp(match[1]);
+  }
+
+  it("selects the journeys for a server or deploy-migration change", () => {
+    const pattern = journeyPathPattern();
+    for (const file of [
+      "server/jobSources/catalogSyncStore.ts",
+      "drizzle/schema.ts",
+      "drizzle/deploy/0191_catalog_job_last_full_read.sql",
+    ]) {
+      expect(pattern.test(file), `${file} must select the journeys`).toBe(true);
+    }
+  });
+
+  it("still skips the journeys for docs, a root markdown file and another workflow", () => {
+    const pattern = journeyPathPattern();
+    for (const file of [
+      "docs/plans/CI-speed-dec17.md",
+      "README.md",
+      ".github/workflows/deploy-api.yml",
+    ]) {
+      expect(pattern.test(file), `${file} must not select the journeys`).toBe(false);
+    }
+  });
+});

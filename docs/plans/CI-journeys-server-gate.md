@@ -1,6 +1,6 @@
 # CI-journeys-server-gate: a pull request that touches `server/` or `drizzle/` runs the e2e journeys
 
-**Registration only · 25 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-ci-journeys-server-20261225.md) · `agent/queue/ci-journeys-server-gate` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 25 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [D-1278](../decisions/D-1278.md) · `agent/queue/ci-journeys-server-gate` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A server or database-migration change goes green on its pull request with the journeys skipped, then breaks the journeys on main, holding every landing and deploy until a red-main fix lands. The PR's own required `e2e journeys` check should mean the journeys ran.
 
@@ -50,4 +50,4 @@ Out of scope: no runtime product, schema, migration, switch, environment key, de
 
 ## Status
 
-- CI-journeys-server-gate: todo — registered by CEO review (D-PENDING, 25 Dec 2026) — DeepSeek V4.1 Flash 1214 Free · ce14 — no implementation yet.
+- CI-journeys-server-gate: done — 569414598 — DeepSeek V4.1 Flash 1214 · 177a, 2026-12-26 — added `server/` and `drizzle/` to the journey path filter in `.github/workflows/ci.yml` (the journeys run `dist/index.js` built from `server/` against MySQL built by `scripts/e2e-server.mjs prepare` from `drizzle/` and `drizzle/deploy/`), updated the comment and skipped-journey message, kept `docs/`, other workflows and `functions/` out; red-first pin in `scripts/ciMarkerSkip.test.ts` (52/52 pass); `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh` and `node scripts/check-deploy-triggers.mjs` pass; exact-head CI runs all four e2e shards.
