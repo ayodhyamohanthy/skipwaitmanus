@@ -263,9 +263,12 @@ export function defaultCompanySeoService(): CompanySeoService {
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),
-    // Closed codes only: no domain, query, person or provider body reaches the error tracker.
+    // Closed codes only: no domain, query, person or provider body reaches the error tracker. The reason is the
+    // closed code the refresh already returned, so the message says why without naming what it was about.
     record: event => {
-      if (event.outcome === "error") captureServerError(new Error("Company SEO refresh failed"), { lane: "company-seo", kind: event.kind });
+      if (event.outcome !== "error") return;
+      const message = event.reason ? `Company SEO refresh failed: ${event.reason}` : "Company SEO refresh failed";
+      captureServerError(new Error(message), { lane: "company-seo", kind: event.kind });
     },
   });
   return defaultService;

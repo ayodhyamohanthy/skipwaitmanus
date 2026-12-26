@@ -25,7 +25,7 @@ import { saveReferrerPreferences } from "@/components/referrer-home/referrerData
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referDoorHref } from "@/lib/referrerSignIn";
+import { referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import { normalizeAlertDomain } from "@shared/alerts";
@@ -100,8 +100,12 @@ function GoalOverview({ onPreviewAsks, nextHref }: { onPreviewAsks?: () => void;
 }
 
 /** The one commit for a signed-in account the server has not verified yet. D-064: a coverage invite link keeps its banner and company context. */
-function GoalVerifyGate({ inviteCompany, inviteCode }: { inviteCompany?: string; inviteCode?: string }) {
-  const verifyHref = inviteCompany ? `/verify?company=${encodeURIComponent(inviteCompany)}` : "/verify";
+function GoalVerifyGate({ inviteCompany, inviteCode, returnTo }: { inviteCompany?: string; inviteCode?: string; returnTo?: string }) {
+  const params = new URLSearchParams();
+  if (inviteCompany) params.set("company", inviteCompany);
+  if (returnTo) params.set("returnTo", returnTo);
+  const query = params.toString();
+  const verifyHref = query ? `/verify?${query}` : "/verify";
   return (
     <section className="mt-6 max-w-[640px]">
       {inviteCompany ? <div className="mb-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
@@ -324,6 +328,8 @@ export default function GoalReferrer() {
   const params = new URLSearchParams(search);
   const currentPath = `${location}${search ? `?${search}` : ""}`;
   const doorHref = referDoorHref(currentPath);
+  // REFER-request-verify-return (D-1281): the verify gate carries a waiting request through /verify.
+  const verifyReturnTo = referrerPageReturnTo(currentPath);
   const { isSignedIn, getToken } = useAuth();
   const queryClient = useQueryClient();
   const access = useReferrerAccess();
@@ -465,7 +471,7 @@ export default function GoalReferrer() {
     if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview nextHref={doorHref} />;
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
-    if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} />;
+    if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} returnTo={verifyReturnTo === "/referrer-setup" ? undefined : verifyReturnTo} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
     return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
