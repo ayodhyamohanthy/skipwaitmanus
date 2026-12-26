@@ -38,16 +38,15 @@ class ErrorBoundary extends Component<Props, State> {
     // on the error screen. The same predicate the lazy wrapper uses, through the same once-per-session guard: at
     // most one reload per tab session, never while offline, and a genuine bug of this shape costs that one reload
     // and then the screen, which is the trade this guard already makes everywhere else.
-    if (needsReload(error) || isEmptyNamespaceRead(error)) reloadOnceForStaleChunk();
+    // Only the shape the guard could not see before: a chunk that failed to load already has its own path (the
+    // lazy wrapper reloads, and Try again reloads below), so asking again here would reload twice.
+    if (!needsReload(error) && isEmptyNamespaceRead(error)) reloadOnceForStaleChunk();
   }
 
   private retry = () => {
-    if (needsReload(this.state.error) || isEmptyNamespaceRead(this.state.error)) {
-      if (reloadOnceForStaleChunk()) return;
-      window.location.reload();
-      return;
-    }
-    this.setState({ error: null });
+    if (needsReload(this.state.error)) window.location.reload();
+    else if (isEmptyNamespaceRead(this.state.error) && reloadOnceForStaleChunk()) return;
+    else this.setState({ error: null });
   };
 
   render() {

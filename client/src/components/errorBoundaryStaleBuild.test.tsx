@@ -25,9 +25,9 @@ describe("ErrorBoundary and a stale entry", () => {
     expect(reloadOnce).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for the same reload when the page file itself is gone", () => {
-    renderBoom(new Error("Failed to fetch dynamically imported module: /assets/ReferralConversation-ClysMQYf.js"));
-    expect(reloadOnce).toHaveBeenCalledTimes(1);
+  it("leaves a page file that failed to load on its own path, which already reloads", () => {
+    renderBoom(new TypeError("Failed to fetch dynamically imported module: /assets/ReferralConversation-ClysMQYf.js"));
+    expect(reloadOnce).not.toHaveBeenCalled();
   });
 
   it("leaves a genuine render error on the error screen", () => {
