@@ -1707,43 +1707,57 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         });
         return expiresAt === null ? null : new Date(expiresAt).toISOString();
       };
-      const blockedMine = await blockedRequestIds(identity.account.id, listed);
-      let requests: Array<Record<string, unknown>> = await attachCompanyIdentities((listed as Array<Record<string, unknown>>).filter(row => !blockedMine.has(Number(row.id))).map((row): Record<string, unknown> => ({ ...withParsedJobFunction(row), expiresAt: toExpiresAt(row) })), row => row.companyDomain, lookupCompanies);
-      if (process.env.BYOR_LINK_ENABLED === "true") {
-        const waitingForInvite = (row: Record<string, unknown>) => row.status === "pending" && (row.waitingForCoverage === true || row.waitingForCoverage === 1) && row.referrerId == null;
-        // Item 12/27: the insider already took the ask, so the row is no longer waiting but still shows its delivered line.
-        const takenByReferrer = (row: Record<string, unknown>) => row.status === "pending" && row.referrerId != null;
-        const inviteIds = requests.filter(row => waitingForInvite(row) || takenByReferrer(row)).map(row => Number(row.id)).filter(id => Number.isInteger(id) && id > 0);
-        if (inviteIds.length) {
-          try {
-            const listInvites = deps.listAskInvitesForRequests ?? (await import("./askInvites")).listAskInvitesForRequests;
-            const invites = await listInvites(identity.account.id, inviteIds);
-            requests = requests.map(row => {
-              const requestId = Number(row.id);
-              if (!Number.isInteger(requestId)) return row;
-              const invite = invites.get(requestId);
-              if (!invite) return row;
-              // A non-waiting row only ever projects the delivered state; an active or claimed link cannot describe it.
-              if (!waitingForInvite(row) && !(takenByReferrer(row) && invite.state === "delivered")) return row;
-              return { ...row, askInvite: { state: invite.state, createdAt: invite.createdAt, expiresAt: invite.expiresAt } };
-            });
-          } catch (error) { captureServerError(error, { area: "ask_invite_mine_projection" }); }
-        }
-      }
+      // BUG-5711: the block check and the company-identity lookup are independent of each other; start them
+      // together instead of one round trip after the other on the path the /requests primary action waits for.
+      const mappedListed = (listed as Array<Record<string, unknown>>).map((row): Record<string, unknown> => ({ ...withParsedJobFunction(row), expiresAt: toExpiresAt(row) }));
+      const [blockedMine, identified] = await Promise.all([
+        blockedRequestIds(identity.account.id, listed),
+        attachCompanyIdentities(mappedListed, row => row.companyDomain, lookupCompanies),
+      ]);
+      let requests: Array<Record<string, unknown>> = identified.filter(row => !blockedMine.has(Number(row.id)));
+      const waitingForInvite = (row: Record<string, unknown>) => row.status === "pending" && (row.waitingForCoverage === true || row.waitingForCoverage === 1) && row.referrerId == null;
+      // Item 12/27: the insider already took the ask, so the row is no longer waiting but still shows its delivered line.
+      const takenByReferrer = (row: Record<string, unknown>) => row.status === "pending" && row.referrerId != null;
       // REFER-coverage-invite-sender (D-1004): the waiting request already holds an active company-coverage
       // invitation; project its code to its owner only, never to a covered, non-waiting or other user's row.
       const coverageEligible = (row: Record<string, unknown>) => row.status === "pending" && (row.waitingForCoverage === true || row.waitingForCoverage === 1) && row.referrerId == null;
+      const inviteIds = process.env.BYOR_LINK_ENABLED === "true"
+        ? requests.filter(row => waitingForInvite(row) || takenByReferrer(row)).map(row => Number(row.id)).filter(id => Number.isInteger(id) && id > 0)
+        : [];
       const coverageIds = requests.filter(coverageEligible).map(row => Number(row.id)).filter(id => Number.isInteger(id) && id > 0);
-      if (coverageIds.length) {
+      // BUG-5711: the optional invite and coverage-code projections are independent reads; start them together.
+      const readInvites = async () => {
+        if (!inviteIds.length) return null;
+        try {
+          const listInvites = deps.listAskInvitesForRequests ?? (await import("./askInvites")).listAskInvitesForRequests;
+          return await listInvites(identity.account.id, inviteIds);
+        } catch (error) { captureServerError(error, { area: "ask_invite_mine_projection" }); return null; }
+      };
+      const readCoverageCodes = async () => {
+        if (!coverageIds.length) return null;
         try {
           const listCodes = deps.listCoverageInviteCodesForRequests ?? (await import("./db")).listActiveCoverageInviteCodesForRequests;
-          const codes = await listCodes(identity.account.id, coverageIds);
-          requests = requests.map(row => {
-            if (!coverageEligible(row)) return row;
-            const code = codes.get(Number(row.id));
-            return typeof code === "string" && code ? { ...row, coverageInviteCode: code } : row;
-          });
-        } catch (error) { captureServerError(error, { area: "coverage_invite_mine_projection" }); }
+          return await listCodes(identity.account.id, coverageIds);
+        } catch (error) { captureServerError(error, { area: "coverage_invite_mine_projection" }); return null; }
+      };
+      const [invites, codes] = await Promise.all([readInvites(), readCoverageCodes()]);
+      if (invites) {
+        requests = requests.map(row => {
+          const requestId = Number(row.id);
+          if (!Number.isInteger(requestId)) return row;
+          const invite = invites.get(requestId);
+          if (!invite) return row;
+          // A non-waiting row only ever projects the delivered state; an active or claimed link cannot describe it.
+          if (!waitingForInvite(row) && !(takenByReferrer(row) && invite.state === "delivered")) return row;
+          return { ...row, askInvite: { state: invite.state, createdAt: invite.createdAt, expiresAt: invite.expiresAt } };
+        });
+      }
+      if (codes) {
+        requests = requests.map(row => {
+          if (!coverageEligible(row)) return row;
+          const code = codes.get(Number(row.id));
+          return typeof code === "string" && code ? { ...row, coverageInviteCode: code } : row;
+        });
       }
       record({ actorUserId: identity.account.id, action: "company_referral.seeker_home_viewed", outcome: "success", resourceType: "request_home", metadata: { requestCount: requests.length, expiredCount: expiredRequestIds.length } });
       const [slots, hasEverAsked] = await Promise.all([slotsRead, historyRead]);

@@ -115,3 +115,61 @@ to 1,201–1,204 ms; the same `Read update` link to the same conversation went f
 to 3,800–3,832 ms. The route regression failed twice on the serialized read order before the fix.
 This proves one avoidable delay, not the cause of the entire 17.9 s live sample. The issue stays
 open for matching live QA on a release containing the change (D-409).
+
+## BUG-5711: remaining serial reads in `/mine` on slow database answers (26 Dec 2026)
+
+The live [network QA run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51906978456)
+(schedule, 26 Dec 06:06 UTC, web `27f82cfe` · API `b31b8b21`) measured the `/requests` next-step
+action usable at **6,439 ms** at 390px against the 5,000 ms budget (LCP 2,144 ms). Every other route
+in the same run stayed inside budget (`/sign-in` commit 3,936 ms, `/explore` 3,914 ms, `/jobs`
+4,469 ms), and the previous scheduled run on the same path measured 4,581 ms
+([51831562892](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51831562892)); the
+scheduled runs since 22 Dec had measured 3,479–4,581 ms.
+
+### What the page waits for
+
+The `/requests` primary action (`[aria-labelledby="requests-next-step"] [data-g-primary="true"]`)
+renders when `GET /api/company-referrals/mine` and `auth.me` resolve. Both reads are started at HTML
+parse by `sw-prefetch.js`; in the local production-flag build the button is usable 36–50 ms after the
+`/mine` answer arrives (2,909 / 2,926 ms at the harness's 200 ms API answer; 4,720 / 4,662 ms with
+the API answer raised to 2,000 ms). So the action's usable time follows `/mine`'s answer one for one.
+
+### The remaining serial reads
+
+After BUG-4774 overlapped the slot and history reads with the list, the `/mine` path still awaited
+its independent reads one after another:
+
+- `getOpenAskSlots`: the wallet, the sandbox-email lookup and the open-ask count (3 round trips);
+- `listJobSeekerCompanyReferrals`: the unread-message count after the list, then the pass, attachment,
+  people, reconfirm-event and held-flag reads one after another, with the held flag's claim and
+  allocation reads in series (8);
+- the route: the block check before the company-identity lookup, and the ask-invite projection before
+  the coverage-code projection (4).
+
+**15 serial DB round trips** for a seeker with pending and accepted rows; each is one more wait on a
+slow database. The same reads are now started together (`Promise.all`) after the orderings that
+matter (expiry reconciliation first; the list before its per-row reads):
+
+**5 serial slots** — list ‖ unread count; the five per-row reads together; the slot count ‖ wallet ‖
+sandbox email; block check ‖ company names; invite projection ‖ coverage-code projection. Every
+fallback stays: an unavailable slots/history read, an unavailable block check (503), a failed held
+flag read (warning + no flags) and a failed projection (logged, row shown plain) behave as before.
+
+### Tests
+
+- `server/seekerRequestsParallelReads.test.ts`: a fixture drizzle database that only answers when its
+  gate opens; `getOpenAskSlots` and `listJobSeekerCompanyReferrals` must have every independent read
+  started before any answers. Both tests fail on the pre-fix code (timing out with only the first read
+  started) and pass after.
+- `server/askExpiryRoutes.test.ts`: the block check ‖ company lookup and invite ‖ coverage-code reads
+  must both start before either answers; fails on the pre-fix handler.
+- The existing `/mine`, expiry, held-ask, reconfirm, coverage-invite and block suites pass.
+
+### Unverified
+
+Local synthetic measurements only: the live 6,439 ms sample is not reproduced by the local harness
+(2,909 / 2,926 ms at the 200 ms API answer; 4,720 / 4,662 ms at 2,000 ms), on a production-flag
+build of `b942d35fe` (the deployed `VITE_*` set from `/build-info.json`, entry 643 KB decoded like
+live). Raw summaries: `design/goal-ui/captures/perf-requests-usable/bug-5711/`. Live acceptance is a
+matching `network-seeker` `/requests` run inside budget on a release containing this change; the QA
+filer closes #5711 on that pass (D-409).

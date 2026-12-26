@@ -1,0 +1,317 @@
+{
+  "source": {
+    "head": "f3671c45359ce4e74700b725b2e25a7fef465c1a",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "f09c1e5a17740764b194c5db817cb81a8960d4963881aa9cd856ed9bf73b9831",
+  "shellGraph": {
+    "modules": [
+      {
+        "file": "assets/MyRequests-DCAvT9wL.js",
+        "brotliBytes": 7266
+      },
+      {
+        "file": "assets/requestSharing-Csl4U80Q.js",
+        "brotliBytes": 1523
+      },
+      {
+        "file": "assets/GoalAppShell-ghx6PWDi.js",
+        "brotliBytes": 2020
+      },
+      {
+        "file": "assets/useReferrerAccess-m9OZzc4C.js",
+        "brotliBytes": 783
+      },
+      {
+        "file": "assets/usePersistFn-CoI19n76.js",
+        "brotliBytes": 135
+      },
+      {
+        "file": "assets/referrerApi-BvW92IEN.js",
+        "brotliBytes": 2457
+      },
+      {
+        "file": "assets/useCreditBalance-BiuUs_lC.js",
+        "brotliBytes": 8314
+      },
+      {
+        "file": "assets/pageTitle-B5-Erp1Y.js",
+        "brotliBytes": 464
+      },
+      {
+        "file": "assets/search-Bz9PdD39.js",
+        "brotliBytes": 142
+      },
+      {
+        "file": "assets/send-D6TuQ8lm.js",
+        "brotliBytes": 205
+      },
+      {
+        "file": "assets/bell-QQh4WPdt.js",
+        "brotliBytes": 159
+      },
+      {
+        "file": "assets/inbox-D-MoZH35.js",
+        "brotliBytes": 207
+      },
+      {
+        "file": "assets/share-2-F_EOLQcf.js",
+        "brotliBytes": 207
+      },
+      {
+        "file": "assets/GoalNum-7gvyIUfY.js",
+        "brotliBytes": 154
+      },
+      {
+        "file": "assets/index-BUHL2v21.js",
+        "brotliBytes": 84
+      },
+      {
+        "file": "assets/arrow-left-CqT0bajA.js",
+        "brotliBytes": 135
+      },
+      {
+        "file": "assets/GoalClaimOfferButton-DVGJ4TRI.js",
+        "brotliBytes": 2256
+      },
+      {
+        "file": "assets/earlyBirdOffer-sJ13OqV1.js",
+        "brotliBytes": 480
+      },
+      {
+        "file": "assets/planFamily-P55UIck4.js",
+        "brotliBytes": 1180
+      },
+      {
+        "file": "assets/subscriptionManagement-BFNn0aZg.js",
+        "brotliBytes": 1292
+      },
+      {
+        "file": "assets/billingCatalog-DaGw6XoT.js",
+        "brotliBytes": 1924
+      },
+      {
+        "file": "assets/planCatalog-NNHCw2sS.js",
+        "brotliBytes": 1184
+      },
+      {
+        "file": "assets/iso-BJwRVAw5.js",
+        "brotliBytes": 77
+      },
+      {
+        "file": "assets/x-BbWf3zBP.js",
+        "brotliBytes": 126
+      },
+      {
+        "file": "assets/GoalListRow-Cv2YIF_x.js",
+        "brotliBytes": 1219
+      },
+      {
+        "file": "assets/GoalStates-DnlQZl5_.js",
+        "brotliBytes": 512
+      },
+      {
+        "file": "assets/GoalStatus-rFadcDwU.js",
+        "brotliBytes": 607
+      },
+      {
+        "file": "assets/threadModel-DLpmeOQQ.js",
+        "brotliBytes": 1212
+      },
+      {
+        "file": "assets/goalFlags-DxsgeO6s.js",
+        "brotliBytes": 31
+      },
+      {
+        "file": "assets/moneyCopy-D9ndfVDL.js",
+        "brotliBytes": 2201
+      },
+      {
+        "file": "assets/referral-WPYz5tUA.js",
+        "brotliBytes": 1112
+      },
+      {
+        "file": "assets/inboxThreads-Bn6-aN6C.js",
+        "brotliBytes": 2323
+      },
+      {
+        "file": "assets/openAskSlots-Dz3cwXG0.js",
+        "brotliBytes": 727
+      },
+      {
+        "file": "assets/requestsApi-BygExMms.js",
+        "brotliBytes": 1388
+      },
+      {
+        "file": "assets/askInvites-BjP7liPw.js",
+        "brotliBytes": 485
+      },
+      {
+        "file": "assets/acceptedAskCost-B4G6fMEm.js",
+        "brotliBytes": 527
+      },
+      {
+        "file": "assets/supplyReward-DQx-Do8a.js",
+        "brotliBytes": 593
+      },
+      {
+        "file": "assets/openToReferrals-DdvxjkI9.js",
+        "brotliBytes": 1368
+      },
+      {
+        "file": "assets/askNote-ZT9gu4ul.js",
+        "brotliBytes": 114
+      },
+      {
+        "file": "assets/jobFunctions-CZH6QrWU.js",
+        "brotliBytes": 438
+      },
+      {
+        "file": "assets/coerce-DaDjHvlF.js",
+        "brotliBytes": 78
+      },
+      {
+        "file": "assets/referralCircles-MOzqqOyU.js",
+        "brotliBytes": 986
+      },
+      {
+        "file": "assets/ownEmployer-B2ydjHAO.js",
+        "brotliBytes": 385
+      },
+      {
+        "file": "assets/useSlowLoad-Dap4CcAg.js",
+        "brotliBytes": 294
+      },
+      {
+        "file": "assets/TrustScoreCard-wKS8_hH2.js",
+        "brotliBytes": 1050
+      },
+      {
+        "file": "assets/useOnlineStatus-DSHGi9el.js",
+        "brotliBytes": 185
+      },
+      {
+        "file": "assets/twoSidedScoring-6e4qHWRF.js",
+        "brotliBytes": 731
+      },
+      {
+        "file": "assets/flags-DdfOivG2.js",
+        "brotliBytes": 138
+      },
+      {
+        "file": "assets/SkippyEntry-Bzyv65na.js",
+        "brotliBytes": 351
+      },
+      {
+        "file": "assets/skippyAccess-Ce5lJZGX.js",
+        "brotliBytes": 442
+      },
+      {
+        "file": "assets/lock-keyhole-CUnJWD04.js",
+        "brotliBytes": 191
+      },
+      {
+        "file": "assets/plus-BdX7amaO.js",
+        "brotliBytes": 125
+      }
+    ],
+    "styles": [
+      {
+        "file": "assets/index-BCqZ4G-_.css",
+        "brotliBytes": 39721
+      }
+    ],
+    "moduleCount": 52,
+    "styleCount": 1,
+    "moduleBrotliBytes": 52587,
+    "styleBrotliBytes": 39721
+  },
+  "summary": {
+    "landing": {
+      "samples": 2,
+      "green": 0,
+      "lcpMs": [
+        4544,
+        4544
+      ],
+      "meanLcpMs": 4544,
+      "commitMs": [
+        4582,
+        4576
+      ],
+      "meanCommitMs": 4579
+    },
+    "shell": {
+      "samples": 2,
+      "green": 0,
+      "lcpMs": [
+        2768,
+        2692
+      ],
+      "meanLcpMs": 2730,
+      "commitMs": [
+        2909,
+        2926
+      ],
+      "meanCommitMs": 2918
+    }
+  },
+  "contentParity": {
+    "390": true,
+    "1280": true
+  },
+  "waterfall": {
+    "landing": {
+      "entry": {
+        "path": "/assets/index-Ckqp_kkQ.js",
+        "startMs": 190,
+        "endMs": 2522,
+        "durationMs": 2331
+      },
+      "myRequestsChunk": {
+        "path": "/assets/MyRequests-DCAvT9wL.js",
+        "startMs": 2747,
+        "endMs": 3084,
+        "durationMs": 337
+      },
+      "authMe": {
+        "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+        "startMs": 388,
+        "endMs": 789,
+        "durationMs": 401
+      },
+      "mine": {
+        "path": "/api/company-referrals/mine",
+        "startMs": 388,
+        "endMs": 1097,
+        "durationMs": 709
+      }
+    },
+    "shell": {
+      "entry": {
+        "path": "/assets/index-Ckqp_kkQ.js",
+        "startMs": 204,
+        "endMs": 2045,
+        "durationMs": 1840
+      },
+      "myRequestsChunk": {
+        "path": "/assets/MyRequests-DCAvT9wL.js",
+        "startMs": 205,
+        "endMs": 581,
+        "durationMs": 376
+      },
+      "authMe": {
+        "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+        "startMs": 485,
+        "endMs": 2584,
+        "durationMs": 2099
+      },
+      "mine": {
+        "path": "/api/company-referrals/mine",
+        "startMs": 486,
+        "endMs": 2864,
+        "durationMs": 2377
+      }
+    }
+  }
+}

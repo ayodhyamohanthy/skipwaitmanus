@@ -70,6 +70,45 @@ describe("ask expiry routes", () => {
     expect(result.body).not.toHaveProperty("slots");
   });
 
+  // BUG-5711 (Refs #5711): the /requests primary action waits on this handler, so its independent reads must
+  // start together instead of one round trip after another when the database answers slowly.
+  it("starts the block check and company names together, and the invite and coverage-code reads together", async () => {
+    const waitingRow = { ...freshRow, waitingForCoverage: true };
+    const blocked = Promise.withResolvers<Set<number>>();
+    const invites = Promise.withResolvers<Map<number, { state: "active"; createdAt: string; expiresAt: string }>>();
+    const codes = Promise.withResolvers<Map<number, string>>();
+    const calls: string[] = [];
+    vi.stubEnv("BYOR_LINK_ENABLED", "true");
+    try {
+      const app = setup({
+        listJobSeekerCompanyReferrals: async () => [waitingRow],
+        reconcileExpiredPendingReferrals: async () => ({ expiredRequestIds: [] }),
+        getOpenAskSlots: async () => ({ plan: "free" as const, planLabel: "Free", open: 0, cap: 3, full: false, nextPlan: null }),
+        hasEverCreatedReferralRequest: async () => true,
+        getBlockedReferralRequestIds: async () => { calls.push("blocked"); return blocked.promise; },
+        resolveCompanyIdentities: async () => { calls.push("companies"); return new Map(); },
+        listAskInvitesForRequests: async () => { calls.push("invites"); return invites.promise; },
+        listCoverageInviteCodesForRequests: async () => { calls.push("codes"); return codes.promise; },
+      });
+      const response = request(app).get("/api/company-referrals/mine").set("x-test-user", "seeker").then(result => result);
+      try {
+        // The block check and the company directory lookup are independent; both start before either answers.
+        await vi.waitFor(() => expect([...calls].sort()).toEqual(["blocked", "companies"]));
+        blocked.resolve(new Set<number>());
+        // The two optional projections are independent of each other; both start before either answers.
+        await vi.waitFor(() => expect([...calls].sort()).toEqual(["blocked", "codes", "companies", "invites"]));
+      } finally {
+        blocked.resolve(new Set<number>());
+        invites.resolve(new Map());
+        codes.resolve(new Map());
+      }
+      const result = await response;
+      expect(result.status).toBe(200);
+      expect(result.body.requests[0]).not.toHaveProperty("askInvite");
+      expect(result.body.requests[0]).not.toHaveProperty("coverageInviteCode");
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("fails open when reconciliation throws: listing still succeeds", async () => {
     const app = setup({
       listJobSeekerCompanyReferrals: async () => [freshRow],

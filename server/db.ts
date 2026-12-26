@@ -4329,27 +4329,54 @@ export async function reconcileExpiredPendingReferrals(userId: number, nowMs: nu
 /** The caller's open-ask slots: their own slot-holding asks (pending, unexpired, not waiting, D-061) against the plan cap. */
 export async function getOpenAskSlots(userId: number, nowMs: number = Date.now()): Promise<OpenAskSlots> {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  const entitlements = await getSeekerEntitlements(userId, new Date(nowMs));
+  // BUG-5711: the wallet, the sandbox-email check and the open-ask count are independent of one another.
+  // Start them together: the /requests primary action waits on this read, so every serial round trip here is
+  // time the button is not yet usable.
   // D-393 (a): the sandbox demo seeker has no slot limit, so its covered asks hold no plan slot and the meter
   // never reads full ("Open requests 13 of 3", issue #5214). The creation response already reports 0 for it.
-  const [seeker] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  const [entitlements, seekerRows, countRows] = await Promise.all([
+    getSeekerEntitlements(userId, new Date(nowMs)),
+    db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1),
+    db.select({ open: count() }).from(referralRequests).where(openAskCondition(userId, nowMs)),
+  ]);
+  const seeker = seekerRows[0];
   if (isSandboxSeeker(seeker?.email)) return openAskSlots(entitlements, 0);
-  const [row] = await db.select({ open: count() }).from(referralRequests).where(openAskCondition(userId, nowMs));
-  return openAskSlots(entitlements, Number(row?.open ?? 0));
+  return openAskSlots(entitlements, Number(countRows[0]?.open ?? 0));
 }
 
 const REFERRER_REVEALED_STATUSES: string[] = ["approved", "intro_made", "interview", "offer", "closed"];
 
 export async function listJobSeekerCompanyReferrals(userId: number) {
   const db = await getDb(); if (!db) return [];
-  const rows = await db.select({ id: referralRequests.id, title: referralDisplayTitle, pitch: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, compensation: jobs.compensation, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, coverageVisibleAt: referralRequests.coverageVisibleAt, coverageHeldAt: referralRequests.coverageHeldAt, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, attachmentCount: count(referralAttachments.id) }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(referralAttachments, eq(referralAttachments.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)).groupBy(referralRequests.id, jobs.title, jobs.referralRoleTitle, referralRequests.personalPitch, jobs.targetRoleUrl, jobs.company, jobs.jobFunction, jobs.compensation, referralRequests.status, referralRequests.referrerId, referralRequests.waitingForCoverage, referralRequests.coverageVisibleAt, referralRequests.coverageHeldAt, referralRequests.referrerMessage, referralRequests.createdAt, referralRequests.updatedAt).orderBy(desc(referralRequests.updatedAt));
-  const unreadRows = await db.select({ requestId: messages.referralRequestId, unreadMessageCount: count(messages.id) }).from(messages).where(and(eq(messages.recipientId, userId), isNull(messages.readAt))).groupBy(messages.referralRequestId);
+  // BUG-5711: the list and every per-row read below are independent of each other once reconciliation is done
+  // (the route awaits reconciliation first). Start them together instead of one round trip after another: the
+  // /requests primary action waits on this list, so each serial read here is time the button is not usable.
+  const [rows, unreadRows] = await Promise.all([
+    db.select({ id: referralRequests.id, title: referralDisplayTitle, pitch: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, compensation: jobs.compensation, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, coverageVisibleAt: referralRequests.coverageVisibleAt, coverageHeldAt: referralRequests.coverageHeldAt, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, attachmentCount: count(referralAttachments.id) }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(referralAttachments, eq(referralAttachments.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)).groupBy(referralRequests.id, jobs.title, jobs.referralRoleTitle, referralRequests.personalPitch, jobs.targetRoleUrl, jobs.company, jobs.jobFunction, jobs.compensation, referralRequests.status, referralRequests.referrerId, referralRequests.waitingForCoverage, referralRequests.coverageVisibleAt, referralRequests.coverageHeldAt, referralRequests.referrerMessage, referralRequests.createdAt, referralRequests.updatedAt).orderBy(desc(referralRequests.updatedAt)),
+    db.select({ requestId: messages.referralRequestId, unreadMessageCount: count(messages.id) }).from(messages).where(and(eq(messages.recipientId, userId), isNull(messages.readAt))).groupBy(messages.referralRequestId),
+  ]);
   const unreadByRequestId = new Map(unreadRows.map(row => [row.requestId, Number(row.unreadMessageCount)]));
+  const ids = rows.map(row => row.id);
   // FIRSTVISIT-inbox-alerts: latest anonymous pass time per request (time only, never who passed).
-  const passRows = rows.length ? await db.select({ referralRequestId: referralRequestPasses.referralRequestId, createdAt: referralRequestPasses.createdAt }).from(referralRequestPasses).where(inArray(referralRequestPasses.referralRequestId, rows.map(row => row.id))) : [];
-  const passedAtByRequestId = latestPassTimes(passRows);
+  const passRead = ids.length ? db.select({ referralRequestId: referralRequestPasses.referralRequestId, createdAt: referralRequestPasses.createdAt }).from(referralRequestPasses).where(inArray(referralRequestPasses.referralRequestId, ids)) : Promise.resolve([]);
   // ASK-resume-remove (D-1263): the seeker's own attached resumes, so their conversation can show and remove one.
-  const attachmentRows = rows.length ? await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, referralRequestId: referralAttachments.referralRequestId }).from(referralAttachments).where(and(eq(referralAttachments.ownerId, userId), inArray(referralAttachments.referralRequestId, rows.map(row => row.id)))) : [];
+  const attachmentRead = ids.length ? db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, referralRequestId: referralAttachments.referralRequestId }).from(referralAttachments).where(and(eq(referralAttachments.ownerId, userId), inArray(referralAttachments.referralRequestId, ids))) : Promise.resolve([]);
+  // Identity reveal (queue task 14): once a referrer has accepted, the seeker sees their name and title.
+  const revealIds = Array.from(new Set(rows.filter(row => row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status)).map(row => row.referrerId as number)));
+  const peopleRead = revealIds.length ? db.select({ id: users.id, name: users.name, email: users.email, title: profiles.currentTitle }).from(users).leftJoin(profiles, eq(profiles.userId, users.id)).where(inArray(users.id, revealIds)) : Promise.resolve([]);
+  // D-050: a personal-link ask its employee has not acted on still counts as unclaimed (heldForReferrer: Withdraw, expiry
+  // countdown). P0-allocated-ask-stuck: so does a queue allocation nobody claimed; unclaimedAssignment covers both kinds
+  // (Withdraw). Fail-soft and reported: the flags only add that entry point; withdraw and expiry re-decide under the row lock.
+  const waitingIds = ASK_RECONFIRM_ENABLED ? rows.filter(row => row.status === "pending" && row.waitingForCoverage).map(row => row.id) : [];
+  const reconfirmRead = waitingIds.length ? db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action }).from(referralTransitionEvents)
+    .where(and(inArray(referralTransitionEvents.referralRequestId, waitingIds), inArray(referralTransitionEvents.action, ["reconfirm_requested", "reconfirmed"]))) : Promise.resolve([]);
+  const heldRead: Promise<UnclaimedAssignments> = listHeldForReferrerIds(db, rows).catch((error: unknown) => {
+    console.warn("[requests] held flag skipped", { name: error instanceof Error ? error.name : "unknown" });
+    captureServerError(error, { area: "seeker_requests_held_flag" });
+    return { personalLink: new Set<number>(), queueAllocation: new Set<number>() };
+  });
+  const [passRows, attachmentRows, people, reconfirmEvents, held] = await Promise.all([passRead, attachmentRead, peopleRead, reconfirmRead, heldRead]);
+  const passedAtByRequestId = latestPassTimes(passRows);
   const attachmentsByRequestId = new Map<number, Array<{ id: number; fileName: string }>>();
   for (const attachment of attachmentRows) {
     if (attachment.referralRequestId === null) continue;
@@ -4357,24 +4384,10 @@ export async function listJobSeekerCompanyReferrals(userId: number) {
     list.push({ id: attachment.id, fileName: attachment.fileName });
     attachmentsByRequestId.set(attachment.referralRequestId, list);
   }
-  // Identity reveal (queue task 14): once a referrer has accepted, the seeker sees their name and title.
-  const revealIds = Array.from(new Set(rows.filter(row => row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status)).map(row => row.referrerId as number)));
   const revealed = new Map<number, { name: string | null; title: string | null }>();
-  if (revealIds.length) {
-    const people = await db.select({ id: users.id, name: users.name, email: users.email, title: profiles.currentTitle }).from(users).leftJoin(profiles, eq(profiles.userId, users.id)).where(inArray(users.id, revealIds));
-    for (const person of people) revealed.set(person.id, { name: publicDisplayName(person.name, person.email), title: person.title ?? null });
-  }
-  // D-050: a personal-link ask its employee has not acted on still counts as unclaimed (heldForReferrer: Withdraw, expiry
-  // countdown). P0-allocated-ask-stuck: so does a queue allocation nobody claimed; unclaimedAssignment covers both kinds
-  // (Withdraw). Fail-soft and reported: the flags only add that entry point; withdraw and expiry re-decide under the row lock.
-  let held: UnclaimedAssignments = { personalLink: new Set<number>(), queueAllocation: new Set<number>() };
-  const waitingIds = ASK_RECONFIRM_ENABLED ? rows.filter(row => row.status === "pending" && row.waitingForCoverage).map(row => row.id) : [];
-  const reconfirmEvents = waitingIds.length ? await db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action }).from(referralTransitionEvents)
-    .where(and(inArray(referralTransitionEvents.referralRequestId, waitingIds), inArray(referralTransitionEvents.action, ["reconfirm_requested", "reconfirmed"]))) : [];
+  for (const person of people) revealed.set(person.id, { name: publicDisplayName(person.name, person.email), title: person.title ?? null });
   const confirmedIds = new Set(reconfirmEvents.filter(event => event.action === "reconfirmed").map(event => event.requestId));
   const awaitingIds = new Set(reconfirmEvents.filter(event => event.action === "reconfirm_requested" && !confirmedIds.has(event.requestId)).map(event => event.requestId));
-  try { held = await listHeldForReferrerIds(db, rows); }
-  catch (error) { console.warn("[requests] held flag skipped", { name: error instanceof Error ? error.name : "unknown" }); captureServerError(error, { area: "seeker_requests_held_flag" }); }
   return rows.map(row => ({ ...row, awaitingReconfirm: awaitingIds.has(row.id), heldForReferrer: held.personalLink.has(row.id), unclaimedAssignment: held.personalLink.has(row.id) || held.queueAllocation.has(row.id), passedAt: passedAtByRequestId.get(row.id) ?? null, referrerName: row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status) ? revealed.get(row.referrerId)?.name ?? null : null, referrerTitle: row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status) ? revealed.get(row.referrerId)?.title ?? null : null, queueStatus: row.referrerId && row.status === "pending" ? "available_for_review" as const : row.waitingForCoverage ? (row.coverageHeldAt !== null ? "held_for_credit" as const : "waiting_for_coverage" as const) : null, unreadMessageCount: unreadByRequestId.get(row.id) ?? 0, attachments: attachmentsByRequestId.get(row.id) ?? [] }));
 }
 

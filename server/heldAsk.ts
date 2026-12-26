@@ -119,10 +119,14 @@ export type UnclaimedAssignments = { readonly personalLink: ReadonlySet<number>;
 export async function listHeldForReferrerIds(db: Pick<LedgerTx, "select">, rows: ReadonlyArray<HeldCandidate & { readonly id: number }>): Promise<UnclaimedAssignments> {
   const ids = rows.filter(row => isHeldCandidate(row)).map(row => row.id);
   if (!ids.length) return { personalLink: new Set(), queueAllocation: new Set() };
-  const claimed = await db.select({ id: referralTransitionEvents.referralRequestId }).from(referralTransitionEvents)
-    .where(and(inArray(referralTransitionEvents.referralRequestId, ids), eq(referralTransitionEvents.action, "claim")));
-  const allocated = await db.select({ id: referralAvailabilitySlots.referralRequestId }).from(referralAvailabilitySlots)
-    .where(and(inArray(referralAvailabilitySlots.referralRequestId, ids), eq(referralAvailabilitySlots.status, "allocated")));
+  // BUG-5711: the two reads are independent; start them together so the seeker list's held flags cost one
+  // round trip instead of two.
+  const [claimed, allocated] = await Promise.all([
+    db.select({ id: referralTransitionEvents.referralRequestId }).from(referralTransitionEvents)
+      .where(and(inArray(referralTransitionEvents.referralRequestId, ids), eq(referralTransitionEvents.action, "claim"))),
+    db.select({ id: referralAvailabilitySlots.referralRequestId }).from(referralAvailabilitySlots)
+      .where(and(inArray(referralAvailabilitySlots.referralRequestId, ids), eq(referralAvailabilitySlots.status, "allocated"))),
+  ]);
   const claimedIds = new Set(claimed.map(row => row.id));
   const allocatedIds = new Set(allocated.map(row => row.id));
   const unclaimed = ids.filter(id => !claimedIds.has(id));
