@@ -38723,7 +38723,7 @@
       "lane": "explore-snapshot-copy",
       "branch": "agent/queue/explore-snapshot-copy",
       "status": "todo",
-      "syncedTo": "D-1275",
+      "syncedTo": "D-1290",
       "dependsOn": [],
       "owns": [
         "scripts/prerender-public-pages.tsx",
