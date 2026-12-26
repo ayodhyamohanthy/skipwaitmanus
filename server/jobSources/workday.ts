@@ -307,6 +307,13 @@ export async function fetchWorkdayJobBoard(
   // Whether this read ended because a window added nothing, which is the one end that is the board's own end without
   // the board having said so. It is named separately so the tail return can say which end it reached.
   let endedByRepeatedWindow = false;
+  // JOBS-cap-repeat (owner, 26 Dec 2026): at or above the provider's cap, a window that adds nothing is the cap
+  // talking, not the board ending. Workday repeats ids it has already served past that point, so the repetition says
+  // "there is no new page here", never "the board has ended". Genpact, measured 25-26 Dec 2026: the repeated window
+  // ended a pass at a capped total, the pass closed the 255 postings it had not returned (2117 -> 1862), the next pass
+  // re-added 100 of them, and the count oscillated. Ending at the cap instead closes nothing, because a board of
+  // exactly the cap cannot be told from a truncated one.
+  let endedAtCap = false;
   // JOBS-accumulate (owner, 25 Dec 2026): Workday caps every search at 2,000 postings, so an offset at or past that cap
   // has nothing left to read - there is no page 2,001 to ask for. Genpact's cursor climbed to 4,680 doing exactly that,
   // six requests a sweep for ids it already held, and its walk could never end because the board's own total is the cap
@@ -370,7 +377,12 @@ export async function fetchWorkdayJobBoard(
     // A window that adds nothing is the end of the board. Past its end the API repeats postings it has already served,
     // so no short page ever arrives and the walk would otherwise continue forever, one window an hour, re-reading ids
     // the row already holds. This is the signal that does not depend on trusting the board's reported total.
-    if (added === 0 && pagesRead > 0) { finished = true; endedByRepeatedWindow = true; break; }
+    if (added === 0 && pagesRead > 0) {
+      finished = true;
+      endedByRepeatedWindow = true;
+      endedAtCap = boardTotal !== null && boardTotal >= WORKDAY_TOTAL_CAP;
+      break;
+    }
     // Nothing new at the top of the board: the caller already holds every id on the first page, so the rest of the
     // walk would only re-read rows it has. This only applies to a read that started at the top.
     if (!resumed && pagesRead === 1 && known && postings.every(posting => {
@@ -401,6 +413,10 @@ export async function fetchWorkdayJobBoard(
   // its own end, which is what a repeated window proves when the read started at the top. A resumed read that reaches
   // the same end is not a whole pass on its own - it is the last window of one - so it says only that it reached the
   // end (`true`), and boardPassCompletion decides whether that finishes the pass it belongs to.
-  const passComplete = finished ? (endedByRepeatedWindow && !resumed ? "end" as const : true as const) : false;
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : boardCursorValue(offset, passStartedAt), whole: finished && !resumed, passComplete };
+  // JOBS-cap-repeat: a repeated window on a capped board names itself `cap`, exactly like an offset past the cap, so
+  // boardPassCompletion cannot treat it as the end of a pass and the store closes nothing on it.
+  const passComplete = finished
+    ? (endedAtCap ? "cap" as const : endedByRepeatedWindow && !resumed ? "end" as const : true as const)
+    : false;
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : boardCursorValue(offset, passStartedAt), whole: finished && !resumed && !endedAtCap, passComplete };
 }
