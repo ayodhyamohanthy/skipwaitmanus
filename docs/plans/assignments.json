@@ -38129,7 +38129,7 @@
       "packet": "docs/plans/JOBS-smartrecruiters-description.md",
       "tier": 2,
       "lane": "jobs-smartrecruiters-description",
-      "branch": "agent/queue/jobs-smartrecruiters-description",
+      "branch": "agent/queue/jobs-smartrecruiters-description-20261226",
       "status": "todo",
       "syncedTo": "D-1256",
       "dependsOn": [],
