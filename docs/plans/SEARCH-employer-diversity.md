@@ -50,4 +50,4 @@ Not in scope: changing which jobs match, the rank tiers, the location-first or c
 
 ## Status
 
-- SEARCH-employer-diversity: todo — registered by CEO review (D-085; D-515 stand-in), 25 Dec 2026, main `601324e6e`, live `106c9c04778a0868060539a795d0da6ec95fa9d5`; no implementation yet.
+- SEARCH-employer-diversity: built on `agent/queue/search-employer-diversity` (`e9a5c2808`, 26 Dec 2026, session `new-provider-18/deepseekv4.1-flash-1214 · 71ba`) — employer round-robin in `server/jobExplorerStore.ts` (`SEARCH_EMPLOYER_PAGE_CAP`, `interleaveEmployers`, relevant page ORDER BY) and `server/search.ts` (`searchCatalogJobs`, candidate/page SQL order, page read returned in order); red-first tests in both suites; `pnpm check`, focused 1322 tests, token audit, migration lint, deploy triggers and `pnpm build` pass; local MySQL 8.0.46 6-employer fixture: `/jobs/results` page 1 of 50 had 6 employers and at most 9 from one (was 50), `/api/search` page 1 of 20 had 6 employers and at most 4 from one, plain == offset=0, paging returned every row once, named-company own jobs first. Unverified: live readback and `/api/search` p95 before/after on production after release.

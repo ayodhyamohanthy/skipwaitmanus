@@ -165,7 +165,17 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
 export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
-  if (addresses.length === 0) return null;
+  // SEO-remote-jobposting (owner, 26 Dec 2026): a 100% remote posting is not a posting with an unknown location, it is
+  // one whose location is "anywhere we may hire", and the schema has a shape for it. Google Search Central, JobPosting
+  // structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of the time,
+  // you must use jobLocationType"; "The jobLocation property isn't required if applicantLocationRequirements is
+  // present"; "At least one country is required". The country is the posting's own - the board's stated country, kept
+  // in locations or rawLocation by the reader - and a posting that names none still emits nothing, because a country we
+  // cannot source is a claim we cannot support. D-871 is unchanged for every posting that is not remote.
+  const remoteAddresses = addresses.length === 0 && job.workMode === "remote"
+    ? postalAddresses([...(job.rawLocation ? [job.rawLocation] : []), ...job.locations])
+    : [];
+  if (addresses.length === 0 && remoteAddresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
   const salary = job.postedSalary;
@@ -178,18 +188,22 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
     description: jobPageSnippet(job),
     directApply: false,
-    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
+  // A remote posting carries no jobLocation: the spec does not require it when applicantLocationRequirements is there,
+  // and a place we cannot name is what D-871 refused to invent in the first place.
+  if (addresses.length > 0) posting.jobLocation = addresses.map(address => ({ "@type": "Place", address }));
   if (posted) posting.datePosted = posted;
   // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
   // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
   // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
   // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
-  const validThrough = jobPostingValidThrough(job.lastSeenAt, posted);
+  // JOBS-full-read: derived from the last full read that returned this posting, never from lastSeenAt, which a 304
+  // moves. A posting whose board has only answered 304 since the column existed has no full read and emits no date.
+  const validThrough = jobPostingValidThrough(job.lastFullReadAt, posted);
   if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
-    posting.applicantLocationRequirements = applicantCountries(addresses);
+    posting.applicantLocationRequirements = applicantCountries(addresses.length > 0 ? addresses : remoteAddresses);
   }
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {

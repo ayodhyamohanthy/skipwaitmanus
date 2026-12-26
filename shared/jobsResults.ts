@@ -758,6 +758,11 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
   postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
   /**
+   * JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting; the job page derives
+   * validThrough from it and emits none when it is null. Optional and additive, so an older payload still parses.
+   */
+  lastFullReadAt: z.string().datetime().nullable().optional(),
+  /**
    * D-441/D-728: present only when `loc` was sent; true when the job matches that place under the
    * server's place hierarchy. The page still lists every match (loc ranks, never filters).
    */
