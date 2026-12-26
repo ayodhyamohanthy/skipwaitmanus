@@ -31,12 +31,20 @@
     }
     if ((homeHint || signedIn) && path === "/referrer-home") {
       window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
+      // The shell's access check reads GET /api/company-referrals/access separately; start it with the HTML so
+      // the shell never waits for it after the app mounts.
+      if (cookieSignedIn) window.__swQueue = { at: Date.now(), access: fetch("/api/company-referrals/access", { credentials: "include" }) };
     } else if ((homeHint || cookieSignedIn) && path === "/inbox") {
       // PERF-phone-budget-2500-next: the server's signed-in hint cookie means a session cookie exists, so the
       // inbox bundle starts directly (the server reads no inbox for an unverified account, BUG-2077) and the
       // seeker's own list starts beside it; the localStorage-only mark keeps the access-first chain (BUG-2089).
       window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
-      if (cookieSignedIn) window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
+      if (cookieSignedIn) {
+        window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
+        // Beside the bundle, start the same access check the shell and the inbox gate read, so the status
+        // resolves from the early answer instead of a round trip started after the app mounts.
+        window.__swQueue = { at: Date.now(), access: fetch("/api/company-referrals/access", { credentials: "include" }) };
+      }
     } else if (path === "/inbox" && signedIn) {
       // BUG-2089: on a signed-in device with no referrer bundle yet, ask the ungated access check first and start
       // the gated bundle only when the server says a verified referrer whose session needs no work-email code.

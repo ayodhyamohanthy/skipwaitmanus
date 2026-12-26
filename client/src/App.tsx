@@ -12,7 +12,6 @@ import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
@@ -27,6 +26,9 @@ const AppShell = lazy(() => import("./components/AppShell").then(module => ({ de
 const AppToaster = lazy(() => import("./components/AppToaster").then(module => ({ default: module.AppToaster })));
 const CompanySeoRouteLoading = lazy(() => import("./pages/explore/CompanySeoLoading").then(module => ({ default: module.CompanySeoRouteLoading })));
 const JobPathRedirect = lazy(() => import("./pages/JobPathRedirect"));
+// PERF-phone-budget-2500-next: /request is the only reader of the fast-link parser, which imports the
+// shared company schema (and Zod classic); lazy-loading it keeps those bytes off every other route's entry.
+const RequestRedirect = lazy(() => import("./lib/requestRedirect").then(module => ({ default: module.RequestRedirect })));
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));

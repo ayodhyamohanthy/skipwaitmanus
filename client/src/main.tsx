@@ -222,15 +222,19 @@ const nativeFetch=globalThis.fetch.bind(globalThis);
 // Marks that the app bundle parsed and is booting, so index.html's 2.5s reveal
 // failsafe does not paint the static snapshot while React is still loading.
 (window as unknown as { __swBootAlive?: boolean }).__swBootAlive = true;
-// Refs #2344: ask for the brand font files as soon as the bundle runs, so a slow phone downloads them while React
-// builds the first page; asking only after the first commit put a whole font download before every reveal.
-const revealFontsReady = loadRevealFonts(document.fonts);
+// Refs #2344: where the inline reveal script runs, ask for the brand font files as soon as the bundle runs so a
+// slow phone downloads them while React builds the first page. A page whose CSP blocks the inline scripts never
+// shows the boot-hide or waits for fonts, so starting them eagerly would only take the route chunks' bandwidth.
+const revealDefinedOnPage = typeof window !== "undefined" && typeof (window as unknown as { __swReveal?: () => void }).__swReveal === "function";
+let revealFontsReady: Promise<unknown[]> | null | undefined = revealDefinedOnPage ? loadRevealFonts(document.fonts) : undefined;
 // Reveal the app only once the brand font is ready (index.html hides it until then; a 2.5s timer there is the failsafe).
 function revealWhenFontsReady() {
   const reveal = (window as unknown as { __swReveal?: () => void }).__swReveal;
   if (!reveal) return;
-  if (!revealFontsReady) { reveal(); return; }
-  void Promise.race([revealFontsReady, new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
+  if (revealFontsReady === undefined) revealFontsReady = loadRevealFonts(document.fonts);
+  const ready = revealFontsReady;
+  if (!ready) { reveal(); return; }
+  void Promise.race([ready, new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
 }
 // The prerendered static snapshot lives inside #root for crawlers. Revealing on
 // fonts alone would paint that snapshot before React commits, flashing the old
