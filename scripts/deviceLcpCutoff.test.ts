@@ -12,6 +12,7 @@ type Page = {
   __lcp?: number; __cls?: number; __firstInputAt?: number | null;
   __lcpElement?: { tag: string; src: string; text: string; size?: number };
   __swMounted?: boolean; __appMountedAt?: number | null;
+  __bootGone?: { shell: number | null; snapshot: number | null };
 };
 
 const original = { window: (globalThis as Record<string, unknown>).window, observer: (globalThis as Record<string, unknown>).PerformanceObserver };
@@ -21,11 +22,12 @@ afterEach(() => {
 });
 
 /** A page with the two observers and the input listeners the function installs, driven by hand. */
-function fakePage() {
+function fakePage(initial: Partial<Page> = {}) {
   const observers = new Map<string, (list: { getEntries: () => Entry[] }) => void>();
   const listeners = new Map<string, ((event: { timeStamp: number }) => void)[]>();
   const page: Page & { addEventListener: (type: string, listener: (event: { timeStamp: number }) => void) => void } = {
     addEventListener: (type, listener) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+    ...initial,
   };
   (globalThis as Record<string, unknown>).window = page;
   (globalThis as Record<string, unknown>).PerformanceObserver = class {
@@ -130,5 +132,21 @@ describe("device LCP names a paint whose element was removed before the read", (
     const source = readFileSync(path.join(__dirname, "..", "e2e/devices/measure.ts"), "utf8");
     expect(source).toContain('{ name: "app_mounted_ms"');
     expect(source).toContain("describeLcpElement(read.lcpElement, read.lcp, read.bootGone)");
+  });
+
+  // EXPLORE-real-device-paint (D-1212 (3)(c)): on the real iPhone the init script can arrive after the app mounted
+  // (run 51913865581: `app_mounted_ms=not reported`, `lcp_element=detached ... unknown layer`). The page's own
+  // boot-timing script (scripts/prerender-public-pages.tsx) records the mount and the boot layers while the HTML is
+  // parsed; the late init script must keep those readings instead of resetting them to "not reported".
+  it("keeps the boot timing the page recorded before the init script arrives", () => {
+    const { page } = fakePage({
+      __swMounted: true,
+      __appMountedAt: 412,
+      __bootGone: { shell: 4_923, snapshot: 4_948 },
+    });
+    expect(page.__appMountedAt).toBe(412);
+    expect(page.__bootGone).toEqual({ shell: 4_923, snapshot: 4_948 });
+    expect(describeLcpElement({ tag: "detached", src: "", text: "", size: 18_785 }, 136, page.__bootGone ?? null))
+      .toBe("detached 18785px², painted by the static shell (removed at 4923 ms) or the prerendered snapshot (removed at 4948 ms)");
   });
 });

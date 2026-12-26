@@ -87,3 +87,20 @@ The signed-in access-read deferral is not measurable in the signed-out local cap
 real-device BrowserStack run on the same `ios-large` profile showing the `/explore` paint inside the
 device budget, with the session id and build name recorded; the QA filer closes #4994 on that pass
 (D-409). Only that closure counts as live proof.
+
+## Instrument: naming the boot layer on the real iPhone (D-1212 (3)(c))
+
+Run 51913865581 (26 Dec, page build `b0fee6539`) read `ios-large` `/explore` LCP 136 ms with
+`lcp_element=detached 18785px², removed before the read by an unknown layer` and
+`app_mounted_ms=not reported`, while Android Chrome in the same run read `app_mounted_ms=251` and a
+named element. The init script (`page.addInitScript(installPerformanceObservers)`) can arrive after the
+app mounted on the real iPhone: the boot layer is gone and `__swMounted` is already true, so the setter
+never fires and the boot-layer observer starts after the removals.
+
+The prerendered snapshot now carries `BOOT_TIMING_SCRIPT` (`scripts/prerender-public-pages.tsx`), an
+inline script that runs while the HTML is parsed, before the app bundle. It installs the `__swMounted`
+setter and a MutationObserver on `document` that records when `#sw-static-shell` and
+`[data-skipwait-snapshot]` leave the page. `installPerformanceObservers` keeps those readings when it
+arrives late instead of resetting them. Red-first tests: `scripts/deviceLcpCutoff.test.ts` (late init
+script keeps the page's boot timing) and `scripts/prerenderOutput.test.ts` (the `/explore` snapshot
+carries the script once; bare shells stay untouched; the script records the mount and both removals).

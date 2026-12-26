@@ -306,6 +306,16 @@ export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): 
   return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500"].map(function(w){return fonts.load(w+' 1em "SW Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
+/**
+ * EXPLORE-real-device-paint (D-1212 (3)(c)): the device LCP observer (e2e/devices/measure.ts) is installed with
+ * `page.addInitScript`, and on the real iPhone that script can arrive after the app mounted: the boot layer is gone
+ * and `__swMounted` is already true, so the reading named no element and no mount time (run 51913865581). This
+ * inline script runs while the HTML is parsed, before the app bundle, and records the same two facts on the page
+ * itself: when the app set `__swMounted`, and when the static shell and the prerendered snapshot left the document.
+ * The observer reads them whether it arrives before or after the mount.
+ */
+export const BOOT_TIMING_SCRIPT = `<script data-skipwait-boot-timing="1">(function(){try{var w=window;if(typeof w.__appMountedAt!=="number")w.__appMountedAt=null;if(!w.__bootGone)w.__bootGone={shell:null,snapshot:null};var d=Object.getOwnPropertyDescriptor(w,"__swMounted");if(!d||!d.set){var mounted=w.__swMounted;Object.defineProperty(w,"__swMounted",{configurable:true,enumerable:true,get:function(){return mounted;},set:function(v){mounted=v;if(v&&w.__appMountedAt===null)w.__appMountedAt=performance.now();}});}var gone=w.__bootGone;if(typeof MutationObserver!=="undefined"&&typeof document!=="undefined"){var watcher=new MutationObserver(function(records){for(var i=0;i<records.length;i++){var nodes=records[i].removedNodes;for(var j=0;j<nodes.length;j++){var n=nodes[j];if(!n||n.nodeType!==1)continue;var now=performance.now();if(gone.shell===null&&(n.id==="sw-static-shell"||(n.querySelector&&n.querySelector("#sw-static-shell"))))gone.shell=now;if(gone.snapshot===null&&((n.hasAttribute&&n.hasAttribute("data-skipwait-snapshot"))||(n.querySelector&&n.querySelector("[data-skipwait-snapshot]"))))gone.snapshot=now;}}if((gone.shell!==null&&gone.snapshot!==null)||(typeof w.__appMountedAt==="number"&&performance.now()-w.__appMountedAt>10000))watcher.disconnect();});watcher.observe(document,{childList:true,subtree:true});}}catch(e){}})();</script>`;
+
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
 
 /**
@@ -768,7 +778,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
     const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? template), manifest);
-    const markup = protectEmailAddresses(snapshot.markup);
+    const markup = protectEmailAddresses(snapshot.markup) + BOOT_TIMING_SCRIPT;
     write(snapshot.route, renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) }), markup.length);
   }
 
@@ -778,7 +788,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   for (const snapshot of entrySnapshots()) {
     const route = require(snapshot.route);
     const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template), manifest);
-    const markup = protectEmailAddresses(snapshot.markup);
+    const markup = protectEmailAddresses(snapshot.markup) + BOOT_TIMING_SCRIPT;
     const html = renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) })
       .replace("</head>", '<meta name="robots" content="noindex, follow" /></head>');
     write(snapshot.route, html, markup.length);
@@ -791,18 +801,18 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
   const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
-  const landing = landingSnapshot(policyLinks);
+  const landing = landingSnapshot(policyLinks) + BOOT_TIMING_SCRIPT;
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
   write("/", landingPage(renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
-  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
+  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es") + BOOT_TIMING_SCRIPT;
   write("/es", landingPage(renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } })), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
-  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
+  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR") + BOOT_TIMING_SCRIPT;
   write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
 }
 
