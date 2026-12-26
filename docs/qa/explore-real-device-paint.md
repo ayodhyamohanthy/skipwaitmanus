@@ -105,3 +105,11 @@ arrives late instead of resetting them. Red-first tests: `scripts/deviceLcpCutof
 script keeps the page's boot timing and names the buffered detached paint's layer from it) and
 `scripts/prerenderOutput.test.ts` (the `/explore` snapshot carries the script once; bare shells stay
 untouched; the script records the mount and both removals).
+
+Local engine probe (built `dist/public/explore.html` served locally, init script injected only after
+the app mounted, viewport 390×844): WebKit recorded `__appMountedAt=343`, `__bootGone={shell:548,
+snapshot:378}` with the inline script already gone with the snapshot from `#root`; the late
+`installPerformanceObservers` kept both values and read LCP 620 ms on `p "Ask a verified employee…"`.
+Chromium recorded `appMountedAt=195.7`, `bootGone={shell:379.9, snapshot:229.1}` and read LCP 424 ms.
+That proves the page-side recording and late-init preservation in a real WebKit engine; the
+`ios-large` run after deploy remains the D-1212 (3)(c) proof.
