@@ -201,11 +201,13 @@ export function withoutLandingFontPreloads(html: string): string {
 
 /**
  * PERF-prerender-remount-lcp: prerendered public pages reveal once Instrument Sans is ready, so their
- * HTML starts the four latin woff2 files with the page instead of waiting for the render-blocking CSS.
+ * HTML starts the latin woff2 files with the page instead of waiting for the render-blocking CSS.
  * Only the entry files Vite lists in its manifest assets are preloaded; the .woff fallback and the
  * other families are left alone.
+ * PERF-phone-budget-2500-next: only the body (400) and display/heading (600) weights are preloaded;
+ * 500 and 700 load on demand from the stylesheet, keeping 34 KB off the first HTML wave.
  */
-const BRAND_FONT_ASSET = /^assets\/instrument-sans-latin-(400|500|600|700)-normal-[A-Za-z0-9_-]+\.woff2$/;
+const BRAND_FONT_ASSET = /^assets\/instrument-sans-latin-(400|600)-normal-[A-Za-z0-9_-]+\.woff2$/;
 
 const brandFontWeight = (file: string): number => {
   const match = BRAND_FONT_ASSET.exec(file);

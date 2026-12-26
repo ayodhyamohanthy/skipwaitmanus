@@ -1,8 +1,12 @@
 import express from "express";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { brotliCompressSync } from "node:zlib";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { COOKIE_NAME } from "@shared/const";
-import { SIGNED_IN_HINT_COOKIE, signedInHintCookie } from "./staticAssets";
+import { SIGNED_IN_HINT_COOKIE, compressedStatic, signedInHintCookie } from "./staticAssets";
 
 function app() {
   const server = express();
@@ -32,5 +36,23 @@ describe("signedInHintCookie (PERF-phone-budget-2500-next)", () => {
     expect(signedOut.headers["set-cookie"]).toBeUndefined();
     const asset = await request(app()).get("/assets/index-abc.js").set("Cookie", `${COOKIE_NAME}=session-token`);
     expect(asset.headers["set-cookie"]).toBeUndefined();
+  });
+});
+
+describe("compressedStatic precompressed siblings (PERF-phone-budget-2500-next)", () => {
+  it("serves the build's precompressed .br sibling instead of compressing the asset again", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "skipwait-static-"));
+    const server = express();
+    try {
+      writeFileSync(path.join(dir, "asset.js"), "x".repeat(4096));
+      writeFileSync(path.join(dir, "asset.js.br"), brotliCompressSync(Buffer.from("PRECOMPRESSED-BR")));
+      server.use(compressedStatic(dir));
+      const response = await request(server).get("/asset.js").set("Accept-Encoding", "br");
+      expect(response.status).toBe(200);
+      expect(response.headers["content-encoding"]).toBe("br");
+      expect(response.text).toBe("PRECOMPRESSED-BR");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

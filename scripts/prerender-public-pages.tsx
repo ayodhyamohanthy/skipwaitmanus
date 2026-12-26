@@ -15,8 +15,9 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
@@ -792,8 +793,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
+  // PERF-phone-budget-2500-next: the landing starts its React page graph with the HTML, so the
+  // route does not wait for the entry to download and execute before discovering those chunks.
+  const homePageInManifest = Boolean(manifest && (Object.hasOwn(manifest, "src/pages/Home.tsx") || Object.values(manifest).some(chunk => chunk.isDynamicEntry && chunk.name === "Home")));
+  const homeTemplate = homePageInManifest && manifest ? withPagePreloads(contactTemplate, pagePreloadFiles(manifest, "src/pages/Home.tsx", templateAssets)) : contactTemplate;
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", landingPage(renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
+  write("/", landingPage(renderPublicPage(homeTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
@@ -804,6 +809,31 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
   write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
+  precompressStatic(dist);
+}
+
+const PRECOMPRESS_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".xml", ".webmanifest"]);
+
+/** Warm the brotli/gzip siblings once at build time so the server never compresses on a request's critical path. */
+export function precompressStatic(root: string): void {
+  const walk = (dir: string): void => {
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "functions") walk(file);
+        continue;
+      }
+      if (!entry.isFile() || !PRECOMPRESS_EXT.has(path.extname(entry.name).toLowerCase())) continue;
+      let raw;
+      try { raw = readFileSync(file); } catch { continue; }
+      if (raw.length < 1024) continue;
+      writeFileSync(`${file}.br`, brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }));
+      writeFileSync(`${file}.gz`, gzipSync(raw, { level: 9 }));
+    }
+  };
+  walk(root);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });

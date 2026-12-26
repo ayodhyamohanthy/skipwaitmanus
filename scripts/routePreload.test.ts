@@ -352,7 +352,8 @@ describe("withoutLandingFontPreloads (Refs #2344)", () => {
 });
 
 // PERF-prerender-remount-lcp: the goal public pages reveal once Instrument Sans is ready, so their HEAD
-// starts the four latin woff2 files with the page instead of leaving them behind the render-blocking CSS.
+// starts the body (400) and heading (600) latin woff2 files with the page instead of leaving them behind the
+// render-blocking CSS; the other weights load on demand (PERF-phone-budget-2500-next).
 describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
   const brandManifest: ViteManifest = {
     "index.html": {
@@ -370,10 +371,10 @@ describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
   };
   const preload = (file: string, weight: number) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/instrument-sans-latin-${weight}-normal-${file}.woff2" />`;
 
-  it("adds the four Instrument Sans latin woff2 files in weight order before </head>", () => {
+  it("adds the 400 and 600 Instrument Sans latin woff2 files in weight order before </head>", () => {
     const html = withBrandFontPreloads("<html><head><title>x</title></head><body></body></html>", brandManifest);
-    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}</head><body></body></html>`);
-    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}`);
+    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("six", 600)}</head><body></body></html>`);
+    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("six", 600)}`);
   });
 
   it("leaves a page unchanged when the manifest or assets are missing, or the files are already linked", () => {

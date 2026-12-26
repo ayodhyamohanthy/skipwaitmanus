@@ -382,17 +382,19 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }));
       await main(scratch);
       const guide = readFileSync(path.join(scratch, fileFor("/how-to-ask-for-a-referral")), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(guide).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(guide).not.toContain(font(weight));
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
-      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
-      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same weights the
+      // early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
       const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(jobsShell).not.toContain(font(weight));
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
