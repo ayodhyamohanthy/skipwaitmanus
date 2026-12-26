@@ -3,14 +3,16 @@
 // Rows: Help & safety, Terms, Privacy, Support — surface card, ink 44px rows,
 // opens upward, no colour/pill/black commit style. AccountMenu stays unchanged.
 import { Ellipsis } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { GIVE_FEEDBACK_ENABLED } from "@shared/feedbackFlags";
 import { useThemeOptional } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
 import { GoalButton } from "./GoalButton";
-import { GoalFeedbackModal } from "./GoalFeedbackModal";
-import { InstallSheet } from "@/components/install/InstallPrompt";
 import { useInstallMenuItem } from "@/components/install/InstallMenuOffer";
+// PERF-phone-budget-2500-next: the feedback modal and install sheet only open on a tap; loading them on
+// demand keeps their chunks off the first paint of every signed-in route that shows the More item.
+const GoalFeedbackModal = lazy(() => import("./GoalFeedbackModal").then(module => ({ default: module.GoalFeedbackModal })));
+const InstallSheet = lazy(() => import("@/components/install/InstallPrompt").then(module => ({ default: module.InstallSheet })));
 
 export const MORE_LINKS = [
   // DAILY-RETURN-alerts-centre (23 Dec 2026): the phone bar is four nav slots plus More, so
@@ -147,8 +149,8 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED,
           ) : null}
         </div>
       ) : null}
-      {feedbackOpen ? <GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
-      {installItem.sheetOpen ? <InstallSheet mode="ios" onClose={installItem.closeSheet} /> : null}
+      {feedbackOpen ? <Suspense fallback={null}><GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /></Suspense> : null}
+      {installItem.sheetOpen ? <Suspense fallback={null}><InstallSheet mode="ios" onClose={installItem.closeSheet} /></Suspense> : null}
     </div>
   );
 }

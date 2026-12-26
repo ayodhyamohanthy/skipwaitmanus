@@ -35,15 +35,17 @@
       // the shell never waits for it after the app mounts.
       if (cookieSignedIn) window.__swQueue = { at: Date.now(), access: fetch("/api/company-referrals/access", { credentials: "include" }) };
     } else if ((homeHint || cookieSignedIn) && path === "/inbox") {
-      // PERF-phone-budget-2500-next: the server's signed-in hint cookie means a session cookie exists, so the
-      // inbox bundle starts directly (the server reads no inbox for an unverified account, BUG-2077) and the
-      // seeker's own list starts beside it; the localStorage-only mark keeps the access-first chain (BUG-2089).
-      window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
+      // PERF-phone-budget-2500-next: with the server's signed-in hint cookie the inbox reads its two lists
+      // directly, beside the access verdict and the seeker's own list, instead of one home-bundle call whose
+      // server handler must resolve access before it queries the lists. The page takes these early answers once.
       if (cookieSignedIn) {
         window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
-        // Beside the bundle, start the same access check the shell and the inbox gate read, so the status
-        // resolves from the early answer instead of a round trip started after the app mounts.
-        window.__swQueue = { at: Date.now(), access: fetch("/api/company-referrals/access", { credentials: "include" }) };
+        window.__swQueue = { at: Date.now(),
+          access: fetch("/api/company-referrals/access", { credentials: "include" }),
+          fresh: fetch("/api/company-referrals/inbox?scope=new", { credentials: "include" }),
+          completed: fetch("/api/company-referrals/inbox?scope=completed", { credentials: "include" }) };
+      } else {
+        window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
       }
     } else if (path === "/inbox" && signedIn) {
       // BUG-2089: on a signed-in device with no referrer bundle yet, ask the ungated access check first and start

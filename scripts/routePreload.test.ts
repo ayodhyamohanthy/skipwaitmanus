@@ -269,8 +269,8 @@ describe("ROUTE_SHELL_MODULES", () => {
 
   it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests, /queue and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
-      "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
-      "/referrer-home": ["src/pages/ReferrerHome.tsx"],
+      "/inbox": ["src/components/AppShell.tsx", "src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
+      "/referrer-home": ["src/components/AppShell.tsx", "src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
       "/queue": ["src/pages/MyCompanyInbox.tsx"],

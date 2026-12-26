@@ -6,7 +6,7 @@
 /** An early answer older than this is not used: the page asks the server for a fresh one. */
 export const QUEUE_PREFETCH_MAX_AGE_MS = 30_000;
 
-export type QueuePrefetchKey = "access" | "fresh" | "saved" | "home" | "prefs";
+export type QueuePrefetchKey = "access" | "fresh" | "saved" | "completed" | "home" | "prefs";
 type PrefetchedQueue = { at: number } & Partial<Record<QueuePrefetchKey, Promise<Response>>>;
 const holder = globalThis as unknown as { __swQueue?: PrefetchedQueue };
 
@@ -18,6 +18,6 @@ export function takePrefetchedQueue(key: QueuePrefetchKey): Promise<Response | n
   const answer = early[key];
   if (!answer) return null;
   delete early[key];
-  if (!early.access && !early.fresh && !early.saved && !early.home && !early.prefs) holder.__swQueue = undefined;
+  if (!early.access && !early.fresh && !early.saved && !early.completed && !early.home && !early.prefs) holder.__swQueue = undefined;
   return answer.catch(() => null);
 }

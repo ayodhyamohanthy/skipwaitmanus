@@ -31,8 +31,10 @@ export const ROUTE_PAGE_LEVELS: Readonly<Record<string, readonly string[]>> = Ob
  * (routePreload.test.ts). None is a public route, so its shell never collides with a snapshot.
  */
 export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  "/inbox": Object.freeze(["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
-  "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
+  // PERF-phone-budget-2500-next: AppShell is a lazy component in App.tsx, so without its graph in the
+  // shell the entry ran first and the route then waited a second download wave for the shell and its imports.
+  "/inbox": Object.freeze(["src/components/AppShell.tsx", "src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
+  "/referrer-home": Object.freeze(["src/components/AppShell.tsx", "src/pages/ReferrerHome.tsx"]),
   "/sign-in": Object.freeze(["src/pages/SignIn.tsx"]),
   "/requests": Object.freeze(["src/pages/MyRequests.tsx"]),
   // PERF-phone-budget-2500-next: /queue had no shell of its own, so the landing index.html served it with no

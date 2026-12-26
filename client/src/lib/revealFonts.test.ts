@@ -15,21 +15,21 @@ describe("loadRevealFonts", () => {
     const fonts = loader(() => new Promise(() => {}));
     expect(loadRevealFonts(fonts)).toBeInstanceOf(Promise);
     expect(fonts.calls).toEqual(REVEAL_FONT_WEIGHTS.map(weight => [`${weight} 1em "Instrument Sans"`, "Abc 123 skipwait.me"]));
-    expect([REVEAL_FONT_FAMILY, REVEAL_FONT_SAMPLE, [...REVEAL_FONT_WEIGHTS]]).toEqual(["Instrument Sans", "Abc 123 skipwait.me", ["400", "500", "600", "700"]]);
+    expect([REVEAL_FONT_FAMILY, REVEAL_FONT_SAMPLE, [...REVEAL_FONT_WEIGHTS]]).toEqual(["Instrument Sans", "Abc 123 skipwait.me", ["400", "600"]]);
   });
 
   it("settles when every weight has loaded", async () => {
-    await expect(loadRevealFonts(loader(font => Promise.resolve([font])))).resolves.toHaveLength(4);
+    await expect(loadRevealFonts(loader(font => Promise.resolve([font])))).resolves.toHaveLength(2);
   });
 
   it("never lets a refused or throwing weight hold the reveal", async () => {
     const fonts = loader(font => {
-      if (font.startsWith("500")) return Promise.reject(new Error("network"));
-      if (font.startsWith("700")) throw new SyntaxError("bad font");
+      if (font.startsWith("400")) return Promise.reject(new Error("network"));
+      if (font.startsWith("600")) throw new SyntaxError("bad font");
       return Promise.resolve(["ok"]);
     });
-    await expect(loadRevealFonts(fonts)).resolves.toEqual([["ok"], [], ["ok"], []]);
-    expect(fonts.calls).toHaveLength(4);
+    await expect(loadRevealFonts(fonts)).resolves.toEqual([[], []]);
+    expect(fonts.calls).toHaveLength(2);
   });
 
   it("returns null when the browser cannot load fonts on request, so the caller reveals at once", () => {

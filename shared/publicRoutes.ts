@@ -15,6 +15,7 @@
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingMeta";
 import { GROUP_PLAN_PAGES_ENABLED } from "./groupPlanPages";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
+import { QUEUE_ROUTE_META, REFERRER_HOME_ROUTE_META } from "./signedInRouteMeta";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -163,8 +164,8 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/employer/opportunities", title: "Sponsor a role", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", changefreq: "monthly", priority: "0.1" },
   { route: "/employer/talent", title: "Meet opt-in talent", description: "Search people who opted in by skill, headline or place. You only ever see people who chose to be found.", changefreq: "monthly", priority: "0.1" },
   // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
-  { route: "/queue", title: "Referral queue", description: "Review private referral requests for your company: read the role, the note and the resume, then accept or pass privately. Names stay hidden until you accept.", changefreq: "monthly", priority: "0.2" },
-  { route: "/referrer-home", title: "Referrer home", description: "Your referral requests waiting for review, your monthly capacity and your private record. Verified employees choose who to help; referrers are never paid.", changefreq: "monthly", priority: "0.2" },
+  { ...QUEUE_ROUTE_META, changefreq: "monthly", priority: "0.2" },
+  { ...REFERRER_HOME_ROUTE_META, changefreq: "monthly", priority: "0.2" },
   { route: "/referrer-setup", title: "Referrer setup", description: "Choose the roles and levels you can review, a monthly request limit and whether to get new-request emails. Change or pause them at any time.", changefreq: "monthly", priority: "0.2" },
 ];
 

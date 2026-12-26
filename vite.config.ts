@@ -245,7 +245,6 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
-    rollupOptions: { output: { experimentalMinChunkSize: 30000 } },
   },
   server: {
     host: true,

@@ -10,7 +10,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowLeftRight, BadgeCheck, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, Link2, LogOut, Megaphone, MessageSquare, MessageSquarePlus, Settings, Share2, ShieldCheck, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
@@ -21,11 +21,13 @@ import { readApiJson } from "@/lib/apiResponse";
 import { accountEmailOf, displayNameOf, roleSwitchFor, signedInRoleOf } from "@/components/goal/SignedInAs";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { useSkippyAvailable } from "@/lib/skippyAccess";
-import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { selectableLanguages } from "@/lib/i18nStore";
-import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
+import { GIVE_FEEDBACK_ENABLED } from "@shared/feedbackFlags";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
+// PERF-phone-budget-2500-next: the feedback modal opens only on a tap; loading it on demand keeps its chunk
+// and copy deck off the first paint of every signed-in route.
+const GoalFeedbackModal = lazy(() => import("@/components/goal/GoalFeedbackModal").then(module => ({ default: module.GoalFeedbackModal })));
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
 function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "" }: { icon: LucideIcon; label: string; disabled?: boolean; onSelect: (event: Event) => void; className?: string }) {
@@ -256,7 +258,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
           </Popover.Close>
         </Popover.Content>
       </Popover.Portal>}
-      {feedbackOpen ? <GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
+      {feedbackOpen ? <Suspense fallback={null}><GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /></Suspense> : null}
     </Popover.Root>
   );
 }

@@ -13,7 +13,7 @@ import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
 import { initialsOf, signedInIdentityOf } from "./SignedInAs";
-import { useShellClaimOfferSlots } from "./GoalClaimOfferButton";
+import { useShellClaimOfferSlots } from "./ShellClaimOffer";
 import type { GoalNavId } from "./nav";
 
 // PERF-phone-budget-2500 (issue 2239): the signed-in-only menu, welcome and passkey offer load on demand,

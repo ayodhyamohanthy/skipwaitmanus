@@ -60,6 +60,11 @@ const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || name =
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
+  "src/components/AppShell.tsx": {
+    file: "assets/AppShell-123.js", src: "src/components/AppShell.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_appshell-data.js"],
+  },
+  "_appshell-data.js": { file: "assets/appshell-data-123.js" },
   "src/pages/UnifiedInbox.tsx": {
     file: "assets/UnifiedInbox-123.js", src: "src/pages/UnifiedInbox.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/inbox/GoalInbox.tsx"],
@@ -481,12 +486,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         // Refs #2178: both lazy levels of /inbox start with the HTML; the admin page GoalInbox may open later does not.
         {
           file: "inbox.html",
-          modules: ["/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
           styles: ["/assets/inbox-123.css"],
         },
         {
           file: "referrer-home.html",
-          modules: ["/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
           styles: [],
         },
         // Refs #2664: the SignIn page graph starts with the HTML instead of after the app entry finishes.

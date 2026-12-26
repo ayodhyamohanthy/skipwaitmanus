@@ -10,8 +10,8 @@ import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { applySeo } from "@/lib/seo";
-import { publicRoute } from "@shared/publicRoutes";
+import { applySignedInSeo } from "@/lib/pageTitle";
+import { QUEUE_ROUTE_META } from "@shared/signedInRouteMeta";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalDetailPane } from "@/components/goal/GoalDetailPane";
@@ -46,14 +46,17 @@ const PostRulesReview = lazy(() => import("@/components/opportunities/PostRulesR
 const PostRulesDeclineChoices = lazy(() => import("@/components/opportunities/PostRulesReview").then(module => ({ default: module.PostRulesDeclineChoices })));
 const PreAcceptQuestionPanel = lazy(() => import("@/components/requests/PreAcceptQuestionPanel").then(module => ({ default: module.PreAcceptQuestionPanel })));
 const VouchEvidence = lazy(() => import("@/components/referrer-review/VouchEvidence").then(module => ({ default: module.VouchEvidence })));
-import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "./goal/sign-in/ReferrerPasskeySignIn";
+// PERF-phone-budget-2500-next: only a signed-out or code-required reader sees these; loading them on demand
+// keeps the passkey sign-in and step-up chunks out of the queue's first-paint graph.
+const ReferrerPasskeySignInLink = lazy(() => import("./goal/sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const GoalWorkEmailStepUp = lazy(() => import("@/components/goal/GoalWorkEmailStepUp").then(module => ({ default: module.GoalWorkEmailStepUp })));
+import { useReferrerPasskeyLead } from "./goal/sign-in/referrerPasskeyAvailability";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
 import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import type { VouchBasis } from "@shared/referralVouch";
 import { cn } from "@/lib/utils";
-import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { isAskedYouDirectly } from "@/components/referrer-home/referrerApi";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
@@ -115,9 +118,9 @@ function decisionDue(item: QueueItem, nowMs: number): string | null {
 export default function MyCompanyInbox() {
   const [, go] = useLocation();
   const requestedId = Number(new URLSearchParams(useSearch()).get("request"));
-  const { isSignedIn, getToken } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   // D-838: a device whose last confirmed sign-in was a referrer passkey leads with the passkey here.
-  const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const access = useReferrerAccess();
   const verified = access.status === "verified";
   const [requests, setRequests] = useState<QueueItem[]>([]);
@@ -146,8 +149,7 @@ export default function MyCompanyInbox() {
   // QUALITY-referrer-routes-identity (D-PENDING): /queue keeps its registry route's title, description,
   // canonical and noindex after hydration instead of the home shell's.
   useEffect(() => {
-    const route = publicRoute("/queue");
-    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+    applySignedInSeo({ title: QUEUE_ROUTE_META.title, description: QUEUE_ROUTE_META.description, path: QUEUE_ROUTE_META.route, robots: "noindex, follow" });
   }, []);
 
   const companyFetch = async <T extends object>(path: string, init?: RequestInit, early?: Promise<Response | null> | null): Promise<T & { error?: string }> => {
@@ -335,7 +337,7 @@ export default function MyCompanyInbox() {
         <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
           <a href={referDoorHref("/queue")}>Use company email</a>
         </GoalButton>
-        <ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} />
+        {isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} /></Suspense> : null}
       </div>
     </>
   );
@@ -347,7 +349,7 @@ export default function MyCompanyInbox() {
   );
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
-  if (access.status === "code_required") return shell(<GoalWorkEmailStepUp access={access.access} />);
+  if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
   if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/verify") }} />);
 
   const nowMs = Date.now();

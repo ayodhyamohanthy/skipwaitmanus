@@ -13,7 +13,7 @@ import { useGoalShellMeta } from "@/components/goal/useGoalShellMeta";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
-import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
+import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
