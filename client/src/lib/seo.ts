@@ -6,6 +6,7 @@
 // @shared/publicRoutes so the <head> a crawler reads cannot drift from the
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
+import { getLanguage } from "./i18nStore";
 import { hreflangFor } from "@shared/hreflang";
 import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
 import { applyPageTitle, applyShellTitle, hostBrand, markTitleWritten, renameBrand, seoTitleVersion, suffix, upsertMeta } from "./pageTitle";
@@ -94,7 +95,14 @@ export function applySeo(input: SeoInput) {
   }
   if (input.robots) upsertMeta("name", "robots", input.robots);
   else document.querySelectorAll('meta[name="robots"]').forEach(node => node.remove());
-  document.documentElement.lang = publicRoute(path)?.lang ?? "en";
+  // I18N-lang-hydration (owner, 26 Dec 2026): this is the second writer of the document language, and it was the one
+  // that kept losing the server's answer. The default here said "en" whenever the caller's path did not resolve to a
+  // public route - and on /es and /pt-br the landing passes a path the registry does not resolve, so the Spanish page
+  // declared itself English after hydration while /hi kept its own language because its caller passes the route.
+  // A path that does not resolve is not evidence of English: the location the browser is actually on is, and only
+  // when that resolves to nothing too does the person's own language choice apply.
+  const declaredLang = publicRoute(path)?.lang ?? publicRoute(location.pathname)?.lang;
+  document.documentElement.lang = declaredLang ?? getLanguage();
   document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
   for (const item of hreflangFor(path) ?? []) {
     const link = document.createElement("link");
