@@ -16,7 +16,7 @@ describe("company SEO warm cycle", () => {
     expect(warmed).toEqual(["a"]);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(warmed).toEqual(["a", "b"]);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(warmed).toEqual(["a", "b", "c"]);
     // A full pass reloads rather than stopping: that is the refresh the six-hour expiry needs.
     await vi.advanceTimersByTimeAsync(1_000);

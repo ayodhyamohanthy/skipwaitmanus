@@ -492,7 +492,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
         let cursor: string | null = null;
         for (let page = 0; page < 20; page += 1) {
           const published = await defaultCompanySeoService().publications(cursor);
-          for (const publication of published.publications) slugs.push(publication.document.slug);
+          for (const publication of published.publications) {
+            const identity = publication.document.identity;
+            if (identity.kind === "directory") slugs.push(identity.slug);
+          }
           cursor = published.nextCursor ?? null;
           if (!cursor) break;
         }
