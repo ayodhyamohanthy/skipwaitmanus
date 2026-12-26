@@ -342,7 +342,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <DeferredMount><GoalMoreMenu variant="rail" radarHref={radarHref} /></DeferredMount>
+          <DeferredMount ms={800}><GoalMoreMenu variant="rail" radarHref={radarHref} /></DeferredMount>
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -403,7 +403,7 @@ export function GoalShell({
               <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
             </a>
           ))}
-          <DeferredMount><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
+          <DeferredMount ms={800}><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
         </nav>
       ) : null}
     </div>
