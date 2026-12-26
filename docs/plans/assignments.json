@@ -6005,7 +6005,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-1251",
+      "syncedTo": "D-1291",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [
@@ -6013,7 +6013,8 @@
         "JOURNEY-ref-allowance-pill",
         "JOURNEY-ref-label-spacing",
         "QA-referrer-journey-live",
-        "PERF-signed-in-route-preload"
+        "PERF-signed-in-route-preload",
+        "QA-referrer-journey-offline"
       ],
       "tier": 2,
       "id": "JOURNEY-referrer-10",
@@ -6024,7 +6025,9 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status (PR #5601): supported languages met for English-only set and component error/offline tests pass; real-device screen-reader traversal and live signed-in error/offline remain unverified. Retain 320/390/1280, direct/shared entry and keyboard checks. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
+      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status (PR #5601): supported languages met for English-only set and component error/offline tests pass; real-device screen-reader traversal and live signed-in error/offline remain unverified. Retain 320/390/1280, direct/shared entry and keyboard checks. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof. D-1291: block valid; dependency QA-referrer-journey-offline registered for the live signed-in offline/error step; remaining real-device screen-reader traversal and founder work-inbox/referral evidence are owner-held (needsAccess); warm outreach stays gated.",
+      "needsAccess": "owner-device-screenreader-and-referral",
+      "needsAccessReason": "Closure needs (a) one real-device VoiceOver/TalkBack traversal of /referrer, /referrer-home, /inbox and /conversation/:id, which no agent device session can measure (e2e/devices/measure.ts:4-6), and (d) the founder's real work-inbox code consumption plus one genuine employer referral; both need the owner's own device and accounts (D-434, D-1251)."
     },
     {
       "row": "ROADMAP",
@@ -38917,6 +38920,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner ruling, 26 Dec 2026 13:14 IST, on the write-up of the red-main outage: implement the pull-request-side refusal (option B), with the failure message naming node scripts/decision-id-assign.mjs and saying the id comes from the register rather than being chosen, and scoped so a branch that is not landing is never failed for a placeholder it is still working on. Outage it prevents: two CEO-review merges landed a placeholder (ef2d723a4 00:11 IST #5615, D-PENDING-ceo-review-unit-focusscope-timer-20261225.md; 25813378b 12:11 IST #5581, D-PENDING-ceo-review-app-shell-status-20261226.md), and from ac9e608cd at 06:46Z six consecutive main pushes failed scripts/decisionIdAssign.test.ts > origin/main carries no pending decision file (ac9e608cd, 0e572df76, c3d88ea03, 3a8dcebc2, d19ceb043, b09ff6784). Pull requests failed the same assertion because it reads origin/main, so no PR could go green either. Deploy API run 51915037399 then reported 'deploy-target: nothing owed - production already runs b0fee6539538732fb876dca8adf6adf4d1aeff70, the newest green main commit; nothing to deploy' and 'decision: is_tip=false', and production stayed on b0fee6539 from the 06:55Z deploy until the fix merged at 07:11Z - about two hours, across every lane. Fix: decisionIdViolations gains headPendingFiles, and runDecisionIdCheck passes pendingDecisionFilesAt(head), so scope-check fails the landing pull request with the command to run; the origin/main assertion stays as the backstop for anything that bypasses CI. Tests in scripts/decisionIdCheck.test.ts: the violation names the file, the command and 'never chosen by hand', and a path that only looks like a placeholder (a .bak, or one under docs/plans/) is not refused. No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "QA-referrer-journey-offline",
+      "title": "The referrer-journey live runner has no signed-in offline/error step; add one on the canonical referrer screens, prove it live and record the run (D-462)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-referrer-journey-offline.md",
+      "tier": 2,
+      "lane": "qa-referrer-journey-offline",
+      "branch": "agent/queue/qa-referrer-journey-offline",
+      "status": "todo",
+      "syncedTo": "D-1291",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-referrer-journey.mjs",
+        "scripts/liveQaReferrerJourney.mjs",
+        "scripts/liveQaReferrerJourney.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/QA-referrer-journey-offline.md",
+        "docs/qa/referrer-journey-offline.md",
+        "docs/plans/tasks/1483-QA-referrer-journey-offline.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Unblock ruling D-1291 (26 Dec 2026) registered this row for the open leg (c) of JOURNEY-referrer-10. The 25 Dec acceptance evidence design/goal-ui/captures/journey-referrer-10/acceptance-2026-12-25-c9bf/PROOF.md records 7 files / 194 component error/offline tests passing, and scripts/live-qa-referrer-journey.mjs has no offline step (it measures slow-4G at :339-386; helper scripts/liveQaReferrerJourney.mjs:36-46 lists the allowed writes), while the seeker runner has offline-draft at scripts/live-qa-seeker-journey.mjs:224-244 built on scripts/liveQaNetwork.mjs:25 offlineProblems. The mode exists dispatch-only at .github/workflows/live-qa.yml:208-259 (QA-automated-testers.md:185-187), and no open row or PR owns the referrer-journey runner (board checked 26 Dec 2026). Fix per packet: add one live signed-in offline/error step on /referrer-home, /inbox and the run's own /conversation/:id through the visible UI (offline notice shown, no false success and no state change, reconnect clears the notice and the action completes), pure helpers in scripts/liveQaReferrerJourney.mjs, red-first guard tests in scripts/liveQaReferrerJourney.test.ts, update QA-automated-testers.md, then dispatch one live signed-in referrer-journey run on the canonical site and record run link, release SHAs and summary in docs/qa/referrer-journey-offline.md; a real failure is recorded truthfully and registered as its own fix row. No product, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

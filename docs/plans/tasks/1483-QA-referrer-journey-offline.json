@@ -1,0 +1,25 @@
+{
+  "id": "QA-referrer-journey-offline",
+  "title": "The referrer-journey live runner has no signed-in offline/error step; add one on the canonical referrer screens, prove it live and record the run (D-462)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-referrer-journey-offline.md",
+  "tier": 2,
+  "lane": "qa-referrer-journey-offline",
+  "branch": "agent/queue/qa-referrer-journey-offline",
+  "status": "todo",
+  "syncedTo": "D-1291",
+  "dependsOn": [],
+  "owns": [
+    "scripts/live-qa-referrer-journey.mjs",
+    "scripts/liveQaReferrerJourney.mjs",
+    "scripts/liveQaReferrerJourney.test.ts",
+    ".github/workflows/live-qa.yml",
+    "scripts/liveQaWorkflows.test.ts",
+    "docs/plans/QA-automated-testers.md",
+    "docs/plans/QA-referrer-journey-offline.md",
+    "docs/qa/referrer-journey-offline.md",
+    "docs/plans/tasks/1483-QA-referrer-journey-offline.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Unblock ruling D-1291 (26 Dec 2026) registered this row for the open leg (c) of JOURNEY-referrer-10. The 25 Dec acceptance evidence design/goal-ui/captures/journey-referrer-10/acceptance-2026-12-25-c9bf/PROOF.md records 7 files / 194 component error/offline tests passing, and scripts/live-qa-referrer-journey.mjs has no offline step (it measures slow-4G at :339-386; helper scripts/liveQaReferrerJourney.mjs:36-46 lists the allowed writes), while the seeker runner has offline-draft at scripts/live-qa-seeker-journey.mjs:224-244 built on scripts/liveQaNetwork.mjs:25 offlineProblems. The mode exists dispatch-only at .github/workflows/live-qa.yml:208-259 (QA-automated-testers.md:185-187), and no open row or PR owns the referrer-journey runner (board checked 26 Dec 2026). Fix per packet: add one live signed-in offline/error step on /referrer-home, /inbox and the run's own /conversation/:id through the visible UI (offline notice shown, no false success and no state change, reconnect clears the notice and the action completes), pure helpers in scripts/liveQaReferrerJourney.mjs, red-first guard tests in scripts/liveQaReferrerJourney.test.ts, update QA-automated-testers.md, then dispatch one live signed-in referrer-journey run on the canonical site and record run link, release SHAs and summary in docs/qa/referrer-journey-offline.md; a real failure is recorded truthfully and registered as its own fix row. No product, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}
