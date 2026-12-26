@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { addedDecisionIds, contestedIds } from "./decisionIdCollision.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { addedDecisionIds, checkMergeGroup, contestedIds, entriesInGroup, mergeGroupCollisions } from "./decisionIdCollision.mjs";
 
 // The rule this enforces, from docs/decisions/README.md: a decision is a file, so a claimed id is an added
 // docs/decisions/D-<id>.md. Two branches taking the same next free id must fail on the branch that loses,
@@ -38,5 +43,192 @@ describe("who keeps a contested id", () => {
   });
   it("never loses to itself", () => {
     expect(contestedIds({ mine: mine(at(5), ["D-1094"]), others: [{ number: 2, createdAt: at(1), added: ["D-1094"] }] })).toEqual([]);
+  });
+});
+
+describe("a merge group's entries", () => {
+  const shas = {
+    base: "1".repeat(40),
+    entryA: "a".repeat(40),
+    entryB: "b".repeat(40),
+    alreadyInBase: "d".repeat(40),
+    outside: "e".repeat(40),
+    merged: "c".repeat(40),
+  };
+  const open = [
+    { number: 10, created_at: at(1), head: { sha: shas.entryA } },
+    { number: 11, created_at: at(2), head: { sha: shas.entryB } },
+    { number: 12, created_at: at(3), head: { sha: shas.alreadyInBase } },
+    { number: 13, created_at: at(4), head: { sha: shas.outside } },
+  ];
+  const headAncestors = new Set([shas.base, shas.entryA, shas.entryB, shas.alreadyInBase]);
+  const baseAncestors = new Set([shas.alreadyInBase]);
+  const isAncestor = (ancestor: string, descendant: string) => {
+    if (descendant === shas.merged) return headAncestors.has(ancestor);
+    if (descendant === shas.base) return baseAncestors.has(ancestor);
+    return false;
+  };
+
+  it("finds the open pull requests whose heads the group combined, not ones already in base or outside it", () => {
+    expect(entriesInGroup({ open, baseSha: shas.base, headSha: shas.merged, isAncestor }).map(pr => pr.number)).toEqual([10, 11]);
+  });
+
+  it("returns no entries for an unreadable group range", () => {
+    expect(entriesInGroup({ open, baseSha: "nope", headSha: shas.merged, isAncestor })).toEqual([]);
+  });
+});
+
+describe("merge-group decision-id collisions", () => {
+  const entry = (number: number, createdAt: string, added: string[]) => ({ number, createdAt, added });
+
+  it("fails when two entries in the same group claim one id, naming the later one as the loser", () => {
+    expect(mergeGroupCollisions({ entries: [entry(10, at(1), ["D-1094"]), entry(11, at(2), ["D-1094"])] }))
+      .toEqual([{ id: "D-1094", loser: 11, against: 10, keep: 10 }]);
+  });
+
+  it("fails both entries when two entries in one group claim an id at the same moment", () => {
+    expect(mergeGroupCollisions({ entries: [entry(10, at(1), ["D-1094"]), entry(11, at(1), ["D-1094"])] }))
+      .toEqual([
+        { id: "D-1094", loser: 10, against: 11, keep: null },
+        { id: "D-1094", loser: 11, against: 10, keep: null },
+      ]);
+  });
+
+  it("passes two entries that claim different ids", () => {
+    expect(mergeGroupCollisions({ entries: [entry(10, at(1), ["D-1094"]), entry(11, at(2), ["D-1095"])] })).toEqual([]);
+  });
+
+  it("fails an entry against an earlier open pull request outside the group", () => {
+    expect(mergeGroupCollisions({ entries: [entry(10, at(5), ["D-1094"])], others: [entry(7, at(1), ["D-1094"])] }))
+      .toEqual([{ id: "D-1094", loser: 10, against: 7, keep: 7 }]);
+  });
+
+  it("passes an entry opened before an outside claimant, which loses on its own pull request", () => {
+    expect(mergeGroupCollisions({ entries: [entry(10, at(1), ["D-1094"])], others: [entry(7, at(5), ["D-1094"])] })).toEqual([]);
+  });
+
+  it("never treats an entry as a rival to itself", () => {
+    expect(mergeGroupCollisions({ entries: [entry(10, at(5), ["D-1094"])], others: [entry(10, at(1), ["D-1094"])] })).toEqual([]);
+  });
+});
+
+describe("the merge_group check on a real group commit range", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** A temp repo whose queue ref merges one or two entries (each adding D-1094.md) into base. */
+  function groupRepo(twoEntries: boolean) {
+    const dir = mkdtempSync(join(tmpdir(), "decision-collision-"));
+    dirs.push(dir);
+    const git = (...args: string[]) => {
+      const result = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      if (result.status !== 0) throw new Error(result.stderr || result.stdout);
+      return result.stdout.trim();
+    };
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "t@t");
+    git("config", "user.name", "t");
+    mkdirSync(join(dir, "docs/decisions"), { recursive: true });
+    writeFileSync(join(dir, "docs/DECISIONS.md"), "row-1\n");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    git("checkout", "-qb", "p1");
+    writeFileSync(join(dir, "docs/decisions/D-1094.md"), "same content\n");
+    git("add", "-A");
+    git("commit", "-qm", "p1");
+    const entryA = git("rev-parse", "HEAD");
+    let entryB = "";
+    if (twoEntries) {
+      git("checkout", "-qb", "p2", base);
+      mkdirSync(join(dir, "docs/decisions"), { recursive: true });
+      writeFileSync(join(dir, "docs/decisions/D-1094.md"), "same content\n");
+      git("add", "-A");
+      git("commit", "-qm", "p2");
+      entryB = git("rev-parse", "HEAD");
+    }
+    git("checkout", "-qb", "group", base);
+    git("merge", "-q", "--no-ff", "p1", "-m", "merge p1");
+    if (twoEntries) git("merge", "-q", "--no-ff", "p2", "-m", "merge p2");
+    const head = git("rev-parse", "HEAD");
+    const eventPath = join(dir, "event.json");
+    writeFileSync(eventPath, JSON.stringify({ merge_group: { base_sha: base, head_sha: head } }));
+    return { dir, base, head, entryA, entryB, eventPath };
+  }
+
+  const decisionFile = [{ filename: "docs/decisions/D-1094.md", status: "added" }];
+
+  /** Stub the GitHub API list + file reads the check uses; returns the requested URLs. */
+  function serve(open: unknown[], files: Record<number, unknown[]>) {
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      requested.push(url);
+      const parsed = new URL(url);
+      const path = `${parsed.pathname}${parsed.search}`;
+      if (/\/pulls\?state=open&per_page=100&page=1$/.test(path)) return { ok: true, json: async () => open };
+      const match = /\/pulls\/(\d+)\/files\?per_page=100&page=1$/.exec(path);
+      if (match) return { ok: true, json: async () => files[Number(match[1])] ?? [] };
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
+    });
+    return requested;
+  }
+
+  async function runCheck(dir: string, eventPath: string) {
+    const cwd = process.cwd();
+    const saved = process.env.GITHUB_EVENT_PATH;
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args) => void errors.push(args.join(" ")));
+    try {
+      process.chdir(dir);
+      process.env.GITHUB_EVENT_PATH = eventPath;
+      const collisions = await checkMergeGroup("fixture/repo", "token");
+      return { collisions, out: errors.join("\n") };
+    } finally {
+      process.chdir(cwd);
+      if (saved === undefined) delete process.env.GITHUB_EVENT_PATH; else process.env.GITHUB_EVENT_PATH = saved;
+    }
+  }
+
+  it("fails when two entries in one merge group claim one id", async () => {
+    const { dir, entryA, entryB, eventPath } = groupRepo(true);
+    serve([
+      { number: 10, created_at: at(1), head: { sha: entryA } },
+      { number: 11, created_at: at(2), head: { sha: entryB } },
+    ], { 10: decisionFile, 11: decisionFile });
+    const result = await runCheck(dir, eventPath);
+    expect(result.collisions).toBe(1);
+    expect(result.out).toContain("::error::D-1094 is also added by #10 and #10 was opened first and keeps it. Renumber #11's D-1094");
+  });
+
+  it("passes a merge group whose single entry claims an unclaimed id", async () => {
+    const { dir, entryA, eventPath } = groupRepo(false);
+    serve([{ number: 10, created_at: at(1), head: { sha: entryA } }], { 10: decisionFile });
+    const result = await runCheck(dir, eventPath);
+    expect(result.collisions).toBe(0);
+    expect(result.out).toContain("not claimed by another entry or an earlier open pull request");
+  });
+
+  it("fails an entry whose id an earlier open pull request outside the group already claims", async () => {
+    const { dir, entryA, eventPath } = groupRepo(false);
+    serve([
+      { number: 10, created_at: at(5), head: { sha: entryA } },
+      { number: 7, created_at: at(1), head: { sha: "9".repeat(40) } },
+    ], { 10: decisionFile, 7: decisionFile });
+    const result = await runCheck(dir, eventPath);
+    expect(result.collisions).toBe(1);
+    expect(result.out).toContain("::error::D-1094 is also added by #7 and #7 was opened first and keeps it. Renumber #10's D-1094");
+  });
+});
+
+describe("the CI workflow", () => {
+  it("runs the duplicate-id check on pull_request and merge_group with full history", () => {
+    const ci = readFileSync(fileURLToPath(new URL("../.github/workflows/ci.yml", import.meta.url)), "utf8");
+    const job = ci.split("\n  queue-decision-ids:\n")[1]?.split(/\n  [a-z][\w-]*:\n/)[0] ?? "";
+    expect(job).toContain("if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}");
+    expect(job).toContain("fetch-depth: 0");
   });
 });
