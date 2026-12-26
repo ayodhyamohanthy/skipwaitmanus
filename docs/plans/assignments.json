@@ -434,7 +434,7 @@
       "lane": "search-universal",
       "branch": "agent/queue/search-universal-links-20261224",
       "status": "todo",
-      "syncedTo": "D-1142",
+      "syncedTo": "D-1290",
       "dependsOn": [
         "QA-device-cloud"
       ],
@@ -594,7 +594,7 @@
       "packet": "docs/plans/FINAL-open-all.md",
       "tier": 2,
       "lane": "qa-test-inbox-signin",
-      "branch": "agent/queue/qa-test-inbox-signin-2",
+      "branch": "agent/queue/qa-test-inbox-signin-2-20261226",
       "status": "todo",
       "syncedTo": "D-1194",
       "dependsOn": [
@@ -6019,7 +6019,7 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-acceptance-20261225",
+      "branch": "agent/queue/journey-referrer-10-acceptance-20261225-20261226",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
@@ -21411,7 +21411,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-1290",
       "dependsOn": [
         "PERF-phone-budget-2500-next"
       ],
@@ -36860,9 +36860,9 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1222",
+      "syncedTo": "D-1290",
       "lane": "explore-real-device-paint",
-      "branch": "agent/queue/explore-real-device-paint-20261224",
+      "branch": "agent/queue/explore-real-device-paint-20261224-20261226",
       "status": "todo",
       "dependsOn": [],
       "owns": [
@@ -37624,7 +37624,7 @@
       "tier": 2,
       "lane": "prep-note-referrer-404",
       "branch": "agent/queue/prep-note-referrer-404",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1239",
       "dependsOn": [],
       "owns": [
@@ -37645,7 +37645,7 @@
       "tier": 2,
       "lane": "qa-landed-device-journey",
       "branch": "agent/queue/qa-landed-device-journey",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1247",
       "dependsOn": [],
       "owns": [
@@ -38015,8 +38015,8 @@
       "packet": "docs/plans/JOBS-search-redos-tokenizer.md",
       "tier": 2,
       "lane": "jobs-search-redos-tokenizer",
-      "branch": "agent/queue/jobs-search-redos-tokenizer",
-      "status": "todo",
+      "branch": "agent/queue/jobs-search-redos-tokenizer-20261226",
+      "status": "done",
       "syncedTo": "D-1249",
       "dependsOn": [],
       "owns": [
@@ -38129,7 +38129,7 @@
       "packet": "docs/plans/JOBS-smartrecruiters-description.md",
       "tier": 2,
       "lane": "jobs-smartrecruiters-description",
-      "branch": "agent/queue/jobs-smartrecruiters-description",
+      "branch": "agent/queue/jobs-smartrecruiters-description-20261226",
       "status": "todo",
       "syncedTo": "D-1256",
       "dependsOn": [],
@@ -38149,7 +38149,7 @@
       "packet": "docs/plans/AGENT-ACT-resume-autofill.md",
       "tier": 2,
       "lane": "agent-act-resume-autofill",
-      "branch": "agent/queue/agent-act-resume-autofill",
+      "branch": "agent/queue/agent-act-resume-autofill-20261226",
       "status": "todo",
       "syncedTo": "D-1009",
       "dependsOn": [],
@@ -38164,6 +38164,10 @@
         "server/seekerAgentResumeAutofill.test.ts",
         "client/public/llms.txt",
         "scripts/llmsTxt.test.ts",
+        "scripts/live-qa-agent.mjs",
+        "scripts/liveQaAgent.mjs",
+        "scripts/liveQaAgent.test.ts",
+        "scripts/liveQaJourneyContracts.mjs",
         "docs/plans/AGENT-ACT-resume-autofill.md",
         "docs/plans/tasks/1344-AGENT-ACT-resume-autofill.json",
         "docs/plans/assignments.json"
@@ -38235,7 +38239,7 @@
       "tier": 2,
       "lane": "ask-concurrent-send-deadlock",
       "branch": "agent/queue/ask-concurrent-send-deadlock",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1261",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38314,6 +38318,7 @@
       "owns": [
         ".github/workflows/deploy-pages.yml",
         "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
         "docs/plans/PROCESS-api-schema-skew-guard.md",
         "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
         "docs/plans/assignments.json"
@@ -38328,7 +38333,7 @@
       "tier": 1,
       "lane": "process-main-required-checks",
       "branch": "agent/queue/process-main-required-checks",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1265",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38430,7 +38435,7 @@
       "tier": 2,
       "lane": "no-show-decision-evidence",
       "branch": "agent/queue/no-show-decision-evidence",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1264",
       "dependsOn": [],
       "owns": [
@@ -38522,7 +38527,7 @@
       "tier": 1,
       "lane": "unit-aggregate-skip",
       "branch": "agent/queue/unit-aggregate-skip",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1271",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38571,7 +38576,7 @@
       "tier": 2,
       "lane": "refer-mark-referred-phone",
       "branch": "agent/queue/refer-mark-referred-phone",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1260",
       "dependsOn": [],
       "owns": [
@@ -38584,7 +38589,7 @@
         "docs/plans/tasks/1470-REFER-mark-referred-phone.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1260 CEO review (D-085): issue #5484 (25 Dec 2026) — two consecutive real-device runs (51688746759 on production a03d52f96, S23 + S23 Ultra; 51695084307 on production 6ffb31b53, S23 Ultra) ended on an Accepted conversation page with no 'Mark as referred' button; Playwright waited 45 s and reported element(s) not found, while the same page's 'Submit through your company.' goal line rendered. ReferrerConversation.tsx (~line 276) renders the row when !passed && !steppedBack && stage === 'Accepted'. No CI e2e checks 'Mark as referred' after accept (report-from-conversation goes straight to messages; live-qa-referrer-journey checks it at 390px but is skipped). Not yet known whether it is the device bridge's accessibility tree or real for every phone referrer. No row or open PR covers it (board 1562 rows and open PRs checked 25 Dec 2026). Fix per packet docs/plans/REFER-mark-referred-phone.md: reproduce at 384px on a local e2e server, read the DOM, fix the root cause, add a red-first CI e2e assertion."
+      "note": "REFER-mark-referred-phone: done — new-provider-19/deepseekv4.1-flash-1214 · 38d4 — 2026-12-26. Root cause already fixed in main: on a phone the after-success install sheet (D-486, 'Keep SkipWait one tap away') opens over the accepted conversation and makes the page behind it aria-hidden, so the role query cannot see 'Mark as referred' until the sheet is dismissed; QA-device-cloud fixed the device journey (94a6c029a, PR #5509) and real-device run 51826974653 (main 8486be200) passed the accept step on both iPhone 16 Pro Max and Galaxy S23 Ultra with accept.install_sheet=shown. 384 px reproduction on the local e2e server: after Accept the button is in the DOM (135x44) with an aria-hidden ancestor and the role query finds 0; dismissing the sheet with 'Not now' makes it visible and operable (click → Confirm → Referred with reference id TC-4410). Added e2e/referrer-mark-referred.e2e.ts (desktop + phone 384x692, 2/2 local) and the phone-width accepted-state test in ReferrerConversation.goal.test.tsx (6/6). No product change."
     },
     {
       "id": "SUSPENDED-signin-ios-form",
@@ -38594,7 +38599,7 @@
       "tier": 2,
       "syncedTo": "D-1165",
       "lane": "suspended-signin-ios-form",
-      "branch": "agent/instinct/suspended-signin-ios-form",
+      "branch": "agent/instinct/suspended-signin-ios-form-20261226",
       "status": "todo",
       "dependsOn": [],
       "owns": [
@@ -38677,7 +38682,7 @@
       "lane": "refer-request-verify-return",
       "branch": "agent/queue/refer-request-verify-return",
       "status": "todo",
-      "syncedTo": "D-1277",
+      "syncedTo": "D-1286",
       "dependsOn": [],
       "owns": [
         "client/src/lib/referrerSignIn.ts",
@@ -38702,8 +38707,8 @@
       "tier": 2,
       "lane": "refer-claimed-review-zero-files",
       "branch": "agent/queue/refer-claimed-review-zero-files",
-      "status": "todo",
-      "syncedTo": "D-1279",
+      "status": "done",
+      "syncedTo": "D-1289",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer/ClaimedReview.tsx",
@@ -38723,7 +38728,7 @@
       "lane": "explore-snapshot-copy",
       "branch": "agent/queue/explore-snapshot-copy",
       "status": "todo",
-      "syncedTo": "D-1275",
+      "syncedTo": "D-1290",
       "dependsOn": [],
       "owns": [
         "scripts/prerender-public-pages.tsx",
@@ -38779,7 +38784,11 @@
         "server/jobSources/workday.test.ts",
         "docs/plans/JOBS-workday-count-unobservable.md",
         "docs/plans/tasks/1477-JOBS-workday-count-unobservable.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/jobSources/boardCursor.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx"
       ],
       "note": "Owner, 26 Dec 2026, closing the overnight genpact question: our public API cannot show the size of our own largest boards. Measured live 26 Dec 2026: GET /api/companies/genpact/jobs paged from cursor 0 to null returns 40 pages of 50 = 2,000 jobs, the last page is cursor=1950 with nextCursor null and there is no page 2,001; the same call reports total 2000, completeness complete, provider workday. Cause: server/jobSources/workday.ts:50 WORKDAY_TOTAL_CAP = 2000 and :314 ends the pass at that offset, recording the end as cap because a board of exactly the cap cannot be told from a truncated one, while the board's own total is capped at the same number (workday.ts:9); server/jobCatalogRoutes.ts:805 listCatalogJobs returns every row the company holds and the route pages over it, so the listing is honest about the catalog and the catalog is bounded by what a pass can read. Consequence: for a board larger than the cap the site cannot say whether it has 2,000 or 2,117 open, which is why the 25-26 Dec genpact oscillation (2,117 open, repeated window ended the pass, 255 closed, 100 re-added) could not be settled from outside. Fix: an additive field on the source block saying the last pass ended at the cap (passEndedAt cap, or truncatedByCap), plus the same fact in the page copy where the count is stated, keeping every existing key and its meaning for older clients; no change to the cap, the reader's paging, the sweep's writes, the jobs, their order or the facets. Red-first test for a capped board and an uncapped one, live readback on genpact. Packet docs/plans/JOBS-workday-count-unobservable.md. Stamped D-1283, the decision this row needed: the cap is ours, and a listing whose pass ended at it must say so. D-1283 was written for this row and the reader's comment now references it."
     },
@@ -38791,7 +38800,7 @@
       "tier": 2,
       "lane": "agent-act-referral-share-card",
       "branch": "agent/queue/agent-act-referral-share-card",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1284",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38807,6 +38816,129 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1284 CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 25 Dec 2026 (main 1f09e6fe4, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/referral-share-cards/1 -> 401 {\"error\":\"Sign in to view your share link\"}, POST ... -> 401 {\"error\":\"Sign in to create a share card\"}, DELETE ... -> 401 {\"error\":\"Sign in to remove a share card\"}; GET /api/agent/v1/referral-share-cards/1 -> 404 {\"error\":\"Not found\"}, GET /api/agent/v1/requests/1/share-card -> 404 {\"error\":\"Not found\"}; control GET /api/agent/v1/requests/1/share-link -> 401 {\"error\":\"This agent key is not valid\"}. Code: session-only routes server/privateReferralRoutes.ts:1580 (POST), :1592 (GET), :1607 (DELETE) over server/db.ts:5769 getOrCreateReferralShareCard, :5798 getReferralShareCardState, :5804 revokeReferralShareCard; client ShareWinCard.tsx:47/58/70 and ReferralConversation.tsx:180; VITE_SHARE_WIN_CARD \"true\" at .github/workflows/deploy-pages.yml:168; SHARE-card-link merged as efd55015 (PR #5603, D-1250). Agent API: server/seekerAgentRoutes.ts has 98 distinct /api/agent/v1 route paths (127 registrations including methods) with share-link at :2602/:2626/:2650/:2683 and verified-history/share at :4628/:4661, none for share cards; server/seekerAgentDeps.ts:272/:512 wires shareLinks only; client/public/llms.txt:66 lists share-link and no share-card. No row or open PR covers it (board 1,570 rows, 86 open PRs, 25 Dec 2026). Fix per packet docs/plans/AGENT-ACT-referral-share-card.md: add GET/POST/DELETE /api/agent/v1/requests/:requestId/share-card over the same three db functions via new optional deps (GET any live grant -> {active, shareUrl}; POST/DELETE need the send scope, 403 AGENT_ERROR.shareCardScope; 201 new / 200 reused; {revoked}); strict requestId 400; map store errors to 404 not_available (foreign/missing), 403 eligibility message, 503 unavailable, sanitised 500; audit detail names only the request id; llms.txt + llmsTxt.test.ts; red-first tests in server/seekerAgentRequests.test.ts beside :1094. No new scope, switch, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "FIX-unit-focusscope-teardown-timer",
+      "title": "Unit suite: a Radix FocusScope unmount timer can fire after jsdom teardown and fail main with an unhandled CustomEvent error (jobAsk.test.tsx, #5615)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-unit-focusscope-teardown-timer.md",
+      "tier": 2,
+      "syncedTo": "D-1289",
+      "lane": "fix-unit-focusscope-teardown-timer",
+      "branch": "agent/queue/fix-unit-focusscope-teardown-timer",
+      "status": "done",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "vitest.setup.ts",
+        "client/src/test/focusScopeTeardown.test.tsx",
+        "docs/plans/FIX-unit-focusscope-teardown-timer.md",
+        "docs/plans/tasks/1477-FIX-unit-focusscope-teardown-timer.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5615. Main CI run 51755905356 on 1e8581c9f (25 Dec 08:51 UTC, job 159999485448) failed the unit job with every test passing: TypeError: Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event', originating in client/src/pages/explore/jobAsk.test.tsx (jsdom, afterEach cleanup at :150). @radix-ui/react-focus-scope@1.1.7 dist/index.mjs:89-99 schedules setTimeout(0) on unmount and constructs CustomEvent from the global scope; if it fires after Vitest tears down the file's jsdom, Node's CustomEvent is passed to jsdom's dispatchEvent. Issue records the mechanism as likely, 0/9 reproduction attempts, seen once in roughly 100 main runs since 24 Dec 06:16, and the candidate DOM-only afterAll drain in vitest.setup.ts:42-48 not applied because the cause was not shown. Reproduce the ordering first; if it cannot be reproduced, close the row with that evidence and no change (D-1169). If reproduced, apply the smallest bounded DOM-only drain that lets pending zero-delay unmount timers run while jsdom is alive, pinned by a red-first test in client/src/test/focusScopeTeardown.test.tsx. No weakened/skipped test; no product code, copy, price, money, login, identity, privacy, legal, schema, migration, switch, env key or dependency change."
+    },
+    {
+      "id": "EDGE-app-shell-status",
+      "title": "The internal /app-shell asset answers 404 with the real page shell; exempt it from the unknown-HTML 404 rule and keep the 200 shell noindex (#5581)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EDGE-app-shell-status.md",
+      "tier": 2,
+      "lane": "edge-app-shell-status",
+      "branch": "agent/queue/edge-app-shell-status",
+      "status": "done",
+      "syncedTo": "D-1289",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "scripts/pagesSecurityHeaders.test.ts",
+        "docs/plans/EDGE-app-shell-status.md",
+        "docs/plans/tasks/1480-EDGE-app-shell-status.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered issues focus; D-085, D-1082, D-1277, D-1275, D-153, D-434, D-200): issue #5581 — live 25 Dec 2026 20:01Z on origin/main 028d52411, curl -sS https://skipwait.me/app-shell answers HTTP 404, 24,958 bytes, content-type text/html; charset=utf-8; the body carries <div id=\"root\"></div>, <title>Search jobs and ask a verified employee for a referral — skipwait.me</title> and rel=canonical https://skipwait.me/; /app-shell.html 308s to /app-shell. Cause: functions/_middleware.ts:489-491 downgrades a 200 HTML response outside KNOWN_ROUTE_PATTERNS (:27) and not isVerificationFile (:271) to 404, and /app-shell is an internal asset rather than a route: scripts/prerender-public-pages.tsx:730 writes dist/app-shell.html; functions/explore/[slug].ts:20,43,57 and shared/inviteUnfurlPage.ts:16 read it through the ASSETS binding (which bypasses middleware); scripts/companyPageFunction.test.ts:55,78 and scripts/inviteUnfurlEdge.test.ts:115 assert that URL. Do not add it to KNOWN_ROUTE_PATTERNS: scripts/seoRouteCoverage.test.ts:36,41-42 compares that list with client/src/App.tsx. Fix per packet: add isInternalAsset(pathname) beside isVerificationFile (:271) true only for /app-shell with an optional trailing slash (normalisation style at :194), include !isInternalAsset(url.pathname) in the status condition at :491, give /app-shell X-Robots-Tag: noindex, follow (PRIVATE_ROUTE_PATTERNS :210 or beside :485) so the now-200 shell that claims canonical / is not indexable, and pin it red-first in scripts/pagesSecurityHeaders.test.ts (isInternalAsset true/false cases, statusFor(\"/app-shell\") 200 with <div id=\"root\"></div>, \"/anything\" still 404, noindex header). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EDGE-app-shell-status.md."
+    },
+    {
+      "id": "PROCESS-decision-id-assign-at-land",
+      "title": "A merged D-PENDING decision file turns main red until someone runs the assigner by hand: run node scripts/decision-id-assign.mjs in the land path (auto-land and the land steps) so the id is assigned where the pull request lands",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-assign-at-land.md",
+      "tier": 2,
+      "lane": "process-decision-id-assign-at-land",
+      "branch": "agent/queue/process-decision-id-assign-at-land",
+      "status": "todo",
+      "syncedTo": "D-1290",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/autoLand.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/decision-id-assign.mjs",
+        "scripts/autoLand.test.ts",
+        "scripts/decisionIdAssign.test.ts",
+        "docs/plans/PROCESS-decision-id-assign-at-land.md",
+        "docs/plans/tasks/1480-PROCESS-decision-id-assign-at-land.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1275, D-1037, D-324, D-153, D-434, D-200, D-085), 26 Dec 2026. Measured: D-1275 made decision files assign-at-merge (a branch opens docs/decisions/D-PENDING-<slug>.md with id: D-PENDING; scripts/decision-id-assign.mjs gives it the next free id at merge time; a PR may carry a placeholder and stay green, D-1037 (3)). The step that runs the assigner is manual and nothing in the land path runs it: PR #5699 merged 06:25:33Z (manual, auto-merge off) carrying docs/decisions/D-PENDING-refer-otp-landing-repeat.md; main CI run 51909937720 on 2a5388bdd failed unit shard 1/1 at scripts/decisionIdAssign.test.ts:115 ('origin/main carries no pending decision file'), expected [] received ['docs/decisions/D-PENDING-refer-otp-landing-repeat.md'] (33,161 passed, 1 failed); PR #5719 merged 07:04:41Z (auto-merge) carrying docs/decisions/D-PENDING-growth-perf-budget-enforce.md; fix-main PR #5724 (lock agent/queue/fix-main-2a5388bd) assigns D-1285 and D-1286 to the two pending files. scripts/autoLand.mjs and the land steps in scripts/nextTaskText.mjs never mention decision-id-assign or D-PENDING (grep 26 Dec 2026); docs/decisions/README.md rule 2 says 'At merge time run node scripts/decision-id-assign.mjs' with no owner in the land path. So the placeholder rule is enforced only after the merge, as a red main that holds every landing (D-324). Fix: when a landing candidate adds a docs/decisions/D-PENDING-*.md file, scripts/autoLand.mjs runs node scripts/decision-id-assign.mjs on the branch against origin/main's register, commits the rename and id rewrite, pushes, and only then turns auto-merge on; landSteps and packetLandSteps in scripts/nextTaskText.mjs tell the lander the same; red-first tests in scripts/autoLand.test.ts and scripts/decisionIdAssign.test.ts for a candidate with a pending file, one with none, and a slug colliding with an id assigned on main. Keep D-1037 (3): a PR may still carry a placeholder and stay green. No product, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PROCESS-decision-id-assign-at-land.md. Stamped D-1283, the newest decision at registration."
+    },
+    {
+      "id": "SEARCH-remote-in-redos-sink",
+      "title": "CodeQL alert 315 js/polynomial-redos is still open on the split inside inPlaceRemoteQuery (shared/jobsResults.ts), because 245d5dd2c bounded the company-slug regex and not this one; bound the query before the split and pin the pathological shape",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-in-redos-sink.md",
+      "tier": 2,
+      "lane": "search-remote-in-redos-sink",
+      "branch": "agent/instinct/search-remote-in-redos-sink",
+      "status": "done",
+      "syncedTo": "D-166",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "docs/plans/SEARCH-remote-in-redos-sink.md",
+        "docs/plans/tasks/1482-SEARCH-remote-in-redos-sink.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner instruction, 26 Dec 2026 13:59 IST: alert 315 is open, high, server/jobExplorerStore.ts:911, sink shared/jobsResults.ts splitting the search query on whitespace after the token pass; if 245d5dd2c does not cover that sink, queue it as its own fix that bounds the input before the split rather than after, with a test using the pathological shape - a query starting 'remote in ' followed by many doubled spaces. Checked: 245d5dd2c (merge of #4305) touches only shared/companies.ts and server/companyDirectoryContract.test.ts, the company-slug path from PR #4305, so it does not cover this sink; the alert's most recent instance is on refs/heads/main at a18e50931, created 2026-12-21T01:33:53Z, message 'This regular expression that depends on a user-provided value may run slow on strings starting with \\'remote in \\' and with many repetitions of \\'  \\''. The sink is inPlaceRemoteQuery in shared/jobsResults.ts, `query.trim().split(/\\\\s+/)`. The jobs-results path bounds q at SEARCH_QUERY_MAX = 200 (shared/search.ts:17) through jobsResultsQuerySchema (shared/jobsResults.ts:116) before the call at server/jobExplorerStore.ts:969, which is why the practical risk is low; unmeasured: the two call sites in server/search.ts (:1069, :1102) take a plain query: string and I did not trace whether every caller bounds it. Fix per packet: bound inside inPlaceRemoteQuery before the split so the guarantee travels with the function rather than with each caller, and pin the shape in a test. Baseline for the code_scanning rule: 148 open alerts, 12 critical / 122 high / 14 medium, read 26 Dec 14:00 IST, unchanged from 25 Dec 13:56. No threshold change, no revisit of whether CodeQL is required. Closed as duplicate of JOBS-search-redos-tokenizer: PR #5765 bounds the input inside inPlaceRemoteQuery before the split and adds the alert-315 pathological-shape test; alert 315 dismissed with that merge sha."
+    },
+    {
+      "id": "PROCESS-decision-id-pending-block",
+      "title": "A D-PENDING decision file on a landing branch turns main red and freezes every deploy until someone runs the assigner by hand; refuse the placeholder on the pull request itself so it cannot reach main",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-pending-block.md",
+      "tier": 2,
+      "lane": "process-decision-id-pending-block",
+      "branch": "agent/instinct/decision-id-pending-block",
+      "status": "done",
+      "syncedTo": "D-1275",
+      "dependsOn": [],
+      "owns": [
+        "scripts/decision-id-check.mjs",
+        "scripts/decisionIdCheck.test.ts",
+        "docs/plans/PROCESS-decision-id-pending-block.md",
+        "docs/plans/tasks/1481-PROCESS-decision-id-pending-block.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner ruling, 26 Dec 2026 13:14 IST, on the write-up of the red-main outage: implement the pull-request-side refusal (option B), with the failure message naming node scripts/decision-id-assign.mjs and saying the id comes from the register rather than being chosen, and scoped so a branch that is not landing is never failed for a placeholder it is still working on. Outage it prevents: two CEO-review merges landed a placeholder (ef2d723a4 00:11 IST #5615, D-PENDING-ceo-review-unit-focusscope-timer-20261225.md; 25813378b 12:11 IST #5581, D-PENDING-ceo-review-app-shell-status-20261226.md), and from ac9e608cd at 06:46Z six consecutive main pushes failed scripts/decisionIdAssign.test.ts > origin/main carries no pending decision file (ac9e608cd, 0e572df76, c3d88ea03, 3a8dcebc2, d19ceb043, b09ff6784). Pull requests failed the same assertion because it reads origin/main, so no PR could go green either. Deploy API run 51915037399 then reported 'deploy-target: nothing owed - production already runs b0fee6539538732fb876dca8adf6adf4d1aeff70, the newest green main commit; nothing to deploy' and 'decision: is_tip=false', and production stayed on b0fee6539 from the 06:55Z deploy until the fix merged at 07:11Z - about two hours, across every lane. Fix: decisionIdViolations gains headPendingFiles, and runDecisionIdCheck passes pendingDecisionFilesAt(head), so scope-check fails the landing pull request with the command to run; the origin/main assertion stays as the backstop for anything that bypasses CI. Tests in scripts/decisionIdCheck.test.ts: the violation names the file, the command and 'never chosen by hand', and a path that only looks like a placeholder (a .bak, or one under docs/plans/) is not refused. No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "PROCESS-deploy-lag-structural",
+      "title": "Production is structurally two or three merges behind on a busy afternoon: a deploy takes ~14 minutes, main CI takes ~20, and the deploy target is re-resolved at execution time to the newest commit whose CI is green, so the pipeline ships a commit that is already stale when it starts",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-deploy-lag-structural.md",
+      "tier": 2,
+      "lane": "process-deploy-lag-structural",
+      "branch": "agent/instinct/deploy-lag-structural",
+      "status": "todo",
+      "syncedTo": "D-1241",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/PROCESS-deploy-lag-structural.md",
+        "docs/plans/tasks/1483-PROCESS-deploy-lag-structural.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner instruction, 26 Dec 2026 17:33 IST: if the lag itself deserves a row, the honest version is that a deploy takes 14 minutes and main CI takes about 20, so the pipeline can never catch a tip that moves every few minutes; the options are batching merges into one deploy, a faster CI path, or accepting fifteen minutes behind as the definition of live - put that in a row rather than changing it today. Measured this afternoon: seven Deploy API runs concluded success, each 13-14 minutes (51926245846 09:09-09:24, 51928889358 09:34-09:48, 51931037049 09:54-10:09, 51933478760 10:16-10:30, 51935583552 10:36-10:49, 51937562208 10:55-11:09, 51940727043 11:23-11:37); the workflow serialises them (concurrency group deploy-api, cancel-in-progress false); a catch-up at 11:27 skipped with 'a Deploy API run is already queued or running (run 51940727043 is in_progress since 2026-12-26T11:23:59Z; its outcome decides and the next check looks again)'; and run 51942726696 had head bdc012d5c but re-resolved at execution to 'deploy-target: ship - production is behind at b942d35fe and this run carries it forward to 3e40d6fe6', uploading 3e40d6fe6, so #5768 (dd22c9400) was not in it. Not a defect and not to be changed today: the row is a decision brief. Explicitly ruled out as an option: a faster CI path bought by skipping checks on docs-and-client merges - the owner's words, the lag is cheap compared with a red main reaching production. No code, workflow, threshold or deploy change is in scope for this row."
     }
   ]
 }

@@ -202,6 +202,10 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </div> : null}
     {locationNote}
     {available && first?.completeness === "partial" ? <p className="mt-2 text-g-meta text-g-ink-2">This list is partial and may omit openings.</p> : null}
+    {/* JOBS-workday-count-unobservable (D-1283, owner, 26 Dec 2026): the reader's 2,000-posting cap is ours, not the
+        board's size, and the listing says when the last pass ended there. The number matches WORKDAY_TOTAL_CAP in
+        server/jobSources/workday.ts, the only reader that publishes passEndedAt: "cap" today. */}
+    {available && first?.passEndedAt === "cap" ? <p data-testid="company-jobs-pass-cap" className="mt-2 text-g-meta text-g-ink-2">We stop reading a company’s board at 2,000 postings, so this list may be smaller than the full careers board.</p> : null}
     <div aria-live="polite">{body}</div>
     {available && !query.isPending && !query.isPlaceholderData ? <>
       {query.isFetchNextPageError ? <p role="alert" className="mt-3 text-g-meta text-g-ink-2">We couldn’t load the next jobs. Your loaded results are still here.</p> : null}

@@ -96,6 +96,7 @@
     "e2e/referrer-continuity-import.e2e.ts": 2.43,
     "e2e/referrer-continuity-schema.e2e.ts": 6.6,
     "e2e/referrer-continuity.e2e.ts": 2.22,
+    "e2e/referrer-mark-referred.e2e.ts": 19.4,
     "e2e/referrer-search-migration.e2e.ts": 0.96,
     "e2e/referrer-search-release.e2e.ts": 31.6,
     "e2e/referrer-sign-in.e2e.ts": 0.77,

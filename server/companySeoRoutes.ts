@@ -31,6 +31,15 @@ export type CompanySeoRouteDeps = {
 
 const NO_STORE = "no-store";
 const RETRY_SECONDS = 60;
+/**
+ * SEO-503-shared-cache (owner, 26 Dec 2026): Retry-After 60 and no-store are a self-defeating pair - the answer tells
+ * the client to come back in a minute and then guarantees every one of those comebacks reaches the origin. Measured
+ * on the directory route: 2,118 503s in a week for one slug, about 300 a day, which is what obeying that instruction
+ * looks like. A transient "no document right now" answer is cached for exactly the retry window, so a crawler's
+ * retries collapse into one origin request; anything that is about this request rather than this page - a store
+ * error, a bad slug, a not-found - stays no-store and is never cached.
+ */
+const RETRYABLE = `public, max-age=${RETRY_SECONDS}, s-maxage=${RETRY_SECONDS}`;
 /** A public lookup answers inside this or falls back: measured 2.3 to 7.1 seconds on 22 Dec 2026. */
 export const COMPANY_SEO_LOOKUP_DEADLINE_MS = 2_500;
 /** How long a document we already served may stand in for a lookup that ran past the deadline. */
@@ -117,7 +126,9 @@ function sendDocument(res: Response, status: 200 | 404 | 503, document: CompanyS
     const hasJobs = "jobs" in document && Array.isArray(document.jobs) && document.jobs.length > 0;
     res.set("Cache-Control", hasJobs && remaining > 0 ? `public, max-age=${Math.min(60, remaining)}` : NO_STORE);
   } else {
-    res.set("Cache-Control", NO_STORE);
+    // A 503 here is the page being temporarily unavailable, not this request being wrong: it is the answer the
+    // retry window is for, so it is cached for exactly that long. Everything else stays no-store.
+    res.set("Cache-Control", status === 503 ? RETRYABLE : NO_STORE);
     if (status === 503) setRetryAfter(res, RETRY_SECONDS);
   }
   res.status(status).json(document);
@@ -130,7 +141,7 @@ function sendAnswer(res: Response, answer: CompanySeoAnswer, nowMs: number): voi
   }
   if (answer.kind === "unreadable") {
     setRetryAfter(res, RETRY_SECONDS);
-    res.status(503).set("Cache-Control", NO_STORE).json({ error: "Company pages are unavailable right now. Try again in a minute." });
+    res.status(503).set("Cache-Control", RETRYABLE).json({ error: "Company pages are unavailable right now. Try again in a minute." });
     return;
   }
   sendDocument(res, answer.status, answer.document, nowMs);
@@ -263,9 +274,12 @@ export function defaultCompanySeoService(): CompanySeoService {
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),
-    // Closed codes only: no domain, query, person or provider body reaches the error tracker.
+    // Closed codes only: no domain, query, person or provider body reaches the error tracker. The reason is the
+    // closed code the refresh already returned, so the message says why without naming what it was about.
     record: event => {
-      if (event.outcome === "error") captureServerError(new Error("Company SEO refresh failed"), { lane: "company-seo", kind: event.kind });
+      if (event.outcome !== "error") return;
+      const message = event.reason ? `Company SEO refresh failed: ${event.reason}` : "Company SEO refresh failed";
+      captureServerError(new Error(message), { lane: "company-seo", kind: event.kind });
     },
   });
   return defaultService;
