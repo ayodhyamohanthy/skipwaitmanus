@@ -10,6 +10,7 @@ import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
 import { SignedInHintSync } from "./components/SignedInHintSync";
 import { MOBILE_INSTALL_PROMPT } from "./components/install/installFlags";
+import { beginInstallVisit, MOBILE_INSTALL_BAR } from "./components/install/installSupport";
 import { attachInstallCapture } from "./components/install/installCapture";
 import superjson from "superjson";
 import App from "./App";
@@ -23,6 +24,7 @@ import { captureClientError, initClientSentry, testClientSentry } from "./lib/se
 import { reportQueryCacheError } from "./lib/apiFetch";
 import { lazyWithReload, recoverFromStaleChunk, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { QuietBoundary } from "./components/app-states/QuietBoundary";
+import { DeferredMount } from "./components/DeferredMount";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
 import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
@@ -174,21 +176,9 @@ const trpcClient = trpc.createClient({
   ],
 });
 
-// PERF-phone-budget-2500-next: install, push and badge UI is not needed for the first paint; mount it after
-// the page is interactive so its chunks do not compete with the route's data on a slow phone.
-function DeferredChrome({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-    if (typeof idle === "function") {
-      const id = idle(() => setReady(true), { timeout: 2500 });
-      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(() => setReady(true), 1200);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
-}
+// PERF-phone-budget-2500-next: the install bar, push offer, install prompt and badge are not needed for the
+// first paint. Their visit marker is recorded here with the boot, so a quick reload still counts the visit,
+// while the UI chunks wait past the route's first paint (DeferredMount) and do not take its bandwidth.
 
 // BOOT-failsafe-visible (owner, 22 Dec 2026): the inline failsafe in index.html shows a real error and reports to
 // Sentry when the app has not mounted in eight seconds. This is the flag it reads - set once React has been asked
@@ -203,7 +193,7 @@ const mount=()=>{ markMounted(); return createRoot(document.getElementById("root
         <DisplayPrefsSync />
         <SignedInHintSync />
         <App />
-        <DeferredChrome>
+        <DeferredMount ms={1800}>
           {/* BUG-stale-chunk: an optional prompt that cannot load must cost the prompt, not the page. */}
           <QuietBoundary name="install-and-push-offers">
             <Suspense fallback={null}>
@@ -213,7 +203,7 @@ const mount=()=>{ markMounted(); return createRoot(document.getElementById("root
               {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
             </Suspense>
           </QuietBoundary>
-        </DeferredChrome>
+        </DeferredMount>
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>
@@ -222,15 +212,22 @@ const nativeFetch=globalThis.fetch.bind(globalThis);
 // Marks that the app bundle parsed and is booting, so index.html's 2.5s reveal
 // failsafe does not paint the static snapshot while React is still loading.
 (window as unknown as { __swBootAlive?: boolean }).__swBootAlive = true;
-// Refs #2344: ask for the brand font files as soon as the bundle runs, so a slow phone downloads them while React
-// builds the first page; asking only after the first commit put a whole font download before every reveal.
-const revealFontsReady = loadRevealFonts(document.fonts);
+// Record the install visit with the boot, before the deferred install bar chunk loads, so a quick reload
+// still sees the earlier visit and the bar's second-visit rule is unchanged.
+if (MOBILE_INSTALL_BAR) beginInstallVisit();
+// Refs #2344: where the inline reveal script runs, ask for the brand font files as soon as the bundle runs so a
+// slow phone downloads them while React builds the first page. A page whose CSP blocks the inline scripts never
+// shows the boot-hide or waits for fonts, so starting them eagerly would only take the route chunks' bandwidth.
+const revealDefinedOnPage = typeof window !== "undefined" && typeof (window as unknown as { __swReveal?: () => void }).__swReveal === "function";
+let revealFontsReady: Promise<unknown[]> | null | undefined = revealDefinedOnPage ? loadRevealFonts(document.fonts) : undefined;
 // Reveal the app only once the brand font is ready (index.html hides it until then; a 2.5s timer there is the failsafe).
 function revealWhenFontsReady() {
   const reveal = (window as unknown as { __swReveal?: () => void }).__swReveal;
   if (!reveal) return;
-  if (!revealFontsReady) { reveal(); return; }
-  void Promise.race([revealFontsReady, new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
+  if (revealFontsReady === undefined) revealFontsReady = loadRevealFonts(document.fonts);
+  const ready = revealFontsReady;
+  if (!ready) { reveal(); return; }
+  void Promise.race([ready, new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
 }
 // The prerendered static snapshot lives inside #root for crawlers. Revealing on
 // fonts alone would paint that snapshot before React commits, flashing the old

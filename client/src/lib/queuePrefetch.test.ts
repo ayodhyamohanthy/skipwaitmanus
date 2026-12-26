@@ -66,20 +66,29 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
     }
   });
 
-  it("starts the referrer home bundle on a signed-in first visit marked by the server cookie", () => {
+  it("starts the referrer home bundle and the access verdict on a signed-in first visit marked by the server cookie", () => {
     const { calls, started } = boot("https://skipwait.me/referrer-home", { cookie: "sw_signed_in=1" });
-    expect(calls).toEqual([{ url: "/api/referrer/home-bundle", credentials: "include" }]);
+    expect(calls).toEqual([
+      { url: "/api/referrer/home-bundle", credentials: "include" },
+      { url: ACCESS, credentials: "include" },
+    ]);
     expect(started.__swHomeBundle).toBeDefined();
+    expect(started.__swQueue?.access).toBeDefined();
   });
 
-  it("starts the inbox bundle and the seeker list directly when the server marked the browser signed in", () => {
+  it("starts the inbox lists, the seeker list and the access verdict directly when the server marked the browser signed in", () => {
     const { calls, started } = boot("https://skipwait.me/inbox", { cookie: "sw_signed_in=1" });
     expect(calls).toEqual([
-      { url: "/api/referrer/home-bundle?parts=inbox", credentials: "include" },
       { url: "/api/company-referrals/mine", credentials: "include" },
+      { url: ACCESS, credentials: "include" },
+      { url: "/api/company-referrals/inbox?scope=new", credentials: "include" },
+      { url: "/api/company-referrals/inbox?scope=completed", credentials: "include" },
     ]);
-    expect(started.__swInboxBundle).toBeDefined();
+    expect(started.__swInboxBundle).toBeUndefined();
     expect(started.__swInboxMine).toBeDefined();
+    expect(started.__swQueue?.access).toBeDefined();
+    expect(started.__swQueue?.fresh).toBeDefined();
+    expect(started.__swQueue?.completed).toBeDefined();
   });
 
   it("starts auth.me with the HTML on every route, signed in or not, so the session check overlaps the entry download", () => {
@@ -98,7 +107,7 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
     }
   });
 
-  it("starts two credit-summary reads on a signed-in browser so the aria-busy credits pill and the claim-offer check resolve with the page", () => {
+  it("starts one credit-summary read on a signed-in browser so the aria-busy credits pill resolves with the page", () => {
     const calls: string[] = [];
     const dom = new JSDOM(`<!doctype html><html><head><script>${PREFETCH}</script></head><body></body></html>`, {
       url: "https://skipwait.me/requests",
@@ -109,8 +118,30 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
       },
     });
     opened.push(dom);
-    expect(calls.filter(url => url === "/api/credits/summary?role=job_seeker")).toHaveLength(2);
-    expect((dom.window as unknown as { __swCredits?: { at: number; responses: unknown[] } }).__swCredits?.responses).toHaveLength(2);
+    expect(calls.filter(url => url === "/api/credits/summary?role=job_seeker")).toHaveLength(1);
+    expect((dom.window as unknown as { __swCredits?: { at: number; responses: unknown[] } }).__swCredits?.responses).toHaveLength(1);
+  });
+
+  it("starts the trust-score read only on the routes that render its card", () => {
+    const trustCalls = (url: string) => {
+      const dom = new JSDOM(`<!doctype html><html><head><script>${PREFETCH}</script></head><body></body></html>`, {
+        url,
+        runScripts: "dangerously",
+        beforeParse(window) {
+          window.localStorage.setItem("sw-signed-in", "1");
+          Object.assign(window, { fetch: () => new Promise(() => {}) });
+        },
+      });
+      opened.push(dom);
+      return Boolean((dom.window as unknown as { __swTrust?: { at: number } }).__swTrust);
+    };
+    expect(trustCalls("https://skipwait.me/requests")).toBe(true);
+    expect(trustCalls("https://skipwait.me/ask")).toBe(true);
+    expect(trustCalls("https://skipwait.me/referrer-home")).toBe(true);
+    expect(trustCalls("https://skipwait.me/inbox")).toBe(false);
+    expect(trustCalls("https://skipwait.me/queue")).toBe(false);
+    expect(trustCalls("https://skipwait.me/explore")).toBe(false);
+    expect(trustCalls("https://skipwait.me/")).toBe(false);
   });
 
   it("starts no credit-summary read on a signed-out browser", () => {

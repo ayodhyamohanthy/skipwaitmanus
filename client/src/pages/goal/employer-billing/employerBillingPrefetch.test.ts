@@ -11,7 +11,7 @@ import { fetchBillingState } from "./employerBillingData";
 const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../../index.html"), "utf8");
 // PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
 const PREFETCH = readFileSync(path.resolve(__dirname, "../../../../public/sw-prefetch.js"), "utf8");
-const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
+const TEMPLATE = RAW_TEMPLATE.replace(/<script src="\/sw-prefetch\.js"[^>]*><\/script>/, `<script>${PREFETCH}</script>`);
 const SIGNED_IN = "sw-signed-in";
 const ACCOUNT = "/api/employer/account";
 const SPEND = "/api/employer/spend-history";

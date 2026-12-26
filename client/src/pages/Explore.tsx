@@ -36,8 +36,8 @@ import { buildJobsResultsSearch, jobsResultsQuerySchema } from "@shared/jobsResu
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
-import { applySeo } from "@/lib/seo";
-import { publicRoute } from "@shared/publicRoutes";
+import { applySignedInSeo } from "@/lib/pageTitle";
+import { EXPLORE_ROUTE_META } from "@shared/signedInRouteMeta";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
 import { askJobFromSearchHit, type AskJobSelection } from "./explore/askJobSelection";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
@@ -246,7 +246,7 @@ export default function Explore() {
   // Invalid input speaks for itself (the typeahead's invalid line), so the directory never claims the company is missing.
   const searchSpeaks = typeahead && (companySearch.status === "invalid" || (!queryMatched && (companySearch.status === "loading" || companySearch.status === "error" || (companySearch.status === "ready" && (companySearch.suggestions.length > 0 || companySearch.discovered.length > 0 || companySearch.jobs.length > 0 || companySearch.jobLink !== null || companySearch.catalogState === "unavailable")))));
 
-  useEffect(() => { applySeo({ title: "Find a referral", description: exploreDescription(companies ?? []) ?? publicRoute("/explore")?.description, path: "/explore" }); }, [companies]);
+  useEffect(() => { applySignedInSeo({ title: "Find a referral", description: exploreDescription(companies ?? []) ?? EXPLORE_ROUTE_META.description, path: "/explore" }); }, [companies]);
 
   const clearCloseTimer = () => {
     if (closeTimer.current !== null) { window.clearTimeout(closeTimer.current); closeTimer.current = null; }

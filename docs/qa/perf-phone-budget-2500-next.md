@@ -68,3 +68,140 @@ gzip smaller. The landing keeps its prerendered hero in the HTML; its widgets at
 Remaining entry (mapped from the build source map, minified KB): react-dom 176.6, zod 97.1, tRPC stack 81.2,
 @tanstack/query-core 34.8, tailwind-merge 25.0, App.tsx 25.0, superjson 13.9. CI numbers on this branch are
 not measured yet; issue #2239 stays open.
+
+## 26 Dec 2026: request waves, precompressed assets, font preloads and access prefetch
+
+Local production build in this checkout (`pnpm build`, q11 brotli sizes):
+
+| Route | JS assets | JS brotli | HTML brotli | Modulepreloads | Font preloads |
+|---|---:|---:|---:|---:|---:|
+| `/` | 37 | 220,868 B | 25,072 B | 36 | 2 |
+| `/explore` | 40 | 228,100 B | 6,595 B | 39 | 2 |
+| `/requests` | 39 | 215,629 B | 6,346 B | 38 | 2 |
+| `/referrer-home` | 31 | 209,899 B | 6,328 B | 30 | 2 |
+| `/queue` | 47 | 235,658 B | 6,566 B | 46 | 2 |
+| `/inbox` | 23 | 189,602 B | 6,065 B | 22 | 2 |
+
+- `vite.config.ts` sets `rollupOptions.output.experimentalMinChunkSize: 30000`, cutting request waves on HTTP/1.1
+  (explore 59→40, inbox 36→23, queue 63→47 requests) at ~10–15% more compressed bytes.
+- `scripts/prerender-public-pages.tsx` writes `.br` (brotli quality 11) and `.gz` (gzip level 9) siblings for
+  text assets >= 1 KB; `server/_core/staticAssets.ts` serves those siblings first instead of compressing on the
+  request event loop.
+- The landing (`index.html`) now preloads the Home page graph with its HTML; brand font preloads are limited to
+  Instrument Sans 400/600 (the 500/700 weights load from the stylesheet).
+- `RequestRedirect` is lazy-loaded, removing `requestRedirect`, the shared company schema and Zod from the entry
+  graph (entry `index-DNiCT7GU.js` 529,033 → 463,279 B raw).
+- `client/src/main.tsx` starts the reveal fonts eagerly only when the page defines `__swReveal`.
+- `client/public/sw-prefetch.js` starts `/api/company-referrals/access` with the HTML on `/inbox` and
+  `/referrer-home`.
+
+The matching CI perf-budget sample is not measured yet; issue #2239 stays open.
+
+## 26 Dec 2026, round 2: shell preload, lazy chrome, parallel inbox reads, two font weights
+
+The first CI sample on this branch read home 2738.5, explore 2808.7, requests 2590.4, referrer-home 3338.3,
+queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
+
+- Dropped `experimentalMinChunkSize`: the merged shared chunks inflated the referrer route graphs and their
+  lazy shell chunks, so the request-wave win did not hold on `/inbox` and `/referrer-home`.
+- `/inbox` and `/referrer-home` shells preload `src/components/AppShell.tsx` with the HTML, so the lazy shell
+  and its static imports do not wait for the entry to run (local mock trace: inbox root mounts ~0.8 s sooner).
+- `/inbox` starts `/api/company-referrals/mine`, `/api/company-referrals/access`,
+  `/api/company-referrals/inbox?scope=new` and `?scope=completed` in parallel at HTML parse; the referring query
+  takes those early answers once (`queuePrefetch` keys `fresh`/`completed`), matching the parallel `/queue` path.
+- The shell claim-offer slot is lazy (`ShellClaimOffer.tsx`) and deferred 800 ms; claim-offer/payment/subscription
+  chunks are absent from referrer route graphs and from `AppShell`/`GoalAppShell` static graphs.
+- Passkey sign-in/step-up components are lazy and the availability hook moved to
+  `referrerPasskeyAvailability.ts`, gated on `isLoaded`; verified reader routes no longer fetch passkey
+  availability or load those chunks.
+- `/queue` and `/referrer-home` write their head metadata through `applySignedInSeo` and
+  `shared/signedInRouteMeta.ts`; `shared/publicRoutes.ts` (the public registry) leaves their graphs.
+- `GIVE_FEEDBACK_ENABLED` moved to `shared/feedbackFlags.ts`, keeping `shared/feedback.ts` (copy deck + Zod)
+  out of `AccountMenu`/`GoalMoreMenu` first paint.
+- `DeviceAutoPrompt` waits 1.2 s after mount; the account menu and `GoalMoreMenu` wait 1.5 s/1.2 s and the shell
+  claim-offer slot 1.2 s; the feedback modal and install sheet are lazy inside the menus. The install bar, push
+  offer, install prompt and badge mount 1.8 s after mount while `beginInstallVisit()` runs at boot, so the
+  install-visit marker still records before a quick reload. `sw-prefetch.js` carries `fetchpriority="high"` so
+  the data reads start before the modulepreload graph saturates the connections.
+- `@fontsource/instrument-sans` imports only 400 and 600 (`REVEAL_FONT_WEIGHTS` matches); the landing's SW
+  Instrument Sans faces are unchanged. Local mock trace fonts loaded: 68 → 34 KB brotli.
+
+Local mock Slow-4G trace (production build + mocked instant APIs, 390×844, 4× CPU, cache disabled): `/inbox` ~2.3–2.7 s, `/referrer-home` ~2.4 s, `/queue` ~2.7 s on a loaded host (noisy). The matching CI perf-budget sample is measured again on
+the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms on all six routes.
+
+## 26 Dec 2026, round 3: landing snapshot marker, Explore meta, credit prefetch ownership
+
+- The mobile landing snapshot now carries `data-testid="goal-mobile-landing"` so the prerendered landing
+  content (with the hero island) is visible and answerable before React hydration; the landing still waits on
+  its auth.me read for data readiness.
+- `/explore` writes its head through `applySignedInSeo` and `EXPLORE_ROUTE_META` (the same source
+  `shared/publicRoutes.ts` uses), removing the public registry and `seo.ts` from the explore graph.
+- `/requests` takes `companyIdentityOf` directly from `shared/companies` instead of the inbox thread module.
+- `useCreditBalance` consumes its one early prefetched credit summary only on the first read; retries and
+  refetches (for example after sending a referral request in the withdraw journey) ask the server and do not
+  take the claim-offer consumer's prefetched answer.
+
+## 26 Dec 2026, round 4: early fetch preloads and one icon chunk
+
+- Each perf route's shell/prerendered HTML now starts its early reads as
+  `<link rel="preload" as="fetch" crossorigin="..." fetchpriority="high">` tags directly after the charset meta,
+  before the stylesheet, entry and modulepreload graph. On mocked Slow 4G the data reads that used to finish at
+  ~2.3–2.6 s now finish at ~0.4 s. The links mirror `sw-prefetch.js` (`use-credentials` for signed-in reads,
+  `anonymous` for explore's same-origin reads), so the fetch takes the preloaded answer once.
+- Lucide icons are grouped into one `icons` chunk by `manualChunks`; route graphs lose 6–12 HTTP/1.1 requests
+  at the cost of ~8–10 KB brotli of extra icon bytes.
+
+## 26 Dec 2026, round 5: one common goal chunk
+
+- Beside `icons`, a curated `goal-common` chunk groups the tiny shared goal modules (list row, states, status,
+  num, next step, filter chip, online status, referrer access, persist fn, slow load, page title, credits
+  prefetch, skippy access/entry, and the small shared registries). Route graphs drop from 40–49 requests to
+  21–30 (queue 27, requests 21, explore 30, home 24, inbox 16, referrer-home 8) for ~7–10 KB brotli more.
+- CI sample on `2a0f856c6`: home 2377 (within), explore 2777, requests 2758, referrer-home 2355 (within),
+  queue 2539, inbox 2515 ms.
+
+## 26 Dec 2026, round 6: the balance query takes its early credit answer once per page
+
+- `useCreditBalance` now claims its one early credit summary through `takePrefetchedCreditsForBalance()`,
+  a page-level once flag beside `__swCredits`, instead of a per-hook `useRef`. The balance query has more
+  than one observer (the shell pill and the ask composer), and React Query keeps the queryFn of whichever
+  observer rendered last; the per-hook flag let an invalidation refetch after sending a referral request
+  take the still-waiting claim-offer early answer (the old 3-referral summary) instead of asking the
+  server, which kept the withdraw journey's pill at 3. After the first read, retries and refetches always
+  ask the server; the second early answer stays for the claim-offer check.
+- `creditsPrefetch.test.ts` covers the once-per-page balance claim and leaves the other answer for the
+  claim offer. `pnpm check` passes; the withdraw journey's CI rerun and the next perf-budget sample are
+  pending.
+
+## 26 Dec 2026, round 7: no artificial skeleton hold, fewer early reads, one inbox page mount
+
+Local production-build score with the Slow-4G harness (390×844, 200 KB/s, 150 ms, 4× CPU, mocked instant APIs,
+fresh context per route): home 2244, explore 2245, requests 2048, referrer-home 2369, queue 2093, inbox 2340 ms
+(all six under 2500 ms on the loaded host; measurements fluctuate ~100–200 ms run to run).
+
+- `scripts/prerender-public-pages.tsx`: route shells no longer emit the fetch preload links twice; the final
+  page (`write`) adds them once. `/inbox` had 14 fetch preload tags for 7 URLs; `/queue` 16 for 8.
+- `sw-prefetch.js` starts one credit-summary read (the shared balance query's), not two; the deferred claim-offer
+  check asks the server itself when the early answer was already taken. The trust-score read starts only on
+  `/ask`, `/requests` and `/referrer-home`, the routes that render `TrustScoreCard`; `/`, `/explore`, `/queue`
+  and `/inbox` no longer spend a connection on a response no screen reads. The matching route-data preload
+  links drop trust on those four routes.
+- `client/src/lib/accountPreferences.ts`: `DisplayPrefsSync` and `useLanguageSync` share one in-flight
+  `/api/account/preferences` read on the same sign-in mount (two requests → one).
+- `useSlowLoad`: when a route's reads were prefetched (their early answers are waiting), `MyRequests`,
+  `MyCompanyInbox` and `GoalInbox` pass `minVisibleMs: 0`; the 300 ms minimum skeleton hold was hiding an
+  already-ready page. Non-prefetched loads keep the 300 ms hold. (`sw-prefetch.js` holders are checked with
+  `hasPrefetchedRequests` / `hasPrefetchedQueue`.)
+- `GoalInbox` starts the referring query beside the access check when its early list answers are waiting (so
+  it consumes them in the same render round instead of after the verdict), and still waits for the verdict on a
+  session without prefetched lists so an unverified reader asks for no protected data. `UnifiedInbox` imports
+  `GoalInbox` statically behind its Suspense fallback, removing a second lazy boundary.
+- `SignedInWelcome` imports statically in `AppShell`/`GoalAppShell` (no late 1.2 KB chunk or Suspense retry
+  after commit). `AppToaster` and the alerts badge mount through `DeferredMount` (800 ms) so their chunks and
+  the notifications query do not compete with the route's first content; the toast focus test waits for the
+  deferred toaster.
+- The duplicate-credits ownership fix from round 6 stays (one balance early answer per page); focus tests for
+  preload, prefetch, inbox, shell and toast suites pass; `pnpm check` and `pnpm build` pass.
+
+The matching CI perf-budget sample on this round's head is pending; issue #2239 stays open until a valid sample
+is ≤ 2500 ms on all six routes.

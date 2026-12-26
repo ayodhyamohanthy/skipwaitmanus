@@ -12,7 +12,6 @@ import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
@@ -20,6 +19,7 @@ import CookieConsent from "./components/CookieConsent";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { useSignupAttributionSync } from "@/lib/useSignupAttributionSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
+import { DeferredMount } from "./components/DeferredMount";
 // PERF-phone-budget-2500 (issue 2239): the signed-in shell, the toaster, the company SEO fallback and
 // the job-path redirect are not needed for the first paint of the public routes; loading them on
 // demand keeps them (and their schema modules) out of the entry bundle.
@@ -27,6 +27,9 @@ const AppShell = lazy(() => import("./components/AppShell").then(module => ({ de
 const AppToaster = lazy(() => import("./components/AppToaster").then(module => ({ default: module.AppToaster })));
 const CompanySeoRouteLoading = lazy(() => import("./pages/explore/CompanySeoLoading").then(module => ({ default: module.CompanySeoRouteLoading })));
 const JobPathRedirect = lazy(() => import("./pages/JobPathRedirect"));
+// PERF-phone-budget-2500-next: /request is the only reader of the fast-link parser, which imports the
+// shared company schema (and Zod classic); lazy-loading it keeps those bytes off every other route's entry.
+const RequestRedirect = lazy(() => import("./lib/requestRedirect").then(module => ({ default: module.RequestRedirect })));
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -42,7 +45,10 @@ const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Work = lazy(() => import("./pages/Work"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
-const ReferrerHome = lazy(() => import("./pages/ReferrerHome"));
+// PERF-phone-budget-2500-next: one route boundary that loads the shell and page together and renders them
+// synchronously, instead of two nested lazy boundaries (AppShell's chunk, then the page's chunk) that
+// committed a fallback in between and cost the route an extra render round on a slow phone.
+const ReferrerHome = lazy(() => Promise.all([import("./components/AppShell"), import("./pages/ReferrerHome")]).then(([{ AppShell }, { default: Page }]) => ({ default: function ReferrerHomeRoute() { return <AppShell><Page /></AppShell>; } })));
 const Invite = lazy(() => import("./pages/Invite"));
 const ReferrerSetup = lazy(() => import("./pages/ReferrerSetup"));
 const Safety = lazy(() => import("./pages/Safety"));
@@ -127,7 +133,8 @@ const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
 const MyCompanyInbox = lazy(() => import("./pages/MyCompanyInbox"));
 const ReferralConversation = lazy(() => import("./pages/ReferralConversation"));
-const UnifiedInbox = lazy(() => import("./pages/UnifiedInbox"));
+// PERF-phone-budget-2500-next: same single route boundary as /referrer-home (see above).
+const UnifiedInbox = lazy(() => Promise.all([import("./components/AppShell"), import("./pages/UnifiedInbox")]).then(([{ AppShell }, { default: Page }]) => ({ default: function InboxRoute() { return <AppShell><Page /></AppShell>; } })));
 const AdminFlowHealth = lazy(() => import("./pages/AdminFlowHealth"));
 const AdminTokenRecovery = lazy(() => import("./pages/AdminTokenRecovery"));
 const AdminPaymentsReview = lazy(() => import("./pages/AdminPaymentsReview"));
@@ -231,9 +238,7 @@ function Router() {
             <AppShell><Work /></AppShell>
           </Route>
           <Route path="/p/:handle" component={PublicProfile} />
-          <Route path="/referrer-home">
-            <AppShell><ReferrerHome /></AppShell>
-          </Route>
+          <Route path="/referrer-home" component={ReferrerHome} />
           <Route path="/referrer/find-candidates">
             {REFERRER_SEARCH_ENABLED ? <AppShell><FindCandidates /></AppShell> : <NotFound />}
           </Route>
@@ -333,9 +338,7 @@ function Router() {
           <Route path="/drives/new">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalCreateDrive /></AppShell> : <NotFound />}
           </Route>
-          <Route path="/inbox">
-            <AppShell><UnifiedInbox /></AppShell>
-          </Route>
+          <Route path="/inbox" component={UnifiedInbox} />
           <Route path="/queue" component={MyCompanyInbox} />
           <Route path="/settings">
             <AppShell><Settings /></AppShell>
@@ -431,4 +434,4 @@ function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEf
 // routes a visitor lands on showed it and a secondary route did not - /referrer-home had none at all. It is mounted
 // once here, above every route, and no page mounts it: a shell mount beside a leftover page mount is two notices,
 // which is worse than none, so cookieConsentMount.test.ts fails if a second mount appears anywhere.
-export default function App(){useLanguageSync();useSignupAttributionSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><Suspense fallback={null}><AppToaster/></Suspense></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();useSignupAttributionSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}
