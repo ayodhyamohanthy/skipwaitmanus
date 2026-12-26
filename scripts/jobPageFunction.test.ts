@@ -97,6 +97,26 @@ describe("functions/jobs/[id]", () => {
     expect(posting.baseSalary).toMatchObject({ "@type": "MonetaryAmount", currency: "USD", value: { minValue: 1000, maxValue: 2000, unitText: "MONTH" } });
   });
 
+  it("puts the posting's own description in JobPosting.description once the full description is available", async () => {
+    const description = {
+      state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [
+        { type: "heading", level: 3, text: "Company Description" },
+        { type: "paragraph", text: "Welcome to Bosch </script><script>alert(1)</script>." },
+        { type: "list", ordered: false, items: ["Own supply chain activities", "Manage order processing"] },
+      ],
+    };
+    const { ctx } = context("91-senior-software-engineer", { description: new Response(JSON.stringify(description), { status: 200 }) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    expect(ld).not.toBeNull();
+    expect(ld?.[1]).not.toContain("<");
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    expect(posting.description).toBe("Company Description\n\nWelcome to Bosch </script><script>alert(1)</script>.\n\nOwn supply chain activities\nManage order processing");
+    expect(posting.description).not.toContain("Read the full description on");
+  });
+
   it("carries the employee work-email invitation on a job page with no referrer and with referrers", async () => {
     const { ctx } = context("91-senior-software-engineer");
     const html = await (await run(ctx)).text();
