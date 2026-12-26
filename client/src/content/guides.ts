@@ -955,7 +955,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       heading: "Returned to a wallet is not returned to your card",
       paragraphs: [
-        "Most refund rules in this category are written as a return to an in-app balance. That keeps the money with the service, where it can only be spent on more requests. A refund to the original payment method returns the money.",
+        "A refund can go to one of two places: back to the payment method you paid with, or into a balance on the service. A balance keeps the money with the service, where it can usually only be spent on more requests.",
         "Both are described as refunds. Only one of them gets your money back. Ask which one the rule means, and whether the balance expires if you stop using the service.",
       ],
     },
