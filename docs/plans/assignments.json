@@ -38136,6 +38136,10 @@
       "owns": [
         "server/jobDescriptionSources.ts",
         "server/jobDescriptionSources.test.ts",
+        "server/jobSources/fetch.ts",
+        "server/jobSources/fetch.test.ts",
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
         "docs/plans/JOBS-smartrecruiters-description.md",
         "docs/plans/tasks/1467-JOBS-smartrecruiters-description.json",
         "docs/plans/assignments.json"
