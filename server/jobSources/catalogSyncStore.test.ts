@@ -621,6 +621,37 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       companyId: 3, title: "Role 1", locations: [], rawLocation: "US - National", applyUrl: "https://careers.example.test/jobs/1",
     }));
   });
+
+  // Measured on aleph (Ashby) at 12:50 on 26 Dec 2026: 23 postings, 20 of them stating workplaceType "Remote" with
+  // location "Americas", and all 23 stored "onsite" - this re-parse read the label, found no mode word in it, and
+  // wrote its default. The board's mode and the board's country both survive a 304.
+  it("keeps a board's own work mode and stated country when the location label names a region", async () => {
+    const row = storedJob(1, { rawLocation: "Americas", locations: '["United States"]', workMode: "remote" });
+    const ashby = { ...source, provider: "ashby" as const };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...ashby, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [seedRow(row)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.applyFetch(ashby, { notModified: true }, NOW)).applied).toBe(true);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["United States"]', workMode: "remote" });
+  });
+
+  // Lever states the mode in its payload but leaves the place to the label, so the places still re-parse and the
+  // mode does not: the same split, one field narrower.
+  it("still re-parses a board's places when only the mode is the board's to state", async () => {
+    const row = storedJob(1, { rawLocation: "Pune", locations: '["Poona"]', workMode: "remote" });
+    const lever = { ...source, provider: "lever" as const };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...lever, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [seedRow(row)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.applyFetch(lever, { notModified: true }, NOW)).applied).toBe(true);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune"]', workMode: "remote" });
+  });
 });
 
 // JOBS-absence-by-pass (owner, 24 Dec 2026): the pass stamp rides in the cursor value, so the reader carries it across
