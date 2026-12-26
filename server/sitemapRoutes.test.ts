@@ -131,6 +131,9 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     // /help, /guidelines, /safety, /report, /suggest-company, /for-companies, /developers, /app-states, /emails),
     // plus /how-it-works while MOBILE_LANDING_V2 is on, plus one company page.
     // +1 for the /es landing twin (I18N-es-pt-landing wave B); wave C adds one more for /pt-br.
+    // This literal and seoRouteCoverage.test.ts guard different failures on purpose: the count catches a route that
+    // disappears from the sitemap, and the coverage check catches a route that is still advertised while nothing
+    // renders it. Neither implies the other, so both stay.
     expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 52 : 50) + 1);
     expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });

@@ -995,17 +995,12 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       heading: "Where skipwait.me fits",
       paragraphs: [
-        "skipwait.me gives seekers 3 free referrals every month. Extra referral requests use your balance, and prices are listed on the [pricing page](/pricing). A request to a company where no verified employee has joined yet waits, and nothing is spent while it waits. The employee decides, nobody is paid to say yes, and the referral goes through the employer's own process.",
-        "Two limits stated plainly. skipwait.me does not sell a guaranteed referral, and a request that nobody has picked up has not become a referral. If you are comparing what you pay against what you get, that distinction is the one worth carrying to every other service too.",
+        "On skipwait.me, 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. A request uses your referral balance only when a verified employee can see it, so a request to a company where no verified employee has joined yet waits and costs nothing while it waits. The employee decides, and the referral goes through the employer's own process. Prices are on the [pricing page](/pricing).",
+        "One limit stated plainly: skipwait.me does not promise that a referral will happen, and a request nobody has picked up is not one yet. If you are comparing what you pay against what you get, that distinction is worth keeping in view.",
       ],
     },
   ],
   faq: [
-    {
-      question: "What happens if nobody refers me on a referral site?",
-      answer:
-        "It depends on where that service attaches its charge. If it charges when you send, the money is gone unless it refunds you. If it reserves the amount and takes it only once an employee accepts, silence costs you nothing. Ask which one it is, in writing, before you pay.",
-    },
     {
       question: "Is a refund to a wallet the same as a refund?",
       answer:
@@ -1024,7 +1019,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       question: "Does skipwait.me refund a request nobody answers?",
       answer:
-        "A referral request is used only when a verified employee can see it, never when you send it. It comes back if you withdraw before anyone picks it up or the request expires unclaimed, and it stays used once an employee has picked it up, even if they pass, because that person spent time on it. A request to a company where no verified employee is available yet waits at no cost and does not expire.",
+        "The moment one can see your referral request, 1 is deducted from your balance, and it comes back if you withdraw before anyone picks it up or the request expires unclaimed. If a claimed request reopens after an employee declines, you can withdraw it, but the referral stays used - a decline does not return it, only a withdrawal before pickup does. A request to a company where no verified employee is available yet waits at no cost and does not expire.",
     },
     {
       question: "Is a paid referral worth it?",
