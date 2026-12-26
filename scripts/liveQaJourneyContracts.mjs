@@ -16,8 +16,8 @@ const directoryProjection = z.object({ company: z.object({
   slug: z.literal(SANDBOX_COMPANY.slug), name: z.literal("Wipro"),
   domains: z.array(z.string().min(1)).refine(domains => domains.includes(SANDBOX_COMPANY.domain)),
 }) });
-const uploadProjection = (fileName, mimeType = "image/png") => z.object({ status: z.literal(201), body: z.object({
-  id: positiveId, fileName: z.literal(fileName), mimeType: z.literal(mimeType),
+const uploadProjection = (fileName) => z.object({ status: z.literal(201), body: z.object({
+  id: positiveId, fileName: z.literal(fileName), mimeType: z.literal("image/png"),
   fileSize: z.number().int().positive(), url: z.string(),
 }) }).refine(reply => reply.body.url === `/api/documents/${reply.body.id}`);
 const createdProjection = z.object({ status: z.union([z.literal(200), z.literal(201)]), body: z.object({
@@ -64,8 +64,8 @@ export function directoryCompany(body) {
 }
 
 /** Take an upload id only after its metadata and exact private URL validate. */
-export function uploadedAttachment(reply, fileName = "qa-demo-resume.png", mimeType = "image/png") {
-  const parsed = uploadProjection(fileName, mimeType).safeParse(reply);
+export function uploadedAttachment(reply, fileName = "qa-demo-resume.png") {
+  const parsed = uploadProjection(fileName).safeParse(reply);
   return parsed.success ? parsed.data.body.id : null;
 }
 
