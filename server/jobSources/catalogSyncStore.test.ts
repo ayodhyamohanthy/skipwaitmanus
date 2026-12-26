@@ -285,6 +285,15 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
     // The board's own end still records the pass, whichever way the reader names it.
     expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "end" }, NOW)).toBe(`done:${NOW.getTime()}`);
   });
+
+  it("keeps a whole pass landing after a cap end as the last pass (JOBS-workday-count-unobservable, D-1283)", () => {
+    // A cap end and a whole pass both leave their stamp; only the newer one is the last pass, and the listing must not
+    // keep calling a board capped after it was read whole since.
+    expect(boardEndedAtCap(`done:${NOW.getTime() - 1000}@cap:${NOW.getTime()}`)).toBe(true);
+    expect(boardEndedAtCap(`done:${NOW.getTime()}@cap:${NOW.getTime() - 1000}`)).toBe(false);
+    expect(boardEndedAtCap("done:1766551200000")).toBe(false);
+    expect(boardEndedAtCap("cursor:240@pass:2026-12-24T04:00:00.000Z")).toBe(false);
+  });
 });
 
 describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503 (5))", () => {
