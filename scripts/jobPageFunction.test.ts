@@ -404,6 +404,32 @@ describe("functions/jobs/[id]", () => {
     expect(html).toContain("data-skipwait-job-description");
   });
 
+  // PERF-jobs-description-read-counter: the page reports where its own description came from, and forwards the
+  // API's cache outcome and read time, so a load that had to wait can be told from a load that did not.
+  it("reports where this page's description came from, and forwards the API's cache outcome and read time", async () => {
+    const payload = {
+      state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [{ type: "paragraph", text: "Build reliable systems." }],
+    };
+    const { ctx } = context("91-senior-software-engineer", {
+      description: new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "x-skipwait-description-cache": "miss", "x-skipwait-description-ms": "2140" },
+      }),
+    });
+    const response = await run(ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-description-source")).toBe("api");
+    expect(response.headers.get("x-skipwait-description-cache")).toBe("miss");
+    expect(response.headers.get("x-skipwait-description-ms")).toBe("2140");
+
+    const failed = await run(context("91-senior-software-engineer", { description: "throw" }).ctx);
+    expect(failed.headers.get("x-skipwait-description-source")).toBe("none");
+    expect(failed.headers.get("x-skipwait-description-cache")).toBeNull();
+    expect(failed.headers.get("x-skipwait-description-ms")).toBeNull();
+  });
+
   it("keeps the snippet and no invented text when the description is unavailable, wrong or unreadable", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const unavailable = { state: "unavailable", jobId: 91, reason: "no_description" };
