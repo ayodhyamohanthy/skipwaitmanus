@@ -38722,7 +38722,7 @@
       "tier": 2,
       "lane": "explore-snapshot-copy",
       "branch": "agent/queue/explore-snapshot-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1290",
       "dependsOn": [],
       "owns": [
