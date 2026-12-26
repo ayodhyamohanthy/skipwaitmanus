@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, MAX_JOB_TITLE_GROUPS, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, remoteInPlace, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -38,6 +38,7 @@ import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
 import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, type JobLinkCatalogJobRow, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { jobPlaceFilter } from "./jobPlaceFilter";
+import { interleaveEmployers } from "./jobExplorerStore";
 import { captureServerError } from "./sentry";
 import { catalogLocationsSchema, createCatalogRowValidator, isTransientCatalogError, readCatalogWithRetry, reportSearchFailure, SearchRecoveryError, type CatalogJobCandidateRow } from "./searchRecovery";
 
@@ -131,13 +132,16 @@ function publishedTime(row: CatalogJobRow): number {
 /** Open jobs only, ranked by rankJobTitle, newest first inside a rank, id descending as the stable tiebreak. */
 export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string, limit: number, ownCompanyIds?: ReadonlySet<number>): CatalogJobRow[] {
   // `ownCompanyIds` are the companies the search names: every open job of theirs matches and comes first.
-  return rows
+  const hits = rows
     .filter(row => row.closedAt === null)
     .map(row => ({ row, rank: ownCompanyIds?.has(row.companyId) ? OWN_COMPANY_RANK : rankJobTitle(row.title, row.locations, query, row.companyName) }))
     .filter((hit): hit is { row: CatalogJobRow; rank: number } => hit.rank !== undefined)
-    .sort((a, b) => a.rank - b.rank || publishedTime(b.row) - publishedTime(a.row) || b.row.id - a.row.id)
-    .slice(0, Math.max(0, limit))
-    .map(hit => hit.row);
+    .sort((a, b) => a.rank - b.rank || publishedTime(b.row) - publishedTime(a.row) || b.row.id - a.row.id);
+  // SEARCH-employer-diversity (D-1270): spread the ranked list across employers so one employer cannot fill
+  // the page; a named company's own jobs stay first as their own block.
+  const own = hits.filter(hit => hit.rank === OWN_COMPANY_RANK).map(hit => hit.row);
+  const rest = hits.filter(hit => hit.rank !== OWN_COMPANY_RANK).map(hit => hit.row);
+  return [...interleaveEmployers(own), ...interleaveEmployers(rest)].slice(0, Math.max(0, limit));
 }
 
 /**
@@ -339,7 +343,6 @@ export async function rankedSearchPage(
       ...(updatedAt ? { updatedAt } : {}),
     };
   }
-  const own = ownCompanyIds.length > 0 ? new Set(ownCompanyIds) : undefined;
   const readPage = deps.searchJobsPage;
   const page: { jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string } = readPage
     ? await readCatalogWithRetry(() => level === undefined
@@ -355,8 +358,12 @@ export async function rankedSearchPage(
   const rows = validator.validate(page.jobs);
   validator.assertAvailable();
   const updatedAt = page.updatedAt ?? latestUpdatedAt(rows);
+  // SEARCH-employer-diversity (D-1270): the page read is LIMIT/OFFSET over one ranked, employer-spread total
+  // order (place first, then a named company's own jobs, then the employer round-robin), so the page is
+  // returned in that order. Re-ranking the slice here would reorder a page that starts mid-round and break
+  // "every matching job once across pages"; offset=0 is the same first page the plain answer returns.
   if (!location) {
-    return { jobs: searchCatalogJobs(rows, query, SEARCH_JOB_LIMIT, own), total: page.total, ...(updatedAt ? { updatedAt } : {}) };
+    return { jobs: rows, total: page.total, ...(updatedAt ? { updatedAt } : {}) };
   }
   let matches: ReturnType<Awaited<ReturnType<typeof loadJobPlaceResolver>>["matcher"]>;
   try {
@@ -364,8 +371,8 @@ export async function rankedSearchPage(
   } catch {
     throw new SearchRecoveryError("location_resolver");
   }
-  const local = searchCatalogJobs(rows.filter(row => matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT, own);
-  const elsewhere = searchCatalogJobs(rows.filter(row => !matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT, own);
+  const local = rows.filter(row => matches(row.locations, row.workMode));
+  const elsewhere = rows.filter(row => !matches(row.locations, row.workMode));
   return {
     jobs: [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))],
     total: page.total,
@@ -1067,10 +1074,10 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       } else {
         // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the place;
         // when the words before "remote" are role words, that tail is the Remote work mode in <place>.
-        const inRemote = /^remote\s+in\s+(.+)$/i.exec(split.location);
+        const inRemote = remoteInPlace(split.location);
         const role = inRemote ? roleRemotePlaceQuery(`${split.query} remote`) : null;
-        if (inRemote && role && await knownPlace(inRemote[1]!)) {
-          place = typedPlace(query, foldLocation(inRemote[1]!));
+        if (inRemote && role && await knownPlace(inRemote)) {
+          place = typedPlace(query, foldLocation(inRemote));
           words = role.query;
         }
       }
@@ -1904,6 +1911,22 @@ function hasTitleTerms(query: string, location: string | undefined, workMode?: "
   return titleRead && (buildTitleFulltext(query).mode === "fulltext" || buildJobTitleTermGroups(query).length > 0);
 }
 
+/**
+ * SEARCH-employer-diversity (D-1270): the ranked SQL order with the employer round-robin on top. The buckets
+ * (place, own company) stay outer; within a bucket every employer's best row comes first, then every
+ * employer's second best, and so on — the same order `interleaveEmployers` gives the JS ranking. The
+ * relevance expression is the one `searchRankSql` builds, so the candidate read and the page read share it.
+ */
+function employerDiverseOrder(relevance: SQL[], buckets: SQL[]): SQL[] {
+  const bucket = buckets.length ? sql.join(buckets, sql`, `) : sql`CASE WHEN 1 = 1 THEN 0 ELSE 1 END`;
+  const relevanceSql = sql.join(relevance, sql`, `);
+  return [
+    ...buckets,
+    sql`ROW_NUMBER() OVER (PARTITION BY ${bucket}, ${catalogJobs.companyId} ORDER BY ${relevanceSql})`,
+    sql`ROW_NUMBER() OVER (PARTITION BY ${bucket} ORDER BY ${relevanceSql})`,
+  ];
+}
+
 /** The title predicate and its candidate order for a text query (the fulltext read, or the plain LIKE read). */
 async function buildTitleQueryMatch(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
@@ -1923,13 +1946,17 @@ async function buildTitleQueryMatch(
     companyName: sql`${companiesTable.name}`,
     companyId: sql`${catalogJobs.companyId}`,
   }, ownCompanyIds);
-  const titleOrder = [
+  const relevance = [
     sql`${rank} IS NULL ASC`,
     rank,
     sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
     desc(catalogJobs.publishedAt),
     desc(catalogJobs.id),
   ];
+  // SEARCH-employer-diversity (D-1270): a named company's own jobs stay first as their own bucket, then the
+  // rest is spread across employers so one employer cannot fill the candidate set or the page.
+  const ownBucket = own ? sql`CASE WHEN ${own} THEN 0 ELSE 1 END` : undefined;
+  const titleOrder = employerDiverseOrder(relevance, ownBucket ? [ownBucket] : []);
   if (fulltext.mode === "fulltext") {
     // JOBS-search-scale (section 4.4): the FULLTEXT index answers the title read; the bounded ranking still
     // runs in searchCatalogJobs. Short/stopword-only queries keep the LIKE reading below.
@@ -2072,16 +2099,25 @@ async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getD
     : employment
       ? (and(parts.eligibilityBase, parts.queryMatch) ?? sql`FALSE`)
       : (and(parts.eligibilityBase, parts.queryMatch, sql`${rank} IS NOT NULL`) ?? sql`FALSE`);
-  const order = remote ? parts.order : employment ? [
-    ...(parts.placeFilter ? [sql`CASE WHEN ${parts.placeFilter} THEN 0 ELSE 1 END`] : []),
-    ...parts.order,
-  ] : [
-    ...(parts.placeFilter ? [sql`CASE WHEN ${parts.placeFilter} THEN 0 ELSE 1 END`] : []),
+  // SEARCH-employer-diversity (D-1270): the title page read takes the same ranked, employer-spread order as
+  // the candidate read, with the place bucket outer (jobs in the chosen place first) and a named company's
+  // own jobs next, so offset=0 equals the plain answer and every matching job appears once across pages.
+  const placeBucket = parts.placeFilter ? sql`CASE WHEN ${parts.placeFilter} THEN 0 ELSE 1 END` : undefined;
+  const ownBucket = ownCompanyIds.length > 0
+    ? sql`CASE WHEN ${inArray(catalogJobs.companyId, [...ownCompanyIds])} THEN 0 ELSE 1 END`
+    : undefined;
+  const buckets = [placeBucket, ownBucket].filter((bucket): bucket is SQL => bucket !== undefined);
+  const relevance = [
+    sql`${rank} IS NULL ASC`,
     rank,
-    sql`${catalogJobs.publishedAt} IS NULL ASC`,
+    sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
     desc(catalogJobs.publishedAt),
     desc(catalogJobs.id),
   ];
+  const order = remote ? parts.order : employment ? [
+    ...(parts.placeFilter ? [sql`CASE WHEN ${parts.placeFilter} THEN 0 ELSE 1 END`] : []),
+    ...parts.order,
+  ] : employerDiverseOrder(relevance, buckets);
   const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), SEARCH_JOB_LIMIT);
   const boundedOffset = Math.max(0, Math.min(Math.trunc(offset), SEARCH_MAX_OFFSET));
   const countColumns = {

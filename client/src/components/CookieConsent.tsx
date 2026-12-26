@@ -146,6 +146,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
+
   // BUG-2387: after each layout in a floating place, move on if that place covers the page's first step.
   // CONSENT-visible (owner, 24 Dec 2026): on a phone the notice no longer yields at all. Measured on the live
   // landing at 18:49 on 23 Dec at 390x844: the notice sat at document y 4291-4323 in a 4,331px page, so a
@@ -155,6 +156,47 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   const [place, setPlace] = useState<CookiePlace>("default");
   const [lift, setLift] = useState(0);
   const [measureRun, setMeasureRun] = useState(0);
+
+  // CONSENT-overlap (owner, 26 Dec 2026): the pinned sheet sits over the foot of the page, and on a job page the foot
+  // of the first screen is the "Request referral" button - the one control the product exists for was behind it. The
+  // page now reserves the sheet's own height while the choice is up, so nothing is underneath: the button scrolls
+  // clear of the sheet and is clickable without accepting anything. The space is removed the moment the choice is
+  // made, and a page that already reserves a bottom bar keeps its own space rather than getting two.
+  useEffect(() => {
+    if (!visible || variant !== "card" || place === "flow") return;
+    const node = bannerRef.current;
+    if (!node) return;
+    // CONSENT-dock-offset (owner, 26 Dec 2026): the body reserve cannot move a fixed dock. The job page's referral CTA
+    // lives in a full-screen dialog's bottom dock, and the sheet covered the top of the button on a 412-wide phone even
+    // with the reserve applied, because a fixed overlay ignores body padding. So the height is published as a custom
+    // property as well, and the dock offsets itself by it. One measurement, two consumers.
+    const apply = () => {
+      if (document.querySelector("[data-goal-bottom-bar]")) {
+        document.body.style.paddingBottom = "";
+        document.documentElement.style.removeProperty("--sw-consent-height");
+        return;
+      }
+      const box = node.getBoundingClientRect();
+      const height = Math.ceil(box.height);
+      document.body.style.paddingBottom = height > 0 ? `${height + LIFT_GAP}px` : "";
+      // The dock needs the whole band the sheet covers, not the sheet's own height: the sheet sits above the
+      // viewport's bottom edge (its own bottom offset and the safe-area inset), so a reserve of height + gap left
+      // the job page's CTA 15px under the card at 390. Measured from the sheet's top to the viewport's bottom.
+      const covered = height > 0 ? Math.ceil(window.innerHeight - box.top) : 0;
+      if (covered > 0) document.documentElement.style.setProperty("--sw-consent-height", `${covered}px`);
+      else document.documentElement.style.removeProperty("--sw-consent-height");
+    };
+    apply();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);
+    observer?.observe(node);
+    window.addEventListener("resize", apply);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", apply);
+      document.body.style.paddingBottom = "";
+      document.documentElement.style.removeProperty("--sw-consent-height");
+    };
+  }, [visible, variant, place]);
   useLayoutEffect(() => {
     if (!visible || variant !== "card" || place === "flow") return;
     const node = bannerRef.current;

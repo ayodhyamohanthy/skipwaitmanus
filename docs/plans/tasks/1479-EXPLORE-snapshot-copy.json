@@ -1,0 +1,22 @@
+{
+  "id": "EXPLORE-snapshot-copy",
+  "title": "The /explore static HTML still shows the old Kit copy and stale title: a seeker who searches a job title from the landing box sees 'Where would you love to work next? Start with a company.' and 'Explore companies' before the app renders 'Get referred.' and the results",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXPLORE-snapshot-copy.md",
+  "tier": 2,
+  "lane": "explore-snapshot-copy",
+  "branch": "agent/queue/explore-snapshot-copy",
+  "status": "todo",
+  "syncedTo": "D-1290",
+  "dependsOn": [],
+  "owns": [
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
+    "shared/publicRoutes.ts",
+    "client/src/pages/Explore.tsx",
+    "docs/plans/EXPLORE-snapshot-copy.md",
+    "docs/plans/tasks/1479-EXPLORE-snapshot-copy.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus; D-1275, D-1168, D-394, D-437, D-153, D-434, D-200): live 25 Dec 2026 (web and API e6b826bc5673c8d8b6bda9dbf4a4671610e9265c): the landing search form is action=/explore method=get, so a title search lands on /explore?q=...; GET /explore?q=software+engineer returns 200, 27,720 bytes with <main data-skipwait-snapshot=\"explore\">, title 'Explore companies — skipwait.me', description 'Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.', h1 'Where would you love to work next?', 'Start with a company. We'll help you make a thoughtful ask.' and five launch-company links; the HTML contains neither 'software engineer' nor 'Get referred'. Client Explore.tsx:249 sets title 'Find a referral' and the directory description, :498 renders h1 'Get referred.' with 'Ask a verified employee. Your name and resume stay private until they accept.' and next step 'Search a job title, a company or paste a job link.'; shared/publicRoutes.ts:43 still declares title 'Explore companies' and the four launch names; scripts/prerender-public-pages.tsx:332-337 builds the old snapshot and scripts/prerenderPublicPages.test.ts:229 pins the old h1. Fix per packet: replace the /explore snapshot copy with the current goal UI copy, update the /explore title and description, align the client title/description, red-first prerender test; no search behaviour, results, directory, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EXPLORE-snapshot-copy.md."
+}

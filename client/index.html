@@ -16,6 +16,8 @@
         document.documentElement.classList.toggle("dark", dark);
       })();
     </script>
+    <style>html.sw-boot #root{visibility:hidden}</style>
+    <script>document.documentElement.classList.add("sw-boot");</script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/brand/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
@@ -77,11 +79,16 @@
          paint (up to about 100 ms) while a font preload from <head> is loading, and the hero island needs no font to
          paint. From here the preload scanner still fetches them as early, and the paint no longer waits. -->
     <a id="sw-skip-link" class="sw-skip-link" href="#main-content">Skip to main content</a>
-    <style>html.sw-boot #root{visibility:hidden}</style>
     <script>
       // Keep the app invisible until the brand font is ready, so users never see text in a fallback font
       // or half-built pieces. A hard timer guarantees the page is never left hidden.
-      document.documentElement.classList.add("sw-boot");
+      //
+      // PERF-boot-class (owner, 26 Dec 2026): the rule and the class are applied here, in <head>, before the body is
+      // parsed. On the document element a class makes every element's computed style depend on it, so the recalc is
+      // document-wide and the layout that follows cannot be partial: applied from the body it landed at ~724ms and
+      // recalculated all 67 laid-out objects (747.19-821.34ms, 74.15ms) immediately before the hero painted. Applied
+      // here there is nothing laid out to invalidate. The rule has to be in the head with it, or #root would paint
+      // visible for one frame before the body's copy of it arrived.
       window.__swReveal = function () {
         // PERF-landing-perf: the landings paint their hero from inlined rules (style[data-sw-critical]) and load
         // the stylesheet just before #root, so a failsafe timer below can fire while it is still loading. #root
