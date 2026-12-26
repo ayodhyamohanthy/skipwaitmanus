@@ -72,7 +72,7 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       account={{
         initials: isSignedIn && isLoaded ? initialsOf(user) : "",
         // B8 (D-490): a signed-out visitor gets a Sign in control (never a dead-end avatar); referrer surfaces keep work-email sign-in.
-        menu: isSignedIn && isLoaded ? <DeferredMount ms={800}><AccountMenu /></DeferredMount> : isLoaded ? <a href={onReferrerSurface ? referrerDoorHref : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
+        menu: isSignedIn && isLoaded ? <DeferredMount ms={1500}><AccountMenu /></DeferredMount> : isLoaded ? <a href={onReferrerSurface ? referrerDoorHref : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
         identity: isSignedIn && isLoaded ? signedInIdentityOf(user, access) : null,
       }}
       welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}

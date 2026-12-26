@@ -102,10 +102,8 @@ The matching CI perf-budget sample is not measured yet; issue #2239 stays open.
 The first CI sample on this branch read home 2738.5, explore 2808.7, requests 2590.4, referrer-home 3338.3,
 queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
 
-- Kept `experimentalMinChunkSize: 30000`: the request-wave cut is worth ~250–330 ms on home/explore/requests.
-  The size heuristic inlines the small `/referrer-home` dynamic entry into the app entry and drops its manifest
-  key, so `routePreloadFiles` accepts `allowInlinedPage` for route shells (the page still loads with the entry;
-  the shell preloads AppShell). The merge adds bytes to each route graph, so the cuts below matter more.
+- Dropped `experimentalMinChunkSize`: the merged shared chunks inflated the referrer route graphs and their
+  lazy shell chunks, so the request-wave win did not hold on `/inbox` and `/referrer-home`.
 - `/inbox` and `/referrer-home` shells preload `src/components/AppShell.tsx` with the HTML, so the lazy shell
   and its static imports do not wait for the entry to run (local mock trace: inbox root mounts ~0.8 s sooner).
 - `/inbox` starts `/api/company-referrals/mine`, `/api/company-referrals/access`,
@@ -120,12 +118,13 @@ queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
   `shared/signedInRouteMeta.ts`; `shared/publicRoutes.ts` (the public registry) leaves their graphs.
 - `GIVE_FEEDBACK_ENABLED` moved to `shared/feedbackFlags.ts`, keeping `shared/feedback.ts` (copy deck + Zod)
   out of `AccountMenu`/`GoalMoreMenu` first paint.
-- `DeviceAutoPrompt` waits 1.2 s after mount; the account menu and `GoalMoreMenu` wait 800 ms and the shell
-  claim-offer slot 1 s; the feedback modal and install sheet are lazy inside the menus. `DeferredChrome` keeps
-  its idle callback (the install-visit marker must record before a quick reload in the install journey).
+- `DeviceAutoPrompt` waits 1.2 s after mount; the account menu and `GoalMoreMenu` wait 1.5 s/1.2 s and the shell
+  claim-offer slot 1.2 s; the feedback modal and install sheet are lazy inside the menus. The install bar, push
+  offer, install prompt and badge mount 1.8 s after mount while `beginInstallVisit()` runs at boot, so the
+  install-visit marker still records before a quick reload. `sw-prefetch.js` carries `fetchpriority="high"` so
+  the data reads start before the modulepreload graph saturates the connections.
 - `@fontsource/instrument-sans` imports only 400 and 600 (`REVEAL_FONT_WEIGHTS` matches); the landing's SW
   Instrument Sans faces are unchanged. Local mock trace fonts loaded: 68 → 34 KB brotli.
 
-Local mock Slow-4G trace (production build + mocked instant APIs, 390×844, 4× CPU, cache disabled) before/after:
-`/inbox` 3.21 → 2.32 s, `/referrer-home` 3.13 → 2.44 s. The matching CI perf-budget sample is measured again on
+Local mock Slow-4G trace (production build + mocked instant APIs, 390×844, 4× CPU, cache disabled): `/inbox` ~2.3–2.7 s, `/referrer-home` ~2.4 s, `/queue` ~2.7 s on a loaded host (noisy). The matching CI perf-budget sample is measured again on
 the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms on all six routes.

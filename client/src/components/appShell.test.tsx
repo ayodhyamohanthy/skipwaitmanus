@@ -120,7 +120,7 @@ describe("AppShell on GoalShell (W0)", () => {
     render(<AppShell><p>page</p></AppShell>);
     // PERF-phone-budget-2500-next: the menu chunk mounts a moment after first paint so it does not take
     // bandwidth from the route graph; the avatar slot fills in as soon as that deferred mount runs.
-    await waitFor(() => expect(screen.getAllByTestId("account-menu").length).toBeGreaterThan(0), { timeout: 3000 });
+    await waitFor(() => expect(screen.getAllByTestId("account-menu").length).toBeGreaterThan(0), { timeout: 4000 });
     cleanup();
     state.signedIn = false;
     render(<AppShell><p>page</p></AppShell>);

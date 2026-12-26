@@ -245,10 +245,6 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
-    // PERF-phone-budget-2500-next: merge the many small shared chunks so HTTP/1.1 serves each route
-    // graph in fewer waves; a route page the merge inlines into the entry is handled by routePreload's
-    // allowInlinedPage option.
-    rollupOptions: { output: { experimentalMinChunkSize: 30000 } },
   },
   server: {
     host: true,

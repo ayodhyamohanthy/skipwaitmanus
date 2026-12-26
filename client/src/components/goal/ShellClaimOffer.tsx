@@ -27,7 +27,7 @@ export function useShellClaimOfferSlots({
   if (!enabled || onReferrerSurface || onPlansRoute || !isLoaded) return { desktop: undefined, mobile: undefined };
   const props = { enabled, isLoaded, isSignedIn, getToken, onReferrerSurface };
   return {
-    desktop: <DeferredMount ms={1000}><ShellClaimOfferButton {...props} variant="sidebar" /></DeferredMount>,
-    mobile: <DeferredMount ms={1000}><ShellClaimOfferButton {...props} variant="compact" /></DeferredMount>,
+    desktop: <DeferredMount ms={1200}><ShellClaimOfferButton {...props} variant="sidebar" /></DeferredMount>,
+    mobile: <DeferredMount ms={1200}><ShellClaimOfferButton {...props} variant="compact" /></DeferredMount>,
   };
 }

@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
       identity: signedInIdentityOf(user, access),
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
-      menu: <DeferredMount ms={800}><AccountMenu /></DeferredMount>,
+      menu: <DeferredMount ms={1500}><AccountMenu /></DeferredMount>,
     };
   }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
 
