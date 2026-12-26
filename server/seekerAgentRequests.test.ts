@@ -106,6 +106,11 @@ function makeApp(options: {
     create?: ReturnType<typeof vi.fn>;
     revoke?: ReturnType<typeof vi.fn>;
   } | false;
+  shareCards?: {
+    getOrCreate?: ReturnType<typeof vi.fn>;
+    state?: ReturnType<typeof vi.fn>;
+    revoke?: ReturnType<typeof vi.fn>;
+  } | false;
 } = {}) {
   const deps: Deps = {
     listRequests: vi.fn(async () => options.rows ?? [sourceRow()]),
@@ -147,6 +152,19 @@ function makeApp(options: {
     create: (options.shareLinks && options.shareLinks.create) || vi.fn(async () => shareCreatedFixture),
     revoke: (options.shareLinks && options.shareLinks.revoke) || vi.fn(async () => ({ revoked: true })),
   };
+  let cardToken: string | null = null;
+  let cardActive = false;
+  let cardVersion = 0;
+  const nextCardToken = () => { cardVersion += 1; return "b".repeat(30) + String(cardVersion).padStart(2, "0"); };
+  const shareCards = options.shareCards === false ? undefined : {
+    getOrCreate: (options.shareCards && options.shareCards.getOrCreate) || vi.fn(async () => {
+      if (cardActive && cardToken) return { shareToken: cardToken, companyDomain: "wipro.com", status: "accepted", isActive: true, created: false };
+      cardToken = nextCardToken(); cardActive = true;
+      return { shareToken: cardToken, companyDomain: "wipro.com", status: "accepted", isActive: true, created: true };
+    }),
+    state: (options.shareCards && options.shareCards.state) || vi.fn(async () => (cardActive && cardToken ? { active: true, shareToken: cardToken } : { active: false, shareToken: null })),
+    revoke: (options.shareCards && options.shareCards.revoke) || vi.fn(async () => { const revoked = cardActive; cardActive = false; return { revoked }; }),
+  };
   const app = express();
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
@@ -155,6 +173,7 @@ function makeApp(options: {
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
     ...(shareLinks ? { shareLinks: shareLinks as unknown as SeekerAgentRouteDeps["shareLinks"] } : {}),
+    ...(shareCards ? { shareCards: shareCards as unknown as SeekerAgentRouteDeps["shareCards"] } : {}),
     listCompanies: async () => [],
     prices: async () => ({}) as never,
     quoteCost: () => ({ level: 1, cost: 1 }),
@@ -173,7 +192,7 @@ function makeApp(options: {
     getBlockedRequestIds: deps.getBlockedRequestIds as unknown as NonNullable<SeekerAgentRouteDeps["getBlockedRequestIds"]>,
     now: () => NOW.getTime(),
   });
-  return { app, deps, store, shareLinks };
+  return { app, deps, store, shareLinks, shareCards };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -1255,6 +1274,176 @@ describe("AGENT-ACT-share-link: waiting-request share link through the agent API
     expect(downRes.status).toBe(503);
     expect(downRes.body).toEqual({ error: "temporarily_unavailable" });
     expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
+  });
+});
+
+// ---- AGENT-ACT-referral-share-card (D-443 (2), D-1250): the accepted request's win share card ----
+describe("AGENT-ACT-referral-share-card: win share card through the agent API", () => {
+  const base = "/api/agent/v1/requests/31/share-card";
+  const auth = (req: request.Test) => req.set("Authorization", `Bearer ${KEY}`);
+  const get = (app: express.Express, path: string) => auth(request(app).get(path));
+  const post = (app: express.Express, path: string) => auth(request(app).post(path));
+  const del = (app: express.Express, path: string) => auth(request(app).delete(path));
+
+  it("reads state off, creates a link (201), reuses it (200, same token), revokes it and keeps a turned-off link dead", async () => {
+    const { app, deps, shareCards } = makeApp();
+    const off = await get(app, base);
+    expect(off.status).toBe(200);
+    expect(off.body).toEqual({ active: false, shareUrl: null });
+    expect(off.headers["cache-control"]).toContain("no-store");
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "success", detail: "request 31" }));
+
+    const first = await post(app, base);
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ shareToken: "b".repeat(30) + "01", companyDomain: "wipro.com", status: "accepted" });
+    expect(first.body.shareUrl).toMatch(new RegExp(`/share-card/${"b".repeat(30)}01$`));
+    expect(shareCards!.getOrCreate).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "success", detail: "request 31" }));
+
+    const second = await post(app, base);
+    expect(second.status).toBe(200);
+    expect(second.body.shareToken).toBe(first.body.shareToken);
+    expect(new URL(second.body.shareUrl).pathname).toBe(new URL(first.body.shareUrl).pathname);
+
+    const on = await get(app, base);
+    expect(on.status).toBe(200);
+    expect(on.body.active).toBe(true);
+    expect(new URL(on.body.shareUrl).pathname).toBe(new URL(first.body.shareUrl).pathname);
+
+    const revoked = await del(app, base);
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toEqual({ revoked: true });
+    expect(shareCards!.revoke).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_revoke", outcome: "success", detail: "request 31" }));
+
+    const after = await get(app, base);
+    expect(after.body).toEqual({ active: false, shareUrl: null });
+    expect((await del(app, base)).body).toEqual({ revoked: false });
+    expect((await get(app, `/api/referral-share-cards/public/${first.body.shareToken}`)).status).toBe(404);
+
+    const again = await post(app, base);
+    expect(again.status).toBe(201);
+    expect(again.body.shareToken).not.toBe(first.body.shareToken);
+
+    // Audit detail carries only the request id: never the token, URL, company, status or any person data.
+    const audit = JSON.stringify(deps.recordEvent.mock.calls);
+    expect(audit).not.toMatch(/share-card|wipro|accepted|b{10}/i);
+  });
+
+  it("needs the send scope to create or revoke, while any live grant may read state", async () => {
+    const { app, deps, shareCards } = makeApp({ grant: grantFor({ canSend: false }) });
+    expect((await get(app, base)).status).toBe(200);
+    const created = await post(app, base);
+    expect(created.status).toBe(403);
+    expect(created.body).toEqual({ error: AGENT_ERROR.shareCardScope });
+    const revoked = await del(app, base);
+    expect(revoked.status).toBe(403);
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareCardScope });
+    expect(shareCards!.getOrCreate).not.toHaveBeenCalled();
+    expect(shareCards!.revoke).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "denied", detail: AGENT_ERROR.shareCardScope }));
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_revoke", outcome: "denied", detail: AGENT_ERROR.shareCardScope }));
+  });
+
+  it("answers 404 not_available for another account's or a missing request", async () => {
+    const foreign = () => vi.fn(async () => { throw new Error("This conversation is not available to you"); });
+    const { app, deps, shareCards } = makeApp({ shareCards: { getOrCreate: foreign(), state: foreign(), revoke: foreign() } });
+    for (const res of [await get(app, base), await post(app, base), await del(app, base)]) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "not_available" });
+    }
+    expect(shareCards!.state).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "denied", detail: "request 31" }));
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toContain("This conversation is not available to you");
+  });
+
+  it("answers 403 with the store's own safe message for an unapproved request or a moved-away referrer", async () => {
+    for (const message of ["Conversation is only available after the referral is accepted", "This request is not part of this private referral at your current employer"]) {
+      const ineligible = () => vi.fn(async () => { throw new Error(message); });
+      const { app, deps } = makeApp({ shareCards: { getOrCreate: ineligible(), state: ineligible(), revoke: ineligible() } });
+      for (const res of [await get(app, base), await post(app, base), await del(app, base)]) {
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ error: message });
+      }
+      expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "denied", detail: "request 31" }));
+    }
+  });
+
+  it("answers 400 for a malformed or out-of-range request id without touching the store", async () => {
+    const { app, deps, shareCards } = makeApp();
+    for (const id of ["abc", "0", "-1", "1.5", "9999999999"]) {
+      const bad = await get(app, `/api/agent/v1/requests/${id}/share-card`);
+      expect(bad.status).toBe(400);
+      expect((await post(app, `/api/agent/v1/requests/${id}/share-card`)).status).toBe(400);
+      expect((await del(app, `/api/agent/v1/requests/${id}/share-card`)).status).toBe(400);
+    }
+    expect(shareCards!.getOrCreate).not.toHaveBeenCalled();
+    expect(shareCards!.state).not.toHaveBeenCalled();
+    expect(shareCards!.revoke).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "denied", detail: "invalid request id" }));
+  });
+
+  it("refuses revoked, expired and paused grants and a call over the per-grant cap", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await get(revoked.app, base);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.shareCards!.state).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await get(expired.app, base)).status).toBe(401);
+    expect(expired.shareCards!.state).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await get(paused.app, base);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.shareCards!.state).not.toHaveBeenCalled();
+
+    resetAgentCallWindowsForTest();
+    const limited = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await get(limited.app, base)).status).toBe(200);
+    const over = await get(limited.app, base);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(limited.shareCards!.state).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 404 while the agent switch is off, before identity or store work", async () => {
+    const { app, store, shareCards, deps } = makeApp({ enabled: false });
+    expect((await get(app, base)).status).toBe(404);
+    expect((await post(app, base)).status).toBe(404);
+    expect((await del(app, base)).status).toBe(404);
+    expect(shareCards!.state).not.toHaveBeenCalled();
+    expect(shareCards!.getOrCreate).not.toHaveBeenCalled();
+    expect(shareCards!.revoke).not.toHaveBeenCalled();
+    expect(store.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(deps.recordEvent).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 when the store is unwired or unavailable and sanitises an unexpected failure as 500", async () => {
+    const unwired = makeApp({ shareCards: false });
+    const unwiredRes = await get(unwired.app, base);
+    expect(unwiredRes.status).toBe(503);
+    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwired.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "failure", detail: "request 31" }));
+
+    const down = () => vi.fn(async () => { throw new Error("Database unavailable: secret connection detail"); });
+    const unavailable = makeApp({ shareCards: { getOrCreate: down(), state: down(), revoke: down() } });
+    for (const res of [await get(unavailable.app, base), await post(unavailable.app, base), await del(unavailable.app, base)]) {
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({ error: "temporarily_unavailable" });
+    }
+    expect(unavailable.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "failure", detail: "request 31" }));
+
+    const boom = () => vi.fn(async () => { throw new Error("boom secret column detail"); });
+    const broken = makeApp({ shareCards: { getOrCreate: boom(), state: boom(), revoke: boom() } });
+    for (const res of [await get(broken.app, base), await post(broken.app, base), await del(broken.app, base)]) {
+      expect(res.status).toBe(500);
+      expect(JSON.stringify(res.body)).not.toContain("boom");
+      expect(JSON.stringify(res.body)).not.toContain("secret");
+    }
+    expect(broken.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_revoke", outcome: "failure", detail: "request 31" }));
   });
 });
 

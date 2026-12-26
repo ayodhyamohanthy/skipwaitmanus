@@ -175,6 +175,28 @@ function withinBoard(apply: URL, board: URL): boolean {
   const base = board.pathname.replace(/\/$/, "");
   return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
 }
+/**
+ * COMPANY-phenom-jobs-empty (D-1279): a phenom board is the employer's own careers host (careers.cisco.com), and
+ * its own postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company
+ * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
+ * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
+ * a caller link: a posting on any other host is still rejected.
+ */
+function phenomApplyHost(jobs: readonly { applyUrl: string }[]): string | null {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    const url = publicWebUrl(job.applyUrl);
+    if (!url) continue;
+    const host = url.hostname.toLowerCase();
+    counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  counts.forEach((count, host) => {
+    if (count > bestCount) { best = host; bestCount = count; }
+  });
+  return best;
+}
 const payloadFits = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length <= COMPANY_SEO_MAX_BYTES;
 
 /** Clock evaluated per parse. Expired data must become unavailable, not current jobs.
@@ -215,11 +237,16 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
       if (!document.jobs.length || !document.sources.length || document.total === null || document.total < document.jobs.length
         || document.truncated !== (document.total > document.jobs.length)) issue("Ready requires sourced jobs and consistent known total/truncation");
     } else if (document.jobs.length || document.total !== 0 || document.truncated) issue("Healthy empty means exactly zero current jobs");
+    const phenomHosts = new Map<string, string | null>();
+    for (const source of document.sources) {
+      if (source.provider === "phenom") phenomHosts.set(source.key, phenomApplyHost(document.jobs.filter(job => job.sourceKey === source.key)));
+    }
     for (const job of document.jobs) {
       const source = sources.get(job.sourceKey);
       if (!source) { issue("Every job must reference a checked public source"); continue; }
       const apply = publicWebUrl(job.applyUrl), board = publicWebUrl(source.boardUrl);
-      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board)))
+      const onPhenomApplyHost = source.provider === "phenom" && apply !== null && apply.hostname === phenomHosts.get(source.key);
+      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board) && !onPhenomApplyHost))
         issue("Apply URL must stay on the employer domain or its checked board path");
       if (job.publishedAt !== null && Date.parse(job.publishedAt) > Date.parse(source.checkedAt)) issue("A listed job cannot be posted after its source check");
     }

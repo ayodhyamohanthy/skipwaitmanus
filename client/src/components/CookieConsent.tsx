@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { isClarityConfigured } from "@/lib/clarityConfig";
 import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
-import { useLandingContent } from "@/lib/landingLocale";
+import { COOKIE_COPY } from "@shared/cookieCopy";
+import { useLandingLocaleCode } from "@/lib/landingLocaleCode";
 import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
 
 export { applyAnalyticsConsent, readCookieConsent, saveCookieConsent };
@@ -23,10 +24,11 @@ const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-co
 const BAR_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
-  // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
-  const { global } = useLandingContent();
+  // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is English, byte-identical.
+  // PERF-phone-budget-2500-next: the banner reads the small cookie copy, not the whole landing deck.
+  const copy = COOKIE_COPY[useLandingLocaleCode()];
   // D-490 A5: without an analytics project id built in, the notice says essential cookies only and offers no analytics choice.
-  return <p className={className}><strong>{global.cookieStrong}</strong> {essentialOnly ? global.cookieEssentialOnly : global.cookieBody} <Link href="/privacy" className="g-hit underline">Privacy</Link></p>;
+  return <p className={className}><strong>{copy.cookieStrong}</strong> {essentialOnly ? copy.cookieEssentialOnly : copy.cookieBody} <Link href="/privacy" className="g-hit underline">Privacy</Link></p>;
 }
 
 /**
@@ -39,18 +41,18 @@ function CookieActions({ className, rowClassName, essentialOnly, onChoose }: {
   essentialOnly: boolean;
   onChoose: (choice: CookieConsentChoice) => void;
 }) {
-  const { global } = useLandingContent();
+  const copy = COOKIE_COPY[useLandingLocaleCode()];
   if (essentialOnly) {
     return (
       <div className={rowClassName}>
-        <button type="button" onClick={() => onChoose("essential")} className={className}>{global.cookieDismiss}</button>
+        <button type="button" onClick={() => onChoose("essential")} className={className}>{copy.cookieDismiss}</button>
       </div>
     );
   }
   return (
     <div className={rowClassName}>
-      <button type="button" onClick={() => onChoose("essential")} className={className}>{global.cookieEssential}</button>
-      <button type="button" onClick={() => onChoose("all")} className={className}>{global.cookieAcceptAll}</button>
+      <button type="button" onClick={() => onChoose("essential")} className={className}>{copy.cookieEssential}</button>
+      <button type="button" onClick={() => onChoose("all")} className={className}>{copy.cookieAcceptAll}</button>
     </div>
   );
 }
@@ -144,6 +146,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
+
   // BUG-2387: after each layout in a floating place, move on if that place covers the page's first step.
   // CONSENT-visible (owner, 24 Dec 2026): on a phone the notice no longer yields at all. Measured on the live
   // landing at 18:49 on 23 Dec at 390x844: the notice sat at document y 4291-4323 in a 4,331px page, so a
@@ -153,6 +156,34 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   const [place, setPlace] = useState<CookiePlace>("default");
   const [lift, setLift] = useState(0);
   const [measureRun, setMeasureRun] = useState(0);
+
+  // CONSENT-overlap (owner, 26 Dec 2026): the pinned sheet sits over the foot of the page, and on a job page the foot
+  // of the first screen is the "Request referral" button - the one control the product exists for was behind it. The
+  // page now reserves the sheet's own height while the choice is up, so nothing is underneath: the button scrolls
+  // clear of the sheet and is clickable without accepting anything. The space is removed the moment the choice is
+  // made, and a page that already reserves a bottom bar keeps its own space rather than getting two.
+  useEffect(() => {
+    if (!visible || variant !== "card" || place === "flow") return;
+    const node = bannerRef.current;
+    if (!node) return;
+    const apply = () => {
+      if (document.querySelector("[data-goal-bottom-bar]")) {
+        document.body.style.paddingBottom = "";
+        return;
+      }
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      document.body.style.paddingBottom = height > 0 ? `${height + LIFT_GAP}px` : "";
+    };
+    apply();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);
+    observer?.observe(node);
+    window.addEventListener("resize", apply);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", apply);
+      document.body.style.paddingBottom = "";
+    };
+  }, [visible, variant, place]);
   useLayoutEffect(() => {
     if (!visible || variant !== "card" || place === "flow") return;
     const node = bannerRef.current;

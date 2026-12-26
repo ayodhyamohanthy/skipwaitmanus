@@ -8,21 +8,31 @@
  * A writer opens the row as `| D-PENDING |` and runs nothing. The id is assigned from the
  * register itself, against the main it is about to land on, at merge time:
  *
- *   node scripts/decision-id-assign.mjs           # rewrite every D-PENDING row, in file order
- *   node scripts/decision-id-assign.mjs --check   # exit 1 if any row is still pending
+ *   node scripts/decision-id-assign.mjs           # rewrite every D-PENDING row and decision file
+ *   node scripts/decision-id-assign.mjs --check   # exit 1 if any row or file is still pending
  *
- * Ids are the next free numbers above the highest in the file, so two branches that both merge
- * in sequence cannot take the same one: the second sees the first's row in main's register.
+ * PROCESS-decision-id-allocation (D-1275): a decision is a file now (docs/decisions/README.md), so the
+ * placeholder is a file too. A branch opens `docs/decisions/D-PENDING-<slug>.md` with `id: D-PENDING` in its
+ * front matter; the slug is the branch's own, so two lanes never add the same path. The assigner gives each
+ * pending file the next free id, renames it to `D-<id>.md` and rewrites its `id:`.
+ *
+ * Ids are the next free numbers above the highest in the register, so two branches that both merge
+ * in sequence cannot take the same one: the second sees the first's row or file in main's register.
  * `decision-id-check.mjs` refuses a register on main that still carries a placeholder, which is
  * how the step is enforced after the fact when a merge forgets it.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { decisionFilesIn, mergeDecisionRegister, parseDecisionRegister } from "./nextTaskCore.mjs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
+const DECISIONS_DIR = "docs/decisions";
 const ROW_ID = /^\| D-(\d+) \|/;
 const PENDING = /^\| D-PENDING \|/;
+// The placeholder decision file: D-PENDING.md or D-PENDING-<slug>.md, with a slug so two lanes never add the
+// same path. A numbered file is D-<id>.md and is never matched here.
+const PENDING_FILE = /^D-PENDING(?:-[a-z0-9-]+)?\.md$/;
+const PENDING_FILE_ID = /^id:\s*D-PENDING\s*$/m;
 
 const decisionId = n => `D-${String(n).padStart(3, "0")}`;
 
@@ -60,23 +70,56 @@ export function pendingRows(text) {
   return String(text ?? "").split("\n").filter(line => PENDING.test(line)).length;
 }
 
+/** The pending decision files in `dir`, in stable name order. */
+export function pendingDecisionFiles(dir = DECISIONS_DIR) {
+  let names;
+  try { names = readdirSync(dir); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  return names.filter(name => PENDING_FILE.test(name)).sort();
+}
+
+/** A placeholder decision file's text with its `id:` given `id`; throws when the front matter has no placeholder. */
+export function assignPendingFileText(text, id) {
+  if (!PENDING_FILE_ID.test(text)) throw new Error(`decision file has no "id: D-PENDING" front-matter line`);
+  return text.replace(PENDING_FILE_ID, `id: ${id}`);
+}
+
+/**
+ * Give each pending decision file in `dir` the next free id above the register (the table plus the numbered
+ * files), in stable name order: rewrite its `id:` and rename it to `D-<id>.md`. Returns what it assigned.
+ */
+export function assignPendingFiles(dir = DECISIONS_DIR, { table = readFileSync(DECISIONS, "utf8"), files = decisionFilesIn(dir) } = {}) {
+  const pending = pendingDecisionFiles(dir);
+  if (!pending.length) return { assigned: 0, ids: [], files: [] };
+  const { next } = registerIds(table, files);
+  const assigned = pending.map((name, index) => {
+    const id = decisionId(next + index);
+    const path = `${dir}/${name}`;
+    writeFileSync(path, assignPendingFileText(readFileSync(path, "utf8"), id));
+    renameSync(path, `${dir}/${id}.md`);
+    return { from: name, to: `${id}.md`, id };
+  });
+  return { assigned: assigned.length, ids: assigned.map(entry => entry.id), files: assigned };
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const check = process.argv.includes("--check");
   const before = readFileSync(DECISIONS, "utf8");
   if (check) {
     const pending = pendingRows(before);
-    if (pending > 0) {
-      console.error(`${DECISIONS} has ${pending} row(s) still reading D-PENDING. Run: node scripts/decision-id-assign.mjs`);
-      process.exit(1);
-    }
+    const pendingFiles = pendingDecisionFiles();
+    if (pending > 0) console.error(`${DECISIONS} has ${pending} row(s) still reading D-PENDING. Run: node scripts/decision-id-assign.mjs`);
+    if (pendingFiles.length > 0) console.error(`${DECISIONS_DIR} has ${pendingFiles.length} decision file(s) still reading D-PENDING: ${pendingFiles.join(", ")}. Run: node scripts/decision-id-assign.mjs`);
+    if (pending > 0 || pendingFiles.length > 0) process.exit(1);
     console.log(`${DECISIONS} has no pending decision id.`);
   } else {
     const { text, assigned, ids } = assignPendingIds(before, decisionFilesIn());
-    if (assigned === 0) {
+    if (assigned > 0) writeFileSync(DECISIONS, text);
+    const fileResult = assignPendingFiles();
+    if (assigned === 0 && fileResult.assigned === 0) {
       console.log(`${DECISIONS} has no pending decision id.`);
     } else {
-      writeFileSync(DECISIONS, text);
-      console.log(`Assigned ${assigned} decision id(s): ${ids.join(", ")}.`);
+      console.log(`Assigned ${assigned + fileResult.assigned} decision id(s): ${[...ids, ...fileResult.ids].join(", ")}.`);
+      for (const entry of fileResult.files) console.log(`  ${DECISIONS_DIR}/${entry.from} -> ${DECISIONS_DIR}/${entry.to}`);
     }
   }
 }
