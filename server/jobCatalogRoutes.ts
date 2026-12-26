@@ -338,7 +338,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const nextCursor = offset + JOB_CATALOG_PAGE_SIZE < filtered.length ? String(offset + JOB_CATALOG_PAGE_SIZE) : null;
       // The offset a part-read board resumes from, read once so the completeness rule and its coverage cannot disagree.
       const resumeOffset = boardCursorOffset(source.etag);
-      // JOBS-absence-by-pass (owner, 25 Dec 2026): a pass that ended at the provider's cap cleared the cursor without
+      // JOBS-absence-by-pass (owner, 25 Dec 2026): a pass that ended at our reader's posting cap cleared the cursor without
       // reading a whole board, and a cleared cursor on its own is what the floor rule below reads as complete. Genpact
       // showed the cost: the page said complete over 1,185 postings at 05:00:25Z and the same board had given 1,274 two
       // hours later. A cap end says partial, with no coverage claim, because there is no resume point to report.
@@ -371,6 +371,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // A retired board has nothing to be complete about: "partial" would promise a page that will never fill.
         completeness: (retired ? "unavailable" : source.status === "verified" && all.length > 0
           && (boardReadWholeEver(source.etag) || (!isPartialBoardCursor(source.etag) && !endedAtCap)) ? "complete" : "partial") as "complete" | "partial" | "unavailable",
+        // JOBS-workday-count-unobservable (owner, 26 Dec 2026, D-1283): the cap is ours, not the provider's, and a
+        // listing whose last pass ended at it says so beside the count. Without this, a board larger than the cap
+        // (genpact: 2,000 or 2,117?) cannot be told from a board of exactly the cap. Additive: a board read whole
+        // carries no such key, and every existing key keeps its meaning for older clients.
+        ...(endedAtCap ? { passEndedAt: "cap" as const } : {}),
         // JOBS-accumulate (owner, 23 Dec 2026): "partial" alone left the page saying a board was incomplete without
         // saying how incomplete. A cursor row now carries how many postings the page holds and where the next sweep
         // resumes, so the page states the slice it is showing. No board total: Workday caps its own count at 2000.
