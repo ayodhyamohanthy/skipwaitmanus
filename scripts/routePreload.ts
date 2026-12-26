@@ -118,10 +118,13 @@ function pageEntryKey(manifest: ViteManifest, pageModule: string): string {
 }
 
 /** Page first, then transitive static imports, once per asset; the HTML already loads entry chunks. */
-export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[] } = {}): PagePreloadFiles {
+export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[]; allowInlinedPage?: boolean } = {}): PagePreloadFiles {
   const entryKey = pageEntryKey(manifest, pageModule);
   const page = Object.hasOwn(manifest, entryKey) ? manifest[entryKey] : undefined;
-  if (!page) throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
+  if (!page) {
+    if (options.allowInlinedPage) return { modules: [], styles: [] };
+    throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
+  }
   if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)
     || (page.src === undefined && page.name !== pageNameOf(pageModule))) {
     throw new Error(`routePreload: ${pageModule} is not a matching lazy page chunk`);
@@ -161,7 +164,7 @@ export const TOKEN_ROUTE_SHELLS: Readonly<Record<string, { readonly file: string
 });
 
 /** A route with several lazy levels: each level's static graph in load order, once per asset. */
-export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[] } = {}): PagePreloadFiles {
+export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[]; allowInlinedPage?: boolean } = {}): PagePreloadFiles {
   if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
   const modules = new Set<string>();
   const styles = new Set<string>();
@@ -188,6 +191,80 @@ export function withPagePreloads(html: string, files: PagePreloadFiles): string 
   const links = modules.map(file => `<link rel="modulepreload" crossorigin href="/${file}" />`).join("")
     + styles.map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
   return html.replace("</head>", () => `${links}</head>`);
+}
+
+/**
+ * PERF-phone-budget-2500-next: the early route reads are also preloaded as high-priority fetch links so the
+ * preload scanner starts them with the HTML, before the modulepreload graph takes the HTTP/1.1 connections.
+ * sw-prefetch.js then takes each preloaded answer once instead of starting a duplicate request.
+ */
+const AUTH_ME_PREFETCH_URL = "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D";
+type DataPreload = { readonly href: string; readonly credentials: "anonymous" | "use-credentials" };
+const ROUTE_DATA_PRELOADS: Readonly<Record<string, readonly DataPreload[]>> = Object.freeze({
+  "/": [
+    { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
+  ],
+  "/explore": [
+    { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
+    { href: "/api/companies", credentials: "anonymous" },
+    { href: "/api/locations/default", credentials: "anonymous" },
+  ],
+  "/requests": [
+    { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
+    { href: "/api/company-referrals/mine", credentials: "use-credentials" },
+    { href: "/api/open-referrals/seeker/interests", credentials: "use-credentials" },
+    { href: "/api/skippie/access", credentials: "use-credentials" },
+    { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
+    { href: "/api/trust/score-summary", credentials: "use-credentials" },
+  ],
+  "/queue": [
+    { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
+    { href: "/api/company-referrals/access", credentials: "use-credentials" },
+    { href: "/api/company-referrals/inbox?scope=new", credentials: "use-credentials" },
+    { href: "/api/company-referrals/inbox?scope=saved", credentials: "use-credentials" },
+    { href: "/api/referrer/home", credentials: "use-credentials" },
+    { href: "/api/referrer-preferences", credentials: "use-credentials" },
+    { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
+    { href: "/api/trust/score-summary", credentials: "use-credentials" },
+  ],
+  "/inbox": [
+    { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
+    { href: "/api/company-referrals/mine", credentials: "use-credentials" },
+    { href: "/api/company-referrals/access", credentials: "use-credentials" },
+    { href: "/api/company-referrals/inbox?scope=new", credentials: "use-credentials" },
+    { href: "/api/company-referrals/inbox?scope=completed", credentials: "use-credentials" },
+    { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
+    { href: "/api/trust/score-summary", credentials: "use-credentials" },
+  ],
+  "/referrer-home": [
+    { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
+    { href: "/api/referrer/home-bundle", credentials: "use-credentials" },
+    { href: "/api/company-referrals/access", credentials: "use-credentials" },
+    { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
+    { href: "/api/trust/score-summary", credentials: "use-credentials" },
+  ],
+});
+
+export function routeDataPreloadLinks(routePath: string): string {
+  const entries = ROUTE_DATA_PRELOADS[routePath];
+  if (!entries?.length) return "";
+  return entries.map(({ href, credentials }) =>
+    `<link rel="preload" as="fetch" fetchpriority="high" crossorigin="${credentials}" href="${href}" />`
+  ).join("");
+}
+
+export function withRouteDataPreloads(html: string, routePath: string): string {
+  const links = routeDataPreloadLinks(routePath);
+  if (!links) return html;
+  // Put the data preloads before the stylesheet, entry and modulepreload graph so the preload scanner
+  // starts them on the first connections instead of queueing them behind dozens of script downloads.
+  const charset = /<meta[^>]*\bcharset=[^>]*>/i.exec(html);
+  if (charset && charset.index >= 0) {
+    const at = charset.index + charset[0].length;
+    return `${html.slice(0, at)}${links}${html.slice(at)}`;
+  }
+  if (!html.includes("<head>")) throw new Error("routePreload: the page has no <head> for its data preloads");
+  return html.replace("<head>", () => `<head>${links}`);
 }
 
 /**

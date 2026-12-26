@@ -140,3 +140,13 @@ the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms o
 - `useCreditBalance` consumes its one early prefetched credit summary only on the first read; retries and
   refetches (for example after sending a referral request in the withdraw journey) ask the server and do not
   take the claim-offer consumer's prefetched answer.
+
+## 26 Dec 2026, round 4: early fetch preloads and one icon chunk
+
+- Each perf route's shell/prerendered HTML now starts its early reads as
+  `<link rel="preload" as="fetch" crossorigin="..." fetchpriority="high">` tags directly after the charset meta,
+  before the stylesheet, entry and modulepreload graph. On mocked Slow 4G the data reads that used to finish at
+  ~2.3–2.6 s now finish at ~0.4 s. The links mirror `sw-prefetch.js` (`use-credentials` for signed-in reads,
+  `anonymous` for explore's same-origin reads), so the fetch takes the preloaded answer once.
+- Lucide icons are grouped into one `icons` chunk by `manualChunks`; route graphs lose 6–12 HTTP/1.1 requests
+  at the cost of ~8–10 KB brotli of extra icon bytes.

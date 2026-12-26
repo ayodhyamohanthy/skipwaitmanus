@@ -49,7 +49,7 @@ import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
 import { withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, withRouteDataPreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
 // every address in an HTML response into __cf_email__ markup unless it sits between these
@@ -711,11 +711,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
-    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
+    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [], allowInlinedPage: true }) : null;
     // PERF-phone-budget-2500-next: route shells render goal pages (Instrument Sans), never the landing's
     // SW Instrument Sans headline, so the landing font preloads only compete with the entry on a slow phone.
     // The reveal waits for the four Instrument Sans weights, so the shell starts them with the HTML.
-    const html = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
+    const html = withRouteDataPreloads(withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest), routePath);
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });
@@ -745,6 +745,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
   const write = (routePath: string, html: string, size: number) => {
+    html = withRouteDataPreloads(html, routePath);
     const file = outputFileFor(dist, routePath);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, html);

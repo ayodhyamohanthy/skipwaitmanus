@@ -58,7 +58,7 @@
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
     <!-- PERF-phone-budget-2500-next: the early route-data prefetch is an external same-origin script so the
          container's enforced CSP (script-src 'self') runs it exactly as Pages does; the inline copy it replaced
-         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script.
+         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script, with the route data preloaded as high-priority fetch links.
          It also starts auth.me on every route, which wakes the API container (PERF-first-api-cold-start, D-1024). -->
     <script src="/sw-prefetch.js" async fetchpriority="high"></script>
     <script type="application/ld+json">

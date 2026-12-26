@@ -239,6 +239,11 @@ describe("routePreloadFiles for a route with more than one lazy level", () => {
     expect(() => routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Missing.tsx"], shell)).toThrow("not in the Vite manifest");
     expect(() => routePreloadFiles(levels, ["_shared.js"], shell)).toThrow("not a matching lazy page chunk");
   });
+  it("allows a page the chunk merge inlined into the entry when allowInlinedPage is set", () => {
+    const merged: ViteManifest = { "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true } };
+    expect(() => routePreloadFiles(merged, ["src/pages/ReferrerHome.tsx"], shell)).toThrow("not in the Vite manifest");
+    expect(routePreloadFiles(merged, ["src/pages/ReferrerHome.tsx"], shell, { allowInlinedPage: true })).toEqual({ modules: [], styles: [] });
+  });
 
 });
 

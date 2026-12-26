@@ -245,6 +245,15 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // PERF-phone-budget-2500-next: the icon-per-chunk split cost each route 7-12 extra HTTP/1.1
+        // requests; one shared icons chunk is ~10 KB brotli more but two fewer request waves.
+        manualChunks(id) {
+          return id.includes("lucide-react/dist/esm/icons/") ? "icons" : undefined;
+        },
+      },
+    },
   },
   server: {
     host: true,
