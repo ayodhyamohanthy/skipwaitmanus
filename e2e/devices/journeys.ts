@@ -385,7 +385,7 @@ async function radioProbe(page: Page, group: Locator): Promise<string> {
  */
 async function startScrollTrace(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const trace = { startedAt: performance.now(), scrolls: [] as string[], intoView: [] as string[], scrollTo: 0 };
+    const trace = { startedAt: performance.now(), scrolls: [] as string[], intoView: [] as string[], scrollTo: 0, writes: [] as string[], writeCount: 0, calls: [] as string[] };
     (window as unknown as { __qaScrollTrace: typeof trace }).__qaScrollTrace = trace;
     const stamp = () => Math.round(performance.now() - trace.startedAt);
     const root = () => document.scrollingElement ?? document.documentElement;
@@ -415,12 +415,39 @@ async function startScrollTrace(page: Page): Promise<void> {
       trace.scrollTo += 1;
       return (originalScrollTo as (...rest: unknown[]) => void)(...args);
     }) as typeof window.scrollTo;
+    // A DIRECT scrollTop WRITE IS INVISIBLE TO EVERY OTHER INSTRUMENT: it fires no scrollTo call and no scrollIntoView,
+    // it just moves the page. This records the value and the first frames of the stack, so the caller is named by file
+    // and position in the served bundle instead of being narrowed to a family. scroll()/scrollBy() are recorded too.
+    const where = () => (new Error().stack ?? "").split("\n").slice(2, 5).map(line => line.trim().replace(/^at /, "")).join(" <- ");
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+    if (descriptor?.get && descriptor?.set) {
+      const originalGet = descriptor.get;
+      const originalSet = descriptor.set;
+      Object.defineProperty(Element.prototype, "scrollTop", {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        get(this: Element) { return originalGet.call(this); },
+        set(this: Element, value: number) {
+          trace.writeCount += 1;
+          if (trace.writes.length < 20) trace.writes.push(`${stamp()}ms value=${Math.round(Number(value))} on=${nameOf(this)} stack=${where()}`);
+          return originalSet.call(this, value);
+        },
+      });
+    }
+    for (const method of ["scroll", "scrollBy"] as const) {
+      const original = Element.prototype[method];
+      if (typeof original !== "function") continue;
+      (Element.prototype as unknown as Record<string, unknown>)[method] = function patched(this: Element, ...args: unknown[]) {
+        if (trace.calls.length < 20) trace.calls.push(`${stamp()}ms ${method}(${JSON.stringify(args[0] ?? null).slice(0, 60)}) on=${nameOf(this)} stack=${where()}`);
+        return (original as (...rest: unknown[]) => void).apply(this, args);
+      };
+    }
   });
 }
 
 async function readScrollTrace(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const trace = (window as unknown as { __qaScrollTrace?: { scrolls: string[]; intoView: string[]; scrollTo: number } }).__qaScrollTrace;
+    const trace = (window as unknown as { __qaScrollTrace?: { scrolls: string[]; intoView: string[]; scrollTo: number; writes: string[]; writeCount: number; calls: string[] } }).__qaScrollTrace;
     if (!trace) return "no trace";
     const box = document.scrollingElement ?? document.documentElement;
     const events = trace.scrolls;
@@ -435,6 +462,8 @@ async function readScrollTrace(page: Page): Promise<string> {
       `scrollToCalls=${trace.scrollTo}`,
       `intoView=[${trace.intoView.join(" ; ") || "none"}]`,
       `samples=[${samples.join(" | ")}]`,
+      `scrollTopWrites=${trace.writeCount} firstWrites=[${trace.writes.slice(0, 6).join(" ;; ") || "none"}]`,
+      `elementScrollCalls=[${trace.calls.slice(0, 6).join(" ;; ") || "none"}]`,
     ].join(" ");
   }).catch(() => "unreadable");
 }
