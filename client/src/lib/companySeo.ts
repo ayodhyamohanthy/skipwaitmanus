@@ -5,7 +5,14 @@ import {
   companySeoDocumentSchema, companySeoLookupSchema, companySeoMetadata,
   createCompanySeoDocumentSchema, type CompanySeoDocument, type CompanySeoLookup,
 } from "@shared/companySeo";
-import { companySlugSchema } from "@shared/companies";import { applyOwnedSeo } from "./seo";import { captureClientError } from "./sentry";import { serverFailureMessage } from "@/lib/apiResponse";export const COMPANY_SEO_BOOTSTRAP_ID = "skipwait-company-seo-data";const PUBLIC_ERROR = "Company information could not be refreshed. Please try again.";export interface CompanySeoFetchResult {
+import { companySlugSchema } from "@shared/companies";
+import { applyOwnedSeo } from "./seo";
+import { captureClientError } from "./sentry";
+import { serverFailureMessage } from "@/lib/apiResponse";
+
+export const COMPANY_SEO_BOOTSTRAP_ID = "skipwait-company-seo-data";
+const PUBLIC_ERROR = "Company information could not be refreshed. Please try again.";
+export interface CompanySeoFetchResult {
   document: CompanySeoDocument | undefined;
   redirectPath: string | null;
 }
@@ -20,7 +27,22 @@ function matches(document: CompanySeoDocument, lookup: CompanySeoLookup): boolea
   if (document.state === "not_found") return true;
   return document.identity.kind === lookup.kind && (lookup.kind === "directory"
     ? document.identity.kind === "directory" && document.identity.slug === lookup.slug
-    : document.identity.domain === lookup.domain);}/** The body as JSON when it is JSON, otherwise nothing; used only to read a server-written message. */function parseJsonObject(text: string): unknown {  try {    return JSON.parse(text) as unknown;  } catch {    return undefined;  }}function parseDocument(value: object | string, lookup: CompanySeoLookup, nowMs = Date.now()): CompanySeoDocument | undefined {  try {    const parsed = createCompanySeoDocumentSchema(() => nowMs)      .safeParse(typeof value === "string" ? JSON.parse(value) : value);
+    : document.identity.domain === lookup.domain);
+}
+
+/** The body as JSON when it is JSON, otherwise nothing; used only to read a server-written message. */
+function parseJsonObject(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseDocument(value: object | string, lookup: CompanySeoLookup, nowMs = Date.now()): CompanySeoDocument | undefined {
+  try {
+    const parsed = createCompanySeoDocumentSchema(() => nowMs)
+      .safeParse(typeof value === "string" ? JSON.parse(value) : value);
     return parsed.success && matches(parsed.data, lookup) ? parsed.data : undefined;
   } catch {
     return undefined;
@@ -105,7 +127,19 @@ export async function fetchCompanySeo(lookup: CompanySeoLookup, signal?: AbortSi
       const target = response.headers.get("location");
       if (!target) throw new Error(PUBLIC_ERROR);
       return { document: undefined, redirectPath: directoryRedirect(target) };
-    }    if (response.redirected) return { document: undefined, redirectPath: directoryRedirect(response.url) };    if (response.status !== 200 && response.status !== 404 && response.status !== 503) throw new Error(PUBLIC_ERROR);    const text = await responseText(response);    const document = parseDocument(text, input.data);    // A 503 with no document is the bare-error shape, and it carries the server's own sentence for a person -    // "Company pages are unavailable right now. Try again in a minute." Throwing PUBLIC_ERROR there discards the    // only copy written for this case.    if (!document && response.status === 503) throw new Error(serverFailureMessage(parseJsonObject(text), PUBLIC_ERROR));    // COMPANY-seo-thin-page: the directory door answers a company we know but have not gathered with 200 and state    // "unavailable", so the status no longer tells a thin page from a real one - the document's own state does. A 200    // is a ready, empty or unavailable document; a 503 still has to be unavailable, and a 404 still has to be not_found.    if (!document || (response.status === 404 ? document.state !== "not_found"
+    }
+    if (response.redirected) return { document: undefined, redirectPath: directoryRedirect(response.url) };
+    if (response.status !== 200 && response.status !== 404 && response.status !== 503) throw new Error(PUBLIC_ERROR);
+    const text = await responseText(response);
+    const document = parseDocument(text, input.data);
+    // A 503 with no document is the bare-error shape, and it carries the server's own sentence for a person -
+    // "Company pages are unavailable right now. Try again in a minute." Throwing PUBLIC_ERROR there discards the
+    // only copy written for this case.
+    if (!document && response.status === 503) throw new Error(serverFailureMessage(parseJsonObject(text), PUBLIC_ERROR));
+    // COMPANY-seo-thin-page: the directory door answers a company we know but have not gathered with 200 and state
+    // "unavailable", so the status no longer tells a thin page from a real one - the document's own state does. A 200
+    // is a ready, empty or unavailable document; a 503 still has to be unavailable, and a 404 still has to be not_found.
+    if (!document || (response.status === 404 ? document.state !== "not_found"
       : response.status === 503 ? document.state !== "unavailable"
         : document.state !== "ready" && document.state !== "empty" && document.state !== "unavailable")) throw new Error(PUBLIC_ERROR);
     if (document.state === "unavailable") captureClientError(new Error(PUBLIC_ERROR), { source: "company-seo", status: response.status });
