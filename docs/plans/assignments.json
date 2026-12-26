@@ -38016,7 +38016,7 @@
       "tier": 2,
       "lane": "jobs-search-redos-tokenizer",
       "branch": "agent/queue/jobs-search-redos-tokenizer-20261226",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1249",
       "dependsOn": [],
       "owns": [
