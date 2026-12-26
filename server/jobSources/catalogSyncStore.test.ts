@@ -5,7 +5,7 @@ import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, NO_PASS, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, toUpsert, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
-import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
+import { JOB_CATALOG_QUIET_REFRESH_MS, QUIET_SOURCE_RETIRE_MS, dueBusyFirst, isQuietCatalogSource, nextStoredEtag, type CatalogSourceActivity } from "./catalogSyncStore";
 import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
@@ -24,8 +24,8 @@ function fixtureFor(row: CatalogSourceRow = source) {
   return createInMemoryDrizzle([
     [companyJobSources, [{ ...row, createdAt: BEFORE, updatedAt: BEFORE }]],
     [catalogJobs, [
-      { id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Original engineer", lastSeenAt: BEFORE, closedAt: null },
-      { id: 3, companyId: 3, sourceId: 7, externalId: "removed", title: "Previously open", lastSeenAt: BEFORE, closedAt: null },
+      { id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Original engineer", lastSeenAt: BEFORE, lastFullReadAt: BEFORE, closedAt: null },
+      { id: 3, companyId: 3, sourceId: 7, externalId: "removed", title: "Previously open", lastSeenAt: BEFORE, lastFullReadAt: BEFORE, closedAt: null },
     ]],
   ]);
 }
@@ -416,7 +416,9 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
     // One insert for the 15 written jobs; one update closes the 5 dropped jobs, one updates the source, and
     // one sighting statement per write chunk over the 985 postings the read returned unchanged.
-    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 7 });
+    // Five sighting statements over the 1,000 rows, five full-read statements over the same rows (JOBS-full-read), one
+    // content write and the source row.
+    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 12 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
     expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
@@ -432,7 +434,8 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     const { fixture, statements, outcome } = await publish(seed.map((_, index) => job(index + 1)), seed);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 50 });
     // The source row and one sighting statement: a replayed publication still marks the postings as seen.
-    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 2 });
+    // The source row, the sighting, and the full read that listed the same postings.
+    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 3 });
     expect(fixture.rows(catalogJobs).every(row => (row.updatedAt as Date).getTime() === BEFORE.getTime())).toBe(true);
   });
 
@@ -769,5 +772,49 @@ describe("JOBS-last-seen: a sighting is not a change", () => {
     expect(afterSecond.map(row => row.lastSeenAt?.getTime())).toEqual(afterSecond.map(() => LATER.getTime()));
     // ...and nothing about the row changed, so the edit stamp did not move with it.
     expect(afterSecond.map(row => row.updatedAt?.getTime())).toEqual(editsAfterFirst);
+  });
+});
+
+// JOBS-quiet-source (owner, 25 Dec 2026): every other close in this file is evidence from a read. A board nothing reads
+// any more produces no such evidence, so its postings stayed on the site for ever, listed with no end date, claiming to
+// be open months after the employer stopped advertising them. This is the rule that closes them, and it must leave the
+// boards a sweep does read alone.
+describe("a board nothing reads any more (JOBS-quiet-source)", () => {
+  const HOUR = 3_600_000;
+  const quiet = new Date(NOW.getTime() - QUIET_SOURCE_RETIRE_MS - HOUR);
+  const recent = new Date(NOW.getTime() - HOUR);
+  const board = (id: number, lastFetchedAt: Date | null) => ({ ...source, id, lastFetchedAt, updatedAt: BEFORE, createdAt: BEFORE });
+  const job = (id: number, sourceId: number) => ({
+    id, companyId: 3, sourceId, externalId: String(id), title: `Role ${id}`,
+    lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE, closedAt: null,
+  });
+
+  it("closes the postings of a verified board unread for two full passes, and leaves a failing, a fresh and a never-fetched board alone", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [board(7, quiet), board(8, recent), board(9, null), { ...board(10, quiet), status: "failing" }]],
+      [catalogJobs, [job(1001, 7), job(1002, 8), job(1003, 9), job(1004, 10)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 1, postings: 1 });
+    const rows = fixture.rows(catalogJobs);
+    // The unread board's posting is closed, not deleted: the row and its id survive for the read that brings it back.
+    expect(rows.find(row => row.id === 1001)).toMatchObject({ id: 1001, closedAt: NOW });
+    // A board read an hour ago, and a board never fetched at all, are not quiet and keep their postings open.
+    expect(rows.find(row => row.id === 1002)).toMatchObject({ id: 1002, closedAt: null });
+    expect(rows.find(row => row.id === 1003)).toMatchObject({ id: 1003, closedAt: null });
+    // A failing board is quiet because we could not read it, not because nobody reads it: its postings stay up.
+    expect(rows.find(row => row.id === 1004)).toMatchObject({ id: 1004, closedAt: null });
+  });
+
+  it("does nothing when every board is being read", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [board(7, recent)]],
+      [catalogJobs, [job(1001, 7)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 0, postings: 0 });
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ closedAt: null });
   });
 });

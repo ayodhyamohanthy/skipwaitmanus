@@ -88,6 +88,31 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     for (const job of jobs) expect(job).not.toHaveProperty("isListed");
   });
 
+  // SEO-remote-jobposting (owner, 26 Dec 2026): aleph's board states the country in address.postalAddress while the
+  // location reads "Remote". The reader dropped the country, the stored row held only "Remote", and a posting that
+  // resolves to no country emitted no JobPosting block at all. The country here is the board's own, never assembled.
+  it("keeps the board's stated country for a remote posting instead of collapsing it to Remote", () => {
+    const base = {
+      id: "remote-us", title: "Engineer", jobUrl: "https://example.com/jobs/1", applyUrl: "https://example.com/jobs/1/apply",
+      location: "Remote", workplaceType: "Remote",
+      address: { postalAddress: { addressCountry: "United States" } },
+    };
+    const [kept] = parseAshbyJobs({ jobs: [base] });
+    expect(kept.locations).toEqual(["United States"]);
+    // The board's own string stays traceable.
+    expect(kept.rawLocation).toBe("Remote");
+    expect(kept.workMode).toBe("remote");
+  });
+
+  it("still stores Remote for a remote posting whose board states no country", () => {
+    const [bare] = parseAshbyJobs({ jobs: [{
+      id: "remote-none", title: "Engineer", jobUrl: "https://example.com/jobs/2", applyUrl: "https://example.com/jobs/2/apply",
+      location: "Remote", workplaceType: "Remote",
+    }] });
+    expect(bare.locations).toEqual(["Remote"]);
+    expect(bare.rawLocation).toBe("Remote");
+  });
+
   it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
     for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
       const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };
