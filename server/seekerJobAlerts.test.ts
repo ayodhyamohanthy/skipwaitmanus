@@ -122,7 +122,7 @@ describe("ALERTS storage declarations match migration 0147", () => {
     ]);
     expect(seekerJobAlerts.query.getSQLType()).toContain("varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(seekerJobAlerts.location.getSQLType()).toContain("varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
-    expect(seekerJobAlerts.workMode.getSQLType()).toContain("enum('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
+    expect(seekerJobAlerts.workMode.getSQLType()).toContain("ENUM('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(seekerJobAlerts.companySlug.getSQLType()).toContain("varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(seekerJobAlerts.paused.default).toBe(false);
     expect(seekerJobAlerts.paused.notNull).toBe(true);
@@ -158,7 +158,7 @@ describe("ALERTS storage declarations match migration 0147", () => {
       "id", "canonicalPersonId", "utcDay", "itemCount", "status", "leaseOwner", "leaseExpiresAt", "createdAt",
     ]);
     expect(seekerAlertDigestReceipts.utcDay.getSQLType()).toContain("char(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
-    expect(seekerAlertDigestReceipts.status.getSQLType()).toContain("enum('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
+    expect(seekerAlertDigestReceipts.status.getSQLType()).toContain("ENUM('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(seekerAlertDigestReceipts.leaseOwner.getSQLType()).toContain("char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(seekerAlertDigestReceipts.leaseExpiresAt.getSQLType()).toBe("datetime(3)");
     expect(config.indexes.map(index => [index.config.name, Boolean(index.config.unique)])).toEqual([
