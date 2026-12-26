@@ -1,0 +1,22 @@
+{
+  "id": "CIRCLE-migration",
+  "title": "Trusted Referral Circles: additive referralCircles and referralCircleMembers tables verified apply-twice on MySQL 8 (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 1,
+  "lane": "circle-migration",
+  "branch": "agent/queue/circle-migration",
+  "status": "done",
+  "syncedTo": "D-476",
+  "dependsOn": [
+    "CIRCLE-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/*_referral_circles.sql",
+    "e2e/referral-circles-migration.e2e.ts",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(c). Next free deploy SQL number at build time; verified apply-twice before runtime models."
+}

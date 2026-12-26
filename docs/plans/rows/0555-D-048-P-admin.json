@@ -1,0 +1,15 @@
+{
+  "id": "D-048-P-admin",
+  "title": "D-048 phase 3 admin lane packet: its cluster rows from the split, with owned paths",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-admin.md",
+  "tier": 3,
+  "lane": "d048-packets",
+  "branch": "agent/queue/d048-p-admin",
+  "status": "done",
+  "dependsOn": [
+    "D-048-phase-3"
+  ],
+  "note": "Packet-only (D-134): packet prepared at docs/plans/D-048-admin.md (AYO-11 design lane); the child rows below were added exactly from the packet and the split. Coordinator landing; the empty claim marker branch agent/architect/d048-p-admin (Claude Code · e11c) is preserved.",
+  "epic": "D-048-p3"
+}

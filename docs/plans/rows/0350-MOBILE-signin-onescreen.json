@@ -1,0 +1,22 @@
+{
+  "id": "MOBILE-signin-onescreen",
+  "title": "Sign-in fits one phone screen with the chosen role carried in and Switch; Google visible, other methods under More ways; referrer stays work-email code only (D-414)",
+  "row": "D-212",
+  "packet": "docs/plans/MOBILE-app-flow.md",
+  "tier": 1,
+  "lane": "mobile-signin-onescreen",
+  "branch": "agent/queue/mobile-signin-onescreen",
+  "status": "done",
+  "syncedTo": "D-414",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+    "client/src/pages/goal/sign-in/GoalSeekerForm.tsx",
+    "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/sign-in/GoalAuthFrame.tsx",
+    "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+    "docs/plans/MOBILE-app-flow.md"
+  ],
+  "note": "Switch MOBILE_SIGNIN_V2 starts off. Login rule methods unchanged; loginRule.test.tsx and signIn.test.tsx keep every pin.",
+  "epic": "D-212"
+}

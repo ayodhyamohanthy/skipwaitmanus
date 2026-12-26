@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-channels.md",
+  "syncedTo": "D-571",
+  "epic": "FIRSTVISIT-fixes",
+  "status": "owner",
+  "dependsOn": [
+    "ALERTS-channels",
+    "ALERTS-channels-ui"
+  ],
+  "id": "ALERTS-whatsapp-release",
+  "title": "Release WhatsApp alert channel: owner approves Meta WhatsApp Business Cloud API account/credentials, template, budget cap and privacy wording, then flip WHATSAPP_ALERTS_ENABLED = true after proof",
+  "tier": 1,
+  "lane": "alerts-whatsapp-release",
+  "branch": "agent/queue/alerts-whatsapp-release",
+  "owns": [
+    "shared/alertChannels.ts",
+    "shared/alertChannels.test.ts",
+    "design/goal-ui/captures/alert-channels-whatsapp/**",
+    "docs/qa/alert-channels-whatsapp.md",
+    "docs/plans/ALERTS-channels.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1, owner-gated spend (D-031, D-428, D-434): owner gets the exact paid item (Meta WhatsApp Business Cloud API phone/credentials, approved message template, provider spending limit and WHATSAPP_MONTHLY_MESSAGE_CAP hard stop, current public price with source/date and any required Privacy processor wording) and does the one provisioning/payment action; no session spends, creates the account or edits legal text. After owner approval, set the provider secrets, verify fake-transport composed proof (cap 0/at-cap refusal, one message per person per UTC day, STOP signed webhook, code expiry/attempts, erasure, no raw phone/code in logs/API), 1280/390 captures and exact-head CI, then flip WHATSAPP_ALERTS_ENABLED = true; false is the rollback; no live WhatsApp message is sent by a session (D-547)."
+}

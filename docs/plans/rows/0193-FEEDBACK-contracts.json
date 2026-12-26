@@ -1,0 +1,20 @@
+{
+  "id": "FEEDBACK-contracts",
+  "title": "Give Feedback: strict Zod contracts, 5 feedback types, scrubbed diagnostics and GIVE_FEEDBACK_ENABLED switch (off) (D-472)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEEDBACK-give-feedback.md",
+  "tier": 1,
+  "lane": "feedback-contracts",
+  "branch": "agent/queue/feedback-contracts",
+  "status": "done",
+  "syncedTo": "D-472",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/feedback.ts",
+    "shared/feedback.test.ts",
+    "docs/plans/FEEDBACK-give-feedback.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Landed as PR #2157 (2026-12-05, green CI). Default-off GIVE_FEEDBACK_ENABLED, 5-type copy, path scrubbing, magic-byte validator and strict Zod schemas in shared/feedback.ts."
+}

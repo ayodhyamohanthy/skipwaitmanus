@@ -1,0 +1,25 @@
+{
+  "id": "GROUP-claim",
+  "title": "Group Plan: the candidate claims a paid allocation using their own verified canonical identity",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-claim",
+  "branch": "agent/queue/group-claim",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-payments"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanClaim.ts",
+    "server/groupPlanClaim.test.ts",
+    "server/groupPlanClaimRoutes.ts",
+    "server/groupPlanClaimRoutes.test.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.6. Exact verified alias, canonical owner, paid/refund state, hashed claim token and authenticated POST; no consumption on GET, automatic user creation, alias merge, login method or buyer account-existence disclosure. Red-first theft/replay/concurrency/unverified/deleted/suspended/cross-candidate tests. Paid allocation and candidate consent are separate durable states. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

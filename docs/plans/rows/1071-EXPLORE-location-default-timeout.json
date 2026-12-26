@@ -1,0 +1,19 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXPLORE-location-default-timeout.md",
+  "syncedTo": "D-573",
+  "status": "done",
+  "tier": 2,
+  "id": "EXPLORE-location-default-timeout",
+  "title": "`/explore` signed-in QA console error: the optional country-default lookup settles a timeout or failed response as no default, never a React Query error (D-514, D-409)",
+  "lane": "explore-location-default-timeout",
+  "branch": "agent/queue/explore-location-default-timeout",
+  "dependsOn": [],
+  "owns": [
+    "client/src/lib/useLocationDefault.ts",
+    "client/src/lib/useLocationDefault.test.tsx",
+    "docs/plans/EXPLORE-location-default-timeout.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-573. Recurring signed-in live QA console error on seeker /explore at 1280: [API Query Error] TimeoutError: signal timed out (#3227 run 50263601313, earlier #2555 and #2551; each auto-closed on a later passing run). useDefaultedPreferredLocation bounds /api/locations/default with AbortSignal.timeout(2500); a timeout, non-ok response or malformed body must settle as { place: null }, never a cached query error logged by main.tsx. Red-first tests in useLocationDefault.test.tsx; no UI, timeout, API, dependency or schema change. Never a closing keyword for any issue."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "AUDIT-talent-own-employer",
+  "title": "Employer talent search never shows, unlocks or contacts a seeker who works there; seekers can hide from chosen companies",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 1,
+  "lane": "audit-talent-own-employer",
+  "branch": "agent/queue/audit-talent-own-employer",
+  "status": "done",
+  "syncedTo": "D-490",
+  "dependsOn": [],
+  "owns": [
+    "server/db.ts",
+    "server/employerRoutes.ts",
+    "shared/ownEmployer.ts",
+    "server/talentOwnEmployer.test.ts",
+    "drizzle/schema.ts",
+    "drizzle/deploy/",
+    "server/schemaReconcile.ts",
+    "client/src/pages/goal/settings/",
+    "server/routers.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B6. Reproduce first, then fix. Migration, if needed, additive and contract-first.",
+  "epic": "GAPS-dec9"
+}

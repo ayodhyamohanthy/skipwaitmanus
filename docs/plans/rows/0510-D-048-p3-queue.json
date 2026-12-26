@@ -1,0 +1,13 @@
+{
+  "id": "D-048-p3-queue",
+  "title": "D-048 phase 3: the referral queue (/queue), live in place (#426, #428)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-workspace",
+  "branch": "agent/instinct/w1-queue",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed in place as c1690f40 (#426) and f1812bf1 (#428), no flag, no independent review (D-149); its attestation gap is P1-queue-attestation. Landed, but not yet goal-focused (D-150): D-048-p3-live-review-queue redesigns it to the doctrine and checks the rest.",
+  "epic": "D-048-p3"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "REL-client-capture",
+  "title": "Failed calls in the browser (5xx, HTML instead of JSON, network) reach Sentry, sign-in and checkout return first (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 1,
+  "lane": "observability-client",
+  "branch": "agent/queue/rel-client-capture",
+  "status": "done",
+  "syncedTo": "D-313",
+  "dependsOn": [
+    "FIX-device-signin"
+  ],
+  "epic": "D-212",
+  "note": "D-212: SeekerSignIn.tsx is left to DEVICE-SIGNIN-passkeys, which rewrites that form and adopts apiFetch there.",
+  "owns": [
+    "client/src/lib/apiFetch.ts",
+    "client/src/lib/apiFetch.test.ts",
+    "client/src/main.tsx",
+    "client/src/components/WorkEmailSignIn.tsx (switch only)",
+    "client/src/components/ReferrerOtpSignIn.tsx (switch only)",
+    "client/src/components/plans/PendingCheckoutReturn.tsx (switch only)"
+  ]
+}

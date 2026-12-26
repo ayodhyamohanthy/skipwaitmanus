@@ -1,0 +1,23 @@
+{
+  "id": "QA-device-hit-checks",
+  "title": "Real-device lane: the Android Send step fails Playwright's hit check while the keyboard is open (#5395) and the iPhone referrer step waits for a URL the bridge never reports (#5465)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-device-hit-checks.md",
+  "tier": 2,
+  "lane": "qa-device-hit-checks",
+  "branch": "agent/queue/qa-device-hit-checks-20261225",
+  "status": "done",
+  "syncedTo": "D-1238",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "e2e/devices/journeys.ts",
+    "e2e/devices/measure.ts",
+    "e2e/device-send-clearance.e2e.ts",
+    "e2e/device-next-step-reading.e2e.ts",
+    "docs/plans/QA-device-hit-checks.md",
+    "docs/plans/tasks/1461-QA-device-hit-checks.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-1238; D-085, D-200, D-434, D-437, D-1209): device run 51667704590 (page build d906cf400) failed on the S23 at send-ask (Playwright hit check names <p> elements inside the sheet's own overflow-y:auto body; #5395 reproduces the shape with a scaled, panned visual viewport) and on the iPhone at referrer-queue (waitForURL timed out while the device showed the conversation, #5465). At Send, record the button/bottom-bar boxes, visualViewport and elementFromPoint at the button's layout centre, gate on that centre check, then tap honestly (keyboard closed; never force:true). On the iPhone, wait for Accept & connect and confirm location.pathname from the page. No dispatch of the device workflows; the post-deploy run is the proof. ASK-keyboard-send-clearance depends on this row. Packet docs/plans/QA-device-hit-checks.md."
+}

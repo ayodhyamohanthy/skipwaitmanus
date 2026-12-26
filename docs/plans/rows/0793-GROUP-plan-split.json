@@ -1,0 +1,14 @@
+{
+  "id": "GROUP-plan-split",
+  "title": "Group Plan: write the slice plan (seats and one-seat additions, server quote with the 10% institution discount, checkout intent, verified-payment activation and email, candidate-approved delegation) and register its rows",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-plan-split",
+  "branch": "agent/queue/group-plan-split",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Original packet/registry registration by GPT-6.1 Sol · 01aa on 2026-11-25 (claim d16a563a7), implementation 369f8d1dd; PR #1609 merged from exact head c0cc452c8c84cb02a1ad937a5a4c55f885e87067 as dadc0528975dc4bc7fc6fefb8adc1799fe36acee with required CI run 45579946145 green. Packet-only reconciliation; no Group runtime, payment, email, migration or activation.",
+  "epic": "GROUP",
+  "syncedTo": "D-405"
+}

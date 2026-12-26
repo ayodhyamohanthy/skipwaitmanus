@@ -1,0 +1,25 @@
+{
+  "id": "PERF-signin-lcp",
+  "title": "`/sign-in` at 390 slow 4G: bring first paint and LCP under the 4000 ms budget without changing sign-in",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-signin-lcp.md",
+  "tier": 2,
+  "lane": "perf-signin-lcp",
+  "branch": "agent/queue/perf-signin-lcp",
+  "status": "done",
+  "syncedTo": "D-543",
+  "dependsOn": [],
+  "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "client/src/pages/SignIn.tsx",
+    "client/src/pages/signIn.test.tsx",
+    "client/src/pages/signInGoal.test.tsx",
+    "docs/plans/PERF-signin-lcp.md",
+    "docs/qa/perf-signin-lcp.md",
+    "design/goal-ui/captures/perf-signin-lcp/**"
+  ],
+  "note": "D-543. Refs #2664 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-public /sign-in at 390 reports LCP 4004 ms > 4000 ms (17 Dec run 49988414559), after 4168/4236 ms; a live 390 slow-4G probe measured LCP 4832 ms with the SignIn chunk starting at 4047 ms; /sign-in serves the landing index.html with no route shell or preload. Reproduce with local slow-4G A/B before changing first paint; no dependency, paid service, copy or visual change."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "LAUNCH-qa-fixes",
+  "title": "Live-QA fixes: no sample rows on the referrer home, and the shell names every route instead of skipwait.me (D-371)",
+  "row": "D-212",
+  "packet": "docs/plans/LAUNCH-qa-fixes.md",
+  "tier": 2,
+  "lane": "launch-qa-fixes",
+  "branch": "agent/queue/launch-qa-fixes",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "client/src/pages/referrerHomeGoal.test.tsx",
+    "client/src/components/referrer-home/referrerData.ts",
+    "client/src/components/goal/useGoalShellMeta.ts",
+    "client/src/components/goal/useGoalShellMeta.test.ts",
+    "design/goal-ui/captures/qa-fixes/**",
+    "docs/plans/LAUNCH-qa-fixes.md"
+  ],
+  "note": "D-371 (4). Build docs/plans/LAUNCH-qa-fixes.md.",
+  "epic": "D-212"
+}

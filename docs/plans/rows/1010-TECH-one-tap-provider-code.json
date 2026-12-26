@@ -1,0 +1,19 @@
+{
+  "row": "TECH-one-tap-provider-code",
+  "packet": "docs/plans/TECH-one-tap-provider-code.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "TECH-one-tap-provider-code",
+  "title": "A one-tap 503 says which upstream failure it was, not just provider_error",
+  "tier": 1,
+  "lane": "tech-one-tap-provider-code",
+  "branch": "agent/instinct/one-tap-provider-code",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/TECH-one-tap-provider-code.md",
+    "docs/plans/assignments.json",
+    "server/_core/workosAuth.ts"
+  ],
+  "note": "17 Dec: a real visitor's one-tap verify 503'd in 356ms and the log only said provider_error, which covers three different paths. Each path now reports a closed Sentry error with its stage and the upstream error's name/code/status (never its message). Auth event and copy unchanged. | Board audit 23 Dec 2026 (D-1129): closed as already merged — the packet records it done (included in TECH-one-tap-sign-in-fix) with its code at 6bdda0c61, which is on main."
+}

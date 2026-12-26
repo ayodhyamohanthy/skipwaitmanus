@@ -1,0 +1,23 @@
+{
+  "id": "JOBS-sources-new-providers",
+  "title": "Breezy and Pinpoint public job feeds: D-452 (4) review first, readers only on a yes",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-sources-new-providers",
+  "branch": "agent/queue/jobs-sources-new-providers",
+  "status": "done",
+  "syncedTo": "D-614",
+  "dependsOn": [
+    "JOBS-sources-fallback"
+  ],
+  "owns": [
+    "server/jobSources/**",
+    "shared/boardDiscovery.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.16 (D-609). Lands after JOBS-sources-fallback (shared files).",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

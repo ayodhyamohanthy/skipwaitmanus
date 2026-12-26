@@ -1,0 +1,24 @@
+{
+  "id": "BANDED-grants",
+  "title": "Webhook-confirmed plan terms grant included referrals per level per cycle; paid extra referrals credit once; refunds take back only unspent; recovery and the daily money check cover both",
+  "row": "PRICING",
+  "packet": "docs/plans/PRICING-banded-checkout.md",
+  "tier": 1,
+  "lane": "banded-grants",
+  "branch": "agent/queue/banded-grants-fulfillment",
+  "status": "done",
+  "syncedTo": "D-381",
+  "dependsOn": [
+    "BANDED-schema",
+    "BANDED-checkout",
+    "BANDED-grants-intents-migration"
+  ],
+  "owns": [
+    "server/creditCycles.ts",
+    "server/dailyMoneyCheck.ts",
+    "server/paymentWebhooks.ts",
+    "server/db.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "D-219/D-367 fulfillment, sales off. D-381 clears standing block after prerequisite migration PR #1468 merged (9be773683). The preserved agent/queue/banded-grants branch and closed unmerged #1432 contain prerequisite documentation only, not runtime grants. Use this fresh carrier after a normal picker assignment; no claim or verdict transfers. Implement packet section 9: immutable intent before provider call, shared webhook/return/hourly recovery, invoice-attributed purchases/debits/refunds and daily reconciliation. No activation or legacy scalar crediting."
+}

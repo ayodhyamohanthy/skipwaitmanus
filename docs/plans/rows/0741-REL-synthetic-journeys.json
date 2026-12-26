@@ -1,0 +1,14 @@
+{
+  "id": "REL-synthetic-journeys",
+  "title": "Signed-in synthetic journeys checked on the QA preview with fictional accounts, Chargebee test site only (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 1,
+  "lane": "synthetic",
+  "branch": "agent/queue/rel-synthetic-journeys",
+  "status": "done",
+  "syncedTo": "D-428",
+  "dependsOn": [],
+  "note": "D-275: packet adopted; R1-R6 are the build design and R0 (no second container, make `e2e journeys` required) is the coordinator's call. Parked at owner because every route ends in an owner action: R0 needs the owner's ruleset addition (D-212 (6)), R1-R6 need the credits hard-stop confirmation (D-204), the second-container approval and the Oct 31 pause lifted. No session builds it. D-350 (Nov 16): owner approved only R0's free part. The owner adds 'e2e journeys' as a required check in the main ruleset (owner action). R1-R6 stay parked: a second container and credits are spending. D-413 (1): owner added e2e journeys as a required check on Nov 27 (R0 done); R1-R6 stay parked. D-428 (owner, Dec 1): build and test to the point of the second container; its paid capacity is the owner's push (amends D-422 (4) for building only).",
+  "epic": "D-212"
+}

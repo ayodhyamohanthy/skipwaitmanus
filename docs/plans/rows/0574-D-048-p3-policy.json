@@ -1,0 +1,25 @@
+{
+  "id": "D-048-p3-policy",
+  "title": "W7 policy group through PolicyPageShell keyed by route (never /pricing); legal text untouched, identical both flags",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-public.md",
+  "tier": 2,
+  "lane": "d048-policy",
+  "branch": "agent/queue/d048-p3-policy",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-static-frame",
+    "D-048-P-public",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/components/PolicyPageShell.tsx",
+    "client/src/pages/GuidePage.tsx",
+    "client/src/pages/goal/policy/**",
+    "client/src/pages/goal/policy/policyText.goal.test.tsx",
+    "design/goal-ui/captures/policy/**"
+  ],
+  "note": "Implementation row from the D-048-public.md packet (AYO-11 design lane). flag: goalSurfaceOn('policy') (prerendered, fetch-free).",
+  "epic": "D-048-p3"
+}

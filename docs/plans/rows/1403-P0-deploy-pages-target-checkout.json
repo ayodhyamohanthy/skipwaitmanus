@@ -1,0 +1,13 @@
+{
+  "id": "P0-deploy-pages-target-checkout",
+  "title": "P0: the Pages deploy job checks out the repo before it runs the script that resolves its target",
+  "row": "LIVE-OCT22",
+  "packet": "docs/plans/assignments.json",
+  "tier": 1,
+  "lane": "deploy",
+  "branch": "agent/bug/pages-target-checkout",
+  "status": "done",
+  "dependsOn": [],
+  "syncedTo": "D-212",
+  "note": "Every Pages run since REL-web-follows-api failed at its first step: the deploy job ran node scripts/rollbackTarget.mjs web-target with no checkout, so it died on Cannot find module three seconds in. Nothing reached the web since 286cd88df. DONE 2026-12-21: PR #4331 merged as b9bc9a252 (11:33Z). Live effect: the Pages deploy job no longer dies on Cannot find module three seconds in; Deploy Web catch-up run 50810675698 completed success and Pages run 50810817545 reached its release-gate job instead of failing at its first step."
+}

@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-revenue-banded.md",
+  "syncedTo": "D-604",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ADMIN-revenue-banded",
+  "title": "Admin revenue summary omits the live banded plan and extra-referral purchases: include fulfilled bandedCheckoutIntents totals beside legacy credit-pack payments in /api/admin/revenue and the D-018 panel",
+  "lane": "admin-revenue-banded",
+  "branch": "agent/queue/admin-revenue-banded",
+  "owns": [
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/components/admin/adminApi.ts",
+    "docs/plans/ADMIN-revenue-banded.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-604 CEO review (D-018, D-219, D-367, D-153, D-434, D-085): server/db.ts:6680 getRevenueSummary() reads only paymentFulfillments (legacy credit packs) where status credited/refunded; server/privateReferralRoutes.ts:2354 serves it at /api/admin/revenue; GoalAdminFlowHealth.tsx:107-127 titles the panel 'Credit-pack payments'. Banded plans are the live sale (BANDED_SALES_ENABLED=true, wrangler.jsonc:80; CREDIT_PACKS_ON_SALE=false): server/bandedGrants.ts:184,242 sets tokenBalances.plan to the banded plan id (so the D-018 baseline Paying subscribers counts them) and writes tokenTransactions referenceType chargebee_invoice kind purchase; bandedCheckoutIntents (drizzle/schema.ts:2799-2828) stores kind plan/referral, status fulfilled, expectedTotal, currency, planId, fulfilledAt, invoiceId. No admin revenue read aggregates those rows, so the panel can show paying subscribers from banded plans and no revenue. Extend getRevenueSummary additively with fulfilled bandedCheckoutIntents totals by currency and by kind/planId (plan vs extra referral) and count, keep existing paymentFulfillments credited/refunded totals unchanged, return the additive fields from /api/admin/revenue (admin-gated), extend the client Zod schemas optionally, and update the panel title/subtitle/rows to name plan and credit-pack payments (D-153) with an honest empty state and a refund line that names legacy-pack refunds only. Do not invent a banded refund total: banded refunds are withdrawal_refund tokenTransactions without a stored amount (server/bandedGrants.ts:330-405) and are reconciled by the daily money check/billing ledger. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal or API-shape change (additive fields only); no provider call or real payment. Red-first summary/route tests and flowHealth.goal.test.tsx; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures."
+}

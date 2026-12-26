@@ -1,0 +1,13 @@
+{
+  "id": "D-048-p3-home",
+  "title": "D-048 phase 3 landing (#396, #407, #409): the signed-out goal landing (D-131), live",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 2,
+  "lane": "d048-home",
+  "branch": "agent/instinct/goal-landing",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed through env flags (VITE_GOAL_UI_LANDING, VITE_GOAL_UI_LANDING_V9); D-048-F-flags folds them into goalSurfaces.ts. Signed-in visitors to / still get the old page until D-048-p3-home-signed-in.",
+  "epic": "D-048-p3"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "PRIVACY-erasure-recovery-contracts",
+  "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+  "tier": 1,
+  "lane": "privacy-erasure-recovery-contracts",
+  "branch": "agent/queue/privacy-erasure-recovery-contracts-repair",
+  "status": "done",
+  "syncedTo": "D-1148",
+  "dependsOn": [
+    "PRIVACY-erasure-workflow"
+  ],
+  "owns": [
+    "shared/privacyErasureRecovery.ts",
+    "shared/privacyErasureRecovery.test.ts",
+    "docs/plans/PRIVACY-erasure-recovery.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off. | D-1148: fresh build carrier agent/queue/privacy-erasure-recovery-contracts-repair for the cross-field validation and regression tests; same id, lane, tier and todo.",
+  "epic": "ROADMAP"
+}

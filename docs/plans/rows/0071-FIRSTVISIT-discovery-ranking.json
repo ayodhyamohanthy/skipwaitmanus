@@ -1,0 +1,30 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-514",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-discovery-ranking",
+  "title": "Worldwide discovery picks the parent company (Amazon, not amazon.it) and stops showing slug-only boards with zero jobs as listed",
+  "tier": 2,
+  "lane": "firstvisit-discovery",
+  "branch": "agent/queue/firstvisit-discovery-ranking",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/companyDiscovery.ts",
+    "server/companyDiscovery.test.ts",
+    "server/companyDiscoveryRanking.ts",
+    "server/companyDiscoveryRanking.test.ts",
+    "server/companyDiscoverySources.ts",
+    "server/companyDiscoverySources.test.ts",
+    "server/discoveredJobBoards.ts",
+    "server/discoveredCompanyJobs.ts",
+    "server/discoveredCompanyJobs.test.ts"
+  ],
+  "note": "Packet §2.2. Live Dec 9: Amazon -> amazon.it, Meta -> meta.org first, Deloitte -> Deloitte Deutschland."
+}

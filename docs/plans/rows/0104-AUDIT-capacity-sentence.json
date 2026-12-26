@@ -1,0 +1,24 @@
+{
+  "id": "AUDIT-capacity-sentence",
+  "title": "Referrer home: true wording when capacity is used and nothing waits, one meaning of monthly capacity, error instead of 0 on a failed count",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 2,
+  "lane": "audit-capacity-sentence",
+  "branch": "agent/queue/audit-capacity-sentence",
+  "status": "done",
+  "syncedTo": "D-515",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/referrer-home/",
+    "server/db.ts",
+    "server/referrerImpact.test.ts",
+    "client/src/components/referrer-home/",
+    "client/src/pages/referrerHomeCapacityTruth.test.tsx",
+    "client/src/pages/referrerHome.test.tsx",
+    "server/referrerHome.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet A4. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "D-100.csp-report",
+  "title": "The report-only CSP collects violations: report-uri and a scrubbed /api/csp-report",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 2,
+  "lane": "security-headers",
+  "branch": "agent/queue/d100-csp-report",
+  "status": "done",
+  "syncedTo": "D-259",
+  "dependsOn": [
+    "FND-4"
+  ],
+  "note": "D-223 subtask of D-100. After FND-4 (reuses its scrubber). Answered inside globalSecurityHeaders, so it never edits server/_core/index.ts.",
+  "epic": "D-100",
+  "owns": [
+    "server/securityHeaders.ts",
+    "server/securityHeaders.test.ts",
+    "server/cspReport.ts",
+    "server/cspReport.test.ts"
+  ]
+}

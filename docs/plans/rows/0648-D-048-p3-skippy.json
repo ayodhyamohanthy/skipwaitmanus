@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-skippy",
+  "title": "Redesign /skippy (the seeker's assistant chat) to the goal doctrine (D-150)",
+  "row": "D-048",
+  "packet": "docs/plans/GOAL_UI_COVERAGE.md",
+  "tier": 1,
+  "lane": "d048-skippy",
+  "branch": "agent/queue/d048-skippy",
+  "status": "done",
+  "syncedTo": "D-352",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-F-goal-check",
+    "REGISTER-520",
+    "SKIPPY-fix"
+  ],
+  "epic": "D-048-p3",
+  "owns": [
+    "client/src/pages/Skippy.tsx",
+    "client/src/pages/Skippy.test.tsx",
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)"
+  ],
+  "note": "D-167 §6.4: had no row. Behind SKIPPIE_SEEKER_ENABLED (off); the CEO adds SKIPPY-fix to dependsOn once REGISTER-520 puts it on main. D-221 (Oct 26): waits for SKIPPY-fix as D-201 requires (no Skippy work before it lands). Goal line uses referral wording (D-180). D-349 (Nov 16, launch mode): this build pull request also turns its page on, adding its id to RELEASED and to the exact-list pin. It sets D-048-R-skippy done in the same commit, so no separate release PR is needed. D-352 (Nov 16): out of the launch set (owner: \"skippy also we can push later\"). Skippy stays switched off in production at launch (D-201), so this row follows the launch set."
+}

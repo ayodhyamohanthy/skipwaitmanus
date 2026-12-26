@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEATURE-map-gaps.md",
+  "syncedTo": "D-556",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "priority": "P1",
+  "priorityBy": "D-556",
+  "id": "REFER-portal-kit",
+  "title": "Portal kit: copy-ready fields for the employer's own referral form, with the honest 'how do you know them' answer, then tracked on SkipWait (D-556)",
+  "lane": "refer-portal-kit",
+  "branch": "agent/queue/refer-portal-kit",
+  "owns": [
+    "shared/portalKit.ts",
+    "shared/portalKit.test.ts",
+    "client/src/components/referrer-review/PortalKit.tsx",
+    "client/src/components/referrer-review/portalKit.test.tsx",
+    "docs/plans/FEATURE-map-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Rides the internal programme (D-553); vouch wording from REFER-honest-vouch; nothing submitted for the referrer; tracked via Referred and the ATS receipt proof; 1280/390 captures and live check (D-547)."
+}

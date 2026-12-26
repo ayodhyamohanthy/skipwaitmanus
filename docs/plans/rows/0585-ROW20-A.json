@@ -1,0 +1,11 @@
+{
+  "id": "ROW20-A",
+  "title": "Queue row 20 slice A (#310): kit Impact metrics counted from real history",
+  "row": "20",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 2,
+  "lane": "row20",
+  "branch": "agent/qoder/row20-referral-lifecycle",
+  "status": "done",
+  "dependsOn": []
+}

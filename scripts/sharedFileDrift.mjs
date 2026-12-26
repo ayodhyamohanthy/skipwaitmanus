@@ -10,6 +10,10 @@
  * clean merge would have taken the older copy and reverted every row other lanes had added since. That is
  * silent data loss that looks like a clean merge, so it gets a check rather than good luck.
  *
+ * PROCESS-assignments-per-row (D-1267): rows moved out of the shared assignments.json into one file per row
+ * under docs/plans/rows/, so a row file cannot drift the way the shared table could; the shared-file list
+ * now names only docs/DECISIONS.md.
+ *
  * The rule: for each shared file a pull request touches, every line main added after the PR's fork point
  * must still be present in the PR head's copy. Appending passes. Lines that already existed at the fork
  * point - a row's own "status": "todo" -> "done", or its "owns" list - may be edited by the PR, so they
@@ -35,7 +39,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const SHARED_FILES = ["docs/DECISIONS.md", "docs/plans/assignments.json"];
+export const SHARED_FILES = ["docs/DECISIONS.md"];
 
 const git = args => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 

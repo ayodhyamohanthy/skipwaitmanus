@@ -1,0 +1,26 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-bare-jobs-query.md",
+  "syncedTo": "D-955",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "SEARCH-bare-jobs-query",
+  "title": "A bare \"jobs\" or \"vacancies\" query answers 0 jobs while the catalog has 38,443: answer a query made only of job-search words as the unfiltered jobs list on /api/jobs/results, /api/search, /jobs and /explore",
+  "lane": "search-bare-jobs-query",
+  "branch": "agent/queue/search-bare-jobs-query",
+  "owns": [
+    "shared/jobsResults.ts",
+    "shared/jobsResults.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/search.ts",
+    "server/search.test.ts",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "docs/plans/SEARCH-bare-jobs-query.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-955 CEO review (D-503, D-783, D-795, D-772, D-777, D-796, D-811, D-812, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 5535f48ba, main a063d1696) GET /api/jobs/results?q=jobs answers total 0 and ?q=vacancies 0, while ?offset=0 answers 38,443, ?location=India 2,984 and ?workMode=remote 4,706; ?q=openings 8 (title matches), ?q=positions 1, ?q=roles 4, ?q=hiring 12; GET /api/search?q=jobs answers kind job-title, total 0 and ?q=vacancies 0; /jobs?q=jobs and /jobs?q=vacancies render No jobs match this search. Code: shared/jobsResults.ts:300-303 (JOB_SEARCH_QUERY_WORDS), :332-346 (stripJobSearchWord returns null when tokens.length < 2 or kept.length === 0, D-783); server/jobExplorerStore.ts:822,838,853; server/search.ts:979; client/src/pages/jobs/JobsResultsPage.tsx:84-109. Fix: add a pure isBareJobSearchQuery(query) in shared/jobsResults.ts recognising a query made only of job-search words (one word or a short phrase such as jobs, job openings, open positions, job vacancies) and returning the typed words; keep stripJobSearchWord unchanged for role queries; in server/jobExplorerStore.ts answer a bare job-search phrase (when no company of that name exists) as the unfiltered jobs list, keeping the chosen location, workMode, employmentType, level, function, posted, postedSalary, referrer, industry, company and sort filters and no splitLocation; use the same helper in server/search.ts so the one search box answers the jobs list (kind job-title, the jobs, total, nextOffset when offset is sent) keeping loc and locationDetails; apply it on /jobs (JobsResultsPage.tsx) so the page shows the list without a dead end. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and client/src/pages/jobs/JobsResultsPage.tsx with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-bare-jobs-query.md."
+}

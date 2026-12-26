@@ -1,0 +1,20 @@
+{
+  "id": "P0-shared-file-drift-base",
+  "title": "P0: the shared-file-drift gate compares a pull request's merge ref against a live origin/main that moved after the merge ref was built, so valid PRs that touch docs/DECISIONS.md or docs/plans/assignments.json fail with lost status lines (#4005, #4021 and the registration PR #4044 failed only this check): compare against the main snapshot the merge ref merged (HEAD^1) instead",
+  "row": "QUEUE",
+  "packet": "docs/plans/P0-shared-file-drift-base.md",
+  "tier": 2,
+  "lane": "p0-shared-file-drift-base",
+  "branch": "agent/queue/p0-shared-file-drift-base",
+  "status": "done",
+  "syncedTo": "D-920",
+  "dependsOn": [],
+  "epic": "QUEUE",
+  "owns": [
+    "scripts/sharedFileDrift.mjs",
+    "scripts/sharedFileDrift.test.ts",
+    "docs/plans/P0-shared-file-drift-base.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-920 CEO review (D-515 stand-in, board's red, blocked and re-sync rows focus; D-509, D-082, D-370, D-200, D-085): 20 Dec 2026 CI run 50629624791 for PR #4005 (SEARCH-company-work-phrases, head 478898833) checked out refs/remotes/pull/4005/merge = 035164089 (parents 0d2c9b40e5 main and 478898833 head; created 13:12:12Z; git diff 478898833 035164089 empty; head already contains 0d2c9b40e5) and fetched origin/main at 13:19:01Z = 586901965 (PRs #4016 at 13:15:38Z and #4017 at 13:16:08Z merged after the merge ref's base), so scripts/sharedFileDrift.mjs checkSharedFiles() (origin/main base vs HEAD) failed the queue gate at 13:19:43Z with assignments.json would lose 2 line(s) main carries, e.g. \"status\": \"done\" — one extra status done line and the D-879 REFER-home-public-ref row note; PR #4021 (head 14b62af5b, run 50633895004) failed the same step at 13:56:33Z; the registration PR #4044 failed the same step on 20 Dec at 15:16:38Z, 15:54:34Z, 16:40:17Z, 16:55:01Z and again while queued on newer main; every other check on those heads was SUCCESS. Both red rows later landed. Scratch-repo reproduction: the current script exits 1 on the merge ref after main moves; base HEAD^1 exits 0. Fix: in scripts/sharedFileDrift.mjs use HEAD^1 as the comparison base when GITHUB_REF matches ^refs/pull/\\d+/merge$ and HEAD^1 resolves (the exact main snapshot GitHub merged), keep origin/main for local and other runs; red-first tests in scripts/sharedFileDrift.test.ts (merge-ref race passes; true loss through a merge ref still fails; default unchanged). No app runtime, schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal change. Reconciled 21 Dec 2026 (D-373 (6)): the latest report named PR #4086 before it merged; that PR is merged, so the row stays done on the merge, and the report is the stale half."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "PICKER-board-epic",
+  "title": "Board: role by lane prefix, one roll-up line per epic, behind-main counts",
+  "row": "D-134",
+  "packet": "docs/plans/PICKER-PARALLEL.md",
+  "tier": 3,
+  "lane": "picker",
+  "branch": "agent/queue/picker-board-epic",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Implemented in PR #549 on agent/cue/picker-board-epic-dbht: design-role prefixes, D-048 epic progress and accurate behind-main counts. Landing remains subject to required checks and branch protections."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "PREP-note-referrer-404",
+  "title": "The referrer accepted conversation page gets 404 from GET /api/company-referrals/:id/prep-note for the demo referrer, stopping the signed-in live-qa journey before /landed",
+  "row": "D-048",
+  "packet": "docs/plans/PREP-note-referrer-404.md",
+  "tier": 2,
+  "lane": "prep-note-referrer-404",
+  "branch": "agent/queue/prep-note-referrer-404",
+  "status": "done",
+  "syncedTo": "D-1239",
+  "dependsOn": [],
+  "owns": [
+    "server/insiderPrepNote.ts",
+    "server/insiderPrepNote.test.ts",
+    "client/src/components/referrer/InsiderPrepNoteCard.tsx",
+    "client/src/components/referrer/insiderPrepNoteCard.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.tsx"
+  ],
+  "note": "D-1239: live-qa journeys run 51593005683 failed at accepted-1280 with 404 GET /api/company-referrals/269/prep-note and a console error before reaching /landed. ReferrerConversation.tsx:390 renders InsiderPrepNoteCard when accepted; the route answers 404 not_available when authorizedContext refuses. Diagnose the failing check, fix it red-first, and prove the signed-in live-qa journey reaches /landed at 1280 and 390.",
+  "epic": "D-048-p3"
+}

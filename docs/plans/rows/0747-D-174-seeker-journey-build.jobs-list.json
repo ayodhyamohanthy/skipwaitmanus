@@ -1,0 +1,23 @@
+{
+  "id": "D-174-seeker-journey-build.jobs-list",
+  "title": "The company door lists careers-site jobs with location, level and function filters and honest completeness states (switch off)",
+  "row": "D-174",
+  "packet": "docs/plans/D-174-seeker-journey-build.md",
+  "tier": 2,
+  "lane": "d174-journey-jobs",
+  "branch": "agent/queue/d174-journey-jobs",
+  "syncedTo": "D-370",
+  "dependsOn": [
+    "D-174-job-catalog",
+    "D-174-seeker-journey-build.door-neutral"
+  ],
+  "status": "done",
+  "note": "Implemented in PR #1447 (merge 6bc75fa5c) and enabled by the parent D-394 release (ba2af5d7b). The client browses permitted catalog jobs with or without referrers; uses authoritative presence for each label and share invite; and preserves goal placement, filters, honest completeness and the request handoff. Parent live journey acceptance remains unverified; no API, pricing or money change in this row.",
+  "epic": "D-174-seeker-journey-build",
+  "owns": [
+    "client/src/pages/explore/companyJobsApi.ts",
+    "client/src/pages/explore/CompanyJobs.tsx",
+    "client/src/pages/explore/companyJobs.test.tsx",
+    "client/src/pages/ExploreCompany.tsx (switch only)"
+  ]
+}

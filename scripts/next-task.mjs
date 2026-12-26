@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // D-083 / D-085: `build`, `resume`, `continue` and `next` for any AI coding
-// agent. Prints the one next task from docs/plans/assignments.json (Claude Code
+// agent. Prints the one next task from docs/plans/rows/ (Claude Code
 // decides the order) and, with --claim, takes it by pushing a marker to origin
 // (first push wins). Your own unfinished work always comes back first.
 //
@@ -34,6 +34,7 @@ import {
   BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergeSha, documentationOnly,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
@@ -73,7 +74,8 @@ export async function loadPickerModule(load, { err = console.error, exit = proce
 }
 const { changedPathsOf, findGateRow, reviewGateViolation } = await loadPickerModule(() => import("./review-gate.mjs"));
 
-const LIST = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the register is docs/plans/rows/ (one file per row), read at a pinned commit.
+const ROWS = "docs/plans/rows";
 const REGISTER = "docs/DECISIONS.md";
 const LIST_REF = process.env.NEXT_TASK_LIST_REF || "origin/main";
 const CLAIMABLE = ["build", "takeover", "fix-main", "review", "fix", "green", "land", "architect", "resync", "unblock", "continue"];
@@ -89,6 +91,15 @@ const MAIN_CI_RUN_PAGES = 5;
 // regression exercises these exact bindings instead of a copy of them.
 export const git = boundedGitReader({ env: GIT_ENV });
 export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
+
+/**
+ * PROCESS-assignments-per-row (D-1267): the row register at one pinned commit, read as the directory
+ * docs/plans/rows/ (one file per row) and returned in the old single-file document shape. Null when the
+ * ref has no readable register, so every caller fails closed instead of guessing.
+ */
+function readAssignments(commit) {
+  return readRowRegisterAt(commit, { env: GIT_ENV });
+}
 
 /**
  * Successful exact-path reads belong only to this immutable state load; failed reads may recover.
@@ -590,10 +601,10 @@ function readDecisionRegister(commit) {
 function mainInputsUnchanged(scope) {
   if (tryGit("fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) return null;
   const current = tryGit("rev-parse", "refs/remotes/origin/main");
-  const raw = current && tryGit("show", `${current}:${LIST}`);
-  if (!raw) return null;
+  const doc = current ? readAssignments(current) : null;
+  if (!doc) return null;
   let tasks, register;
-  try { tasks = JSON.parse(raw).tasks; register = readDecisionRegister(current); } catch { return null; }
+  try { tasks = doc.tasks; register = readDecisionRegister(current); } catch { return null; }
   if (!Array.isArray(tasks) || !register) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
   // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
@@ -1437,10 +1448,10 @@ function loadReports(context) {
         // The report log's tree is an old marker snapshot, not main at report
         // time. Recover the actual main history rather than that stale tree.
         const mainAt = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, "origin/main");
-        const oldList = mainAt ? tryGit("show", `${mainAt}:${LIST}`) : null;
+        const oldDoc = mainAt ? readAssignments(mainAt) : null;
         const oldRegister = mainAt ? readDecisionRegister(mainAt) : null;
-        if (oldList && oldRegister) {
-          const historicalTasks = JSON.parse(oldList).tasks;
+        if (oldDoc && oldRegister) {
+          const historicalTasks = oldDoc.tasks;
           const oldTask = historicalTasks.find(row => row.id === report.id) ?? task;
           const historicalBranches = new Map();
           for (const name of [task.branch, architectLockOf(task)]) {
@@ -1678,17 +1689,15 @@ async function state({ withRelease = false } = {}) {
   const refreshedRefs = refreshAuthoritativeRefs();
   const listCommit = tryGit("rev-parse", "--verify", `${LIST_REF}^{commit}`);
   if (listCommit === null || listCommit.length !== 40 || !/^[a-f0-9]{40}$/.test(listCommit)) fail(`STOP: task-list ref ${LIST_REF} did not resolve to a lowercase 40-hex commit SHA`, 2);
-  const raw = tryGit("show", `${listCommit}:${LIST}`);
-  if (raw === null) fail(`${LIST} is missing on ${LIST_REF}`);
-  let doc;
-  try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
+  const doc = readAssignments(listCommit);
+  if (doc === null) fail(`${ROWS} is missing or unreadable on ${LIST_REF}`);
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
   let register;
   try { register = readDecisionRegister(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
   if (!register) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
-  if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
+  if (errors.length) fail(`${ROWS} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from
   // the same pinned commit; a missing file names none, so no row is called later on a guess.
   const later = laterRowsOf(tryGit("show", `${listCommit}:${ROADMAP_VERSIONS}`));

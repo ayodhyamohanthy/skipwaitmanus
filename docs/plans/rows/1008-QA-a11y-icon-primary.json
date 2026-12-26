@@ -1,0 +1,18 @@
+{
+  "id": "QA-a11y-icon-primary",
+  "title": "Live QA a11y: an icon-only primary with a non-empty accessible name is not a mismatch (phone landing #2541 false positive)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-a11y-icon-primary.md",
+  "tier": 2,
+  "lane": "qa-a11y-icon-primary",
+  "branch": "agent/queue/qa-a11y-icon-primary",
+  "status": "done",
+  "syncedTo": "D-543",
+  "dependsOn": [],
+  "owns": [
+    "scripts/liveQaA11y.mjs",
+    "scripts/liveQaA11y.test.ts",
+    "docs/plans/QA-a11y-icon-primary.md"
+  ],
+  "note": "D-543. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
+}

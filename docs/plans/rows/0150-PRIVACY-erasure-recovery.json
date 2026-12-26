@@ -1,0 +1,42 @@
+{
+  "id": "PRIVACY-erasure-recovery",
+  "title": "Repair premature and duplicate erasure completion notices with durable cross-worker recovery (Base)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+  "tier": 1,
+  "lane": "privacy-erasure-recovery",
+  "branch": "agent/queue/privacy-erasure-recovery",
+  "status": "done",
+  "syncedTo": "D-481",
+  "dependsOn": [
+    "PRIVACY-erasure-recovery-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/privacyErasure.ts",
+    "server/privacyErasure.test.ts",
+    "server/privacyErasureSteps.ts",
+    "server/privacyErasureSteps.test.ts",
+    "server/privacyErasureRecovery*.ts",
+    "server/privacyErasureDelivery*.ts",
+    "server/privateReferralRoutes.ts",
+    "server/emailDelivery.ts",
+    "server/emailDelivery.test.ts",
+    "shared/privacyErasure.ts",
+    "shared/privacyErasure.test.ts",
+    "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+    "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+    "e2e/privacyErasureRecoveryProbe.ts",
+    "e2e/privacy-erasure-recovery.e2e.ts",
+    "design/goal-ui/captures/privacy-erasure/**",
+    "AGENTS.md",
+    "docs/BRIEF.md",
+    "docs/PRD.md",
+    "docs/plans/PRIVACY-erasure-workflow.md",
+    "docs/plans/PRIVACY-erasure-recovery.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "One integration owner; models only after verified migration. Original PR #1954 probe must pass unchanged expectations. Confirm deletion before notice, preserve recipient safely, fence concurrent workers, reconcile uncertain send without blind resend. Real-MySQL crash/retry/concurrency and SDK/access checks; scoped email changes preserve other callers. Flag false; no legal/provider-retention waiver or live erasure.",
+  "epic": "ROADMAP"
+}

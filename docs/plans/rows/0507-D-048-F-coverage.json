@@ -1,0 +1,18 @@
+{
+  "id": "D-048-F-coverage",
+  "title": "Coverage test: every route and component in GOAL_UI_COVERAGE.md has an owner row",
+  "row": "D-048",
+  "packet": "docs/plans/GOAL_UI_COVERAGE.md",
+  "tier": 3,
+  "lane": "design-check",
+  "branch": "agent/queue/d048-f-coverage",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-goal-check"
+  ],
+  "epic": "D-048-p3",
+  "owns": [
+    "scripts/goalUiCoverage.test.ts"
+  ],
+  "note": "D-167 §6.3: fails on an unowned route or component, prints how many pages still import the kit."
+}

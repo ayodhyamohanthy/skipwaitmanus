@@ -1,0 +1,21 @@
+{
+  "id": "PROVIDER-recon-release",
+  "title": "Turn on the daily read-only Chargebee payment comparison (PROVIDER_RECON_ENABLED true) after closing its H1 gaps: same billing site as checkout, banded invoices covered, unknown kinds counted; TEST-site proof first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 1,
+  "lane": "provider-recon-release",
+  "branch": "agent/queue/provider-recon-release",
+  "status": "done",
+  "syncedTo": "D-484",
+  "dependsOn": [],
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.test.ts",
+    "server/chargebeeAccountApi.ts",
+    "docs/plans/D-100-security-audit.md",
+    "docs/plans/FINAL-open-all.md"
+  ],
+  "note": "D-481 recount, packet §5.1. Read-only: no Chargebee write, no money mutation, no real-money QA (D-065). Rollback: constant back to false.",
+  "epic": "FINAL-open-all"
+}

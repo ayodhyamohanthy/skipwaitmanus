@@ -24,7 +24,7 @@ describe("a Tier 1 build hand-out (D-370, D-389)", () => {
   it("lands on green required CI with auto-merge, like Tier 2/3", () => {
     expect(build).toContain("Land under D-082");
     expect(build).toContain("auto-merge");
-    expect(build).toContain('"status" to "done" in docs/plans/assignments.json');
+    expect(build).toContain('"status" to "done" in its row file docs/plans/rows/*-M.json');
   });
 
   it("prints exactly the Tier 2 landing instruction", () => {

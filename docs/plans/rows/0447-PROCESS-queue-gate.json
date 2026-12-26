@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-queue-gate",
+  "title": "CI queue gate: a PR whose branch matches no queue row fails (D-166)",
+  "row": "D-166",
+  "packet": "docs/plans/PROCESS-gates.md",
+  "tier": 2,
+  "lane": "process",
+  "branch": "agent/queue/process-queue-gate",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "note": "D-166 (2): 23 of 38 product-code merges Oct 19-23 had no row. New scripts/queue-gate.mjs called from scripts/scope-check.mjs, already in the required typecheck job, so no workflow edit; five pass rules in the packet; fails open only on its own error. Done: #603, merged 2026-10-23; set by D-212 (8) because the picker no longer saw the landing and handed the row out again.",
+  "owns": [
+    "scripts/queue-gate.mjs",
+    "scripts/queueGate.test.ts",
+    "scripts/scope-check.mjs",
+    "scripts/scopeCheck.test.ts",
+    "docs/DELEGATION.md"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-admin-approvals",
+  "title": "Delete the old admin-approvals design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 1,
+  "lane": "d048-retire-admin-approvals",
+  "branch": "agent/queue/d048-k-admin-approvals",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [
+    "D-048-R-admin-approvals"
+  ],
+  "owns": [
+    "client/src/pages/AdminApprovalQueue.tsx",
+    "client/src/pages/AdminApprovalRecord.tsx",
+    "client/src/pages/goal/admin-approvals/**",
+    "client/src/pages/adminApprovalQueue.test.tsx",
+    "client/src/pages/adminApprovalRecord.test.tsx",
+    "client/src/components/admin/**"
+  ],
+  "note": "Done: PR #1347 merged as 612640a7addce30d6d88c2b3b6e28fd6481c4977 on 2026-11-20. Required CI passed on head f68df9998 (44783969161) and merge (44784659638); web deploy 44784659390 passed and canonical web serves the merge SHA. Release smoke 44787928172 verified that web with ready API dc1ce93f7, with release/verified success on the API deployment commit. Both approval routes passed signed-out 1280/390 checks with no overflow, private reads or business mutations. All 36 synthetic before/after pairs are pixel-identical/API-equivalent; post-deploy route-scoped Sentry searches found no new matches. Evidence: docs/evidence/D-048-K-admin-approvals/ and retirement packet. Local full gate was stopped red/incomplete; its exact failures and passing isolated reruns remain documented, not relabelled as a full pass. Only the legacy page bodies/switch were removed; the stable route adapters, released goal code, routes, money and auth are preserved. D-349 waived the launch soak; D-370 governed protected landing.",
+  "epic": "D-048-p3"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "D-093.metrics",
+  "title": "Language funnel (D-093): admin-only, no-store JSON of signups and first-request completion by signup language; 404 while the capture switch is off",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 2,
+  "lane": "i18n-metrics",
+  "branch": "agent/queue/d093-metrics",
+  "status": "done",
+  "syncedTo": "D-275",
+  "epic": "D-093-language",
+  "dependsOn": [
+    "D-093.capture"
+  ],
+  "owns": [
+    "server/languageFunnel.ts",
+    "server/languageFunnel.test.ts",
+    "server/_core/index.ts (switch only)"
+  ],
+  "note": "D-093 packet §5.2. Aggregates only, no user ids or per-person dates; numbers never committed (D-059). Admins read JSON until a later admin-ops panel."
+}

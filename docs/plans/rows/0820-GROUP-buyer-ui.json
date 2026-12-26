@@ -1,0 +1,31 @@
+{
+  "id": "GROUP-buyer-ui",
+  "title": "Group Plan: buyer flow from recipient preview and quote through payment progress and adding one seat",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-buyer-ui",
+  "branch": "agent/queue/group-buyer-ui-journeys-20261224",
+  "status": "owner",
+  "syncedTo": "D-1240",
+  "dependsOn": [
+    "GROUP-api"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "client/src/pages/goal/groups/buyer/**",
+    "client/src/App.tsx",
+    "client/src/components/AccountMenu.tsx",
+    "client/src/components/accountMenu.test.tsx",
+    "design/goal-ui/captures/groups/buyer/**",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "docs/plans/GROUP-plan-split.md",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "functions/_middleware.ts",
+    "scripts/prerender-public-pages.tsx"
+  ],
+  "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-1148/D-373 (6) fresh carrier agent/queue/group-buyer-ui-repair (the merged agent/queue/group-buyer-ui PR #1644 stays as history): fix the three verification failures recorded in the packet Status (recovery POST JSON body/Content-Type, paid label copy, off-state /groups prerender) and verify the signed-in quote/consent, payment/refusal, progress, recovery and add-one journeys at 1280/390.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

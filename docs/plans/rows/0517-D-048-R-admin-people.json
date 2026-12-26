@@ -1,0 +1,24 @@
+{
+  "id": "D-048-R-admin-people",
+  "title": "Release the goal admin-people page to production: add \"admin-people\" to RELEASED (built and landed in D-048-p3-admin-people) (D-317)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-release-admin-people",
+  "branch": "agent/queue/d048-r-admin-people-acceptance",
+  "status": "done",
+  "syncedTo": "D-458",
+  "dependsOn": [
+    "D-048-p3-admin-people"
+  ],
+  "owns": [
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)",
+    "client/src/pages/AdminUsers.tsx",
+    "client/src/pages/AdminPrivacyRequests.tsx",
+    "client/src/pages/goal/admin-people/**",
+    "design/goal-ui/captures/admin-people/**"
+  ],
+  "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains. Dec 3: the 24-hour Sentry watch is recorded in D-048-phase-3-split.md (no admin-route issue); closed.",
+  "epic": "D-048-p3"
+}

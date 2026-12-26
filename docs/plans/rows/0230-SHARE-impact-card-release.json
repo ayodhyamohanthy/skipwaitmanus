@@ -1,0 +1,30 @@
+{
+  "id": "SHARE-impact-card-release",
+  "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-impact-card-release.md",
+  "tier": 2,
+  "lane": "share-impact-card-release",
+  "branch": "agent/queue/share-impact-card-release",
+  "status": "done",
+  "syncedTo": "D-497",
+  "dependsOn": [
+    "SHARE-impact-card-safety",
+    "SHARE-impact-card-ui"
+  ],
+  "owns": [
+    "wrangler.jsonc",
+    ".github/workflows/deploy-pages.yml",
+    "server/configContract.test.ts",
+    "e2e/impact-card.e2e.ts",
+    "e2e/impactCardStepUp.ts",
+    "design/goal-ui/captures/share-impact-card/release/**",
+    "docs/qa/share-impact-card.md",
+    "docs/BUGFREE_GATE.md",
+    "docs/plans/SHARE-impact-card-release.md",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Retained release after safety/UI children. Prove ready with fictional non-demo data only in guarded local MySQL, preserve demo exclusion on canonical Live QA, then two production flags, config pins, 1280/390/320 captures, exact identities and 24-hour watch. No production seeding or new QA account; rollback both values false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+  "epic": "ROADMAP"
+}

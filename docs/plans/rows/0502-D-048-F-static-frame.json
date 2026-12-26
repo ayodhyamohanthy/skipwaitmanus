@@ -1,0 +1,19 @@
+{
+  "id": "D-048-F-static-frame",
+  "title": "Goal static frame that fetches nothing, for the twelve prerendered public pages (D-134)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-foundation.md",
+  "tier": 2,
+  "lane": "design-core",
+  "branch": "agent/queue/d048-f-static-frame",
+  "status": "done",
+  "dependsOn": [
+    "D-048-p3-w0-shell"
+  ],
+  "owns": [
+    "client/src/components/goal/GoalStaticFrame.tsx",
+    "client/src/components/goal/goalStaticFrame.test.tsx",
+    "scripts/prerenderPublicPages.test.ts"
+  ],
+  "note": "done - e62ab474 (PR #561 merged the static frame; refined by #600, 26a35834). Flipped by D-200 (Oct 24): the row stayed in-review after its merge. Earlier note: implemented in PR (this branch), pending CI and merge; flips to done with its merge SHA"
+}

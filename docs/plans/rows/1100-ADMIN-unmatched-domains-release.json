@@ -1,0 +1,25 @@
+{
+  "id": "ADMIN-unmatched-domains-release",
+  "title": "Release the admin unmatched work-domain report: flip UNMATCHED_DOMAINS_ENABLED=true after admin QA on the D-393 sandbox (D-101)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-dark-releases.md",
+  "tier": 1,
+  "lane": "admin-unmatched-domains-release",
+  "branch": "agent/queue/admin-unmatched-domains-release",
+  "status": "done",
+  "syncedTo": "D-619",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "wrangler.jsonc",
+    "server/companyDirectoryRoutes.ts",
+    "server/companyDirectoryRoutes.test.ts",
+    "docs/qa/unmatched-domains.md",
+    "design/goal-ui/captures/unmatched-domains/**",
+    "docs/plans/FINAL-open-all.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "AGENTS.md"
+  ],
+  "note": "D-619 CEO review (D-481, D-101, D-097): built with the admin panel mounted in /admin/flow-health but UNMATCHED_DOMAINS_ENABLED is unset in wrangler.jsonc and no row turns it on. Prove on the D-393 sandbox as admin at 1280/390 with fictional data: GET /api/admin/companies/unmatched-domains lists a verified referrer on an unlisted domain once with only domain, verified-referrer count and first-verified date (no ids, names or emails); a suggested company is a reason to check, never proof; non-admin answers 401/403; switch off answers 404 and the panel renders nothing; attaching a domain to the suggested company maps it once and the row leaves the list on reload (duplicate 409, unknown company 404, write states honest). 1280/390 captures and exact required CI. Flip only UNMATCHED_DOMAINS_ENABLED=true in wrangler.jsonc vars (.env.example stays blank), verify live and record the 24 h Sentry watch (D-497). Rollback: false or removed. No date gate, money, price, legal, login or dependency change."
+}

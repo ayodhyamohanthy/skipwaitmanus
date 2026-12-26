@@ -1,0 +1,30 @@
+{
+  "id": "I18N-hindi",
+  "title": "Hindi, the first D-093 language: complete hi catalogue and Noto Devanagari, hidden until the founder-batch human review of money, credit, legal and trust keys (v1, D-438)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten-gaps.md",
+  "status": "owner",
+  "syncedTo": "D-438",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "lane": "i18n-hindi",
+  "branch": "agent/queue/i18n-hindi",
+  "dependsOn": [
+    "D-093.picker",
+    "D-093.mount"
+  ],
+  "owns": [
+    "shared/i18n/locales/hi.json",
+    "shared/i18n/catalog.ts",
+    "shared/i18n/hi.test.ts",
+    "shared/languages.ts",
+    "client/src/lib/languageFont.ts",
+    "client/src/lib/languageFont.test.ts",
+    "package.json",
+    "pnpm-lock.yaml",
+    "design/goal-ui/captures/i18n-hindi/**",
+    "docs/plans/QUALITY-ten-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-438 (4), D-093 §6.3. Land with reviewed:false; the reviewed:true flip is the last commit, only after a fluent human review is recorded in the PR (D-093 Q2, founder batch). Terms/Privacy stay English. Prices and counts stay data."
+}

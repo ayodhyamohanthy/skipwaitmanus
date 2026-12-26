@@ -1,0 +1,25 @@
+{
+  "id": "D-086.ui",
+  "title": "Demand line and list components (D-086): a count from 3, 'A few people' for 1-2, nothing at zero; employee help links via referrerSignInHref; unlisted-company lines; employer-bonus line; switch off",
+  "row": "D-086",
+  "packet": "docs/plans/D-086-demand-list.md",
+  "tier": 2,
+  "lane": "demand-ui",
+  "branch": "agent/queue/d086-ui",
+  "status": "done",
+  "syncedTo": "D-326",
+  "epic": "D-086-demand-list",
+  "dependsOn": [
+    "D-086.count",
+    "D-090-BYOR"
+  ],
+  "owns": [
+    "client/src/components/demand/CompanyDemandLine.tsx",
+    "client/src/components/demand/CompanyDemandList.tsx",
+    "client/src/components/demand/useCompanyDemand.ts",
+    "client/src/components/demand/companyDemand.test.tsx",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md"
+  ],
+  "note": "D-086 packet §5.2. Waits for D-090-BYOR because both own GOAL_UI_COVERAGE.md (D-167 line per new component). No black commit; login rule pinned by its own test. D-326 adds client/src/components/goal/goalBoundary.test.ts to owns so the two new goal-native components can be admitted to MOVED_SURFACES there (they render only through D-086.mount on the already-moved Explore pages)."
+}

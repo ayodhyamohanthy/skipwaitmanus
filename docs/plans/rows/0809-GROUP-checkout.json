@@ -1,0 +1,30 @@
+{
+  "id": "GROUP-checkout",
+  "title": "Group Plan: persist the exact buyer order before creating recoverable Chargebee hosted-page components",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-checkout",
+  "branch": "agent/queue/group-checkout-complete",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-orders",
+    "GROUP-quote",
+    "GROUP-provider"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanCheckout.ts",
+    "server/groupPlanCheckout.test.ts",
+    "server/groupPlanCheckoutRoutes.ts",
+    "server/groupPlanCheckoutRoutes.test.ts",
+    "server/groupPlanFounding.ts",
+    "server/groupPlanFounding.test.ts",
+    "server/bandedCheckoutStore.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1646 merged only a docs handoff; the checkout runtime files remain absent, so this row keeps todo on absent fresh carrier agent/queue/group-checkout-complete with the same ID, order, lane, tier, owns and dependencies.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

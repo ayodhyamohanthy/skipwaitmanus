@@ -1,0 +1,23 @@
+{
+  "id": "P0-goal-shell-sign-out",
+  "title": "P0: the goal shell's account avatar opens the account menu, so signed-in people can sign out on /explore, /requests, /ask, /inbox and the conversation views (D-019, D-412 (6))",
+  "row": "D-212",
+  "packet": "docs/plans/P0-goal-shell-sign-out.md",
+  "tier": 1,
+  "lane": "p0-goal-shell-sign-out",
+  "branch": "agent/queue/p0-goal-shell-sign-out",
+  "status": "done",
+  "syncedTo": "D-412",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/components/goal/goalAppShell.signOut.test.tsx",
+    "docs/plans/P0-goal-shell-sign-out.md",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "client/src/test/goalShellHarness.tsx",
+    "client/src/pages/myRequests.goal.test.tsx",
+    "client/src/pages/myRequests.pendingStates.test.tsx"
+  ],
+  "note": "Owner report, Nov 27. GoalAppShell passes no account.menu, so the avatar is inert; pass the AppShell AccountMenu.",
+  "epic": "D-212"
+}

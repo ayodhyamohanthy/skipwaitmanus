@@ -1,0 +1,29 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/VOUCH-evidence.md",
+  "syncedTo": "D-582",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "VOUCH-evidence",
+  "title": "Evidence for vouching for a stranger: verified past employers, work samples, an AI résumé-vs-job brief, an optional intro call",
+  "tier": 1,
+  "lane": "vouch-evidence",
+  "branch": "agent/queue/vouch-evidence",
+  "dependsOn": [
+    "VOUCH-contracts",
+    "VOUCH-storage",
+    "VOUCH-backend",
+    "VOUCH-ui"
+  ],
+  "owns": [
+    "shared/vouchEvidence.ts",
+    "shared/vouchEvidence.test.ts",
+    "design/goal-ui/captures/vouch-evidence/**",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/VOUCH-evidence.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Done — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0ebf (takeover from new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d436), 2026-12-18 (PR #3240): released VOUCH_EVIDENCE_ENABLED = true in shared/vouchEvidence.ts (false is the one-line rollback) after the composed seeker→referrer journey on the real server/built client/MySQL at 1280/390/320 — 24 captures in design/goal-ui/captures/vouch-evidence/ with 0 overflow, 0 axe WCAG 2.2 AA findings, 0 page errors/5xx and one AI provider call per request; fixed two client/server schema mismatches the proof caught (VerifiedEmployersSection code-send reply parser; EvidenceChoices employer-list createdAt) with regressions; docs synced. Proof: design/goal-ui/captures/vouch-evidence/PROOF.md and results.json; exact-head CI, landing and live readback follow."
+}

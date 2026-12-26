@@ -1,0 +1,19 @@
+{
+  "id": "GROUP-recipients",
+  "title": "Group Plan: a buyer pastes a list of candidate emails and sees which count, which are invalid and which are duplicates, before any price or payment (pure shared contract)",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-recipients.md",
+  "tier": 2,
+  "lane": "group-recipients",
+  "branch": "agent/queue/group-recipients",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Founder direction Oct 31 (docs/plans/GROUP-bulk-oct31.md, Product contract 1; sources there). Registered Nov 25 by Claude Code · 43c8 because the queue had run dry (D-321 (8)): every other row was claimed, dependency-held or parked at owner. New files only, no I/O, no price, no account lookup.",
+  "epic": "GROUP",
+  "owns": [
+    "shared/groupPlanRecipients.ts",
+    "shared/groupPlanRecipients.test.ts",
+    "docs/plans/GROUP-recipients.md"
+  ],
+  "syncedTo": "D-400"
+}

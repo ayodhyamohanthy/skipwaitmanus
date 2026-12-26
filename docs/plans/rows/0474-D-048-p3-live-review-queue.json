@@ -1,0 +1,21 @@
+{
+  "id": "D-048-p3-live-review-queue",
+  "title": "Redesign the live /queue to the goal doctrine (D-150), then review it (D-149)",
+  "row": "D-048",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "d048-workspace",
+  "branch": "agent/queue/d048-live-review-queue",
+  "status": "done",
+  "dependsOn": [
+    "P1-queue-attestation",
+    "D-048-F-goal-check"
+  ],
+  "note": "D-150: these pages went live as goal colours on the old layout; redesign UI and flow to the doctrine and contract first. D-149: checks the referral queue against its kit version (pass codes, pre-acceptance privacy, verified-referrer check, lost test pins). After P1-queue-attestation, which edits the same page. D-199: legacy PR #566 (agent/instinct/ayo7-conversation-goal, Instinct Agent) holds candidate changes for this surface. Reuse what still fits D-174 and D-176 under this row's own review and owns; #566 itself never lands (packet docs/plans/LEGACY-BRANCHES-oct24.md section 4).",
+  "epic": "D-048-p3",
+  "owns": [
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox*.test.tsx",
+    "design/goal-ui/captures/queue/**"
+  ]
+}

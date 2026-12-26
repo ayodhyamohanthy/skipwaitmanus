@@ -1,0 +1,18 @@
+{
+  "id": "P1-deploy-green-gate",
+  "title": "Block migrations, Web/API deploys and deliberate manual recovery until exact-target-SHA required CI succeeds (#748)",
+  "row": "D-082",
+  "packet": "docs/plans/P1-deploy-green-gate.md",
+  "tier": 1,
+  "lane": "deploy",
+  "branch": "agent/queue/p1-deploy-green-gate",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/deploy-api.yml",
+    ".github/workflows/deploy-pages.yml",
+    "scripts/require-green-release.mjs",
+    "scripts/requireGreenRelease.test.ts",
+    ".github/workflows/rollback.yml"
+  ]
+}

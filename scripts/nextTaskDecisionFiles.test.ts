@@ -3,6 +3,7 @@
 // picker reads the table rows in docs/DECISIONS.md plus those files as one register, so a task stamped
 // against a moved decision (D-082) still validates and a file decision's affects still marks its task.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, validateAssignments } from "./nextTaskCore.mjs";
@@ -48,7 +49,7 @@ describe("decision files join the picker register", () => {
   });
 
   it("validates the real task list against the merged register (D-082 is an entry again)", () => {
-    const doc = JSON.parse(read("docs/plans/assignments.json"));
+    const doc = readRowRegister(path.join(root, "docs/plans/rows"));
     expect(validateAssignments(doc, p => existsSync(path.join(root, p)), realRegister())).toEqual([]);
   });
 });

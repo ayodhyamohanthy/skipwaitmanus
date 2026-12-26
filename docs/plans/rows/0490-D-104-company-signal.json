@@ -1,0 +1,11 @@
+{
+  "id": "D-104-company-signal",
+  "title": "Company responsiveness signal (#373): company-level aggregates, min 3, flag off",
+  "row": "D-104",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "company",
+  "branch": "agent/instinct/company-response-signal",
+  "status": "done",
+  "dependsOn": []
+}

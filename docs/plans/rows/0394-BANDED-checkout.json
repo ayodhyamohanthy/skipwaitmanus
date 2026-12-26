@@ -1,0 +1,26 @@
+{
+  "id": "BANDED-checkout",
+  "title": "Plan and extra-referral checkout behind BANDED_SALES_ENABLED=false: price book by D-122, in-band levels only, volume discount, atomic founding-cap reservation, by-application and cap-full refusals",
+  "row": "PRICING",
+  "packet": "docs/plans/PRICING-banded-checkout.md",
+  "tier": 1,
+  "lane": "banded-checkout",
+  "branch": "agent/queue/banded-checkout",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [
+    "BANDED-schema",
+    "BANDED-catalog-sync"
+  ],
+  "owns": [
+    "server/bandedCheckout.ts",
+    "server/bandedCheckout.test.ts",
+    "shared/subscriptionManagement.ts",
+    "server/chargebeeRoutes.ts",
+    "server/chargebeeRoutes.test.ts",
+    ".env.example",
+    "src/worker.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "PR #1411: banded plan and extra-referral checkout behind BANDED_SALES_ENABLED (exact 'true', same reader rule as BANDED-spend; off answers 409 not_on_sale before sign-in, a read or a provider call). Founding place reserved under the counter row lock; hosted pages keyed by the checkout idempotency key; extras inside the member's band with the volume discount as a fixed amount. Grants, UI and release remain their own rows. Completion is carried in this PR; required CI and the exact-release check are the acceptance gates."
+}

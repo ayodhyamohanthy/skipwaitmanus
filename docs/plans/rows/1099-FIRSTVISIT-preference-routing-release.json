@@ -1,0 +1,27 @@
+{
+  "id": "FIRSTVISIT-preference-routing-release",
+  "title": "Release preference-first routing: flip REFERRER_PREFERENCE_ROUTING_ENABLED=true after sandbox proof of match order, everyone fallback, blocked pairs and the poster’s 24 h first look (D-220)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-dark-releases.md",
+  "tier": 1,
+  "lane": "firstvisit-preference-routing-release",
+  "branch": "agent/queue/firstvisit-preference-routing-release",
+  "status": "done",
+  "syncedTo": "D-622",
+  "dependsOn": [
+    "FIRSTVISIT-preference-routing"
+  ],
+  "epic": "FIRSTVISIT-fixes",
+  "owns": [
+    "wrangler.jsonc",
+    "server/configContract.test.ts",
+    "server/db.preferenceRouting.test.ts",
+    "docs/qa/firstvisit-preference-routing.md",
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/FINAL-open-all.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "AGENTS.md"
+  ],
+  "note": "D-619 CEO review (D-481, D-097, D-220, D-196, D-219 (7)): built behind default-off REFERRER_PREFERENCE_ROUTING_ENABLED with no release row. Prove on a guarded MySQL/sandbox with the flag on: creation notifies only verified employees whose saved areas/levels match when any match; when none match it notifies everyone as before (no request becomes undeliverable); a blocked matching referrer is never notified and a reachable colleague receives it; the poster’s 24 h first look is unchanged (D-220); waiting-request hand-off delivers to a matching referrer before higher remaining capacity and falls back to capacity order with no match. No paid priority: D-196/D-219 (7) stays unimplemented and unsold with no price or plan change. Record time to first claim before and after; the 14-day review after the flip is monitoring only (D-497, no date gate). Exact required CI; flip only REFERRER_PREFERENCE_ROUTING_ENABLED=true in wrangler.jsonc vars (.env.example stays false; update the test pin), verify live and record the 24 h Sentry watch. Rollback: false. No money, price, legal, login or dependency change."
+}

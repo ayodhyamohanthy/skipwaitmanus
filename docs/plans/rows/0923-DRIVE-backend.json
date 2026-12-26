@@ -1,0 +1,30 @@
+{
+  "id": "DRIVE-backend",
+  "title": "Shareable Team Referral Drives: verified-employee publish/unpublish API, colleague co-host enrollment and employer-admin takedown (D-177, D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 1,
+  "lane": "drive-backend",
+  "branch": "agent/queue/drive-backend",
+  "status": "done",
+  "syncedTo": "D-545",
+  "dependsOn": [
+    "DRIVE-contracts-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/referralDrivesStore.ts",
+    "server/referralDrivesRoutes.ts",
+    "server/referralDrives.test.ts",
+    "server/privacyErasureSteps.ts",
+    "server/privacyErasureSteps.test.ts",
+    "server/_core/index.ts",
+    "AGENTS.md",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-177, D-476 (2)(d). Stores zero internal email threads/recipients; colleague co-hosts verify via work-email code and share incoming requests."
+}

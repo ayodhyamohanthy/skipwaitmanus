@@ -1,0 +1,21 @@
+{
+  "id": "LOC-typeahead-state-qualified",
+  "title": "Location typeahead and filter fail \"City, ST\" queries: \"New York, NY\", \"San Francisco, CA\", \"Austin, TX\", \"Toronto, ON\", \"Sydney, NSW\" answer no suggestions and the filter returns 7 (not 3422), 3 (not 4665), 320 (not 528), 158 (not 300): parse the state/province code in the typeahead and match a candidate's own region code in the filter",
+  "row": "ROADMAP",
+  "packet": "docs/plans/LOC-typeahead-state-qualified.md",
+  "tier": 2,
+  "syncedTo": "D-816",
+  "lane": "loc-typeahead-state-qualified",
+  "branch": "agent/queue/loc-typeahead-state-qualified",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "server/locationSearch.ts",
+    "server/locationSearch.test.ts",
+    "server/jobPlaces.ts",
+    "server/jobPlaces.test.ts",
+    "docs/plans/LOC-typeahead-state-qualified.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-816 CEO review (D-464, D-441, D-756, D-762, D-778, D-793, D-804, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, main aa5903a03): GET /api/locations?q=New%20York%2C%20NY (and San%20Francisco%2C%20CA, Austin%2C%20TX, Seattle%2C%20WA, Boston%2C%20MA, Chicago%2C%20IL, Los%20Angeles%2C%20CA, Toronto%2C%20ON, Vancouver%2C%20BC, Sydney%2C%20NSW, Melbourne%2C%20VIC) answers suggestions [], while q=New%20York suggests New York [region] and New York City, New York, United States [city] and q=San%20Francisco suggests San Francisco; GET /api/jobs/results?location=New%20York%2C%20NY answers total 7 (vs location=New%20York 3422), San%20Francisco%2C%20CA 3 (vs 4665), Austin%2C%20TX 320 (vs 528), Sydney%2C%20NSW 158 (vs 300), Seattle%2C%20WA 968 (same as 968). Cause: findLocationSuggestions (server/locationSearch.ts:15-75) calls places.search(query) on the gazetteer index, which matches no name, asciiName or alias for 'New York, NY'; candidatesFor('New York') (server/jobPlaces.ts:184-199) returns the region New York whose matchesQualifier (:200-203) checks only the candidate's ancestors' terms, not its own region code, so the qualifier 'NY' does not match and the filter falls back to text matching (7 jobs); US_STATE_CODES and PROVINCE_CODES (:58-75) already hold the codes and parseLocation (:158-171) already parses a comma-separated qualifier. No open row covers this: LOC-typeahead-country-names (D-793) is everyday country names; LOC-typeahead-shared-name (D-778) is a bare name shared by a region and another place; LOC-typeahead-new-york (D-762) is the bare New York suggestion; LOC-typeahead-city-match (D-756) is the full City, Region, Country label matching few jobs; LOC-inline-country-alias (D-804) is the inline country splitter. Fix: in findLocationSuggestions, parse a trailing state or province code after a comma and suggest the matching gazetteer city (and its Remote-in-country suggestion when it is a country) using the same codes the job place resolver knows (US_STATE_CODES and PROVINCE_CODES in server/jobPlaces.ts, shared from one table, never copied), keeping the existing exact/prefix ranking, the D-756/D-762/D-778/D-793 rules, Remote and every existing suggestion unchanged; in server/jobPlaces.ts, make the qualifier match a candidate's own region code too, so location=New York, NY resolves to the New York region/city (3422), San Francisco, CA to San Francisco (4665), Austin, TX to Austin (528), Sydney, NSW to Sydney (300), keeping the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio) and every existing place resolution unchanged; red-first tests in server/locationSearch.test.ts and server/jobPlaces.test.ts; live readback after deploy. Shares server/locationSearch.ts, server/locationSearch.test.ts and server/jobPlaces.ts with the open LOC-typeahead-country-names, LOC-typeahead-shared-name and LOC-typeahead-city-match rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

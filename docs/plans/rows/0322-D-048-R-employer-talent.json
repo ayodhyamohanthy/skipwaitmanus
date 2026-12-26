@@ -1,0 +1,27 @@
+{
+  "id": "D-048-R-employer-talent",
+  "title": "Release the goal employer-talent page to production: add \"employer-talent\" to RELEASED (built and landed in D-048-p3-employer-talent) (D-317)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-release-employer-talent",
+  "branch": "agent/queue/d048-r-employer-talent",
+  "status": "done",
+  "syncedTo": "D-457",
+  "dependsOn": [
+    "D-048-p3-employer-talent"
+  ],
+  "owns": [
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)",
+    "client/src/pages/goal/employer-talent/GoalEmployerTalent.tsx",
+    "client/src/pages/goal/employer-talent/talent.goal.test.tsx",
+    "client/src/pages/TalentDiscovery.tsx",
+    "client/src/pages/goal/employer-talent/**",
+    "design/goal-ui/captures/employer-talent/**",
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts"
+  ],
+  "note": "Done December 3, 2026 under the December 2 D-200 acceptance ruling, checked through D-457. Capture-only source repair PR #1814 (https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1814) merged as 55d1d58f9e808acb3de252960e553f2477f20b0c; exact-head CI 47055830332 and main CI 47056600738 succeeded. Employer navigate QA 47056702018 (https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47056702018) succeeded with that runner checkout; canonical web 39217177393472c7d279d8db11cf436ec491000c and API 465888991abcd3099f10fb25a0d5999131e83967 are separate identities, matched by HTTP 200 / API ready readback around 2026-12-03T07:23:50Z. Six employer route/width results returned 200 without recorded errors or overflow. Primary GPT-6.1 Sol · 4e60 personally inspected all four talent page/menu PNGs at 1280/390: settled opaque readable menus, readable search/balance/cost/honest empty state, no overflow. Retained exact artifact copies, original summary and canonical proof: design/goal-ui/captures/employer-talent/acceptance-20261203/README.md; QA artifact 15694388548, live-qa-39217177393472c7d279d8db11cf436ec491000c. The historical 24 h route watch remains separately retained in acceptance-20261202 under the December 2 ruling; no new Sentry query is claimed. Relevant contract history retained: D-317/D-332 per-surface release; PR #1210 and D-342 F1-F3 require invalidating opened/late profiles on refresh or access loss, latest-list-only data/error/loading commits across initial load/searches, and confirmed-unlock reconciliation without restoring filtered-out rows, with stale-failure/race regressions. D-344 (2) permits fix-in-place; D-370 supersedes historical independent-review wording. D-416's employer-sign-in prerequisite was satisfied under D-422 (3). The settled-menu repair adds only animations: disabled to the capture and its regression, preserving visibility, Escape and error assertions and production animation. Preserve all prior build/release contributions, findings, fix/review markers and receipts; the unmerged instinct/qualify-employer-talent-nov9 candidate is not certified by this closeout. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches are unchanged. No payment, talent unlock or introduction occurred. This is bounded empty-state/menu navigation acceptance, not populated-profile, offline, all-language, accessibility-compliance or whole-site proof. Every other row, queue order, branch, owns and dependency is unchanged.",
+  "epic": "D-048-p3"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "OFFER-claim-button-shell",
+  "title": "Claim offer button: gift-icon outline pill at bottom-left of desktop rail above avatar, landing and phone seeker bar (D-474)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OFFER-early-bird-claim.md",
+  "tier": 2,
+  "lane": "offer-claim-button-shell",
+  "branch": "agent/queue/offer-claim-button-shell-20261225",
+  "status": "done",
+  "syncedTo": "D-1277",
+  "dependsOn": [
+    "OFFER-early-bird-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/GoalClaimOfferButton.tsx",
+    "client/src/components/goal/goalClaimOfferButton.test.tsx",
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/components/AppShell.tsx",
+    "client/src/pages/GoalLandingV9.tsx",
+    "client/src/pages/goal/home/GoalMobileLanding.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "scripts/goalUiCoverage.test.ts",
+    "docs/plans/OFFER-early-bird-claim.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-474, packet §3.1. Matches owner screenshot 18.50.33: rounded outline pill (never data-g-primary, keeping DESIGN.md rule 1 single primary commit) with Lucide Gift icon + 'Claim offer' linking to /plans?offer=early-bird, placed directly above AccountSlot at bottom-left of GoalShell desktop rail, at bottom-left of GoalLandingV9 (respecting CookieConsent so they never overlap), and compactly on phone seeker/visitor views (0px overflow at 320/390). Hidden on referrer surfaces (D-055), /plans, active paid plans, and while switch is false."
+}

@@ -1,0 +1,17 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-yandex-verify",
+  "title": "Serve the Yandex webmaster verification file",
+  "tier": 3,
+  "lane": "ops-yandex-verify",
+  "branch": "agent/instinct/yandex-verify",
+  "dependsOn": [],
+  "owns": [
+    "client/public/yandex_0d5935273c643aec.html"
+  ],
+  "note": "Coordinator request Dec 6 2026."
+}

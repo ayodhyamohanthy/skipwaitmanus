@@ -1,0 +1,23 @@
+{
+  "id": "AGENT-public-email-readable",
+  "title": "Plain HTML of /contact, /support, /about, /privacy and /terms shows '[email protected]' instead of the support address (Cloudflare email obfuscation), so agents reading without JavaScript cannot find how to reach a person",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "status": "done",
+  "syncedTo": "D-566",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "tier": 2,
+  "lane": "agent-public-email-readable",
+  "branch": "agent/queue/agent-public-email-readable",
+  "owns": [
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "client/src/lib/seo.ts",
+    "client/src/lib/business.ts",
+    "client/public/llms.txt",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/agent-public-email-readable/**"
+  ],
+  "note": "Registered by QUALITY-public-10-evidence (D-200, D-443, D-528). On live web release ab353dd8 (17 Dec 2026) a plain fetch of /contact, /support, /about, /privacy and /terms returns Cloudflare's email-protection markup (__cf_email__ spans and /cdn-cgi/scripts/.../email-decode) in place of every address, and a no-JavaScript browser shows '[email protected]' on /contact; the address is not in the pages' JSON-LD or in /llms.txt either, so an agent acting for a person cannot find how to reach support. Keep the address readable without JavaScript in the prerendered HTML (for example Cloudflare's <!--email_off--> markers around the published support address, or the address in an Organization contactPoint and in llms.txt), weigh spam exposure in the pull request, and add a plain-HTML test. Turning the zone setting off is a provider-dashboard step and stays the founder's; prefer a code path. No price, money, login or legal-text change (the legal pages' wording is unchanged; only how the existing address is delivered)."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "PICKER-single-flight",
+  "title": "One picker run per clone: a second concurrent run waits instead of starving the machine, and a stale lock is taken over (D-324, D-321 (11))",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-single-flight.md",
+  "tier": 2,
+  "lane": "picker-single-flight",
+  "branch": "agent/queue/picker-lock-liveness",
+  "status": "done",
+  "syncedTo": "D-396",
+  "dependsOn": [],
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskSingleFlight.test.ts",
+    "docs/plans/PICKER-single-flight.md"
+  ],
+  "note": "Done in PR #1625 (merge ae57f6cc86bedb62e9474b334235175aa0061eea): a live pid is never taken over because of age or a missing timestamp; dead/unparseable pids are taken over immediately; only an unreadable lock uses the 30-minute mtime fallback. Focused suite 9/9; the three critical regressions fail against the previous rule; exact-head required CI and main CI are green.",
+  "epic": "D-212"
+}

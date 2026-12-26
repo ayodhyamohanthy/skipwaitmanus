@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-language-switch",
+  "title": "The language setting offers only languages that are translated, or is hidden",
+  "tier": 2,
+  "lane": "firstvisit-language",
+  "branch": "agent/queue/firstvisit-language-switch",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/goal/settings/RegionSection.tsx",
+    "client/src/components/AccountMenu.tsx",
+    "client/src/lib/i18n.ts"
+  ],
+  "note": "Packet §2.24. D-153."
+}

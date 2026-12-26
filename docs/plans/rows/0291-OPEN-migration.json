@@ -1,0 +1,24 @@
+{
+  "id": "OPEN-migration",
+  "title": "Open to referrals: additive consents, targets and interests tables, verified before runtime schema (D-425)",
+  "row": "OPEN",
+  "packet": "docs/plans/OPEN-to-referrals.md",
+  "tier": 1,
+  "lane": "open-migration",
+  "branch": "agent/queue/open-migration",
+  "status": "done",
+  "syncedTo": "D-435",
+  "dependsOn": [
+    "OPEN-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/0131_open_to_referrals.sql",
+    "e2e/open-referrals-migration.e2e.ts",
+    "e2e/open-referrals-migration.fixture.ts",
+    "e2e/open-referrals-migration.metadata.ts",
+    "docs/plans/OPEN-to-referrals.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Migration file: drizzle/deploy/0131_open_to_referrals.sql. Copy the contracts row's DDL blueprint exactly: unique open interest per referrer-seeker pair, cap enforceable in one transaction, no backfill, nothing destructive. Real-MySQL apply-twice proof; done requires the production migration gate.",
+  "epic": "OPEN"
+}

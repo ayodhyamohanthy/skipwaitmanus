@@ -1,0 +1,21 @@
+{
+  "id": "JOBS-company-registries",
+  "title": "Open company registries (GLEIF, SEC EDGAR, Companies House) for names, countries and official domains",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-company-registries",
+  "branch": "agent/queue/jobs-company-registries",
+  "status": "done",
+  "syncedTo": "D-614",
+  "dependsOn": [],
+  "owns": [
+    "server/companyRegistries.ts",
+    "server/companyRegistries.test.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.18 (D-609). Companies House needs the owner's free key. The Companies House key is saved on the cloud environment (host api.company-information.service.gov.uk), tested Dec 18.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

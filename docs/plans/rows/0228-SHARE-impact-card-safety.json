@@ -1,0 +1,20 @@
+{
+  "id": "SHARE-impact-card-safety",
+  "title": "Scrub impact-card load failures before release without changing access or aggregates",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-impact-card-release.md",
+  "tier": 1,
+  "lane": "share-impact-card-safety",
+  "branch": "agent/queue/share-impact-card-safety",
+  "status": "done",
+  "syncedTo": "D-468",
+  "dependsOn": [],
+  "owns": [
+    "server/impactCardRoutes.ts",
+    "server/impactCardRoute.test.ts",
+    "docs/plans/SHARE-impact-card-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Repair only the route catch/report path: one fixed scrubbed failure through existing Sentry and console, generic private no-store 503, canary tests. No raw caught error, aggregation, auth, schema, flag or spending change.",
+  "epic": "ROADMAP"
+}

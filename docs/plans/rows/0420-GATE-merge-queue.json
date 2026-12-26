@@ -1,0 +1,19 @@
+{
+  "id": "GATE-merge-queue",
+  "title": "Required CI runs in GitHub's merge queue, so green PRs land without a manual landing slot or behind-main re-runs (D-346 (3))",
+  "row": "D-212",
+  "packet": "docs/plans/D-344-unblock.md",
+  "tier": 2,
+  "lane": "gate-merge-queue",
+  "branch": "agent/queue/gate-merge-queue",
+  "status": "done",
+  "syncedTo": "D-346",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/review-gate.mjs",
+    "scripts/reviewGate.test.ts",
+    "docs/plans/PICKER-PARALLEL.md"
+  ],
+  "note": "Build docs/plans/D-344-unblock.md row 5. Once it lands, the owner turns on the merge queue in the main ruleset (repository setting, owner-only). Shares files with PROCESS-session-review-independence and GATE-release-captures under D-314."
+}

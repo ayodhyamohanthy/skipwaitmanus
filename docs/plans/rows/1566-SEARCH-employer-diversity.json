@@ -1,0 +1,23 @@
+{
+  "id": "SEARCH-employer-diversity",
+  "title": "One employer fills a title search's page: 'software engineer' in India returns 46 of 50 Cisco jobs on the /explore request and 20 of 20 on /api/search; cap and interleave results per employer while keeping exact-title matches first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-employer-diversity.md",
+  "tier": 2,
+  "lane": "search-employer-diversity",
+  "branch": "agent/queue/search-employer-diversity",
+  "status": "done",
+  "syncedTo": "D-1270",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobExplorerStore.ts",
+    "server/search.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/search.test.ts",
+    "docs/plans/SEARCH-employer-diversity.md",
+    "docs/plans/tasks/1475-SEARCH-employer-diversity.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1270 CEO review (D-515 stand-in, seeker journey search focus; D-200, D-085): live 25 Dec 2026 (main 601324e6e, live web and API 106c9c04778a0868060539a795d0da6ec95fa9d5), loc=India (the visitor's country default): GET /api/jobs/results?q=software+engineer&loc=India&sort=relevant&offset=0 (the request /explore?q=software+engineer makes per client/src/pages/explore/SearchJobsPaged.tsx:83) returns 50 jobs, 46 of them Cisco (5 employers; offset 50: 31 Cisco, offset 100: 19 Cisco, first 250 rows 113 Cisco); GET /api/search?q=software+engineer&loc=India&offset=0 returns 20 jobs, 20 Cisco (total 4,259, locationTotal 388); without sort=relevant /api/jobs/results returns 50 jobs from 14 employers (21 Cisco); other title queries are mixed (data analyst 11 employers of 20, product manager 15, frontend developer 10, devops engineer 12). Code: server/jobExplorerStore.ts:193 pageOrderBy (:200 relevant branch) orders SQL by exact title (LOWER(j.title) = ?) DESC, prefix, contains, phrase, MATCH score, newest with no per-employer cap; server/search.ts:132 searchCatalogJobs sorts rankJobTitle (rank 0 = normalized title equals query, shared/jobTitleTerms.ts:520), publishedAt DESC, id DESC; searchRankSql (:1790), readCatalogJobRows (:2054) and readCatalogJobPage (:2060) encode the same order in SQL. docs/plans/P0-search-followups.md:8 states the expected result 'exact titles first, several companies'. No row or open PR covers it (board and 97 open PRs checked 25 Dec 2026). Fix per packet docs/plans/SEARCH-employer-diversity.md: cap and spread results by employer in both paths (at most 20% of a page from one employer: 10 of 50, 4 of 20) so another employer's best match comes before any employer's overflow, exact-title matches staying first in kind and inside each employer's own order; named-company jobs and jobs in the chosen location stay first; plain answer equals offset=0; totals unchanged; every matching job reachable exactly once across pages; reads bounded and /api/search p95 measured before/after (<=300 ms); red-first tests in server/jobExplorerStore.test.ts and server/search.test.ts. No change to which jobs match, the rank tiers, /jobs newest sort, response schema, UI copy, data source, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking fairness. Packet docs/plans/SEARCH-employer-diversity.md."
+}

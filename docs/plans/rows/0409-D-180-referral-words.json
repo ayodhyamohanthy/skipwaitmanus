@@ -1,0 +1,37 @@
+{
+  "id": "D-180-referral-words",
+  "title": "Referral-only wording sweep: shared money copy, plan-gate errors, goal nav and requests labels",
+  "row": "D-180",
+  "packet": "docs/plans/D-180-referral-words.md",
+  "epic": "D-180",
+  "tier": 1,
+  "lane": "referral-words",
+  "branch": "agent/queue/referral-words-sweep",
+  "status": "done",
+  "syncedTo": "D-350",
+  "dependsOn": [
+    "D-174-held-ask-reconfirm",
+    "D-048-F-credits",
+    "D-099-bonus-pages",
+    "PRICING-banded-oct25",
+    "D-222-referral-count-shell"
+  ],
+  "owns": [
+    "shared/moneyCopy.ts",
+    "shared/moneyCopy.test.ts",
+    "shared/moneyCopy.item7.test.ts",
+    "server/moneyCopy.test.ts",
+    "server/planGates.ts",
+    "server/planGates.test.ts",
+    "client/src/components/goal/nav.ts",
+    "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/components/goal/useGoalShellMeta.ts",
+    "client/src/components/goal/useGoalShellMeta.test.ts",
+    "client/src/components/goal/nav.test.ts",
+    "client/src/pages/myRequests.goal.test.tsx",
+    "client/src/components/appShell.test.tsx",
+    "design/goal-ui/captures/referral-words/**"
+  ],
+  "note": "Presentation-only shared referral wording; original moneyCopy/planGates/GoalOnboarding scope preserved. My referrals changes nav and shell/page titles only, keeping id asks, /requests and request stages. Current packet documents exact ownership serialization after PRICING, D-180-a-free-asks-chip, D-222, D-173 and only the D-094 status-help piece. No existing queued row waits changed. Capture and test owns declared. No price, charge, eligibility, availability, release or implementation acceptance change. D-350 (Nov 16): D-180-a-free-asks-chip (#716) and D-173-referral-words-goal-ui (#598) were retired. Their scope is covered here and by D-344-shell-referral-words, so this row no longer waits on them."
+}

@@ -1,0 +1,16 @@
+{
+  "id": "LANDING-PROCEDURE-AUDIT-oct27",
+  "title": "Independent audit of five squash deviations and premature landing marker (#741)",
+  "row": "D-134",
+  "packet": "docs/plans/LANDING-PROCEDURE-AUDIT-oct27.md",
+  "tier": 2,
+  "lane": "audit",
+  "branch": "agent/queue/procedure-audit-oct27",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/LANDING-PROCEDURE-AUDIT-oct27.md"
+  ],
+  "note": "Independent auditor only; Instinct coordinator is the subject and must not self-close. Preserve branches, no history/settings/production mutation. Register separate code remediation if evidence requires it."
+}

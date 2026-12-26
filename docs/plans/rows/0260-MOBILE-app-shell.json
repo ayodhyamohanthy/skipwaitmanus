@@ -1,0 +1,31 @@
+{
+  "id": "MOBILE-app-shell",
+  "title": "On phones every app screen uses the goal app shell: tab bar, back arrow, kept tab state, 150-250 ms transitions, pull to refresh; /jobs joins (Base, D-435 (1))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-app-experience.md",
+  "tier": 2,
+  "lane": "mobile-app-shell",
+  "branch": "agent/queue/mobile-app-shell",
+  "status": "done",
+  "syncedTo": "D-435",
+  "dependsOn": [],
+  "owns": [
+    "shared/mobileApp.ts",
+    "shared/mobileApp.test.ts",
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/components/goal/nav.ts",
+    "client/src/components/goal/nav.test.ts",
+    "client/src/components/goal/useGoalShellMeta.ts",
+    "client/src/components/goal/mobileAppShell.test.tsx",
+    "client/src/hooks/usePullToRefresh.ts",
+    "client/src/hooks/usePullToRefresh.test.ts",
+    "client/src/pages/JobExplorer.tsx",
+    "client/src/index.css",
+    "design/goal-ui/captures/mobile-app-shell/**",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/MOBILE-app-experience.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Built with MOBILE_APP_SHELL off; MOBILE-app-shell-release turned it on (D-459). Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
+  "epic": "ROADMAP"
+}

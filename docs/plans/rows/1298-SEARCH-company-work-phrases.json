@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-company-work-phrases.md",
+  "syncedTo": "D-870",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "SEARCH-company-work-phrases",
+  "title": "\"jobs for stripe\", \"work at stripe\" and \"stripe job openings\" answer 0 jobs while \"jobs at stripe\" and \"stripe jobs\" answer 725: accept the singular job and the leading jobs for, work at and working at pairs beside the company-search words on /jobs and the one search box (D-870)",
+  "lane": "search-company-work-phrases",
+  "branch": "agent/queue/search-company-work-phrases",
+  "owns": [
+    "server/companySearch.ts",
+    "server/companySearch.test.ts",
+    "server/search.ts",
+    "server/search.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "docs/plans/SEARCH-company-work-phrases.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-870 CEO review (seeker journey, search; D-765, D-771, D-783, D-843, D-868, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7) GET /api/jobs/results?q=jobs%20for%20stripe&offset=0 answers total 0; ?q=jobs%20for%20google 1 with splitQuery for, splitLocation google; ?q=jobs%20for%20sofi 0 with splitQuery for, splitLocation sofi; ?q=work%20at%20stripe 0; ?q=work%20at%20google 0 with splitQuery work at, splitLocation google; ?q=work%20at%20sofi 0; ?q=working%20at%20stripe 0; ?q=stripe%20job 0; ?q=stripe%20job%20openings 0; ?q=google%20job 0; ?q=google%20job%20openings 0; while ?q=jobs%20at%20stripe 725, ?q=stripe%20jobs 725, ?q=google%20jobs 4, ?q=sofi%20jobs 67. GET /api/search?q=jobs%20for%20stripe kind job-title total 0; ?q=jobs%20for%20google kind company-name total 672 splitQuery for locationResult google none query for; ?q=work%20at%20stripe 0; ?q=work%20at%20google kind company-name total 35 splitQuery workato locationResult google none query Workato; ?q=stripe%20job 0; ?q=stripe%20job%20openings 0; ?q=google%20job%20openings 0. Code: server/companySearch.ts:41 COMPANY_SEARCH_WORDS has jobs but not singular job; :48-64 stripCompanySearchWord accepts only leading jobs at/careers at; server/search.ts:776-796 D-843 guard and :912 D-765 block call stripCompanySearchWord; server/jobExplorerStore.ts:437-461 resolveCompanySearchWordQuery and :764-771 D-843 pre-check only match a leading COMPANY_SEARCH_WORDS at pair. Fix: add singular job to COMPANY_SEARCH_WORDS; accept leading jobs for, work at and working at pairs beside the existing COMPANY_SEARCH_WORDS at pair in stripCompanySearchWord; export hasLeadingCompanySearchPhrase(query); a word that is part of a company's own name is never stripped and jobs, careers, work, working and jobs for alone stay unchanged. server/search.ts D-843 guard and D-765 block answer the company once the helper is extended; keep jobs in phoenix as the place, jobs for software engineer as the role search, and jobs at stripe, stripe careers, sofi jobs, remote jobs, jobs in bengaluru and engineer in bengaluru unchanged. server/jobExplorerStore.ts uses hasLeadingCompanySearchPhrase(query.q) in the D-843 pre-check before the trailing-place split so jobs for google, work at google, jobs for sofi and work at sofi skip the place split and resolveCompanySearchWordQuery searches the company's jobs first; stripe job, stripe job openings, jobs for stripe and work at stripe work through resolveCompanySearchWordQuery; keep D-795 place-only, D-770/D-815 place splits and D-783 job-search-word strips unchanged. Red-first tests in server/companySearch.test.ts, server/search.test.ts, server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts; live readback after deploy. Shares server/companySearch.ts, server/search.ts, server/jobExplorerStore.ts and server/jobExplorerRoutes.test.ts with the open SEARCH-role-company-place-alias and search rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

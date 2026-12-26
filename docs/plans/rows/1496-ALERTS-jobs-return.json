@@ -1,0 +1,23 @@
+{
+  "id": "ALERTS-jobs-return",
+  "title": "Save the chosen job alert once after sign-in even when /jobs waits for results",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-jobs-return.md",
+  "tier": 2,
+  "syncedTo": "D-1168",
+  "lane": "alerts-jobs-return",
+  "branch": "agent/queue/alerts-jobs-return",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/useJobsResultsNavigation.ts",
+    "client/src/pages/explore/SaveSearchAlertButton.tsx",
+    "client/src/pages/explore/saveSearchAlertButton.test.tsx",
+    "client/src/pages/jobs/jobsAlertReturn.test.tsx",
+    "design/goal-ui/captures/alerts-jobs-return/",
+    "docs/plans/ALERTS-jobs-return.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1164: marked signed-in /jobs fixtures saved 0/3 times with delayed results and 3/3 with a matching seed. Keep D-922's one-time choice on the page for the original valid search only. All six signed-out live visits had a seed; signed-in live behavior is unverified."
+}
