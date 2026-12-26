@@ -176,9 +176,14 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
         document.documentElement.style.removeProperty("--sw-consent-height");
         return;
       }
-      const height = Math.ceil(node.getBoundingClientRect().height);
+      const box = node.getBoundingClientRect();
+      const height = Math.ceil(box.height);
       document.body.style.paddingBottom = height > 0 ? `${height + LIFT_GAP}px` : "";
-      if (height > 0) document.documentElement.style.setProperty("--sw-consent-height", `${height + LIFT_GAP}px`);
+      // The dock needs the whole band the sheet covers, not the sheet's own height: the sheet sits above the
+      // viewport's bottom edge (its own bottom offset and the safe-area inset), so a reserve of height + gap left
+      // the job page's CTA 15px under the card at 390. Measured from the sheet's top to the viewport's bottom.
+      const covered = height > 0 ? Math.ceil(window.innerHeight - box.top) : 0;
+      if (covered > 0) document.documentElement.style.setProperty("--sw-consent-height", `${covered}px`);
       else document.documentElement.style.removeProperty("--sw-consent-height");
     };
     apply();
