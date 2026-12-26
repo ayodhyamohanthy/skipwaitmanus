@@ -5691,7 +5691,7 @@
       "tier": 2,
       "lane": "offer-claim-button-shell",
       "branch": "agent/queue/offer-claim-button-shell-20261225",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1277",
       "dependsOn": [
         "OFFER-early-bird-contracts"
