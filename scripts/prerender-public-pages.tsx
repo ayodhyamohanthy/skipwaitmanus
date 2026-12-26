@@ -329,12 +329,14 @@ export function publicSnapshots(): PublicSnapshot[] {
       markup: JOBS_LIST_STATIC_SNAPSHOT,
     },
     {
-      // Kit /explore copy and the company directory's deterministic launch
-      // seed (names and approved descriptors only, the rows migration 0076
-      // inserts): no count, no availability, no role, no person, no address.
-      // The live page then renders the server directory.
+      // EXPLORE-snapshot-copy (D-1280): the current goal UI copy (Explore.tsx's h1, sub,
+      // next step and search placeholder) so the first paint a slow phone, a crawler or a
+      // no-JS reader gets is the page the app renders, not the old Kit copy. The launch-company
+      // links stay: the directory's deterministic seed (names and approved descriptors only,
+      // the rows migration 0076 inserts): no count, no availability, no role, no person, no
+      // address. The form is the landing's native GET to /explore, working without JavaScript.
       route: "/explore",
-      markup: `<main data-skipwait-snapshot="explore"><h1>Where would you love to work next?</h1><p>Start with a company. We’ll help you make a thoughtful ask.</p><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><h2>Work at one of these companies?</h2><p>Open another door. You control every request you accept. <a href="${REFER_DOOR_ROUTE}">I can refer</a></p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="explore"><h1>Get referred.</h1><p>Ask a verified employee. Your name and resume stay private until they accept.</p><h2>Your next step</h2><p>Search a job title, a company or paste a job link.</p><form action="/explore" method="get" role="search"><label for="snapshot-explore-search">Job title, company or job link</label><input id="snapshot-explore-search" type="search" name="q" placeholder="Job title, company or job link" /><button type="submit">Search</button></form><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><p><a href="${REFER_DOOR_ROUTE}">Give a referral</a> · Work email only.</p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
     },
     {
       route: "/wall",
