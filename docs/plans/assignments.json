@@ -38842,7 +38842,7 @@
       "tier": 2,
       "lane": "edge-app-shell-status",
       "branch": "agent/queue/edge-app-shell-status",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1289",
       "dependsOn": [],
       "owns": [
