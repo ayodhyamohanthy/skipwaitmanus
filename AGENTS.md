@@ -1075,3 +1075,17 @@ the DOM - and that fallback had already landed as #5771.
 Read what is staged, not what you meant to stage: `git status` and `git diff --cached --stat` before every
 commit. If the staged set holds a file you did not open in this session, it is another lane's work or an
 older copy of it. Unstage it, or name the row it belongs to in the commit message.
+
+## A test that cannot fail is not a test (owner, 26 Dec 2026)
+
+Take the assertion, imagine the old implementation, and ask what number it produces. If it is the same
+number, the test proves nothing.
+
+26 Dec: a CookieConsent test mocked a 146px sheet whose top sat at `innerHeight - 154` and asserted the
+published value was 154. The old implementation published `height + gap`, which is also 154, so the test
+passed on the code it was written to catch. It only became a test when it used the geometry measured on the
+deployed build - innerHeight 844, sheet top 643 - and asserted 201, which the old code would have published
+as 153.
+
+The check costs ten seconds and catches the failure that survives every other one: a green run on a mock
+that describes the bug.

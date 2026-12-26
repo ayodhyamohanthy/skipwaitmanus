@@ -69,16 +69,29 @@ function DirectoryProblem({ notFound = false, pending = false, retry }: { notFou
   </GoalAppShell>;
 }
 
-export function CompanySeoSourceState({ document, retry }: { document: DirectorySeoDocument; retry: () => void }) {
+export function CompanySeoSourceState({ document, retry, showPresence = true }: { document: DirectorySeoDocument; retry: () => void; showPresence?: boolean }) {
   const online = useOnlineStatus();
+  // COMPANY-seo-retry-rule (owner, 26 Dec 2026): whether a retry can succeed decides whether the retry is offered.
+  // unsupported_source means the careers site is not one we read, so pressing the button again cannot change the
+  // answer - it only repeats a check that is already known to fail. The copy says that instead, and the route to ask
+  // for the company is the one action that can. read_failed and source_failing are transient and keep their retry.
+  const reason = document.state === "unavailable" ? document.reason : undefined;
+  const retryHelps = reason !== "unsupported_source";
+  const status = document.state === "empty"
+    ? "No listed jobs were found in the latest careers-source check."
+    : reason === "unsupported_source"
+      ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
+      : "We couldn’t check the careers sources. This does not mean there are no jobs.";
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
-    <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} />
-    <p role="status" className="mt-3 text-g-body text-g-ink-2">{document.state === "empty" ? "No listed jobs were found in the latest careers-source check." : "We couldn’t check the careers sources. This does not mean there are no jobs."}</p>
+    {showPresence ? <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}
+    <p role="status" className="mt-3 text-g-body text-g-ink-2">{status}</p>
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton>
+      {retryHelps ? <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton> : null}
+      {reason === "unsupported_source" ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
       <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
-    <CompanyPresence part="share" presence={document.presence} name={document.name} path={document.canonicalPath} />
+    {/* CompanyJobs below renders both presence parts too, so the fallback asks for them once. */}
+    {showPresence ? <CompanyPresence part="share" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}
   </section>;
 }

@@ -47,6 +47,19 @@ export function getLanguage(): LanguageCode {
   return current;
 }
 
+/**
+ * I18N-lang-hydration (owner, 26 Dec 2026): whether a language was ever chosen on this device, as opposed to the
+ * default. The difference matters because the default is not a choice: a page the server published as Spanish keeps
+ * its own language, and only a person who picked one may change it.
+ */
+export function hasChosenLanguage(): boolean {
+  try {
+    return isVisibleLanguage(globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function setLanguage(code: LanguageCode, { persistLocal = true }: { persistLocal?: boolean } = {}) {
   if (!isVisible(code) || code === current) {
     if (isVisible(code) && persistLocal) {
