@@ -12,10 +12,11 @@
 import { DrizzleQueryError } from "drizzle-orm";
 import type { Express, Request, Response } from "express";
 import { COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
-import { COMPANY_DEMAND_ADMIN_ENABLED, COMPANY_DEMAND_PUBLIC_ENABLED, companyDemandDetailResponseSchema, companyDemandListResponseSchema, orderDemandList, toPublicDemand, unlistedDemandAdminResponseSchema, type DemandCompany } from "../shared/companyDemand";
+import { COMPANY_DEMAND_ADMIN_ENABLED, COMPANY_DEMAND_PUBLIC_ENABLED, COMPANY_DEMAND_RATE_LIMIT, companyDemandDetailResponseSchema, companyDemandListResponseSchema, orderDemandList, toPublicDemand, unlistedDemandAdminResponseSchema, type DemandCompany } from "../shared/companyDemand";
 import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
 import { loadCompanyDemand, loadUnlistedDemand } from "./companyDemand";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
@@ -36,11 +37,16 @@ export type CompanyDemandRouteDeps = {
   loadUnlistedDemand?: (ownedDomains: readonly string[], nowMs: number) => Promise<Array<{ domain: string; people: number }>>;
   /** server/sentry.ts by default; tests capture the context. Never carries a query string or personal data. */
   reportError?: (error: unknown, context?: Record<string, unknown>) => void;
+  /** Injectable clock for the per-client rate-limit window; Date.now by default. */
+  now?: () => number;
 };
 
 const PUBLIC_CACHE = "public, max-age=300";
 const NOT_FOUND = "Not found";
 const UNAVAILABLE = "We could not load demand right now";
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_CLIENTS = 5_000;
+const RATE_LIMITED = "Too many demand reads. Wait a minute and try again.";
 
 /** slug, name and owned domains: the whole input the count needs. */
 const asDemandCompany = (company: PublicCompany | AdminCompany): DemandCompany => ({ slug: company.slug, name: company.name, domains: company.domains });
@@ -55,6 +61,34 @@ export function registerCompanyDemandRoutes(app: Express, deps: CompanyDemandRou
   const adminEnabled = deps.adminDemandEnabled ?? (() => COMPANY_DEMAND_ADMIN_ENABLED);
   const report = deps.reportError ?? captureServerError;
   const record = (input: ActivityInput) => { try { void Promise.resolve(deps.recordActivity?.(input)).catch(() => undefined); } catch { /* logging never breaks the request */ } };
+  const now = deps.now ?? (() => Date.now());
+  const rateHits = new Map<string, { start: number; count: number }>();
+  let rateCalls = 0;
+
+  /**
+   * D-443: one per-client window over the two public demand GETs only. A person browsing stays far below the
+   * limit; the admin queue route is not counted and keeps its own access rules.
+   */
+  const rateLimited = (req: Request, res: Response): boolean => {
+    const at = now();
+    if (++rateCalls % 100 === 0 || rateHits.size > RATE_MAX_CLIENTS) {
+      rateHits.forEach((value, key) => { if (at - value.start >= RATE_WINDOW_MS) rateHits.delete(key); });
+      while (rateHits.size > RATE_MAX_CLIENTS) {
+        const oldest = rateHits.keys().next().value;
+        if (oldest === undefined) break;
+        rateHits.delete(oldest);
+      }
+    }
+    const key = req.ip || "unknown";
+    const hit = rateHits.get(key);
+    if (hit && at - hit.start < RATE_WINDOW_MS && hit.count >= COMPANY_DEMAND_RATE_LIMIT) {
+      setRetryAfter(res, retryAfterSecondsUntil(hit.start + RATE_WINDOW_MS, at));
+      res.status(429).set("Cache-Control", "no-store").json({ error: RATE_LIMITED });
+      return true;
+    }
+    rateHits.set(key, !hit || at - hit.start >= RATE_WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
+    return false;
+  };
 
   /** 401 for anonymous, 403 for signed-in non-admins; the admin identity otherwise. */
   const requireAdmin = async (req: Request, res: Response) => {
@@ -80,8 +114,9 @@ export function registerCompanyDemandRoutes(app: Express, deps: CompanyDemandRou
     res.status(down ? 503 : 500).set("Cache-Control", "no-store").json({ error: down ? UNAVAILABLE : "Something went wrong on our side" });
   };
 
-  app.get("/api/company-demand", async (_req, res) => {
+  app.get("/api/company-demand", async (req, res) => {
     if (!publicEnabled()) return res.status(404).set("Cache-Control", "no-store").json({ error: NOT_FOUND });
+    if (rateLimited(req, res)) return;
     try {
       const directory = await list();
       const counts = await loadCounts(directory.companies.map(asDemandCompany), Date.now());
@@ -91,6 +126,7 @@ export function registerCompanyDemandRoutes(app: Express, deps: CompanyDemandRou
 
   app.get("/api/company-demand/:slug", async (req, res) => {
     if (!publicEnabled()) return res.status(404).set("Cache-Control", "no-store").json({ error: NOT_FOUND });
+    if (rateLimited(req, res)) return;
     const slug = req.params.slug ?? "";
     if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
     try {

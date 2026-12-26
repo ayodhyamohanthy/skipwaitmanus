@@ -39,4 +39,15 @@ describe("robots.txt welcomes search and AI crawlers", () => {
       expect(apiAllows.some(allow => path.startsWith(allow)), path).toBe(false);
     }
   });
+
+  // AGENT-READ-demand-list (D-443, D-086): the two public demand reads are open to agents.
+  it("opens the public company-demand reads while keeping the rest of /api closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows).toContain("/api/company-demand");
+    expect(robots).toMatch(/^Disallow: \/api\/$/m);
+    const apiAllows = allows.filter(allow => allow.startsWith("/api/"));
+    for (const path of ["/api/company-referrals", "/api/credits", "/api/admin/company-demand"]) {
+      expect(apiAllows.some(allow => path.startsWith(allow)), path).toBe(false);
+    }
+  });
 });
