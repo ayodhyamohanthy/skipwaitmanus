@@ -139,14 +139,18 @@ describe("device LCP names a paint whose element was removed before the read", (
   // boot-timing script (scripts/prerender-public-pages.tsx) records the mount and the boot layers while the HTML is
   // parsed; the late init script must keep those readings instead of resetting them to "not reported".
   it("keeps the boot timing the page recorded before the init script arrives", () => {
-    const { page } = fakePage({
+    const { page, paint } = fakePage({
       __swMounted: true,
       __appMountedAt: 412,
       __bootGone: { shell: 4_923, snapshot: 4_948 },
     });
+    // The buffered paint arrives after the late init script; the layer names come from what the page recorded.
+    paint({ startTime: 136, element: null, size: 18_785 });
     expect(page.__appMountedAt).toBe(412);
+    expect(page.__swMounted).toBe(true);
     expect(page.__bootGone).toEqual({ shell: 4_923, snapshot: 4_948 });
-    expect(describeLcpElement({ tag: "detached", src: "", text: "", size: 18_785 }, 136, page.__bootGone ?? null))
+    expect(page.__lcp).toBe(136);
+    expect(describeLcpElement(page.__lcpElement ?? null, page.__lcp ?? null, page.__bootGone ?? null))
       .toBe("detached 18785px², painted by the static shell (removed at 4923 ms) or the prerendered snapshot (removed at 4948 ms)");
   });
 });

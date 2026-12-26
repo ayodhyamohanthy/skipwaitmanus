@@ -102,5 +102,6 @@ inline script that runs while the HTML is parsed, before the app bundle. It inst
 setter and a MutationObserver on `document` that records when `#sw-static-shell` and
 `[data-skipwait-snapshot]` leave the page. `installPerformanceObservers` keeps those readings when it
 arrives late instead of resetting them. Red-first tests: `scripts/deviceLcpCutoff.test.ts` (late init
-script keeps the page's boot timing) and `scripts/prerenderOutput.test.ts` (the `/explore` snapshot
-carries the script once; bare shells stay untouched; the script records the mount and both removals).
+script keeps the page's boot timing and names the buffered detached paint's layer from it) and
+`scripts/prerenderOutput.test.ts` (the `/explore` snapshot carries the script once; bare shells stay
+untouched; the script records the mount and both removals).
