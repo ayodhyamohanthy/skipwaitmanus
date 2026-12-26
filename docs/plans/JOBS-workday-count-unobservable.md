@@ -63,3 +63,7 @@ Rules:
 
 Raising `WORKDAY_TOTAL_CAP`, changing Workday paging, the catalog sync's write path, and any claim about a
 board's true size beyond what a read can prove.
+
+## Status
+
+- JOBS-workday-count-unobservable: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8d89 — 2026-12-26 — branch agent/queue/jobs-workday-count-unobservable

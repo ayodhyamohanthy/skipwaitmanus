@@ -1,0 +1,20 @@
+{
+  "id": "SEARCH-remote-in-redos-sink",
+  "title": "CodeQL alert 315 js/polynomial-redos is still open on the split inside inPlaceRemoteQuery (shared/jobsResults.ts), because 245d5dd2c bounded the company-slug regex and not this one; bound the query before the split and pin the pathological shape",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-remote-in-redos-sink.md",
+  "tier": 2,
+  "lane": "search-remote-in-redos-sink",
+  "branch": "agent/instinct/search-remote-in-redos-sink",
+  "status": "todo",
+  "syncedTo": "D-166",
+  "dependsOn": [],
+  "owns": [
+    "shared/jobsResults.ts",
+    "shared/jobsResults.test.ts",
+    "docs/plans/SEARCH-remote-in-redos-sink.md",
+    "docs/plans/tasks/1482-SEARCH-remote-in-redos-sink.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner instruction, 26 Dec 2026 13:59 IST: alert 315 is open, high, server/jobExplorerStore.ts:911, sink shared/jobsResults.ts splitting the search query on whitespace after the token pass; if 245d5dd2c does not cover that sink, queue it as its own fix that bounds the input before the split rather than after, with a test using the pathological shape - a query starting 'remote in ' followed by many doubled spaces. Checked: 245d5dd2c (merge of #4305) touches only shared/companies.ts and server/companyDirectoryContract.test.ts, the company-slug path from PR #4305, so it does not cover this sink; the alert's most recent instance is on refs/heads/main at a18e50931, created 2026-12-21T01:33:53Z, message 'This regular expression that depends on a user-provided value may run slow on strings starting with \\'remote in \\' and with many repetitions of \\'  \\''. The sink is inPlaceRemoteQuery in shared/jobsResults.ts, `query.trim().split(/\\\\s+/)`. The jobs-results path bounds q at SEARCH_QUERY_MAX = 200 (shared/search.ts:17) through jobsResultsQuerySchema (shared/jobsResults.ts:116) before the call at server/jobExplorerStore.ts:969, which is why the practical risk is low; unmeasured: the two call sites in server/search.ts (:1069, :1102) take a plain query: string and I did not trace whether every caller bounds it. Fix per packet: bound inside inPlaceRemoteQuery before the split so the guarantee travels with the function rather than with each caller, and pin the shape in a test. Baseline for the code_scanning rule: 148 open alerts, 12 critical / 122 high / 14 medium, read 26 Dec 14:00 IST, unchanged from 25 Dec 13:56. No threshold change, no revisit of whether CodeQL is required."
+}

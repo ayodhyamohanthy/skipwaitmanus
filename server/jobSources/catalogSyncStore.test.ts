@@ -285,6 +285,15 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
     // The board's own end still records the pass, whichever way the reader names it.
     expect(nextStoredEtag(atCap, { notModified: false, etag: null, passComplete: "end" }, NOW)).toBe(`done:${NOW.getTime()}`);
   });
+
+  it("keeps a whole pass landing after a cap end as the last pass (JOBS-workday-count-unobservable, D-1283)", () => {
+    // A cap end and a whole pass both leave their stamp; only the newer one is the last pass, and the listing must not
+    // keep calling a board capped after it was read whole since.
+    expect(boardEndedAtCap(`done:${NOW.getTime() - 1000}@cap:${NOW.getTime()}`)).toBe(true);
+    expect(boardEndedAtCap(`done:${NOW.getTime()}@cap:${NOW.getTime() - 1000}`)).toBe(false);
+    expect(boardEndedAtCap("done:1766551200000")).toBe(false);
+    expect(boardEndedAtCap("cursor:240@pass:2026-12-24T04:00:00.000Z")).toBe(false);
+  });
 });
 
 describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503 (5))", () => {
@@ -620,6 +629,37 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     expect(rows.find(row => row.id === 1001)?.dedupeKey).toBe(computeJobDedupeKey({
       companyId: 3, title: "Role 1", locations: [], rawLocation: "US - National", applyUrl: "https://careers.example.test/jobs/1",
     }));
+  });
+
+  // Measured on aleph (Ashby) at 12:50 on 26 Dec 2026: 23 postings, 20 of them stating workplaceType "Remote" with
+  // location "Americas", and all 23 stored "onsite" - this re-parse read the label, found no mode word in it, and
+  // wrote its default. The board's mode and the board's country both survive a 304.
+  it("keeps a board's own work mode and stated country when the location label names a region", async () => {
+    const row = storedJob(1, { rawLocation: "Americas", locations: '["United States"]', workMode: "remote" });
+    const ashby = { ...source, provider: "ashby" as const };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...ashby, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [seedRow(row)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.applyFetch(ashby, { notModified: true }, NOW)).applied).toBe(true);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["United States"]', workMode: "remote" });
+  });
+
+  // Lever states the mode in its payload but leaves the place to the label, so the places still re-parse and the
+  // mode does not: the same split, one field narrower.
+  it("still re-parses a board's places when only the mode is the board's to state", async () => {
+    const row = storedJob(1, { rawLocation: "Pune", locations: '["Poona"]', workMode: "remote" });
+    const lever = { ...source, provider: "lever" as const };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...lever, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [seedRow(row)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.applyFetch(lever, { notModified: true }, NOW)).applied).toBe(true);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune"]', workMode: "remote" });
   });
 });
 

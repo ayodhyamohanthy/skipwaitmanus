@@ -43,3 +43,4 @@ Not in scope: server routes, the accepted view's `resumeRemoved` line, `/queue`'
 ## Status
 
 - REFER-claimed-review-zero-files: todo — registered by the CEO review (docs only, D-1282); no build yet.
+- REFER-claimed-review-zero-files: re-synced to D-1289 (D-202) — new-provider-18/deepseekv4.1-flash-1214 · b234 — 2026-12-26 — read D-1280–D-1289 in full: D-1282 is this registration review and matches the packet; D-1281 (`REFER-request-verify-return`) and D-1286 (`REFER-otp-landing-repeat`) are sibling referrer rows on other files, and D-1280, D-1283–D-1285 and D-1287–D-1289 register or rule on other rows; none changes this packet's scope, owns or acceptance; no code change. `syncedTo: D-1289`.
