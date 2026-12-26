@@ -123,3 +123,8 @@ Not measured, and the row must not claim otherwise:
 
 Changing D-871, changing the validThrough derivation, touching the onsite block, inventing a country list for
 a posting that names none, and any change to what the page displays to a reader.
+
+## Status
+
+- SEO-remote-jobposting: in progress — DeepSeek V4.1 Flash 1214 · 02a4 — 2026-12-26 — branch agent/queue/seo-remote-jobposting
+
