@@ -318,11 +318,29 @@ function storedLocationsOf(text: string): string[] | null {
  * ("US - National", "Toro") clears the stale stored places instead of keeping them.
  * D-761: a stored row over the public contract maximum (20 places) is clamped and rewritten even when the raw
  * location yields no new places, so the oversized row is normalized without a schema migration.
+ *
+ * A board that states its own work mode owns that value, and this re-parse must not touch it (owner, 26 Dec 2026).
+ * `parseGreenhouseLocation` reads a label with no mode word in it as "onsite" - a default, not a statement - so a
+ * board whose location is a region ("Americas") and whose payload says `workplaceType: "Remote"` had its stored
+ * "remote" rewritten to "onsite" on every 304. Measured on aleph (Ashby) at 12:50 on 26 Dec 2026: 23 postings, all
+ * 23 stored "onsite", and the board's payload states `workplaceType: "Remote"` for 20 of them with
+ * `location: "Americas"`. That is a remote role advertised as onsite, and once the board's own country lands it is
+ * a United States jobLocation with no TELECOMMUTE - a false claim to Google rather than a missing one.
+ *
+ * The same holds for the place Ashby states in `address.postalAddress`: the stored country is the board's, not the
+ * parser's, so a re-parse of the location label must not replace or clear it. Lever states the mode too, but not
+ * the place, so only its mode is held.
  */
+const BOARD_STATES_MODE: ReadonlySet<string> = new Set(["ashby", "lever"]);
+/** Ashby states the country in `address.postalAddress`; its stored places are the board's, not the parser's. */
+const BOARD_STATES_PLACES: ReadonlySet<string> = new Set(["ashby"]);
+
 export function reparseStoredLocations(
-  source: { companyId: number; sourceId: number },
+  source: { companyId: number; sourceId: number; provider: string },
   stored: readonly StoredCatalogJob[],
 ): CatalogJobUpsert[] {
+  const boardStatesMode = BOARD_STATES_MODE.has(source.provider);
+  const boardStatesPlaces = BOARD_STATES_PLACES.has(source.provider);
   const changed: CatalogJobUpsert[] = [];
   for (const row of stored) {
     if (row.closedAt !== null) continue;
@@ -332,14 +350,14 @@ export function reparseStoredLocations(
     const clampedStored = storedPlaces === null ? null : clampCatalogLocations(storedPlaces);
     const storedOversized = storedPlaces !== null && clampedStored !== null && clampedStored.length !== storedPlaces.length;
     const keepsStoredPlaces = parsed === null || (parsedPlaces.length === 0 && isWorkModeOnlyLocation(row.rawLocation));
-    const locationsChanged = !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
-    const workModeChanged = parsed !== null && row.workMode !== parsed.workMode;
+    const locationsChanged = !boardStatesPlaces && !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
+    const workModeChanged = !boardStatesMode && parsed !== null && row.workMode !== parsed.workMode;
     if (!locationsChanged && !storedOversized && !workModeChanged) continue;
     const locations = locationsChanged ? parsedPlaces : storedOversized ? clampedStored : storedPlaces;
     if (locations === null) continue;
     changed.push({
       companyId: source.companyId, sourceId: source.sourceId, externalId: row.externalId, title: row.title,
-      rawLocation: row.rawLocation, locations, workMode: parsed ? parsed.workMode : row.workMode, department: row.department,
+      rawLocation: row.rawLocation, locations, workMode: boardStatesMode || parsed === null ? row.workMode : parsed.workMode, department: row.department,
       jobFunction: row.jobFunction, level: row.level, applyUrl: row.applyUrl, snippet: row.snippet,
       publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
       employmentType: row.employmentType, salaryMin: row.salaryMin, salaryMax: row.salaryMax,
@@ -703,7 +721,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           // JOBS-1930-location-reparse (D-595): a 304 is still the board's complete list, so re-parse rows stored
           // before a parser fix and write only those whose places or work mode changed.
           const stored = await readStoredJobs(tx, locked.id);
-          await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id }, stored), now, writeChunk);
+          await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id, provider: locked.provider }, stored), now, writeChunk);
           // A 304 is the board's complete list, unchanged: every posting on it was still there, so every open
           // stored row is a sighting. Without this the boards that answer 304 - most of them - keep the lastSeenAt
           // they were last written with, and the retire rule hides live postings on exactly the boards a sweep

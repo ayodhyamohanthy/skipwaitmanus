@@ -166,13 +166,20 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     if (!visible || variant !== "card" || place === "flow") return;
     const node = bannerRef.current;
     if (!node) return;
+    // CONSENT-dock-offset (owner, 26 Dec 2026): the body reserve cannot move a fixed dock. The job page's referral CTA
+    // lives in a full-screen dialog's bottom dock, and the sheet covered the top of the button on a 412-wide phone even
+    // with the reserve applied, because a fixed overlay ignores body padding. So the height is published as a custom
+    // property as well, and the dock offsets itself by it. One measurement, two consumers.
     const apply = () => {
       if (document.querySelector("[data-goal-bottom-bar]")) {
         document.body.style.paddingBottom = "";
+        document.documentElement.style.removeProperty("--sw-consent-height");
         return;
       }
       const height = Math.ceil(node.getBoundingClientRect().height);
       document.body.style.paddingBottom = height > 0 ? `${height + LIFT_GAP}px` : "";
+      if (height > 0) document.documentElement.style.setProperty("--sw-consent-height", `${height + LIFT_GAP}px`);
+      else document.documentElement.style.removeProperty("--sw-consent-height");
     };
     apply();
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);
@@ -182,6 +189,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       observer?.disconnect();
       window.removeEventListener("resize", apply);
       document.body.style.paddingBottom = "";
+      document.documentElement.style.removeProperty("--sw-consent-height");
     };
   }, [visible, variant, place]);
   useLayoutEffect(() => {
