@@ -161,6 +161,12 @@ Code facts (main `0c71289cb`):
   content, and the plain 400/403/404/413/415/422/429/503 answers.
 - **`scripts/llmsTxt.test.ts`**: pin the corrected acting sentence and the new route line beside
   the resume tests (`:421-441`).
+- **`scripts/live-qa-agent.mjs`**, **`scripts/liveQaAgent.mjs`**, **`scripts/liveQaAgent.test.ts`** and
+  **`scripts/liveQaJourneyContracts.mjs`** (the remaining acceptance leg, D-986 verification re-sync):
+  add the resume-autofill steps to the live QA agent mode — a PDF upload, the person's route and the
+  agent's route answering the same suggestions, 415 for a non-PDF, 404 for another person's
+  attachment, the shared 20/hour per-person budget with the 21st call answering 429 and `Retry-After`,
+  and the grant's audit events naming only the attachment id — with pure helper tests.
 - **This packet**: Status line and evidence.
 - **`docs/plans/tasks/1344-AGENT-ACT-resume-autofill.json`** and
   **`docs/plans/assignments.json`**: row state only.
