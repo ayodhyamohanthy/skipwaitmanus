@@ -371,6 +371,48 @@ async function radioProbe(page: Page, group: Locator): Promise<string> {
   return `RADIO PROBE :: ${lines.join(" | ")}`;
 }
 
+/**
+ * WHAT MOVES THE PAGE UNDER THE THUMB (owner question, 26 Dec 2026). The accept group scrolls the page about 260px in
+ * the half second after it appears, which is how a tap lands on the wrong thing. This records, in the page, every
+ * scroll event with its time and position, every `scrollIntoView` call with the element that made it, and the visual
+ * viewport height at each event - so "scroll-into-view on mount" and "the layout changed under a fixed anchor" are
+ * told apart by the page rather than guessed. Read-only: it never changes what the journey does.
+ */
+async function startScrollTrace(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const trace = { startedAt: performance.now(), scrolls: [] as string[], intoView: [] as string[], scrollTo: 0 };
+    (window as unknown as { __qaScrollTrace: typeof trace }).__qaScrollTrace = trace;
+    const stamp = () => Math.round(performance.now() - trace.startedAt);
+    const viewport = () => Math.round(window.visualViewport?.height ?? window.innerHeight);
+    window.addEventListener("scroll", () => {
+      if (trace.scrolls.length < 40) trace.scrolls.push(`${stamp()}ms y=${Math.round(window.scrollY)} vv=${viewport()}`);
+    }, { passive: true });
+    const originalIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function patched(this: Element, ...args: unknown[]) {
+      const element = this as HTMLElement;
+      if (trace.intoView.length < 20) {
+        trace.intoView.push(`${stamp()}ms ${element.tagName.toLowerCase()}${element.getAttribute("data-testid") ? `[${element.getAttribute("data-testid")}]` : ""} "${(element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24)}"`);
+      }
+      return (originalIntoView as (...rest: unknown[]) => void).apply(this, args);
+    } as typeof Element.prototype.scrollIntoView;
+    const originalScrollTo = window.scrollTo.bind(window);
+    (window as unknown as { scrollTo: typeof window.scrollTo }).scrollTo = ((...args: unknown[]) => {
+      trace.scrollTo += 1;
+      return (originalScrollTo as (...rest: unknown[]) => void)(...args);
+    }) as typeof window.scrollTo;
+  });
+}
+
+async function readScrollTrace(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const trace = (window as unknown as { __qaScrollTrace?: { scrolls: string[]; intoView: string[]; scrollTo: number } }).__qaScrollTrace;
+    if (!trace) return "no trace";
+    const first = trace.scrolls[0] ?? "none";
+    const last = trace.scrolls[trace.scrolls.length - 1] ?? "none";
+    return `scrollEvents=${trace.scrolls.length} first=${first} last=${last} scrollToCalls=${trace.scrollTo} intoView=[${trace.intoView.slice(0, 6).join(" ; ") || "none"}]`;
+  }).catch(() => "unreadable");
+}
+
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
@@ -680,6 +722,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     });
 
     await step(page, info, "accept", async () => {
+      const scrollTrace = Boolean((process.env.DEVICE_SCROLL_TRACE ?? "").trim());
+      if (scrollTrace) await startScrollTrace(page);
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
       await expect(group).toBeVisible({ timeout: STEP_TIMEOUT });
@@ -711,6 +755,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           await new Promise(resolve => setTimeout(resolve, 150));
           return box() === first ? "still" : first;
         }), { timeout: STEP_TIMEOUT, intervals: [200], message: "the accept panel stops moving" }).toBe("still");
+        if (scrollTrace) {
+          measured.taken.push({ name: "accept.scroll_trace", value: await readScrollTrace(page) });
+          measured.taken.push({ name: "accept.scroll_y_at_radio", value: String(await page.evaluate(() => Math.round(window.scrollY)).catch(() => -1)) });
+        }
         await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
         await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
       } catch (error) {
