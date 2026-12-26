@@ -40,6 +40,7 @@ import {
   placeFirstWorkModeQuery,
   placeOnlyJobQuery,
   roleRemotePlaceQuery,
+  remoteInPlace,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   splitEmploymentTypeQuery,
@@ -1093,6 +1094,38 @@ describe("SEARCH-role-remote-place-query (D-957): role-before-remote phrase cand
     "engineer in bengaluru",
   ])("leaves %j unchanged", query => {
     expect(roleRemotePlaceQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-remote-in-place (D-957, CodeQL alert 315): the place in a trailing remote-in location", () => {
+  it.each([
+    ["remote in india", "india"],
+    ["REMOTE IN New York", "New York"],
+    ["remote  in india", "india"],
+    ["remote in  bengaluru", "bengaluru"],
+    ["remote\tin\u00a0pune", "pune"],
+  ] as const)("reads %j as place %j", (location, place) => {
+    expect(remoteInPlace(location)).toBe(place);
+  });
+
+  it.each([
+    "remote in",
+    "remote india",
+    "remote injapan",
+    "india",
+    "remote in  ",
+    "remote in india\n",
+    "remote in in\ndia",
+    "",
+  ])("returns null for %j", location => {
+    expect(remoteInPlace(location)).toBeNull();
+  });
+
+  it("stays linear on the alert's pathological whitespace run (CodeQL js/polynomial-redos alert 315)", () => {
+    const startedAt = Date.now();
+    expect(remoteInPlace(`remote in ${" ".repeat(20_000)}\n`)).toBeNull();
+    expect(remoteInPlace(`remote in ${"  ".repeat(10_000)}`)).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
   });
 });
 

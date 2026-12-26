@@ -21411,7 +21411,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-1290",
       "dependsOn": [
         "PERF-phone-budget-2500-next"
       ],
@@ -38314,6 +38314,7 @@
       "owns": [
         ".github/workflows/deploy-pages.yml",
         "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
         "docs/plans/PROCESS-api-schema-skew-guard.md",
         "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
         "docs/plans/assignments.json"
@@ -38594,7 +38595,7 @@
       "tier": 2,
       "syncedTo": "D-1165",
       "lane": "suspended-signin-ios-form",
-      "branch": "agent/instinct/suspended-signin-ios-form",
+      "branch": "agent/instinct/suspended-signin-ios-form-20261226",
       "status": "todo",
       "dependsOn": [],
       "owns": [
