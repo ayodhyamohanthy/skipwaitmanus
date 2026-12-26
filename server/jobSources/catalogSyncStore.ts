@@ -23,6 +23,21 @@ export const JOB_CATALOG_FAILING_RETRY_MS = 20 * 60 * 60_000;
  * A run starts no board after this long (JOBS-catalog-sync-scale, D-503). Four minutes, with one lane per
  * provider, re-reads about 1,500 unchanged Greenhouse or Ashby boards and 240 Lever boards (one a second) an hour.
  */
+/**
+ * The sweep's per-window pot, with a measured warning against raising it to fix a coverage number.
+ *
+ * 26 Dec 2026: a window that reaches only 10 to 14 of roughly 660 boards looks like a small pot, and it was read
+ * that way for an hour. It was not. Measured on one 56-board method across four windows: 22:00 and 23:00 reached
+ * 14 and 13 boards while every board's forced full read was being discarded by the snapshot comparison, so those
+ * boards' lastFetchedAt never moved, the oldest-first queue handed the same head to the next window, and each
+ * window spent its pot on the same boards. The 00:00 window, the first tick after that fix deployed and therefore
+ * a cold container, reached 10. Once the writes landed the queue drained in a single window: an independent scan
+ * of all 875 companies found 715 boards at the 01:00:24Z stamp against 757 with a source (94%), and a 55-board
+ * sample of slugs never read before showed 54 of them at exactly that stamp, postings included.
+ *
+ * So the pot was never the constraint; a discarded publication was. Do not raise this constant to fix a coverage
+ * number, and measure a full window after any change to the read path before concluding that it should move.
+ */
 export const JOB_CATALOG_SYNC_BUDGET_MS = 4 * 60_000;
 export const JOB_CATALOG_SYNC_BATCH = 2000;
 /** Jobs one INSERT statement carries, and row ids one closing UPDATE names. */
