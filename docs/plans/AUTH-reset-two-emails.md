@@ -87,3 +87,11 @@ legal-text change. The first fault (`AUTH-reset-link-preflight`) is a separate r
 - 19 Dec 2026: registered by CEO review D-745 (Kimi k3.1 pro · 6381) under D-200; docs-only carrier,
   status `owner` — waits for `AUTH-reset-link-preflight` (D-643, PR #3486) to land live and for the
   owner's WorkOS dashboard change and its proof.
+- AUTH-reset-two-emails: in progress — Claude Code · 8972 — 2026-12-19 — branch
+  agent/queue/auth-reset-two-emails — built ahead of the owner hold (D-399): the packet decides no code
+  and nothing else can be built before the dashboard step, so this carrier and `syncedTo` are the only
+  changes. Question for the owner (D-434): after `AUTH-reset-link-preflight` is live, please set the
+  WorkOS dashboard Password reset URL to `https://skipwait.me/reset-password` and switch off WorkOS's
+  own password-reset email, then reply with the date it was done and which controlled seeker account
+  and readable inbox the proof may use (do not put an address in this public repo); the row stays
+  `owner` until then.
