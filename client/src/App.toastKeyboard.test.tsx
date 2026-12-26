@@ -3,7 +3,7 @@
 // focus to the skip link after the toast list and forward Tab looped forever. The toast region
 // now follows the routed page; Tab reaches page controls while the toast stays visible.
 import type { ReactNode } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -41,8 +41,7 @@ describe("app toast focus order", () => {
     render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
     const giveReferral = await screen.findByRole("button", { name: /Give a referral/i }, { timeout: 10_000 });
     // PERF-phone-budget-2500-next: the toaster mounts after the route's first paint (DeferredMount).
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 2000)); });
-    expect(document.querySelector('section[aria-label^="Notifications"]')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('section[aria-label^="Notifications"]')).toBeTruthy(), { timeout: 4000 });
     act(() => {
       toast.error("We couldn't reach SkipWait to finish Google sign-in. Check your connection and try again.", {
         action: { label: "Other ways to sign in", onClick: () => {} },

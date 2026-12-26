@@ -16,6 +16,8 @@ import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from 
 import { GROUP_PLAN_PAGES_ENABLED } from "./groupPlanPages";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
 import { EXPLORE_ROUTE_META, QUEUE_ROUTE_META, REFERRER_HOME_ROUTE_META } from "./signedInRouteMeta";
+import { SITE_ORIGIN } from "./siteOrigin";
+export { SITE_ORIGIN };
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -35,8 +37,6 @@ export type PublicRoute = {
   /** Set on localized pages: drives <html lang>, the localized breadcrumb label and hreflang. */
   readonly lang?: "hi" | "es" | "pt-BR";
 };
-
-export const SITE_ORIGIN = "https://skipwait.me";
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/", title: LANDING_TITLE, description: LANDING_SUMMARY, changefreq: "daily", priority: "1.0" },

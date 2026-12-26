@@ -297,13 +297,13 @@ describe("ROUTE_SHELL_MODULES", () => {
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
-    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => import\("\.\/pages\/UnifiedInbox"\)\)/);
-    expect(app).toMatch(/<Route path="\/inbox">\s*<AppShell><UnifiedInbox \/><\/AppShell>/);
+    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => Promise\.all\(\[import\("\.\/components\/AppShell"\), import\("\.\/pages\/UnifiedInbox"\)\]\)/);
+    expect(app).toMatch(/<Route path="\/inbox" component=\{UnifiedInbox\} \/>/);
     // PERF-phone-budget-2500-next: UnifiedInbox imports GoalInbox statically behind its Suspense fallback so
     // /inbox has one page chunk and one lazy boundary instead of two.
     expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/import GoalInbox from "\.\/goal\/inbox\/GoalInbox"/);
-    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
-    expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
+    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => Promise\.all\(\[import\("\.\/components\/AppShell"\), import\("\.\/pages\/ReferrerHome"\)\]\)/);
+    expect(app).toMatch(/<Route path="\/referrer-home" component=\{ReferrerHome\} \/>/);
     expect(app).toMatch(/const SignIn = lazy\(\(\) => import\("\.\/pages\/SignIn"\)\)/);
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);

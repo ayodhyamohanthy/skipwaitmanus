@@ -45,7 +45,10 @@ const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Work = lazy(() => import("./pages/Work"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
-const ReferrerHome = lazy(() => import("./pages/ReferrerHome"));
+// PERF-phone-budget-2500-next: one route boundary that loads the shell and page together and renders them
+// synchronously, instead of two nested lazy boundaries (AppShell's chunk, then the page's chunk) that
+// committed a fallback in between and cost the route an extra render round on a slow phone.
+const ReferrerHome = lazy(() => Promise.all([import("./components/AppShell"), import("./pages/ReferrerHome")]).then(([{ AppShell }, { default: Page }]) => ({ default: function ReferrerHomeRoute() { return <AppShell><Page /></AppShell>; } })));
 const Invite = lazy(() => import("./pages/Invite"));
 const ReferrerSetup = lazy(() => import("./pages/ReferrerSetup"));
 const Safety = lazy(() => import("./pages/Safety"));
@@ -130,7 +133,8 @@ const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
 const MyCompanyInbox = lazy(() => import("./pages/MyCompanyInbox"));
 const ReferralConversation = lazy(() => import("./pages/ReferralConversation"));
-const UnifiedInbox = lazy(() => import("./pages/UnifiedInbox"));
+// PERF-phone-budget-2500-next: same single route boundary as /referrer-home (see above).
+const UnifiedInbox = lazy(() => Promise.all([import("./components/AppShell"), import("./pages/UnifiedInbox")]).then(([{ AppShell }, { default: Page }]) => ({ default: function InboxRoute() { return <AppShell><Page /></AppShell>; } })));
 const AdminFlowHealth = lazy(() => import("./pages/AdminFlowHealth"));
 const AdminTokenRecovery = lazy(() => import("./pages/AdminTokenRecovery"));
 const AdminPaymentsReview = lazy(() => import("./pages/AdminPaymentsReview"));
@@ -234,9 +238,7 @@ function Router() {
             <AppShell><Work /></AppShell>
           </Route>
           <Route path="/p/:handle" component={PublicProfile} />
-          <Route path="/referrer-home">
-            <AppShell><ReferrerHome /></AppShell>
-          </Route>
+          <Route path="/referrer-home" component={ReferrerHome} />
           <Route path="/referrer/find-candidates">
             {REFERRER_SEARCH_ENABLED ? <AppShell><FindCandidates /></AppShell> : <NotFound />}
           </Route>
@@ -336,9 +338,7 @@ function Router() {
           <Route path="/drives/new">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalCreateDrive /></AppShell> : <NotFound />}
           </Route>
-          <Route path="/inbox">
-            <AppShell><UnifiedInbox /></AppShell>
-          </Route>
+          <Route path="/inbox" component={UnifiedInbox} />
           <Route path="/queue" component={MyCompanyInbox} />
           <Route path="/settings">
             <AppShell><Settings /></AppShell>
