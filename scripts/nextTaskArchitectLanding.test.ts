@@ -112,7 +112,7 @@ describe("the printed packet landing step (D-190, D-183)", () => {
 
   it("keeps main's rows, adds only the packet's, and validates before landing", () => {
     for (const text of [renderPick(landPick, ctx), renderPick({ ...landPick, kind: "continue", of: "land" }, ctx)]) {
-      expect(text).toContain("keep every row main has unchanged and add only the packet's rows (D-183)");
+      expect(text).toContain("keep every row main has unchanged; a new row goes in docs/plans/tasks/<number>-<id>.json");
       expect(text).toContain("validateAssignments");
       expect(text).toContain("vitest run scripts/");
       expect(text).toContain("You must not have written this packet");
