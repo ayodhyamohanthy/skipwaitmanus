@@ -973,7 +973,7 @@ const REFERRAL_REFUND_RULES: Guide = {
       ],
       points: [
         "If no employee ever looks at my request, do I get my money back to the card I paid with, and how long does that take?",
-        "Is the refund a card refund or a credit balance, and does the credit expire?",
+        "Is the refund a card refund or a balance on the service, and does that balance expire?",
         "What event starts the refund window: when I send the request, when an employee accepts it, or when the referral is submitted?",
         "If an employee accepts and then does nothing, is that treated as submitted or as unsubmitted?",
         "Can I withdraw a request nobody has claimed, and is the charge returned if I do?",
@@ -987,7 +987,7 @@ const REFERRAL_REFUND_RULES: Guide = {
       points: [
         "Nothing is charged when nobody ever sees the request.",
         "The rule names the event that starts the clock, not just the number of days.",
-        "A credit balance is labelled as a credit balance, not as a refund.",
+        "A balance on the service is labelled as a balance, not as a refund.",
         "An unclaimed request can be withdrawn, and withdrawing it returns the charge.",
         "The page says in public what happens to your resume if you leave.",
       ],
@@ -1004,12 +1004,12 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       question: "What happens if nobody refers me on a referral site?",
       answer:
-        "It depends on where that service attaches its charge. If it charges when you send, the money is gone unless it refunds you. If it reserves the amount and takes it only when an employee accepts, silence costs you nothing. Ask which one it is, in writing, before you pay.",
+        "It depends on where that service attaches its charge. If it charges when you send, the money is gone unless it refunds you. If it reserves the amount and takes it only once an employee accepts, silence costs you nothing. Ask which one it is, in writing, before you pay.",
     },
     {
       question: "Is a refund to a wallet the same as a refund?",
       answer:
-        "No. A wallet refund is credit that can usually only be spent on that service, and it may expire. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
+        "No. A wallet refund is a balance that can usually only be spent on that service, and it may expire. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
     },
     {
       question: "When is a referral request actually charged?",
@@ -1019,7 +1019,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       question: "What should I ask a referral service before paying?",
       answer:
-        "Five things: what happens to my money if nobody looks at my request, whether the refund is a card refund or expiring credit, which event starts the refund window, how an employee accepting and then doing nothing is treated, and whether I can withdraw an unclaimed request for a refund.",
+        "Five things: what happens to my money if nobody looks at my request, whether the refund is a card refund or an expiring balance, which event starts the refund window, how an employee accepting and then doing nothing is treated, and whether I can withdraw an unclaimed request for a refund.",
     },
     {
       question: "Does skipwait.me refund a request nobody answers?",
