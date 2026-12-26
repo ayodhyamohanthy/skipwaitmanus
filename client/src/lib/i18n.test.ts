@@ -73,9 +73,10 @@ describe("D-093 i18n store", () => {
   it("lets a chosen language win over the route's own", () => {
     window.history.pushState({}, "", "/pt-br");
     document.documentElement.lang = "pt-BR";
-    setLanguage("hi");
+    // es is a reviewed, storable choice; hi is not visible yet, so it would be ignored by the store and prove nothing.
+    setLanguage("es");
     const { unmount } = renderHook(() => useT());
-    expect(document.documentElement.lang).toBe("hi");
+    expect(document.documentElement.lang).toBe("es");
     unmount();
     window.history.pushState({}, "", "/");
     globalThis.localStorage?.clear();
