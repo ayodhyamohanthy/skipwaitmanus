@@ -1057,3 +1057,21 @@ opens two PRs from main, in the order it wants them merged. A lane that finds it
 main closes the PR and says which merge carried them, rather than merging a head that is already an
 ancestor: a merged PR whose merge commit is its own head is indistinguishable from a bypass when someone
 reads it later, and the next person to read it will spend the same hour deciding whether to trust main.
+
+## Re-read the tree before you commit (owner, 26 Dec 2026)
+
+An index that still holds a pre-landing copy of work main has already taken will commit a revert, and the
+revert passes review because it looks like ordinary code. Three stale hunks in one commit is not a slip:
+it is a workflow that cannot detect itself.
+
+Two near-misses on 26 Dec, both in one commit whose message described neither. A ClaimedReview hunk
+re-added the "A document is needed before approving this request." guard and replaced the test that
+asserts a referrer can still approve after vouch and ethics; main had already taken that work as
+c94c91214, so merging it would have reverted a landed decision and deleted the assertions that protect
+it. An ExploreCompany hunk carried a pre-landing copy of the catalogue fallback, which rendered the
+presence line twice - "Request now · goes to Example Works employees as they join" appeared twice in
+the DOM - and that fallback had already landed as #5771.
+
+Read what is staged, not what you meant to stage: `git status` and `git diff --cached --stat` before every
+commit. If the staged set holds a file you did not open in this session, it is another lane's work or an
+older copy of it. Unstage it, or name the row it belongs to in the commit message.

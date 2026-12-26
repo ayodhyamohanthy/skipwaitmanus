@@ -310,19 +310,54 @@ async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPag
 /** PERF-job-page-description-lcp (D-1214): one bounded best-effort read of the job's full description.
  * A failure, timeout or malformed answer returns null and the page keeps the snippet; it never breaks the page. */
 const DESCRIPTION_READ_TIMEOUT_MS = 2000;
+/** PERF-jobs-description-cache (owner, 26 Dec 2026): the copy of the last good answer, kept per job URL. */
+const DESCRIPTION_COPY_MAX_AGE_S = 3600;
+/** The edge cache's shape, typed here so this function needs no runtime-specific ambient types. */
+type DescriptionCache = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+function descriptionCache(): DescriptionCache | undefined {
+  try { return (globalThis as unknown as { caches?: { default?: DescriptionCache } }).caches?.default; } catch { return undefined; }
+}
+/**
+ * One in twenty job pages used to be served with no description at all: the read above is bounded at 2s and returns
+ * null when it is exceeded, and the page then renders the snippet only. Measured 26 Dec 2026 by sampling 20
+ * cache-busted loads: 19 at 72,596 bytes carrying the description, 1 at 57,673 bytes carrying none, and for that
+ * load the description only arrives from the client fetch - the shape of the worst LCP run on this page.
+ *
+ * So the last good answer for a job URL is kept at the edge and served when this read is slow or fails. A stale
+ * description the API itself published is a far better page than no description, and a copy that cannot be read
+ * simply falls through to today's behaviour.
+ */
 async function readDescription(api: Fetcher | undefined, url: string): Promise<JobDescriptionResponse | null> {
+  const cache = descriptionCache();
   try {
     const init: RequestInit = {
       headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
       signal: AbortSignal.timeout(DESCRIPTION_READ_TIMEOUT_MS),
     };
     const response = await (api ? api.fetch(url, init) : fetch(url, init));
-    if (!response.ok) return null;
-    const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+    if (response.ok) {
+      const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
+      if (parsed.success) {
+        try {
+          void cache?.put(new Request(url), new Response(JSON.stringify(parsed.data), {
+            headers: { "content-type": "application/json", "cache-control": `max-age=${DESCRIPTION_COPY_MAX_AGE_S}` },
+          }));
+        } catch { /* the copy is an optimisation, never a failure */ }
+        return parsed.data;
+      }
+    }
+  } catch { /* fall through to the copy */ }
+  try {
+    const copy = await cache?.match(new Request(url));
+    if (copy) {
+      const parsed = jobDescriptionResponseSchema.safeParse(await copy.json());
+      if (parsed.success) return parsed.data;
+    }
+  } catch { /* nothing cached */ }
+  return null;
 }
 
 const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
