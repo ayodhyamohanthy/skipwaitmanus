@@ -420,6 +420,27 @@ export function roleRemotePlaceQuery(query: string): { query: string } | null {
 }
 
 /**
+ * D-957: the place in a trailing "remote in <place>" location ("remote in india" -> "india") for the
+ * role-before-remote phrase. Equivalent to /^remote\s+in\s+(.+)$/i, but linear where CodeQL
+ * js/polynomial-redos alert 315 flagged the quantified \s+ next to .+ as quadratic on a long run of
+ * whitespace ending in a newline. A whitespace-only tail is null (the old regex returned one space,
+ * which is never a known place). The caller confirms the place with the gazetteer.
+ */
+export function remoteInPlace(location: string): string | null {
+  if (location.slice(0, 6).toLowerCase() !== "remote") return null;
+  let at = 6;
+  while (at < location.length && /\s/.test(location[at]!)) at += 1;
+  if (at === 6 || location.slice(at, at + 2).toLowerCase() !== "in") return null;
+  at += 2;
+  const afterIn = at;
+  while (at < location.length && /\s/.test(location[at]!)) at += 1;
+  if (at === afterIn) return null;
+  const rest = location.slice(at);
+  if (!rest || /[\r\n\u2028\u2029]/.test(rest)) return null;
+  return rest;
+}
+
+/**
  * D-857: a place-first hybrid or onsite phrase — the place words before the phrase, when the phrase
  * leaves no role words ("bengaluru hybrid jobs", "new york onsite roles", "bengaluru hybrid openings",
  * "bengaluru in office jobs"). Null when the phrase carries role words ("bengaluru hybrid engineer",
