@@ -947,7 +947,7 @@ const REFERRAL_REFUND_RULES: Guide = {
       ],
       points: [
         "Charged on send. If a service charges when you send, you have paid for distribution and not for a referral: nobody has read anything, and the money is gone unless the service refunds it.",
-        "Reserved on send, taken on acceptance. If the amount is held when you send and captured only when an employee accepts, silence costs you nothing.",
+        "Reserved on send, taken on acceptance. If the amount is held when you send and captured only once an employee accepts, silence costs you nothing.",
         "Charged on submission. If the charge follows the referral itself, you pay only when a person has acted, and silence costs nothing.",
         "A membership with included requests. If the fee is recurring and the requests are bundled, the question moves to what happens to the ones you do not use before renewal.",
       ],
