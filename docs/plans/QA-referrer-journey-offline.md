@@ -9,7 +9,7 @@
 `JOURNEY-referrer-10` is `todo` on `agent/queue/journey-referrer-10-acceptance-20261225-20261226` with all five dependencies done. The notes of 25-26 Dec 2026 (D-1251, PR #5601, Buffy · 3127) record (c) as unverified: the component-level error/offline tests pass (7 files / 194 tests) but the live `referrer-journey` mode has no offline/error step, and no open row owns the runner script.
 
 - `scripts/live-qa-referrer-journey.mjs:18` imports only `PHONE, evaluateBudget, throttleSlow4G` from `./liveQaNetwork.mjs`; the runner has no `setOffline` and no offline/error step.
-- The seeker mode has the pattern: `scripts/live-qa-seeker-journey.mjs:224-236` runs `offline-draft` (disconnect, press Send, reconnect) and checks `scripts/liveQaNetwork.mjs:25` `offlineProblems`.
+- The seeker mode has the pattern: `scripts/live-qa-seeker-journey.mjs:224-231` runs `offline-draft` (disconnect, press Send, reconnect) and checks `scripts/liveQaNetwork.mjs:25` `offlineProblems`.
 - The screens already carry the states the step proves: the app-wide "You're offline." notice (`client/src/components/goal/wrapper/GoalNotice.tsx`), Inbox's "You're offline. Reading still works; new messages load when you're back." and "Try again" (`client/src/pages/goal/inbox/GoalInbox.tsx:186,193,205`) and `GoalErrorState` with a retry on the referrer pages (`client/src/pages/goal/referrer/GoalReferrer.tsx:233,317,473`).
 - No open row owned `scripts/live-qa-referrer-journey.mjs`: the 69 open rows checked 27 Dec 2026; only the done rows `QA-referrer-journey-live` and `REFER-honest-vouch` list it.
 
