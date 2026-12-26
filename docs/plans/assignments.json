@@ -36860,7 +36860,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-real-device-paint.md",
       "tier": 2,
-      "syncedTo": "D-1222",
+      "syncedTo": "D-1290",
       "lane": "explore-real-device-paint",
       "branch": "agent/queue/explore-real-device-paint-20261224-20261226",
       "status": "todo",
@@ -38838,7 +38838,7 @@
       "lane": "edge-app-shell-status",
       "branch": "agent/queue/edge-app-shell-status",
       "status": "todo",
-      "syncedTo": "D-1283",
+      "syncedTo": "D-1289",
       "dependsOn": [],
       "owns": [
         "functions/_middleware.ts",
