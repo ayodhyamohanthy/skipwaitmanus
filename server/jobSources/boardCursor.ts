@@ -118,12 +118,17 @@ export function boardReadWholeEver(etag: string | null | undefined): boolean {
 }
 
 /**
- * Whether the last pass over this board ended at a provider's ceiling. Such a board is not whole: the provider reported
- * its cap, and a board of exactly the cap cannot be told from a truncated one. The company page reads this so a cleared
- * cursor cannot become a completeness claim (owner, 25 Dec 2026).
+ * Whether the last pass over this board ended at our reader's posting cap (D-1283: the cap is ours, not the provider's).
+ * Such a board is not whole: a board of exactly the cap cannot be told from a truncated one. The company page reads
+ * this so a cleared cursor cannot become a completeness claim (owner, 25 Dec 2026), and the listing carries it as
+ * `passEndedAt: "cap"` (JOBS-workday-count-unobservable, D-1283).
+ *
+ * A whole pass landing after a cap end is the later pass: both stamps stay on the row, and only the newer one is the
+ * last pass. So the cap end counts only while no whole pass has landed since it.
  */
 export function boardEndedAtCap(etag: string | null | undefined): boolean {
-  return boardPassOf(etag).capAt !== null;
+  const pass = boardPassOf(etag);
+  return pass.capAt !== null && (pass.wholePassAt === null || pass.capAt > pass.wholePassAt);
 }
 
 /**

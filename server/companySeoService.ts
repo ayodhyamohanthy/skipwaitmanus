@@ -14,7 +14,7 @@ import {
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
 import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
-import { COMPANY_SEO_OPEN_FRESH_MS, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
+import { COMPANY_SEO_OPEN_FRESH_MS, COMPANY_SEO_SOURCE_FAILURES, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
 import type { CompanySeoStore, CompanySeoStoredSnapshot } from "./companySeoStore";
 import type { CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import { companySeoPublicationFromSnapshot } from "./sitemapRoutes";
@@ -86,13 +86,14 @@ export function notFoundDocument(nowMs: number): CompanySeoDocument {
   });
 }
 
-function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument {
+function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number, reason?: CompanySeoSourceFailure): CompanySeoDocument {
   return createCompanySeoDocumentSchema(() => nowMs).parse({
     version: 1, state: "unavailable", identity, canonicalPath: canonicalOf(identity), name, officialWebsite: officialWebsiteOf(identity.domain),
     jobs: [], sources: [], checkedAt: null, total: null, truncated: false,
     generatedAt: iso(nowMs), validUntil: iso(nowMs + COMPANY_SEO_FAILURE_TTL_MS),
-    digest: digestOf({ state: "unavailable", identity, name }), indexable: false, presence,
+    digest: digestOf({ state: "unavailable", identity, name, ...(reason ? { reason } : {}) }), indexable: false, presence,
     ...(demand !== undefined && identity.kind === "directory" ? { demand } : {}),
+    ...(reason ? { reason } : {}),
   });
 }
 
@@ -133,6 +134,9 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
   const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
   const refreshFailures = new Map<string, number>();
+  // COMPANY-seo-unavailable-reason: the closed code of the last failure for this domain, so the document a visitor
+  // gets while it is failing says why. Not persisted: it is the reason of the last attempt this process saw.
+  const lastFailureReason = new Map<string, CompanySeoSourceFailure>();
   // Names discovery proved for a domain, so a failed board read still says whose page it is (bounded, oldest out).
   const provenNames = new Map<string, string>();
   const rememberName = (domain: string, name: string) => {
@@ -208,6 +212,8 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     const failed = (outcome: string) => {
       const streak = (refreshFailures.get(key) ?? 0) + 1;
       refreshFailures.set(key, streak);
+      const code = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
+      if (code && (COMPANY_SEO_SOURCE_FAILURES as readonly string[]).includes(code)) lastFailureReason.set(key, code as CompanySeoSourceFailure);
       // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
       const reportable = streak % COMPANY_SEO_STUCK_AFTER === 0;
       // The outcome already names the closed code ("unavailable:read_failed"); keep it on the event so a captured
@@ -219,6 +225,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       result => {
         if (typeof result === "string" && result.startsWith("unavailable")) { failed(result); return; }
         refreshFailures.delete(key);
+        lastFailureReason.delete(key);
         record({ event: "refresh", outcome: result, kind: target.kind });
       },
       () => failed("error"),
@@ -298,7 +305,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     // document still says state "unavailable", indexable false and no-store, and the lookup event still records
     // outcome "unavailable" with its door, so a thin page is countable in our logs and can never pass for a real one.
     const status = 200;
-    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
+    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs, lastFailureReason.get(target.identity.domain)) };
   }
 
   return {
