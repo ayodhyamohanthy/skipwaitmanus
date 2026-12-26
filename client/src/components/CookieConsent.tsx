@@ -171,14 +171,14 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     // with the reserve applied, because a fixed overlay ignores body padding. So the height is published as a custom
     // property as well, and the dock offsets itself by it. One measurement, two consumers.
     const apply = () => {
-      if (document.querySelector("[data-goal-bottom-bar]")) {
-        document.body.style.paddingBottom = "";
-        document.documentElement.style.removeProperty("--sw-consent-height");
-        return;
-      }
+      // CONSENT-overlap-bar (owner, 26 Dec 2026): a page with its own bottom bar already reserves that space, so the
+      // body reserve is skipped there - but the published band must still happen. Clearing it on this branch is what
+      // put the job page's referral CTA back under the card: the app nav satisfies the bar selector as soon as it
+      // mounts, and the dock that offsets itself by the band was then told the band was zero.
+      const hasBottomBar = Boolean(document.querySelector("[data-goal-bottom-bar]"));
       const box = node.getBoundingClientRect();
       const height = Math.ceil(box.height);
-      document.body.style.paddingBottom = height > 0 ? `${height + LIFT_GAP}px` : "";
+      document.body.style.paddingBottom = !hasBottomBar && height > 0 ? `${height + LIFT_GAP}px` : "";
       // The dock needs the whole band the sheet covers, not the sheet's own height: the sheet sits above the
       // viewport's bottom edge (its own bottom offset and the safe-area inset), so a reserve of height + gap left
       // the job page's CTA 15px under the card at 390. Measured from the sheet's top to the viewport's bottom.
@@ -186,13 +186,27 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       if (covered > 0) document.documentElement.style.setProperty("--sw-consent-height", `${covered}px`);
       else document.documentElement.style.removeProperty("--sw-consent-height");
     };
+    // CONSENT-overlap-move (owner, 26 Dec 2026): a ResizeObserver watches size, and the sheet moves without
+    // resizing when the app nav mounts under it and the sheet lifts 56px. The band then stayed at the value measured
+    // while the sheet was flush with the viewport bottom - 145 instead of 201 at 390x844, 23px of the CTA under the
+    // card. So the same measurement runs again when the document's structure changes or the sheet's position does,
+    // coalesced into one frame so a burst of mutations costs one measurement.
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; apply(); });
+    };
     apply();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
     observer?.observe(node);
-    window.addEventListener("resize", apply);
+    const mutations = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(schedule);
+    mutations?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-goal-bottom-bar"] });
+    window.addEventListener("resize", schedule);
     return () => {
       observer?.disconnect();
-      window.removeEventListener("resize", apply);
+      mutations?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
       document.body.style.paddingBottom = "";
       document.documentElement.style.removeProperty("--sw-consent-height");
     };
