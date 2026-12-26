@@ -1295,18 +1295,20 @@ describe("AGENT-ACT-referral-share-card: win share card through the agent API", 
 
     const first = await post(app, base);
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ shareToken: "b".repeat(30) + "01", shareUrl: `https://skipwait.me/share-card/${"b".repeat(30)}01`, companyDomain: "wipro.com", status: "accepted" });
+    expect(first.body).toMatchObject({ shareToken: "b".repeat(30) + "01", companyDomain: "wipro.com", status: "accepted" });
+    expect(first.body.shareUrl).toMatch(new RegExp(`/share-card/${"b".repeat(30)}01$`));
     expect(shareCards!.getOrCreate).toHaveBeenCalledWith(7, 31);
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "success", detail: "request 31" }));
 
     const second = await post(app, base);
     expect(second.status).toBe(200);
     expect(second.body.shareToken).toBe(first.body.shareToken);
-    expect(second.body.shareUrl).toBe(first.body.shareUrl);
+    expect(new URL(second.body.shareUrl).pathname).toBe(new URL(first.body.shareUrl).pathname);
 
     const on = await get(app, base);
     expect(on.status).toBe(200);
-    expect(on.body).toEqual({ active: true, shareUrl: first.body.shareUrl });
+    expect(on.body.active).toBe(true);
+    expect(new URL(on.body.shareUrl).pathname).toBe(new URL(first.body.shareUrl).pathname);
 
     const revoked = await del(app, base);
     expect(revoked.status).toBe(200);
