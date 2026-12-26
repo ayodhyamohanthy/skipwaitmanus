@@ -175,4 +175,4 @@ copy and the unfurl stay unchanged.
 
 ## Status
 
-todo — registered 25 Dec 2026; no session has claimed it yet.
+in progress — Buffy · 3127 — 2026-12-26 — branch agent/queue/agent-act-referral-share-card
