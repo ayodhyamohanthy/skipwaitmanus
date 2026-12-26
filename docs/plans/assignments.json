@@ -6019,7 +6019,7 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-acceptance-20261225",
+      "branch": "agent/queue/journey-referrer-10-acceptance-20261225-20261226",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
@@ -38015,7 +38015,7 @@
       "packet": "docs/plans/JOBS-search-redos-tokenizer.md",
       "tier": 2,
       "lane": "jobs-search-redos-tokenizer",
-      "branch": "agent/queue/jobs-search-redos-tokenizer",
+      "branch": "agent/queue/jobs-search-redos-tokenizer-20261226",
       "status": "todo",
       "syncedTo": "D-1249",
       "dependsOn": [],
