@@ -468,6 +468,25 @@ async function readScrollTrace(page: Page): Promise<string> {
   }).catch(() => "unreadable");
 }
 
+/**
+ * THE COOKIE BAR SITS ON TOP OF THE ACCEPT PANEL (run 51977260517). On a session with no consent choice stored, the
+ * floating consent card (role=dialog, data-cookie-consent, fixed bottom, z-60) intercepts the pointer over the accept
+ * group's own checkbox: Playwright reported a <p> inside it blocking the click, and the step died there rather than at
+ * the radio. A person sees the same thing - a first-time referrer has to clear the bar before the accept controls take
+ * a tap. This clears it the way a person does, records which button it used, and never hides a bar that is absent.
+ */
+async function dismissCookieConsent(page: Page): Promise<string> {
+  const dialog = page.locator('[data-cookie-consent="true"]').first();
+  if (!(await dialog.isVisible().catch(() => false))) return "absent";
+  const choice = dialog.getByRole("button", { name: /essential|necessary|dismiss|got it|^ok$|accept/i }).first();
+  const label = (await choice.textContent({ timeout: 5_000 }).catch(() => ""))?.trim() ?? "";
+  if (await choice.isVisible().catch(() => false)) {
+    await choice.click({ timeout: 10_000 }).catch(() => {});
+  }
+  const gone = await expect(dialog).toBeHidden({ timeout: 10_000 }).then(() => true).catch(() => false);
+  return `dismissed with "${label || "no button found"}"${gone ? "" : " (still visible)"}`;
+}
+
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
@@ -777,6 +796,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     });
 
     await step(page, info, "accept", async () => {
+      measured.taken.push({ name: "accept.cookie_consent", value: await dismissCookieConsent(page) });
       const scrollTrace = Boolean((process.env.DEVICE_SCROLL_TRACE ?? "").trim());
       if (scrollTrace) await startScrollTrace(page);
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
