@@ -1,6 +1,6 @@
 # QA-referrer-journey-offline: a live signed-in offline/error step in the referrer-journey Live QA mode
 
-**Registration · 27 Dec 2026 · `todo` · Tier 2.** [D-1291](../decisions/D-1291.md) · `agent/queue/qa-referrer-journey-offline` · no dependencies.
+**Registration · 27 Dec 2026 · `todo` · Tier 2.** [D-1292](../decisions/D-1292.md) · `agent/queue/qa-referrer-journey-offline` · no dependencies.
 
 **Who it is for:** `JOURNEY-referrer-10` (D-462, D-1251), the acceptance gate for warm referrer outreach. Its remaining legs are (a) real VoiceOver/TalkBack traversal, (c) a live signed-in offline/error step on the canonical referrer screens, and (d) the founder's work-inbox and real-referral evidence. (b) language is met. This row owns (c).
 

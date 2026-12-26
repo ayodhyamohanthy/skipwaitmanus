@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, prNumberOf, releaseHoldLine, runAutoLand, UPDATE_BEHIND_BRANCHES } from "./autoLand.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, prNumberOf, releaseHoldLine, runAutoLand, UPDATE_BEHIND_BRANCHES, assignPendingDecisionIdAtLand, pendingDecisionFilesIn } from "./autoLand.mjs";
 
 // PICKER-auto-land (D-371): green, in-sync task pull requests land on their own.
 const SHA = "a".repeat(40);
@@ -331,5 +335,137 @@ describe("autoLand: superseded or reopened pull requests (D-548)", () => {
     expect(r[0].detail).toContain("superseded");
     expect(r[1].detail).toContain("reopened");
     expect(calls).toEqual([]);
+  });
+});
+
+const gitOut = (cwd: string, args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+// PROCESS-decision-id-assign-at-land (D-1289): a pending decision file is given its id before auto-merge arms.
+describe("decision id assignment at land (D-1289)", () => {
+  const base = { state: "open", merged: false, draft: false, node_id: "N", mergeable_state: "clean", auto_merge: null };
+  const candidate = (number: number) => ({ id: `T${number}`, number, branch: `agent/queue/t${number}`, sha: SHA, quietHours: 3 });
+  const pull = (number: number, extra: object = {}) => ({ ...base, head: { ref: `agent/queue/t${number}`, sha: SHA }, ...extra });
+  const tempDirs: string[] = [];
+  afterEach(() => { for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+
+  function harness(calls: string[], extra: Record<string, unknown> = {}) {
+    const io = {
+      readPull: async (n: number) => { calls.push(`read ${n}`); return pull(n); },
+      markReady: async () => { calls.push("ready"); },
+      updateBranch: async () => { calls.push("update"); },
+      enableAutoMerge: async () => { calls.push("auto"); },
+      mergeNow: async () => { calls.push("merge"); },
+      log: () => {},
+      ...extra,
+    };
+    return io;
+  }
+
+  it("assigns the pending decision id before auto-merge is turned on", async () => {
+    const calls: string[] = [];
+    const io = harness(calls, {
+      preparePendingDecision: async (c: { number: number }) => { calls.push(`assign ${c.number}`); return { needed: true, ids: ["D-1291"], sha: OTHER }; },
+    });
+    const r = await runAutoLand([candidate(50)], io);
+    expect(calls).toEqual(["read 50", "assign 50", "auto"]);
+    expect(r).toEqual([{ id: "T50", number: 50, outcome: "queued", detail: "decision id D-1291 assigned, auto-merge on" }]);
+  });
+
+  it("marks a quiet draft ready only after assigning the pending id", async () => {
+    const calls: string[] = [];
+    const io = harness(calls, {
+      readPull: async (n: number) => { calls.push(`read ${n}`); return pull(n, { draft: true }); },
+      preparePendingDecision: async () => { calls.push("assign"); return { needed: true, ids: ["D-1292"], sha: OTHER }; },
+    });
+    const r = await runAutoLand([candidate(51)], io);
+    expect(calls).toEqual(["read 51", "assign", "ready", "auto"]);
+    expect(r[0]).toEqual({ id: "T51", number: 51, outcome: "queued", detail: "decision id D-1292 assigned, ready, auto-merge on" });
+  });
+
+  it("leaves a candidate with no pending decision file untouched", async () => {
+    const calls: string[] = [];
+    const io = harness(calls, { preparePendingDecision: async () => { calls.push("assign"); return { needed: false }; } });
+    const r = await runAutoLand([candidate(52)], io);
+    expect(calls).toEqual(["read 52", "assign", "auto"]);
+    expect(r).toEqual([{ id: "T52", number: 52, outcome: "queued", detail: "auto-merge on" }]);
+  });
+
+  it("does not update a behind branch with the old head after pushing the assigned id", async () => {
+    const calls: string[] = [];
+    const io = harness(calls, {
+      readPull: async (n: number) => { calls.push(`read ${n}`); return pull(n, { mergeable_state: "behind" }); },
+      preparePendingDecision: async () => { calls.push("assign"); return { needed: true, ids: ["D-1293"], sha: OTHER }; },
+    });
+    const r = await runAutoLand([candidate(53)], io, { updateBehind: true });
+    expect(calls).toEqual(["read 53", "assign", "auto"]);
+    expect(r[0].outcome).toBe("queued");
+  });
+
+  it("never merges over REST after pushing a new head when auto-merge fails", async () => {
+    const calls: string[] = [];
+    const io = harness(calls, {
+      preparePendingDecision: async () => { calls.push("assign"); return { needed: true, ids: ["D-1294"], sha: OTHER }; },
+      enableAutoMerge: async () => { calls.push("auto"); throw new Error("GraphQL refused (403); REST route failed: GitHub /ccr answered 422"); },
+    });
+    const r = await runAutoLand([candidate(54)], io);
+    expect(r[0].outcome).toBe("error");
+    expect(calls).toEqual(["read 54", "assign", "auto"]);
+  });
+
+  it("reports a failed assignment without arming auto-merge", async () => {
+    const calls: string[] = [];
+    const io = harness(calls, {
+      preparePendingDecision: async () => { calls.push("assign"); throw new Error("push rejected"); },
+    });
+    const r = await runAutoLand([candidate(55)], io);
+    expect(calls).toEqual(["read 55", "assign"]);
+    expect(r).toEqual([{ id: "T55", number: 55, outcome: "error", detail: "push rejected" }]);
+  });
+
+  it("recognises only pending decision paths among changed files", () => {
+    expect(pendingDecisionFilesIn(["docs/decisions/D-PENDING-alpha.md", "docs/decisions/D-1291.md", "docs/plans/PROCESS-x.md"])).toEqual(["docs/decisions/D-PENDING-alpha.md"]);
+    expect(pendingDecisionFilesIn([])).toEqual([]);
+  });
+
+  it("commits and pushes the next id above origin/main's register on a real branch", () => {
+    const root = mkdtempSync(join(tmpdir(), "skipwait-land-"));
+    tempDirs.push(root);
+    const origin = join(root, "origin.git");
+    const repo = join(root, "repo");
+    mkdirSync(repo);
+    gitOut(root, ["init", "--bare", "--quiet", origin]);
+    gitOut(repo, ["init", "--quiet", "-b", "main"]);
+    gitOut(repo, ["config", "user.name", "Test"]);
+    gitOut(repo, ["config", "user.email", "test@example.invalid"]);
+    mkdirSync(join(repo, "docs", "decisions"), { recursive: true });
+    writeFileSync(join(repo, "docs", "DECISIONS.md"), "# Decisions\n\n| ID | Date | Decision |\n|---|---|---|\n");
+    writeFileSync(join(repo, "docs", "decisions", "D-1291.md"), "---\nid: D-1291\ndate: 2026-12-26\nstatus: active\naffects: none\n---\n**On main**\n\nBody.\n");
+    gitOut(repo, ["add", "."]);
+    gitOut(repo, ["commit", "--quiet", "-m", "main"]);
+    gitOut(repo, ["remote", "add", "origin", origin]);
+    gitOut(repo, ["push", "--quiet", "-u", "origin", "main"]);
+    gitOut(repo, ["checkout", "--quiet", "-b", "agent/queue/pending-1291"]);
+    writeFileSync(join(repo, "docs", "decisions", "D-PENDING-1291.md"), "---\nid: D-PENDING\ndate: 2026-12-26\nstatus: active\naffects: none\n---\n**Pending**\n\nBody.\n");
+    gitOut(repo, ["add", "."]);
+    gitOut(repo, ["commit", "--quiet", "-m", "pending"]);
+    const sha = gitOut(repo, ["rev-parse", "HEAD"]);
+    gitOut(repo, ["push", "--quiet", "origin", "HEAD:refs/heads/agent/queue/pending-1291"]);
+    gitOut(repo, ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main", "+refs/heads/agent/queue/pending-1291:refs/remotes/origin/agent/queue/pending-1291"]);
+    const result = assignPendingDecisionIdAtLand({ id: "T1", number: 1, branch: "agent/queue/pending-1291", sha, quietHours: 3 }, { cwd: repo });
+    expect(result).toMatchObject({ needed: true, ids: ["D-1292"] });
+    const remoteTip = gitOut(repo, ["ls-remote", "origin", "refs/heads/agent/queue/pending-1291"]).split(/\s+/)[0];
+    expect(gitOut(repo, ["show", `${remoteTip}:docs/decisions/D-1292.md`])).toContain("id: D-1292");
+    expect(() => gitOut(repo, ["show", `${remoteTip}:docs/decisions/D-PENDING-1291.md`])).toThrow();
+
+    gitOut(repo, ["checkout", "--quiet", "-b", "agent/queue/no-pending", "main"]);
+    writeFileSync(join(repo, "notes.txt"), "not a decision file\n");
+    gitOut(repo, ["add", "notes.txt"]);
+    gitOut(repo, ["commit", "--quiet", "-m", "no pending file"]);
+    const plainSha = gitOut(repo, ["rev-parse", "HEAD"]);
+    gitOut(repo, ["push", "--quiet", "origin", "HEAD:refs/heads/agent/queue/no-pending"]);
+    gitOut(repo, ["fetch", "--quiet", "origin", "+refs/heads/agent/queue/no-pending:refs/remotes/origin/agent/queue/no-pending"]);
+    const untouched = assignPendingDecisionIdAtLand({ id: "T2", number: 2, branch: "agent/queue/no-pending", sha: plainSha, quietHours: 3 }, { cwd: repo });
+    expect(untouched).toEqual({ needed: false });
+    expect(gitOut(repo, ["ls-remote", "origin", "refs/heads/agent/queue/no-pending"]).split(/\s+/)[0]).toBe(plainSha);
   });
 });
