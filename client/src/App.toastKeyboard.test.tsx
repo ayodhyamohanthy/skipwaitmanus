@@ -41,7 +41,8 @@ describe("app toast focus order", () => {
     render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
     const giveReferral = await screen.findByRole("button", { name: /Give a referral/i }, { timeout: 10_000 });
     // PERF-phone-budget-2500-next: the toaster mounts after the route's first paint (DeferredMount).
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 900)); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 2000)); });
+    expect(document.querySelector('section[aria-label^="Notifications"]')).toBeTruthy();
     act(() => {
       toast.error("We couldn't reach SkipWait to finish Google sign-in. Check your connection and try again.", {
         action: { label: "Other ways to sign in", onClick: () => {} },

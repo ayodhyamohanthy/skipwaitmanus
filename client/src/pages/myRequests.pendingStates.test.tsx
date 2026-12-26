@@ -206,7 +206,8 @@ describe("My asks pending states", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let release: (() => void) | undefined;
     vi.stubGlobal("fetch", vi.fn((url: string) => {
-      if (String(url).includes("/api/credits/summary")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) });
+      // The shell's deferred chrome (credits, alerts) must not overwrite this page's pending release.
+      if (!String(url).includes("/company-referrals/mine")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 }, notifications: [], unreadCount: 0 }) });
       return new Promise(resolve => { release = () => resolve({ ok: true, status: 200, json: async () => ({ requests: [] }) }); });
     }));
     renderPage();
