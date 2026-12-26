@@ -175,8 +175,26 @@ async function signOut(page: Page): Promise<void> {
   await page.context().clearCookies();
 }
 
+/**
+ * Sessions already established in this run, per role. A matrix run cannot re-authenticate for every step: the reviewer
+ * sign-in limiter allows 8 attempts per email and 15 per IP in 15 minutes (server/_core/reviewerLogin.ts), and a
+ * five-device run that signs in four times per device asks for twenty. Restoring cookies the run already earned halves
+ * that, and it never retries through a 429.
+ */
+const savedSessions = new Map<"seeker" | "referrer", { cookies: { name: string; value: string; domain: string; path: string }[] }>();
+const SIGN_IN_GAP_MS = Number(process.env.DEVICE_SIGNIN_GAP_MS ?? "8000");
+let lastSignInAt = 0;
+
 /** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
+  const landing = role === "seeker" ? "/plans" : "/referrer-home";
+  const saved = savedSessions.get(role);
+  if (saved) {
+    await page.context().addCookies(saved.cookies as never).catch(() => {});
+    await page.goto(`${ORIGIN}${landing}`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }).catch(() => {});
+    if (new URL(page.url()).pathname === landing) return;
+    savedSessions.delete(role);
+  }
   await signOut(page);
   // Where the sign-in page sent the device, when it did not stay put. On 23 Dec 2026 every device run started landing on
   // the home page instead of /reviewer-sign-in, and the break line could only say "device showed https://skipwait.me/".
@@ -198,6 +216,8 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   page.on("requestfailed", onFailed as never);
   try {
     await signInAt(page, role);
+    const state = await page.context().storageState().catch(() => null);
+    if (state) savedSessions.set(role, { cookies: state.cookies });
   } catch (error) {
     // One good capture of the failure beats five passing runs: what the document held at the moment the form was missing.
     // This shape is the acceptance test for the deep-link fix - the same fields, read the same way.
@@ -226,6 +246,10 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
 }
 
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
+  // Respect the platform limit rather than pushing until blocked: a burst is what trips it, not the number alone.
+  const waitForGap = lastSignInAt + SIGN_IN_GAP_MS - Date.now();
+  if (waitForGap > 0) await page.waitForTimeout(waitForGap);
+  lastSignInAt = Date.now();
   await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
   // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
   await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
@@ -239,7 +263,14 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   const home = role === "seeker" ? "/plans" : "/referrer-home";
   const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
     .then(() => true).catch(() => false);
+  // The answer to the form, not just the URL that follows it: a 429 leaves the page where it was, and the only way to
+  // tell it from a slow render is to read the response.
+  const signInAnswer = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/auth/reviewer/sign-in", { timeout: STEP_TIMEOUT }).catch(() => null);
   await page.getByLabel("Password", { exact: true }).press("Enter");
+  const answer = await signInAnswer;
+  if (answer && answer.status() === 429) {
+    throw new Error(`the reviewer sign-in was rate limited: 429 with Retry-After ${answer.headers()["retry-after"] ?? "none"}. The limiter is 8 attempts per email and 15 per IP in 15 minutes, so the run waits rather than retrying through it`);
+  }
   if (!(await arrived(8_000))) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
     await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
@@ -264,6 +295,43 @@ async function verifyRoleIdentity(page: Page, role: "seeker" | "referrer", expec
  * asserted the ready form (job link, reasons, resume and cost for the seeker; the accept group for the
  * referrer); a loading, empty, failed or offline screen cannot prove absence.
  */
+/**
+ * What a radio or checkbox is doing when Playwright cannot check it. The Android accept step times out on a radio whose
+ * locator resolves, which on a real device means the input is covered, disabled, visually replaced by a custom control,
+ * or outside the scrollable area - four causes and four fixes, so the payload names which.
+ */
+async function controlReport(page: Page, label: string): Promise<string> {
+  return page.evaluate(wanted => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      const text = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      return `${element.tagName.toLowerCase()} "${text}" ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} pos=${style.position} vis=${style.visibility} opacity=${style.opacity}`;
+    };
+    const inputs = [...document.querySelectorAll('input[type="radio"],input[type="checkbox"]')] as HTMLInputElement[];
+    const named = inputs.filter(input => {
+      const labelText = (input.closest("label")?.textContent ?? input.getAttribute("aria-label") ?? "").trim();
+      return !wanted || labelText.includes(wanted);
+    });
+    const input = named[0] ?? null;
+    if (!input) return `no input matching "${wanted}"; inputs on the page=${inputs.length}`;
+    const box = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+    const centre = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y);
+    const labelElement = input.closest("label");
+    const labelBox = labelElement?.getBoundingClientRect();
+    const labelHit = labelBox ? document.elementFromPoint(Math.round(labelBox.x + labelBox.width / 2), Math.round(labelBox.y + labelBox.height / 2)) : null;
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const s = getComputedStyle(element);
+      const b = element.getBoundingClientRect();
+      return (s.position === "fixed" || s.position === "sticky") && b.width > 20 && b.height > 20;
+    }).slice(0, 3).map(element => describe(element));
+    return `input=${describe(input)} disabled=${input.disabled} checked=${input.checked} display=${style.display} appearance=${style.appearance} pointerEvents=${style.pointerEvents} hitAtCentre=${describe(hit)} hitIsInput=${hit === input || input.contains(hit)} label=${labelElement ? describe(labelElement) : "none"} labelHit=${describe(labelHit)} labelHitIsLabel=${Boolean(labelHit && labelElement && (labelHit === labelElement || labelElement.contains(labelHit)))} scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} overlays=[${overlays.join(" | ") || "none"}]`;
+  }, label).catch(() => "unreadable");
+}
+
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
@@ -580,9 +648,17 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // both ways. Checked inside the ready acceptance step, before Accept.
       const referrerReady = await group.isVisible().catch(() => false);
       await checkNoShowWarning(page, "referrer", expectation, referrerReady);
-      await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
-      await group.getByRole("group", { name: "How do you know this person?" })
-        .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+      try {
+        await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [checkbox: ${await controlReport(page, "")}]`);
+      }
+      try {
+        await group.getByRole("group", { name: "How do you know this person?" })
+          .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [radio: ${await controlReport(page, "I know their work")}]`);
+      }
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
       // #5484: on a phone the after-success install offer (D-486) opens over the accepted conversation and makes the
