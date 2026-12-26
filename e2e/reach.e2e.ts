@@ -1,18 +1,26 @@
 // Composed HTTP/MySQL release proof. Identity, supply and capture are fixtures;
 // the Express routes, crypto, evidence, report, store and migration are real.
+// The last describe is the REACH-dashboard release proof in a real browser: the
+// shipped bundle and server with collection on, the e2e MySQL database, dev and
+// seeded sessions only. REACH_CAPTURE_DIR writes the admin report at 1280/390.
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import express from "express";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
-import { expect, test } from "playwright/test";
+import { expect, test, type BrowserContext, type Page, type Request } from "playwright/test";
 import request from "supertest";
+import { reachInviteArrivals, users } from "../drizzle/schema";
 import type { CompanyDirectorySource, CompanyDomainRecord, CompanyRecord, ReferrerCandidate } from "../server/companyDirectorySource";
 import { registerReachRoutes, type ReachFailureCode } from "../server/reachRoutes";
 import { createReachStore } from "../server/reachStore";
 import { createDrizzleReachRetentionStore, createReachRetention } from "../server/reachRetention";
+import { recordReachInviteArrivalSafely, type ReachInviteRecordFailureCode } from "../server/reachInviteStore";
 import { createReachSigner } from "../server/reachTelemetry";
-import { reachReportSchema, type ReachResolutionInput } from "../shared/reach";
+import { REACH_TELEMETRY_ENABLED, reachReportSchema, type ReachResolutionInput } from "../shared/reach";
 
 const ROOT = "composed-reach-fixture-root";
 const NOW = Date.parse("2026-12-03T12:00:00.000Z");
@@ -218,5 +226,233 @@ test.describe("reach composed HTTP and real MySQL", () => {
       expect(await h.count("reachResolutionReceipts")).toBe(1);
       expect(reachReportSchema.parse((await h.report()).body).resolvedSearches).toBe(1);
     });
+  });
+});
+
+// --- REACH-dashboard release: real bundle, real server, real e2e MySQL ---------------------------------
+
+const REPO = fileURLToPath(new URL("../", import.meta.url));
+const CAPTURE_DIR = process.env.REACH_CAPTURE_DIR ? join(REPO, process.env.REACH_CAPTURE_DIR) : null;
+const RESOLUTION = "/api/search/company-resolution";
+const KEY = "directory:wipro";
+
+function e2ePool(): Pool {
+  const url = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
+  if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/skipwait") throw new Error("The reach browser proof reads only the local e2e database");
+  return mysql.createPool({ host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), database: "skipwait", connectionLimit: 2, dateStrings: true });
+}
+
+type Tally = { resolved: number; none: number; searchers: number; receipts: number };
+async function tally(pool: Pool): Promise<Tally> {
+  const day = new Date().toISOString().slice(0, 10);
+  const [[counts]] = await pool.query<RowDataPacket[]>("SELECT COALESCE(SUM(resolvedSearches),0) AS resolved, COALESCE(SUM(noReferrerSearches),0) AS none FROM reachCompanyDays WHERE dayUtc = ? AND companyKey = ?", [day, KEY]);
+  const [[searchers]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM reachDailySearchers WHERE dayUtc = ? AND companyKey = ?", [day, KEY]);
+  const [[receipts]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM reachResolutionReceipts WHERE companyKey = ?", [KEY]);
+  return { resolved: Number(counts?.resolved), none: Number(counts?.none), searchers: Number(searchers?.n), receipts: Number(receipts?.n) };
+}
+
+/** A context whose device choice is already made, watched for page errors, 5xx and every reach POST. */
+async function visitor(browser: import("playwright/test").Browser, baseURL: string, consent: "all" | "essential" | null, viewport = { width: 1280, height: 900 }) {
+  const context = await browser.newContext({ baseURL, viewport, serviceWorkers: "block" });
+  // The app's own origin only: a new page's first about:blank and sandboxed frames have no storage.
+  if (consent) await context.addInitScript(choice => { try { if (window.location.protocol.startsWith("http")) window.localStorage.setItem("skipwait:cookie-consent", choice); } catch { /* no storage here */ } }, consent);
+  const posts: Request[] = [];
+  const breakage: string[] = [];
+  context.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname === RESOLUTION) posts.push(request); });
+  context.on("response", response => { if (response.status() >= 500) breakage.push(`${response.status()} ${response.url()}`); });
+  context.on("page", page => page.on("pageerror", error => breakage.push(`page error: ${error.message}`)));
+  return { context, posts, breakage };
+}
+
+async function typeCompany(page: Page, text: string) {
+  await page.goto("/explore");
+  const box = page.getByRole("combobox", { name: "Search companies" });
+  await box.fill(text);
+  await expect(page.getByRole("listbox", { name: "Company suggestions" }).getByRole("option", { name: "Wipro", exact: true })).toBeVisible();
+  return box;
+}
+
+/** One explicit pick by mouse; resolves with the single admitted POST it caused. */
+async function pickWipro(page: Page, via: "mouse" | "keyboard") {
+  const box = await typeCompany(page, "wipro");
+  const answered = page.waitForResponse(response => new URL(response.url()).pathname === RESOLUTION && response.request().method() === "POST");
+  if (via === "mouse") await page.getByRole("option", { name: "Wipro", exact: true }).click();
+  else { await box.press("ArrowDown"); await box.press("Enter"); }
+  await page.waitForURL("**/explore/wipro");
+  return answered;
+}
+
+async function devSeeker(context: BrowserContext, suffix: string) {
+  const login = await context.request.post("/api/dev-auth/login", { data: { name: "Reach Seeker", email: `reach-seeker-${suffix}@example.com` } });
+  expect(login.status()).toBe(200);
+}
+
+function seededSession(email: string): string {
+  const seed = JSON.parse(readFileSync(join(REPO, "e2e/.auth/seed.json"), "utf8")) as { accounts: Record<string, string> };
+  const cookie = seed.accounts[email];
+  if (!cookie) throw new Error(`no seeded session for ${email}; run node scripts/e2e-server.mjs start`);
+  return cookie;
+}
+
+test.describe("REACH-dashboard release in the browser (collection on)", () => {
+  test("explicit picks count once per gesture, consent and roles are honoured, and the administrator sees the gap at 1280 and 390", async ({ browser, baseURL }) => {
+    test.setTimeout(180_000); // six browser contexts and two quiet observation windows
+    expect(REACH_TELEMETRY_ENABLED).toBe(true);
+    const origin = baseURL ?? "http://127.0.0.1:3100";
+    const pool = e2ePool();
+    const opened: BrowserContext[] = [];
+    const watched: Array<{ breakage: string[] }> = [];
+    const open = async (consent: "all" | "essential" | null, viewport?: { width: number; height: number }) => {
+      const v = await visitor(browser, origin, consent, viewport);
+      opened.push(v.context); watched.push(v);
+      return v;
+    };
+    try {
+      const start = await tally(pool);
+
+      // 1. Signed out, no choice yet: a mouse pick is counted anonymously, with no searcher code and no query text.
+      const anon = await open(null);
+      const anonPage = await anon.context.newPage();
+      const anonAnswer = await pickWipro(anonPage, "mouse");
+      expect(anonAnswer.status()).toBe(202);
+      expect(anonAnswer.headers()["cache-control"]).toBe("private, no-store");
+      expect(anon.posts).toHaveLength(1);
+      const sent = anon.posts[0].postDataJSON() as Record<string, unknown>;
+      expect(Object.keys(sent).sort()).toEqual(["actionAt", "actionId", "company", "distinctAllowed", "version"]);
+      expect(sent).toMatchObject({ version: 1, company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
+      expect(await tally(pool)).toEqual({ resolved: start.resolved + 1, none: start.none + 1, searchers: start.searchers, receipts: start.receipts + 1 });
+
+      // 2. Typing alone and reading the company page send nothing.
+      const typedOnly = await open("all");
+      const typedPage = await typedOnly.context.newPage();
+      await typeCompany(typedPage, "wipro");
+      await typedPage.goto("/explore/wipro");
+      await typedPage.waitForTimeout(1_500);
+      expect(typedOnly.posts).toEqual([]);
+
+      // 3. "Essential only": a real pick navigates but sends nothing.
+      const essential = await open("essential");
+      const essentialPage = await essential.context.newPage();
+      await typeCompany(essentialPage, "wipro");
+      await essentialPage.getByRole("option", { name: "Wipro", exact: true }).click();
+      await essentialPage.waitForURL("**/explore/wipro");
+      await essentialPage.waitForTimeout(1_500);
+      expect(essential.posts).toEqual([]);
+      expect(await tally(pool)).toEqual({ resolved: start.resolved + 1, none: start.none + 1, searchers: start.searchers, receipts: start.receipts + 1 });
+
+      // 4. Signed in with "Accept all": a keyboard pick counts with one daily searcher; a second real pick counts
+      //    again while the same person stays one searcher for the day.
+      const seeker = await open("all");
+      await devSeeker(seeker.context, `${Date.now().toString(36)}`);
+      const seekerPage = await seeker.context.newPage();
+      expect((await pickWipro(seekerPage, "keyboard")).status()).toBe(202);
+      expect(seeker.posts[0].postDataJSON()).toMatchObject({ distinctAllowed: true });
+      expect((await pickWipro(seekerPage, "mouse")).status()).toBe(202);
+      expect(seeker.posts).toHaveLength(2);
+      expect(new Set(seeker.posts.map(request => (request.postDataJSON() as { actionId: string }).actionId)).size).toBe(2);
+      expect(await tally(pool)).toEqual({ resolved: start.resolved + 3, none: start.none + 3, searchers: start.searchers + 1, receipts: start.receipts + 3 });
+
+      // 5. The report is the administrator's alone, private and never cached.
+      expect((await anon.context.request.get("/api/admin/reach")).status()).toBe(401);
+      const seekerReport = await seeker.context.request.get("/api/admin/reach");
+      expect(seekerReport.status()).toBe(403);
+      expect(seekerReport.headers()["cache-control"]).toBe("private, no-store");
+
+      // 6. An administrator's own pick is answered neutrally and counts nothing.
+      const admin = await open("all");
+      await admin.context.addCookies([{ name: "app_session_id", value: seededSession("qa.admin@example.com"), url: origin }]);
+      const adminPage = await admin.context.newPage();
+      expect((await pickWipro(adminPage, "mouse")).status()).toBe(202);
+      expect(await tally(pool)).toEqual({ resolved: start.resolved + 3, none: start.none + 3, searchers: start.searchers + 1, receipts: start.receipts + 3 });
+
+      const report = reachReportSchema.parse(await (await admin.context.request.get("/api/admin/reach")).json());
+      expect(report.resolvedSearches).toBeGreaterThanOrEqual(3);
+      expect(report.outreachState).toBe("ok");
+      expect(report.topCompaniesWithoutReferrers.map(row => row.companyKey)).toContain(KEY);
+      expect(report.invitationArrivals).toBeDefined();
+      expect(JSON.stringify(report)).not.toMatch(/reach-seeker-|@example\.com|searcherHash/);
+
+      // 7. The founder's view on /admin/flow-health: the panel, its formula and the outreach gap, at 1280 and 390.
+      for (const width of [1280, 390] as const) {
+        const view = width === 1280 ? admin : await open("all", { width: 390, height: 844 });
+        if (width === 390) await view.context.addCookies([{ name: "app_session_id", value: seededSession("qa.admin@example.com"), url: origin }]);
+        const page = width === 1280 ? adminPage : await view.context.newPage();
+        await page.goto("/admin/flow-health");
+        const panel = page.locator("section[aria-labelledby='search-reach-heading']");
+        await expect(panel.getByRole("heading", { name: "Search reach" })).toBeVisible();
+        await expect(panel.getByText("Recorded company resolutions")).toBeVisible();
+        await expect(panel.getByText("Weekly invitation arrivals")).toBeVisible();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        // The app focuses its skip link after navigation for screen readers; captures show the page without it.
+        const skip = page.locator("#sw-skip-link");
+        await skip.blur();
+        await expect(skip).not.toBeFocused();
+        if (CAPTURE_DIR) { mkdirSync(CAPTURE_DIR, { recursive: true }); await page.screenshot({ path: join(CAPTURE_DIR, `release-${width}-page.png`), fullPage: true }); }
+        if (width === 1280) {
+          // Desktop lists the daily counts and the outreach gap inline.
+          await expect(panel.getByText("Companies currently without a referrer")).toBeVisible();
+          await expect(panel.getByRole("link", { name: "Wipro", exact: true })).toBeVisible();
+          continue;
+        }
+        // The phone keeps the summary on screen and opens the same details in a sheet.
+        await panel.getByRole("button", { name: "View daily counts and outreach" }).click();
+        const sheet = page.getByRole("dialog", { name: "Search reach details" });
+        await expect(sheet.getByText("Companies currently without a referrer")).toBeVisible();
+        await expect(sheet.getByRole("link", { name: "Wipro", exact: true })).toBeVisible();
+        if (CAPTURE_DIR) await page.screenshot({ path: join(CAPTURE_DIR, `release-${width}-details.png`) });
+        await page.keyboard.press("Escape");
+        await expect(sheet).toBeHidden();
+      }
+      for (const { breakage } of watched) expect(breakage).toEqual([]);
+    } finally {
+      for (const context of opened) await context.close();
+      await pool.end();
+    }
+  });
+});
+
+test.describe("REACH-dashboard release: invitation arrivals on real MySQL (collection on)", () => {
+  test("an arrival records inside a real savepoint, a failed one leaves the outer transaction intact, and replay adds nothing", async () => {
+    expect(REACH_TELEMETRY_ENABLED).toBe(true);
+    const url = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
+    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/skipwait") throw new Error("The arrival proof writes only to the local e2e database");
+    const pool = mysql.createPool({ host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), database: "skipwait", connectionLimit: 2 });
+    const db = drizzle(pool);
+    const openId = `reach-arrival-${randomUUID()}`;
+    const captured: ReachInviteRecordFailureCode[] = [];
+    const capture = (code: ReachInviteRecordFailureCode) => { captured.push(code); };
+    const rollback = new Error("roll back the arrival proof");
+    let personId = 0;
+    try {
+      await db.transaction(async tx => {
+        const inserted = await tx.insert(users).values({ openId, name: "Arrival Proof", email: `${openId}@example.com`, loginMethod: "test", sessionsValidAfter: new Date() });
+        const userId = Number(inserted[0].insertId);
+        // A joiner the database cannot find fails inside its own savepoint: skipped, reported, nothing else undone.
+        await expect(recordReachInviteArrivalSafely(tx, { joinerUserId: 2_147_000_000, channel: "company_coverage_invite", now: new Date() }, { capture })).resolves.toBe("skipped");
+        expect(captured).toEqual(["reach_invite_person_unavailable"]);
+        expect(await tx.select({ id: users.id }).from(users).where(eq(users.openId, openId))).toEqual([{ id: userId }]);
+        // The shipped switch, the real canonical-person resolver and the real 0164 table.
+        await expect(recordReachInviteArrivalSafely(tx, { joinerUserId: userId, channel: "company_coverage_invite", now: new Date() }, { capture })).resolves.toBe("recorded");
+        const [account] = await tx.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId));
+        personId = Number(account?.canonicalPersonId);
+        expect(personId).toBeGreaterThan(0);
+        const rows = await tx.select().from(reachInviteArrivals).where(eq(reachInviteArrivals.canonicalPersonId, personId));
+        expect(rows.map(row => row.channel)).toEqual(["company_coverage_invite"]);
+        await expect(recordReachInviteArrivalSafely(tx, { joinerUserId: userId, channel: "personal_referral_invite", now: new Date() }, { capture })).resolves.toBe("replayed");
+        expect(await tx.select().from(reachInviteArrivals).where(eq(reachInviteArrivals.canonicalPersonId, personId))).toHaveLength(1);
+        expect(captured).toHaveLength(1);
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    }
+    try {
+      // The proof leaves the shared e2e database as it found it.
+      expect(await db.select({ id: users.id }).from(users).where(eq(users.openId, openId))).toEqual([]);
+      expect(await db.select().from(reachInviteArrivals).where(eq(reachInviteArrivals.canonicalPersonId, personId))).toEqual([]);
+    } finally {
+      await pool.end();
+    }
   });
 });

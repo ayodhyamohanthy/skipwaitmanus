@@ -186,11 +186,11 @@ describe("fail-soft completion recording", () => {
   };
   const tx = makeTx();
 
-  it("does nothing while REACH_TELEMETRY_ENABLED ships false", async () => {
+  it("does nothing while collection is switched off (the rollback)", async () => {
     const record = vi.fn(async () => "recorded" as const);
     const resolveCanonicalPerson = vi.fn(async () => 42);
     const captured: string[] = [];
-    const result = await recordReachInviteArrivalSafely(tx, input, { record, resolveCanonicalPerson, capture: code => captured.push(code) });
+    const result = await recordReachInviteArrivalSafely(tx, input, { enabled: () => false, record, resolveCanonicalPerson, capture: code => captured.push(code) });
     expect(result).toBe("skipped");
     expect(record).not.toHaveBeenCalled();
     expect(resolveCanonicalPerson).not.toHaveBeenCalled();

@@ -6,6 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createJobsCoverageStore, JOBS_COVERAGE_SNAPSHOT_CONFIG, readJobsCoverage, type JobsCoverageDatabase, type JobsCoverageSnapshotReader } from "./jobsCoverageStore";
 
 const mocks = vi.hoisted(() => ({ getDb: vi.fn(), capture: vi.fn(), places: vi.fn(), gazetteer: vi.fn(), reach: vi.fn() }));
+// Collection ships on; the rollback seam turns it off without touching the shipped constant.
+const reachSwitch = vi.hoisted(() => ({ enabled: true }));
+vi.mock("../shared/reach", async importOriginal => {
+  const actual = await importOriginal<typeof import("../shared/reach")>();
+  return { ...actual, get REACH_TELEMETRY_ENABLED() { return reachSwitch.enabled; } };
+});
 vi.mock("./db", () => ({ getDb: mocks.getDb }));
 vi.mock("./sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("./jobPlaces", () => ({ loadJobPlaceResolver: mocks.places }));
@@ -29,7 +35,7 @@ function fixture(over: { companies?: object[]; domains?: object[]; sources?: obj
   const database: JobsCoverageDatabase = { readSnapshot };
   return { store: createJobsCoverageStore({ database: async () => database }), execute, readSnapshot };
 }
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { vi.resetAllMocks(); reachSwitch.enabled = true; });
 
 describe("jobs coverage consistent SQL snapshot", () => {
   it("reads all listed companies, domains and source states separately from source-bound open-job aggregates", async () => {
@@ -102,16 +108,21 @@ describe("production jobs coverage composition", () => {
     const label = "Regional office ".repeat(20).trim();
     const h = fixture({ groups: [{ ...group, locations: JSON.stringify([label]) }] });
     mocks.getDb.mockResolvedValue({ transaction: h.readSnapshot });
+    const readWeek = vi.fn(async () => ({ companies: [], collectionDays: [], earliestStartedAt: null, searchers: [] }));
+    mocks.reach.mockResolvedValue({ readWeek });
     const resolve = vi.fn(() => ({ placeIds: [], remote: false }));
     mocks.places.mockResolvedValue({ resolve });
     mocks.gazetteer.mockResolvedValue({});
     const report = await readJobsCoverage(now);
     expect(report.catalog).toMatchObject({ state: "ok", openJobs: 7, freshMatchingCompanies: 1, jobsWithoutCountry: 7 });
     expect(resolve).toHaveBeenCalledWith([label], "hybrid");
+    expect(readWeek).toHaveBeenCalledOnce();
+    expect(report.topSearched.state).not.toBe("disabled");
     expect(mocks.capture).not.toHaveBeenCalled();
   });
 
   it("uses resolved country nodes once per job and never consults reach while collection is disabled", async () => {
+    reachSwitch.enabled = false;
     const h = fixture();
     mocks.getDb.mockResolvedValue({ transaction: async <T>(read: (snapshot: JobsCoverageSnapshotReader) => Promise<T>) => read({ execute: h.execute }) });
     const resolve = vi.fn(() => ({ placeIds: [1, 2, 2, 3, 999], remote: false }));

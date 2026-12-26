@@ -120,9 +120,20 @@ afterEach(() => {
 });
 
 describe("collection switch", () => {
-  it("ships off, and off answers 404 before identity, store or directory work", async () => {
-    expect(REACH_TELEMETRY_ENABLED).toBe(false);
-    const h = harness({ enabled: undefined });
+  it("ships on: the shipped default admits a pick and serves the administrator's report", async () => {
+    expect(REACH_TELEMETRY_ENABLED).toBe(true);
+    const h = harness({ enabled: undefined, candidates: [openReferrer] });
+    const posted = await post(h, directoryBody(), "person");
+    expect(posted.status).toBe(202);
+    expect(h.admitted).toHaveLength(1);
+    const report = await request(h.app).get("/api/admin/reach").set("x-test-user", "admin");
+    expect(report.status).toBe(200);
+    expect(report.headers["cache-control"]).toBe("private, no-store");
+    expect(reachReportSchema.safeParse(report.body).success).toBe(true);
+  });
+
+  it("off, the rollback, answers 404 before identity, store or directory work", async () => {
+    const h = harness({ enabled: () => false });
     const posted = await post(h, directoryBody(), "person");
     const report = await request(h.app).get("/api/admin/reach").set("x-test-user", "admin");
     for (const response of [posted, report]) {
