@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
+  createdGrant, debitProblems, decisionApproval, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
   resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
 } from "./liveQaAgent.mjs";
 
@@ -74,6 +74,12 @@ describe("live agent response projections", () => {
 });
 
 describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () => {
+  it("accepts the expiry-suffixed OAuth consent code (D-178.screen)", () => {
+    const body = "a".repeat(43);
+    for (const days of [1, 7, 30]) expect(isOAuthAuthCode(`${body}.${days}`)).toBe(true);
+    for (const value of [body, `${body}.0`, `${body}.31`, `${body}.`, "", null, undefined, 7, `${body}.7 extra`, `${"a".repeat(19)}.7`]) expect(isOAuthAuthCode(value)).toBe(false);
+  });
+
   it("builds a valid PDF data URL with extractable text", () => {
     const dataUrl = resumePdfDataUrl(["Software Engineer", "TypeScript SQL React"]);
     expect(dataUrl.startsWith("data:application/pdf;base64,")).toBe(true);

@@ -7,6 +7,8 @@ import { moneyProblems } from "./liveQaJourneyContracts.mjs";
 export const AGENT_REDIRECT_URI = "https://qa-agent-live.invalid/callback";
 export const AGENT_KEY_PATTERN = /^swa_[0-9a-f]{64}$/;
 export const REQUIRED_MCP_TOOLS = ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "propose_ask"];
+/** D-178.screen: the one-time OAuth code is 32 random bytes base64url plus its `.expiresInDays` suffix (1-30). */
+export const isOAuthAuthCode = value => typeof value === "string" && /^[A-Za-z0-9_-]{20,}\.(?:[1-9]|[12]\d|30)$/.test(value);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const positiveId = value => Number.isSafeInteger(value) && value > 0;
 const validDate = value => typeof value === "string" && Number.isFinite(Date.parse(value));

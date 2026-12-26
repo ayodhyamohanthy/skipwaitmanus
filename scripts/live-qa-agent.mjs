@@ -23,7 +23,7 @@ import {
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
+  createdGrant, debitProblems, decisionApproval, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
   resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
 } from "./liveQaAgent.mjs";
 
@@ -246,7 +246,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await consentPage.waitForURL(url => url.href.startsWith(AGENT_REDIRECT_URI), { timeout: TIMEOUT }).catch(() => undefined);
     const callback = new URL(redirectUrl ?? consentPage.url());
     const authCode = callback.searchParams.get("code") ?? "";
-    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && /^[A-Za-z0-9_-]{20,}$/.test(authCode), "consent returned the exact redirect state and a code");
+    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && isOAuthAuthCode(authCode), "consent returned the exact redirect state and a code");
     await consentPage.close();
     const exchange = await fetchJson(`${ORIGIN}/api/oauth/token`, {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
