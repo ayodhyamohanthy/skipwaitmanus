@@ -71,8 +71,11 @@ export function registerJobDescriptionRoutes(app: Express, deps: JobDescriptionR
       // PERF-jobs-description-read-counter: this request's own answer to "where did the time go" - memory or a
       // provider read - is put on the response, so a slow page can be told from a slow provider without a guess.
       const startedAt = now();
-      let cache: DescriptionReadEvent["cache"] = "none";
-      const read = await deps.service.read(params.data.id, (event) => { cache = event.cache; });
+      // A holder rather than a plain let: an assignment made inside the callback is not tracked by the compiler, and
+      // a narrowed "none" would make the hit and miss comparisons look impossible.
+      const observed: { cache: DescriptionReadEvent["cache"] } = { cache: "none" };
+      const read = await deps.service.read(params.data.id, (event) => { observed.cache = event.cache; });
+      const cache = observed.cache;
       res.set("x-skipwait-description-cache", cache);
       res.set("x-skipwait-description-ms", String(Math.max(0, now() - startedAt)));
       seen += 1;
