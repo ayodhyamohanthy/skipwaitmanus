@@ -55,12 +55,15 @@ describe("loadRevealFonts", () => {
 describe("the boot reveal in main.tsx", () => {
   const boot = readFileSync(path.resolve(import.meta.dirname, "../main.tsx"), "utf8");
 
-  it("starts the fonts when the bundle runs, before mounting, and waits on that same load", () => {
-    const start = boot.indexOf("const revealFontsReady = loadRevealFonts(document.fonts);");
+  it("starts the fonts when the bundle runs on a page that reveals, and waits on that same load", () => {
+    const start = boot.indexOf("const revealDefinedOnPage =");
     expect(start).toBeGreaterThan(boot.indexOf("__swBootAlive = true"));
     expect(start).toBeLessThan(boot.indexOf("void bootstrapSmoke(nativeFetch)"));
+    const eager = boot.slice(start, boot.indexOf("function revealWhenFontsReady"));
+    expect(eager).toContain("revealDefinedOnPage ? loadRevealFonts(document.fonts) : undefined");
     const reveal = boot.slice(boot.indexOf("function revealWhenFontsReady"), boot.indexOf("function revealAfterFirstCommit"));
-    expect(reveal).toContain("Promise.race([revealFontsReady, new Promise(resolve => setTimeout(resolve, 1800))])");
+    expect(reveal).toContain("if (revealFontsReady === undefined) revealFontsReady = loadRevealFonts(document.fonts);");
+    expect(reveal).toContain("Promise.race([ready, new Promise(resolve => setTimeout(resolve, 1800))])");
     expect(reveal).not.toMatch(/fonts\.load\(/);
   });
 });
