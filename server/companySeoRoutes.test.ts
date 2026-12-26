@@ -205,14 +205,16 @@ describe("company SEO routes", () => {
     expect(res.text).toBe("");
   });
 
-  it("404 and 503 documents are no-store; 503 says when to retry", async () => {
+  it("404 documents are no-store; a 503 is cached for exactly its retry window", async () => {
     const missing = await request(appWith(fakeService({ kind: "document", status: 404, document: notFoundDocument(T0) })).app).get("/api/company-seo/directory/nobody");
     expect(missing.status).toBe(404);
     expect(missing.headers["cache-control"]).toBe("no-store");
     expect(missing.body).toMatchObject({ state: "not_found", indexable: false });
     const down = await request(appWith(fakeService({ kind: "document", status: 503, document: unavailableDocument() })).app).get("/api/company-seo/worldwide/northwind.com");
     expect(down.status).toBe(503);
-    expect(down.headers["cache-control"]).toBe("no-store");
+    // SEO-503-shared-cache: a transient answer cached for the window it asks the client to wait, so retries collapse
+    // into one origin request instead of sixty an hour.
+    expect(down.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     expect(down.headers["retry-after"]).toBe("60");
     expect(down.body).toMatchObject({ state: "unavailable", jobs: [], checkedAt: null });
   });
@@ -235,6 +237,12 @@ describe("company SEO routes", () => {
       expect(res.headers["retry-after"]).toBe("60");
       expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|10\.0\.0\.1/);
     }
+    // SEO-503-shared-cache: the unreadable page is cached for its retry window, but a thrown store failure is about
+    // this request and must never be cached for the next caller.
+    const unreadable = await request(appWith(fakeService({ kind: "unreadable" as const })).app).get("/api/company-seo/directory/cedar-labs");
+    expect(unreadable.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
+    const thrown = await request(appWith(fakeService(new Error("connect ECONNREFUSED 10.0.0.1:3306"))).app).get("/api/company-seo/directory/cedar-labs");
+    expect(thrown.headers["cache-control"]).toBe("no-store");
   });
 
   it("publications: one strict page, a normalized cursor only", async () => {
