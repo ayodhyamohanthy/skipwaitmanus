@@ -2,7 +2,7 @@
 // PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row, split from
 // the old single docs/plans/assignments.json. These pin the migration's equivalence (same ids, every field
 // byte-identical, same order, same count), the directory's canonical form, and the batch Git reader.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,9 +94,11 @@ describe("splitting the register into one file per row", () => {
 });
 
 describe("the rows directory on disk", () => {
-  it("is canonical, has unique ids and no assignments.json left", () => {
+  it("is canonical, has unique ids, and no script reads the old assignments.json", () => {
     expect(checkDirectory(join(root, ROWS_DIR))).toEqual([]);
-    expect(existsSync(join(root, "docs/plans/assignments.json"))).toBe(false);
+    for (const file of readdirSync(join(root, "scripts")).filter(name => name.endsWith(".mjs"))) {
+      expect(readFileSync(join(root, "scripts", file), "utf8"), file).not.toMatch(/["'`]docs\/plans\/assignments\.json["'`]/);
+    }
     const rows = readRowRegister(join(root, ROWS_DIR)).tasks;
     expect(new Set(rows.map(task => task.id)).size).toBe(rows.length);
     expect(rows.length).toBeGreaterThan(1000);
