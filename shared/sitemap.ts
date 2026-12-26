@@ -26,6 +26,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/skipwait-vs-job-boards", changefreq: "monthly", priority: "0.7" },
   { path: "/job-referral-platforms", changefreq: "monthly", priority: "0.6" },
   { path: "/choosing-a-job-referral-platform", changefreq: "monthly", priority: "0.6" },
+  { path: "/referral-refund-rules", changefreq: "monthly", priority: "0.7" },
   { path: "/how-employees-refer-candidates", changefreq: "monthly", priority: "0.6" },
   { path: "/referral-request-message-template", changefreq: "monthly", priority: "0.7" },
   { path: "/how-to-ask-for-a-referral", changefreq: "monthly", priority: "0.7" },
