@@ -2,7 +2,7 @@
   "id": "P0-ci-branch-touched-paths",
   "title": "P0: a branch push runs the tests its change touches, so a green branch takes minutes not eleven",
   "row": "LIVE-OCT22",
-  "packet": "docs/plans/rows/1400-P0-ci-branch-touched-paths.json",
+  "packet": "docs/plans/assignments.json",
   "tier": 1,
   "lane": "ci-speed",
   "branch": "agent/queue/ci-touched-paths",

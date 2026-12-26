@@ -5,8 +5,8 @@
   "packet": "docs/plans/JOBS-search-redos-tokenizer.md",
   "tier": 2,
   "lane": "jobs-search-redos-tokenizer",
-  "branch": "agent/queue/jobs-search-redos-tokenizer",
-  "status": "todo",
+  "branch": "agent/queue/jobs-search-redos-tokenizer-20261226",
+  "status": "done",
   "syncedTo": "D-1249",
   "dependsOn": [],
   "owns": [

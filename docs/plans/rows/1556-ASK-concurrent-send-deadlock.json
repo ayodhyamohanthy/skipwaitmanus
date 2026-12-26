@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ask-concurrent-send-deadlock",
   "branch": "agent/queue/ask-concurrent-send-deadlock",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1261",
   "dependsOn": [],
   "epic": "ROADMAP",

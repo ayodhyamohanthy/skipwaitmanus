@@ -7,7 +7,7 @@
   "lane": "growth-perf-budget",
   "branch": "agent/queue/growth-perf-budget-enforce-20261224",
   "status": "todo",
-  "syncedTo": "D-478",
+  "syncedTo": "D-1290",
   "dependsOn": [
     "PERF-phone-budget-2500-next"
   ],
