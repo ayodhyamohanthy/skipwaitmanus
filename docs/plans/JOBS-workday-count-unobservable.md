@@ -1,8 +1,12 @@
 # JOBS-workday-count-unobservable: our largest board cannot be counted from the site
 
 Owner, 26 Dec 2026, closing the overnight genpact question: "`/api/companies/genpact/jobs` returns exactly
-2,000 and stops, because the listing is capped at Workday's own cap. So our public API cannot show the size of
-our own largest boards, and any future 'is the catalog whole' check hits the same wall."
+2,000 and stops. So our public API cannot show the size of our own largest boards, and any future 'is the
+catalog whole' check hits the same wall."
+
+The listing is not capped. The reader is, by our own constant: `WORKDAY_TOTAL_CAP` in
+`server/jobSources/workday.ts`. D-1283 records that the cap is ours rather than the provider's, which is the
+distinction the row exists to make visible.
 
 ## Measured, 26 Dec 2026
 

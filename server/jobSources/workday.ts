@@ -47,6 +47,8 @@ export const WORKDAY_BASE_BACKOFF_MS = 5_000;
 export const WORKDAY_MIN_HOST_INTERVAL_MS = 3_000;
 export const WORKDAY_SWEEP_PAGE_BUDGET = 6;
 /** The count Workday reports is capped here, so a board reporting exactly this is not reporting its own size. */
+// D-1283: this cap is ours, not the provider's. It ends a pass so a cursor stops walking past the end of a search that
+// cannot return more; a listing whose pass ended here says so instead of letting the count read as a size.
 export const WORKDAY_TOTAL_CAP = 2000;
 const hostLastRequestAt = new Map<string, number>();
 export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
