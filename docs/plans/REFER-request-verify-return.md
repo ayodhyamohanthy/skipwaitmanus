@@ -1,6 +1,6 @@
 # REFER-request-verify-return: the waiting request is lost at the /referrer header Sign in and at the verify gate
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · L1.** [D-PENDING](../decisions/D-PENDING-refer-request-verify-return.md) · `agent/queue/refer-request-verify-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · L1.** [D-1281](../decisions/D-1281.md) · `agent/queue/refer-request-verify-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer clicks the referral-request email link and lands on the request. D-1269 (`REFER-door-arrival-return`, merged as `303fd65af`, PR #5682) carries the request id through the door's Accept, Pass, Continue and header Sign in to `/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D<id>`, and after sign-in the referrer reaches `/referrer?request=<id>`. Two hops still drop it: a signed-in account without a verified work email is sent to `/verify` with no return target and lands on `/referrer-home` or `/referrer-setup` after verifying, and a signed-out visitor who clicks the `/referrer` page's header **Sign in** instead of the page's own buttons goes to the door with `returnTo=/referrer-setup`. The request they were notified about is not opened.
 

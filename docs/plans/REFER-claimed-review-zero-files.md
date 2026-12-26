@@ -1,6 +1,6 @@
 # REFER-claimed-review-zero-files: the claimed review blocks approval after the seeker removed every resume
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by the pending decision `D-PENDING-refer-claimed-review-zero-files`).** [D-PENDING-refer-claimed-review-zero-files](../decisions/D-PENDING-refer-claimed-review-zero-files.md) · `agent/queue/refer-claimed-review-zero-files` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · P1 (named by `D-1280`).** [D-1280](../decisions/D-1280.md) · `agent/queue/refer-claimed-review-zero-files` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer opens a waiting request from their private review screen after the job seeker removed their resume. The screen says a document is required before the request can be submitted and disables Approve even after they answer how they know the candidate and tick the official-process line. The request is already submitted, the seeker removed the file themselves, and the same acceptance works from the queue and the email review link; the review screen should not invent a dead end or state something untrue.
 
@@ -42,4 +42,4 @@ Not in scope: server routes, the accepted view's `resumeRemoved` line, `/queue`'
 
 ## Status
 
-- REFER-claimed-review-zero-files: todo — registered by the CEO review (docs only, pending decision file `D-PENDING-refer-claimed-review-zero-files`); no build yet.
+- REFER-claimed-review-zero-files: todo — registered by the CEO review (docs only, `D-1280`); no build yet.
