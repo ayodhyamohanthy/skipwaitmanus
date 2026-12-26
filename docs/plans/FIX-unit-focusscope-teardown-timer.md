@@ -44,6 +44,17 @@ The issue records the mechanism as likely, not reproduced (0 of 9 attempts), see
 - With the fix, the focused test fails before the change and passes after; the changed test file and `client/src/pages/explore/jobAsk.test.tsx` pass repeatedly under the full suite (`pnpm vitest run` or the unit shards as available); `pnpm check` passes; required CI green on the exact head (D-082).
 - No assertion, timeout weakening, skip or test removal; no product code, copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change.
 
+## Re-sync (D-1289, 26 Dec 2026)
+
+Read D-1276 through D-1289 against this packet (stamp D-1275):
+
+- **D-1287** registers this row and matches the packet (issue #5615, the Radix FocusScope zero-delay unmount timer after jsdom teardown, the DOM-only `vitest.setup.ts` drain candidate, reproduce-first or close with no change per D-1169). No change to scope, owns or acceptance.
+- **D-1276** (MOBILE-tab-bar-cls), **D-1277** (OFFER-claim-button-shell unblock), **D-1278** (CI-journeys-server-gate), **D-1279** (COMPANY-phenom-jobs-empty), **D-1280** (EXPLORE-snapshot-copy), **D-1281** (REFER-request-verify-return), **D-1282** (REFER-claimed-review-zero-files), **D-1283** (JOBS-workday-count-unobservable), **D-1284** (AGENT-ACT-referral-share-card), **D-1285** (GROWTH-perf-budget unblock), **D-1286** (REFER-otp-landing-repeat unblock) and **D-1288** (EDGE-app-shell-status) are unrelated rows/rulings; none changes this packet's scope, owns, acceptance or test hook.
+- **D-1289** (PROCESS-decision-id-assign-at-land) is a process rule for `D-PENDING` decision files at land time; this row adds no decision file, so the rule is unaffected.
+
+`syncedTo` advances to D-1289; no code, scope, owns or acceptance change.
+
 ## Status
 
 - FIX-unit-focusscope-teardown-timer: registered by CEO review (D-515 stand-in, uncovered bug issues focus) on 25 Dec 2026 from issue #5615; `todo`.
+- FIX-unit-focusscope-teardown-timer: re-sync to D-1289 (D-202) — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-26 — docs only: D-1276–D-1289 read; D-1287 is the registration decision and matches the packet, the rest are unrelated rows/rulings or the D-1289 decision-id process rule; `syncedTo` advances to D-1289; no code, scope, owns or acceptance change.

@@ -3,7 +3,7 @@
 // referrer verdict and the seeker's spendable credits — and renders nothing
 // else. Unmoved surfaces keep AppShell until their own packet.
 import { useLocation } from "wouter";
-import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth, useUser } from "@/_core/auth";
@@ -27,6 +27,9 @@ const ReferrerFindNudge = lazy(() => import("@/components/continuity/ReferrerFin
 
 export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = active === "queue", children }: { active: GoalNavId; pageTitle: string; drawer?: ReactNode; referrerSurface?: boolean; children: ReactNode }) {
   const [path] = useLocation();
+  // REFER-request-verify-return (D-1281): the shell's signed-out Sign in keeps a waiting request on
+  // /referrer?request=<id> through the door and sign-in; other referrer surfaces keep the setup default.
+  const referrerDoorHref = referDoorHref(referrerPageReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
   // D-057-referrer-continuity.find: the personal-login nudge belongs to Find/discovery entry
   // only (/explore, /explore/:slug and discovered company pages); /ask shares the find nav id
   // but is the composer, not discovery.
@@ -68,7 +71,7 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       account={{
         initials: isSignedIn && isLoaded ? initialsOf(user) : "",
         // B8 (D-490): a signed-out visitor gets a Sign in control (never a dead-end avatar); referrer surfaces keep work-email sign-in.
-        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referDoorHref() : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
+        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referrerDoorHref : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
         identity: isSignedIn && isLoaded ? signedInIdentityOf(user, access) : null,
       }}
       welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}

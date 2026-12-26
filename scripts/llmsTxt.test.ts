@@ -238,6 +238,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the seeker's name, resume or note");
   });
 
+  it("documents the agent share-card routes on the grant REST surface and their scope and rules (D-443, D-1250)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/share-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/share-card`");
+    expect(line).toContain("GET /api/agent/v1/requests/<id>/share-card");
+    expect(line).toContain("POST /api/agent/v1/requests/<id>/share-card");
+    expect(line).toContain("DELETE /api/agent/v1/requests/<id>/share-card");
+    expect(line).toContain("any live grant may read the seeker's own share-card state (`{ active, shareUrl }`)");
+    expect(line).toContain("creating or revoking the link needs the `send` scope");
+    expect(line).toContain("the link shows only the company and that the request was accepted, never the seeker's name, resume, note or the referrer");
+    expect(line).toContain("turning it off makes the link private at once");
+  });
+
   it("documents the agent block routes on the grant REST surface and the truthful acting sentence (D-443, D-722)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
