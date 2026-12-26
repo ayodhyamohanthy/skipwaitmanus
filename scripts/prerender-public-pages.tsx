@@ -271,7 +271,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // The phone half renders without its header and hero too: both come from the island, which is responsive
   // on its own, so the document carries one h1 and one search field at every width instead of one per half.
   const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding heroIsland /></LandingContentProvider></Router>);
-  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${landingEarlyRevealScript()}</div>`;
+  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile" data-testid="goal-mobile-landing">${mobile}</div>${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
 

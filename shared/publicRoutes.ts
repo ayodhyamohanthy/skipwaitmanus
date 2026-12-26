@@ -15,7 +15,7 @@
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingMeta";
 import { GROUP_PLAN_PAGES_ENABLED } from "./groupPlanPages";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
-import { QUEUE_ROUTE_META, REFERRER_HOME_ROUTE_META } from "./signedInRouteMeta";
+import { EXPLORE_ROUTE_META, QUEUE_ROUTE_META, REFERRER_HOME_ROUTE_META } from "./signedInRouteMeta";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -41,7 +41,7 @@ export const SITE_ORIGIN = "https://skipwait.me";
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/", title: LANDING_TITLE, description: LANDING_SUMMARY, changefreq: "daily", priority: "1.0" },
   { route: "/jobs", title: "Browse roles worth a referral", description: "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.", changefreq: "daily", priority: "0.9" },
-  { route: "/explore", title: "Explore companies", description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.", changefreq: "weekly", priority: "0.7" },
+  { ...EXPLORE_ROUTE_META, changefreq: "weekly", priority: "0.7" },
   { route: "/wall", title: "Referrals offered by verified employees", description: "Roles and referral drives verified employees offer to refer for. Filter by company, role or location, see the poster's rules, and request a referral.", changefreq: "hourly", priority: "0.9" },
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
   { route: "/refer", title: "Give a referral", seoTitle: "Give a referral: does your company allow it? | skipwait.me", description: "Before any work email: what reaches a referrer, and whether your employer lets you refer someone you haven't worked with. Referrers are never paid.", changefreq: "monthly", priority: "0.6" },

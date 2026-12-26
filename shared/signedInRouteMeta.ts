@@ -12,3 +12,9 @@ export const REFERRER_HOME_ROUTE_META = Object.freeze({
   title: "Referrer home",
   description: "Your referral requests waiting for review, your monthly capacity and your private record. Verified employees choose who to help; referrers are never paid.",
 });
+
+export const EXPLORE_ROUTE_META = Object.freeze({
+  route: "/explore",
+  title: "Explore companies",
+  description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.",
+});

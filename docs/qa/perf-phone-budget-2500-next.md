@@ -128,3 +128,15 @@ queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
 
 Local mock Slow-4G trace (production build + mocked instant APIs, 390×844, 4× CPU, cache disabled): `/inbox` ~2.3–2.7 s, `/referrer-home` ~2.4 s, `/queue` ~2.7 s on a loaded host (noisy). The matching CI perf-budget sample is measured again on
 the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms on all six routes.
+
+## 26 Dec 2026, round 3: landing snapshot marker, Explore meta, credit prefetch ownership
+
+- The mobile landing snapshot now carries `data-testid="goal-mobile-landing"` so the prerendered landing
+  content (with the hero island) is visible and answerable before React hydration; the landing still waits on
+  its auth.me read for data readiness.
+- `/explore` writes its head through `applySignedInSeo` and `EXPLORE_ROUTE_META` (the same source
+  `shared/publicRoutes.ts` uses), removing the public registry and `seo.ts` from the explore graph.
+- `/requests` takes `companyIdentityOf` directly from `shared/companies` instead of the inbox thread module.
+- `useCreditBalance` consumes its one early prefetched credit summary only on the first read; retries and
+  refetches (for example after sending a referral request in the withdraw journey) ask the server and do not
+  take the claim-offer consumer's prefetched answer.
