@@ -38821,7 +38821,7 @@
       "syncedTo": "D-1289",
       "lane": "fix-unit-focusscope-teardown-timer",
       "branch": "agent/queue/fix-unit-focusscope-teardown-timer",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
