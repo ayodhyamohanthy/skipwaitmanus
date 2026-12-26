@@ -372,26 +372,41 @@ async function radioProbe(page: Page, group: Locator): Promise<string> {
 }
 
 /**
- * WHAT MOVES THE PAGE UNDER THE THUMB (owner question, 26 Dec 2026). The accept group scrolls the page about 260px in
- * the half second after it appears, which is how a tap lands on the wrong thing. This records, in the page, every
- * scroll event with its time and position, every `scrollIntoView` call with the element that made it, and the visual
- * viewport height at each event - so "scroll-into-view on mount" and "the layout changed under a fixed anchor" are
- * told apart by the page rather than guessed. Read-only: it never changes what the journey does.
+ * WHAT MOVES THE PAGE UNDER THE THUMB (owner question, 26 Dec 2026). The accept group is followed by about 875px of
+ * page movement over roughly 3.5 seconds, which is how a tap lands on the wrong thing and why Playwright's stability
+ * check gave up on the radio. The fix for the scroll-into-view call shipped (behavior "instant" is in the served
+ * bundle) and the movement did not change, so the cause is somewhere else and the numbers have to say where.
+ *
+ * Each scroll event records scrollY, the document's scrollHeight and its maximum scroll offset, the visual viewport,
+ * and the element the event came from (captured, because scroll does not bubble). If scrollHeight grows across the
+ * window, content is arriving and the movement is anchoring or an auto-scroll following it. If scrollHeight holds
+ * still and y walks to a fixed end, it is an animation and something is driving it. The scrollIntoView calls record
+ * their arguments, so the page itself says whether "instant" is being asked for. Read-only: it changes nothing.
  */
 async function startScrollTrace(page: Page): Promise<void> {
   await page.evaluate(() => {
     const trace = { startedAt: performance.now(), scrolls: [] as string[], intoView: [] as string[], scrollTo: 0 };
     (window as unknown as { __qaScrollTrace: typeof trace }).__qaScrollTrace = trace;
     const stamp = () => Math.round(performance.now() - trace.startedAt);
-    const viewport = () => Math.round(window.visualViewport?.height ?? window.innerHeight);
-    window.addEventListener("scroll", () => {
-      if (trace.scrolls.length < 40) trace.scrolls.push(`${stamp()}ms y=${Math.round(window.scrollY)} vv=${viewport()}`);
-    }, { passive: true });
+    const root = () => document.scrollingElement ?? document.documentElement;
+    const nameOf = (target: EventTarget | null) => {
+      const element = target as HTMLElement | null;
+      if (!element || !element.tagName || element === (document.documentElement as unknown)) return "window";
+      const className = typeof element.className === "string" ? element.className.split(" ").filter(Boolean).slice(0, 2).join(".") : "";
+      return `${element.tagName.toLowerCase()}${className ? `.${className}` : ""}`;
+    };
+    window.addEventListener("scroll", event => {
+      if (trace.scrolls.length >= 120) return;
+      const box = root();
+      trace.scrolls.push(`${stamp()}ms y=${Math.round(window.scrollY)} h=${Math.round(box.scrollHeight)} max=${Math.round(box.scrollHeight - window.innerHeight)} vv=${Math.round(window.visualViewport?.height ?? window.innerHeight)} from=${nameOf(event.target)}`);
+    }, { passive: true, capture: true });
     const originalIntoView = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function patched(this: Element, ...args: unknown[]) {
       const element = this as HTMLElement;
       if (trace.intoView.length < 20) {
-        trace.intoView.push(`${stamp()}ms ${element.tagName.toLowerCase()}${element.getAttribute("data-testid") ? `[${element.getAttribute("data-testid")}]` : ""} "${(element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24)}"`);
+        let options = "none";
+        try { options = JSON.stringify(args[0] ?? null); } catch { options = "unreadable"; }
+        trace.intoView.push(`${stamp()}ms ${element.tagName.toLowerCase()}${element.getAttribute("data-testid") ? `[${element.getAttribute("data-testid")}]` : ""} opts=${options} y=${Math.round(window.scrollY)} h=${Math.round(root().scrollHeight)}`);
       }
       return (originalIntoView as (...rest: unknown[]) => void).apply(this, args);
     } as typeof Element.prototype.scrollIntoView;
@@ -407,9 +422,20 @@ async function readScrollTrace(page: Page): Promise<string> {
   return page.evaluate(() => {
     const trace = (window as unknown as { __qaScrollTrace?: { scrolls: string[]; intoView: string[]; scrollTo: number } }).__qaScrollTrace;
     if (!trace) return "no trace";
-    const first = trace.scrolls[0] ?? "none";
-    const last = trace.scrolls[trace.scrolls.length - 1] ?? "none";
-    return `scrollEvents=${trace.scrolls.length} first=${first} last=${last} scrollToCalls=${trace.scrollTo} intoView=[${trace.intoView.slice(0, 6).join(" ; ") || "none"}]`;
+    const box = document.scrollingElement ?? document.documentElement;
+    const events = trace.scrolls;
+    const heights = events.map(entry => Number(/h=(\d+)/.exec(entry)?.[1] ?? 0)).filter(Boolean);
+    const ys = events.map(entry => Number(/y=(\d+)/.exec(entry)?.[1] ?? 0));
+    const samples = events.length <= 8 ? events : [...events.slice(0, 4), "...", ...events.slice(-4)];
+    return [
+      `scrollEvents=${events.length}`,
+      `scrollHeight=${heights[0] ?? "?"}->${heights[heights.length - 1] ?? "?"} min=${Math.min(...heights)} max=${Math.max(...heights)}`,
+      `y=${ys[0] ?? "?"}->${ys[ys.length - 1] ?? "?"} nowY=${Math.round(window.scrollY)} maxScroll=${Math.round(box.scrollHeight - window.innerHeight)}`,
+      `atBottom=${Math.round(window.scrollY) >= Math.round(box.scrollHeight - window.innerHeight) - 2}`,
+      `scrollToCalls=${trace.scrollTo}`,
+      `intoView=[${trace.intoView.join(" ; ") || "none"}]`,
+      `samples=[${samples.join(" | ")}]`,
+    ].join(" ");
   }).catch(() => "unreadable");
 }
 
