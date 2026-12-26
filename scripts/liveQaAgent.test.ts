@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
   createdGrant, debitProblems, decisionApproval, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
+  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
 } from "./liveQaAgent.mjs";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -69,6 +70,59 @@ describe("live agent response projections", () => {
     expect(AGENT_REDIRECT_URI).toBe("https://qa-agent-live.invalid/callback");
     expect(AGENT_KEY_PATTERN.test(KEY)).toBe(true);
     expect(AGENT_KEY_PATTERN.test("sw_abc")).toBe(false);
+  });
+});
+
+describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () => {
+  it("builds a valid PDF data URL with extractable text", () => {
+    const dataUrl = resumePdfDataUrl(["Software Engineer", "TypeScript SQL React"]);
+    expect(dataUrl.startsWith("data:application/pdf;base64,")).toBe(true);
+    const bytes = Buffer.from(dataUrl.slice("data:application/pdf;base64,".length), "base64");
+    expect(bytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    const latin = bytes.toString("latin1");
+    expect(latin).toContain("Software Engineer");
+    expect(latin).toContain("TypeScript SQL React");
+    expect(latin).toContain("%%EOF");
+  });
+
+  it("accepts only the strict five-field suggestion shape", () => {
+    const good = { jobFunction: "Engineering", levelBand: "mid", yearsExperience: 5, topSkills: ["TypeScript", "SQL"], suggestedHighlights: ["Built reliable systems"] };
+    expect(resumeAutofillSuggestions({ status: 200, body: good })).toEqual(good);
+    expect(resumeAutofillSuggestions({ status: 200, body: { ...good, jobFunction: null, levelBand: null, yearsExperience: null } })).not.toBeNull();
+    for (const body of [
+      null, {}, { ...good, extra: true }, { ...good, jobFunction: "" }, { ...good, yearsExperience: -1 },
+      { ...good, topSkills: ["TypeScript", "typescript"] }, { ...good, suggestedHighlights: ["a", "b", "c", "d"] },
+      { ...good, topSkills: "TypeScript" },
+    ]) expect(resumeAutofillSuggestions({ status: 200, body })).toBeNull();
+    expect(resumeAutofillSuggestions({ status: 201, body: good })).toBeNull();
+  });
+
+  it("matches typed error answers and rejects anything else", () => {
+    expect(resumeAutofillErrorProblem({ status: 415, body: { error: "Choose a PDF resume, or enter your details yourself." } }, 415, "Choose a PDF resume, or enter your details yourself.")).toBeNull();
+    expect(resumeAutofillErrorProblem({ status: 404, body: { error: "x" } }, 415, "x")).toMatch(/HTTP 404/);
+    expect(resumeAutofillErrorProblem({ status: 415, body: { error: "y" } }, 415, "x")).toMatch(/error/);
+    expect(resumeAutofillErrorProblem(null, 415, "x")).toBe("no response");
+  });
+
+  it("requires audit events that name only the attachment id", () => {
+    const events = [
+      { action: "agent.me", outcome: "success", detail: null },
+      { action: "agent.resume_autofill", outcome: "success", detail: "attachment 12" },
+      { action: "agent.resume_autofill", outcome: "denied", detail: "attachment 13" },
+    ];
+    expect(resumeAutofillAuditProblem(events, 12)).toBeNull();
+    expect(resumeAutofillAuditProblem([], 12)).toMatch(/no agent.resume_autofill/);
+    expect(resumeAutofillAuditProblem([{ action: "agent.resume_autofill", outcome: "denied", detail: "attachment 12" }], 12)).toMatch(/no success/);
+    expect(resumeAutofillAuditProblem([...events, { action: "agent.resume_autofill", outcome: "success", detail: "attachment 12 qa-demo-resume.pdf" }], 12)).toMatch(/more than the attachment id/);
+    expect(resumeAutofillAuditProblem(null, 12)).toMatch(/missing/);
+  });
+
+  it("wires the resume-autofill steps into the live agent journey", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("/api/agent/v1/resume-autofill");
+    expect(script).toContain("/api/profile/resume-autofill");
+    expect(script).toContain("resume-autofill-shared-budget");
+    expect(script).toContain("resume-autofill-audit");
   });
 });
 
