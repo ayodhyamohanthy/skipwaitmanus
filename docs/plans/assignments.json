@@ -6005,7 +6005,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-1251",
+      "syncedTo": "D-1292",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [
@@ -6013,7 +6013,8 @@
         "JOURNEY-ref-allowance-pill",
         "JOURNEY-ref-label-spacing",
         "QA-referrer-journey-live",
-        "PERF-signed-in-route-preload"
+        "PERF-signed-in-route-preload",
+        "QA-referrer-journey-offline"
       ],
       "tier": 2,
       "id": "JOURNEY-referrer-10",
@@ -6024,7 +6025,9 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status (PR #5601): supported languages met for English-only set and component error/offline tests pass; real-device screen-reader traversal and live signed-in error/offline remain unverified. Retain 320/390/1280, direct/shared entry and keyboard checks. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
+      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status (PR #5601): supported languages met for English-only set and component error/offline tests pass; real-device screen-reader traversal and live signed-in error/offline remain unverified. Retain 320/390/1280, direct/shared entry and keyboard checks. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof.",
+      "needsAccess": "founder-device-and-referral-evidence",
+      "needsAccessReason": "Closure needs the founder's own device for the real VoiceOver/TalkBack traversal (not measurable from a Playwright device session) and the founder's own work-inbox delivery and code consumption plus one genuine confirmed employer referral; the agent-buildable live offline/error runner step is owned by QA-referrer-journey-offline. Clear this once that evidence is recorded and the runner row is done."
     },
     {
       "row": "ROADMAP",
@@ -38961,6 +38964,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey focus: search, request, pay; D-085, D-430, D-437, D-153, D-434, D-200): issue #5769 — live 26 Dec 2026 19:00Z on main c45dcb571 / API 922e42d76: GET /api/company-seo/directory/salesforce answers state unavailable, reason unsupported_source, jobs [], sources [], checkedAt null (generatedAt moves every call); same for genpact, postman, expedia; controls cisco ready 50 jobs total 1210, stripe ready 50 total 707. GET /api/companies/salesforce/jobs is 200, 50 jobs, completeness complete, boardCoverage.published 1162, source provider workday boardToken salesforce.wd12.myworkdayjobs.com/External_Career_Site status verified; first applyUrl https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1. /explore/salesforce browser DOM shows the false company-SEO region (status 'We don't read Salesforce's careers site yet, so we can't say which jobs are open.'), then below it the catalogue jobs region ('Engineering (280)', '9 jobs loaded', Careers-site jobs list). Cause: server/companySeoSources.ts:83 SAFE_TOKEN forbids '/', :90 returns [] before the switch, so the case workday at :111-115 (splits host/site) is unreachable for every real Workday token and readDirectory :288-289 answers unsupported_source; and server/jobSources/workday.ts:127-131 builds applyUrls with /en-US/<site>/job/... which fails withinBoard at server/companySeoSources.ts:138-141 and shared/companySeo.ts:186-189/:262. tsx probe on c45dcb571: boardUrlsFor('workday', 'salesforce.wd12.myworkdayjobs.com/External_Career_Site') -> []; evidenceFromBoard with that job -> {state empty, total 0, jobs 0}. Four Workday seeds at shared/jobSourceSeed.ts:38-77. Existing tests server/companySeoSources.test.ts:197-203,249-254 pin workday unsupported with the host-only token cedarlabs; no real host/site token or locale URL test. Fix per packet: handle workday before SAFE_TOKEN (validate host regex + site SAFE_TOKEN), provider-aware withinBoard accepting an optional /xx-YY locale segment for workday only in both server/companySeoSources.ts and shared/companySeo.ts, red-first tests in server/companySeoSources.test.ts and shared/companySeo.test.ts. Issue #5769 offered a catalogue fallback; this row chooses the root-cause fix, not the fallback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/COMPANY-workday-seo-source.md."
+    },
+    {
+      "id": "QA-referrer-journey-offline",
+      "title": "A live signed-in offline/error step in the referrer-journey Live QA mode proves the honest offline state, retry and recovery on the canonical referrer screens at 390 and 1280",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-referrer-journey-offline.md",
+      "tier": 2,
+      "lane": "qa-referrer-journey-offline",
+      "branch": "agent/queue/qa-referrer-journey-offline",
+      "status": "todo",
+      "syncedTo": "D-1292",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-referrer-journey.mjs",
+        "scripts/liveQaReferrerJourney.mjs",
+        "scripts/liveQaReferrerJourney.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/QA-referrer-journey-offline.md",
+        "docs/plans/tasks/1484-QA-referrer-journey-offline.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Registered by the JOURNEY-referrer-10 unblock (D-1292, D-200/D-378, 27 Dec 2026, main c07b7d374). JOURNEY-referrer-10's remaining acceptance leg (c): a live signed-in offline/error step on the canonical referrer screens. Component error/offline tests pass (194/194, PR #5601) but scripts/live-qa-referrer-journey.mjs has no offline step: it imports only PHONE, evaluateBudget, throttleSlow4G from ./liveQaNetwork.mjs (:18) and never sets the context offline; the seeker mode's offline-draft step is scripts/live-qa-seeker-journey.mjs:224-231 and shares scripts/liveQaNetwork.mjs (offlineProblems :25). The screens carry the states: client/src/pages/goal/inbox/GoalInbox.tsx:186,193,205 (\"You're offline. Reading still works; new messages load when you're back.\" + Try again), client/src/pages/goal/referrer/GoalReferrer.tsx:233,317,473 (GoalErrorState + retry), client/src/components/goal/wrapper/GoalNotice.tsx (\"You're offline.\"). No open row owned scripts/live-qa-referrer-journey.mjs (69 open rows checked 27 Dec 2026; only done rows QA-referrer-journey-live and REFER-honest-vouch list it). Build per docs/plans/QA-referrer-journey-offline.md: add the offline/error step to the referrer-journey mode, pure helpers in scripts/liveQaReferrerJourney.mjs, red-first tests in scripts/liveQaReferrerJourney.test.ts; the mode stays manual-dispatch only; no product copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
