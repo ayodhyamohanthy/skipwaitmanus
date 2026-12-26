@@ -83,6 +83,43 @@ describe("company SEO source evidence", () => {
   });
 });
 
+// COMPANY-phenom-jobs-empty: a phenom board is the employer's own careers host (careers.cisco.com), and its own
+// postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company domain nor
+// the board path. The employer's apply host is the host the board's own payload carries; any other host is dropped.
+describe("company SEO source evidence for a phenom board (COMPANY-phenom-jobs-empty)", () => {
+  const phenomRaw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) =>
+    raw(index, { applyUrl: `https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_${index}/apply`, ...over });
+  const phenomInput = (jobs: ReturnType<typeof raw>[], over: Partial<Parameters<typeof evidenceFromBoard>[0]> = {}) => ({
+    domain: "cisco.com", name: "Cisco", provider: "phenom" as const,
+    boardUrls: boardUrlsFor("phenom", "careers.cisco.com"), checkedAtMs: T0, jobs, ...over,
+  });
+
+  it("lists a phenom board's own postings that apply on the employer's Workday host", () => {
+    const evidence = evidenceFromBoard(phenomInput(Array.from({ length: 60 }, (_, index) => phenomRaw(index + 1))))!;
+    expect(evidence).toMatchObject({ state: "ready", total: 60, truncated: true });
+    expect(evidence.jobs).toHaveLength(COMPANY_SEO_JOB_LIMIT);
+    expect(evidence.jobs.every(job => job.applyUrl.startsWith("https://cisco.wd5.myworkdayjobs.com/"))).toBe(true);
+    expect(evidence.sources).toEqual([{ key: "phenom-1", provider: "phenom", boardUrl: "https://careers.cisco.com/", checkedAt: new Date(T0).toISOString() }]);
+  });
+
+  it("still drops a phenom job whose applyUrl is on an unrelated host", () => {
+    const evidence = evidenceFromBoard(phenomInput([
+      phenomRaw(1),
+      phenomRaw(2),
+      phenomRaw(3, { applyUrl: "https://evil.example.com/job/3" }),
+      phenomRaw(4, { applyUrl: "https://othercorp.wd5.myworkdayjobs.com/job/4" }),
+    ]))!;
+    expect(evidence.jobs.map(job => job.applyUrl)).toEqual([phenomRaw(1).applyUrl, phenomRaw(2).applyUrl]);
+  });
+
+  it("keeps today's domain/board-path rule for every other provider", () => {
+    const evidence = evidenceFromBoard(input([
+      raw(1, { applyUrl: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_1/apply" }),
+    ]))!;
+    expect(evidence).toMatchObject({ state: "empty", jobs: [], total: 0 });
+  });
+});
+
 const NORMALIZED = (index: number, over: Partial<NormalizedCatalogJob> = {}): NormalizedCatalogJob => ({
   externalId: `PROVIDER-ID-${index}`, title: `Role ${index}`, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
   department: "Engineering", applyUrl: `https://job-boards.greenhouse.io/cedarlabs/jobs/${index}`, snippet: "",
