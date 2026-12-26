@@ -38775,6 +38775,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, 26 Dec 2026, closing the overnight genpact question: our public API cannot show the size of our own largest boards. Measured live 26 Dec 2026: GET /api/companies/genpact/jobs paged from cursor 0 to null returns 40 pages of 50 = 2,000 jobs, the last page is cursor=1950 with nextCursor null and there is no page 2,001; the same call reports total 2000, completeness complete, provider workday. Cause: server/jobSources/workday.ts:50 WORKDAY_TOTAL_CAP = 2000 and :314 ends the pass at that offset, recording the end as cap because a board of exactly the cap cannot be told from a truncated one, while the board's own total is capped at the same number (workday.ts:9); server/jobCatalogRoutes.ts:805 listCatalogJobs returns every row the company holds and the route pages over it, so the listing is honest about the catalog and the catalog is bounded by what a pass can read. Consequence: for a board larger than the cap the site cannot say whether it has 2,000 or 2,117 open, which is why the 25-26 Dec genpact oscillation (2,117 open, repeated window ended the pass, 255 closed, 100 re-added) could not be settled from outside. Fix: an additive field on the source block saying the last pass ended at the cap (passEndedAt cap, or truncatedByCap), plus the same fact in the page copy where the count is stated, keeping every existing key and its meaning for older clients; no change to the cap, the reader's paging, the sweep's writes, the jobs, their order or the facets. Red-first test for a capped board and an uncapped one, live readback on genpact. Packet docs/plans/JOBS-workday-count-unobservable.md. Stamped D-1283, the decision this row needed: the cap is ours, and a listing whose pass ended at it must say so. D-1283 was written for this row and the reader's comment now references it."
+    },
+    {
+      "id": "AGENT-ACT-referral-share-card",
+      "title": "An agent acting for a seeker cannot read, create or turn off the seeker's referral win share card: GET/POST/DELETE /api/referral-share-cards/:requestId are session-only and the agent API has no share-card route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-referral-share-card.md",
+      "tier": 2,
+      "lane": "agent-act-referral-share-card",
+      "branch": "agent/queue/agent-act-referral-share-card",
+      "status": "todo",
+      "syncedTo": "D-1284",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-referral-share-card.md",
+        "docs/plans/tasks/1477-AGENT-ACT-referral-share-card.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1284 CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 25 Dec 2026 (main 1f09e6fe4, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/referral-share-cards/1 -> 401 {\"error\":\"Sign in to view your share link\"}, POST ... -> 401 {\"error\":\"Sign in to create a share card\"}, DELETE ... -> 401 {\"error\":\"Sign in to remove a share card\"}; GET /api/agent/v1/referral-share-cards/1 -> 404 {\"error\":\"Not found\"}, GET /api/agent/v1/requests/1/share-card -> 404 {\"error\":\"Not found\"}; control GET /api/agent/v1/requests/1/share-link -> 401 {\"error\":\"This agent key is not valid\"}. Code: session-only routes server/privateReferralRoutes.ts:1580 (POST), :1592 (GET), :1607 (DELETE) over server/db.ts:5769 getOrCreateReferralShareCard, :5798 getReferralShareCardState, :5804 revokeReferralShareCard; client ShareWinCard.tsx:47/58/70 and ReferralConversation.tsx:180; VITE_SHARE_WIN_CARD \"true\" at .github/workflows/deploy-pages.yml:168; SHARE-card-link merged as efd55015 (PR #5603, D-1250). Agent API: server/seekerAgentRoutes.ts has 98 distinct /api/agent/v1 route paths (127 registrations including methods) with share-link at :2602/:2626/:2650/:2683 and verified-history/share at :4628/:4661, none for share cards; server/seekerAgentDeps.ts:272/:512 wires shareLinks only; client/public/llms.txt:66 lists share-link and no share-card. No row or open PR covers it (board 1,570 rows, 86 open PRs, 25 Dec 2026). Fix per packet docs/plans/AGENT-ACT-referral-share-card.md: add GET/POST/DELETE /api/agent/v1/requests/:requestId/share-card over the same three db functions via new optional deps (GET any live grant -> {active, shareUrl}; POST/DELETE need the send scope, 403 AGENT_ERROR.shareCardScope; 201 new / 200 reused; {revoked}); strict requestId 400; map store errors to 404 not_available (foreign/missing), 403 eligibility message, 503 unavailable, sanitised 500; audit detail names only the request id; llms.txt + llmsTxt.test.ts; red-first tests in server/seekerAgentRequests.test.ts beside :1094. No new scope, switch, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
