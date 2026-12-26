@@ -380,6 +380,7 @@ function Router() {
           <Route path="/how-to-get-a-referral-without-knowing-anyone" component={GuidePage} />
           <Route path="/linkedin-referral-message-examples" component={GuidePage} />
           <Route path="/referral-vs-cold-application" component={GuidePage} />
+          <Route path="/referral-refund-rules" component={GuidePage} />
           <Route path="/job-referral-platform-india" component={GuidePage} />
           <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
           <Route path="/hi/job-referral-platform" component={GuidePage} />

@@ -120,7 +120,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     {
       heading: "How these services usually charge",
       paragraphs: [
-        "Four pricing shapes are common, and you can usually tell which one you are in from where the charge happens rather than how much it is.",
+        "Four pricing shapes are common, and you can usually tell which one you are in from where the charge happens rather than how much it is. If you are weighing a paid service, read [what a refund rule should say](/referral-refund-rules) first.",
       ],
       points: [
         "Free allowance for seekers, with a cap. Usually a handful of referral requests a month, and no charge at all for the employee reviewing one.",
@@ -187,7 +187,7 @@ const CHOOSING_A_JOB_REFERRAL_PLATFORM: Guide = {
       heading: "Check 3: when does money actually move?",
       paragraphs: [
         "Most of these services do not charge the same way, and the difference is entirely about timing.",
-        "A charge reserved on submission and charged only once an employee picks your request up behaves very differently from one charged on submission. If nobody ever picks up your requests, the second model has taken your money and given you nothing in return. Find out which one you are in, then check the refund window in writing, and check whether unused referral requests expire.",
+        "A charge reserved on submission and charged only once an employee picks your request up behaves very differently from one charged on submission. If nobody ever picks up your requests, the second model has taken your money and given you nothing in return. Find out which one you are in, then check the refund window in writing, and check whether unused referral requests expire. The five questions that settle it before you pay are on [referral refund rules](/referral-refund-rules).",
       ],
     },
     {
@@ -919,7 +919,117 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
   ],
 };
 
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA];
+// REFERRAL-refund-rules (owner, 26 Dec 2026): the money and the failure case that the platform guides raise but do
+// not answer. It names no service and quotes no one's prices, and every skipwait.me statement below is taken from
+// the copy the repository already publishes: the free allowance from planFamily, the charge condition from
+// moneyCopy's ASK_CHARGE_SENTENCE, the withdraw and pickup rules from /refunds, and no-expiry from askNoExpiry.
+const REFERRAL_REFUND_RULES: Guide = {
+  route: "/referral-refund-rules",
+  summary: "Where a referral request is charged, what a refund rule should say, and the questions that settle it before you pay.",
+  intro:
+    "A referral request can be charged at three different moments, and which one decides whether a service has taken your money for nothing. This page is about that difference, and the five questions that settle it before you pay anyone.",
+  sections: [
+    {
+      heading: "Three events, and only one of them is a referral",
+      paragraphs: [
+        "Sending a request is not a referral. It is the start of one. Three separate things happen after you press send, and a service can attach its charge to any of them.",
+      ],
+      points: [
+        "The request is sent. The platform accepts it. Nothing has happened at the employer yet, and no person has read anything.",
+        "An employee accepts. Someone who verified a work email at that company has read your request and agreed to help.",
+        "The referral is submitted. The employee has put your application through the employer's own referral process.",
+      ],
+    },
+    {
+      heading: "Where the charge lands",
+      paragraphs: [
+        "Four shapes are common. None of them is dishonest, but they are not the same product, and the price alone will not tell you which one you are buying.",
+      ],
+      points: [
+        "Charged on send. You pay to put your request in front of employees. If nobody picks it up, the money is gone unless the service refunds it. This is distribution, not a referral, and it is priced like distribution.",
+        "Reserved on send, taken on acceptance. The amount is held when you send and only captured when an employee accepts. This is the shape that costs you nothing when nobody looks.",
+        "Charged on submission. The charge follows the referral itself, so silence costs nothing, and the service is paid only when a person has acted.",
+        "A membership with included requests. The fee is recurring and the requests are bundled, so the question moves to what happens to the ones you do not use before renewal.",
+      ],
+    },
+    {
+      heading: "Returned to a wallet is not returned to your card",
+      paragraphs: [
+        "Most refund rules in this category are written as a return to an in-app balance. That keeps the money with the service, where it can only be spent on more requests. A refund to the original payment method returns the money.",
+        "Both are described as refunds. Only one of them gets your money back. Ask which one the rule means, and whether the balance expires if you stop using the service.",
+      ],
+    },
+    {
+      heading: "What starts the clock",
+      paragraphs: [
+        "A refund window is only as good as the event that starts it. Three days measured from when you send, three days measured from when an employee accepts, and three days measured from when a referral should have been submitted are three different promises, and only the last two have anything to do with whether you were helped.",
+        "Ask for the trigger and the window together, in writing, before you pay. A rule that says only \"within three days\" has not told you three days from when.",
+      ],
+    },
+    {
+      heading: "Five questions to send before you pay",
+      paragraphs: [
+        "Copy these into an email. An answer that is vague before you pay will be vaguer afterwards.",
+      ],
+      points: [
+        "If no employee ever looks at my request, do I get my money back to the card I paid with, and how long does that take?",
+        "Is the refund a card refund or a balance on the service, and does that balance expire?",
+        "What event starts the refund window: when I send the request, when an employee accepts it, or when the referral is submitted?",
+        "If an employee accepts and then does nothing, is that treated as submitted or as unsubmitted?",
+        "Can I withdraw a request nobody has claimed, and is the charge returned if I do?",
+      ],
+    },
+    {
+      heading: "What a fair rule looks like",
+      paragraphs: [
+        "You do not need to know how a service is built to judge its rule. Five things are enough, and all of them can be published on a pricing page.",
+      ],
+      points: [
+        "Nothing is charged when nobody ever sees the request.",
+        "The rule names the event that starts the clock, not just the number of days.",
+        "A balance on the service is labelled as a balance, not as a refund.",
+        "An unclaimed request can be withdrawn, and withdrawing it returns the charge.",
+        "The page says in public what happens to your resume if you leave.",
+      ],
+    },
+    {
+      heading: "Where skipwait.me fits",
+      paragraphs: [
+        "On skipwait.me, 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. A request uses your referral balance only when a verified employee can see it, so a request to a company where no verified employee has joined yet waits and costs nothing while it waits. The employee decides, and the referral goes through the employer's own process. Prices are on the [pricing page](/pricing).",
+        "One limit stated plainly: skipwait.me does not promise that a referral will happen, and a request nobody has picked up is not one yet. If you are comparing what you pay against what you get, that distinction is worth keeping in view.",
+      ],
+    },
+  ],
+  faq: [
+    {
+      question: "Is a refund to a wallet the same as a refund?",
+      answer:
+        "No. A wallet refund is a balance that can usually only be spent on that service, and it may expire. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
+    },
+    {
+      question: "When is a referral request actually charged?",
+      answer:
+        "There are three common points: when you send the request, when an employee accepts it, or when the referral is submitted. Each one means something different about who carries the risk of nobody answering.",
+    },
+    {
+      question: "What should I ask a referral service before paying?",
+      answer:
+        "Five things: what happens to my money if nobody looks at my request, whether the refund is a card refund or an expiring balance, which event starts the refund window, how an employee accepting and then doing nothing is treated, and whether I can withdraw an unclaimed request for a refund.",
+    },
+    {
+      question: "Does skipwait.me refund a request nobody answers?",
+      answer:
+        "The moment one can see your referral request, 1 is deducted from your balance, and it comes back if you withdraw before anyone picks it up or the request expires unclaimed. If a claimed request reopens after an employee declines, you can withdraw it, but the referral stays used - a decline does not return it, only a withdrawal before pickup does. A request to a company where no verified employee is available yet waits at no cost and does not expire.",
+    },
+    {
+      question: "Is a paid referral worth it?",
+      answer:
+        "A referral changes whether a person reads your application, not whether you get the job. Pay only for a rule you have read and understood, and never for a promised interview, because nobody can deliver one.",
+    },
+  ],
+};
+
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA, REFERRAL_REFUND_RULES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 
