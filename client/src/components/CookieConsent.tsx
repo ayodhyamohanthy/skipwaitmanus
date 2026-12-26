@@ -126,6 +126,12 @@ const CARD_FLOATING = "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-b
 const CARD_ASIDE = "gdesk:left-auto gdesk:right-6 gdesk:mx-0 gdesk:max-w-[420px]";
 /** The clear space, in px, left between a lifted notice and the control it was lifted off. */
 const LIFT_GAP = 8;
+/**
+ * CONSENT-one-variant (owner, 26 Dec 2026): false, and the reason is in the effect below. A wide window used to make the
+ * notice yield into the page's flow, which put it below the fold at scroll 0 on /explore and /pricing - the two pages
+ * where a first-time visitor not choosing costs the most. It stays pinned at every width now.
+ */
+const CONSENT_YIELDS_AT_WIDE_WINDOWS = false;
 // Part of the page, where it was mounted: nothing is under it, so it needs no reserved space.
 const CARD_IN_FLOW = "static mx-auto my-6 max-w-xl max-gdesk:my-0 max-gdesk:max-w-none";
 
@@ -190,7 +196,14 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     if (!node) return;
     // A phone keeps the pinned sheet: it is the only place a first-time visitor can see the notice without
     // scrolling to the end of the page, and covering the foot of the first screen is the price of being seen.
-    if (!isWideWindow()) return;
+    // CONSENT-one-variant (owner, 26 Dec 2026): the notice no longer yields at a wide window either. On /explore and
+    // /pricing at 1280 it had moved into the page's flow and sat at docTop 1650 of 1820 and 2616 of 2786 - below the
+    // fold at scroll 0, so a first-time visitor never saw the choice on the two pages that matter most commercially.
+    // One pinned variant at every width, and the page reserves its height (CONSENT-overlap), so nothing sits under it
+    // and nothing has to yield. The switch is named rather than the code deleted: the yielding path stays compiled and
+    // tested until its own row removes it, because deleting it here would drag two state hooks and five helpers into a
+    // change whose proof is behavioural.
+    if (!CONSENT_YIELDS_AT_WIDE_WINDOWS || !isWideWindow()) return;
     let watching = true;
     const yieldToFirstStep = () => {
       if (!watching) return;
