@@ -4,7 +4,7 @@
 // is always the public contract or a closed reason. Fixtures are synthetic.
 import { describe, expect, it, vi } from "vitest";
 import { JOB_DESCRIPTION_CACHE_TTL_MS, jobDescriptionResponseSchema, type JobDescriptionBlock } from "../shared/jobDescription";
-import { DESCRIPTION_CACHE_JOBS, DESCRIPTION_FAILURE_TTL_MS, createJobDescriptionService } from "./descriptionRead";
+import { DESCRIPTION_CACHE_JOBS, DESCRIPTION_FAILURE_TTL_MS, createJobDescriptionService, type DescriptionReadEvent } from "./descriptionRead";
 import type { PostingDescriptionResult } from "./jobDescriptionSources";
 import { JobDescriptionStoreUnavailableError, type JobDescriptionRecord } from "./jobDescriptionStore";
 
@@ -39,6 +39,25 @@ describe("job description read service", () => {
     expect(jobDescriptionResponseSchema.safeParse(response).success).toBe(true);
     expect(test.read).toHaveBeenCalledTimes(1);
     expect(test.read).toHaveBeenCalledWith(record());
+  });
+
+  // PERF-jobs-description-read-counter: a hit and a miss must be distinguishable per request, and the duration must
+  // be the read's own, or "sometimes over two seconds" stays a rumour.
+  it("reports each read's cache outcome and its own duration", async () => {
+    let clockRef: { now: number } | undefined;
+    const test = harness({ read: async () => { if (clockRef) clockRef.now += 1800; return { ok: true as const, blocks: BLOCKS }; } });
+    clockRef = test.clock;
+    const events: DescriptionReadEvent[] = [];
+    const observe = (event: DescriptionReadEvent) => events.push(event);
+    await test.service.read(7, observe);
+    await test.service.read(7, observe);
+    await test.service.read(99, observe);
+    expect(events).toEqual([
+      { jobId: 7, cache: "miss", durationMs: 1800, state: "available" },
+      { jobId: 7, cache: "hit", durationMs: 0, state: "available" },
+      { jobId: 99, cache: "none", durationMs: 0, state: "none" },
+    ]);
+    expect(test.read).toHaveBeenCalledTimes(1);
   });
 
   it("answers null and reads no provider when no eligible catalog job has the id", async () => {
