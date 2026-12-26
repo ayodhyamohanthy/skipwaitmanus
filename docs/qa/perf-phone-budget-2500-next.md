@@ -120,9 +120,9 @@ queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
   `shared/signedInRouteMeta.ts`; `shared/publicRoutes.ts` (the public registry) leaves their graphs.
 - `GIVE_FEEDBACK_ENABLED` moved to `shared/feedbackFlags.ts`, keeping `shared/feedback.ts` (copy deck + Zod)
   out of `AccountMenu`/`GoalMoreMenu` first paint.
-- `DeviceAutoPrompt` waits 1.2 s after mount; `GoalMoreMenu` and the shell claim-offer slot wait 600/800 ms; the
-  feedback modal and install sheet are lazy inside the menus. `DeferredChrome` keeps its idle callback (the
-  install-visit marker must record before a quick reload in the install journey).
+- `DeviceAutoPrompt` waits 1.2 s after mount; the account menu waits 500 ms, `GoalMoreMenu` 600 ms and the shell
+  claim-offer slot 800 ms; the feedback modal and install sheet are lazy inside the menus. `DeferredChrome` keeps
+  its idle callback (the install-visit marker must record before a quick reload in the install journey).
 - `@fontsource/instrument-sans` imports only 400 and 600 (`REVEAL_FONT_WEIGHTS` matches); the landing's SW
   Instrument Sans faces are unchanged. Local mock trace fonts loaded: 68 → 34 KB brotli.
 

@@ -17,6 +17,7 @@ import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { DeferredMount } from "@/components/DeferredMount";
 import { Link, useLocation } from "wouter";
 
 // PERF-phone-budget-2500-next: the account menu and welcome line are not needed for the first paint;
@@ -77,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
       identity: signedInIdentityOf(user, access),
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
-      menu: <Suspense fallback={null}><AccountMenu /></Suspense>,
+      menu: <DeferredMount ms={500}><AccountMenu /></DeferredMount>,
     };
   }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
 

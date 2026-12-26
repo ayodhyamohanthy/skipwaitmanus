@@ -4,7 +4,7 @@
 // allowance on seeker surfaces (D-467), the account menu carried over unchanged.
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { AppShell } from "./AppShell";
 
 const { state } = vi.hoisted(() => ({
@@ -116,9 +116,11 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByTestId("goal-credits-pill").length).toBeGreaterThan(0);
   });
 
-  it("carries the account menu unchanged for a signed-in user and offers Sign in when signed out", () => {
+  it("carries the account menu unchanged for a signed-in user and offers Sign in when signed out", async () => {
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByTestId("account-menu").length).toBeGreaterThan(0);
+    // PERF-phone-budget-2500-next: the menu chunk mounts a moment after first paint so it does not take
+    // bandwidth from the route graph; the avatar slot fills in as soon as that deferred mount runs.
+    await waitFor(() => expect(screen.getAllByTestId("account-menu").length).toBeGreaterThan(0));
     cleanup();
     state.signedIn = false;
     render(<AppShell><p>page</p></AppShell>);
