@@ -37645,7 +37645,7 @@
       "tier": 2,
       "lane": "qa-landed-device-journey",
       "branch": "agent/queue/qa-landed-device-journey",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1247",
       "dependsOn": [],
       "owns": [
