@@ -14,7 +14,7 @@
 // Every step asserts the page rendered and the journey reached its end state. The first break takes a screenshot,
 // attaches it to the test and fails - the run never carries on to a later step that would only report noise.
 import { expect } from "playwright/test";
-import type { Page, TestInfo } from "playwright/test";
+import type { Locator, Page, TestInfo } from "playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -299,6 +299,76 @@ async function controlReport(page: Page, label: string): Promise<string> {
     }).slice(0, 3).map(element => describe(element));
     return `input=${describe(input)} disabled=${input.disabled} checked=${input.checked} display=${style.display} appearance=${style.appearance} pointerEvents=${style.pointerEvents} hitAtCentre=${describe(hit)} hitIsInput=${hit === input || input.contains(hit)} label=${labelElement ? describe(labelElement) : "none"} labelHit=${describe(labelHit)} labelHitIsLabel=${Boolean(labelHit && labelElement && (labelHit === labelElement || labelElement.contains(labelHit)))} scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} overlays=[${overlays.join(" | ") || "none"}]`;
   }, label).catch(() => "unreadable");
+}
+
+/**
+ * ONE-CLICK RADIO PROBE (owner question, 26 Dec 2026). The Ultra times out on the accept radio while the input reads
+ * visible, enabled and topmost at its centre, which leaves two causes: a click that never dispatches because the page
+ * keeps moving under Playwright's stability wait, or a click that dispatches and is reset by a re-render. This clicks
+ * the LABEL a person taps, reads `checked` at once and again a second later, and - only if the label click itself
+ * failed - dispatches the DOM clicks directly to tell "never dispatched" from "dispatched and reset". It samples the
+ * input's box first so a moving page is a reading, not an inference.
+ */
+async function radioProbe(page: Page, group: Locator): Promise<string> {
+  const lines: string[] = [];
+  lines.push(`state=${await controlReport(page, "I know their work")}`);
+  const drift = await page.evaluate(async () => {
+    const boxes: string[] = [];
+    for (let index = 0; index < 5; index += 1) {
+      const input = [...document.querySelectorAll('input[type="radio"]')]
+        .find(element => ((element.closest("label")?.textContent ?? "").includes("I know their work"))) as HTMLInputElement | undefined;
+      if (!input) return "no input";
+      const box = input.getBoundingClientRect();
+      boxes.push(`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.width)}x${Math.round(box.height)}`);
+      await new Promise(resolve => setTimeout(resolve, 120));
+    }
+    return boxes.join(" -> ");
+  }).catch(() => "unreadable");
+  lines.push(`boxOver500ms=${drift}`);
+  const wiring = await page.evaluate(() => {
+    const input = [...document.querySelectorAll('input[type="radio"]')]
+      .find(element => ((element.closest("label")?.textContent ?? "").includes("I know their work"))) as HTMLInputElement | undefined;
+    if (!input) return "no input";
+    const label = input.closest("label") as HTMLLabelElement | null;
+    return `id=${input.id || "none"} labelFor=${label?.getAttribute("for") ?? "none"} labelOwnsInput=${Boolean(label && label.control === input)} name=${input.name || "none"} value=${input.value || "none"} form=${Boolean(input.form)}`;
+  }).catch(() => "unreadable");
+  lines.push(`wiring=${wiring}`);
+  const checked = () => page.evaluate(() => {
+    const input = [...document.querySelectorAll('input[type="radio"]')]
+      .find(element => ((element.closest("label")?.textContent ?? "").includes("I know their work"))) as HTMLInputElement | undefined;
+    return input ? String(input.checked) : "no input";
+  }).catch(() => "unreadable");
+  let labelClick = "resolved";
+  try {
+    await group.getByText("I know their work", { exact: true }).click({ timeout: 15_000 });
+  } catch (error) {
+    labelClick = `failed after 15s: ${(error as Error).message.split("\n")[0]}`;
+  }
+  lines.push(`labelClick=${labelClick} checkedImmediately=${await checked()}`);
+  await page.waitForTimeout(1000);
+  lines.push(`checkedAfter1s=${await checked()}`);
+  if (labelClick !== "resolved") {
+    const domLabel = await page.evaluate(() => {
+      const input = [...document.querySelectorAll('input[type="radio"]')]
+        .find(element => ((element.closest("label")?.textContent ?? "").includes("I know their work"))) as HTMLInputElement | undefined;
+      input?.closest("label")?.click();
+      return "dispatched";
+    }).catch(() => "unreadable");
+    lines.push(`domLabelClick=${domLabel} checkedImmediately=${await checked()}`);
+    await page.waitForTimeout(1000);
+    lines.push(`checkedAfter1s=${await checked()}`);
+    const domInput = await page.evaluate(() => {
+      const input = [...document.querySelectorAll('input[type="radio"]')]
+        .find(element => ((element.closest("label")?.textContent ?? "").includes("I know their work"))) as HTMLInputElement | undefined;
+      input?.click();
+      return "dispatched";
+    }).catch(() => "unreadable");
+    lines.push(`domInputClick=${domInput} checkedImmediately=${await checked()}`);
+    await page.waitForTimeout(1000);
+    lines.push(`checkedAfter1s=${await checked()}`);
+  }
+  lines.push(`groupStillVisible=${await group.isVisible().catch(() => false)}`);
+  return `RADIO PROBE :: ${lines.join(" | ")}`;
 }
 
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
@@ -622,6 +692,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       } catch (error) {
         throw new Error(`${(error as Error)?.message ?? error} [checkbox: ${await controlReport(page, "")}]`);
       }
+      // ONE-CLICK RADIO PROBE: one device, one click, one read. The input is left alone and the label is clicked; the
+      // reading is the step's failure, so it lands in the log and the journey still cleans up.
+      if ((process.env.DEVICE_RADIO_PROBE ?? "").trim()) throw new Error(await radioProbe(page, group));
       try {
         await group.getByRole("group", { name: "How do you know this person?" })
           .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
