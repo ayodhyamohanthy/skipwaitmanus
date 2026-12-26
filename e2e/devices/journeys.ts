@@ -622,9 +622,24 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       } catch (error) {
         throw new Error(`${(error as Error)?.message ?? error} [checkbox: ${await controlReport(page, "")}]`);
       }
+      // THE LABEL IS WHAT A PERSON TAPS, ONCE THE PANEL STOPS MOVING (#5322 sibling; run 51957595273). On the S23 Ultra
+      // the accept group scrolls the page about 260px in the half second after it appears - the input's box went
+      // 33,173 -> 33,43 -> 33,-48 -> 33,-90, sampled every 120ms - and `check()` on the 16x16 input never sees it hold
+      // still, so it times out at 45s on a control that is visible, enabled and topmost at its centre. Clicking the
+      // LABEL resolves there, and the input reads checked=true at once and still true a second later (same run, same
+      // device). So: wait for the panel to stop moving, click the label, and assert the input ends checked. The
+      // assertion is unchanged - only the tap is the one a person makes.
+      const vouch = group.getByRole("group", { name: "How do you know this person?" });
+      const vouchRadio = vouch.getByRole("radio", { name: "I know their work" });
       try {
-        await group.getByRole("group", { name: "How do you know this person?" })
-          .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+        await expect.poll(async () => vouchRadio.evaluate(async element => {
+          const box = () => { const rect = element.getBoundingClientRect(); return `${Math.round(rect.x)},${Math.round(rect.y)}`; };
+          const first = box();
+          await new Promise(resolve => setTimeout(resolve, 150));
+          return box() === first ? "still" : first;
+        }), { timeout: STEP_TIMEOUT, intervals: [200], message: "the accept panel stops moving" }).toBe("still");
+        await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
+        await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
       } catch (error) {
         throw new Error(`${(error as Error)?.message ?? error} [radio: ${await controlReport(page, "I know their work")}]`);
       }
