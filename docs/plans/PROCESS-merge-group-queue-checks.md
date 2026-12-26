@@ -48,4 +48,4 @@ Inside the merge queue, two entries that both add `docs/decisions/D-1265.md`, or
 
 ## Status
 
-- PROCESS-merge-group-queue-checks: in progress — ZCode DeepSeek · 1136 — 2026-12-26 — branch `agent/queue/process-merge-group-queue-checks` — takeover (D-520 (3)): built the merge_group paths in `.github/workflows/ci.yml`, `scripts/sharedFileDrift.mjs`, `scripts/decisionIdCollision.mjs` and their tests; focused suites 144/144; live merge_group run and ruleset addition remain owner-blocked (`mergeQueue` null on the user-owned repo) — row parked at `owner`.
+- PROCESS-merge-group-queue-checks: in progress — DeepSeek V4.1 Flash 1214 · 177a (takeover from ZCode DeepSeek · 1136, D-520 (3)) — 2026-12-26 — branch `agent/queue/process-merge-group-queue-checks` — built the merge_group paths in `.github/workflows/ci.yml`, `scripts/sharedFileDrift.mjs`, `scripts/decisionIdCollision.mjs` and their tests; merged `origin/main` `02a23fe0c` (includes the `lastFullReadAt` journey fix `c01b03832`) to clear the red e2e shards; focused suites 144/144; live merge_group run and ruleset addition remain owner-blocked (`mergeQueue` null on the user-owned repo) — row parked at `owner`.
