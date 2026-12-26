@@ -114,6 +114,8 @@ import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
 import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
+import { startCompanySeoWarmup } from "../companySeoWarm";
+import { COMPANY_SEO_ENABLED } from "../../shared/companySeo";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
@@ -480,6 +482,26 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerCareersSiteRoutes(app);
   // SEO-company-backend (D-430/D-537): public company SEO documents and publication pages; 404 while COMPANY_SEO_ENABLED is false.
   registerCompanySeoRoutes(app, { service: defaultCompanySeoService });
+  // SEO-company-warm (owner, 26 Dec 2026): the same lookup a page open makes, run on the process's own time, so a
+  // fresh instance has the document before a crawler asks for it. One slug every few seconds in a cycle, so the
+  // six-hour refresh is a stagger rather than a burst across the published pages.
+  if (COMPANY_SEO_ENABLED) {
+    startCompanySeoWarmup({
+      slugs: async () => {
+        const slugs: string[] = [];
+        let cursor: string | null = null;
+        for (let page = 0; page < 20; page += 1) {
+          const published = await defaultCompanySeoService().publications(cursor);
+          for (const publication of published.publications) slugs.push(publication.document.slug);
+          cursor = published.nextCursor ?? null;
+          if (!cursor) break;
+        }
+        return slugs;
+      },
+      warm: async (slug) => { await defaultCompanySeoService().lookup({ version: 1, kind: "directory", slug }); },
+      log: (message, detail) => console.log(message, detail ?? {}),
+    });
+  }
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
   // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.
