@@ -5,7 +5,7 @@
  * The register is `docs/plans/rows/`: `_meta.json` holds the top-level fields and one
  * `<number>-<row-id>.json` file holds each row object verbatim. This reads the whole directory at a
  * pinned commit with one `git ls-tree` and one `git cat-file --batch`, never one process per row, and
- * returns the same document shape the old single `docs/plans/assignments.json` had: `{...meta, tasks}`.
+ * returns the same document shape the old single-file register had: `{...meta, tasks}`.
  * A ref with no register, or a row file that cannot be parsed, reads as null: callers fail closed.
  */
 import { spawnSync } from "node:child_process";
