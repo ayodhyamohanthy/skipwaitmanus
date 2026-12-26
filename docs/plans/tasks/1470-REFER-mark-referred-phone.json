@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-mark-referred-phone",
   "branch": "agent/queue/refer-mark-referred-phone",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1260",
   "dependsOn": [],
   "owns": [
@@ -19,5 +19,5 @@
     "docs/plans/tasks/1470-REFER-mark-referred-phone.json",
     "docs/plans/assignments.json"
   ],
-  "note": "D-1260 CEO review (D-085): issue #5484 (25 Dec 2026) — two consecutive real-device runs (51688746759 on production a03d52f96, S23 + S23 Ultra; 51695084307 on production 6ffb31b53, S23 Ultra) ended on an Accepted conversation page with no 'Mark as referred' button; Playwright waited 45 s and reported element(s) not found, while the same page's 'Submit through your company.' goal line rendered. ReferrerConversation.tsx (~line 276) renders the row when !passed && !steppedBack && stage === 'Accepted'. No CI e2e checks 'Mark as referred' after accept (report-from-conversation goes straight to messages; live-qa-referrer-journey checks it at 390px but is skipped). Not yet known whether it is the device bridge's accessibility tree or real for every phone referrer. No row or open PR covers it (board 1562 rows and open PRs checked 25 Dec 2026). Fix per packet docs/plans/REFER-mark-referred-phone.md: reproduce at 384px on a local e2e server, read the DOM, fix the root cause, add a red-first CI e2e assertion."
+  "note": "REFER-mark-referred-phone: done — new-provider-19/deepseekv4.1-flash-1214 · 38d4 — 2026-12-26. Root cause already fixed in main: on a phone the after-success install sheet (D-486, 'Keep SkipWait one tap away') opens over the accepted conversation and makes the page behind it aria-hidden, so the role query cannot see 'Mark as referred' until the sheet is dismissed; QA-device-cloud fixed the device journey (94a6c029a, PR #5509) and real-device run 51826974653 (main 8486be200) passed the accept step on both iPhone 16 Pro Max and Galaxy S23 Ultra with accept.install_sheet=shown. 384 px reproduction on the local e2e server: after Accept the button is in the DOM (135x44) with an aria-hidden ancestor and the role query finds 0; dismissing the sheet with 'Not now' makes it visible and operable (click → Confirm → Referred with reference id TC-4410). Added e2e/referrer-mark-referred.e2e.ts (desktop + phone 384x692, 2/2 local) and the phone-width accepted-state test in ReferrerConversation.goal.test.tsx (6/6). No product change."
 }

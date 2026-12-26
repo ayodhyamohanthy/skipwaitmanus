@@ -404,6 +404,10 @@ export default function JobsResultsPage() {
   }, [alertSaveIntent, isLoaded, isSignedIn, userId]);
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 
+  // The fetch throws the server's own sentence when it sent one that is safe to show (serverFailureMessage in
+  // jobsResultsClient); render that and keep the constant as the fallback, so a directory or gateway failure is not
+  // reported to a seeker as a jobs failure.
+  const resultsErrorMessage = results.error instanceof Error && results.error.message.trim() ? results.error.message : JOBS_RESULTS_LOAD_ERROR;
   return (
     <DiscoveryFrame screen="job-explorer" page="discovery-jobs-results" current="/jobs" account={account}>
       <header className="min-w-0 max-w-2xl">
@@ -432,7 +436,7 @@ export default function JobsResultsPage() {
           <div className="min-w-0 gdesk:pr-3" />
           <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} />
         </div> : null}
-        {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
+        {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{resultsErrorMessage}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={resultsErrorMessage} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">
             Showing results for <strong className="font-semibold text-g-ink">{first.correctedQuery}</strong>.{" "}

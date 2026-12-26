@@ -43,6 +43,15 @@ Not in scope: any copy, price, money, login, identity, privacy, legal-text, sche
 - Issue [#5484](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5484) (25 Dec 2026); `docs/plans/QA-device-hit-checks.md`; `client/src/pages/conversation/ReferrerConversation.tsx`.
 - D-1260, D-437, D-153, D-019, D-038, D-434, D-200, D-085.
 
+## What was built (26 Dec 2026)
+
+- **Root cause (already fixed in main).** On a phone the after-success install sheet (D-486, "Keep SkipWait one tap away") opens over the accepted conversation and makes the page behind it aria-hidden (Radix Dialog modal), so a role query cannot see "Mark as referred" until the sheet is dismissed the way a person dismisses it. QA-device-cloud found and fixed the device journey for it (`94a6c029a`, PR #5509): the accept step records the sheet, dismisses it with its own Not now/Done button, then asserts the next step. Real-device run 51826974653 (main `8486be200`) passed the accept step on both iPhone 16 Pro Max and Galaxy S23 Ultra with `accept.install_sheet=shown`. No product change was needed: the button is in the DOM and operable once the sheet is dismissed.
+- **384 px reproduction (local e2e server, real MySQL, real server path).** After Accept the "Mark as referred" button is in the DOM (`135x44`) with an `aria-hidden` ancestor while the install sheet is open, and the role query finds 0; after dismissing the sheet with "Not now" it is visible and operable (click → Confirm → request reads Referred with the reference id `TC-4410`).
+- **CI e2e test.** `e2e/referrer-mark-referred.e2e.ts`: desktop accepts on the conversation page (from `/inbox`) and marks it referred; phone 384x692 reproduces the install-sheet-over-conversation shape (button in the DOM, role query 0 while the sheet is open), dismisses the sheet, then marks it referred. It passes on current main because the root-cause fix is already in main; it is the regression guard for the #5484 shape.
+- **Component test.** `ReferrerConversation.goal.test.tsx` pins the accepted state at phone width: "Submit through your company." and an enabled "Mark as referred" in "Your next step".
+
 ## Status
 
 - REFER-mark-referred-phone: todo — registered by CEO review (D-1260) — 2026-12-25.
+- REFER-mark-referred-phone: in progress — new-provider-19/deepseekv4.1-flash-1214 · 38d4 — 2026-12-26 — takeover on agent/queue/refer-mark-referred-phone (D-520 (3)); root cause found and fixed in QA-device-cloud (`94a6c029a`, PR #5509), real-device run 51826974653 passed the accept step on both phones with `accept.install_sheet=shown`.
+- REFER-mark-referred-phone: done — new-provider-19/deepseekv4.1-flash-1214 · 38d4 — 2026-12-26 — 384 px reproduction recorded (button in the DOM, aria-hidden behind the open install sheet; visible and operable after dismissing it); added `e2e/referrer-mark-referred.e2e.ts` (2/2 local) and the phone-width accepted-state test in `ReferrerConversation.goal.test.tsx` (6/6); no product change. Required CI on the exact head is the remaining proof.

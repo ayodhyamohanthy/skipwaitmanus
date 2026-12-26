@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-search-redos-tokenizer",
   "branch": "agent/queue/jobs-search-redos-tokenizer",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1249",
   "dependsOn": [],
   "owns": [

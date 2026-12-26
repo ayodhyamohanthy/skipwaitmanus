@@ -125,6 +125,15 @@ export type ReferrerConversationProps = {
   onStepBack: () => Promise<void>;
 };
 
+/**
+ * REFER-consent-clearance (owner, 26 Dec 2026): a first-time visitor's consent card is fixed to the bottom of the
+ * screen, and on this page the accept group sat underneath it - visible, enabled, stable, and not tappable, which is
+ * why the same step passed in sessions that had already stored a choice and failed in sessions that had not. The job
+ * page solved the same collision by paying the band the card publishes; the step pays it here, and its scroll margin
+ * carries the band too so the focus move leaves the controls above the card rather than under it.
+ */
+const STEP_CLASS = "mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]";
+
 export function ReferrerConversation(props: ReferrerConversationProps) {
   const { request, role, failure, loading, onReload, returnPath, passed, viewerId, steppedBack = false } = props;
   const online = useOnlineStatus();
@@ -153,7 +162,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     if (stepOpen) {
       // The step's first control is the unanswered vouch radio (accept) or the reference field (referred).
       (stepRef.current?.querySelector<HTMLElement>('input[type="radio"], input[type="checkbox"], input, select, textarea, button'))?.focus({ preventScroll: true });
-      stepRef.current?.scrollIntoView?.({ block: "nearest" });
+      // REFER-conversation-accept-step-scroll (owner, 26 Dec 2026): this move must be instant. The document sets
+      // scroll-behavior: smooth, and scrollIntoView's "auto" resolves to the element's computed value - so "auto"
+      // glides here. Measured on an S23 Ultra at 384x692: one call, then about 875px of scrolling over roughly 3.5
+      // seconds of frames, with the radio a person is aiming at moving the whole way. D-1047's focus behaviour is
+      // unchanged; only how the page arrives is.
+      stepRef.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" as ScrollBehavior });
     } else if (stepWasOpen.current) openerRef.current?.focus();
     stepWasOpen.current = stepOpen;
   }, [stepOpen]);
@@ -283,7 +297,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             ) : null}
 
             {confirm === "accept" ? (
-              <div id="conversation-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
+              <div id="conversation-accept-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Accept this request">
                 <p className="text-g-label text-g-ink">Accept this request?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
                 {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
@@ -300,7 +314,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "referred" ? (
-              <div id="conversation-referred-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Mark as referred">
+              <div id="conversation-referred-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Mark as referred">
                 <p className="text-g-label text-g-ink">Mark as referred</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Tell the seeker you submitted this through your company’s process. Optional: add your portal’s referral confirmation or reference ID so the seeker can mention it.</p>
                 <label htmlFor="referrer-reference-id" className="mt-3 block text-g-label text-g-ink">Reference ID or referral confirmation (optional)</label>
@@ -312,7 +326,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "extend" ? (
-              <div id="conversation-extend-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Extend the deadline">
+              <div id="conversation-extend-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Extend the deadline">
                 <p className="text-g-label text-g-ink">Extend the deadline by 3 days?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">This moves your Referred deadline to 8 days from acceptance. You can only do this once per acceptance.</p>
                 <div className="mt-3 flex items-center gap-2">
@@ -322,7 +336,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "stepback" ? (
-              <div id="conversation-stepback-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Step back from this referral">
+              <div id="conversation-stepback-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Step back from this referral">
                 <p className="text-g-label text-g-ink">Step back from this referral?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the request opens to your colleagues. No fault.</p>
                 <div className="mt-3 flex items-center gap-2">

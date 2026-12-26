@@ -151,6 +151,12 @@ export const companyJobsResponseSchema = z
     source: companyJobSourceSchema.nullable(),
     syncedAt: z.string().datetime().nullable(),
     completeness: catalogCompletenessSchema,
+    /** JOBS-workday-count-unobservable (owner, 26 Dec 2026, D-1283): our reader stops a pass at its own posting cap
+     *  (`WORKDAY_TOTAL_CAP` = 2000), so a board of exactly 2,000 cannot be told from a truncated one. Present as
+     *  `"cap"` when the last pass over this source ended at that cap, absent when it was read whole. Additive and
+     *  opt-in like `total`: the number in `total`/the jobs list stays what the catalog holds, and this field only
+     *  says whether that number is the board's size or our boundary. */
+    passEndedAt: z.literal("cap").optional(),
     /** JOBS-accumulate (owner, 23 Dec 2026): a board the sweep has only partly read says how much of it this page
      *  holds, so "partial" is a number a seeker can read rather than a shrug. `published` is the open postings the page
      *  has for the company now; `resumesAt` is the offset the next sweep continues from. Absent on a whole read, and

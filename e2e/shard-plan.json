@@ -92,6 +92,7 @@
       "e2e/referral-proof-links-migration.e2e.ts",
       "e2e/referral-title.e2e.ts",
       "e2e/referrer-continuity.e2e.ts",
+      "e2e/referrer-mark-referred.e2e.ts",
       "e2e/request-sharing-store.e2e.ts",
       "e2e/review-email-retry.e2e.ts",
       "e2e/sandbox-email-transport.e2e.ts",

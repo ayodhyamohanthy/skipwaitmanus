@@ -1312,6 +1312,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (error instanceof PostRulesAnswersRequiredError) return res.status(400).json({ error: error.message, code: "rules_answers_required" });
       if (error instanceof PostRulesAnswersInvalidError) return res.status(400).json({ error: error.message, code: "invalid_rule_answers" });
       if (error instanceof DuplicatePostRequestError) return res.status(409).json({ error: error.message, code: "one_request_per_post" });
+      // ASK-concurrent-send-deadlock (D-1261, #5463): a database driver failure is a server fault, never a 400
+      // that blames the request, whatever SQL words (document, credit, link, ...) its message happens to hold.
+      if (error instanceof Error && isDriverErrorMessage(error.message)) return res.status(503).json({ error: error.message });
       res.status(error instanceof Error && error.name === "ReferralIdempotencyConflictError" ? 409 : /credit|document|link|company domain|employer behind|submission key|opening/i.test(error instanceof Error ? error.message : "") ? 400 : 500).json({ error: error instanceof Error ? error.message : "We could not send this private referral request" }); }
   });
   app.get("/api/credits/summary", async (req, res) => {

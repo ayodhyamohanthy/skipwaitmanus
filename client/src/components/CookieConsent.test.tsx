@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CookieConsent from "./CookieConsent";
 
@@ -19,6 +19,76 @@ afterEach(() => {
 });
 
 describe("CookieConsent", () => {
+  // CONSENT-dock-offset (owner, 26 Dec 2026): the body reserve cannot move a fixed dock, so the sheet publishes the
+  // band it covers for the job page's referral dock to offset itself by. Measured on the deployed build at 390x844:
+  // the sheet sat at top 643 bottom 788, so it covers 201px, while the body reserve was its 145px height plus the gap
+  // - and the CTA's bottom 15px stayed under the card. The published number is innerHeight - the sheet's top, not
+  // its height, and a mock top of 0 hides that difference.
+  it("publishes the band the sheet covers for a fixed dock, and withdraws it when it goes", () => {
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    const height = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 643, top: 643, left: 0, right: 390, bottom: 788, width: 390, height: 145,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const { unmount } = render(<CookieConsent />);
+    // 844 - 643: the sheet's own bottom offset and the safe-area inset are part of what the dock has to clear.
+    expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("201px");
+    unmount();
+    expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("");
+    height.mockRestore();
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+  });
+
+  // CONSENT-overlap-bar (owner, 26 Dec 2026): the app nav satisfies data-goal-bottom-bar on the job page, and the
+  // early return that branch took cleared the published band, so the referral dock was told there was nothing to
+  // clear. The body reserve is still the page's own bar's job; the band is not.
+  it("still publishes the covered band on a page that has its own bottom bar", () => {
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    const nav = document.createElement("nav");
+    nav.setAttribute("data-goal-bottom-bar", "");
+    document.body.appendChild(nav);
+    const height = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 643, top: 643, left: 0, right: 390, bottom: 788, width: 390, height: 145,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const { unmount } = render(<CookieConsent />);
+    // 844 - 643, the same band as on a page without a bar.
+    expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("201px");
+    // The bar keeps the reserve; the notice does not add a second one.
+    expect(document.body.style.paddingBottom).toBe("");
+    unmount();
+    nav.remove();
+    height.mockRestore();
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+  });
+
+  // CONSENT-overlap-move (owner, 26 Dec 2026): the sheet lifts above the app nav when that nav mounts, without
+  // resizing, so a size observer never fires and the band stayed at the flush-bottom value. Measured at 390x844 the
+  // sheet went from top 643 to top 587, so the band is 201 before the nav and 257 after it.
+  it("recomputes the covered band when the sheet moves without resizing", async () => {
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    let top = 643;
+    const height = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
+      x: 0, y: top, top, left: 0, right: 390, bottom: top + 145, width: 390, height: 145,
+      toJSON: () => ({}),
+    } as DOMRect));
+    const { unmount } = render(<CookieConsent />);
+    expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("201px");
+    // The app nav mounts and the sheet lifts 56px above it. Nothing resizes.
+    top = 587;
+    const nav = document.createElement("nav");
+    nav.setAttribute("data-goal-bottom-bar", "");
+    document.body.appendChild(nav);
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("257px"));
+    unmount();
+    nav.remove();
+    height.mockRestore();
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+  });
+
   it("pins the open phone notice edge-to-edge at the bottom and above shell navigation", () => {
     render(<CookieConsent />);
     const banner = screen.getByRole("dialog", { name: "Cookie choices" });

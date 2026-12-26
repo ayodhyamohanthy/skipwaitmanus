@@ -244,7 +244,17 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         />
         {openingOnly ? null : (
           <>
-            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
+            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <>
+              <CompanySeoSourceState document={seoDocument} retry={retrySeo} showPresence={seoDocument.state !== "unavailable"} />
+              {/* COMPANY-seo-catalogue-fallback (owner, 26 Dec 2026): an unavailable careers-source check used to end the
+                  page. /explore/salesforce said the sources could not be checked and offered only a Retry that failed, while
+                  /api/companies/salesforce/jobs answered 200 with 50 jobs and the board coverage published 1,160. The
+                  sources line stays honest about what it could not check; the catalogue read is what the visitor came for,
+                  so it renders below it. Only for unavailable: an empty check found nothing, and a not_found has no page. */}
+              {COMPANY_JOBS_ENABLED && seoDocument.state === "unavailable"
+                ? <CompanyJobs company={company} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} />
+                : null}
+            </>
               : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}

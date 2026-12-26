@@ -1265,3 +1265,66 @@ describe("a board read whole once says complete while the next pass runs (JOBS-a
     expect(() => companyJobsResponseSchema.parse({ ...res.body, boardCoverage: { published: 1 } })).toThrow();
   });
 });
+
+// JOBS-workday-count-unobservable (D-1283, owner, 26 Dec 2026): a board larger than the reader's cap cannot be sized
+// from the listing - 2,000 postings is a boundary, not a size. The cap is ours (`WORKDAY_TOTAL_CAP`), so a listing
+// whose last pass ended at it says so beside the count, and a board read whole does not.
+describe("a board whose last pass ended at the cap says so (JOBS-workday-count-unobservable)", () => {
+  const sourceWith = (etag: string | null) => ({
+    id: 5, companyId: 10, provider: "workday", boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
+    evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers", status: "verified" as const,
+    lastFetchedAt: new Date("2026-10-25T10:00:00Z"), etag,
+  });
+
+  it("reports the cap end beside the count and keeps every existing key and value", async () => {
+    const rows = [1, 2, 3].map((n) => jobRow({ id: n, externalId: String(n) }));
+    const { app, store } = appWith({}, rows);
+    store.getSourceForCompany.mockResolvedValue(sourceWith("cap:1766551200000"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(3);
+    expect(res.body.completeness).toBe("partial");
+    expect(res.body.passEndedAt).toBe("cap");
+    expect(res.body.source.provider).toBe("workday");
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.jobs.map((job: { id: number }) => job.id)).toEqual([3, 2, 1]);
+    companyJobsResponseSchema.parse(res.body);
+    expect(() => companyJobsResponseSchema.parse({ ...res.body, passEndedAt: "truncated" })).toThrow();
+  });
+
+  it("reports it even when an earlier whole pass keeps completeness complete", async () => {
+    // The genpact shape D-1283 measured: complete because a whole pass landed once, yet the last pass ended at the cap.
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(sourceWith("done:1766551200000@cap:1766551209000"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.body.completeness).toBe("complete");
+    expect(res.body.passEndedAt).toBe("cap");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("does not report it when the last pass was a whole read", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(sourceWith("done:1766551200000"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.body.completeness).toBe("complete");
+    expect(res.body).not.toHaveProperty("passEndedAt");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("does not report it once a whole pass has landed after an earlier cap end", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(sourceWith("done:1766551209000@cap:1766551200000"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.body.completeness).toBe("complete");
+    expect(res.body).not.toHaveProperty("passEndedAt");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("does not report it while a pass is in flight", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(sourceWith("cursor:240@pass:2026-12-24T04:00:00.000Z"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.body).not.toHaveProperty("passEndedAt");
+    companyJobsResponseSchema.parse(res.body);
+  });
+});

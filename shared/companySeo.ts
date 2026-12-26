@@ -159,12 +159,24 @@ const envelope = {
   version: z.literal(1), generatedAt: timestamp, validUntil: timestamp,
   digest: z.string().regex(/^[a-f0-9]{64}$/), indexable: z.boolean(),
 };
+/**
+ * COMPANY-seo-unavailable-reason (owner, 26 Dec 2026): the closed set of reasons a careers-source check can fail,
+ * carried on an `unavailable` document so a company in that state says why instead of only that it failed. Before
+ * this, /explore/salesforce showed the outage sentence while the reason - the one field that turns every one of
+ * these from a hunt into a lookup - existed only inside the process. The vocabulary is the server's own
+ * (`server/companySeoSources.ts` re-exports this list, so the two cannot drift).
+ */
+export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
+export const companySeoSourceFailureSchema = z.enum(COMPANY_SEO_SOURCE_FAILURES);
+export type CompanySeoSourceFailure = z.infer<typeof companySeoSourceFailureSchema>;
 const identifiedSchema = z.strictObject({
   ...envelope, state: z.enum(["ready", "empty", "unavailable"]), identity: companySeoIdentitySchema,
   canonicalPath: z.string().max(300), name: text(160), officialWebsite: webUrlSchema,
   jobs: z.array(companySeoJobSchema).max(50), sources: z.array(companySeoSourceSchema).max(20),
   checkedAt: timestamp.nullable(), total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(), truncated: z.boolean(),
   presence: z.enum(["present", "none", "unknown"]), demand: publicDemandSchema.optional(),
+  /** Only on `unavailable`: the closed reason the check failed. Absent when the failure was not observed. */
+  reason: companySeoSourceFailureSchema.optional(),
 });
 const documentShape = z.union([
   identifiedSchema,
@@ -222,6 +234,7 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
         issue("Unavailable has no current jobs, successful source facts or known total");
       return;
     }
+    if (document.reason !== undefined) issue("Only an unavailable document carries a failure reason");
     if (document.checkedAt === null) issue("Healthy content requires a successful source check");
     else {
       const checked = Date.parse(document.checkedAt);

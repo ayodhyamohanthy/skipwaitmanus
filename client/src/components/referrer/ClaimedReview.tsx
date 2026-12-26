@@ -74,9 +74,7 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   useEffect(() => { if (error) setEthicsConfirmed(false); }, [error]);
   const approveBlocked = handedOff
     ? "This request was handed to a colleague."
-    : !attachments.length
-      ? "A document is needed before approving this request."
-      : !vouch ? VOUCH_CHOICE_REQUIRED : !ethicsConfirmed ? "Confirm the official process first" : undefined;
+    : !vouch ? VOUCH_CHOICE_REQUIRED : !ethicsConfirmed ? "Confirm the official process first" : undefined;
   return (
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
       {error ? <p role="alert" className="mt-6 max-w-[680px] rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink">{error}</p> : null}
@@ -244,7 +242,7 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
             </>
           ) : null}
         </>
-      ) : <p className="mt-3 rounded-g-control border border-g-hairline p-3 text-g-meta text-g-ink">A document is required before this request can be submitted.</p>}
+      ) : <p className="mt-3 rounded-g-control border border-g-hairline p-3 text-g-meta text-g-ink">No resume attached.</p>}
     </div>
   );
 }

@@ -144,6 +144,9 @@ describe("jobs-results viewport layout regressions", () => {
     expect(dock.contains(request)).toBe(true);
     expect(dock.className).toContain("shrink-0");
     expect(dock.className).toContain("safe-area-inset-bottom");
+    // CONSENT-dock-offset: this dialog is fixed to the viewport, so the body's reserve cannot move this dock out from
+    // under the consent sheet. It pays the sheet's measured height back as bottom padding, which lifts the CTA clear.
+    expect(dialog.className).toContain("pb-[var(--sw-consent-height,0px)]");
     expect(dialog.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(within(scroll).getByRole("heading", { name: longTitle })).toBeTruthy();
     // D-562 (#3031): the title is the posting link; no separate careers-site link.

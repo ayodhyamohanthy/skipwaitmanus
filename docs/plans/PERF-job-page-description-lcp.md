@@ -60,3 +60,27 @@ Not in scope: the `/api/wall/job-markers` read (open PR #5092, #5054), the `/job
 - PERF-job-page-description-lcp: todo — registered by the D-1214 CEO review (docs only); no build yet.
 - PERF-job-page-description-lcp: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch agent/queue/perf-job-page-description-lcp
 - PERF-job-page-description-lcp: built — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch `agent/queue/perf-job-page-description-lcp` — `functions/jobs/[id].ts` reads the description in parallel with the job (2 s bounded, best-effort; a failure keeps the snippet and never breaks the page) and renders the blocks as escaped text nodes with the React goal classes into the served snapshot, plus `data-skipwait-job-page` / `data-skipwait-job-description` JSON preloads; `client/src/pages/jobs/jobPagePreload.ts` validates them with the shared schemas; `JobDescription.tsx` uses the preloaded description as `initialData` (no loading line, no fetch); `JobsResultsPage.tsx` uses the preloaded job for the selected role and renders the detail before the list read answers. Red-first: 6 tests failed before (3 server, 3 client), then 123/123 pass across `scripts/jobPageFunction.test.ts`, `jobDescription.test.tsx`, `JobsResultsPage.test.tsx`; 274/274 across 6 job suites; `pnpm check` and `pnpm build` pass. Local built harness (Pages Function + built assets + local API/MySQL, seeded Stripe Greenhouse job 214): served HTML contains the description blocks and both preloads; CDP Slow 4G + 4x CPU at 390, three cache-busted runs: LCP 3640/3528/3544 ms with the LCP element the description paragraph (was 12.75 s client-fetched); Lighthouse re-measure and deploy pending.
+
+## Measurement protocol (owner, 26 Dec 2026)
+
+This row's numbers are only comparable when they come as a distribution. Five Lighthouse 12.8.2 mobile runs on one unchanged build, same URL cache-busted per run, gave LCP 3,952-6,054 ms and performance 54-71 on identical bytes - a spread wide enough that a best and a worst cannot tell a fix from noise.
+
+So, for every change on this row:
+
+- **N runs per build, same preset, same URL pattern, one build.** Five is the minimum that showed the spread.
+- **Report the median, not a best and a worst.** Beside it, report the observed LCP minus observed FCP gap and the total blocking time for the same runs.
+- **A fix counts only if it moves the median and the gap together.** A better worst run alone is noise.
+
+Why the gap: on that build the LCP element is the description paragraph in every run, observed FCP stays 658-1,123 ms while observed LCP swings 809-3,687 ms, and the runs with the later LCP are the ones with the highest style/layout (962-1,011 ms against 698-792) and the highest TBT. The paragraph's paint waits behind style and script work, so the gap is the number that moves when main-thread work falls.
+
+Baseline on the build served at 16:48 IST, 26 Dec 2026, five runs of /jobs/452421-senior-full-stack-engineer:
+
+| run | perf | LCP (sim) | observed FCP | observed LCP | TBT | styleLayout |
+|---|---|---|---|---|---|---|
+| 1 | 61 | 4,343 | 696 | 809 | 716 | 774 |
+| 2 | 68 | 4,181 | 1,123 | 1,123 | 401 | 792 |
+| 3 | 71 | 3,952 | 658 | 809 | 541 | 698 |
+| 5 | 54 | 6,054 | 757 | 1,679 | 823 | 1,011 |
+| 6 | 56 | 5,921 | 669 | 3,687 | 839 | 962 |
+
+Two levers the numbers point at, in this order: the inline @property prelude (25,401 of the page's 26,792 inline CSS bytes, in the style bucket that scales with the gap) and script evaluation (~2.2 s in every run). The request count (~120 requests, ~690 KB) is a third, separate change.
