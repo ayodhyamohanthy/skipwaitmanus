@@ -13,6 +13,26 @@ D-617 now governs its field. PR #2277 (`4a1cb1473`) landed the API verdict; #480
 - Compare `agent/queue/search-universal-d463` through `774c9ff76` with main. Check `SearchJobList.tsx` before carrying forward missing behavior and tests: one notice above the list only for server `locationResult.state === "none"`, never inferred from an empty page or unavailable catalog. Mention alternatives only when shown.
 - Check keyboard and screen-reader use; capture 320, 390 and 1280 px. Record the matching deployed web and API SHAs, live results and BrowserStack device evidence, or name each gap and keep the row open.
 
+## Re-sync to D-1283 (26 Dec 2026)
+
+`syncedTo` moves from D-1275 to D-1283. The scope and acceptance in the handoff above are unchanged; this
+section extends the D-1275 re-sync (new-provider-20/deepseekv4.1-flash-1214 · 6f41), which recorded D-1274 and
+D-1275 in its Status line without a body table, and carries the D-1273 section below forward. No decision
+D-1274 to D-1283 names this row, changes its scope, acceptance or owned files, or adds a dependency.
+
+| Decision | Effect on this row |
+|---|---|
+| D-1274 | Clears the `EXPLORE-drawer-job-link` block; the remaining leg is a drawer-level test on that row's own files (`client/src/pages/explore/useAskComposer.tsx`). The search box, `GET /api/search` and this row's acceptance are unchanged. Unaffected. |
+| D-1275 | `PROCESS-decision-id-allocation` built as assign-at-merge for decision files. Process only; this row's `syncedTo` stays in `docs/plans/assignments.json` until `PROCESS-assignments-per-row` (D-1267) lands. Unaffected. |
+| D-1276 | Registers `MOBILE-tab-bar-cls` for the phone bottom tab bar's lazy More slot (`client/src/components/goal/GoalShell.tsx`, `mobileAppShell.test.tsx`). A separate row and files. Unaffected. |
+| D-1277 | Clears the `OFFER-claim-button-shell` block and sends that row to its normal landing path (`GoalClaimOfferButton.tsx`, `GoalShell.tsx`, `GoalMobileLanding.tsx`). A separate row and files. Unaffected. |
+| D-1278 | Registers `CI-journeys-server-gate` for the e2e journey path filter in `.github/workflows/ci.yml`. CI/process only; no copy, behaviour or owned file of this row changes. Unaffected. |
+| D-1279 | Registers `COMPANY-phenom-jobs-empty` for the phenom employers' company pages and sitemap (`server/companySeoSources.ts`, `server/companySeoSources.test.ts`). A separate row and files; the `/explore` box and `GET /api/search` are unchanged. Unaffected. |
+| D-1280 | Registers `EXPLORE-snapshot-copy` for the static `/explore` snapshot and title/description (`scripts/prerender-public-pages.tsx`, `shared/publicRoutes.ts`, and `client/src/pages/Explore.tsx:249`); its ruling says "No change to the search behaviour, the results, the directory, the response schema, UI layout" and names `SEARCH-universal` as owning the search box behaviour and device evidence. This row's box copy/behaviour, 200 / 2,048 limits, empty-city notice, pasted-link role name and `GET /api/search` schema are unchanged. Unaffected, with the shared `Explore.tsx` title/description surface to coordinate at merge. |
+| D-1281 | Registers `REFER-request-verify-return` for the `/referrer` header Sign in and `/verify` return target (`GoalAppShell.tsx`, `GoalReferrer.tsx`, `GoalVerify.tsx`, `referrerSignIn.ts`). A separate referrer row and files. Unaffected. |
+| D-1282 | Registers `REFER-claimed-review-zero-files` for `ClaimedReview`'s approve guard and zero-file copy (`client/src/components/referrer/ClaimedReview.tsx`, `claimedReview.test.tsx`). A separate referrer row and files. Unaffected. |
+| D-1283 | Registers `JOBS-workday-count-unobservable` for Workday's own 2,000-board cap and a listing's cap-ended pass (`server/jobCatalogRoutes.ts`, `server/jobSources/workday.ts`). A separate jobs-listing row and files; the `/explore` search box, result kinds and `GET /api/search` response are unchanged. Unaffected. |
+
 ## Re-sync to D-1273 (25 Dec 2026)
 
 `syncedTo` moves from D-1142 to D-1273. The scope and acceptance in the handoff above are unchanged.
@@ -226,6 +246,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-universal: re-sync to D-1283 (D-202) — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3a25 — 2026-12-26 — docs only: extended the D-1275 re-sync through D-1283 (D-1274–D-1283 recorded in the body, including D-1274 and D-1275; none names this row — D-1280 registers EXPLORE-snapshot-copy and explicitly leaves the search box behaviour and device evidence with this row; D-1276, D-1277, D-1278, D-1279, D-1281, D-1282 and D-1283 are separate rows or CI/process), set `syncedTo: D-1283`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550 draft, current `origin/main` merged with the conflict resolved to main's `assignments.json` before this row's change.
 - SEARCH-universal: re-sync to D-1275 (D-202) — new-provider-20/deepseekv4.1-flash-1214 · 6f41 — 2026-12-26 — docs only: extended the D-1273 re-sync through D-1275 (D-1274 and D-1275 recorded; neither names this row — D-1274 answers the EXPLORE-drawer-job-link block and D-1275 is the decision-id allocation process), set `syncedTo: D-1275`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550.
 - SEARCH-universal: re-sync to D-1273 (D-202) — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 980e — 2026-12-25 — docs only: extended the D-1267 re-sync through D-1273 (D-1269–D-1273 recorded; none names this row; D-1270, D-1272 and D-1273 noted as separate rows; D-1271 is CI/process), set `syncedTo: D-1273`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550 draft.
 - SEARCH-universal: re-sync to D-1267 (D-202) — new-provider-18/deepseekv4.1-flash-1214 · acba — 2026-12-25 — docs only: extended the D-1247 re-sync through D-1267 (D-1248–D-1267 recorded; none names this row; D-1249, D-1253, D-1262 and D-1267 noted as separate rows or process), set `syncedTo: D-1267`; row stays `todo` on `agent/queue/search-universal-links-20261224`.
