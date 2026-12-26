@@ -58,6 +58,30 @@ describe("D-093 i18n store", () => {
     unmount();
   });
 
+  // I18N-lang-hydration (owner, 26 Dec 2026): the server publishes lang="es" and lang="pt-BR" on the locale
+  // landings and hydration reset both to "en", because the store's default is English and the effect wrote it
+  // unconditionally. A screen reader on the Spanish page announced it as English.
+  it("leaves the route's own language on the document when nobody has chosen one", () => {
+    window.history.pushState({}, "", "/es");
+    document.documentElement.lang = "es";
+    const { unmount } = renderHook(() => useT());
+    expect(document.documentElement.lang).toBe("es");
+    unmount();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("lets a chosen language win over the route's own", () => {
+    window.history.pushState({}, "", "/pt-br");
+    document.documentElement.lang = "pt-BR";
+    setLanguage("hi");
+    const { unmount } = renderHook(() => useT());
+    expect(document.documentElement.lang).toBe("hi");
+    unmount();
+    window.history.pushState({}, "", "/");
+    globalThis.localStorage?.clear();
+    setLanguage("en", { persistLocal: false });
+  });
+
   it("useT looks up the active language and returns plain text", () => {
     const { result } = renderHook(() => useT());
     expect(result.current("shell.brand")).toBe("SkipWait");
