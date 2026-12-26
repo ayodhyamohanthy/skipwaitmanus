@@ -38314,6 +38314,7 @@
       "owns": [
         ".github/workflows/deploy-pages.yml",
         "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
         "docs/plans/PROCESS-api-schema-skew-guard.md",
         "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
         "docs/plans/assignments.json"
