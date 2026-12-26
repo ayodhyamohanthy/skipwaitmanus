@@ -113,4 +113,4 @@ login, identity, privacy or route change.
 
 ## Status
 
-- LEGAL-banded-plans-copy: owner — registered by CEO review (D-732), 2026-12-19; waiting for the owner's one-line yes to the proposed wording in §"Proposed wording for the owner" (no legal text edited).
+- LEGAL-banded-plans-copy: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9f58 — 2026-12-19 — branch agent/queue/legal-banded-plans-copy — nothing left to build without the owner's one-line yes to the exact sentences in §"Proposed wording for the owner"; no legal text edited.
