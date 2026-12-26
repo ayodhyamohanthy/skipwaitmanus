@@ -5,6 +5,7 @@
 // carries its own ownership predicate. Nothing here writes, impersonates or edits a person's data.
 import { and, count, desc, eq, gte, inArray, like, lt, ne, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
+import { freeCreditsLockedFor } from "./creditCycles";
 import { referralDisplayTitle } from "./referralTitle";
 import {
   canonicalPeople, jobs, operationalActivityLogs, profiles, referralRequests, referralReviewDeliveries,
@@ -136,7 +137,7 @@ export const databaseReaders: SupportReaders = {
       monthlyCreditsRemaining: row.monthlyCreditsRemaining, purchasedCreditsRemaining: row.balance,
       promoCreditsRemaining: 0, subscriptionStatus: row.subscriptionStatus,
       subscriptionCurrentTermEnd: iso(row.subscriptionCurrentTermEnd),
-      cardValidated: Boolean(row.cardValidatedAt), freeCreditsLocked: false,
+      cardValidated: Boolean(row.cardValidatedAt), freeCreditsLocked: freeCreditsLockedFor(row),
       ledger: ledger.map(entry => ({ id: entry.id, kind: entry.kind, credits: entry.credits, bucket: entry.source ?? null, createdAt: iso(entry.createdAt) ?? new Date(0).toISOString() })),
     };
   },
