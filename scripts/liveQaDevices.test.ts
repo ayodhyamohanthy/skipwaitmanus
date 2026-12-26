@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { missingSecrets, withDevice } from "./liveQaDevices.mjs";
 
@@ -269,5 +271,20 @@ describe("native evidence after the UI action", () => {
       if (mode !== "restore") expect(h.bodies("POST /back")).toHaveLength(0);
       if (h.bodies("POST /context").length) expect(h.bodies("POST /context").at(-1)).toEqual({ name: "WEBVIEW_42" });
     }
+  });
+});
+
+describe("the device journey's /explore search field (issue #5446)", () => {
+  const source = readFileSync(path.join(__dirname, "..", "e2e/devices/journeys.ts"), "utf8");
+
+  it("matches the production typeahead combobox by role and accessible name, not the placeholder that never matched", () => {
+    expect(source).toContain('getByRole("combobox", { name: /job title, company or job link/i })');
+    expect(source).not.toContain("getByPlaceholder(/job title, a company/i)");
+  });
+
+  it("keeps the non-typeahead search field as fallbacks and uses the shared locator in company-search", () => {
+    expect(source).toContain('getByRole("searchbox", { name: /job title, company or job link/i })');
+    expect(source).toContain('input[type="search"]');
+    expect(source).toContain("const searchField = searchFieldLocator(page);");
   });
 });
