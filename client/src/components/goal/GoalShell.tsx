@@ -403,7 +403,8 @@ export function GoalShell({
               <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
             </a>
           ))}
-          <DeferredMount ms={1200}><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
+          {/* MOBILE-tab-bar-cls (issue 5412): hold the fifth equal column from first paint, so the four tabs never narrow when the lazy More chunk arrives. */}
+          <DeferredMount ms={800} fallback={<span aria-hidden="true" className="flex flex-1" />}><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
         </nav>
       ) : null}
     </div>

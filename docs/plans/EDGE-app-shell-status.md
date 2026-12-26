@@ -56,4 +56,5 @@ Not in scope: any route or screen added to `KNOWN_ROUTE_PATTERNS` or `client/src
 ## Status
 
 - EDGE-app-shell-status: todo — registered by CEO review (decision file `D-1288`, 26 Dec 2026) — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · fbde — no implementation yet.
+- EDGE-app-shell-status: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · e087 — 2026-12-26 — branch agent/queue/edge-app-shell-status
 - EDGE-app-shell-status: re-synced to D-1289 (D-202) — DeepSeek V4.1 Flash 1214 · c4a3 — 2026-12-26 — read D-1284–D-1289 in full: D-1288 is this row's own registration and matches the packet's scope, owns and acceptance; D-1284 (`AGENT-ACT-referral-share-card`), D-1285 (`GROWTH-perf-budget` unblock), D-1286 (`REFER-otp-landing-repeat` unblock), D-1287 (`FIX-unit-focusscope-teardown-timer`) and D-1289 (`PROCESS-decision-id-assign-at-land`) register or rule on other rows; none changes this packet; no code change. `syncedTo: D-1289`.

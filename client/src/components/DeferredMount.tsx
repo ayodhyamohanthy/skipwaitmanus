@@ -2,11 +2,12 @@
 // chunks do not take bandwidth and CPU from the route graph and the data that make the screen usable.
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 
-export function DeferredMount({ ms = 600, children }: { ms?: number; children: ReactNode }) {
+export function DeferredMount({ ms = 600, fallback = null, children }: { ms?: number; fallback?: ReactNode; children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setReady(true), ms);
     return () => clearTimeout(timer);
   }, [ms]);
-  return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
+  if (!ready) return <>{fallback}</>;
+  return <Suspense fallback={fallback}>{children}</Suspense>;
 }
