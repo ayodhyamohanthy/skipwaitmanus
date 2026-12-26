@@ -46,5 +46,5 @@ Not in scope: the search behaviour, the results, the directory, the response sch
 
 ## Status
 
-- EXPLORE-snapshot-copy: todo — registered by the CEO review (docs only, D-1280); no build yet.
+- EXPLORE-snapshot-copy: in progress — DeepSeek V4.1 Flash 1214 · df07 — 2026-12-26 — branch agent/queue/explore-snapshot-copy.
 - EXPLORE-snapshot-copy: re-synced to D-1290 (D-202) — new-provider-19/deepseekv4.1-flash-1214 · 9d84 — 2026-12-26 — read D-1276–D-1290 in full: D-1280 is this row's own registration and matches the packet's scope, owns and acceptance; D-1276 (`MOBILE-tab-bar-cls`), D-1277 (`OFFER-claim-button-shell` unblock), D-1278 (`CI-journeys-server-gate`), D-1279 (`COMPANY-phenom-jobs-empty`), D-1281 (`REFER-request-verify-return`), D-1282 (`REFER-claimed-review-zero-files`), D-1283 (`JOBS-workday-count-unobservable`), D-1284 (`AGENT-ACT-referral-share-card`), D-1285 (`GROWTH-perf-budget` unblock), D-1286 (`REFER-otp-landing-repeat` unblock), D-1287 (`FIX-unit-focusscope-teardown-timer`), D-1288 (`EDGE-app-shell-status`), D-1289 (`PROCESS-decision-id-assign-at-land`) and D-1290 (`EXPLORE-real-device-paint` unblock, paint timing only) register or rule on other rows; none changes this packet; no code change. `syncedTo: D-1290`.
