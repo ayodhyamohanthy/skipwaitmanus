@@ -943,19 +943,19 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       heading: "Where the charge lands",
       paragraphs: [
-        "Four shapes are common. None of them is dishonest, but they are not the same product, and the price alone will not tell you which one you are buying.",
+        "A charge can land at one of four moments. They are not the same product, and the price alone will not tell you which one you are being offered.",
       ],
       points: [
-        "Charged on send. You pay to put your request in front of employees. If nobody picks it up, the money is gone unless the service refunds it. This is distribution, not a referral, and it is priced like distribution.",
-        "Reserved on send, taken on acceptance. The amount is held when you send and only captured when an employee accepts. This is the shape that costs you nothing when nobody looks.",
-        "Charged on submission. The charge follows the referral itself, so silence costs nothing, and the service is paid only when a person has acted.",
-        "A membership with included requests. The fee is recurring and the requests are bundled, so the question moves to what happens to the ones you do not use before renewal.",
+        "Charged on send. If a service charges when you send, you have paid for distribution and not for a referral: nobody has read anything, and the money is gone unless the service refunds it.",
+        "Reserved on send, taken on acceptance. If the amount is held when you send and captured only once an employee accepts, silence costs you nothing.",
+        "Charged on submission. If the charge follows the referral itself, you pay only when a person has acted, and silence costs nothing.",
+        "A membership with included requests. If the fee is recurring and the requests are bundled, the question moves to what happens to the ones you do not use before renewal.",
       ],
     },
     {
       heading: "Returned to a wallet is not returned to your card",
       paragraphs: [
-        "A refund can go to one of two places: back to the payment method you paid with, or into a balance on the service. A balance keeps the money with the service, where it can usually only be spent on more requests.",
+        "A refund can go to one of two places: back to the payment method you paid with, or into a balance on the service. A balance keeps the money with the service, where it can only be spent on more requests.",
         "Both are described as refunds. Only one of them gets your money back. Ask which one the rule means, and whether the balance expires if you stop using the service.",
       ],
     },
@@ -1004,12 +1004,12 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       question: "Is a refund to a wallet the same as a refund?",
       answer:
-        "No. A wallet refund is a balance that can usually only be spent on that service, and it may expire. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
+        "No. A wallet refund is a balance that can only be spent on that service, and it may expire. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
     },
     {
       question: "When is a referral request actually charged?",
       answer:
-        "There are three common points: when you send the request, when an employee accepts it, or when the referral is submitted. Each one means something different about who carries the risk of nobody answering.",
+        "A charge can attach to one of three points: when you send the request, when an employee accepts it, or when the referral is submitted. Each one means something different about who carries the risk of nobody answering.",
     },
     {
       question: "What should I ask a referral service before paying?",
