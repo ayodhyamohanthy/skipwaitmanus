@@ -150,3 +150,12 @@ the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms o
   `anonymous` for explore's same-origin reads), so the fetch takes the preloaded answer once.
 - Lucide icons are grouped into one `icons` chunk by `manualChunks`; route graphs lose 6–12 HTTP/1.1 requests
   at the cost of ~8–10 KB brotli of extra icon bytes.
+
+## 26 Dec 2026, round 5: one common goal chunk
+
+- Beside `icons`, a curated `goal-common` chunk groups the tiny shared goal modules (list row, states, status,
+  num, next step, filter chip, online status, referrer access, persist fn, slow load, page title, credits
+  prefetch, skippy access/entry, and the small shared registries). Route graphs drop from 40–49 requests to
+  21–30 (queue 27, requests 21, explore 30, home 24, inbox 16, referrer-home 8) for ~7–10 KB brotli more.
+- CI sample on `2a0f856c6`: home 2377 (within), explore 2777, requests 2758, referrer-home 2355 (within),
+  queue 2539, inbox 2515 ms.
