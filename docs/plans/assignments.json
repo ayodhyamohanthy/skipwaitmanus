@@ -38724,6 +38724,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, seeker journey focus; D-1275, D-1168, D-394, D-437, D-153, D-434, D-200): live 25 Dec 2026 (web and API e6b826bc5673c8d8b6bda9dbf4a4671610e9265c): the landing search form is action=/explore method=get, so a title search lands on /explore?q=...; GET /explore?q=software+engineer returns 200, 27,720 bytes with <main data-skipwait-snapshot=\"explore\">, title 'Explore companies — skipwait.me', description 'Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.', h1 'Where would you love to work next?', 'Start with a company. We'll help you make a thoughtful ask.' and five launch-company links; the HTML contains neither 'software engineer' nor 'Get referred'. Client Explore.tsx:249 sets title 'Find a referral' and the directory description, :498 renders h1 'Get referred.' with 'Ask a verified employee. Your name and resume stay private until they accept.' and next step 'Search a job title, a company or paste a job link.'; shared/publicRoutes.ts:43 still declares title 'Explore companies' and the four launch names; scripts/prerender-public-pages.tsx:332-337 builds the old snapshot and scripts/prerenderPublicPages.test.ts:229 pins the old h1. Fix per packet: replace the /explore snapshot copy with the current goal UI copy, update the /explore title and description, align the client title/description, red-first prerender test; no search behaviour, results, directory, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EXPLORE-snapshot-copy.md."
+    },
+    {
+      "id": "SEO-remote-jobposting",
+      "title": "A 100% remote posting carries no JobPosting block at all: emit TELECOMMUTE plus the employer's own country, and stop the Ashby reader collapsing the board's location to 'Remote'",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-remote-jobposting.md",
+      "tier": 2,
+      "lane": "seo-remote-jobposting",
+      "branch": "agent/queue/seo-remote-jobposting",
+      "status": "todo",
+      "syncedTo": "D-871",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "functions/jobs/[id].ts",
+        "server/jobSources/ashby.ts",
+        "server/jobSources/ashby.test.ts",
+        "server/jobPageJsonLd.test.ts",
+        "docs/plans/SEO-remote-jobposting.md",
+        "docs/plans/tasks/1476-SEO-remote-jobposting.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, 26 Dec 2026, out of the validThrough work: 'a remote posting has no JobPosting block at all, so it has no datePosted, no validThrough and nothing for Google to index.' Measured live 26 Dec 2026: 35 postings sampled across eight boards (aleph, bosch, zomato, swisselect-ag, thought-machine, high-spirits-hospitality, surfly, andela), each page fetched and checked for the data-skipwait-jsonld element; 31 carry a block and 4 do not, all four aleph postings with locations ['Remote']; 18 of aleph's 23 postings are remote-only. Cause: functions/jobs/[id].ts:166-168 jobPageJsonLd returns null when postalAddresses(job.locations) is empty (D-871, not reopened), so the whole JobPosting element is absent and there is no node to carry a date. Spec read before writing any shape: Google Search Central JobPosting structured data, fetched 26 Dec 2026 from https://developers.google.com/search/docs/appearance/structured-data/job-posting (page reports publication 2026-09-08): jobLocationType TELECOMMUTE is required for 100% remote, jobLocation is not required when applicantLocationRequirements is present, applicantLocationRequirements requires at least one country, and TELECOMMUTE jobs must be fully remote. Where the country comes from: the Ashby board payload for aleph (https://api.ashbyhq.com/posting-api/job-board/aleph, fetched 26 Dec 2026) states location 'United States' and address.postalAddress.addressCountry 'United States' with workplaceType 'Remote', while our catalog stores locations ['Remote'] and rawLocation null, so the country is present upstream and the Ashby reader drops it. Fix: keep the board's location and address country in server/jobSources/ashby.ts, and add a branch in jobPageJsonLd that emits jobLocationType TELECOMMUTE with applicantLocationRequirements naming that country and no jobLocation; a remote posting that states no country still emits nothing, and the onsite block is unchanged. Red-first tests for the three cases plus the reader. Measure block coverage on the same eight-board sample after deploy and name the aleph count. Packet docs/plans/SEO-remote-jobposting.md."
     }
   ]
 }
