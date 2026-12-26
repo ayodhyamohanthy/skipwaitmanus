@@ -68,3 +68,31 @@ gzip smaller. The landing keeps its prerendered hero in the HTML; its widgets at
 Remaining entry (mapped from the build source map, minified KB): react-dom 176.6, zod 97.1, tRPC stack 81.2,
 @tanstack/query-core 34.8, tailwind-merge 25.0, App.tsx 25.0, superjson 13.9. CI numbers on this branch are
 not measured yet; issue #2239 stays open.
+
+## 26 Dec 2026: request waves, precompressed assets, font preloads and access prefetch
+
+Local production build in this checkout (`pnpm build`, q11 brotli sizes):
+
+| Route | JS assets | JS brotli | HTML brotli | Modulepreloads | Font preloads |
+|---|---:|---:|---:|---:|---:|
+| `/` | 37 | 220,868 B | 25,072 B | 36 | 2 |
+| `/explore` | 40 | 228,100 B | 6,595 B | 39 | 2 |
+| `/requests` | 39 | 215,629 B | 6,346 B | 38 | 2 |
+| `/referrer-home` | 31 | 209,899 B | 6,328 B | 30 | 2 |
+| `/queue` | 47 | 235,658 B | 6,566 B | 46 | 2 |
+| `/inbox` | 23 | 189,602 B | 6,065 B | 22 | 2 |
+
+- `vite.config.ts` sets `rollupOptions.output.experimentalMinChunkSize: 30000`, cutting request waves on HTTP/1.1
+  (explore 59→40, inbox 36→23, queue 63→47 requests) at ~10–15% more compressed bytes.
+- `scripts/prerender-public-pages.tsx` writes `.br` (brotli quality 11) and `.gz` (gzip level 9) siblings for
+  text assets >= 1 KB; `server/_core/staticAssets.ts` serves those siblings first instead of compressing on the
+  request event loop.
+- The landing (`index.html`) now preloads the Home page graph with its HTML; brand font preloads are limited to
+  Instrument Sans 400/600 (the 500/700 weights load from the stylesheet).
+- `RequestRedirect` is lazy-loaded, removing `requestRedirect`, the shared company schema and Zod from the entry
+  graph (entry `index-DNiCT7GU.js` 529,033 → 463,279 B raw).
+- `client/src/main.tsx` starts the reveal fonts eagerly only when the page defines `__swReveal`.
+- `client/public/sw-prefetch.js` starts `/api/company-referrals/access` with the HTML on `/inbox` and
+  `/referrer-home`.
+
+The matching CI perf-budget sample is not measured yet; issue #2239 stays open.
