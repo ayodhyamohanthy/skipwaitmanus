@@ -61,3 +61,5 @@ Not in scope: changing the login rule, the door's fetch-free contract, the arriv
 ## Status
 
 - REFER-request-verify-return: registered by a CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-request-verify-return-20261226`; row `todo`, no implementation yet.
+- REFER-request-verify-return: re-synced to D-1286 (D-202) — Kimi k3.1 pro · 6381 — 2026-12-26 — read D-1278–D-1286 in full: D-1281 is this registration review and matches the packet; D-1282 (`REFER-claimed-review-zero-files`) and D-1286 (`REFER-otp-landing-repeat`) are sibling referrer rows, and D-1278–D-1280 and D-1283–D-1285 register or rule on other rows; none changes this packet's scope, owns or acceptance; no code change. `syncedTo: D-1286`.
+- REFER-request-verify-return: in progress — new-provider-20/deepseekv4.1-flash-1214 · 1982 — 2026-12-26 — branch agent/queue/refer-request-verify-return
