@@ -161,6 +161,12 @@ Code facts (main `0c71289cb`):
   content, and the plain 400/403/404/413/415/422/429/503 answers.
 - **`scripts/llmsTxt.test.ts`**: pin the corrected acting sentence and the new route line beside
   the resume tests (`:421-441`).
+- **`scripts/live-qa-agent.mjs`**, **`scripts/liveQaAgent.mjs`**, **`scripts/liveQaAgent.test.ts`** and
+  **`scripts/liveQaJourneyContracts.mjs`** (the remaining acceptance leg, D-986 verification re-sync):
+  add the resume-autofill steps to the live QA agent mode — a PDF upload, the person's route and the
+  agent's route answering the same suggestions, 415 for a non-PDF, 404 for another person's
+  attachment, the shared 20/hour per-person budget with the 21st call answering 429 and `Retry-After`,
+  and the grant's audit events naming only the attachment id — with pure helper tests.
 - **This packet**: Status line and evidence.
 - **`docs/plans/tasks/1344-AGENT-ACT-resume-autofill.json`** and
   **`docs/plans/assignments.json`**: row state only.
@@ -239,5 +245,8 @@ public reads, safety reports and account deletion stay unchanged.
 
 ## Status
 
+- AGENT-ACT-resume-autofill: in progress — new-provider-18/deepseekv4.1-flash-1214 · b0c0 — 2026-12-26 — branch agent/queue/agent-act-resume-autofill-20261226.
 - AGENT-ACT-resume-autofill: in progress — DeepSeek V4.1 Flash · cc01 — 2026-12-25 — branch agent/queue/agent-act-resume-autofill.
 - AGENT-ACT-resume-autofill: todo — verification re-sync (D-986) — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-26 — against main `1a108e0d7` and live API `96cc0309f`: PR #5633 (merge `532014423`) is the build (code: `runResumeAutofill` helper, `POST /api/agent/v1/resume-autofill`, `draft` scope, shared 20/hour limiter, `llms.txt` route) and is on main and in live `96cc0309f`. **Passed:** live `POST /api/agent/v1/resume-autofill` with an unknown valid-shaped `swa_` key answers 401 `{"error":"This agent key is not valid"}` (route exists, key checked) instead of 404; live `/llms.txt` names `/api/agent/v1/resume-autofill`; focused `seekerAgentResumeAutofill`, `resumeAutofill`, `seekerAgentResumes`, `seekerAgents`, `llmsTxt` 153/153 pass on the branch merged with main. **Not passed:** the signed-in sandbox grant journey (D-393 sandbox accounts, no real user contact) — no live QA mode covers resume-autofill (`scripts/live-qa-agent.mjs` has no resume-autofill steps) and the packet records no such run; the route tests cover 415/404/429/audit but the acceptance names a live sandbox journey. **Remaining leg:** add the resume-autofill steps to the live QA agent mode (or run the sandbox grant journey in GitHub Actions with the repo secrets) and record the result. Row stays `todo` on fresh carrier `agent/queue/agent-act-resume-autofill-20261226` (D-1209); `dependsOn` stays empty (no other row owns the leg).
+- AGENT-ACT-resume-autofill: takeover — ZCode DeepSeek V4.1 Flash 1214 · 6ff9 — 2026-12-27 — branch agent/queue/agent-act-resume-autofill-20261226: merged b0c0's live QA steps (`774bca30f`) and the owns widening for the four live QA files; found and fixed why the 09:59 UTC live run 51931525536 stopped at `oauth-consent` — its code check rejected the D-178.screen expiry suffix (`<base64url>.<days>`) in `scripts/liveQaAgent.mjs`; `scripts/liveQaAgent.test.ts` 13/13 and the affected suites 164/165 local (the one failure is local Node 20 lacking `Promise.withResolvers`; CI runs Node 22). Live QA agent dispatch, PR/CI and report follow.
+- AGENT-ACT-resume-autofill: done — ZCode DeepSeek V4.1 Flash 1214 · 6ff9 — 2026-12-27 — PR #5822 merged as `6c959479f` (main CI 51995673043 success); live QA agent run 51994466600 on API `922e42d7`/web `df5f33d4` passed `resume-autofill-person`, `-agent` (equal true), `-non-pdf` 415, `-foreign` 404, `-shared-budget` (21st call 429 with Retry-After) and `-audit` (attachment id only); the run then stopped at the later unrelated pre-existing `seeker-approves` step (HTTP 409). PR #5827 merged a stale copy that reverted the four live QA files and the packet/owns edits; this resync restores them and marks the row done.
