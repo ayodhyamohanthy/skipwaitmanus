@@ -44,3 +44,12 @@ A pathological-shape test in `shared/jobsResults.test.ts`: a query starting `"re
 Read 26 Dec 2026 14:00 IST with `GET /repos/{owner}/{repo}/code-scanning/alerts?state=open`, paged at 100: **148 open**, split **12 critical / 122 high / 14 medium** (by `rule.security_severity_level`; by rule severity, 32 error / 116 warning). Unchanged from the 25 Dec 13:56 reading, which is what a diff-scoped merge rule should do: it blocks new alerts, it does not clear the backlog.
 
 The threshold is not in scope here, and neither is whether CodeQL is required.
+
+## Correction (26 Dec 2026)
+
+The alert's line 911 is the D-957 phrase regex, not the split: on the instance commit `a18e50931`,
+`server/jobExplorerStore.ts:911` is `const inRemote = /^remote\s+in\s+(.+)$/i.exec(candidate.location)`
+(the same regex sits at line 998 on `1a5c0ba0b7`), with an identical copy at `server/search.ts:1077`.
+The bound added to `inPlaceRemoteQuery` by PR #5765 is kept, and the flagged regex is replaced by the
+linear `remoteInPlace` helper in `shared/jobsResults.ts` (same phrase results, whitespace-only tail
+null); alert 315 closes on that follow-up merge.
