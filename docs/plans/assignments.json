@@ -38773,6 +38773,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, 26 Dec 2026, closing the overnight genpact question: our public API cannot show the size of our own largest boards. Measured live 26 Dec 2026: GET /api/companies/genpact/jobs paged from cursor 0 to null returns 40 pages of 50 = 2,000 jobs, the last page is cursor=1950 with nextCursor null and there is no page 2,001; the same call reports total 2000, completeness complete, provider workday. Cause: server/jobSources/workday.ts:50 WORKDAY_TOTAL_CAP = 2000 and :314 ends the pass at that offset, recording the end as cap because a board of exactly the cap cannot be told from a truncated one, while the board's own total is capped at the same number (workday.ts:9); server/jobCatalogRoutes.ts:805 listCatalogJobs returns every row the company holds and the route pages over it, so the listing is honest about the catalog and the catalog is bounded by what a pass can read. Consequence: for a board larger than the cap the site cannot say whether it has 2,000 or 2,117 open, which is why the 25-26 Dec genpact oscillation (2,117 open, repeated window ended the pass, 255 closed, 100 re-added) could not be settled from outside. Fix: an additive field on the source block saying the last pass ended at the cap (passEndedAt cap, or truncatedByCap), plus the same fact in the page copy where the count is stated, keeping every existing key and its meaning for older clients; no change to the cap, the reader's paging, the sweep's writes, the jobs, their order or the facets. Red-first test for a capped board and an uncapped one, live readback on genpact. Packet docs/plans/JOBS-workday-count-unobservable.md. Stamped D-1283, the decision this row needed: the cap is ours, and a listing whose pass ended at it must say so. D-1283 was written for this row and the reader's comment now references it."
+    },
+    {
+      "id": "EDGE-app-shell-status",
+      "title": "The internal /app-shell asset answers 404 with the real page shell; exempt it from the unknown-HTML 404 rule and keep the 200 shell noindex (#5581)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EDGE-app-shell-status.md",
+      "tier": 2,
+      "lane": "edge-app-shell-status",
+      "branch": "agent/queue/edge-app-shell-status",
+      "status": "todo",
+      "syncedTo": "D-1283",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "scripts/pagesSecurityHeaders.test.ts",
+        "docs/plans/EDGE-app-shell-status.md",
+        "docs/plans/tasks/1480-EDGE-app-shell-status.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered issues focus; D-085, D-1082, D-1277, D-1275, D-153, D-434, D-200): issue #5581 — live 25 Dec 2026 20:01Z on origin/main 028d52411, curl -sS https://skipwait.me/app-shell answers HTTP 404, 24,958 bytes, content-type text/html; charset=utf-8; the body carries <div id=\"root\"></div>, <title>Search jobs and ask a verified employee for a referral — skipwait.me</title> and rel=canonical https://skipwait.me/; /app-shell.html 308s to /app-shell. Cause: functions/_middleware.ts:489-491 downgrades a 200 HTML response outside KNOWN_ROUTE_PATTERNS (:27) and not isVerificationFile (:271) to 404, and /app-shell is an internal asset rather than a route: scripts/prerender-public-pages.tsx:730 writes dist/app-shell.html; functions/explore/[slug].ts:20,43,57 and shared/inviteUnfurlPage.ts:16 read it through the ASSETS binding (which bypasses middleware); scripts/companyPageFunction.test.ts:55,78 and scripts/inviteUnfurlEdge.test.ts:115 assert that URL. Do not add it to KNOWN_ROUTE_PATTERNS: scripts/seoRouteCoverage.test.ts:36,41-42 compares that list with client/src/App.tsx. Fix per packet: add isInternalAsset(pathname) beside isVerificationFile (:271) true only for /app-shell with an optional trailing slash (normalisation style at :194), include !isInternalAsset(url.pathname) in the status condition at :491, give /app-shell X-Robots-Tag: noindex, follow (PRIVATE_ROUTE_PATTERNS :210 or beside :485) so the now-200 shell that claims canonical / is not indexable, and pin it red-first in scripts/pagesSecurityHeaders.test.ts (isInternalAsset true/false cases, statusFor(\"/app-shell\") 200 with <div id=\"root\"></div>, \"/anything\" still 404, noindex header). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EDGE-app-shell-status.md."
     }
   ]
 }
