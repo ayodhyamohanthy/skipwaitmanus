@@ -380,6 +380,30 @@ describe("functions/jobs/[id]", () => {
     expect(html).toContain("Own the payments ledger end to end.");
   });
 
+  // PERF-jobs-description-cache: the read is bounded at 2s, and one load in twenty used to be served with no
+  // description at all (19 of 20 carried it, 1 did not). The last good answer for the URL is served instead.
+  it("serves the last good description when this read fails, instead of a page without one", async () => {
+    const copies = new Map<string, Response>();
+    vi.stubGlobal("caches", { default: {
+      match: async (request: Request) => copies.get(String(request.url))?.clone(),
+      put: async (request: Request, response: Response) => { copies.set(String(request.url), response); },
+    } });
+    const payload = {
+      state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [
+        { type: "heading", level: 2, text: "About the role" },
+        { type: "paragraph", text: "Build reliable systems and keep them right." },
+      ],
+    };
+    const first = await run(context("91-senior-software-engineer", { description: new Response(JSON.stringify(payload), { status: 200 }) }).ctx);
+    expect(await first.text()).toContain("About the role");
+    const second = await run(context("91-senior-software-engineer", { description: "throw" }).ctx);
+    const html = await second.text();
+    expect(html).toContain("About the role");
+    expect(html).toContain("data-skipwait-job-description");
+  });
+
   it("keeps the snippet and no invented text when the description is unavailable, wrong or unreadable", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const unavailable = { state: "unavailable", jobId: 91, reason: "no_description" };
