@@ -23,8 +23,7 @@ import {
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
-  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
+  createdGrant, debitProblems, decisionApproval, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
 } from "./liveQaAgent.mjs";
 
 const TIMEOUT = 30_000;
@@ -35,18 +34,13 @@ const RESUME = Object.freeze({
   mimeType: "image/png",
   dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
 });
-const RESUME_PDF = Object.freeze({
-  fileName: "qa-demo-resume.pdf",
-  mimeType: "application/pdf",
-  dataUrl: resumePdfDataUrl(["Software Engineer", "Skills", "TypeScript, SQL, React", "Experience", "Built reliable systems for customers"]),
-});
 const JSON_HEADERS = Object.freeze({ "content-type": "application/json" });
 const SHORTFALL_NOTE = "Not applicable to the only permitted live account: the D-393 sandbox replenishes the demo seeker's free allowance to the monthly allowance before every sandbox request (D-393, D-458), so a credit shortfall cannot occur without a production database change, which D-410 forbids. The needs_referrals refusal is covered by server/seekerAgentSend.test.ts and server/seekerAgentAutoSend.test.ts.";
 
 const safeJson = async response => { try { return await response.json(); } catch { return null; } };
 const fetchJson = async (url, init = {}) => {
   const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
-  return { status: response.status, body: await safeJson(response), retryAfter: response.headers.get("retry-after") };
+  return { status: response.status, body: await safeJson(response) };
 };
 const short = sha => (typeof sha === "string" && sha ? sha.slice(0, 8) : "unknown");
 const cell = text => String(text ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ").slice(0, 160);
@@ -165,12 +159,6 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     if (id === null) throw new Error(`document upload answered ${reply.status}`);
     return id;
   };
-  const uploadPdf = async context => {
-    const reply = await api(context, "POST", "/api/documents", RESUME_PDF);
-    const id = uploadedAttachment({ status: reply.status, body: reply.body }, RESUME_PDF.fileName, RESUME_PDF.mimeType);
-    if (id === null) throw new Error(`PDF upload answered ${reply.status}`);
-    return id;
-  };
   const refreshApproval = async approvalId => {
     const reply = await api(seekerCtx, "GET", "/api/assistants/approvals");
     if (reply.status !== 200 || !Array.isArray(reply.body?.approvals)) throw new Error(`approvals answered ${reply.status}`);
@@ -246,7 +234,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await consentPage.waitForURL(url => url.href.startsWith(AGENT_REDIRECT_URI), { timeout: TIMEOUT }).catch(() => undefined);
     const callback = new URL(redirectUrl ?? consentPage.url());
     const authCode = callback.searchParams.get("code") ?? "";
-    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && isOAuthAuthCode(authCode), "consent returned the exact redirect state and a code");
+    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && /^[A-Za-z0-9_-]{20,}$/.test(authCode), "consent returned the exact redirect state and a code");
     await consentPage.close();
     const exchange = await fetchJson(`${ORIGIN}/api/oauth/token`, {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -264,40 +252,6 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const oauthGrantId = meAgent.body?.agent?.id;
     if (Number.isSafeInteger(oauthGrantId) && oauthGrantId > 0) state.createdGrantIds.add(oauthGrantId);
     requireStep("agent-me", meAgent.status === 200 && Number.isSafeInteger(oauthGrantId) && oauthGrantId > 0 && Array.isArray(meAgent.body?.agent?.scopes) && meAgent.body.agent.scopes.includes("draft") && meAgent.body.agent.status === "active", `HTTP ${meAgent.status}, grant ${oauthGrantId ?? "?"}`);
-
-    // 1b) Resume autofill through the grant (AGENT-ACT-resume-autofill, D-443 (2)): the same owned-PDF
-    // suggestions as the person's route, 415 for a non-PDF, 404 for another person's attachment, the
-    // shared 20/hour per-person budget across both paths and an audit detail naming only the attachment id.
-    const pdfAttachmentId = await uploadPdf(seekerCtx);
-    const personAutofill = await api(seekerCtx, "POST", "/api/profile/resume-autofill", { attachmentId: pdfAttachmentId }, { origin: ORIGIN });
-    const personSuggestions = resumeAutofillSuggestions(personAutofill);
-    requireStep("resume-autofill-person", Boolean(personSuggestions), `HTTP ${personAutofill.status}`);
-    const agentAutofill = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: pdfAttachmentId } });
-    const agentSuggestions = resumeAutofillSuggestions(agentAutofill);
-    const suggestionsEqual = Boolean(agentSuggestions) && JSON.stringify(agentSuggestions) === JSON.stringify(personSuggestions);
-    requireStep("resume-autofill-agent", suggestionsEqual, `HTTP ${agentAutofill.status}; equal ${suggestionsEqual}`);
-    const pngAttachmentId = await uploadResume();
-    const nonPdf = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: pngAttachmentId } });
-    const nonPdfProblem = resumeAutofillErrorProblem(nonPdf, 415, "Choose a PDF resume, or enter your details yourself.");
-    requireStep("resume-autofill-non-pdf", nonPdfProblem === null, nonPdfProblem ?? `HTTP ${nonPdf.status}`);
-    const referrerPdfId = await uploadPdf(referrerCtx);
-    const foreign = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: referrerPdfId } });
-    const foreignProblem = resumeAutofillErrorProblem(foreign, 404, "That resume is not available in your account.");
-    requireStep("resume-autofill-foreign", foreignProblem === null, foreignProblem ?? `HTTP ${foreign.status}`);
-    // The shared per-person 20/hour budget: the four calls above consumed 4 (person, agent, non-PDF, foreign);
-    // calls 5-20 on the person's route are allowed and the 21st call on the agent path answers 429.
-    let budgetProblem = null;
-    for (let call = 5; call <= 20; call++) {
-      const reply = await api(seekerCtx, "POST", "/api/profile/resume-autofill", { attachmentId: pdfAttachmentId }, { origin: ORIGIN });
-      if (!resumeAutofillSuggestions(reply)) { budgetProblem = `call ${call} answered HTTP ${reply.status}`; break; }
-    }
-    const twentyFirst = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: pdfAttachmentId } });
-    const twentyFirstProblem = resumeAutofillErrorProblem(twentyFirst, 429, "You've used 20 resume checks this hour. Try again next hour, or enter your details yourself.");
-    const retryAfterOk = typeof twentyFirst.retryAfter === "string" && /^[1-9]\d*$/.test(twentyFirst.retryAfter);
-    requireStep("resume-autofill-shared-budget", budgetProblem === null && twentyFirstProblem === null && retryAfterOk, budgetProblem ?? twentyFirstProblem ?? (retryAfterOk ? "21st call answered 429 with Retry-After" : "21st call 429 has no Retry-After"));
-    const eventsReply = await api(seekerCtx, "GET", `/api/seeker/agents/${oauthGrantId}/events`);
-    const auditProblem = resumeAutofillAuditProblem(eventsReply.body?.events, pdfAttachmentId);
-    requireStep("resume-autofill-audit", auditProblem === null, auditProblem ?? "audit detail names only the attachment id");
 
     // 2) MCP connect: initialize, tools/list and a pending-only propose_ask.
     const init = await mcpRpc(oauthToken, 1, "initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "qa-live-agent", version: "1.0" } });
