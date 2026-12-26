@@ -1,4 +1,10 @@
-import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";import { saveAskPrefill } from "@/lib/askPrefill";import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
+import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
+import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";
+import { saveAskPrefill } from "@/lib/askPrefill";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+
+export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
 // URL state is shared with the server-rendered /jobs HTML (JOBS-numbered-pages, D-612).
 export { buildJobsResultsSearch, readJobsResultsUrl };
 
@@ -24,7 +30,14 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   // D-514/D-1122: a ranked place (loc) that is only the connection's country default is marked locDefault=1,
   // so the server still reads no place as chosen and a typed place in the words splits and wins over it.
   if (locationDefault) params.set("locDefault", "1");
-  params.set("offset", String(offset));  const response = await fetch(`/api/jobs/results?${params}`, { signal });  const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);  if (!response.ok) throw new Error(serverFailureMessage(payload, JOBS_RESULTS_LOAD_ERROR));  const page = jobsResultsResponseSchema.safeParse(payload);  if (!page.success || (page.data.nextOffset !== null && page.data.nextOffset !== parsed.offset + page.data.jobs.length)) {    throw new Error(JOBS_RESULTS_LOAD_ERROR);  }
+  params.set("offset", String(offset));
+  const response = await fetch(`/api/jobs/results?${params}`, { signal });
+  const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
+  if (!response.ok) throw new Error(serverFailureMessage(payload, JOBS_RESULTS_LOAD_ERROR));
+  const page = jobsResultsResponseSchema.safeParse(payload);
+  if (!page.success || (page.data.nextOffset !== null && page.data.nextOffset !== parsed.offset + page.data.jobs.length)) {
+    throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  }
   return page.data;
 }
 
