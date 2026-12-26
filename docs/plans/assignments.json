@@ -38814,7 +38814,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIX-unit-focusscope-teardown-timer.md",
       "tier": 2,
-      "syncedTo": "D-1275",
+      "syncedTo": "D-1289",
       "lane": "fix-unit-focusscope-teardown-timer",
       "branch": "agent/queue/fix-unit-focusscope-teardown-timer",
       "status": "todo",
