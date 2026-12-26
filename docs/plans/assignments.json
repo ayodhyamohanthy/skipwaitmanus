@@ -6005,7 +6005,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-1251",
+      "syncedTo": "D-1291",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [
@@ -6013,7 +6013,8 @@
         "JOURNEY-ref-allowance-pill",
         "JOURNEY-ref-label-spacing",
         "QA-referrer-journey-live",
-        "PERF-signed-in-route-preload"
+        "PERF-signed-in-route-preload",
+        "QA-referrer-journey-offline"
       ],
       "tier": 2,
       "id": "JOURNEY-referrer-10",
@@ -6024,7 +6025,9 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status (PR #5601): supported languages met for English-only set and component error/offline tests pass; real-device screen-reader traversal and live signed-in error/offline remain unverified. Retain 320/390/1280, direct/shared entry and keyboard checks. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
+      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): preserve the unfinished proof and its five dependencies. D-1251: #2178 and #5089 closed; signed-in run 51700574703 passed 44/44 checks including slow 4G at 390 (PR #5556). Continue from GROWTH-playbook.md Status (PR #5601): supported languages met for English-only set and component error/offline tests pass; real-device screen-reader traversal and live signed-in error/offline remain unverified. Retain 320/390/1280, direct/shared entry and keyboard checks. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof.",
+      "needsAccess": "founder-device-and-referral-evidence",
+      "needsAccessReason": "Closure needs the founder's own device for the real VoiceOver/TalkBack traversal (not measurable from a Playwright device session) and the founder's own work-inbox delivery and code consumption plus one genuine confirmed employer referral; the agent-buildable live offline/error runner step is owned by QA-referrer-journey-offline. Clear this once that evidence is recorded and the runner row is done."
     },
     {
       "row": "ROADMAP",
@@ -38939,6 +38942,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner instruction, 26 Dec 2026 17:33 IST: if the lag itself deserves a row, the honest version is that a deploy takes 14 minutes and main CI takes about 20, so the pipeline can never catch a tip that moves every few minutes; the options are batching merges into one deploy, a faster CI path, or accepting fifteen minutes behind as the definition of live - put that in a row rather than changing it today. Measured this afternoon: seven Deploy API runs concluded success, each 13-14 minutes (51926245846 09:09-09:24, 51928889358 09:34-09:48, 51931037049 09:54-10:09, 51933478760 10:16-10:30, 51935583552 10:36-10:49, 51937562208 10:55-11:09, 51940727043 11:23-11:37); the workflow serialises them (concurrency group deploy-api, cancel-in-progress false); a catch-up at 11:27 skipped with 'a Deploy API run is already queued or running (run 51940727043 is in_progress since 2026-12-26T11:23:59Z; its outcome decides and the next check looks again)'; and run 51942726696 had head bdc012d5c but re-resolved at execution to 'deploy-target: ship - production is behind at b942d35fe and this run carries it forward to 3e40d6fe6', uploading 3e40d6fe6, so #5768 (dd22c9400) was not in it. Not a defect and not to be changed today: the row is a decision brief. Explicitly ruled out as an option: a faster CI path bought by skipping checks on docs-and-client merges - the owner's words, the lag is cheap compared with a red main reaching production. No code, workflow, threshold or deploy change is in scope for this row."
+    },
+    {
+      "id": "QA-referrer-journey-offline",
+      "title": "A live signed-in offline/error step in the referrer-journey Live QA mode proves the honest offline state, retry and recovery on the canonical referrer screens at 390 and 1280",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-referrer-journey-offline.md",
+      "tier": 2,
+      "lane": "qa-referrer-journey-offline",
+      "branch": "agent/queue/qa-referrer-journey-offline",
+      "status": "todo",
+      "syncedTo": "D-1291",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-referrer-journey.mjs",
+        "scripts/liveQaReferrerJourney.mjs",
+        "scripts/liveQaReferrerJourney.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/QA-referrer-journey-offline.md",
+        "docs/plans/tasks/1484-QA-referrer-journey-offline.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Registered by the JOURNEY-referrer-10 unblock (D-1291, D-200/D-378, 27 Dec 2026, main c07b7d374). JOURNEY-referrer-10's remaining acceptance leg (c): a live signed-in offline/error step on the canonical referrer screens. Component error/offline tests pass (194/194, PR #5601) but scripts/live-qa-referrer-journey.mjs has no offline step: it imports only PHONE, evaluateBudget, throttleSlow4G from ./liveQaNetwork.mjs (:18) and never sets the context offline; the seeker mode's offline-draft step is scripts/live-qa-seeker-journey.mjs:224-236 and shares scripts/liveQaNetwork.mjs (offlineProblems :25). The screens carry the states: client/src/pages/goal/inbox/GoalInbox.tsx:186,193,205 (\"You're offline. Reading still works; new messages load when you're back.\" + Try again), client/src/pages/goal/referrer/GoalReferrer.tsx:233,317,473 (GoalErrorState + retry), client/src/components/goal/wrapper/GoalNotice.tsx (\"You're offline.\"). No open row owned scripts/live-qa-referrer-journey.mjs (69 open rows checked 27 Dec 2026; only done rows QA-referrer-journey-live and REFER-honest-vouch list it). Build per docs/plans/QA-referrer-journey-offline.md: add the offline/error step to the referrer-journey mode, pure helpers in scripts/liveQaReferrerJourney.mjs, red-first tests in scripts/liveQaReferrerJourney.test.ts; the mode stays manual-dispatch only; no product copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
