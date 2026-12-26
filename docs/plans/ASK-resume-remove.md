@@ -52,4 +52,4 @@ Issue [#5439](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5439) (24 
 
 ## Status
 
-- ASK-resume-remove: todo — registered by CEO review (D-1263) — 2026-12-25.
+- ASK-resume-remove: in progress — new-provider-19/deepseekv4.1-flash-1214 · cae5 — 2026-12-25 — branch agent/queue/ask-resume-remove

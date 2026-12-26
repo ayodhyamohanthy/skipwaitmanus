@@ -102,4 +102,5 @@ Full evidence: D-1250 (1).
 
 ## Status
 
-- SHARE-card-link: todo — registered by D-1250 — Claude Code · db76 — 2026-12-25.
+- SHARE-card-link: in progress — DeepSeek V4.1 Flash 1214 · 0fe5 — 2026-12-25 — branch agent/queue/share-card-link; token reuse, GET state route, copy builders, ShareWinCard and 1280/390/320 four-state captures (design/goal-ui/captures/share-card-link/PROOF.md, 7ca810004) built and focused tests + check + token audit + build green; unverified: BrowserStack quick session and the live demo-seeker unfurl (pending release).
+- SHARE-card-link: takeover — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 4977 — 2026-12-25 — branch agent/queue/share-card-link. PR #5603 red e2e journeys (shard 1/4 catalog-sync-scale and shard 4/4 job-catalog-sync) came from a stale main, not this diff; merged origin/main (f8a349e1d) carrying 028e376c6 (testkit column copy and the 304 sighting fix), new head re-running required CI.

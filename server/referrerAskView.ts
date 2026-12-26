@@ -45,6 +45,8 @@ const detailRowSchema = z.object({
   vouchBasis: vouchBasisSchema.nullish(),
   /** FIRSTVISIT-packet-contact: accepted-view-only seeker contact details; omitted unless accepted. */
   candidateContact: referralContactSchema.nullish(),
+  /** ASK-resume-remove (D-1263): the seeker removed a resume from this ask; the accepted view says so. */
+  resumeRemoved: z.boolean().optional(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -66,6 +68,8 @@ export type ClaimedAskDetailView = {
   vouchBasis?: VouchBasis | null;
   /** Present only once accepted with the packet switch on: seeker-chosen email/phone/LinkedIn. */
   candidateContact?: ReferralContact | null;
+  /** Present and true only once accepted when the seeker removed a resume from this ask (ASK-resume-remove). */
+  resumeRemoved?: boolean;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -94,6 +98,8 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
   // REFER-honest-vouch (D-511): the answer stays private to the accepting referrer's accepted view; the store sends it
   // only for this account's own acceptance, and nothing before acceptance reads it.
   if (accepted) view.vouchBasis = data.vouchBasis ?? null;
+  // ASK-resume-remove (D-1263): only the accepted view says the seeker removed a resume.
+  if (accepted && data.resumeRemoved === true) view.resumeRemoved = true;
   if (accepted && REFERRAL_PACKET_ENABLED && data.candidateContact) view.candidateContact = data.candidateContact;
   // Only an agent ask carries the label; a page or Skippy ask sends the same
   // payload it always did.
