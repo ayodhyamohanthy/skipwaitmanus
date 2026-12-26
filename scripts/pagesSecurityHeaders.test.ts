@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isVerificationFile, onRequest, referrerPolicyFor } from "../functions/_middleware";
+import { isInternalAsset, isVerificationFile, onRequest, referrerPolicyFor } from "../functions/_middleware";
 
 /**
  * Security headers the Pages middleware sets on every response. The reset page is special: its URL carries a
@@ -44,5 +44,35 @@ describe("search-engine verification files", () => {
     expect(await statusFor("/yandex_0d5935273c643aec")).toBe(200);
     expect(await statusFor("/yandex_not-hex")).toBe(404);
     expect(await statusFor("/anything")).toBe(404);
+  });
+});
+
+describe("internal app-shell asset", () => {
+  async function responseFor(path: string): Promise<Response> {
+    const context = {
+      request: new Request(`https://skipwait.me${path}`),
+      next: async () => new Response('<!doctype html><title>SkipWait</title><div id="root"></div>', { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }),
+    };
+    return onRequest(context as never);
+  }
+
+  it("recognises only /app-shell, with or without one trailing slash", () => {
+    expect(isInternalAsset("/app-shell")).toBe(true);
+    expect(isInternalAsset("/app-shell/")).toBe(true);
+    expect(isInternalAsset("/app-shells")).toBe(false);
+    expect(isInternalAsset("/app-shell/x")).toBe(false);
+    expect(isInternalAsset("/explore")).toBe(false);
+  });
+
+  it("answers 200 for the shell with its body intact while unknown paths still report 404", async () => {
+    const shell = await responseFor("/app-shell");
+    expect(shell.status).toBe(200);
+    expect(await shell.text()).toContain('<div id="root"></div>');
+    expect((await responseFor("/anything")).status).toBe(404);
+  });
+
+  it("keeps the 200 shell out of the index with X-Robots-Tag: noindex, follow", async () => {
+    expect((await responseFor("/app-shell")).headers.get("X-Robots-Tag")).toBe("noindex, follow");
+    expect((await responseFor("/app-shell/")).headers.get("X-Robots-Tag")).toBe("noindex, follow");
   });
 });

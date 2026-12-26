@@ -49,8 +49,15 @@ export type CompanySeoAnswer =
   /** Neither the directory nor the store could be read, so no identity can be described. */
   | { kind: "unreadable" };
 
-/** Sanitized telemetry: closed codes only, never a query, a person or a provider body. */
-export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide" };
+/**
+ * Sanitized telemetry: closed codes only, never a query, a person or a provider body.
+ *
+ * `reason` is the closed failure code the outcome already carried ("read_failed", "source_failing",
+ * "stale_source", "unsupported_source", "invalid_name", "identity_degraded"), kept on the event instead of being
+ * replaced by "error" (owner, 26 Dec 2026). A stuck domain reported 25 captured errors with the one field that says
+ * why every one of them failed computed and then dropped.
+ */
+export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide"; reason?: string };
 
 export type CompanySeoServiceDeps = {
   store: CompanySeoStore;
@@ -203,7 +210,10 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       refreshFailures.set(key, streak);
       // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
       const reportable = streak % COMPANY_SEO_STUCK_AFTER === 0;
-      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind });
+      // The outcome already names the closed code ("unavailable:read_failed"); keep it on the event so a captured
+      // error says which one it was. A run that threw carries no code, so the field stays absent.
+      const reason = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
+      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind, ...(reason ? { reason } : {}) });
     };
     void run.then(
       result => {

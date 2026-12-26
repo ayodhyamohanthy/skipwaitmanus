@@ -367,7 +367,12 @@ export function companyFirstRemoteQuery(query: string): { company: string; query
  * words are not a remote phrase. The caller confirms the place with the gazetteer.
  */
 export function inPlaceRemoteQuery(query: string): { place: string; query: string } | null {
-  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  // CodeQL js/polynomial-redos alert 315: bound the query before the split so the guarantee travels
+  // with the function, and use a single-character class so the regex cannot backtrack. Queries at or
+  // under the cap keep the same tokens; anything longer has no in-place phrase.
+  const trimmed = query.trim();
+  if (trimmed.length > SEARCH_QUERY_MAX) return null;
+  const tokens = trimmed.split(/\s/).filter(Boolean);
   if (tokens.length < 3) return null;
   // The trailing remote phrase: "remote", "remote <job-search word>" or "remote work".
   let remoteAt = tokens.length - 1;
