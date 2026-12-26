@@ -364,7 +364,7 @@ export function GoalShell({
         {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
         <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
-          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden max-[500px]:hidden">{phoneClaimOfferSlot}</span> : null}
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
@@ -402,7 +402,8 @@ export function GoalShell({
               <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
             </a>
           ))}
-          <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
+          {/* MOBILE-tab-bar-cls (issue 5412): hold the fifth equal column from first paint, so the four tabs never narrow when the lazy More chunk arrives. */}
+          <Suspense fallback={<span aria-hidden="true" className="flex flex-1" />}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
         </nav>
       ) : null}
     </div>

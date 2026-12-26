@@ -59,6 +59,13 @@ export type CatalogSourceRow = {
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
   etag?: string | null;
+  /**
+   * JOBS-full-read (owner, 25 Dec 2026): this board has postings whose last full read is older than the window, or has
+   * never had one. The sweep then reads it without the conditional request, so the board answers with its real listing
+   * and the full-read stamp is written. Without this a stable board answers 304 for ever, never writes the stamp, and
+   * its pages would carry no validThrough for ever; it also bounds how long a 304 that lies can keep a posting alive.
+   */
+  fullReadDue?: boolean;
   lastCount?: number | null;
 };
 
@@ -111,6 +118,14 @@ export type CatalogSyncStore = {
    * Optional so a harness written before this still satisfies the type.
    */
   noteFetchFailure?(source: CatalogSourceRow, failure: string, now?: Date): Promise<void>;
+  /**
+   * JOBS-full-read: whether this board holds an open posting whose last full read is missing or older than the window,
+   * so its read has to be unconditional. The sweep answers this for every board it loads; a read outside the sweep (a
+   * company page's re-read, an admin read) asks here, so a board cannot be dated only when the hourly window happens
+   * to reach it. Optional so a harness written before this still satisfies the type; a store that cannot answer reads
+   * conditionally, exactly as every reader did before the stamp existed.
+   */
+  needsFullRead?(sourceId: number, now?: Date): Promise<boolean>;
   /**
    * JOBS-quiet-source: close the postings of boards nobody has read for two full passes. Optional so a harness written
    * before this still satisfies the type; a store that cannot answer retires nothing and the sweep still reads.
@@ -210,7 +225,15 @@ export async function readOneSource(
   // D-1127 (owner, 24 Dec 2026): the sync records how long a read actually took, so a per-org board's cost is a
   // measured number in the run rather than an assumption about how fast a host answers.
   const startedAt = Date.now();
-  const result = await fetchJobBoard({ provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined, etag: expected.etag }, { fetchImpl });
+  // JOBS-full-read: a board due a full read is asked without its validator, so the host answers with its listing
+  // rather than a 304 that proves nothing about dating a posting. The tag stays on the snapshot, deliberately: the
+  // store locks the row it read against this snapshot, and dropping the tag here made every forced read of a board
+  // that stores one fail that comparison and publish nothing at all (measured 25 Dec 2026, 22:00 sweep: the boards
+  // that answered 304 were exactly the ones whose forced read was thrown away).
+  const result = await fetchJobBoard({
+    provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
+    etag: source.fullReadDue ? undefined : expected.etag,
+  }, { fetchImpl });
   return { expected, result, durationMs: Date.now() - startedAt };
 }
 
@@ -264,8 +287,12 @@ export async function syncOneSource(
   now: Date,
   fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]
 ): Promise<CatalogSyncOutcome> {
-  // HTTP and normalization happen before opening the store transaction.
-  return publishOneRead(await readOneSource(source, fetchImpl), store, now);
+  // HTTP and normalization happen before opening the store transaction. JOBS-full-read: a board with no full-read
+  // stamp is read in full here too, or the page a seeker opens keeps a sighting with no date behind it while the
+  // board reads as freshly synced - the state the sweep's forcing was added to end, reachable only through the sweep
+  // until this read asked the same question.
+  const fullReadDue = source.fullReadDue || (store.needsFullRead ? await store.needsFullRead(source.id, now).catch(() => false) : false);
+  return publishOneRead(await readOneSource(fullReadDue ? { ...source, fullReadDue } : source, fetchImpl), store, now);
 }
 
 /** The lane a board is read in: one per provider, so one host (and both Lever regions, which share a crawl delay) is never asked twice at once. */
@@ -375,6 +402,8 @@ export function createJobCatalogSync(
         attempted += 1;
         let board: CatalogBoardRead;
         try {
+          // JOBS-full-read is carried on the source itself: readOneSource sends no validator for a due board and keeps
+          // the stored tag on the snapshot the publication is locked against.
           board = await read(source);
         } catch (error) {
           fail(error, source);

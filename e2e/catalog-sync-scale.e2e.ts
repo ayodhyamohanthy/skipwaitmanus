@@ -25,6 +25,8 @@ const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_job
 // so a column added to companyJobSources has to be added to that replay or drizzle selects a column that is not there.
 const lastFailureMigration = readFileSync(new URL("../drizzle/deploy/0188_job_source_last_failure.sql", import.meta.url), "utf8");
 const deadStatusMigration = readFileSync(new URL("../drizzle/deploy/0189_job_source_dead_status.sql", import.meta.url), "utf8");
+// JOBS-full-read (25 Dec 2026): the sync reads and writes catalogJobs.lastFullReadAt; replay its migration here too.
+const lastFullReadMigration = readFileSync(new URL("../drizzle/deploy/0191_catalog_job_last_full_read.sql", import.meta.url), "utf8");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -66,6 +68,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(searchMigration);
       await pool.query(lastFailureMigration);
       await pool.query(deadStatusMigration);
+      await pool.query(lastFullReadMigration);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;
@@ -154,18 +157,20 @@ test("a 1,000-job board: the first read inserts it in bounded statements, a repl
 
   // The same board again: nothing changed, so no row is rewritten. Each posting was seen, so its lastSeenAt moves
   // (JOBS-last-seen) in five bounded statements, not 1,000, and its updatedAt stays where the first read put it.
+  // JOBS-full-read: this read returned the board, so the same 1,000 postings get their lastFullReadAt stamped in five
+  // more bounded statements; a 304 would write neither.
   const second = { ...source, etag: '"v1"', lastCount: 1000, lastFetchedAt: BEFORE };
   before = after;
   expect(await store.applyFetch(second, { notModified: false, jobs: board, etag: '"v2"' }, NOW)).toEqual({ applied: true, closed: 0, count: 1000 });
   after = await jobStatements(pool);
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 1000 });
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 1000 + 1000 });
   expect(delta(after, before, "insert")).toBe(0);
-  expect(delta(after, before, "update")).toBe(5);
+  expect(delta(after, before, "update")).toBe(5 + 5);
   const [seenAgain] = await pool.query<JobRow[]>("SELECT id, externalId, title, closedAt, updatedAt, lastSeenAt, firstSeenAt FROM catalogJobs WHERE externalId = '500'");
   expect(seenAgain, "a sighting is not a change").toEqual([expect.objectContaining({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: NOW })]);
 
   // 10 edits, 5 new, 5 gone: 15 rows written by one statement, 5 closed by one, and the 985 unchanged postings
-  // marked seen in five.
+  // marked seen and full-read in five statements each.
   const third = { ...second, etag: '"v2"', lastFetchedAt: NOW };
   const later = new Date(NOW.getTime() + 3_600_000);
   const edited = [
@@ -175,9 +180,9 @@ test("a 1,000-job board: the first read inserts it in bounded statements, a repl
   before = after;
   expect(await store.applyFetch(third, { notModified: false, jobs: edited, etag: '"v3"' }, later)).toEqual({ applied: true, closed: 5, count: 1000 });
   after = await jobStatements(pool);
-  expect(await written(pool)).toEqual({ inserted: 5, updated: 15 + 985 });
+  expect(await written(pool)).toEqual({ inserted: 5, updated: 15 + 985 + 985 });
   expect(delta(after, before, "insert")).toBe(1);
-  expect(delta(after, before, "update")).toBe(1 + 5);
+  expect(delta(after, before, "update")).toBe(1 + 5 + 5);
 
   const [rows] = await pool.query<JobRow[]>("SELECT id, externalId, title, closedAt, updatedAt, lastSeenAt, firstSeenAt FROM catalogJobs ORDER BY id");
   expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
@@ -192,8 +197,8 @@ test("a 1,000-job board: the first read inserts it in bounded statements, a repl
   const reopenedAt = new Date(later.getTime() + 3_600_000);
   const closedId = byId.get("996")?.id;
   expect(await store.applyFetch(fourth, { notModified: false, jobs: [...edited, job(7, 996)], etag: '"v4"' }, reopenedAt)).toEqual({ applied: true, closed: 0, count: 1001 });
-  // The reopened row, and the 1,000 open postings this read returned again, marked seen.
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 1 + 1000 });
+  // The reopened row, and the 1,000 open postings this read returned again, marked seen and full-read.
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 1 + 1000 + 1000 });
   const [reopened] = await pool.query<JobRow[]>("SELECT id, externalId, closedAt, lastSeenAt FROM catalogJobs WHERE externalId = '996'");
   expect(reopened).toEqual([expect.objectContaining({ id: closedId, closedAt: null, lastSeenAt: reopenedAt })]);
   const [sources] = await pool.query<RowDataPacket[]>("SELECT etag, lastCount, lastFetchedAt, status FROM companyJobSources WHERE id = 7");
@@ -249,11 +254,11 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   const second = await createJobCatalogSync(store, () => true, { read: secondRead, gapMs: 0 })({ nowMs: NOW.getTime(), windowKey: "2026-12-10T12:00Z" });
   const secondMs = Date.now() - started;
   expect(second).toEqual({ processed: 300, failed: 0 });
-  // 30 boards changed: one edit and one close each, and their 18 unchanged postings marked seen. The 270 boards
-  // that answered 304 write no job content, but they do sight their 20 postings each: a 304 is the board's list
+  // 30 boards changed: one edit and one close each, and their 18 unchanged postings marked seen and full-read. The 270
+  // boards that answered 304 write no job content, but they do sight their 20 postings each: a 304 is the board's list
   // unchanged, and without that sighting those postings keep a lastSeenAt from before the retire window and are
-  // hidden while still live.
-  expect(await written(pool)).toEqual({ inserted: 0, updated: 30 * (1 + 1 + 18) + 270 * 20 });
+  // hidden while still live; a 304 writes no lastFullReadAt (JOBS-full-read).
+  expect(await written(pool)).toEqual({ inserted: 0, updated: 30 * (1 + 1 + 18 + 18) + 270 * 20 });
   const [fresh] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM companyJobSources WHERE lastFetchedAt = ? AND status = 'verified'", [NOW]);
   expect(Number(fresh[0]?.total)).toBe(300);
   const [open] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM catalogJobs WHERE closedAt IS NULL");

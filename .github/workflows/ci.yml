@@ -104,9 +104,13 @@ jobs:
     # Main moved, each branch was left holding an older copy, and git reported ZERO conflicts - a clean merge would
     # have reverted every row other lanes added since. Appending passes; dropping a line main carries fails, naming
     # the file and how many lines would be lost.
+    #
+    # PROCESS-merge-group-queue-checks (D-1266): a merge-queue entry is checked out as the group ref (main
+    # plus the entries), so this job runs on merge_group too; sharedFileDrift.mjs checks each entry against
+    # merge_group.base_sha rather than comparing the group ref with main.
     name: queue checks (shared files keep main's lines, D-868)
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     permissions:
       contents: read
     steps:
@@ -123,15 +127,21 @@ jobs:
     # Two branches can take the same next free decision id and nothing notices until one merges: each branch's own
     # tree is consistent. This fails the branch that loses, before merge, so the loser renumbers while its change is
     # still its own.
+    #
+    # PROCESS-merge-group-queue-checks (D-1266): on a merge_group run there is no pull request number, so the job
+    # checks the group's entries instead (the open pull requests whose heads are in base_sha..head_sha) and needs
+    # full history to find them.
     name: queue checks (no two pull requests claim the same decision id)
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     permissions:
       contents: read
       pull-requests: read
       issues: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -172,9 +182,12 @@ jobs:
       # The pinned pair, never a branch name. A failed fetch is not fatal: the
       # classifier then reports an unreadable diff and the full steps run.
       - name: Fetch the pinned base and head
-        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
-        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
-        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
@@ -200,7 +213,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
           # separate names so the pull request pair above stays exactly as the shape tests pin it.
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.event.after }}
@@ -208,8 +221,8 @@ jobs:
           # the number 0 from the string "0". The job always starts; this value
           # only lets the classifier fail red when the counts contradict the
           # pinned diff.
-          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
-          # before/after pair above is the only input it is judged on.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
           PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           # M1: only a pull request against the default branch may fast-path.
@@ -295,9 +308,12 @@ jobs:
         with:
           node-version: 22
       - name: Fetch the pinned base and head
-        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
-        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
-        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
@@ -320,12 +336,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
           # separate names so the pull request pair above stays exactly as the shape tests pin it.
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.event.after }}
-          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
-          # before/after pair above is the only input it is judged on.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
           PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
@@ -428,9 +444,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Fetch the pinned base and head
-        # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, so a
-        # docs-only push lightens the same steps a docs-only pull request does. Nothing else about the read
-        # changes: the pair must be pinned, a merge base must resolve, and any unreadable answer runs all.
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
@@ -453,12 +472,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair. These are
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
           # separate names so the pull request pair above stays exactly as the shape tests pin it.
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.event.after }}
-          # CI-docs-light-on-main: only a push to the default branch may take the light path, and the
-          # before/after pair above is the only input it is judged on.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
           PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
@@ -564,16 +583,19 @@ jobs:
           # CI-ui-relevant (owner, 24 Dec 2026): this list decides whether a branch push runs the journeys, so a path
           # that can change how they run has to be on it, or the green that follows proves nothing. ci.yml was
           # missing and skipped every shard on its own change; the rest are the same trap:
+          #   server/          the journeys run dist/index.js built from server/
+          #   drizzle/         scripts/e2e-server.mjs prepare builds MySQL from drizzle/ and drizzle/deploy/
           #   scripts/e2e      the harness (e2e-server.mjs) and the shard plan (e2eShardPlan.mjs) the job runs
           #   tsconfig         the build the browser is pointed at
           #   vitest.config    the unit lane's config, so a change there is not silent either
           #   vitest.setup     the same, for the setup file
-          # Not here on purpose: docs/, server/, .github/workflows/*.yml other than this one. They do not decide
-          # whether a journey runs, and adding them would make every push pay for four shards.
-          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml|scripts/e2e|tsconfig|vitest\.config|vitest\.setup)'; then
+          # Not here on purpose: docs/ and .github/workflows/*.yml other than this one (they do not decide whether a
+          # journey runs, and adding them would make every push pay for four shards), and functions/ (the journey
+          # harness never loads Pages Functions; it runs dist/index.js).
+          if printf '%s\n' "$files" | grep -Eq '^(client/|server/|drizzle/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml|scripts/e2e|tsconfig|vitest\.config|vitest\.setup)'; then
             echo "ui_relevant=true" >> "$GITHUB_OUTPUT"
           else
-            echo "A branch change that touches none of client/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
+            echo "A branch change that touches none of client/, server/, drizzle/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
             echo "ui_relevant=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Start MySQL (retry the pull, never fail a shard on the registry)

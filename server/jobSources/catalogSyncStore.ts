@@ -12,6 +12,7 @@ import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./syn
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
+import { ABSENCE_RETIRE_AFTER_MS as FULL_READ_REFRESH_MS } from "../../shared/jobPostingValidity";
 
 /** Every hourly run reads boards last fetched at least 50 minutes ago (D-452 (8)). */
 export const JOB_CATALOG_REFRESH_MS = 50 * 60_000;
@@ -21,6 +22,21 @@ export const JOB_CATALOG_FAILING_RETRY_MS = 20 * 60 * 60_000;
 /**
  * A run starts no board after this long (JOBS-catalog-sync-scale, D-503). Four minutes, with one lane per
  * provider, re-reads about 1,500 unchanged Greenhouse or Ashby boards and 240 Lever boards (one a second) an hour.
+ */
+/**
+ * The sweep's per-window pot, with a measured warning against raising it to fix a coverage number.
+ *
+ * 26 Dec 2026: a window that reaches only 10 to 14 of roughly 660 boards looks like a small pot, and it was read
+ * that way for an hour. It was not. Measured on one 56-board method across four windows: 22:00 and 23:00 reached
+ * 14 and 13 boards while every board's forced full read was being discarded by the snapshot comparison, so those
+ * boards' lastFetchedAt never moved, the oldest-first queue handed the same head to the next window, and each
+ * window spent its pot on the same boards. The 00:00 window, the first tick after that fix deployed and therefore
+ * a cold container, reached 10. Once the writes landed the queue drained in a single window: an independent scan
+ * of all 875 companies found 715 boards at the 01:00:24Z stamp against 757 with a source (94%), and a 55-board
+ * sample of slugs never read before showed 54 of them at exactly that stamp, postings included.
+ *
+ * So the pot was never the constraint; a discarded publication was. Do not raise this constant to fix a coverage
+ * number, and measure a full window after any change to the read path before concluding that it should move.
  */
 export const JOB_CATALOG_SYNC_BUDGET_MS = 4 * 60_000;
 export const JOB_CATALOG_SYNC_BATCH = 2000;
@@ -142,6 +158,7 @@ export type StoredCatalogJob = {
   publishedAt: Date | null;
   /** When a read last saw this posting; the accumulation rule retires a row only after it has gone unseen for a while. */
   lastSeenAt: Date | null;
+  lastFullReadAt: Date | null;
   closedAt: Date | null;
   employmentType: CatalogEmploymentType | null;
   salaryMin: number | null;
@@ -301,11 +318,29 @@ function storedLocationsOf(text: string): string[] | null {
  * ("US - National", "Toro") clears the stale stored places instead of keeping them.
  * D-761: a stored row over the public contract maximum (20 places) is clamped and rewritten even when the raw
  * location yields no new places, so the oversized row is normalized without a schema migration.
+ *
+ * A board that states its own work mode owns that value, and this re-parse must not touch it (owner, 26 Dec 2026).
+ * `parseGreenhouseLocation` reads a label with no mode word in it as "onsite" - a default, not a statement - so a
+ * board whose location is a region ("Americas") and whose payload says `workplaceType: "Remote"` had its stored
+ * "remote" rewritten to "onsite" on every 304. Measured on aleph (Ashby) at 12:50 on 26 Dec 2026: 23 postings, all
+ * 23 stored "onsite", and the board's payload states `workplaceType: "Remote"` for 20 of them with
+ * `location: "Americas"`. That is a remote role advertised as onsite, and once the board's own country lands it is
+ * a United States jobLocation with no TELECOMMUTE - a false claim to Google rather than a missing one.
+ *
+ * The same holds for the place Ashby states in `address.postalAddress`: the stored country is the board's, not the
+ * parser's, so a re-parse of the location label must not replace or clear it. Lever states the mode too, but not
+ * the place, so only its mode is held.
  */
+const BOARD_STATES_MODE: ReadonlySet<string> = new Set(["ashby", "lever"]);
+/** Ashby states the country in `address.postalAddress`; its stored places are the board's, not the parser's. */
+const BOARD_STATES_PLACES: ReadonlySet<string> = new Set(["ashby"]);
+
 export function reparseStoredLocations(
-  source: { companyId: number; sourceId: number },
+  source: { companyId: number; sourceId: number; provider: string },
   stored: readonly StoredCatalogJob[],
 ): CatalogJobUpsert[] {
+  const boardStatesMode = BOARD_STATES_MODE.has(source.provider);
+  const boardStatesPlaces = BOARD_STATES_PLACES.has(source.provider);
   const changed: CatalogJobUpsert[] = [];
   for (const row of stored) {
     if (row.closedAt !== null) continue;
@@ -315,14 +350,14 @@ export function reparseStoredLocations(
     const clampedStored = storedPlaces === null ? null : clampCatalogLocations(storedPlaces);
     const storedOversized = storedPlaces !== null && clampedStored !== null && clampedStored.length !== storedPlaces.length;
     const keepsStoredPlaces = parsed === null || (parsedPlaces.length === 0 && isWorkModeOnlyLocation(row.rawLocation));
-    const locationsChanged = !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
-    const workModeChanged = parsed !== null && row.workMode !== parsed.workMode;
+    const locationsChanged = !boardStatesPlaces && !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
+    const workModeChanged = !boardStatesMode && parsed !== null && row.workMode !== parsed.workMode;
     if (!locationsChanged && !storedOversized && !workModeChanged) continue;
     const locations = locationsChanged ? parsedPlaces : storedOversized ? clampedStored : storedPlaces;
     if (locations === null) continue;
     changed.push({
       companyId: source.companyId, sourceId: source.sourceId, externalId: row.externalId, title: row.title,
-      rawLocation: row.rawLocation, locations, workMode: parsed ? parsed.workMode : row.workMode, department: row.department,
+      rawLocation: row.rawLocation, locations, workMode: boardStatesMode || parsed === null ? row.workMode : parsed.workMode, department: row.department,
       jobFunction: row.jobFunction, level: row.level, applyUrl: row.applyUrl, snippet: row.snippet,
       publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
       employmentType: row.employmentType, salaryMin: row.salaryMin, salaryMax: row.salaryMax,
@@ -402,18 +437,21 @@ async function readStoredJobs(tx: CatalogTx, sourceId: number): Promise<StoredCa
     id: catalogJobs.id, externalId: catalogJobs.externalId, title: catalogJobs.title, rawLocation: catalogJobs.rawLocation,
     locations: catalogJobs.locations, workMode: catalogJobs.workMode, department: catalogJobs.department,
     jobFunction: catalogJobs.jobFunction, level: catalogJobs.level, applyUrl: catalogJobs.applyUrl,
-    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, lastSeenAt: catalogJobs.lastSeenAt, closedAt: catalogJobs.closedAt,
+    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, lastSeenAt: catalogJobs.lastSeenAt,
+    lastFullReadAt: catalogJobs.lastFullReadAt, closedAt: catalogJobs.closedAt,
     employmentType: catalogJobs.employmentType, salaryMin: catalogJobs.salaryMin, salaryMax: catalogJobs.salaryMax,
     salaryCurrency: catalogJobs.salaryCurrency, salaryPeriod: catalogJobs.salaryPeriod, dedupeKey: catalogJobs.dedupeKey,
   }).from(catalogJobs).where(eq(catalogJobs.sourceId, sourceId));
 }
 
 /** New, edited and reopened jobs, JOB_CATALOG_WRITE_CHUNK rows a statement. */
-async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: Date, chunk: number): Promise<void> {
+async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: Date, chunk: number, fullRead = false): Promise<void> {
   for (let start = 0; start < jobs.length; start += chunk) {
     const rows = jobs.slice(start, start + chunk).map(job => ({
       ...job, locations: JSON.stringify(job.locations), publishedAt: job.publishedAt ? new Date(job.publishedAt) : null,
       createdAt: now, firstSeenAt: now, lastSeenAt: now, updatedAt: now, closedAt: null,
+      // JOBS-full-read: only a read that returned the posting says when it was last listed. A 304 writes nothing here.
+      lastFullReadAt: fullRead ? now : null,
     }));
     await tx.insert(catalogJobs).values(rows).onDuplicateKeyUpdate({
       set: {
@@ -425,8 +463,22 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
         salaryMax: incoming(catalogJobs.salaryMax), salaryCurrency: incoming(catalogJobs.salaryCurrency),
         salaryPeriod: incoming(catalogJobs.salaryPeriod), dedupeKey: incoming(catalogJobs.dedupeKey),
         updatedAt: incoming(catalogJobs.updatedAt), closedAt: null,
+        ...(fullRead ? { lastFullReadAt: incoming(catalogJobs.lastFullReadAt) } : {}),
       },
     });
+  }
+}
+
+/**
+ * JOBS-full-read: the postings a full read returned but did not need to rewrite still have to say they were listed.
+ * Same shape as markSeen - one statement per chunk over stored ids, updatedAt assigned to itself so a listing is not a
+ * change - but it writes lastFullReadAt, which is what the page derives validThrough from. A 304 never calls this.
+ */
+async function markFullRead(tx: CatalogTx, ids: readonly number[], now: Date): Promise<void> {
+  if (ids.length === 0) return;
+  for (let start = 0; start < ids.length; start += JOB_CATALOG_WRITE_CHUNK) {
+    await tx.update(catalogJobs).set({ lastFullReadAt: now, updatedAt: catalogJobs.updatedAt as unknown as SQL })
+      .where(inArray(catalogJobs.id, ids.slice(start, start + JOB_CATALOG_WRITE_CHUNK)));
   }
 }
 
@@ -554,7 +606,49 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       // one through early.
       const due = rows.filter(row => row.lastFetchedAt === null || !isPerOrgCatalogProvider(row.provider)
         || row.lastFetchedAt.getTime() <= perOrgDueBefore.getTime());
-      return dueBusyFirst(due, await sourceActivity(due.map(row => row.id), now), now);
+      // JOBS-full-read: which of these boards must be read in full rather than conditionally. One aggregate for the whole
+      // sweep: the newest full read among each board's open postings, so a board is forced when that is missing or older
+      // than the window validThrough uses. A board with no open postings is not forced - it has nothing to date.
+      const fullReadCutoff = new Date(now.getTime() - FULL_READ_REFRESH_MS);
+      const lastFullRead = new Map<number, Date | null>();
+      const listedCount = new Map<number, number>();
+      if (due.length > 0) {
+        // One plain read of the columns the decision needs, reduced here rather than in SQL: an aggregate over the whole
+        // open catalog is the kind of statement that has to be re-taught to every harness, and this is a single query.
+        const listed = await db.select({ sourceId: catalogJobs.sourceId, at: catalogJobs.lastFullReadAt })
+          .from(catalogJobs).where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.sourceId, due.map(row => row.id))));
+        for (const row of listed) {
+          listedCount.set(row.sourceId, (listedCount.get(row.sourceId) ?? 0) + 1);
+          const at = row.at instanceof Date ? row.at : null;
+          const known = lastFullRead.get(row.sourceId) ?? null;
+          if (!lastFullRead.has(row.sourceId) || (at !== null && (known === null || at.getTime() > known.getTime()))) lastFullRead.set(row.sourceId, at);
+        }
+      }
+      const forced = due.map(row => {
+        const at = lastFullRead.get(row.id) ?? null;
+        // A board holding no open postings has nothing to date, so it is never forced.
+        const holds = lastFullRead.has(row.id);
+        return { ...row, fullReadDue: holds && (at === null || at.getTime() < fullReadCutoff.getTime()) };
+      });
+      const ordered = dueBusyFirst(forced, await sourceActivity(due.map(row => row.id), now), now);
+      // JOBS-full-read: the boards that must be read in full go first, biggest first. A seeker is more likely to be
+      // looking at a posting on a board that holds many, so those pages come back honest soonest after the column lands.
+      const forcedFirst = ordered.filter(row => row.fullReadDue).sort((a, b) => (listedCount.get(b.id) ?? 0) - (listedCount.get(a.id) ?? 0));
+      return [...forcedFirst, ...ordered.filter(row => !row.fullReadDue)];
+    },
+    /**
+     * JOBS-full-read: whether this board holds an open posting whose last full read is missing or older than the window
+     * validThrough uses. The same rule the sweep applies to the boards it loads, asked for one board, so a read outside
+     * the sweep (a company page's re-read, an admin read) forces the same unconditional read instead of leaving a board
+     * that answers 304 for ever with a sighting and no date. A board holding no open postings has nothing to date and
+     * is never forced, and the read is reduced here rather than in SQL for the same reason the sweep's is.
+     */
+    async needsFullRead(sourceId: number, now = new Date()) {
+      const rows = await db.select({ at: catalogJobs.lastFullReadAt }).from(catalogJobs)
+        .where(and(eq(catalogJobs.sourceId, sourceId), isNull(catalogJobs.closedAt)));
+      if (rows.length === 0) return false;
+      const cutoff = now.getTime() - FULL_READ_REFRESH_MS;
+      return rows.some(row => !(row.at instanceof Date) || row.at.getTime() < cutoff);
     },
     /**
      * JOBS-per-org-cadence: the verified per-org boards this sweep deliberately did not read because their six hours
@@ -627,7 +721,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           // JOBS-1930-location-reparse (D-595): a 304 is still the board's complete list, so re-parse rows stored
           // before a parser fix and write only those whose places or work mode changed.
           const stored = await readStoredJobs(tx, locked.id);
-          await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id }, stored), now, writeChunk);
+          await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id, provider: locked.provider }, stored), now, writeChunk);
           // A 304 is the board's complete list, unchanged: every posting on it was still there, so every open
           // stored row is a sighting. Without this the boards that answer 304 - most of them - keep the lastSeenAt
           // they were last written with, and the retire rule hides live postings on exactly the boards a sweep
@@ -644,10 +738,13 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
             incoming: publication.jobs, otherOpen,
           });
           const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication), boardPassCompletion(locked.etag, publication));
-          await writeJobs(tx, plan.write, now, writeChunk);
+          await writeJobs(tx, plan.write, now, writeChunk, true);
           // JOBS-last-seen: every posting this read returned has been seen, including the unchanged ones
           // writeJobs skips, so the column means what its name says before the retire rule reads it.
-          await markSeen(tx, locked.id, unchangedSeenIds(stored, dedupe.effectiveJobs, plan.write), now, writeChunk);
+          const unchangedIds = unchangedSeenIds(stored, dedupe.effectiveJobs, plan.write);
+          await markSeen(tx, locked.id, unchangedIds, now, writeChunk);
+          // JOBS-full-read: the same postings, listed by a read that actually returned them.
+          await markFullRead(tx, unchangedIds, now);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
           closed = plan.closeIds.length;

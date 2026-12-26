@@ -367,7 +367,12 @@ export function companyFirstRemoteQuery(query: string): { company: string; query
  * words are not a remote phrase. The caller confirms the place with the gazetteer.
  */
 export function inPlaceRemoteQuery(query: string): { place: string; query: string } | null {
-  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  // CodeQL js/polynomial-redos alert 315: bound the query before the split so the guarantee travels
+  // with the function, and use a single-character class so the regex cannot backtrack. Queries at or
+  // under the cap keep the same tokens; anything longer has no in-place phrase.
+  const trimmed = query.trim();
+  if (trimmed.length > SEARCH_QUERY_MAX) return null;
+  const tokens = trimmed.split(/\s/).filter(Boolean);
   if (tokens.length < 3) return null;
   // The trailing remote phrase: "remote", "remote <job-search word>" or "remote work".
   let remoteAt = tokens.length - 1;
@@ -757,6 +762,11 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   /** Stated by the posting itself; null/absent when it states none (JOBS-filters-more, D-501). */
   employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
   postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
+  /**
+   * JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting; the job page derives
+   * validThrough from it and emits none when it is null. Optional and additive, so an older payload still parses.
+   */
+  lastFullReadAt: z.string().datetime().nullable().optional(),
   /**
    * D-441/D-728: present only when `loc` was sent; true when the job matches that place under the
    * server's place hierarchy. The page still lists every match (loc ranks, never filters).
