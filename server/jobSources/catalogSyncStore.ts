@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column, type SQL } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
@@ -11,6 +11,8 @@ import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
+import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
+import { ABSENCE_RETIRE_AFTER_MS as FULL_READ_REFRESH_MS } from "../../shared/jobPostingValidity";
 
 /** Every hourly run reads boards last fetched at least 50 minutes ago (D-452 (8)). */
 export const JOB_CATALOG_REFRESH_MS = 50 * 60_000;
@@ -21,17 +23,51 @@ export const JOB_CATALOG_FAILING_RETRY_MS = 20 * 60 * 60_000;
  * A run starts no board after this long (JOBS-catalog-sync-scale, D-503). Four minutes, with one lane per
  * provider, re-reads about 1,500 unchanged Greenhouse or Ashby boards and 240 Lever boards (one a second) an hour.
  */
+/**
+ * The sweep's per-window pot, with a measured warning against raising it to fix a coverage number.
+ *
+ * 26 Dec 2026: a window that reaches only 10 to 14 of roughly 660 boards looks like a small pot, and it was read
+ * that way for an hour. It was not. Measured on one 56-board method across four windows: 22:00 and 23:00 reached
+ * 14 and 13 boards while every board's forced full read was being discarded by the snapshot comparison, so those
+ * boards' lastFetchedAt never moved, the oldest-first queue handed the same head to the next window, and each
+ * window spent its pot on the same boards. The 00:00 window, the first tick after that fix deployed and therefore
+ * a cold container, reached 10. Once the writes landed the queue drained in a single window: an independent scan
+ * of all 875 companies found 715 boards at the 01:00:24Z stamp against 757 with a source (94%), and a 55-board
+ * sample of slugs never read before showed 54 of them at exactly that stamp, postings included.
+ *
+ * So the pot was never the constraint; a discarded publication was. Do not raise this constant to fix a coverage
+ * number, and measure a full window after any change to the read path before concluding that it should move.
+ */
 export const JOB_CATALOG_SYNC_BUDGET_MS = 4 * 60_000;
 export const JOB_CATALOG_SYNC_BATCH = 2000;
 /** Jobs one INSERT statement carries, and row ids one closing UPDATE names. */
 export const JOB_CATALOG_WRITE_CHUNK = 200;
 export const JOB_CATALOG_CLOSE_CHUNK = 500;
+/**
+ * The statuses a run may read. `dead` is deliberately absent (OPS-dead-source-status, owner, 25 Dec 2026): a board
+ * that is gone for good is not a retry, so sweeping it spends the run's budget on an answer that cannot change. The
+ * only exits from dead are an explicit repoint, which writes "verified" once the new board answers with jobs, and a
+ * manual status change by a person. Nothing here recovers it, and statusAfterSuccessfulFetch leaves it alone.
+ */
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
+
+/**
+ * JOBS-quiet-source (owner, 25 Dec 2026): how long a board may go without a successful read before its postings are
+ * closed. Everything else in this file closes a posting on evidence from a read - a full list that does not contain it,
+ * or a pass that walked past it - so a board that is never read again closes nothing, and its postings stay on the site
+ * for ever, listed with no end date, claiming to be open months after the employer stopped advertising them. That is the
+ * failure a seeker sees, and no window was deciding it: nothing was deciding it.
+ *
+ * The threshold is the retire window this catalog already reasons about (ABSENCE_RETIRE_AFTER_MS, two full passes over
+ * the longest board). A board being read normally is read every hour or, on the per-org cadence, every six; a board
+ * past two full passes without a successful read is not being read at all. A row that has never been fetched is not
+ * quiet, it is new, and it is left alone.
+ */
+export const QUIET_SOURCE_RETIRE_MS = ABSENCE_RETIRE_AFTER_MS;
 
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
-import { shouldRetireUnseen } from "./absenceRetirement";
-import { boardCursorOffset, boardPassOf, formatBoardPass, publicationReadWhole } from "./boardCursor";
+import { boardCursorOffset, boardPassCompletion, boardPassOf, formatBoardPass, publicationReadWhole, type BoardPassEnd } from "./boardCursor";
 
 export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
   return status === "failing" ? "verified" : status;
@@ -122,6 +158,7 @@ export type StoredCatalogJob = {
   publishedAt: Date | null;
   /** When a read last saw this posting; the accumulation rule retires a row only after it has gone unseen for a while. */
   lastSeenAt: Date | null;
+  lastFullReadAt: Date | null;
   closedAt: Date | null;
   employmentType: CatalogEmploymentType | null;
   salaryMin: number | null;
@@ -176,7 +213,7 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  */
 export function nextStoredEtag(
   previous: string | null | undefined,
-  publication: { notModified: boolean; etag?: string | null; passComplete?: boolean },
+  publication: { notModified: boolean; etag?: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd },
   now: Date,
 ): string | null {
   if (publication.notModified) return previous ?? null;
@@ -186,15 +223,36 @@ export function nextStoredEtag(
   // Only a board that actually accumulates uses this column for pass state. Every other provider's column holds its
   // HTTP validator and nothing else, so their reads stay exactly as they were: a response without a validator clears
   // the tag and the next read is unconditional.
-  const usesPassState = resumesAt !== null || publication.passComplete === true || pass.wholePassAt !== null;
+  // A read that says anything about a pass - reached the end, was a whole pass itself, or ended at a provider cap -
+  // is written in the pass-state format, so the row keeps the facts it already carries instead of dropping them.
+  const saysPass = publication.passComplete === true || publication.passComplete === "end" || publication.passComplete === "cap";
+  const usesPassState = resumesAt !== null || saysPass || pass.wholePassAt !== null || pass.capAt !== null;
   if (!usesPassState) return raw === "" ? null : parseJobSourceEtag(raw);
   return formatBoardPass({
     resumesAt,
+    // JOBS-absence-by-pass (owner, 24 Dec 2026): a pass stamp rides beside the cursor it belongs to. A read that leaves
+    // a cursor keeps the stamp it inherited, or starts one when this read is the one that began the pass; a read that
+    // ends the pass carries no stamp at all, because there is no pass in flight to date.
+    passStartedAt: resumesAt !== null ? pass.passStartedAt ?? now : null,
     // A whole read IS a pass over the board; a resumed read records one only when the reader says the pass reached its
     // end. That is the difference between "the board has been read in full once" and "this slice is the whole board".
-    wholePassAt: publication.passComplete || publicationReadWhole(publication) ? now.getTime() : pass.wholePassAt,
+    // A cap end is not a whole read (owner, 25 Dec 2026): a board of exactly the provider's cap cannot be told from a
+    // truncated one, so the row must not claim it has been read in full. It keeps the marker it already had, and the
+    // page keeps saying "partial" for a board nobody has read whole - which is the truth. The cap check comes first so
+    // it holds whatever else the publication says: publicationReadWhole treats a missing `whole` as whole, and a cap
+    // end must not be able to inherit that reading.
+    wholePassAt: (publication.passComplete !== "cap"
+      && (publication.passComplete === true || publication.passComplete === "end" || publicationReadWhole(publication)))
+      ? now.getTime() : pass.wholePassAt,
+    // A cap end is recorded as itself, not as silence: the cursor clears, and without this the row would carry nothing
+    // and the page would read "no pass in flight" as complete. A new pass in flight supersedes it, because the pass that
+    // ended at the cap is history once the next one starts.
+    capAt: resumesAt !== null ? null : (publication.passComplete === "cap" ? now.getTime() : pass.capAt),
   });
 }
+
+/** No pass is in flight for this read: a partial read closes nothing, which is what a caller without a pass means. */
+export const NO_PASS = { startedAt: null, completed: false } as const;
 
 export function planCatalogPublication(
   stored: readonly StoredCatalogJob[],
@@ -202,6 +260,15 @@ export function planCatalogPublication(
   now: Date = new Date(),
   /** Whether this read reached the end of the board. A part-read board closes nothing it did not read. */
   readWhole = true,
+  /**
+   * JOBS-absence-by-pass (owner, 24 Dec 2026): what this publication proves about a pass over the board - when the pass
+   * began, and whether this read finished it at the board's own end (boardPassCompletion).
+   *
+   * Required, deliberately (owner, 25 Dec 2026). An optional parameter with a default that reproduces the rule this
+   * change deletes means a future call site silently inherits behaviour nobody chose - the same defect as a wrapper
+   * that does not implement its interface, one level up. A caller that has no pass says so: NO_PASS.
+   */
+  pass: { startedAt: Date | null; completed: boolean },
 ): CatalogPublicationPlan {
   const published = new Map<string, CatalogJobUpsert>();
   for (const job of jobs) published.set(job.externalId, job);
@@ -217,11 +284,15 @@ export function planCatalogPublication(
   // than the sweep budget is read across sweeps, so a posting missing from this slice is evidence of nothing - closing
   // it would delete exactly the postings the accumulation exists to keep. Two cases, one rule each:
   //   - the board was read to its end, so a stored posting it did not return is genuinely gone: close it now;
-  //   - the read stopped partway, so nothing is closed on this slice. A posting is retired only when it has gone unseen
-  //     for ABSENCE_RETIRE_AFTER_MS - three of the three-hourly quiet sweeps (D-614) - which is repeated evidence, the
-  //     same shape as the empty-source rule, rather than absence from one read.
+  //   - the read stopped partway and completed no pass, so nothing is closed on this slice, whatever the row's age;
+  //   - the read completed a pass that began at pass.startedAt (JOBS-absence-by-pass, owner, 24 Dec 2026), so a posting
+  //     last seen before that pass began has been walked past and not found: close it. A pass that ended at a provider
+  //     cap completes nothing here, because a board of exactly the cap cannot be told from a truncated one.
+  // No clock decides any of this: a window would have to be longer than a pass whose length is unknown until it ends.
+  const passCutoff = pass.completed && pass.startedAt instanceof Date ? pass.startedAt.getTime() : null;
   const closeIds = stored
-    .filter(row => row.closedAt === null && !published.has(row.externalId) && (readWhole || shouldRetireUnseen(row.lastSeenAt, now)))
+    .filter(row => row.closedAt === null && !published.has(row.externalId) && (readWhole
+      || (passCutoff !== null && row.lastSeenAt instanceof Date && row.lastSeenAt.getTime() < passCutoff)))
     .map(row => row.id);
   return { write, closeIds, unchanged };
 }
@@ -348,18 +419,21 @@ async function readStoredJobs(tx: CatalogTx, sourceId: number): Promise<StoredCa
     id: catalogJobs.id, externalId: catalogJobs.externalId, title: catalogJobs.title, rawLocation: catalogJobs.rawLocation,
     locations: catalogJobs.locations, workMode: catalogJobs.workMode, department: catalogJobs.department,
     jobFunction: catalogJobs.jobFunction, level: catalogJobs.level, applyUrl: catalogJobs.applyUrl,
-    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, lastSeenAt: catalogJobs.lastSeenAt, closedAt: catalogJobs.closedAt,
+    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, lastSeenAt: catalogJobs.lastSeenAt,
+    lastFullReadAt: catalogJobs.lastFullReadAt, closedAt: catalogJobs.closedAt,
     employmentType: catalogJobs.employmentType, salaryMin: catalogJobs.salaryMin, salaryMax: catalogJobs.salaryMax,
     salaryCurrency: catalogJobs.salaryCurrency, salaryPeriod: catalogJobs.salaryPeriod, dedupeKey: catalogJobs.dedupeKey,
   }).from(catalogJobs).where(eq(catalogJobs.sourceId, sourceId));
 }
 
 /** New, edited and reopened jobs, JOB_CATALOG_WRITE_CHUNK rows a statement. */
-async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: Date, chunk: number): Promise<void> {
+async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: Date, chunk: number, fullRead = false): Promise<void> {
   for (let start = 0; start < jobs.length; start += chunk) {
     const rows = jobs.slice(start, start + chunk).map(job => ({
       ...job, locations: JSON.stringify(job.locations), publishedAt: job.publishedAt ? new Date(job.publishedAt) : null,
       createdAt: now, firstSeenAt: now, lastSeenAt: now, updatedAt: now, closedAt: null,
+      // JOBS-full-read: only a read that returned the posting says when it was last listed. A 304 writes nothing here.
+      lastFullReadAt: fullRead ? now : null,
     }));
     await tx.insert(catalogJobs).values(rows).onDuplicateKeyUpdate({
       set: {
@@ -371,12 +445,64 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
         salaryMax: incoming(catalogJobs.salaryMax), salaryCurrency: incoming(catalogJobs.salaryCurrency),
         salaryPeriod: incoming(catalogJobs.salaryPeriod), dedupeKey: incoming(catalogJobs.dedupeKey),
         updatedAt: incoming(catalogJobs.updatedAt), closedAt: null,
+        ...(fullRead ? { lastFullReadAt: incoming(catalogJobs.lastFullReadAt) } : {}),
       },
     });
   }
 }
 
+/**
+ * JOBS-full-read: the postings a full read returned but did not need to rewrite still have to say they were listed.
+ * Same shape as markSeen - one statement per chunk over stored ids, updatedAt assigned to itself so a listing is not a
+ * change - but it writes lastFullReadAt, which is what the page derives validThrough from. A 304 never calls this.
+ */
+async function markFullRead(tx: CatalogTx, ids: readonly number[], now: Date): Promise<void> {
+  if (ids.length === 0) return;
+  for (let start = 0; start < ids.length; start += JOB_CATALOG_WRITE_CHUNK) {
+    await tx.update(catalogJobs).set({ lastFullReadAt: now, updatedAt: catalogJobs.updatedAt as unknown as SQL })
+      .where(inArray(catalogJobs.id, ids.slice(start, start + JOB_CATALOG_WRITE_CHUNK)));
+  }
+}
+
 /** Open rows the board no longer returns, JOB_CATALOG_CLOSE_CHUNK ids a statement. */
+/**
+ * JOBS-last-seen (owner, 25 Dec 2026): a read that returns a posting has seen it, so its lastSeenAt moves.
+ *
+ * writeJobs only writes new, edited and reopened rows, so an unchanged posting kept the lastSeenAt it was
+ * inserted with. The column recorded edits, not sightings, and everything downstream believed it: the retire
+ * rule read six-day-old sightings on boards swept minutes earlier, best bets ordered by it, and a job page
+ * derived its validThrough from it. Measured 25 Dec: four boards all synced at 10:00 that morning while
+ * their postings carried lastSeenAt from 21 to 155 hours before.
+ *
+ * One statement per chunk, never a write per row: a sweep visits every posting on a board and a per-row write
+ * would turn a cheap pass into a load problem. `updatedAt` is assigned to itself so the sighting does not
+ * register as a change: the column is `ON UPDATE CURRENT_TIMESTAMP`, so without that assignment MySQL would
+ * bump it on every sweep and "changed" would collapse into "seen" again, from the other side.
+ *
+ * Only the unchanged rows, and by primary key (Refs #5628). writeJobs already stamps lastSeenAt on every row it
+ * writes, so marking those again wrote each new posting twice: a 1,000-job board's first read became 1,000
+ * inserts and 1,000 updates. And `externalId IN (...)` let MySQL choose a scan on a small table; under
+ * REPEATABLE READ a scanning UPDATE locks every row it examines, so boards syncing side by side locked each
+ * other's postings and deadlocked (4 of 300 boards failed in e2e/catalog-sync-scale). The ids are the stored
+ * rows this publication read under its source lock, so a primary-key update touches those rows and no others.
+ */
+async function markSeen(tx: CatalogTx, sourceId: number, ids: readonly number[], now: Date, chunk: number): Promise<void> {
+  for (let start = 0; start < ids.length; start += chunk) {
+    // Drizzle's set() type for a timestamp column does not admit a column reference, though MySQL and the
+    // in-memory testkit both resolve one. The cast is what keeps updatedAt at its current value instead of
+    // letting ON UPDATE CURRENT_TIMESTAMP bump it on every sighting.
+    await tx.update(catalogJobs).set({ lastSeenAt: now, updatedAt: catalogJobs.updatedAt as unknown as SQL })
+      .where(and(eq(catalogJobs.sourceId, sourceId), inArray(catalogJobs.id, ids.slice(start, start + chunk))));
+  }
+}
+
+/** Stored rows this read returned that writeJobs left alone: the postings seen again with nothing changed. */
+function unchangedSeenIds(stored: readonly StoredCatalogJob[], returned: readonly CatalogJobUpsert[], written: readonly CatalogJobUpsert[]): number[] {
+  const seen = new Set(returned.map(job => job.externalId));
+  for (const job of written) seen.delete(job.externalId);
+  return stored.filter(row => seen.has(row.externalId)).map(row => row.id);
+}
+
 async function closeJobs(tx: CatalogTx, sourceId: number, ids: readonly number[], now: Date): Promise<void> {
   for (let start = 0; start < ids.length; start += JOB_CATALOG_CLOSE_CHUNK) {
     await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
@@ -419,8 +545,8 @@ async function readOtherOpenDuplicates(tx: CatalogTx, sourceId: number, companyI
  * MySQL store. A publication reads the source's stored rows once, writes only the jobs that are new, edited or
  * reopened (many rows a statement) and closes the ones the board dropped (one statement per 500), inside the same
  * locked transaction as before. An unchanged job costs nothing, so a board is as cheap to keep fresh as it is quiet.
- * A row's lastSeenAt is when it was last written from its board; an open row was in the source's last complete
- * read (companyJobSources.lastFetchedAt).
+ * A row's lastSeenAt is when its board last returned it (JOBS-last-seen), and updatedAt is when it last changed;
+ * an open row was in the source's last complete read (companyJobSources.lastFetchedAt).
  */
 export async function createDrizzleCatalogSyncStore(options: { writeChunk?: number } = {}): Promise<CatalogSyncStore> {
   const db = await getDb();
@@ -462,7 +588,49 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       // one through early.
       const due = rows.filter(row => row.lastFetchedAt === null || !isPerOrgCatalogProvider(row.provider)
         || row.lastFetchedAt.getTime() <= perOrgDueBefore.getTime());
-      return dueBusyFirst(due, await sourceActivity(due.map(row => row.id), now), now);
+      // JOBS-full-read: which of these boards must be read in full rather than conditionally. One aggregate for the whole
+      // sweep: the newest full read among each board's open postings, so a board is forced when that is missing or older
+      // than the window validThrough uses. A board with no open postings is not forced - it has nothing to date.
+      const fullReadCutoff = new Date(now.getTime() - FULL_READ_REFRESH_MS);
+      const lastFullRead = new Map<number, Date | null>();
+      const listedCount = new Map<number, number>();
+      if (due.length > 0) {
+        // One plain read of the columns the decision needs, reduced here rather than in SQL: an aggregate over the whole
+        // open catalog is the kind of statement that has to be re-taught to every harness, and this is a single query.
+        const listed = await db.select({ sourceId: catalogJobs.sourceId, at: catalogJobs.lastFullReadAt })
+          .from(catalogJobs).where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.sourceId, due.map(row => row.id))));
+        for (const row of listed) {
+          listedCount.set(row.sourceId, (listedCount.get(row.sourceId) ?? 0) + 1);
+          const at = row.at instanceof Date ? row.at : null;
+          const known = lastFullRead.get(row.sourceId) ?? null;
+          if (!lastFullRead.has(row.sourceId) || (at !== null && (known === null || at.getTime() > known.getTime()))) lastFullRead.set(row.sourceId, at);
+        }
+      }
+      const forced = due.map(row => {
+        const at = lastFullRead.get(row.id) ?? null;
+        // A board holding no open postings has nothing to date, so it is never forced.
+        const holds = lastFullRead.has(row.id);
+        return { ...row, fullReadDue: holds && (at === null || at.getTime() < fullReadCutoff.getTime()) };
+      });
+      const ordered = dueBusyFirst(forced, await sourceActivity(due.map(row => row.id), now), now);
+      // JOBS-full-read: the boards that must be read in full go first, biggest first. A seeker is more likely to be
+      // looking at a posting on a board that holds many, so those pages come back honest soonest after the column lands.
+      const forcedFirst = ordered.filter(row => row.fullReadDue).sort((a, b) => (listedCount.get(b.id) ?? 0) - (listedCount.get(a.id) ?? 0));
+      return [...forcedFirst, ...ordered.filter(row => !row.fullReadDue)];
+    },
+    /**
+     * JOBS-full-read: whether this board holds an open posting whose last full read is missing or older than the window
+     * validThrough uses. The same rule the sweep applies to the boards it loads, asked for one board, so a read outside
+     * the sweep (a company page's re-read, an admin read) forces the same unconditional read instead of leaving a board
+     * that answers 304 for ever with a sighting and no date. A board holding no open postings has nothing to date and
+     * is never forced, and the read is reduced here rather than in SQL for the same reason the sweep's is.
+     */
+    async needsFullRead(sourceId: number, now = new Date()) {
+      const rows = await db.select({ at: catalogJobs.lastFullReadAt }).from(catalogJobs)
+        .where(and(eq(catalogJobs.sourceId, sourceId), isNull(catalogJobs.closedAt)));
+      if (rows.length === 0) return false;
+      const cutoff = now.getTime() - FULL_READ_REFRESH_MS;
+      return rows.some(row => !(row.at instanceof Date) || row.at.getTime() < cutoff);
     },
     /**
      * JOBS-per-org-cadence: the verified per-org boards this sweep deliberately did not read because their six hours
@@ -485,6 +653,47 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         nextDueAt: new Date((row.lastFetchedAt as Date).getTime() + JOB_CATALOG_PER_ORG_REFRESH_MS),
       }]);
     },
+    /**
+     * JOBS-quiet-source: close the postings of boards nobody reads any more. See QUIET_SOURCE_RETIRE_MS for why this
+     * has to exist at all: every other close in this file is evidence from a read, and a board that is never read
+     * again never produces that evidence.
+     *
+     * Closing, not deleting: a posting that comes back on a later read is reopened by writeJobs and keeps its row and
+     * its id, so this is reversible by the next successful read. One statement per JOB_CATALOG_CLOSE_CHUNK ids, never
+     * one per posting, and only for sources that are still syncable - a board a person marked dead is their judgement
+     * and is not this rule's business.
+     */
+    async retireQuietSources(now = new Date()) {
+      const cutoff = new Date(now.getTime() - QUIET_SOURCE_RETIRE_MS);
+      const quiet = await db.select({
+        id: companyJobSources.id, provider: companyJobSources.provider,
+        boardToken: companyJobSources.boardToken, lastFetchedAt: companyJobSources.lastFetchedAt,
+      }).from(companyJobSources).where(and(
+        // Verified only, deliberately (owner, 25 Dec 2026). A failing board is not a board nobody reads: it is one we
+        // could not read, and a provider outage, a rate limit and an unparseable board all look the same from here.
+        // Closing its postings would take live roles off the site because of our own bad hour, and a seeker who was
+        // looking at one of them does not care that the next good read reopens it. A failing board is retried, so it
+        // is still part of the sweep; a verified board that has gone this long without a successful read is not.
+        eq(companyJobSources.status, "verified"),
+        // A never-fetched row is new, not quiet: `lt` never matches NULL, and that is the behaviour we want.
+        lt(companyJobSources.lastFetchedAt, cutoff),
+      ));
+      let postings = 0;
+      const retired: Array<{ provider: string; boardToken: string; lastFetchedAt: Date | null; postings: number }> = [];
+      for (const source of quiet) {
+        const open = await db.select({ id: catalogJobs.id }).from(catalogJobs)
+          .where(and(eq(catalogJobs.sourceId, source.id), isNull(catalogJobs.closedAt)));
+        if (open.length === 0) continue;
+        for (let start = 0; start < open.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+          await db.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+            .where(and(eq(catalogJobs.sourceId, source.id), isNull(catalogJobs.closedAt),
+              inArray(catalogJobs.id, open.slice(start, start + JOB_CATALOG_CLOSE_CHUNK).map(row => row.id))));
+        }
+        postings += open.length;
+        retired.push({ provider: source.provider, boardToken: source.boardToken, lastFetchedAt: source.lastFetchedAt, postings: open.length });
+      }
+      return { sources: retired.length, postings, retired };
+    },
     async applyFetch(expected, publication, now) {
       return db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
@@ -495,6 +704,11 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           // before a parser fix and write only those whose places or work mode changed.
           const stored = await readStoredJobs(tx, locked.id);
           await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id }, stored), now, writeChunk);
+          // A 304 is the board's complete list, unchanged: every posting on it was still there, so every open
+          // stored row is a sighting. Without this the boards that answer 304 - most of them - keep the lastSeenAt
+          // they were last written with, and the retire rule hides live postings on exactly the boards a sweep
+          // reads most often. Rows already closed were not returned by the board and are not sighted.
+          await markSeen(tx, locked.id, stored.filter(row => row.closedAt === null).map(row => row.id), now, writeChunk);
         } else {
           const stored = await readStoredJobs(tx, locked.id);
           const domains = await companyDomainsOf(tx, locked.companyId);
@@ -505,8 +719,14 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
             ourSource: { sourceId: locked.id, ownBoard: isOwnBoardEvidence(locked.evidenceUrl, domains) },
             incoming: publication.jobs, otherOpen,
           });
-          const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication));
-          await writeJobs(tx, plan.write, now, writeChunk);
+          const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication), boardPassCompletion(locked.etag, publication));
+          await writeJobs(tx, plan.write, now, writeChunk, true);
+          // JOBS-last-seen: every posting this read returned has been seen, including the unchanged ones
+          // writeJobs skips, so the column means what its name says before the retire rule reads it.
+          const unchangedIds = unchangedSeenIds(stored, dedupe.effectiveJobs, plan.write);
+          await markSeen(tx, locked.id, unchangedIds, now, writeChunk);
+          // JOBS-full-read: the same postings, listed by a read that actually returned them.
+          await markFullRead(tx, unchangedIds, now);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
           closed = plan.closeIds.length;
@@ -521,12 +741,27 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         return { applied: true, closed, count: count ?? 0 };
       });
     },
-    async markFetchFailed(expected, now = new Date()) {
+    async markFetchFailed(expected, now = new Date(), failure) {
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
-        if (!locked || locked.status === "unverified") return;
+        // OPS-dead-source-holds: a dead row is a person's judgement and a sweep may not undo it. The lock makes this
+        // the deciding read: a sweep that selected the row before the mark landed still sees `dead` here and writes
+        // nothing, so the failure can never win the race. Before this guard, three rows marked dead at 09:0x read back
+        // as `failing` at 11:22 with a failure string written after the mark.
+        if (!locked || locked.status === "unverified" || locked.status === "dead") return;
         // Failure never changes successful freshness, jobs, count or validator.
-        await tx.update(companyJobSources).set({ status: "failing", updatedAt: now })
+        // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
+        await tx.update(companyJobSources).set({ status: "failing", lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now })
+          .where(eq(companyJobSources.id, locked.id));
+      });
+    },
+    async noteFetchFailure(expected, failure, now = new Date()) {
+      // A throttle or a refusal is the host's answer to us, not the board's state: the row keeps its status and
+      // records only what was said, so a source being turned away is visible without looking broken.
+      await db.transaction(async tx => {
+        const locked = await lockSource(tx, expected);
+        if (!locked || locked.status === "unverified" || locked.status === "dead") return;
+        await tx.update(companyJobSources).set({ lastFailure: failure.slice(0, 500), updatedAt: now })
           .where(eq(companyJobSources.id, locked.id));
       });
     },

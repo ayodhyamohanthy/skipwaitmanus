@@ -55,7 +55,7 @@ import type { VouchBasis } from "@shared/referralVouch";
 import { cn } from "@/lib/utils";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
-import { isAskedYouDirectly } from "@/components/referrer-home/referrerData";
+import { isAskedYouDirectly } from "@/components/referrer-home/referrerApi";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 
 type QueueItem = {

@@ -31,7 +31,7 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
+import { JOBS_FIRST_SCREEN_CSS, JOBS_FIRST_SCREEN_MARKUP, JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
 import { GROUP_PLAN_PAGES_ENABLED } from "../shared/groupPlanPages";
 import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
@@ -47,6 +47,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
+import { withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
 import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
@@ -152,6 +153,9 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * Keep early input, focus and scroll across mount. Before React loads a direct
  * posting can already go to /ask, including links beyond the search length limit.
  * Only fixed local actions are used. Keep all localized copy out of the script.
+ * PERF-landing-perf: scroll is recorded from scroll events only. The script runs while the parser is inside
+ * the island, where reading window.scrollY forces a layout of the half-built page before the first paint;
+ * a fresh page has not scrolled yet, and a reload or Back/Forward restore arrives as a scroll event.
  */
 export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
   document.querySelectorAll('#sw-hero-island [data-sw-bar-input], [data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
@@ -171,9 +175,7 @@ export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
     i.addEventListener('blur',function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
     if(i.value)sync();
   });
-  function scroll(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;}
-  window.addEventListener('scroll',scroll,{passive:true});
-  scroll();
+  window.addEventListener('scroll',function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;},{passive:true});
 })();</script>`;
 
 /**
@@ -295,9 +297,13 @@ export function inlineScriptString(value: string): string {
  * the mounted Home to keep showing the landing while sign-in state loads. A signed-in device, blocked
  * storage or any other route served this HTML keeps the old order, so a signed-in person never sees the
  * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
+ *
+ * PERF-phone-budget-2500-next: the landing renders in SW Instrument Sans (the two preloaded
+ * /brand/landing/fonts files), never in the app's Instrument Sans weights, so the early reveal waits for
+ * the two weights the landing actually paints with instead of four app weights it never uses.
  */
 export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): string {
-  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500"].map(function(w){return fonts.load(w+' 1em "SW Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
@@ -726,7 +732,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
   // Refs #4987: the streamed /jobs page reveals its snapshot after the four Instrument Sans weights load,
   // so jobs-shell.html starts them with the HTML like the /jobs snapshot and the route shells do.
-  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
+  // PERF-jobs-lighthouse: /jobs paints its first screen from inlined rules before the stylesheet and scripts, so
+  // jobs-shell.html carries the critical CSS for that first screen and loads the entry stylesheet just before #root.
+  const stylesheetText = (href: string): string => readFileSync(path.join(dist, href), "utf8");
+  const jobsShell = withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest);
+  writeFileSync(path.join(dist, "jobs-shell.html"), withInlinedFirstScreenCss(jobsShell, stylesheetText, "jobs", JOBS_FIRST_SCREEN_MARKUP, JOBS_FIRST_SCREEN_CSS));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);
@@ -775,20 +785,25 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
+  // PERF-landing-perf (D-1233): the landings paint their hero island from its own inlined rules and load the entry
+  // stylesheet just before #root, so the first paint no longer waits on the whole stylesheet (mobile Lighthouse
+  // counted it as about 0.4 s of render-blocking time). Pages that also serve as the fallback for routes without a
+  // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
+  const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } }), landing.length);
+  write("/", landingPage(renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
-  write("/es", renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } }), landingEs.length);
+  write("/es", landingPage(renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } })), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
-  write("/pt-br", renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } }), landingPtBr.length);
+  write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });

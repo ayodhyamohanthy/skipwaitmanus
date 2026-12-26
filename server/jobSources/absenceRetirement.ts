@@ -15,7 +15,14 @@ export const SWEEP_INTERVAL_MS = 60 * 60_000;
 export const SWEEP_WINDOW_POSTINGS = 120;
 /** Workday caps a board's own reported total at 2,000, so the longest pass is that cap over one window. */
 export const LONGEST_PASS_SWEEPS = Math.ceil(2000 / SWEEP_WINDOW_POSTINGS);
-/** Two full passes, rounded up to a day and a half: 36 hours. */
+/**
+ * Two full passes, rounded up to a day and a half: 36 hours.
+ *
+ * No longer read by the close filter (JOBS-absence-by-pass, owner, 24 Dec 2026). A partial read now retires a posting
+ * only on the read that completes a pass begun after the posting was last seen (boardCursor.ts boardPassCompletion), so
+ * no window decides whether a row is closed and no board is too big for the rule. This stays defined for the callers
+ * and tests that still name it; it is not the retirement rule any more.
+ */
 export const ABSENCE_RETIRE_AFTER_MS = 36 * 60 * 60_000;
 
 /** True when an open posting has gone unseen long enough to retire; a row with no last-seen value is never retired. */
