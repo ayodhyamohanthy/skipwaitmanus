@@ -264,6 +264,43 @@ async function verifyRoleIdentity(page: Page, role: "seeker" | "referrer", expec
  * asserted the ready form (job link, reasons, resume and cost for the seeker; the accept group for the
  * referrer); a loading, empty, failed or offline screen cannot prove absence.
  */
+/**
+ * What a radio or checkbox is doing when Playwright cannot check it. The Android accept step times out on a radio whose
+ * locator resolves, which on a real device means the input is covered, disabled, visually replaced by a custom control,
+ * or outside the scrollable area - four causes and four fixes, so the payload names which.
+ */
+async function controlReport(page: Page, label: string): Promise<string> {
+  return page.evaluate(wanted => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      const text = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      return `${element.tagName.toLowerCase()} "${text}" ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} pos=${style.position} vis=${style.visibility} opacity=${style.opacity}`;
+    };
+    const inputs = [...document.querySelectorAll('input[type="radio"],input[type="checkbox"]')] as HTMLInputElement[];
+    const named = inputs.filter(input => {
+      const labelText = (input.closest("label")?.textContent ?? input.getAttribute("aria-label") ?? "").trim();
+      return !wanted || labelText.includes(wanted);
+    });
+    const input = named[0] ?? null;
+    if (!input) return `no input matching "${wanted}"; inputs on the page=${inputs.length}`;
+    const box = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+    const centre = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y);
+    const labelElement = input.closest("label");
+    const labelBox = labelElement?.getBoundingClientRect();
+    const labelHit = labelBox ? document.elementFromPoint(Math.round(labelBox.x + labelBox.width / 2), Math.round(labelBox.y + labelBox.height / 2)) : null;
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const s = getComputedStyle(element);
+      const b = element.getBoundingClientRect();
+      return (s.position === "fixed" || s.position === "sticky") && b.width > 20 && b.height > 20;
+    }).slice(0, 3).map(element => describe(element));
+    return `input=${describe(input)} disabled=${input.disabled} checked=${input.checked} display=${style.display} appearance=${style.appearance} pointerEvents=${style.pointerEvents} hitAtCentre=${describe(hit)} hitIsInput=${hit === input || input.contains(hit)} label=${labelElement ? describe(labelElement) : "none"} labelHit=${describe(labelHit)} labelHitIsLabel=${Boolean(labelHit && labelElement && (labelHit === labelElement || labelElement.contains(labelHit)))} scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} overlays=[${overlays.join(" | ") || "none"}]`;
+  }, label).catch(() => "unreadable");
+}
+
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
@@ -580,9 +617,32 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // both ways. Checked inside the ready acceptance step, before Accept.
       const referrerReady = await group.isVisible().catch(() => false);
       await checkNoShowWarning(page, "referrer", expectation, referrerReady);
-      await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
-      await group.getByRole("group", { name: "How do you know this person?" })
-        .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+      try {
+        await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [checkbox: ${await controlReport(page, "")}]`);
+      }
+      // THE LABEL IS WHAT A PERSON TAPS, ONCE THE PANEL STOPS MOVING (#5322 sibling; run 51957595273). On the S23 Ultra
+      // the accept group scrolls the page about 260px in the half second after it appears - the input's box went
+      // 33,173 -> 33,43 -> 33,-48 -> 33,-90, sampled every 120ms - and `check()` on the 16x16 input never sees it hold
+      // still, so it times out at 45s on a control that is visible, enabled and topmost at its centre. Clicking the
+      // LABEL resolves there, and the input reads checked=true at once and still true a second later (same run, same
+      // device). So: wait for the panel to stop moving, click the label, and assert the input ends checked. The
+      // assertion is unchanged - only the tap is the one a person makes.
+      const vouch = group.getByRole("group", { name: "How do you know this person?" });
+      const vouchRadio = vouch.getByRole("radio", { name: "I know their work" });
+      try {
+        await expect.poll(async () => vouchRadio.evaluate(async element => {
+          const box = () => { const rect = element.getBoundingClientRect(); return `${Math.round(rect.x)},${Math.round(rect.y)}`; };
+          const first = box();
+          await new Promise(resolve => setTimeout(resolve, 150));
+          return box() === first ? "still" : first;
+        }), { timeout: STEP_TIMEOUT, intervals: [200], message: "the accept panel stops moving" }).toBe("still");
+        await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
+        await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [radio: ${await controlReport(page, "I know their work")}]`);
+      }
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
       // #5484: on a phone the after-success install offer (D-486) opens over the accepted conversation and makes the
