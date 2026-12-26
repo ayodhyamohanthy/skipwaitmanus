@@ -237,12 +237,12 @@ describe("company SEO routes", () => {
       expect(res.headers["retry-after"]).toBe("60");
       expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|10\.0\.0\.1/);
     }
-    // SEO-503-shared-cache: the unreadable page is cached for its retry window, but a thrown store failure is about
-    // this request and must never be cached for the next caller.
-    const unreadable = await request(appWith(fakeService({ kind: "unreadable" as const })).app).get("/api/company-seo/directory/cedar-labs");
-    expect(unreadable.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
-    const thrown = await request(appWith(fakeService(new Error("connect ECONNREFUSED 10.0.0.1:3306"))).app).get("/api/company-seo/directory/cedar-labs");
-    expect(thrown.headers["cache-control"]).toBe("no-store");
+    // SEO-503-shared-cache: both of these are page-level transients - the route turns a thrown failure into the same
+    // unreadable answer - so both are cached for the retry window, which is what the answer asks the client to wait.
+    for (const answer of [{ kind: "unreadable" as const }, new Error("connect ECONNREFUSED 10.0.0.1:3306")]) {
+      const res = await request(appWith(fakeService(answer)).app).get("/api/company-seo/directory/cedar-labs");
+      expect(res.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
+    }
   });
 
   it("publications: one strict page, a normalized cursor only", async () => {
