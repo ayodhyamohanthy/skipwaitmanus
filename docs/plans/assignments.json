@@ -16566,7 +16566,7 @@
       "tier": 2,
       "lane": "d048-kit-request-states",
       "branch": "agent/queue/d048-k-kit-request-states-20261224",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1256",
       "dependsOn": [
         "PREP-note-referrer-404",
@@ -38807,6 +38807,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1284 CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 25 Dec 2026 (main 1f09e6fe4, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/referral-share-cards/1 -> 401 {\"error\":\"Sign in to view your share link\"}, POST ... -> 401 {\"error\":\"Sign in to create a share card\"}, DELETE ... -> 401 {\"error\":\"Sign in to remove a share card\"}; GET /api/agent/v1/referral-share-cards/1 -> 404 {\"error\":\"Not found\"}, GET /api/agent/v1/requests/1/share-card -> 404 {\"error\":\"Not found\"}; control GET /api/agent/v1/requests/1/share-link -> 401 {\"error\":\"This agent key is not valid\"}. Code: session-only routes server/privateReferralRoutes.ts:1580 (POST), :1592 (GET), :1607 (DELETE) over server/db.ts:5769 getOrCreateReferralShareCard, :5798 getReferralShareCardState, :5804 revokeReferralShareCard; client ShareWinCard.tsx:47/58/70 and ReferralConversation.tsx:180; VITE_SHARE_WIN_CARD \"true\" at .github/workflows/deploy-pages.yml:168; SHARE-card-link merged as efd55015 (PR #5603, D-1250). Agent API: server/seekerAgentRoutes.ts has 98 distinct /api/agent/v1 route paths (127 registrations including methods) with share-link at :2602/:2626/:2650/:2683 and verified-history/share at :4628/:4661, none for share cards; server/seekerAgentDeps.ts:272/:512 wires shareLinks only; client/public/llms.txt:66 lists share-link and no share-card. No row or open PR covers it (board 1,570 rows, 86 open PRs, 25 Dec 2026). Fix per packet docs/plans/AGENT-ACT-referral-share-card.md: add GET/POST/DELETE /api/agent/v1/requests/:requestId/share-card over the same three db functions via new optional deps (GET any live grant -> {active, shareUrl}; POST/DELETE need the send scope, 403 AGENT_ERROR.shareCardScope; 201 new / 200 reused; {revoked}); strict requestId 400; map store errors to 404 not_available (foreign/missing), 403 eligibility message, 503 unavailable, sanitised 500; audit detail names only the request id; llms.txt + llmsTxt.test.ts; red-first tests in server/seekerAgentRequests.test.ts beside :1094. No new scope, switch, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "FIX-unit-focusscope-teardown-timer",
+      "title": "Unit suite: a Radix FocusScope unmount timer can fire after jsdom teardown and fail main with an unhandled CustomEvent error (jobAsk.test.tsx, #5615)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-unit-focusscope-teardown-timer.md",
+      "tier": 2,
+      "syncedTo": "D-1275",
+      "lane": "fix-unit-focusscope-teardown-timer",
+      "branch": "agent/queue/fix-unit-focusscope-teardown-timer",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "vitest.setup.ts",
+        "client/src/test/focusScopeTeardown.test.tsx",
+        "docs/plans/FIX-unit-focusscope-teardown-timer.md",
+        "docs/plans/tasks/1477-FIX-unit-focusscope-teardown-timer.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5615. Main CI run 51755905356 on 1e8581c9f (25 Dec 08:51 UTC, job 159999485448) failed the unit job with every test passing: TypeError: Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event', originating in client/src/pages/explore/jobAsk.test.tsx (jsdom, afterEach cleanup at :150). @radix-ui/react-focus-scope@1.1.7 dist/index.mjs:89-99 schedules setTimeout(0) on unmount and constructs CustomEvent from the global scope; if it fires after Vitest tears down the file's jsdom, Node's CustomEvent is passed to jsdom's dispatchEvent. Issue records the mechanism as likely, 0/9 reproduction attempts, seen once in roughly 100 main runs since 24 Dec 06:16, and the candidate DOM-only afterAll drain in vitest.setup.ts:42-48 not applied because the cause was not shown. Reproduce the ordering first; if it cannot be reproduced, close the row with that evidence and no change (D-1169). If reproduced, apply the smallest bounded DOM-only drain that lets pending zero-delay unmount timers run while jsdom is alive, pinned by a red-first test in client/src/test/focusScopeTeardown.test.tsx. No weakened/skipped test; no product code, copy, price, money, login, identity, privacy, legal, schema, migration, switch, env key or dependency change."
     },
     {
       "id": "EDGE-app-shell-status",
