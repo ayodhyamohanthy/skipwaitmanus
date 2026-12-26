@@ -2,7 +2,7 @@
 // D-947 (REFER-shell-surface-routes): one shared referrer-surface predicate for both shells.
 // D-973 (REFER-door-referrer-pages): one door URL helper for every signed-out referrer entry.
 import { describe, expect, it } from "vitest";
-import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
 
 describe("isReferrerSurfacePath", () => {
   it.each([
@@ -90,5 +90,33 @@ describe("referDoorSignInReturnTo (REFER-door-arrival-return, D-1269)", () => {
   it("never lets an unsafe returnTo through", () => {
     expect(referDoorSignInReturnTo("?company=OpenAI&returnTo=https%3A%2F%2Fevil.example%2Fx")).toBe("/referrer-setup");
     expect(referDoorSignInReturnTo("?returnTo=%2F%2Fevil.com")).toBe("/referrer-setup");
+  });
+});
+
+describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
+  it("keeps a /referrer?request=<n> with a positive safe-integer request", () => {
+    expect(referrerPageReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
+    expect(referrerPageReturnTo("/referrer?request=00901")).toBe("/referrer?request=901");
+  });
+
+  it("keeps only the request when the page URL carries other params", () => {
+    expect(referrerPageReturnTo("/referrer?view=setup&request=901")).toBe("/referrer?request=901");
+    expect(referrerPageReturnTo("/referrer?company=acme.com&request=901")).toBe("/referrer?request=901");
+  });
+
+  it.each(["0", "-5", "1.5", "abc", "1e3", "99999999999999999999"])("falls back when request=%s is not a positive safe integer", request => {
+    expect(referrerPageReturnTo(`/referrer?request=${encodeURIComponent(request)}`)).toBe("/referrer-setup");
+  });
+
+  it("falls back for a referrer path with no request or for another path", () => {
+    expect(referrerPageReturnTo("/referrer")).toBe("/referrer-setup");
+    expect(referrerPageReturnTo("/referrer?view=setup")).toBe("/referrer-setup");
+    expect(referrerPageReturnTo("/queue")).toBe("/referrer-setup");
+  });
+
+  it("rejects off-origin and //host values", () => {
+    for (const value of ["//evil.com/referrer?request=1", "https://evil.com/referrer?request=1", "javascript:alert(1)", "", "   "]) {
+      expect(referrerPageReturnTo(value), value).toBe("/referrer-setup");
+    }
   });
 });
