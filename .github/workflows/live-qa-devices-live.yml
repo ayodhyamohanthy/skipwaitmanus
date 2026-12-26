@@ -50,6 +50,11 @@ on:
         required: false
         type: string
         default: ""
+      trace:
+        description: "Optional in-page trace for one step ('scroll' records what moves the page when the accept group opens). By hand only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -174,6 +179,7 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          DEVICE_SCROLL_TRACE: ${{ inputs.trace }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
 
       # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
@@ -195,6 +201,7 @@ jobs:
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
           DEVICE_RADIO_PROBE: ${{ inputs.probe }}
+          DEVICE_SCROLL_TRACE: ${{ inputs.trace }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
