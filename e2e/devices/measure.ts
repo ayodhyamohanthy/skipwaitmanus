@@ -178,6 +178,13 @@ export async function performance(page: Page): Promise<Measurement[]> {
     const describe = (entry?: PerformanceResourceTiming) => entry
       ? `${entry.name.replace(location.origin, "").split("?")[0].slice(0, 60)} ${Math.round(entry.duration)}ms`
       : "none";
+    // A largest paint 29x later on iOS than on Android for the same page and the same requests is either a late first
+    // paint (the whole page is slow there) or a late largest element after an early first paint (something on the page
+    // is slow to appear). The two have different causes, so both timestamps are recorded, with the document's own
+    // milestones, instead of guessing from the LCP alone.
+    const paint = performance.getEntriesByType("paint") as PerformanceEntry[];
+    const firstPaint = paint.find(entry => entry.name === "first-contentful-paint") ?? paint.find(entry => entry.name === "first-paint");
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     return {
       lcp: w.__lcp ?? null,
       cls: w.__cls ?? null,
@@ -185,6 +192,10 @@ export async function performance(page: Page): Promise<Measurement[]> {
       lcpElement: w.__lcpElement ?? null,
       appMountedAt: typeof w.__appMountedAt === "number" ? w.__appMountedAt : null,
       bootGone: w.__bootGone ?? null,
+      fcp: firstPaint ? firstPaint.startTime : null,
+      domContentLoaded: navigation ? navigation.domContentLoadedEventEnd : null,
+      loadEnd: navigation ? navigation.loadEventEnd : null,
+      ttfb: navigation ? navigation.responseStart : null,
       network: connection
         ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
         : "not reported",
@@ -206,6 +217,13 @@ export async function performance(page: Page): Promise<Measurement[]> {
     { name: "app_mounted_ms", value: read.appMountedAt === null ? "not reported" : Math.round(read.appMountedAt) },
     // #5249: the reading stops at the first input; this says when that was, or that the page saw none.
     { name: "lcp_cut_at_input_ms", value: read.firstInputAt === null ? "no input before the read" : Math.round(read.firstInputAt) },
+    // From #5215: the paints and document milestones beside the largest paint, so a slow first paint is
+    // told apart from a slow app.
+    { name: "fcp_ms", value: read.fcp === null ? null : Math.round(read.fcp) },
+    { name: "lcp_after_fcp_ms", value: read.fcp !== null && read.lcp !== null ? Math.round(read.lcp - read.fcp) : null },
+    { name: "ttfb_ms", value: read.ttfb === null ? null : Math.round(read.ttfb) },
+    { name: "dom_content_loaded_ms", value: read.domContentLoaded === null ? null : Math.round(read.domContentLoaded) },
+    { name: "load_end_ms", value: read.loadEnd === null ? null : Math.round(read.loadEnd) },
     { name: "network", value: read.network },
     { name: "slowest_request", value: read.slowest },
     { name: "slowest_api_request", value: read.slowestApi },
