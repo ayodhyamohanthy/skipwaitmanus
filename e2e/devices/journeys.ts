@@ -798,6 +798,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "accept", async () => {
       measured.taken.push({ name: "accept.cookie_consent", value: await dismissCookieConsent(page) });
       const scrollTrace = Boolean((process.env.DEVICE_SCROLL_TRACE ?? "").trim());
+      // CONTROLLED TEST (owner, 26 Dec 2026): the runs that moved are exactly the runs whose document grew underneath the
+      // step (scrollHeight 1220 -> 1660), and the run that did not move had a settled document (1504 constant). This
+      // holds content back by 400ms a request so the panel opens while the thread is still arriving - the same session
+      // state, only the load timing different. It changes no product code and nothing about the assertions.
+      const slowAccept = Boolean((process.env.DEVICE_SLOW_ACCEPT ?? "").trim());
+      if (slowAccept) {
+        await page.route("**/api/**", async route => {
+          await new Promise(resolve => setTimeout(resolve, 400));
+          await route.continue().catch(() => {});
+        });
+        measured.taken.push({ name: "accept.slow_network", value: "every /api/ request delayed 400ms" });
+      }
       if (scrollTrace) await startScrollTrace(page);
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
@@ -832,6 +844,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         }), { timeout: STEP_TIMEOUT, intervals: [200], message: "the accept panel stops moving" }).toBe("still");
         if (scrollTrace) {
           measured.taken.push({ name: "accept.scroll_trace", value: await readScrollTrace(page) });
+          if (slowAccept) await page.unroute("**/api/**").catch(() => {});
           measured.taken.push({ name: "accept.scroll_y_at_radio", value: String(await page.evaluate(() => Math.round(window.scrollY)).catch(() => -1)) });
         }
         await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
