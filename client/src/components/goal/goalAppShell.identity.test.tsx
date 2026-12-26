@@ -13,7 +13,6 @@ const { state } = vi.hoisted(() => ({
   state: {
     signedIn: true,
     path: "/explore",
-    search: "",
     user: { fullName: "Priya Sharma", imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } } as { fullName: string | null; imageUrl: string | null; primaryEmailAddress: { emailAddress: string } | null; emailAddresses?: Array<{ emailAddress: string }> } | null,
     access: { status: "unverified" } as ReferrerAccessState,
   },
@@ -28,7 +27,6 @@ vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/lib/logoutPrivacy", () => ({ clearPrivateReferralBrowserData: vi.fn() }));
 vi.mock("wouter", () => ({
   useLocation: () => [state.path, () => undefined],
-  useSearch: () => state.search,
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => <div data-testid="bell" /> }));
@@ -48,11 +46,13 @@ beforeEach(() => {
   window.sessionStorage.clear();
   state.signedIn = true;
   state.path = "/explore";
-  state.search = "";
   state.user = { fullName: "Priya Sharma", imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } };
   state.access = accessOf("unverified");
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState({}, "", "/");
+});
 
 describe("GoalAppShell identity (D-493)", () => {
   it("desktop sidebar shows the name and job seeker role beside the avatar", () => {
@@ -106,7 +106,7 @@ describe("GoalAppShell signed-out referrer Sign in (REFER-request-verify-return,
   it("keeps the waiting request through the door on /referrer?request=123", () => {
     state.signedIn = false;
     state.path = "/referrer";
-    state.search = "request=123";
+    window.history.replaceState({}, "", "/referrer?request=123");
     renderShell();
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);
@@ -116,6 +116,7 @@ describe("GoalAppShell signed-out referrer Sign in (REFER-request-verify-return,
   it("keeps the referrer setup default on /referrer with no request", () => {
     state.signedIn = false;
     state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer");
     renderShell();
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);
@@ -125,7 +126,7 @@ describe("GoalAppShell signed-out referrer Sign in (REFER-request-verify-return,
   it("falls back to the setup default for an invalid request", () => {
     state.signedIn = false;
     state.path = "/referrer";
-    state.search = "request=0";
+    window.history.replaceState({}, "", "/referrer?request=0");
     renderShell();
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);

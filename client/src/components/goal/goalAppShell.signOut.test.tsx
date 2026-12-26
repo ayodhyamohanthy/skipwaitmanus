@@ -24,7 +24,6 @@ vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/lib/logoutPrivacy", () => ({ clearPrivateReferralBrowserData: clearPrivate }));
 vi.mock("wouter", () => ({
   useLocation: () => [state.path, () => undefined],
-  useSearch: () => "",
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 

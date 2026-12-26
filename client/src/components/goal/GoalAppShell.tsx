@@ -2,7 +2,7 @@
 // GoalShell deliberately refuses to fetch — the account, the server's verified
 // referrer verdict and the seeker's spendable credits — and renders nothing
 // else. Unmoved surfaces keep AppShell until their own packet.
-import { useLocation, useSearch } from "wouter";
+import { useLocation } from "wouter";
 import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { lazy, Suspense, type ReactNode } from "react";
@@ -27,10 +27,9 @@ const ReferrerFindNudge = lazy(() => import("@/components/continuity/ReferrerFin
 
 export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = active === "queue", children }: { active: GoalNavId; pageTitle: string; drawer?: ReactNode; referrerSurface?: boolean; children: ReactNode }) {
   const [path] = useLocation();
-  const search = useSearch();
   // REFER-request-verify-return (D-1281): the shell's signed-out Sign in keeps a waiting request on
   // /referrer?request=<id> through the door and sign-in; other referrer surfaces keep the setup default.
-  const referrerDoorHref = referDoorHref(referrerPageReturnTo(`${path}${search ? `?${search}` : ""}`));
+  const referrerDoorHref = referDoorHref(referrerPageReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
   // D-057-referrer-continuity.find: the personal-login nudge belongs to Find/discovery entry
   // only (/explore, /explore/:slug and discovered company pages); /ask shares the find nav id
   // but is the composer, not discovery.

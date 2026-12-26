@@ -27,7 +27,6 @@ vi.mock("@/hooks/useCreditBalance", () => ({
 }));
 vi.mock("wouter", () => ({
   useLocation: () => ["/requests"],
-  useSearch: () => "",
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 

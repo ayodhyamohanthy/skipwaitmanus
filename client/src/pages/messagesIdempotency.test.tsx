@@ -17,7 +17,6 @@ function WithQuery({ children }: { children: React.ReactNode }) {
 }
 vi.mock("wouter", () => ({
   useLocation: () => ["/", vi.fn()],
-  useSearch: () => "",
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 
