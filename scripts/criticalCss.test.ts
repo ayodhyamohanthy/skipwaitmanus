@@ -79,10 +79,10 @@ describe("criticalCssFor", () => {
     expect(kept).not.toContain("/unused.woff2");
   });
 
-  it("keeps @property rules and only the keyframes a kept rule runs", () => {
+  it("keeps only the keyframes a kept rule runs, and drops an @property nothing reads", () => {
     const css = "@property --tw-x{syntax:\"*\";inherits:false}@keyframes spin{to{transform:rotate(1turn)}}@keyframes pulse{50%{opacity:.5}}.sw-heading{animation:spin 1s linear infinite}.dashboard{animation:pulse 2s}";
     const kept = normalise(criticalCssFor(css, HERO));
-    expect(kept).toContain("@property--tw-x");
+    expect(kept).not.toContain("@property--tw-x");
     expect(kept).toContain("@keyframesspin");
     expect(kept).not.toContain("@keyframespulse");
   });
