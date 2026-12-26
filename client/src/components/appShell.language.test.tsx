@@ -39,6 +39,7 @@ vi.mock("@/components/goal/GoalButton", () => ({
 }));
 vi.mock("wouter", () => ({
   useLocation: () => [state.path, (path: string) => { state.path = path; }],
+  useSearch: () => "",
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
 }));
 

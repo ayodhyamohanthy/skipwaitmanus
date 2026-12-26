@@ -18,6 +18,7 @@ vi.mock("@/_core/auth", () => ({
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/requests", vi.fn()],
+  useSearch: () => "",
 }));
 // The existing goal suites cover shell rendering. Keep these request/mutation
 // cases focused on the real list and control rather than the unrelated rail.
