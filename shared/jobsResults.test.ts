@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JOB_CATALOG_MAX_LOCATIONS } from "./jobCatalog";
 import { JOB_FUNCTIONS } from "./jobFunctions";
 import { JOB_LEVEL_LABELS } from "./jobLevel";
+import { SEARCH_QUERY_MAX } from "./search";
 import {
   EMPTY_JOBS_RESULTS_FACETS,
   JOBS_RESULTS_EMPLOYMENT_TYPES,
@@ -1127,11 +1128,20 @@ describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate
     expect(inPlaceRemoteQuery(query)).toBeNull();
   });
 
-  it("returns the same tokens for the alert's long whitespace run inside the time budget", () => {
+  it("returns the same tokens for a long whitespace run inside the cap within the time budget", () => {
     const startedAt = Date.now();
-    expect(inPlaceRemoteQuery(`remote in ${" ".repeat(40_000)}india remote`)).toEqual({ place: "india", query: "remote" });
-    expect(inPlaceRemoteQuery(`engineer in ${"  ".repeat(20_000)}india remote`)).toEqual({ place: "india", query: "engineer" });
-    expect(inPlaceRemoteQuery(`remote in ${"  ".repeat(20_000)}`)).toBeNull();
+    const insideCap = `engineer in ${"  ".repeat(60)}india remote`;
+    expect(insideCap.length).toBeLessThanOrEqual(SEARCH_QUERY_MAX);
+    expect(inPlaceRemoteQuery(insideCap)).toEqual({ place: "india", query: "engineer" });
+    expect(inPlaceRemoteQuery(`remote in ${" ".repeat(40_000)}`)).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
+  it("bounds the alert's whitespace run past SEARCH_QUERY_MAX (CodeQL js/polynomial-redos alert 315)", () => {
+    const startedAt = Date.now();
+    const pathological = `remote in ${"  ".repeat(200)}india remote`;
+    expect(pathological.length).toBeGreaterThan(SEARCH_QUERY_MAX);
+    expect(inPlaceRemoteQuery(pathological)).toBeNull();
     expect(Date.now() - startedAt).toBeLessThan(500);
   });
 
