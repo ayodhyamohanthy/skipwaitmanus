@@ -159,3 +159,16 @@ the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms o
   21–30 (queue 27, requests 21, explore 30, home 24, inbox 16, referrer-home 8) for ~7–10 KB brotli more.
 - CI sample on `2a0f856c6`: home 2377 (within), explore 2777, requests 2758, referrer-home 2355 (within),
   queue 2539, inbox 2515 ms.
+
+## 26 Dec 2026, round 6: the balance query takes its early credit answer once per page
+
+- `useCreditBalance` now claims its one early credit summary through `takePrefetchedCreditsForBalance()`,
+  a page-level once flag beside `__swCredits`, instead of a per-hook `useRef`. The balance query has more
+  than one observer (the shell pill and the ask composer), and React Query keeps the queryFn of whichever
+  observer rendered last; the per-hook flag let an invalidation refetch after sending a referral request
+  take the still-waiting claim-offer early answer (the old 3-referral summary) instead of asking the
+  server, which kept the withdraw journey's pill at 3. After the first read, retries and refetches always
+  ask the server; the second early answer stays for the claim-offer check.
+- `creditsPrefetch.test.ts` covers the once-per-page balance claim and leaves the other answer for the
+  claim offer. `pnpm check` passes; the withdraw journey's CI rerun and the next perf-budget sample are
+  pending.

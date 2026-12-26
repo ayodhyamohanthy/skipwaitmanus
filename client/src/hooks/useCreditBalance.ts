@@ -2,13 +2,12 @@
 // One source of truth per account: GET /api/credits/summary `totalAvailable`,
 // the same figure the ledger reconciles (shared/creditLedger.ts).
 // A failed or malformed response is an error with a retry, never a 0 balance.
-import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
-import { takePrefetchedCredits } from "@/lib/creditsPrefetch";
+import { takePrefetchedCreditsForBalance } from "@/lib/creditsPrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
 
 export const CREDIT_BALANCE_ERROR = "We could not load your credits";
@@ -31,10 +30,6 @@ export const creditBalanceKey = (userId: string | null) => ["credit-balance", "j
 export function useCreditBalance(enabled: boolean): CreditBalanceState {
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  // PERF-phone-budget-2500-next: the early credit answer belongs to this hook's first read only. A retry
-  // after a failure or a refetch after sending a request asks the server, never another consumer's
-  // prefetched (and by then stale) summary.
-  const prefetched = useRef<Promise<Response | null> | null | undefined>(undefined);
   const query = useQuery({
     queryKey: creditBalanceKey(userId ?? null),
     enabled: enabled && isSignedIn,
@@ -42,13 +37,10 @@ export function useCreditBalance(enabled: boolean): CreditBalanceState {
     staleTime: 30_000,
     queryFn: async () => {
       const token = await fetchToken();
-      let early: Promise<Response | null> | null | undefined;
-      if (!token) {
-        if (prefetched.current === undefined) prefetched.current = takePrefetchedCredits();
-        early = prefetched.current;
-        prefetched.current = null;
-      }
-      const response = await earlyOrRequest(token ? null : early ?? null, () => fetch("/api/credits/summary?role=job_seeker", {
+      // PERF-phone-budget-2500-next: the shared query takes one early answer once per page; a retry or
+      // a refetch after sending a request asks the server, never a stale prefetched summary.
+      const early = token ? null : takePrefetchedCreditsForBalance();
+      const response = await earlyOrRequest(early, () => fetch("/api/credits/summary?role=job_seeker", {
         credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       }));
