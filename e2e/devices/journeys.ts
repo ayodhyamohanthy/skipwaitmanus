@@ -346,7 +346,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       page.on("console", onConsole);
       try {
         await page.goto(`${ORIGIN}/landed`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-        await page.locator('main[data-skipwait-screen="landed"] section[aria-label="Your next step"]')
+        await page.locator('[data-skipwait-screen="landed"] section[aria-label="Your next step"]')
           .waitFor({ state: "visible", timeout: STEP_TIMEOUT });
         // This is required evidence, unlike the best-effort full-page capture on a broken step.
         const png = await page.screenshot({ path: info.outputPath("landed.png"), fullPage: false, timeout: 20_000 });

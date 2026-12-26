@@ -4,7 +4,7 @@
 import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
+import { applyShellTitle, seoTitleVersion } from "@/lib/pageTitle";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
@@ -364,7 +364,7 @@ export function GoalShell({
         {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
         <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
-          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden max-[500px]:hidden">{phoneClaimOfferSlot}</span> : null}
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>

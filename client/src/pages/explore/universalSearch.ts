@@ -140,8 +140,11 @@ export interface UniversalSearchState {
  * Debounced 250 ms, at least one non-space character; a failed request is the error state, never a fake empty answer.
  * `typos` (D-498): `exactQuery` is the query the seeker chose to search exactly; only that query skips correction.
  * `locationDefault` (D-514/D-441, BUG-2671): `preferredLocation` is only the connection's country default.
+ * `awaitingDefault` (PERF-explore-one-search, D-1232): the default-location lookup is still out, so no search
+ * fires yet; the state stays `loading` until it settles (bounded by LOCATION_DEFAULT_TIMEOUT_MS) and one query
+ * then sends one search with the settled place.
  */
-export function useUniversalSearch(input: string, enabled: boolean, preferredLocation: string = "", typos?: { exactQuery: string | null }, locationDefault = false): UniversalSearchState {
+export function useUniversalSearch(input: string, enabled: boolean, preferredLocation: string = "", typos?: { exactQuery: string | null }, locationDefault = false, awaitingDefault = false): UniversalSearchState {
   const typed = input.trim();
   const query = useDebounced(typed, UNIVERSAL_SEARCH_DEBOUNCE_MS);
   const location = preferredLocation.trim();
@@ -155,7 +158,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
       ...(defaulted ? ["default"] : []),
     ] as readonly string[],
     queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal, defaulted, true),
-    enabled: enabled && query.length >= 1 && acceptedByRoute(query),
+    enabled: enabled && !awaitingDefault && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
     networkMode: "always",
@@ -169,7 +172,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   };
   if (!enabled || typed.length === 0) return { status: "idle", query: "", ...empty };
   if (query === typed && !acceptedByRoute(query)) return { status: "invalid", invalidReason: "too-long", query, ...empty };
-  if (query !== typed || result.isFetching || result.isPending) return { status: "loading", query: typed, ...empty };
+  if (awaitingDefault || query !== typed || result.isFetching || result.isPending) return { status: "loading", query: typed, ...empty };
   if (result.isError && isUniversalSearchInvalid(result.error)) return { status: "invalid", invalidReason: "refused", query, ...empty };
   if (result.isError) return { status: "error", errorMessage: result.error.message, query, ...empty };
   const data = result.data;

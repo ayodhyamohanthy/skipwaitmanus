@@ -37,6 +37,19 @@ describe("loadRevealFonts", () => {
     expect(loadRevealFonts(null)).toBeNull();
     expect(loadRevealFonts({ load: "no" } as unknown as Parameters<typeof loadRevealFonts>[0])).toBeNull();
   });
+
+  it("skips the app weights when the landing already revealed early with its own SW Instrument Sans fonts", () => {
+    const g = globalThis as { window?: unknown };
+    const previous = g.window;
+    g.window = { __swLandingEarly: true };
+    try {
+      const fonts = loader(() => Promise.resolve([]));
+      expect(loadRevealFonts(fonts)).toBeNull();
+      expect(fonts.calls).toHaveLength(0);
+    } finally {
+      if (previous === undefined) delete g.window; else g.window = previous;
+    }
+  });
 });
 
 describe("the boot reveal in main.tsx", () => {
