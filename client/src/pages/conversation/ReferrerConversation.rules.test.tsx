@@ -90,6 +90,18 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     }
   });
 
+  // REFER-consent-clearance (owner, 26 Dec 2026): a first-time visitor's consent card is fixed over the bottom of the
+  // screen and the accept group sat under it - visible and enabled and not tappable. The step pays the band the card
+  // publishes, the same way the job page's dock does.
+  it("pays the consent band under the accept step so its controls clear the card", () => {
+    render(<ReferrerConversation {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    const step = document.getElementById("conversation-accept-step");
+    expect(step).toBeTruthy();
+    expect(step?.className).toContain("pb-[var(--sw-consent-height,0px)]");
+    expect(step?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+  });
+
   it("renders no rules block for a plain request", () => {
     render(<ReferrerConversation {...props} />);
     expect(screen.queryByTestId("post-rules-review")).toBeNull();
