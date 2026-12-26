@@ -38744,7 +38744,7 @@
       "tier": 2,
       "lane": "seo-remote-jobposting",
       "branch": "agent/queue/seo-remote-jobposting",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-871",
       "dependsOn": [],
       "epic": "ROADMAP",
