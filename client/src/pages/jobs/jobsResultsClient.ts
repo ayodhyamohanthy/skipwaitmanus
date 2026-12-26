@@ -1,6 +1,6 @@
 import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
-import { readApiJson } from "@/lib/apiResponse";
+import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";
 import { saveAskPrefill } from "@/lib/askPrefill";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
@@ -33,7 +33,7 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   params.set("offset", String(offset));
   const response = await fetch(`/api/jobs/results?${params}`, { signal });
   const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
-  if (!response.ok) throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  if (!response.ok) throw new Error(serverFailureMessage(payload, JOBS_RESULTS_LOAD_ERROR));
   const page = jobsResultsResponseSchema.safeParse(payload);
   if (!page.success || (page.data.nextOffset !== null && page.data.nextOffset !== parsed.offset + page.data.jobs.length)) {
     throw new Error(JOBS_RESULTS_LOAD_ERROR);

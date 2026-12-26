@@ -6019,7 +6019,7 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-acceptance-20261225",
+      "branch": "agent/queue/journey-referrer-10-acceptance-20261225-20261226",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
@@ -38430,7 +38430,7 @@
       "tier": 2,
       "lane": "no-show-decision-evidence",
       "branch": "agent/queue/no-show-decision-evidence",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1264",
       "dependsOn": [],
       "owns": [
@@ -38677,7 +38677,7 @@
       "lane": "refer-request-verify-return",
       "branch": "agent/queue/refer-request-verify-return",
       "status": "todo",
-      "syncedTo": "D-1277",
+      "syncedTo": "D-1286",
       "dependsOn": [],
       "owns": [
         "client/src/lib/referrerSignIn.ts",
@@ -38848,6 +38848,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, uncovered issues focus; D-085, D-1082, D-1277, D-1275, D-153, D-434, D-200): issue #5581 — live 25 Dec 2026 20:01Z on origin/main 028d52411, curl -sS https://skipwait.me/app-shell answers HTTP 404, 24,958 bytes, content-type text/html; charset=utf-8; the body carries <div id=\"root\"></div>, <title>Search jobs and ask a verified employee for a referral — skipwait.me</title> and rel=canonical https://skipwait.me/; /app-shell.html 308s to /app-shell. Cause: functions/_middleware.ts:489-491 downgrades a 200 HTML response outside KNOWN_ROUTE_PATTERNS (:27) and not isVerificationFile (:271) to 404, and /app-shell is an internal asset rather than a route: scripts/prerender-public-pages.tsx:730 writes dist/app-shell.html; functions/explore/[slug].ts:20,43,57 and shared/inviteUnfurlPage.ts:16 read it through the ASSETS binding (which bypasses middleware); scripts/companyPageFunction.test.ts:55,78 and scripts/inviteUnfurlEdge.test.ts:115 assert that URL. Do not add it to KNOWN_ROUTE_PATTERNS: scripts/seoRouteCoverage.test.ts:36,41-42 compares that list with client/src/App.tsx. Fix per packet: add isInternalAsset(pathname) beside isVerificationFile (:271) true only for /app-shell with an optional trailing slash (normalisation style at :194), include !isInternalAsset(url.pathname) in the status condition at :491, give /app-shell X-Robots-Tag: noindex, follow (PRIVATE_ROUTE_PATTERNS :210 or beside :485) so the now-200 shell that claims canonical / is not indexable, and pin it red-first in scripts/pagesSecurityHeaders.test.ts (isInternalAsset true/false cases, statusFor(\"/app-shell\") 200 with <div id=\"root\"></div>, \"/anything\" still 404, noindex header). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/EDGE-app-shell-status.md."
+    },
+    {
+      "id": "PROCESS-decision-id-assign-at-land",
+      "title": "A merged D-PENDING decision file turns main red until someone runs the assigner by hand: run node scripts/decision-id-assign.mjs in the land path (auto-land and the land steps) so the id is assigned where the pull request lands",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-assign-at-land.md",
+      "tier": 2,
+      "lane": "process-decision-id-assign-at-land",
+      "branch": "agent/queue/process-decision-id-assign-at-land",
+      "status": "todo",
+      "syncedTo": "D-1283",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/autoLand.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/decision-id-assign.mjs",
+        "scripts/autoLand.test.ts",
+        "scripts/decisionIdAssign.test.ts",
+        "docs/plans/PROCESS-decision-id-assign-at-land.md",
+        "docs/plans/tasks/1480-PROCESS-decision-id-assign-at-land.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1275, D-1037, D-324, D-153, D-434, D-200, D-085), 26 Dec 2026. Measured: D-1275 made decision files assign-at-merge (a branch opens docs/decisions/D-PENDING-<slug>.md with id: D-PENDING; scripts/decision-id-assign.mjs gives it the next free id at merge time; a PR may carry a placeholder and stay green, D-1037 (3)). The step that runs the assigner is manual and nothing in the land path runs it: PR #5699 merged 06:25:33Z (manual, auto-merge off) carrying docs/decisions/D-PENDING-refer-otp-landing-repeat.md; main CI run 51909937720 on 2a5388bdd failed unit shard 1/1 at scripts/decisionIdAssign.test.ts:115 ('origin/main carries no pending decision file'), expected [] received ['docs/decisions/D-PENDING-refer-otp-landing-repeat.md'] (33,161 passed, 1 failed); PR #5719 merged 07:04:41Z (auto-merge) carrying docs/decisions/D-PENDING-growth-perf-budget-enforce.md; fix-main PR #5724 (lock agent/queue/fix-main-2a5388bd) assigns D-1285 and D-1286 to the two pending files. scripts/autoLand.mjs and the land steps in scripts/nextTaskText.mjs never mention decision-id-assign or D-PENDING (grep 26 Dec 2026); docs/decisions/README.md rule 2 says 'At merge time run node scripts/decision-id-assign.mjs' with no owner in the land path. So the placeholder rule is enforced only after the merge, as a red main that holds every landing (D-324). Fix: when a landing candidate adds a docs/decisions/D-PENDING-*.md file, scripts/autoLand.mjs runs node scripts/decision-id-assign.mjs on the branch against origin/main's register, commits the rename and id rewrite, pushes, and only then turns auto-merge on; landSteps and packetLandSteps in scripts/nextTaskText.mjs tell the lander the same; red-first tests in scripts/autoLand.test.ts and scripts/decisionIdAssign.test.ts for a candidate with a pending file, one with none, and a slug colliding with an id assigned on main. Keep D-1037 (3): a PR may still carry a placeholder and stay green. No product, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PROCESS-decision-id-assign-at-land.md. Stamped D-1283, the newest decision at registration."
     }
   ]
 }
