@@ -13,6 +13,7 @@ import { assignJobLevel } from "../shared/jobLevel";
 import { classifyJobFunction } from "../shared/jobFunctionClassifier";
 import { jobFunctionSchema } from "../shared/jobFunctions";
 import { jobCatalogProviderSchema, jobLevelSchema, type JobCatalogProvider } from "../shared/jobCatalog";
+import { COMPANY_SEO_SOURCE_FAILURES, type CompanySeoSourceFailure } from "../shared/companySeo";
 import { COMPANY_SEO_MAX_AGE_MS, companySeoJobSchema, companySeoSourceSchema, type CompanySeoJob, type CompanySeoSource } from "../shared/companySeo";
 import type { DiscoveredCompany } from "../shared/companies";
 import type { DiscoveredJob } from "../shared/discoveredJobs";
@@ -38,8 +39,9 @@ export type CompanySeoEvidence = {
   total: number;
   truncated: boolean;
 };
-export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
-export type CompanySeoSourceFailure = (typeof COMPANY_SEO_SOURCE_FAILURES)[number];
+// The closed set lives in the shared contract so the public document can carry it; re-exported here for the readers.
+export { COMPANY_SEO_SOURCE_FAILURES };
+export type { CompanySeoSourceFailure };
 export type CompanySeoSourceOutcome =
   | { status: "healthy"; evidence: CompanySeoEvidence }
   | { status: "unavailable"; reason: CompanySeoSourceFailure }
