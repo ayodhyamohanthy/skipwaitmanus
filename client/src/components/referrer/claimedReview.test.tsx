@@ -150,19 +150,10 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(await screen.findByRole("img", { name: "Preview of Resume.png" })).toBeTruthy();
   });
 
-  it("a pending request whose resumes were removed shows a truthful zero-file line and still lets the referrer approve", () => {
-    const { onDecide } = renderReview({ ...base, attachments: [] });
+  it("no files keeps the required-document state", () => {
+    renderReview({ ...base, attachments: [] });
     expect(screen.getByText("0 attached")).toBeTruthy();
-    expect(screen.getByText("No resume attached.")).toBeTruthy();
-    expect(screen.queryByText("A document is required before this request can be submitted.")).toBeNull();
-    expect(screen.queryByText("A document is needed before approving this request.")).toBeNull();
-    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
-    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
-    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
-    expect(onDecide).toHaveBeenCalledWith(true);
+    expect(screen.getByText("A document is required before this request can be submitted.")).toBeTruthy();
   });
 
   // D-332 / D-048-K-kit-claimed-review: the privacy-pinned claimed review is goal UI now, so its

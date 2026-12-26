@@ -159,6 +159,22 @@ describe("directory company SEO navigation", () => {
     expect(screen.getAllByRole("button", { name: /Ask for a referral/ }).length).toBeGreaterThan(0);
   });
 
+  // COMPANY-seo-catalogue-fallback (owner, 26 Dec 2026): /explore/salesforce said the careers sources could not be
+  // checked and never asked the endpoint that had the jobs, while /api/companies/salesforce/jobs answered 200 with 50.
+  it("asks the catalogue when the careers-source check is unavailable instead of ending at the outage", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      return url.startsWith("/api/company-seo/") ? response(unavailable, 503) : response({ company });
+    }));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    await waitFor(() => expect(calls.some(url => url.includes("/api/companies/example-works/jobs"))).toBe(true));
+    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
+  });
+
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
     const ready = documentFor();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? { ...ready, state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false } : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));

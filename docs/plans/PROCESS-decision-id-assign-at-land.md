@@ -59,4 +59,3 @@ own rule):
 
 - PROCESS-decision-id-assign-at-land: registered by CEO review (D-515 stand-in) on 26 Dec 2026 from the two
   pending-file merges that turned main red; `todo`.
-- PROCESS-decision-id-assign-at-land: re-synced to D-1290 (D-202) — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8d89 — 2026-12-26 — read D-1284–D-1290 in full: D-1289 is this row's own registration and matches the packet; D-1284 (`AGENT-ACT-referral-share-card`), D-1287 (`FIX-unit-focusscope-teardown-timer`) and D-1288 (`EDGE-app-shell-status`) register other rows, and D-1285 (`GROWTH-perf-budget`), D-1286 (`REFER-otp-landing-repeat`) and D-1290 (`EXPLORE-real-device-paint`) rule on other rows; none changes this packet's rule, scope, owns or acceptance; no code change. `syncedTo: D-1290`.
