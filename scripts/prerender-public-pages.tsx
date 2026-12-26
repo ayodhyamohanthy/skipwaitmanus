@@ -715,9 +715,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     // PERF-phone-budget-2500-next: route shells render goal pages (Instrument Sans), never the landing's
     // SW Instrument Sans headline, so the landing font preloads only compete with the entry on a slow phone.
     // The reveal waits for the four Instrument Sans weights, so the shell starts them with the HTML.
-    const html = withRouteDataPreloads(withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest), routePath);
-    shellTemplates.set(routePath, html);
-    return { file: outputFileFor(dist, routePath), html };
+    const bare = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
+    // Keep the template bare: `write` adds the route data preloads once to every final page, including
+    // entry snapshots built from this shell (otherwise the links were emitted twice).
+    shellTemplates.set(routePath, bare);
+    return { file: outputFileFor(dist, routePath), html: withRouteDataPreloads(bare, routePath) };
   });
   // PERF-tokenised-entry: bare shells for the parameterised token routes whose Pages handlers serve them
   // instead of the landing fallback. Token pages never use the landing's headline fonts, so those preloads

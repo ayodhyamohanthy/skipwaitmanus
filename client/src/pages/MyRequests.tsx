@@ -5,7 +5,7 @@
 // (owner, Nov 24 2026) removed the Oct 21 sample rows, so every seeker with no
 // asks gets the same honest empty state.
 import { LockKeyhole, Plus } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
@@ -36,6 +36,7 @@ import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToRef
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
+import { hasPrefetchedRequests } from "@/lib/requestsPrefetch";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
@@ -279,7 +280,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   // under the seeker; a later refetch, such as opening its tab, never blanks the page again.
   const inboxSettling = openToReferralsEnabled && !inboxQuery.isFetched;
   const loading = isSignedIn && (requestsQuery.isPending || inboxSettling || (requestsQuery.isError && requestsQuery.isFetching));
-  const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // PERF-phone-budget-2500-next: the early answers sw-prefetch.js started resolve straight away; holding the
+  // skeleton for its minimum visible time would only delay the ready page on a slow phone.
+  const earlyRead = useRef(hasPrefetchedRequests()).current;
+  const { showSkeleton, isSlow } = useSlowLoad(loading, { minVisibleMs: earlyRead ? 0 : 300 });
 
   const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
 

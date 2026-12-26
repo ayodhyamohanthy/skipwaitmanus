@@ -16,14 +16,15 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
-import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { lazy, useMemo, type ReactNode } from "react";
 import { DeferredMount } from "@/components/DeferredMount";
+import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
 import { Link, useLocation } from "wouter";
 
-// PERF-phone-budget-2500-next: the account menu and welcome line are not needed for the first paint;
-// loading them on demand keeps their chunks out of the shell's static graph on a slow phone.
+// PERF-phone-budget-2500-next: the account menu is not needed for the first paint; loading it on demand
+// keeps its chunk out of the shell's static graph on a slow phone. The welcome line is tiny and sits above
+// the page content, so it stays static and never pulls a late chunk (or shifts layout) after first paint.
 const AccountMenu = lazy(() => import("./AccountMenu").then(module => ({ default: module.AccountMenu })));
-const SignedInWelcome = lazy(() => import("@/components/goal/SignedInWelcome").then(module => ({ default: module.SignedInWelcome })));
 
 // DESIGN.md:72 + BRIEF.md §149: no bottom bar on an opened request (conversation, and its
 // /thread alias) or under sheets; sheets arrive with the W1 drawer and wire in there.
@@ -93,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       claimOfferSlot={claimOfferSlots.desktop}
       phoneClaimOfferSlot={claimOfferSlots.mobile}
       account={account}
-      welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
+      welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}

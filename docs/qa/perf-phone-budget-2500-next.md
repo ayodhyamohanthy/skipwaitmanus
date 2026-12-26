@@ -172,3 +172,36 @@ the pushed head; issue #2239 stays open until a valid CI sample is ≤ 2500 ms o
 - `creditsPrefetch.test.ts` covers the once-per-page balance claim and leaves the other answer for the
   claim offer. `pnpm check` passes; the withdraw journey's CI rerun and the next perf-budget sample are
   pending.
+
+## 26 Dec 2026, round 7: no artificial skeleton hold, fewer early reads, one inbox page mount
+
+Local production-build score with the Slow-4G harness (390×844, 200 KB/s, 150 ms, 4× CPU, mocked instant APIs,
+fresh context per route): home 2244, explore 2245, requests 2048, referrer-home 2369, queue 2093, inbox 2340 ms
+(all six under 2500 ms on the loaded host; measurements fluctuate ~100–200 ms run to run).
+
+- `scripts/prerender-public-pages.tsx`: route shells no longer emit the fetch preload links twice; the final
+  page (`write`) adds them once. `/inbox` had 14 fetch preload tags for 7 URLs; `/queue` 16 for 8.
+- `sw-prefetch.js` starts one credit-summary read (the shared balance query's), not two; the deferred claim-offer
+  check asks the server itself when the early answer was already taken. The trust-score read starts only on
+  `/ask`, `/requests` and `/referrer-home`, the routes that render `TrustScoreCard`; `/`, `/explore`, `/queue`
+  and `/inbox` no longer spend a connection on a response no screen reads. The matching route-data preload
+  links drop trust on those four routes.
+- `client/src/lib/accountPreferences.ts`: `DisplayPrefsSync` and `useLanguageSync` share one in-flight
+  `/api/account/preferences` read on the same sign-in mount (two requests → one).
+- `useSlowLoad`: when a route's reads were prefetched (their early answers are waiting), `MyRequests`,
+  `MyCompanyInbox` and `GoalInbox` pass `minVisibleMs: 0`; the 300 ms minimum skeleton hold was hiding an
+  already-ready page. Non-prefetched loads keep the 300 ms hold. (`sw-prefetch.js` holders are checked with
+  `hasPrefetchedRequests` / `hasPrefetchedQueue`.)
+- `GoalInbox` starts the referring query beside the access check when its early list answers are waiting (so
+  it consumes them in the same render round instead of after the verdict), and still waits for the verdict on a
+  session without prefetched lists so an unverified reader asks for no protected data. `UnifiedInbox` imports
+  `GoalInbox` statically behind its Suspense fallback, removing a second lazy boundary.
+- `SignedInWelcome` imports statically in `AppShell`/`GoalAppShell` (no late 1.2 KB chunk or Suspense retry
+  after commit). `AppToaster` and the alerts badge mount through `DeferredMount` (800 ms) so their chunks and
+  the notifications query do not compete with the route's first content; the toast focus test waits for the
+  deferred toaster.
+- The duplicate-credits ownership fix from round 6 stays (one balance early answer per page); focus tests for
+  preload, prefetch, inbox, shell and toast suites pass; `pnpm check` and `pnpm build` pass.
+
+The matching CI perf-budget sample on this round's head is pending; issue #2239 stays open until a valid sample
+is ≤ 2500 ms on all six routes.

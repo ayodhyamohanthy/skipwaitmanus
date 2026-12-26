@@ -37,7 +37,7 @@ import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
-import { takePrefetchedQueue } from "@/lib/queuePrefetch";
+import { hasPrefetchedQueue, takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { referDoorHref } from "@/lib/referrerSignIn";
 // PERF-phone-budget-2500-next: the review-pane panels (pre-accept question, rules review, vouch evidence) are
@@ -145,7 +145,10 @@ export default function MyCompanyInbox() {
   const [routingState, setRoutingState] = useState<RoutingState | null>(null);
   const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
-  const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // PERF-phone-budget-2500-next: sw-prefetch.js already started the queue's reads; a resolved prefetch
+  // does not need the skeleton's minimum visible time before the page becomes usable.
+  const earlyQueue = useRef(hasPrefetchedQueue("access") || hasPrefetchedQueue("fresh") || hasPrefetchedQueue("saved") || hasPrefetchedQueue("home") || hasPrefetchedQueue("prefs")).current;
+  const { showSkeleton, isSlow } = useSlowLoad(loading, { minVisibleMs: earlyQueue ? 0 : 300 });
   // QUALITY-referrer-routes-identity (D-PENDING): /queue keeps its registry route's title, description,
   // canonical and noindex after hydration instead of the home shell's.
   useEffect(() => {

@@ -19,6 +19,7 @@ import CookieConsent from "./components/CookieConsent";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { useSignupAttributionSync } from "@/lib/useSignupAttributionSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
+import { DeferredMount } from "./components/DeferredMount";
 // PERF-phone-budget-2500 (issue 2239): the signed-in shell, the toaster, the company SEO fallback and
 // the job-path redirect are not needed for the first paint of the public routes; loading them on
 // demand keeps them (and their schema modules) out of the entry bundle.
@@ -432,4 +433,4 @@ function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEf
 // routes a visitor lands on showed it and a secondary route did not - /referrer-home had none at all. It is mounted
 // once here, above every route, and no page mounts it: a shell mount beside a leftover page mount is two notices,
 // which is worse than none, so cookieConsentMount.test.ts fails if a second mount appears anywhere.
-export default function App(){useLanguageSync();useSignupAttributionSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><Suspense fallback={null}><AppToaster/></Suspense></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();useSignupAttributionSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}

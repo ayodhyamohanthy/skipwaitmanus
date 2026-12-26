@@ -400,7 +400,7 @@ export function GoalShell({
               )}
             >
               <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
+              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <DeferredMount ms={800}><AlertsTabBadge /></DeferredMount> : null}</span>
             </a>
           ))}
           {/* MOBILE-tab-bar-cls (issue 5412): hold the fifth equal column from first paint, so the four tabs never narrow when the lazy More chunk arrives. */}

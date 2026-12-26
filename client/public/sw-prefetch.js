@@ -20,14 +20,17 @@
     // signed out, so every visitor can start it.
     window.__swAuthMe = { at: Date.now(), response: fetch("/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D", { credentials: "include" }) };
     if (signedIn) {
-      // The shell's credits pill is aria-busy while it loads and the claim-offer check reads the same URL;
-      // two early answers let both resolve with the page instead of after the app mounts.
+      // The shell's credits pill is aria-busy while it loads; one early answer lets the shared balance query
+      // resolve with the page instead of after the app mounts. The claim-offer check runs later and asks
+      // the server itself when this early answer was already taken, so no second read competes with the page.
       window.__swCredits = { at: Date.now(), responses: [
-        fetch("/api/credits/summary?role=job_seeker", { credentials: "include" }),
         fetch("/api/credits/summary?role=job_seeker", { credentials: "include" })
       ] };
-      // The private trust-score card is aria-busy while it loads; start its read with the HTML too.
-      window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
+      // The private trust-score card reads /api/trust/score-summary and is only on these routes; starting it
+      // elsewhere spent a connection on a response no screen read.
+      if (path === "/ask" || path === "/requests" || path === "/referrer-home") {
+        window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
+      }
     }
     if ((homeHint || signedIn) && path === "/referrer-home") {
       window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };

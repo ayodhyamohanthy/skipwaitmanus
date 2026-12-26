@@ -225,7 +225,6 @@ const ROUTE_DATA_PRELOADS: Readonly<Record<string, readonly DataPreload[]>> = Ob
     { href: "/api/referrer/home", credentials: "use-credentials" },
     { href: "/api/referrer-preferences", credentials: "use-credentials" },
     { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
-    { href: "/api/trust/score-summary", credentials: "use-credentials" },
   ],
   "/inbox": [
     { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
@@ -234,7 +233,6 @@ const ROUTE_DATA_PRELOADS: Readonly<Record<string, readonly DataPreload[]>> = Ob
     { href: "/api/company-referrals/inbox?scope=new", credentials: "use-credentials" },
     { href: "/api/company-referrals/inbox?scope=completed", credentials: "use-credentials" },
     { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
-    { href: "/api/trust/score-summary", credentials: "use-credentials" },
   ],
   "/referrer-home": [
     { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },

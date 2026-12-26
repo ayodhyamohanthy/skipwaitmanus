@@ -4,7 +4,7 @@
 // pre-acceptance privacy rule (no seeker identity before a referrer's own
 // acceptance) and both list fetches stay exactly the kit page's calls, so this
 // surface adds no API, credit or privacy rule of its own.
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LockKeyhole } from "lucide-react";
@@ -27,6 +27,7 @@ import {
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { hasPrefetchedQueue } from "@/lib/queuePrefetch";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
@@ -117,8 +118,14 @@ export default function GoalInbox() {
   const isReferrer = access.status === "verified";
 
   const asking = useQuery({ queryKey: ["inbox", "asking", user?.id ?? null], queryFn: () => fetchAskingRows(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
-  // The bundle is protected by the work-email session gate; check access before requesting it.
-  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
+  // On /inbox sw-prefetch.js starts the two list reads with the HTML, so when their early answers are
+  // waiting the query starts beside the access check and consumes them instead of waiting for another
+  // render. Without them it still waits for the verdict, so an unverified reader asks for no protected
+  // data; the rows are only shown once the verdict is verified.
+  const earlyReferring = useRef(hasPrefetchedQueue("fresh") || hasPrefetchedQueue("completed")).current;
+  const startReferringWithAccess = earlyReferring;
+  const prefetchedInbox = useRef(earlyReferring || hasPrefetchedQueue("access")).current;
+  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && (isReferrer || (access.status === "checking" && startReferringWithAccess)), retry: 1, refetchOnWindowFocus: false });
 
   const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
   const activeThreads = useMemo(() => threads.filter(isActiveInboxThread), [threads]);
@@ -126,7 +133,7 @@ export default function GoalInbox() {
 
   // Every hook runs before the early returns, so the hook order never changes between renders.
   const loading = asking.isPending || access.status === "checking" || (isReferrer && referring.isPending);
-  const { showSkeleton, isSlow } = useSlowLoad(Boolean(isSignedIn) && loading && threads.length === 0);
+  const { showSkeleton, isSlow } = useSlowLoad(Boolean(isSignedIn) && loading && threads.length === 0, { minVisibleMs: prefetchedInbox ? 0 : 300 });
 
   if (!isLoaded) {
     return (
