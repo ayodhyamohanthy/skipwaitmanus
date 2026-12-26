@@ -489,6 +489,17 @@ export type SeekerAgentRouteDeps = {
     revoke: (userId: number, requestId: number) => Promise<{ revoked: boolean; linkId: number | null }>;
   };
   /**
+   * D-443 (2), AGENT-ACT-referral-share-card: the person's own referral win
+   * share-card store (`getOrCreateReferralShareCard`, `getReferralShareCardState`,
+   * `revokeReferralShareCard` in server/db.ts), always on the grant owner's user
+   * id. Optional so an older caller answers 503 until wired.
+   */
+  shareCards?: {
+    getOrCreate: (userId: number, requestId: number) => Promise<{ shareToken: string; companyDomain: string; status: string; isActive: boolean; created: boolean }>;
+    state: (userId: number, requestId: number) => Promise<{ active: boolean; shareToken: string | null }>;
+    revoke: (userId: number, requestId: number) => Promise<{ revoked: boolean }>;
+  };
+  /**
    * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
    * (`updateReferralProgress(userId, { requestId, status, referenceId })` in
    * server/db.ts), so an agent records the same milestone under the same
@@ -2710,6 +2721,114 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const failure = requestShareFailure(error);
       shareTrack(grant, "agent.share_link_revoke", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
       return shareFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-referral-share-card (D-443 (2), D-1250): the accepted request's win share card ----
+  // Same three server/db.ts functions as the person's own /api/referral-share-cards/:requestId
+  // routes: any live grant may read the owner's own state, while creating or revoking the link
+  // needs the `send` scope. Responses are the person's own shapes; audit detail names only the
+  // request id — never the token, URL, company, role, status or any person data.
+  const SHARE_CARD_ELIGIBILITY = /only available after (?:approval|the referral is accepted)|not part of this private referral/i;
+  const shareCardTrack = (grant: GrantRow, action: string, outcome: "success" | "denied" | "failure", detail: string) =>
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail });
+  const shareCardFailure = (res: Response, error: unknown, grant: GrantRow, action: string, detail: string): Response => {
+    const message = error instanceof Error ? error.message : "";
+    if (/not available to you/i.test(message)) {
+      shareCardTrack(grant, action, "denied", detail);
+      return noStore(res).status(404).json({ error: "not_available" });
+    }
+    if (SHARE_CARD_ELIGIBILITY.test(message)) {
+      shareCardTrack(grant, action, "denied", detail);
+      return noStore(res).status(403).json({ error: message });
+    }
+    shareCardTrack(grant, action, "failure", detail);
+    if (/Database unavailable|temporarily_unavailable/i.test(message)) {
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    return noStore(res).status(500).json({ error: "We could not manage your win share link right now. Try again in a moment." });
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/share-card", agentActLimit, async (req, res) => {
+    const action = "agent.share_card_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareCardTrack(grant, action, "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!deps.shareCards) {
+      shareCardTrack(grant, action, "failure", detail);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const state = await deps.shareCards.state(grant.userId, requestId);
+      const active = Boolean(state.active && state.shareToken);
+      const shareUrl = active ? `${publicOutboundOrigin(req)}/share-card/${encodeURIComponent(state.shareToken as string)}` : null;
+      shareCardTrack(grant, action, "success", detail);
+      return noStore(res).status(200).json({ active, shareUrl });
+    } catch (error) {
+      return shareCardFailure(res, error, grant, action, detail);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/share-card", agentActLimit, async (req, res) => {
+    const action = "agent.share_card_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      shareCardTrack(grant, action, "denied", AGENT_ERROR.shareCardScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareCardScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareCardTrack(grant, action, "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!deps.shareCards) {
+      shareCardTrack(grant, action, "failure", detail);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const card = await deps.shareCards.getOrCreate(grant.userId, requestId);
+      const shareUrl = `${publicOutboundOrigin(req)}/share-card/${encodeURIComponent(card.shareToken)}`;
+      shareCardTrack(grant, action, "success", detail);
+      return noStore(res).status(card.created === false ? 200 : 201).json({ shareToken: card.shareToken, shareUrl, companyDomain: card.companyDomain, status: "accepted" });
+    } catch (error) {
+      return shareCardFailure(res, error, grant, action, detail);
+    }
+  });
+
+  app.delete("/api/agent/v1/requests/:requestId/share-card", agentActLimit, async (req, res) => {
+    const action = "agent.share_card_revoke";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      shareCardTrack(grant, action, "denied", AGENT_ERROR.shareCardScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareCardScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareCardTrack(grant, action, "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!deps.shareCards) {
+      shareCardTrack(grant, action, "failure", detail);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.shareCards.revoke(grant.userId, requestId);
+      shareCardTrack(grant, action, "success", detail);
+      return noStore(res).status(200).json({ revoked: result.revoked });
+    } catch (error) {
+      return shareCardFailure(res, error, grant, action, detail);
     }
   });
 
