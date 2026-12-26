@@ -52,7 +52,12 @@ The working example on that page is `jobLocationType: "TELECOMMUTE"` with
 `applicantLocationRequirements: { "@type": "Country", "name": "USA" }` and no `jobLocation`. A list is also
 allowed: the page shows an array of `State` requirements for a job open in Michigan and Texas.
 
-## Where the country comes from, and why this is not an invented claim
+## The country was already in the board's payload and our reader threw it away
+
+This is a bug, not a judgement call about what country to claim for a remote role. The employer states the
+country, the board's own payload carries it, and our reader drops it on the floor.
+
+### Where the country comes from, and why this is not an invented claim
 
 The posting's own board usually states it. Aleph is an Ashby board; its public payload at
 https://api.ashbyhq.com/posting-api/job-board/aleph (fetched 26 Dec 2026) carries, for the same posting:
@@ -99,6 +104,20 @@ we emit is the one the employer's own board states.
   `rawLocation`.
 - Measured after deploy on the same eight-board sample: block coverage before and after, with the aleph
   count named.
+
+## What is measured, and what is not
+
+Measured: the eight-board page sample above, and aleph's payload and stored rows.
+
+Not measured, and the row must not claim otherwise:
+
+- The catalog-wide number of postings with no JobPosting block. The sample is eight boards; the other four
+  sampled boards had zero remote-only postings, so the share of the catalog this affects is unknown until the
+  whole catalog is counted rather than a sample.
+- How often a board states a remote role with no country at all. After the reader fix this is the set that
+  still emits nothing, and its size decides how much stays dark. It is unmeasured; measure it after the
+  reader change by counting remote postings whose locations resolve to no country, and put that number in the
+  row before claiming any coverage win.
 
 ## Out of scope
 
