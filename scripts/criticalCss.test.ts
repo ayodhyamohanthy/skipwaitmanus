@@ -95,6 +95,30 @@ describe("criticalCssFor", () => {
   });
 });
 
+// PERF-jobs-lcp-property-prelude (owner, 26 Dec 2026): the job page inlined Tailwind's whole `@property` prelude -
+// 25,401 of its 26,792 inline CSS bytes - for `--tw-*` defaults the snapshot's rules never read. Measured with five
+// Lighthouse runs: the LCP element is the description paragraph, and its paint waits behind a style/layout pass that
+// scaled with main-thread contention.
+describe("criticalCssFor keeps only the @property rules a kept rule can use", () => {
+  const MARKUP = '<main class="paint-me"><p class="paint-me">text</p></main>';
+  const CSS = "@layer properties{@property --tw-shadow{syntax:'*';inherits:false}"
+    + "@property --tw-translate-x{syntax:'*';inherits:false}}"
+    + "@layer utilities{.paint-me{translate:var(--tw-translate-x) 0;color:#0a0a0a}.app-only{display:grid}}";
+
+  it("drops the defaults nothing on the page reads, and the layer they left empty", () => {
+    const critical = criticalCssFor(CSS, MARKUP);
+    expect(critical).not.toContain("--tw-shadow");
+    expect(critical).toContain("--tw-translate-x");
+    expect(critical).toContain(".paint-me");
+    expect(critical).not.toContain("app-only");
+  });
+
+  it("keeps every default when the page reads one, so a shadow or transform still resolves", () => {
+    const withShadow = CSS.replace(".paint-me{", ".paint-me{box-shadow:var(--tw-shadow);");
+    expect(criticalCssFor(withShadow, MARKUP)).toContain("--tw-shadow");
+  });
+});
+
 describe("withInlinedFirstScreenCss for the /jobs first screen (PERF-jobs-lighthouse)", () => {
   const SHELL = '<!doctype html><html><head><title>t</title><link rel="stylesheet" crossorigin href="/assets/index-AbC_1.css"><script type="module" crossorigin src="/assets/index-1.js"></script></head><body><div id="root"></div></body></html>';
   const CSS = ".text-g-display{font-size:40px}.text-g-ink{color:#0a0a0a}.only-the-app{display:grid}";

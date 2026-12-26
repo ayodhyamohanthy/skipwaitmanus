@@ -7,9 +7,12 @@
  * a widget sets later stays), every class and id the selector names must exist in the markup, and the selector's
  * last compound must match an element. The kept rule is written out unchanged, inside its original `@layer`,
  * `@media` and `@supports` wrappers and in its original order, so the island cascades exactly as it does under
- * the full stylesheet; keeping a rule too many only costs bytes. `@property` rules stay (Tailwind's custom
- * property defaults), `@font-face` stays only for a family a kept rule uses (directly or through a custom property
- * a kept rule sets), `@keyframes` only for an animation a kept rule runs.
+ * the full stylesheet; keeping a rule too many only costs bytes. `@font-face` stays only for a family a kept rule
+ * uses (directly or through a custom property a kept rule sets), `@keyframes` only for an animation a kept rule runs,
+ * and `@property` only for a custom property a kept rule reads or sets (PERF-jobs-lcp-property-prelude, owner,
+ * 26 Dec 2026: Tailwind's prelude is 25 KiB of `--tw-*` defaults for shadows, transforms and gradients, and the job
+ * page's snapshot uses none of them, so inlining all of it put 25 KiB of style work in front of the paint that is
+ * that page's LCP).
  */
 /// <reference path="./types/jsdom.d.ts" />
 import postcss, { type AtRule, type ChildNode, type Container, type Declaration, type Rule } from "postcss";
@@ -182,6 +185,14 @@ export function criticalCssFor(css: string, markup: string): string {
   };
   prune(root);
   const families = new Set(familyLists.flatMap(list => resolveFamilies(list, customProperties)));
+  // Every custom property the kept rules read (`var(--x)`) or set (`--x: ...`). An `@property` rule for anything
+  // else declares a default nothing on this page can use, and the browser still registers it before it can resolve
+  // any style - so it is bytes and style work bought for nothing.
+  const usedProperties = new Set<string>();
+  root.walkDecls(declaration => {
+    if (declaration.prop.startsWith("--")) usedProperties.add(declaration.prop);
+    for (const match of declaration.value.matchAll(/var\(\s*(--[\w-]+)/g)) usedProperties.add(match[1]);
+  });
   root.walkAtRules(atRule => {
     const name = atRule.name.toLowerCase();
     if (name === "font-face") {
@@ -190,6 +201,11 @@ export function criticalCssFor(css: string, markup: string): string {
       if (!families.has(family)) atRule.remove();
     } else if (name === "keyframes" && !animations.has(atRule.params.trim())) {
       atRule.remove();
+    } else if (name === "property" && !usedProperties.has(atRule.params.trim())) {
+      // A layer left holding nothing is still parsed and still registers a layer: take it with the rule.
+      const parent = atRule.parent;
+      atRule.remove();
+      if (parent && parent.type === "atrule" && !parent.nodes?.length) parent.remove();
     }
   });
   dom.window.close();
