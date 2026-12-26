@@ -73,12 +73,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.head.innerHTML = ""; document.getElementById("skipwait-company-seo-data")?.remove(); });
 
 describe("directory company SEO navigation", () => {
-  it("keeps matching initial jobs and shared metadata visible while normal reads are pending", () => {
+  it("keeps matching initial jobs and shared metadata visible while normal reads are pending", async () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
     expect(screen.getByRole("heading", { name: "How to get a referral at Example Works" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
     expect(document.title).toContain("How to get a referral at Example Works");
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/explore/example-works");
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
@@ -88,7 +88,7 @@ describe("directory company SEO navigation", () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
-    const jobs = screen.getByRole("region", { name: "Jobs from the company careers site" });
+    const jobs = await screen.findByRole("region", { name: "Jobs from the company careers site" });
     fireEvent.click(within(jobs).getByRole("button", { name: /Ask for a referral/ }));
     expect((await screen.findByRole("textbox", { name: "Selected job link" })).getAttribute("value")).toBe(job.applyUrl);
   });
@@ -99,7 +99,7 @@ describe("directory company SEO navigation", () => {
     const pending = Promise.withResolvers<Response>();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).startsWith("/api/company-seo/") ? pending.promise : response({ company })));
     mount();
-    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
     await act(async () => { pending.resolve(response({ ...ready, state: "empty", jobs: [], total: 0, indexable: false })); });
     await screen.findByText("No listed jobs were found in the latest careers-source check.");
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
@@ -132,9 +132,9 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
     mount();
     await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
-    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
-    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
-    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(await screen.findByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(await screen.findByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(await screen.findByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
   });
 
   it("keeps today's presence line, explainer and share prompt on a ready company page", async () => {

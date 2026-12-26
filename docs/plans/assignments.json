@@ -38866,7 +38866,7 @@
       "tier": 2,
       "lane": "process-decision-id-assign-at-land",
       "branch": "agent/queue/process-decision-id-assign-at-land",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1290",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -38939,6 +38939,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner instruction, 26 Dec 2026 17:33 IST: if the lag itself deserves a row, the honest version is that a deploy takes 14 minutes and main CI takes about 20, so the pipeline can never catch a tip that moves every few minutes; the options are batching merges into one deploy, a faster CI path, or accepting fifteen minutes behind as the definition of live - put that in a row rather than changing it today. Measured this afternoon: seven Deploy API runs concluded success, each 13-14 minutes (51926245846 09:09-09:24, 51928889358 09:34-09:48, 51931037049 09:54-10:09, 51933478760 10:16-10:30, 51935583552 10:36-10:49, 51937562208 10:55-11:09, 51940727043 11:23-11:37); the workflow serialises them (concurrency group deploy-api, cancel-in-progress false); a catch-up at 11:27 skipped with 'a Deploy API run is already queued or running (run 51940727043 is in_progress since 2026-12-26T11:23:59Z; its outcome decides and the next check looks again)'; and run 51942726696 had head bdc012d5c but re-resolved at execution to 'deploy-target: ship - production is behind at b942d35fe and this run carries it forward to 3e40d6fe6', uploading 3e40d6fe6, so #5768 (dd22c9400) was not in it. Not a defect and not to be changed today: the row is a decision brief. Explicitly ruled out as an option: a faster CI path bought by skipping checks on docs-and-client merges - the owner's words, the lag is cheap compared with a red main reaching production. No code, workflow, threshold or deploy change is in scope for this row."
+    },
+    {
+      "id": "COMPANY-workday-seo-source",
+      "title": "Workday employers' company pages (Salesforce, Genpact, Postman, Expedia) answer unavailable/unsupported_source and say SkipWait does not read their careers site while the catalogue lists their jobs; fix the Workday board token and locale-prefixed apply-URL rules in the company-SEO source and document validator (#5769)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-workday-seo-source.md",
+      "tier": 2,
+      "lane": "company-workday-seo-source",
+      "branch": "agent/queue/company-workday-seo-source",
+      "status": "todo",
+      "syncedTo": "D-1291",
+      "dependsOn": [],
+      "owns": [
+        "server/companySeoSources.ts",
+        "shared/companySeo.ts",
+        "server/companySeoSources.test.ts",
+        "shared/companySeo.test.ts",
+        "docs/plans/COMPANY-workday-seo-source.md",
+        "docs/plans/tasks/1484-COMPANY-workday-seo-source.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey focus: search, request, pay; D-085, D-430, D-437, D-153, D-434, D-200): issue #5769 — live 26 Dec 2026 19:00Z on main c45dcb571 / API 922e42d76: GET /api/company-seo/directory/salesforce answers state unavailable, reason unsupported_source, jobs [], sources [], checkedAt null (generatedAt moves every call); same for genpact, postman, expedia; controls cisco ready 50 jobs total 1210, stripe ready 50 total 707. GET /api/companies/salesforce/jobs is 200, 50 jobs, completeness complete, boardCoverage.published 1162, source provider workday boardToken salesforce.wd12.myworkdayjobs.com/External_Career_Site status verified; first applyUrl https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1. /explore/salesforce browser DOM shows the false company-SEO region (status 'We don't read Salesforce's careers site yet, so we can't say which jobs are open.'), then below it the catalogue jobs region ('Engineering (280)', '9 jobs loaded', Careers-site jobs list). Cause: server/companySeoSources.ts:83 SAFE_TOKEN forbids '/', :90 returns [] before the switch, so the case workday at :111-115 (splits host/site) is unreachable for every real Workday token and readDirectory :288-289 answers unsupported_source; and server/jobSources/workday.ts:127-131 builds applyUrls with /en-US/<site>/job/... which fails withinBoard at server/companySeoSources.ts:138-141 and shared/companySeo.ts:186-189/:262. tsx probe on c45dcb571: boardUrlsFor('workday', 'salesforce.wd12.myworkdayjobs.com/External_Career_Site') -> []; evidenceFromBoard with that job -> {state empty, total 0, jobs 0}. Four Workday seeds at shared/jobSourceSeed.ts:38-77. Existing tests server/companySeoSources.test.ts:197-203,249-254 pin workday unsupported with the host-only token cedarlabs; no real host/site token or locale URL test. Fix per packet: handle workday before SAFE_TOKEN (validate host regex + site SAFE_TOKEN), provider-aware withinBoard accepting an optional /xx-YY locale segment for workday only in both server/companySeoSources.ts and shared/companySeo.ts, red-first tests in server/companySeoSources.test.ts and shared/companySeo.test.ts. Issue #5769 offered a catalogue fallback; this row chooses the root-cause fix, not the fallback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/COMPANY-workday-seo-source.md."
     }
   ]
 }
