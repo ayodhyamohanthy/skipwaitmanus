@@ -102,9 +102,10 @@ The matching CI perf-budget sample is not measured yet; issue #2239 stays open.
 The first CI sample on this branch read home 2738.5, explore 2808.7, requests 2590.4, referrer-home 3338.3,
 queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
 
-- Reverted `experimentalMinChunkSize: 30000`: the merge put the tiny `ReferrerHome.tsx` dynamic entry out of
-  the Vite manifest and added 24–39 KB brotli per route graph; without it the manifest keeps every page entry
-  and route graphs are smaller (measured: inbox 189.6 → 165.2 KB, queue 235.7 → 196.2 KB before the cuts below).
+- Kept `experimentalMinChunkSize: 30000`: the request-wave cut is worth ~250–330 ms on home/explore/requests.
+  The size heuristic inlines the small `/referrer-home` dynamic entry into the app entry and drops its manifest
+  key, so `routePreloadFiles` accepts `allowInlinedPage` for route shells (the page still loads with the entry;
+  the shell preloads AppShell). The merge adds bytes to each route graph, so the cuts below matter more.
 - `/inbox` and `/referrer-home` shells preload `src/components/AppShell.tsx` with the HTML, so the lazy shell
   and its static imports do not wait for the entry to run (local mock trace: inbox root mounts ~0.8 s sooner).
 - `/inbox` starts `/api/company-referrals/mine`, `/api/company-referrals/access`,
@@ -119,8 +120,9 @@ queue 2943.4, inbox 3968.8 ms (6/6 valid, six overruns). The follow-up changes:
   `shared/signedInRouteMeta.ts`; `shared/publicRoutes.ts` (the public registry) leaves their graphs.
 - `GIVE_FEEDBACK_ENABLED` moved to `shared/feedbackFlags.ts`, keeping `shared/feedback.ts` (copy deck + Zod)
   out of `AccountMenu`/`GoalMoreMenu` first paint.
-- `DeferredChrome` and `DeviceAutoPrompt` wait 1.2 s after mount; `GoalMoreMenu` waits 600 ms; the feedback modal
-  and install sheet are lazy inside the menus.
+- `DeviceAutoPrompt` waits 1.2 s after mount; `GoalMoreMenu` and the shell claim-offer slot wait 600/800 ms; the
+  feedback modal and install sheet are lazy inside the menus. `DeferredChrome` keeps its idle callback (the
+  install-visit marker must record before a quick reload in the install journey).
 - `@fontsource/instrument-sans` imports only 400 and 600 (`REVEAL_FONT_WEIGHTS` matches); the landing's SW
   Instrument Sans faces are unchanged. Local mock trace fonts loaded: 68 → 34 KB brotli.
 

@@ -118,10 +118,15 @@ function pageEntryKey(manifest: ViteManifest, pageModule: string): string {
 }
 
 /** Page first, then transitive static imports, once per asset; the HTML already loads entry chunks. */
-export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[] } = {}): PagePreloadFiles {
+export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[]; allowInlinedPage?: boolean } = {}): PagePreloadFiles {
   const entryKey = pageEntryKey(manifest, pageModule);
   const page = Object.hasOwn(manifest, entryKey) ? manifest[entryKey] : undefined;
-  if (!page) throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
+  if (!page) {
+    // PERF-phone-budget-2500-next: the small-chunk merge can inline a route's dynamic entry into the app
+    // entry, which drops its manifest key; the page still loads with the entry, so no route preload is needed.
+    if (options.allowInlinedPage) return { modules: [], styles: [] };
+    throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
+  }
   if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)
     || (page.src === undefined && page.name !== pageNameOf(pageModule))) {
     throw new Error(`routePreload: ${pageModule} is not a matching lazy page chunk`);
@@ -161,7 +166,7 @@ export const TOKEN_ROUTE_SHELLS: Readonly<Record<string, { readonly file: string
 });
 
 /** A route with several lazy levels: each level's static graph in load order, once per asset. */
-export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[] } = {}): PagePreloadFiles {
+export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set(), options: { skipManifestPrefixes?: readonly string[]; allowInlinedPage?: boolean } = {}): PagePreloadFiles {
   if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
   const modules = new Set<string>();
   const styles = new Set<string>();

@@ -179,21 +179,13 @@ const trpcClient = trpc.createClient({
 function DeferredChrome({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    // PERF-phone-budget-2500-next: wait past the route's first paint on a slow phone before mounting the
-    // optional chrome, so its chunks do not take bandwidth from the route graph and the data that make the
-    // screen usable. Fast devices still get the chrome a moment after the page is ready.
-    let idleId: number | undefined;
-    let fallback: number | undefined;
-    const start = window.setTimeout(() => {
-      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-      if (typeof idle === "function") idleId = idle(() => setReady(true), { timeout: 1500 });
-      else fallback = window.setTimeout(() => setReady(true), 1000);
-    }, 1200);
-    return () => {
-      window.clearTimeout(start);
-      if (fallback !== undefined) window.clearTimeout(fallback);
-      if (idleId !== undefined) (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleId);
-    };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof idle === "function") {
+      const id = idle(() => setReady(true), { timeout: 2500 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setReady(true), 1200);
+    return () => window.clearTimeout(timer);
   }, []);
   return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
 }
