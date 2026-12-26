@@ -24,8 +24,8 @@ function fixtureFor(row: CatalogSourceRow = source) {
   return createInMemoryDrizzle([
     [companyJobSources, [{ ...row, createdAt: BEFORE, updatedAt: BEFORE }]],
     [catalogJobs, [
-      { id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Original engineer", lastSeenAt: BEFORE, closedAt: null },
-      { id: 3, companyId: 3, sourceId: 7, externalId: "removed", title: "Previously open", lastSeenAt: BEFORE, closedAt: null },
+      { id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Original engineer", lastSeenAt: BEFORE, lastFullReadAt: BEFORE, closedAt: null },
+      { id: 3, companyId: 3, sourceId: 7, externalId: "removed", title: "Previously open", lastSeenAt: BEFORE, lastFullReadAt: BEFORE, closedAt: null },
     ]],
   ]);
 }

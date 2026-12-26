@@ -574,16 +574,19 @@ jobs:
           # CI-ui-relevant (owner, 24 Dec 2026): this list decides whether a branch push runs the journeys, so a path
           # that can change how they run has to be on it, or the green that follows proves nothing. ci.yml was
           # missing and skipped every shard on its own change; the rest are the same trap:
+          #   server/          the journeys run dist/index.js built from server/
+          #   drizzle/         scripts/e2e-server.mjs prepare builds MySQL from drizzle/ and drizzle/deploy/
           #   scripts/e2e      the harness (e2e-server.mjs) and the shard plan (e2eShardPlan.mjs) the job runs
           #   tsconfig         the build the browser is pointed at
           #   vitest.config    the unit lane's config, so a change there is not silent either
           #   vitest.setup     the same, for the setup file
-          # Not here on purpose: docs/, server/, .github/workflows/*.yml other than this one. They do not decide
-          # whether a journey runs, and adding them would make every push pay for four shards.
-          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml|scripts/e2e|tsconfig|vitest\.config|vitest\.setup)'; then
+          # Not here on purpose: docs/ and .github/workflows/*.yml other than this one (they do not decide whether a
+          # journey runs, and adding them would make every push pay for four shards), and functions/ (the journey
+          # harness never loads Pages Functions; it runs dist/index.js).
+          if printf '%s\n' "$files" | grep -Eq '^(client/|server/|drizzle/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml|scripts/e2e|tsconfig|vitest\.config|vitest\.setup)'; then
             echo "ui_relevant=true" >> "$GITHUB_OUTPUT"
           else
-            echo "A branch change that touches none of client/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
+            echo "A branch change that touches none of client/, server/, drizzle/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
             echo "ui_relevant=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Start MySQL (retry the pull, never fail a shard on the registry)

@@ -237,7 +237,9 @@ describe("conditional source refresh", () => {
   it("keeps database job bytes untouched on 304, sights the row, and restores a failing source", async () => {
     const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
     const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
-    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, closedAt: null };
+    // JOBS-full-read: a board that answers 304 is a board read in full recently, so its postings carry the stamp. Without
+    // it the read is unconditional by design and a 304 would be the host refusing a request we never conditioned.
+    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
@@ -257,7 +259,7 @@ describe("conditional source refresh", () => {
     const job = {
       id: 34, companyId: source.companyId, sourceId: source.id, externalId: "heal", title: "Heal me",
       rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote",
-      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, closedAt: null, dedupeKey: "old-key",
+      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null, dedupeKey: "old-key",
     };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
