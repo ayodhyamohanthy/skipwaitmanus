@@ -493,8 +493,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
         for (let page = 0; page < 20; page += 1) {
           const published = await defaultCompanySeoService().publications(cursor);
           for (const publication of published.publications) {
-            const identity = publication.document.identity;
-            if (identity.kind === "directory") slugs.push(identity.slug);
+            // A published document is ready or empty and carries its identity; the union also covers the not-found
+            // shape, which has none, so the guard is what makes the slug safe to read.
+            const document = publication.document;
+            if ("identity" in document && document.identity.kind === "directory") slugs.push(document.identity.slug);
           }
           cursor = published.nextCursor ?? null;
           if (!cursor) break;
