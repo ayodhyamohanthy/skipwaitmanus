@@ -38149,7 +38149,7 @@
       "packet": "docs/plans/AGENT-ACT-resume-autofill.md",
       "tier": 2,
       "lane": "agent-act-resume-autofill",
-      "branch": "agent/queue/agent-act-resume-autofill",
+      "branch": "agent/queue/agent-act-resume-autofill-20261226",
       "status": "todo",
       "syncedTo": "D-1009",
       "dependsOn": [],
