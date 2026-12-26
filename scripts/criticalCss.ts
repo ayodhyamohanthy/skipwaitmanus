@@ -191,7 +191,7 @@ export function criticalCssFor(css: string, markup: string): string {
   const usedProperties = new Set<string>();
   root.walkDecls(declaration => {
     if (declaration.prop.startsWith("--")) usedProperties.add(declaration.prop);
-    for (const match of declaration.value.matchAll(/var\(\s*(--[\w-]+)/g)) usedProperties.add(match[1]);
+    for (const match of Array.from(declaration.value.matchAll(/var\(\s*(--[\w-]+)/g))) usedProperties.add(match[1]);
   });
   root.walkAtRules(atRule => {
     const name = atRule.name.toLowerCase();
