@@ -434,7 +434,7 @@
       "lane": "search-universal",
       "branch": "agent/queue/search-universal-links-20261224",
       "status": "todo",
-      "syncedTo": "D-1142",
+      "syncedTo": "D-1290",
       "dependsOn": [
         "QA-device-cloud"
       ],
@@ -38703,7 +38703,7 @@
       "tier": 2,
       "lane": "refer-claimed-review-zero-files",
       "branch": "agent/queue/refer-claimed-review-zero-files",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1289",
       "dependsOn": [],
       "owns": [
@@ -38822,7 +38822,7 @@
       "syncedTo": "D-1289",
       "lane": "fix-unit-focusscope-teardown-timer",
       "branch": "agent/queue/fix-unit-focusscope-teardown-timer",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -38863,7 +38863,7 @@
       "lane": "process-decision-id-assign-at-land",
       "branch": "agent/queue/process-decision-id-assign-at-land",
       "status": "todo",
-      "syncedTo": "D-1283",
+      "syncedTo": "D-1290",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
