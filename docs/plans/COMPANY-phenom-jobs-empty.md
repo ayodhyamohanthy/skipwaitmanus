@@ -29,6 +29,8 @@ Code read on main `337090d77`:
 
 - **`server/companySeoSources.ts`** — make `evidenceFromBoard` list a phenom board's own postings. A phenom board is the employer's own careers host (`careers.cisco.com`), and its payload's own `applyUrl` points at the employer's ATS (`cisco.wd5.myworkdayjobs.com`), which is neither the company domain nor the board path. Accept the applyUrl when it is the employer's own apply target — the host the board's own payload uses — while keeping the existing domain/board-path rule for every other provider and never accepting a link from a caller. Keep the posting's own `applyUrl` (never constructed), the posted-date and dedupe rules, the `phenom-1` source key, and a `state: "ready"` document with up to 50 jobs and the true `total`.
 - **`server/companySeoSources.test.ts`** — red-first tests: a phenom record whose jobs apply on the employer's Workday host yields `state: "ready"` with those jobs and `total` = all open jobs; a job whose applyUrl is on an unrelated host is still dropped; a non-phenom provider keeps today's domain/board-path rule; the existing `evidenceFromBoard` tests stay green.
+- **`shared/companySeo.ts`** — the public document schema's own apply-URL containment check (`createCompanySeoDocumentSchema`) must accept the same phenom apply host, or the snapshot/document validation rejects the ready evidence and the page answers `unavailable` (found on the live readback after PR #5702: the document schema still required the apply URL on the employer domain or board path). Same rule: for a phenom source only, accept a job whose applyUrl host is the host the board's payload carries (the majority apply host among that source's jobs); any other host is still rejected and every other provider keeps the domain/board-path rule. The document shape is unchanged.
+- **`shared/companySeo.test.ts`** — red-first test: a phenom document whose jobs apply on the employer's Workday host parses; a job on an unrelated host (including another Workday employer's host) is still rejected.
 - **`docs/plans/COMPANY-phenom-jobs-empty.md`**, **`docs/plans/tasks/1479-COMPANY-phenom-jobs-empty.json`**, **`docs/plans/assignments.json`** — row state only.
 
 Design notes (recommended, not prescriptive):
@@ -52,4 +54,5 @@ Not in scope: changing the phenom reader, the catalog sync, which jobs are read,
 
 ## Status
 
-- COMPANY-phenom-jobs-empty: todo — registered by the CEO review (D-515 stand-in, seeker journey search focus; docs only).
+- COMPANY-phenom-jobs-empty: in progress — new-provider-20/deepseekv4.1-flash-1214 · ad50 — 2026-12-26 — branch agent/queue/company-phenom-jobs-empty
+- COMPANY-phenom-jobs-empty: follow-up — new-provider-20/deepseekv4.1-flash-1214 · ad50 — 2026-12-26 — PR #5702 merged as `29c28a6f6`; live readback on API `b31b8b212` showed the SEO document still `unavailable` because `shared/companySeo.ts`'s document schema rejected the phenom Workday apply host (snapshot validation failed). Added the same phenom apply-host rule to `createCompanySeoDocumentSchema` with a red-first test in `shared/companySeo.test.ts`; owns extended to `shared/companySeo.ts` and `shared/companySeo.test.ts`.

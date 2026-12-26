@@ -1,6 +1,6 @@
 # REFER-request-verify-return: the waiting request is lost at the /referrer header Sign in and at the verify gate
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · L1.** [D-PENDING](../decisions/D-PENDING-refer-request-verify-return.md) · `agent/queue/refer-request-verify-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · L1.** [D-1281](../decisions/D-1281.md) · `agent/queue/refer-request-verify-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer clicks the referral-request email link and lands on the request. D-1269 (`REFER-door-arrival-return`, merged as `303fd65af`, PR #5682) carries the request id through the door's Accept, Pass, Continue and header Sign in to `/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D<id>`, and after sign-in the referrer reaches `/referrer?request=<id>`. Two hops still drop it: a signed-in account without a verified work email is sent to `/verify` with no return target and lands on `/referrer-home` or `/referrer-setup` after verifying, and a signed-out visitor who clicks the `/referrer` page's header **Sign in** instead of the page's own buttons goes to the door with `returnTo=/referrer-setup`. The request they were notified about is not opened.
 
@@ -61,3 +61,4 @@ Not in scope: changing the login rule, the door's fetch-free contract, the arriv
 ## Status
 
 - REFER-request-verify-return: registered by a CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-request-verify-return-20261226`; row `todo`, no implementation yet.
+- REFER-request-verify-return: re-synced to D-1286 (D-202) — Kimi k3.1 pro · 6381 — 2026-12-26 — read D-1278–D-1286 in full: D-1281 is this registration review and matches the packet; D-1282 (`REFER-claimed-review-zero-files`) and D-1286 (`REFER-otp-landing-repeat`) are sibling referrer rows, and D-1278–D-1280 and D-1283–D-1285 register or rule on other rows; none changes this packet's scope, owns or acceptance; no code change. `syncedTo: D-1286`.
