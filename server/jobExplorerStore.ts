@@ -6,7 +6,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, remoteInPlace, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, correctedRoleTypoQuery, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
@@ -995,15 +995,15 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         if (candidate && !roleRemote) {
           // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the
           // place; when the words before "remote" are role words, that tail is the Remote work mode in <place>.
-          const inRemote = /^remote\s+in\s+(.+)$/i.exec(candidate.location);
+          const inRemote = remoteInPlace(candidate.location);
           const role = inRemote ? roleRemotePlaceQuery(`${candidate.query} remote`) : null;
           let known = false;
           if (inRemote && role) {
-            try { known = await isKnownPlaceName(inRemote[1]!); } catch { known = false; }
+            try { known = await isKnownPlaceName(inRemote); } catch { known = false; }
           }
           if (inRemote && role && known) {
             roleRemote = role;
-            place = typedSplitPlace(query.q, foldLocation(inRemote[1]!));
+            place = typedSplitPlace(query.q, foldLocation(inRemote));
           }
         }
         if (candidate && roleRemote && place) {
