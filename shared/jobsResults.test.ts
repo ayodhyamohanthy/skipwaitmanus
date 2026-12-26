@@ -1126,6 +1126,18 @@ describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate
   ])("leaves %j unchanged", query => {
     expect(inPlaceRemoteQuery(query)).toBeNull();
   });
+
+  it("returns the same tokens for the alert's long whitespace run inside the time budget", () => {
+    const startedAt = Date.now();
+    expect(inPlaceRemoteQuery(`remote in ${" ".repeat(40_000)}india remote`)).toEqual({ place: "india", query: "remote" });
+    expect(inPlaceRemoteQuery(`engineer in ${"  ".repeat(20_000)}india remote`)).toEqual({ place: "india", query: "engineer" });
+    expect(inPlaceRemoteQuery(`remote in ${"  ".repeat(20_000)}`)).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
+  it("has no quantified regex over the query string (CodeQL js/polynomial-redos alert 315)", () => {
+    expect(inPlaceRemoteQuery.toString()).not.toMatch(/\\s[+*{]/);
+  });
 });
 
 describe("SEARCH-work-mode-place-query (D-857): place-first hybrid and onsite phrase candidate", () => {
