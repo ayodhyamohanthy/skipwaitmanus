@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobDescriptionResponse, JobDescriptionUnavailableReason } from "@shared/jobDescription";
 import { JobDescription } from "./JobDescription";
 import { resetJobPagePreloadForTest } from "./jobPagePreload";
+import { resolve } from "node:path";
+import { jobsResultsJobSchema } from "@shared/jobsResults";
 
 const { flag } = vi.hoisted(() => ({ flag: { on: true } }));
 vi.mock("@shared/jobDescription", async importOriginal => {
@@ -235,5 +237,46 @@ describe("full job description", () => {
       cleanup();
     }
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// PERF-job-page-perf (D-1233): the served job snapshot is the LCP. Its paint must not wait on the
+// 42 KiB app stylesheet, and the stylesheet must still apply (with a no-JS fallback) once it arrives.
+describe("job page first-paint stylesheet", () => {
+  // The Pages Function uses Cloudflare's PagesFunction global; client tsc has no such type. Load the module by
+  // path at run time so the test exercises the real function without dragging functions/ into the client program.
+  const renderJobPage = async (shell: string, job: unknown, description: unknown): Promise<string | null> => {
+    const file = resolve(process.cwd(), "functions/jobs/[id].ts");
+    const mod = (await import(/* @vite-ignore */ file)) as { renderJobPage: (shell: string, job: unknown, description: unknown) => string | null };
+    return mod.renderJobPage(shell, job, description);
+  };
+  const JOB = jobsResultsJobSchema.parse({
+    id: 91, companySlug: "acme", companyName: "Acme", title: "Senior Software Engineer",
+    locations: ["Bengaluru", "Remote"], workMode: "hybrid", department: "Engineering", jobFunction: "Engineering",
+    level: 4, applyUrl: "https://careers.example.test/jobs/91", snippet: "Build reliable systems.",
+    publishedAt: "2026-12-10T08:00:00.000Z", referrerPresence: "none", employmentType: "full_time",
+    postedSalary: null,
+  });
+  const SHELL = `<!doctype html><html><head><title>Generic</title><link rel="stylesheet" crossorigin href="/assets/index-abc.css" /></head><body><div id="root"></div></body></html>`;
+
+  it("inlines the snapshot's critical CSS and keeps the app stylesheet non-blocking", async () => {
+    const html = await renderJobPage(SHELL, JOB, null);
+    expect(html).not.toBeNull();
+    const out = html!;
+    expect(out).toContain("<style data-skipwait-job-critical>");
+    for (const selector of [".mt-2", ".mt-3", ".mt-5", ".text-g-body", ".text-g-ink", ".text-g-ink-2", ".text-g-label", ".list-disc", ".list-decimal", ".whitespace-pre-wrap", ".grid", ".pl-5"]) {
+      expect(out).toContain(selector);
+    }
+    expect(out).toContain('<link rel="preload" as="style" href="/assets/index-abc.css" />');
+    expect(out).toContain(`<link rel="stylesheet" href="/assets/index-abc.css" media="print" onload="this.media='all'" />`);
+    expect(out).toContain('<noscript><link rel="stylesheet" href="/assets/index-abc.css" /></noscript>');
+    expect(out).not.toContain('<link rel="stylesheet" crossorigin href="/assets/index-abc.css" />');
+    expect(out).toContain('data-skipwait-snapshot="job"');
+  });
+
+  it("renders the snapshot even when a shell has no stylesheet to defer", async () => {
+    const html = await renderJobPage('<!doctype html><html><head><title>Generic</title></head><body><div id="root"></div></body></html>', JOB, null);
+    expect(html).toContain('data-skipwait-snapshot="job"');
+    expect(html).not.toContain("data-skipwait-job-critical");
   });
 });

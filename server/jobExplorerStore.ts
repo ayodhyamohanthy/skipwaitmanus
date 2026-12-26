@@ -6,7 +6,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, remoteInPlace, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, correctedRoleTypoQuery, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
@@ -190,14 +190,36 @@ function titleSearchPredicate(rawQuery: string): SQL {
   return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
 }
 
-function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
+/** SEARCH-employer-diversity (D-1270): the share of a page one employer may hold — 20% (10 of 50, 4 of 20). */
+export const SEARCH_EMPLOYER_PAGE_CAP = 0.2;
+
+/**
+ * SEARCH-employer-diversity (D-1270): spread a ranked list across employers so one employer cannot fill a page.
+ * The input is already in its relevance order; each employer keeps that order, and the output takes every
+ * employer's best job first (employers ordered by their best job), then every employer's second best, and so on.
+ * Deterministic and stable, so SQL LIMIT/OFFSET paging over the same order returns every row exactly once.
+ */
+export function interleaveEmployers<T extends { companyId: number }>(rows: readonly T[]): T[] {
+  const byEmployer = new Map<number, T[]>();
+  for (const row of rows) {
+    const list = byEmployer.get(row.companyId);
+    if (list) list.push(row);
+    else byEmployer.set(row.companyId, [row]);
+  }
+  const employers = Array.from(byEmployer.values());
+  const out: T[] = [];
+  for (let rank = 0; out.length < rows.length; rank += 1) {
+    for (const list of employers) {
+      const row = list[rank];
+      if (row !== undefined) out.push(row);
+    }
+  }
+  return out;
+}
+
+/** The relevance order for a relevant sort, without the location-first and company-first buckets. */
+function relevantOrder(trimmed: string): SQL {
   const newestOrder = sql`j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC`;
-  const trimmed = query.q.trim();
-  const companyFirst = companyNameSearchSql(trimmed);
-  const withCompanyFirst = (order: SQL) => companyFirst ? sql`(${companyFirst}) DESC, ${order}` : order;
-  // D-441: jobs in the chosen place come first, then the rest of the matches.
-  const withLocationFirst = (order: SQL) => locationFirstFilter ? sql`CASE WHEN ${locationFirstFilter} THEN 0 ELSE 1 END, ${order}` : order;
-  if (query.sort !== "relevant" || !trimmed) return withLocationFirst(withCompanyFirst(newestOrder));
   const pattern = likeSearchPattern(trimmed);
   const prefixPattern = `${pattern.slice(1)}`;
   const fulltext = buildTitleFulltext(trimmed);
@@ -206,11 +228,33 @@ function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
     const phraseClause = fulltext.phraseQuery
       ? sql`, MATCH(j.title) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE) DESC`
       : sql``;
-    return withLocationFirst(withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`));
+    return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`;
   }
   const expanded = titleExpandedGroupsSql(trimmed);
   const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
-  return withLocationFirst(withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`));
+  return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`;
+}
+
+function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
+  const newestOrder = sql`j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC`;
+  const trimmed = query.q.trim();
+  const companyFirst = companyNameSearchSql(trimmed);
+  const withCompanyFirst = (order: SQL) => companyFirst ? sql`(${companyFirst}) DESC, ${order}` : order;
+  // D-441: jobs in the chosen place come first, then the rest of the matches.
+  const withLocationFirst = (order: SQL) => locationFirstFilter ? sql`CASE WHEN ${locationFirstFilter} THEN 0 ELSE 1 END, ${order}` : order;
+  if (query.sort !== "relevant" || !trimmed) return withLocationFirst(withCompanyFirst(newestOrder));
+  // SEARCH-employer-diversity (D-1270): the relevance order stays the ranking, and the employer round-robin
+  // spreads it so one employer cannot fill a page: every employer's best match comes before any employer's
+  // overflow. The location-first and company-first buckets stay outer, so jobs in the chosen place and a
+  // named company's own jobs still come first.
+  const relevance = relevantOrder(trimmed);
+  const buckets: SQL[] = [];
+  if (locationFirstFilter) buckets.push(sql`CASE WHEN ${locationFirstFilter} THEN 0 ELSE 1 END`);
+  if (companyFirst) buckets.push(sql`CASE WHEN ${companyFirst} THEN 0 ELSE 1 END`);
+  const bucket = buckets.length ? sql.join(buckets, sql`, `) : sql`CASE WHEN 1 = 1 THEN 0 ELSE 1 END`;
+  const employerRank = sql`ROW_NUMBER() OVER (PARTITION BY ${bucket}, j.companyId ORDER BY ${relevance})`;
+  const relevancePosition = sql`ROW_NUMBER() OVER (PARTITION BY ${bucket} ORDER BY ${relevance})`;
+  return sql`${bucket}, ${employerRank}, ${relevancePosition}`;
 }
 
 /** Jobs at companies whose existing referrer-presence verdict is "present"; empty never matches. */
@@ -391,6 +435,21 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true, employmentTy
     jobsResultsJobSchema.shape.publishedAt,
   ]),
   employmentType: storedEmploymentType,
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): the job page turns this into its
+  // JobPosting validThrough. Raw SQL hands back MySQL TIMESTAMP strings, so it parses exactly as
+  // publishedAt does; absent stays absent, and the page then emits no validThrough.
+  lastSeenAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`),
+  ]).nullable().optional(),
+  // JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting, and the only field the page
+  // derives validThrough from. Null means no honest date: the page then emits no validThrough at all.
+  lastFullReadAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`),
+  ]).nullable().optional(),
   salaryMin: salaryAmount,
   salaryMax: salaryAmount,
   salaryCurrency: z.string().regex(/^[A-Z]{3}$/).nullable(),
@@ -433,7 +492,8 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
       j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
       j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
       j.publishedAt AS publishedAt, j.employmentType AS employmentType, j.salaryMin AS salaryMin,
-      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod`;
+      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod,
+      j.lastSeenAt AS lastSeenAt, j.lastFullReadAt AS lastFullReadAt`;
 
 /** D-771: how many listed company names the stripped-query check reads to spot a word that is part of a name. */
 const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;
@@ -935,15 +995,15 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         if (candidate && !roleRemote) {
           // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the
           // place; when the words before "remote" are role words, that tail is the Remote work mode in <place>.
-          const inRemote = /^remote\s+in\s+(.+)$/i.exec(candidate.location);
+          const inRemote = remoteInPlace(candidate.location);
           const role = inRemote ? roleRemotePlaceQuery(`${candidate.query} remote`) : null;
           let known = false;
           if (inRemote && role) {
-            try { known = await isKnownPlaceName(inRemote[1]!); } catch { known = false; }
+            try { known = await isKnownPlaceName(inRemote); } catch { known = false; }
           }
           if (inRemote && role && known) {
             roleRemote = role;
-            place = typedSplitPlace(query.q, foldLocation(inRemote[1]!));
+            place = typedSplitPlace(query.q, foldLocation(inRemote));
           }
         }
         if (candidate && roleRemote && place) {

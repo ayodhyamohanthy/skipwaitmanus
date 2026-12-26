@@ -9,7 +9,7 @@ import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, t
 import { readApiJson } from "@/lib/apiResponse";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
-import { setPrefetchHint } from "@/components/referrer-home/referrerData";
+import { setPrefetchHint } from "@/components/referrer-home/referrerApi";
 
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 

@@ -234,10 +234,12 @@ describe("conditional source refresh", () => {
     expect(source).toMatchObject({ etag: 'W/"old"', lastCount: 17 });
   });
 
-  it("keeps database job bytes and lastSeenAt untouched on 304 and restores a failing source", async () => {
+  it("keeps database job bytes untouched on 304, sights the row, and restores a failing source", async () => {
     const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
     const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
-    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, closedAt: null };
+    // JOBS-full-read: a board that answers 304 is a board read in full recently, so its postings carry the stamp. Without
+    // it the read is unconditional by design and a 304 would be the host refusing a request we never conditioned.
+    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
@@ -245,7 +247,9 @@ describe("conditional source refresh", () => {
     expect(rows[0]).toMatchObject({ etag: source.etag, lastCount: 17 });
     const jobsBefore = structuredClone(fixture.rows(catalogJobs));
     await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
-    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
+    // A 304 says the board's list is unchanged, so the posting is still on it: the bytes stay exactly as they
+    // were and lastSeenAt moves to this pass. A sighting is not a change, so updatedAt does not move.
+    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore.map(row => ({ ...row, lastSeenAt: now })));
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
   });
 
@@ -255,7 +259,7 @@ describe("conditional source refresh", () => {
     const job = {
       id: 34, companyId: source.companyId, sourceId: source.id, externalId: "heal", title: "Heal me",
       rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote",
-      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, closedAt: null, dedupeKey: "old-key",
+      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null, dedupeKey: "old-key",
     };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);

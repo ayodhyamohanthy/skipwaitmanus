@@ -1,0 +1,24 @@
+{
+  "id": "PROCESS-decision-id-assign-at-land",
+  "title": "A merged D-PENDING decision file turns main red until someone runs the assigner by hand: run node scripts/decision-id-assign.mjs in the land path (auto-land and the land steps) so the id is assigned where the pull request lands",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-decision-id-assign-at-land.md",
+  "tier": 2,
+  "lane": "process-decision-id-assign-at-land",
+  "branch": "agent/queue/process-decision-id-assign-at-land",
+  "status": "todo",
+  "syncedTo": "D-1290",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/autoLand.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/decision-id-assign.mjs",
+    "scripts/autoLand.test.ts",
+    "scripts/decisionIdAssign.test.ts",
+    "docs/plans/PROCESS-decision-id-assign-at-land.md",
+    "docs/plans/tasks/1480-PROCESS-decision-id-assign-at-land.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1275, D-1037, D-324, D-153, D-434, D-200, D-085), 26 Dec 2026. Measured: D-1275 made decision files assign-at-merge (a branch opens docs/decisions/D-PENDING-<slug>.md with id: D-PENDING; scripts/decision-id-assign.mjs gives it the next free id at merge time; a PR may carry a placeholder and stay green, D-1037 (3)). The step that runs the assigner is manual and nothing in the land path runs it: PR #5699 merged 06:25:33Z (manual, auto-merge off) carrying docs/decisions/D-PENDING-refer-otp-landing-repeat.md; main CI run 51909937720 on 2a5388bdd failed unit shard 1/1 at scripts/decisionIdAssign.test.ts:115 ('origin/main carries no pending decision file'), expected [] received ['docs/decisions/D-PENDING-refer-otp-landing-repeat.md'] (33,161 passed, 1 failed); PR #5719 merged 07:04:41Z (auto-merge) carrying docs/decisions/D-PENDING-growth-perf-budget-enforce.md; fix-main PR #5724 (lock agent/queue/fix-main-2a5388bd) assigns D-1285 and D-1286 to the two pending files. scripts/autoLand.mjs and the land steps in scripts/nextTaskText.mjs never mention decision-id-assign or D-PENDING (grep 26 Dec 2026); docs/decisions/README.md rule 2 says 'At merge time run node scripts/decision-id-assign.mjs' with no owner in the land path. So the placeholder rule is enforced only after the merge, as a red main that holds every landing (D-324). Fix: when a landing candidate adds a docs/decisions/D-PENDING-*.md file, scripts/autoLand.mjs runs node scripts/decision-id-assign.mjs on the branch against origin/main's register, commits the rename and id rewrite, pushes, and only then turns auto-merge on; landSteps and packetLandSteps in scripts/nextTaskText.mjs tell the lander the same; red-first tests in scripts/autoLand.test.ts and scripts/decisionIdAssign.test.ts for a candidate with a pending file, one with none, and a slug colliding with an id assigned on main. Keep D-1037 (3): a PR may still carry a placeholder and stay green. No product, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PROCESS-decision-id-assign-at-land.md. Stamped D-1283, the newest decision at registration."
+}

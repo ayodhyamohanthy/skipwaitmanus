@@ -1,0 +1,38 @@
+# SUSPENDED-signin-ios-form
+
+**On the iPhone the suspended-account journey finds the home page instead of the reviewer sign-in form, so the notice a suspended reviewer is owed is unproved on that device.**
+
+## What was seen
+
+Live QA run `51806660160` (25 Dec 2026, 15:24Z, page meta `git-commit=2737201df`) ran the quick tier on an iPhone 16 Pro Max and a Galaxy S23 Ultra.
+
+On the iPhone the suspended step failed at `getByLabel('Review account email')` - `Element not found or stale`, 45,000 ms - and the device was showing `https://skipwait.me/`, the home page, with the ordinary signed-out header. The ask-and-accept journey in the same file passed on that device, so the session itself worked.
+
+On the Galaxy the form was reached and submitted, and the app refused the credential. That refusal is an authentication question (the reviewer reset that shipped in `2737201df`), not this row.
+
+## What is not known
+
+Which side sent the device to the home page:
+
+- the journey's own navigation - `signOut(page)` followed by `page.goto('/reviewer-sign-in')` - did not complete on that session; or
+- the product redirected a reviewer away from the sign-in form.
+
+The mechanism is unmeasured. The first task is to decide it from the run's own artifacts (`e2e/devices/.results/.../error-context.md` and the BrowserStack session recording) rather than from the assertion, because a journey that navigates badly and a product that redirects are different defects with different fixes.
+
+## Then
+
+- If it is the journey: make the navigation deterministic - wait for the form rather than the document, and treat a redirect as a retryable step, not a failure.
+- If it is the product: the sign-in form must not redirect a reviewer, and the notice must render on the page the reviewer reaches.
+
+Either way the proof is a Live QA run on the iPhone whose suspended-account step reaches the form and reads the rule, the call and the appeal date, with the run id.
+
+No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change beyond that.
+
+## Related
+
+D-1165 requires both real-device runners to verify the no-show state and, when the ladder is on, the suspended-account test on both platforms. This row is the iPhone half of that requirement failing before the assertion it was written for.
+
+## Status
+
+- SUSPENDED-signin-ios-form: registered 25 Dec 2026 by PR #5651 (merged `6e4c660f7`, row carrier `agent/instinct/suspended-signin-ios-form`) - docs only: this packet, `docs/plans/tasks/1476-SUSPENDED-signin-ios-form.json` and the `assignments.json` row; no journey or product change.
+- SUSPENDED-signin-ios-form: verification re-sync (D-986) — DeepSeek V4.1 Flash · 1e95 — 26 Dec 2026 — PR #5651 carried only `docs/plans/SUSPENDED-signin-ios-form.md`, `docs/plans/tasks/1476-SUSPENDED-signin-ios-form.json` and `docs/plans/assignments.json`; `runSuspendedSignIn` in `e2e/devices/journeys.ts` is unchanged (last touched by NO-SHOW-ban `a9da36878` and P0-device-no-show-state `55ced731b`), so the mechanism is still unmeasured and nothing is fixed. Live acceptance is not met: latest real-device run `51938824545` (26 Dec 2026, head `b942d35fe`, `NO_SHOW_EXPECTED=on`, no-show preflight `enabled=true warnings=required suspended=required`, live page build `5dd0c49bb8`) failed `ios-large` at ask-and-accept (`/landed`, session `c16e5c962e0eed249de22d8ce89571a0e9654d25`) and skipped the suspended-account step; earlier `ios-large` suspended-notice session `5b454505e9850e5e9f1d9f9e2461752132ea4948` failed as D-1290 records. Live `https://skipwait.me/reviewer-sign-in` answers HTTP 200 on build `5dd0c49bb8` (the form itself is client-rendered). Row stays `todo`; branch moves to the fresh carrier `agent/instinct/suspended-signin-ios-form-20261226` (D-1209); `dependsOn` stays empty. Remaining leg: decide the mechanism from the run's artifacts, fix the journey or the product, then prove with a Live QA iPhone run whose suspended-account step reaches the form and reads the rule, the call and the appeal date, with the run id.

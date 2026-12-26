@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReferrerConversation, type ReferrerConversationProps } from "./ReferrerConversation";
@@ -57,5 +57,39 @@ describe("referrer conversation proof link (ENTRY-live-pages)", () => {
     cleanup();
     renderConversation(base);
     expect(screen.queryByRole("link", { name: "Share proof" })).toBeNull();
+  });
+});
+
+describe("accepted on a phone (#5484, D-1260)", () => {
+  it("keeps Mark as referred in the next step at phone width", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 640px)", media: query, addEventListener() {}, removeEventListener() {} }));
+    renderConversation({ ...base, role: "referrer-claimed", request: { ...base.request!, status: "approved", referrerId: 77, candidateName: "Avery Lee" } });
+    expect(screen.getByRole("heading", { name: "Submit through your company." })).toBeTruthy();
+    const nextStep = screen.getByRole("region", { name: "Your next step" });
+    const mark = within(nextStep).getByRole("button", { name: "Mark as referred" });
+    expect(mark.getAttribute("aria-disabled")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("resume removed by the seeker (ASK-resume-remove, D-1263)", () => {
+  it("says the resume is gone instead of showing a dead link", () => {
+    const { container } = renderConversation({
+      ...base,
+      role: "referrer-claimed",
+      request: { ...base.request!, status: "approved", referrerId: 77, candidateName: "Avery Lee", attachments: [], attachmentCount: 0, resumeRemoved: true },
+    });
+    expect(screen.getByText("Resume removed by the seeker.")).toBeTruthy();
+    expect(container.querySelector('a[href^="/api/documents/"]')).toBeNull();
+  });
+
+  it("keeps the existing access-ended line when document access has ended", () => {
+    renderConversation({
+      ...base,
+      role: "referrer-claimed",
+      request: { ...base.request!, status: "approved", referrerId: 77, candidateName: "Avery Lee", attachments: [{ id: 9, fileName: "Avery_CV.pdf", url: null }], attachmentCount: 1 },
+    });
+    expect(screen.getByText(/Resume access has ended/)).toBeTruthy();
+    expect(screen.queryByText("Resume removed by the seeker.")).toBeNull();
   });
 });

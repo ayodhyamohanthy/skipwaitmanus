@@ -159,12 +159,24 @@ const envelope = {
   version: z.literal(1), generatedAt: timestamp, validUntil: timestamp,
   digest: z.string().regex(/^[a-f0-9]{64}$/), indexable: z.boolean(),
 };
+/**
+ * COMPANY-seo-unavailable-reason (owner, 26 Dec 2026): the closed set of reasons a careers-source check can fail,
+ * carried on an `unavailable` document so a company in that state says why instead of only that it failed. Before
+ * this, /explore/salesforce showed the outage sentence while the reason - the one field that turns every one of
+ * these from a hunt into a lookup - existed only inside the process. The vocabulary is the server's own
+ * (`server/companySeoSources.ts` re-exports this list, so the two cannot drift).
+ */
+export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
+export const companySeoSourceFailureSchema = z.enum(COMPANY_SEO_SOURCE_FAILURES);
+export type CompanySeoSourceFailure = z.infer<typeof companySeoSourceFailureSchema>;
 const identifiedSchema = z.strictObject({
   ...envelope, state: z.enum(["ready", "empty", "unavailable"]), identity: companySeoIdentitySchema,
   canonicalPath: z.string().max(300), name: text(160), officialWebsite: webUrlSchema,
   jobs: z.array(companySeoJobSchema).max(50), sources: z.array(companySeoSourceSchema).max(20),
   checkedAt: timestamp.nullable(), total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(), truncated: z.boolean(),
   presence: z.enum(["present", "none", "unknown"]), demand: publicDemandSchema.optional(),
+  /** Only on `unavailable`: the closed reason the check failed. Absent when the failure was not observed. */
+  reason: companySeoSourceFailureSchema.optional(),
 });
 const documentShape = z.union([
   identifiedSchema,
@@ -174,6 +186,28 @@ const withinDomain = (host: string, domain: string) => host === domain || host.e
 function withinBoard(apply: URL, board: URL): boolean {
   const base = board.pathname.replace(/\/$/, "");
   return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
+}
+/**
+ * COMPANY-phenom-jobs-empty (D-1279): a phenom board is the employer's own careers host (careers.cisco.com), and
+ * its own postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company
+ * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
+ * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
+ * a caller link: a posting on any other host is still rejected.
+ */
+function phenomApplyHost(jobs: readonly { applyUrl: string }[]): string | null {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    const url = publicWebUrl(job.applyUrl);
+    if (!url) continue;
+    const host = url.hostname.toLowerCase();
+    counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  counts.forEach((count, host) => {
+    if (count > bestCount) { best = host; bestCount = count; }
+  });
+  return best;
 }
 const payloadFits = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length <= COMPANY_SEO_MAX_BYTES;
 
@@ -200,6 +234,7 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
         issue("Unavailable has no current jobs, successful source facts or known total");
       return;
     }
+    if (document.reason !== undefined) issue("Only an unavailable document carries a failure reason");
     if (document.checkedAt === null) issue("Healthy content requires a successful source check");
     else {
       const checked = Date.parse(document.checkedAt);
@@ -215,11 +250,16 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
       if (!document.jobs.length || !document.sources.length || document.total === null || document.total < document.jobs.length
         || document.truncated !== (document.total > document.jobs.length)) issue("Ready requires sourced jobs and consistent known total/truncation");
     } else if (document.jobs.length || document.total !== 0 || document.truncated) issue("Healthy empty means exactly zero current jobs");
+    const phenomHosts = new Map<string, string | null>();
+    for (const source of document.sources) {
+      if (source.provider === "phenom") phenomHosts.set(source.key, phenomApplyHost(document.jobs.filter(job => job.sourceKey === source.key)));
+    }
     for (const job of document.jobs) {
       const source = sources.get(job.sourceKey);
       if (!source) { issue("Every job must reference a checked public source"); continue; }
       const apply = publicWebUrl(job.applyUrl), board = publicWebUrl(source.boardUrl);
-      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board)))
+      const onPhenomApplyHost = source.provider === "phenom" && apply !== null && apply.hostname === phenomHosts.get(source.key);
+      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board) && !onPhenomApplyHost))
         issue("Apply URL must stay on the employer domain or its checked board path");
       if (job.publishedAt !== null && Date.parse(job.publishedAt) > Date.parse(source.checkedAt)) issue("A listed job cannot be posted after its source check");
     }

@@ -1,0 +1,24 @@
+{
+  "id": "FREE-credits-card-gate",
+  "title": "The D-219 (3) verified-card rule is live in copy only: restore the server lock (locked Free cycles, freeCreditsLocked) under the on switch so /plans shows Validate your card",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FREE-credits-card-gate.md",
+  "tier": 2,
+  "lane": "free-credits-card-gate",
+  "branch": "agent/queue/free-credits-card-gate",
+  "status": "done",
+  "syncedTo": "D-1259",
+  "dependsOn": [],
+  "owns": [
+    "server/creditCycles.ts",
+    "server/db.ts",
+    "server/adminSupport.ts",
+    "server/billingSettings.ts",
+    "server/creditCycles.cardValidation.test.ts",
+    "server/db.cardValidation.test.ts",
+    "docs/plans/FREE-credits-card-gate.md",
+    "docs/plans/tasks/1468-FREE-credits-card-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1259: RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set FREE_CREDITS_REQUIRE_CARD_VALIDATION true in wrangler.jsonc:121 and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true in shared/planFamily.ts:102, so live /pricing says 'with a verified card' and /plans says 'verified card required' (16db0a40e). But the server lock is still retired by D-127: openCycleTx (server/creditCycles.ts:64-80) grants the 3 free referrals with no card, creditSummaryFromWallet (server/db.ts:6360) hardcodes freeCreditsLocked false, and adminSupport.ts:139 repeats it, so isFreeCardLocked (SeekerCreditsCard.tsx:82) is never true and CardValidationAction never shows. Build per packet: open Free cycles locked under the on switch when cardValidatedAt is absent, report freeCreditsLocked truthfully, keep the validation webhook/heal, re-point the D-127 retirement pins red-first to D-219 (3). No switch, copy, price, plan content, money amount, legal text, login, identity, privacy or client-entry-point change."
+}

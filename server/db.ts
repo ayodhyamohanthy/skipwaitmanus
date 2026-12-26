@@ -50,7 +50,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
-import { askReconfirmEmailOutbox, seekerJobAlerts, alertChannelDestinations, askDrafts, userFeedback, seekerVerifiedEmployers, openReferralConsents, referrerSearchConsents, referrerSearchExclusions, referralOutcomeReports, referralCircleMembers, referralDrives, referralDriveRoles, seekerAgentControls, passkeyCredentials, referralProofLinks, wallReferrerLinks, verifiedHistoryLinks, referralDriveCoHosts, openReferralInterests, referrerSearchInterests, preAcceptQuestions, dataExports, moderationAppeals, subscriptionCancellationFeedback, trustScoreSnapshots, companyClaimChallenges, seekerAgentDrafts, seekerAgentEvents, bandedReferralBalances, billingInvoices, billingCustomers, companyBonusReports, requestShareLinks, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, referrerRequestEmailOutbox, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, seekerJobAlerts, alertChannelDestinations, askDrafts, userFeedback, seekerVerifiedEmployers, openReferralConsents, referrerSearchConsents, referrerSearchExclusions, referralOutcomeReports, referralCircleMembers, referralDrives, referralDriveRoles, seekerAgentControls, passkeyCredentials, referralProofLinks, wallReferrerLinks, verifiedHistoryLinks, referralDriveCoHosts, openReferralInterests, referrerSearchInterests, preAcceptQuestions, dataExports, moderationAppeals, subscriptionCancellationFeedback, trustScoreSnapshots, companyClaimChallenges, seekerAgentDrafts, seekerAgentEvents, bandedReferralBalances, billingInvoices, billingCustomers, companyBonusReports, requestShareLinks, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, referralCalls, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, documentBlobs, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, referrerRequestEmailOutbox, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
@@ -138,7 +138,7 @@ import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, fr
 import { assignJobLevel, creditsForLevel, type JobLevel } from "../shared/jobLevel";
 import { MCP_GRANT_PROVIDER } from "../shared/seekerAgents";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
-import { grantFreeCycleOnValidationTx, openCycleTx, reconcileSeekerWalletTx, rollCycleTx, seekerCycleDue, termOpeningCycle } from "./creditCycles";
+import { freeCreditsLockedFor, grantFreeCycleOnValidationTx, openCycleTx, reconcileSeekerWalletTx, rollCycleTx, seekerCycleDue, termOpeningCycle } from "./creditCycles";
 import { PAID_CREDITS_NEVER_EXPIRE, referralLevelForJobLevel } from "../shared/planFamily";
 import { BUCKET_SOURCES, HIDDEN_LEDGER_KINDS, creditLedgerEntrySchema, type CreditLedgerEntry, type CreditsLedger } from "../shared/creditLedger";
 import { bucketOfLedgerRow } from "../shared/creditSpend";
@@ -1395,7 +1395,7 @@ export async function listMyCompanySuggestions(userId: number) {
 
 export async function listSafetyReportsAdmin(limit = 100) {
   const db = await getDb(); if (!db) return [];
-  const reports = await db.select({ id: safetyReports.id, severity: safetyReports.severity, dueAt: safetyReports.dueAt, reporterUserId: safetyReports.reporterUserId, reason: safetyReports.reason, details: safetyReports.details, referralRequestId: safetyReports.referralRequestId, reportedUserId: safetyReports.reportedUserId, urgent: safetyReports.urgent, status: safetyReports.status, createdAt: safetyReports.createdAt, updatedAt: safetyReports.updatedAt }).from(safetyReports).orderBy(desc(safetyReports.urgent), desc(safetyReports.createdAt)).limit(Math.min(250, Math.max(1, limit)));
+  const reports = await db.select({ id: safetyReports.id, severity: safetyReports.severity, dueAt: safetyReports.dueAt, reporterUserId: safetyReports.reporterUserId, reason: safetyReports.reason, details: safetyReports.details, referralRequestId: safetyReports.referralRequestId, reportedUserId: safetyReports.reportedUserId, callId: safetyReports.callId, urgent: safetyReports.urgent, status: safetyReports.status, createdAt: safetyReports.createdAt, updatedAt: safetyReports.updatedAt }).from(safetyReports).orderBy(desc(safetyReports.urgent), desc(safetyReports.createdAt)).limit(Math.min(250, Math.max(1, limit)));
   // D-535/D-393: a sandbox row stays in the admin queue so it can be dismissed, but the marker is
   // read from the stored account email of the reporter or reported account, never from row text.
   const accountIds = Array.from(new Set(reports.flatMap(report => [report.reporterUserId, report.reportedUserId]).filter((id): id is number => typeof id === "number")));
@@ -1406,11 +1406,34 @@ export async function listSafetyReportsAdmin(limit = 100) {
   }
   const isSandboxReport = (report: { reporterUserId: number; reportedUserId: number | null }) => sandboxAccounts.has(report.reporterUserId) || (report.reportedUserId !== null && sandboxAccounts.has(report.reportedUserId));
   if (!reports.length) return [];
+  // NO-SHOW-decision-evidence (D-1141 (9), issue #4943): a no-show report is decided on the call's
+  // own facts, not the report's prose. Read the linked call and which side proposed it (against the
+  // request's two participants) so the reviewer sees the start time, duration, proposer and both
+  // attendance statements side by side. A report with no call carries nulls, never invented facts.
+  const callIds = Array.from(new Set(reports.map(report => report.callId).filter((id): id is number => typeof id === "number")));
+  const calls = new Map<number, { id: number; referralRequestId: number; proposedByUserId: number; startsAt: Date; minutes: number; seekerAttendance: "pending" | "attended" | "missed"; referrerAttendance: "pending" | "attended" | "missed" }>();
+  if (callIds.length) {
+    const rows = await db.select({ id: referralCalls.id, referralRequestId: referralCalls.referralRequestId, proposedByUserId: referralCalls.proposedByUserId, startsAt: referralCalls.startsAt, minutes: referralCalls.minutes, seekerAttendance: referralCalls.seekerAttendance, referrerAttendance: referralCalls.referrerAttendance }).from(referralCalls).where(inArray(referralCalls.id, callIds));
+    for (const row of rows) calls.set(row.id, row);
+  }
+  const requestIds = Array.from(new Set(Array.from(calls.values()).map(call => call.referralRequestId)));
+  const participants = new Map<number, { jobSeekerId: number; referrerId: number | null }>();
+  if (requestIds.length) {
+    const rows = await db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId }).from(referralRequests).where(inArray(referralRequests.id, requestIds));
+    for (const row of rows) participants.set(row.id, row);
+  }
+  const callFacts = (report: { callId: number | null }) => {
+    const call = report.callId === null ? undefined : calls.get(report.callId);
+    if (!call) return { callId: null, startsAt: null, minutes: null, proposedByUserId: null, proposedBy: null, seekerAttendance: null, referrerAttendance: null };
+    const request = participants.get(call.referralRequestId);
+    const proposedBy = request && call.proposedByUserId === request.jobSeekerId ? "seeker" as const : request && call.proposedByUserId === request.referrerId ? "referrer" as const : null;
+    return { callId: call.id, startsAt: call.startsAt, minutes: call.minutes, proposedByUserId: call.proposedByUserId, proposedBy, seekerAttendance: call.seekerAttendance, referrerAttendance: call.referrerAttendance };
+  };
   let events = new Map() as ReturnType<typeof groupModerationEvents>;
   try { events = groupModerationEvents(await db.select({ reportId: moderationEvents.reportId, actorKind: moderationEvents.actorKind, kind: moderationEvents.kind, note: moderationEvents.note, createdAt: moderationEvents.createdAt }).from(moderationEvents).where(inArray(moderationEvents.reportId, reports.map(report => report.id))) as never); } catch (error) { console.warn("[moderation] could not load events", { name: error instanceof Error ? error.name : "unknown" }); }
   let evidence = new Map() as ReturnType<typeof groupEvidence>;
   try { evidence = groupEvidence(await db.select({ reportId: moderationEvidence.reportId, seq: moderationEvidence.seq, sender: moderationEvidence.sender, body: moderationEvidence.body, sentAt: moderationEvidence.sentAt }).from(moderationEvidence).where(inArray(moderationEvidence.reportId, reports.map(report => report.id)))); } catch (error) { console.warn("[moderation] could not load evidence", { name: error instanceof Error ? error.name : "unknown" }); }
-  return reports.map(report => ({ ...report, sandbox: isSandboxReport(report), events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
+  return reports.map(report => ({ ...report, ...callFacts(report), sandbox: isSandboxReport(report), events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
 }
 
 /** NO-SHOW-ban (D-1131): the facts a decision needs before it moves an account. */
@@ -1623,6 +1646,29 @@ export async function clearUnattachedResumeUploads(ownerId: number) {
     await tx.delete(resumeUploadSessions).where(eq(resumeUploadSessions.ownerId, ownerId));
     return { cleared: attachments.length, fileKeys: attachments.map(item => item.fileKey) };
   });
+}
+
+/**
+ * ASK-resume-remove (D-1263): delete one of the owner's own resume attachments and return the
+ * storage key (and the ask it was attached to, if any) so the route can remove the stored object.
+ * Owner-scoped: another person's row or a missing id returns undefined. Never touches the ask.
+ */
+export async function removeOwnedReferralAttachment(ownerId: number, attachmentId: number) {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  return db.transaction(async tx => {
+    const rows = await tx.select({ id: referralAttachments.id, fileKey: referralAttachments.fileKey, referralRequestId: referralAttachments.referralRequestId })
+      .from(referralAttachments).where(and(eq(referralAttachments.id, attachmentId), eq(referralAttachments.ownerId, ownerId))).limit(1);
+    const row = rows[0];
+    if (!row) return undefined;
+    await tx.delete(referralAttachments).where(and(eq(referralAttachments.id, attachmentId), eq(referralAttachments.ownerId, ownerId)));
+    return { fileKey: row.fileKey, referralRequestId: row.referralRequestId ?? null };
+  });
+}
+
+/** ASK-resume-remove (D-1263): the DB storage fallback's object delete, keyed like storagePut. */
+export async function deleteDocumentBlob(fileKey: string) {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  await db.delete(documentBlobs).where(eq(documentBlobs.fileKey, fileKey));
 }
 
 export async function exportUserData(userId: number) {
@@ -3168,6 +3214,29 @@ export async function createPreparedCompanyReferralRequestInTx(tx: LedgerTx, han
   return runCompanyReferralRequestTx(tx, userId, input, prepared);
 }
 
+/** A deadlocked or lock-wait-lost create transaction rolled back whole, so one bounded retry re-reads committed
+ * state; the idempotency key and wallet lock still decide a replay (ASK-concurrent-send-deadlock, D-1261). */
+function isCreateLockConflict(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object" && !seen.has(current); depth += 1) {
+    seen.add(current);
+    const typed = current as { code?: unknown; errno?: unknown; cause?: unknown };
+    if (typed.code === "ER_LOCK_DEADLOCK" || typed.errno === 1213 || typed.code === "ER_LOCK_WAIT_TIMEOUT" || typed.errno === 1205) return true;
+    current = typed.cause;
+  }
+  return false;
+}
+
+async function withCreateLockRetry<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isCreateLockConflict(error)) throw error;
+    return operation();
+  }
+}
+
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
   if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
   if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
@@ -3180,7 +3249,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
   // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
   await assertNotOwnEmployer(drizzleOwnEmployerStore(realDb), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
   if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
-  return realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared));
+  return withCreateLockRetry(() => realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared)));
 }
 
 async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: CreateCompanyReferralInput, prepared: PreparedCompanyReferralRequest) {
@@ -4279,6 +4348,15 @@ export async function listJobSeekerCompanyReferrals(userId: number) {
   // FIRSTVISIT-inbox-alerts: latest anonymous pass time per request (time only, never who passed).
   const passRows = rows.length ? await db.select({ referralRequestId: referralRequestPasses.referralRequestId, createdAt: referralRequestPasses.createdAt }).from(referralRequestPasses).where(inArray(referralRequestPasses.referralRequestId, rows.map(row => row.id))) : [];
   const passedAtByRequestId = latestPassTimes(passRows);
+  // ASK-resume-remove (D-1263): the seeker's own attached resumes, so their conversation can show and remove one.
+  const attachmentRows = rows.length ? await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, referralRequestId: referralAttachments.referralRequestId }).from(referralAttachments).where(and(eq(referralAttachments.ownerId, userId), inArray(referralAttachments.referralRequestId, rows.map(row => row.id)))) : [];
+  const attachmentsByRequestId = new Map<number, Array<{ id: number; fileName: string }>>();
+  for (const attachment of attachmentRows) {
+    if (attachment.referralRequestId === null) continue;
+    const list = attachmentsByRequestId.get(attachment.referralRequestId) ?? [];
+    list.push({ id: attachment.id, fileName: attachment.fileName });
+    attachmentsByRequestId.set(attachment.referralRequestId, list);
+  }
   // Identity reveal (queue task 14): once a referrer has accepted, the seeker sees their name and title.
   const revealIds = Array.from(new Set(rows.filter(row => row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status)).map(row => row.referrerId as number)));
   const revealed = new Map<number, { name: string | null; title: string | null }>();
@@ -4297,7 +4375,7 @@ export async function listJobSeekerCompanyReferrals(userId: number) {
   const awaitingIds = new Set(reconfirmEvents.filter(event => event.action === "reconfirm_requested" && !confirmedIds.has(event.requestId)).map(event => event.requestId));
   try { held = await listHeldForReferrerIds(db, rows); }
   catch (error) { console.warn("[requests] held flag skipped", { name: error instanceof Error ? error.name : "unknown" }); captureServerError(error, { area: "seeker_requests_held_flag" }); }
-  return rows.map(row => ({ ...row, awaitingReconfirm: awaitingIds.has(row.id), heldForReferrer: held.personalLink.has(row.id), unclaimedAssignment: held.personalLink.has(row.id) || held.queueAllocation.has(row.id), passedAt: passedAtByRequestId.get(row.id) ?? null, referrerName: row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status) ? revealed.get(row.referrerId)?.name ?? null : null, referrerTitle: row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status) ? revealed.get(row.referrerId)?.title ?? null : null, queueStatus: row.referrerId && row.status === "pending" ? "available_for_review" as const : row.waitingForCoverage ? (row.coverageHeldAt !== null ? "held_for_credit" as const : "waiting_for_coverage" as const) : null, unreadMessageCount: unreadByRequestId.get(row.id) ?? 0 }));
+  return rows.map(row => ({ ...row, awaitingReconfirm: awaitingIds.has(row.id), heldForReferrer: held.personalLink.has(row.id), unclaimedAssignment: held.personalLink.has(row.id) || held.queueAllocation.has(row.id), passedAt: passedAtByRequestId.get(row.id) ?? null, referrerName: row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status) ? revealed.get(row.referrerId)?.name ?? null : null, referrerTitle: row.referrerId !== null && REFERRER_REVEALED_STATUSES.includes(row.status) ? revealed.get(row.referrerId)?.title ?? null : null, queueStatus: row.referrerId && row.status === "pending" ? "available_for_review" as const : row.waitingForCoverage ? (row.coverageHeldAt !== null ? "held_for_credit" as const : "waiting_for_coverage" as const) : null, unreadMessageCount: unreadByRequestId.get(row.id) ?? 0, attachments: attachmentsByRequestId.get(row.id) ?? [] }));
 }
 
 /**
@@ -5424,6 +5502,9 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   const accepted = acceptedOpen || acceptedAndClosed;
   if (row.status !== "pending" && !accepted) return undefined;
   const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
+  // ASK-resume-remove (D-1263): the seeker removed a resume from this ask; the accepted view says so.
+  const resumeRemoved = accepted && (await db.select({ id: operationalActivityLogs.id }).from(operationalActivityLogs)
+    .where(and(eq(operationalActivityLogs.action, "document.removed"), eq(operationalActivityLogs.resourceType, "referral_request"), eq(operationalActivityLogs.resourceId, String(requestId)))).limit(1)).length > 0;
   // REFER-honest-vouch: the accepting account's own answer, from its latest genuine acceptance (never an extension's
   // event, never another account's). Read only once accepted; legacy null stays unanswered.
   let vouchBasis: VouchBasis | null = null;
@@ -5464,7 +5545,7 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   }
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis } : {}) };
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
 }
 
 export async function createReferralAttachment(ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) {
@@ -5712,7 +5793,7 @@ export async function getApprovedReferralProgressStatus(userId: number, requestI
   return { status: request[0].status as ReferralStatus, referenceId: event?.referenceId ?? null };
 }
 
-export type PrivateReferralShareCard = { shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean };
+export type PrivateReferralShareCard = { shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean; created: boolean };
 
 async function getAuthorizedReferralShareCardRequest(userId: number, requestId: number) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
@@ -5726,12 +5807,44 @@ async function getAuthorizedReferralShareCardRequest(userId: number, requestId: 
   return { db, request };
 }
 
+/**
+ * D-1250 (2)(b): the active token is kept on every call, so copying again never kills a link already posted.
+ * A new token is issued only when no card exists or the card was turned off, which keeps a turned-off link dead.
+ * `created` tells the route whether to answer 201 (new link) or 200 (reused link).
+ */
 export async function getOrCreateReferralShareCard(userId: number, requestId: number): Promise<PrivateReferralShareCard> {
   const { db, request } = await getAuthorizedReferralShareCardRequest(userId, requestId);
+  const where = and(eq(referralShareCards.referralRequestId, request.id), eq(referralShareCards.createdByUserId, userId));
+  const readCard = async () => (await db.select({ shareToken: referralShareCards.shareToken, isActive: referralShareCards.isActive }).from(referralShareCards).where(where).limit(1))[0];
+  const base = { companyDomain: request.companyDomain, status: request.status as ReferralStatus };
+  const existing = await readCard();
+  if (existing?.isActive) return { shareToken: existing.shareToken, isActive: true, ...base, created: false };
   const shareToken = randomUUID().replace(/-/g, "");
-  await db.insert(referralShareCards).values({ referralRequestId: request.id, createdByUserId: userId, shareToken, isActive: true }).onDuplicateKeyUpdate({ set: { shareToken, isActive: true, revokedAt: null } });
-  const card = await db.select({ shareToken: referralShareCards.shareToken, isActive: referralShareCards.isActive }).from(referralShareCards).where(and(eq(referralShareCards.referralRequestId, request.id), eq(referralShareCards.createdByUserId, userId))).limit(1);
-  return { shareToken: card[0].shareToken, isActive: card[0].isActive, companyDomain: request.companyDomain, status: request.status as ReferralStatus };
+  if (existing) {
+    const reactivated = await db.update(referralShareCards).set({ shareToken, isActive: true, revokedAt: null }).where(and(where, eq(referralShareCards.isActive, false)));
+    if (Number(reactivated[0].affectedRows) > 0) return { shareToken, isActive: true, ...base, created: true };
+    // A concurrent call revived the card while this one ran: reuse the active token it stored.
+    const active = await readCard();
+    if (active?.isActive) return { shareToken: active.shareToken, isActive: true, ...base, created: false };
+    throw new Error("We could not make your share link. Try again in a moment");
+  }
+  try {
+    await db.insert(referralShareCards).values({ referralRequestId: request.id, createdByUserId: userId, shareToken, isActive: true });
+    return { shareToken, isActive: true, ...base, created: true };
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+    // A concurrent create won the unique (request, user) key: reuse the active token it stored.
+    const active = await readCard();
+    if (active?.isActive) return { shareToken: active.shareToken, isActive: true, ...base, created: false };
+    throw error;
+  }
+}
+
+/** The signed-in participant's own link state, without exposing the token or any request detail. */
+export async function getReferralShareCardState(userId: number, requestId: number): Promise<{ active: boolean; shareToken: string | null }> {
+  const { db, request } = await getAuthorizedReferralShareCardRequest(userId, requestId);
+  const card = (await db.select({ shareToken: referralShareCards.shareToken, isActive: referralShareCards.isActive }).from(referralShareCards).where(and(eq(referralShareCards.referralRequestId, request.id), eq(referralShareCards.createdByUserId, userId))).limit(1))[0];
+  return card?.isActive ? { active: true, shareToken: card.shareToken } : { active: false, shareToken: null };
 }
 
 export async function revokeReferralShareCard(userId: number, requestId: number) {
@@ -6355,9 +6468,9 @@ function creditSummaryFromWallet(wallet: typeof tokenBalances.$inferSelect, prom
     subscriptionStatus: wallet.subscriptionStatus ?? null,
     subscriptionCurrentTermEnd: wallet.subscriptionCurrentTermEnd ?? null,
     cardValidated: wallet.role === "job_seeker" && wallet.cardValidatedAt != null,
-    // D-127: the sign-up card-validation gate is retired; the field stays on the
-    // payload for older clients and is always false.
-    freeCreditsLocked: false,
+    // D-1259: locked only while the verified-card switch is on for a Free,
+    // unvalidated job seeker with no allowance (see freeCreditsLockedFor).
+    freeCreditsLocked: freeCreditsLockedFor(wallet),
   };
 }
 

@@ -2,14 +2,14 @@
 // P1-deploy-green-gate (#748): no production migration or deployment starts until the CI
 // workflow has passed on the exact commit being released. On Oct 27 main 2dcea864 migrated
 // and deployed while its CI failed; these tests pin every path that must now refuse it.
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, unitProblem } from "./require-green-release.mjs";
+import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -1278,9 +1278,9 @@ describe("the workflow reports a lightened commit as skipped", () => {
   it("publishes suite_ran from the classifier on the unit shard", () => {
     expect(ci).toMatch(/outputs:\n\s+suite_ran: \$\{\{ steps\.classify\.outputs\.docs_only != 'true'/);
   });
-  it("skips the required aggregate when the suite did not run, and keeps the fail-closed result check", () => {
+  it("skips the required aggregate only when no shard failed and the suite did not run, and keeps the fail-closed result check", () => {
     const aggregate = ci.slice(ci.indexOf("  test:\n"), ci.indexOf("  build:\n"));
-    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && needs\.test-shard\.outputs\.suite_ran == 'true' \}\}/);
+    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && \(needs\.test-shard\.result != 'success' \|\| needs\.test-shard\.outputs\.suite_ran == 'true'\) \}\}/);
     expect(aggregate).toContain('if [ "$SHARDS" != "success" ]');
   });
 });
@@ -1338,5 +1338,152 @@ describe("requestMeasurement", () => {
   it("lets a failed dispatch surface so the refusal can say it could not ask", async () => {
     const gh = { mainTip: async () => NEWER, ciDispatches: async () => [], dispatchCi: async () => { throw new Error("HTTP 403 dispatching ci.yml on main"); } };
     await expect(requestMeasurement({ gh })).rejects.toThrow("HTTP 403");
+  });
+});
+
+// ── REL-api-schema-skew (D-1258) ─────────────────────────────────────────────
+// On 25 Dec 2026 the live API shipped `lastSeenAt` on every job row while the Pages function ran from
+// an older commit whose shared `jobsResultsJobSchema` ends in `.strict()`: every job URL answered the
+// landing page for about twenty minutes. These pin the web deploy's pre-publish refusal.
+const SCHEMA_SKEW_READER = 'import { jobsResultsJobSchema } from "../../shared/jobsResults";\nexport const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });';
+const schemaSkewJobsResults = (strict: boolean) => `import { catalogJobSchema } from "./jobCatalog";
+export const jobsResultsJobSchema = catalogJobSchema.omit({ companyId: true }).extend({
+  companySlug: z.string(),
+})${strict ? ".strict()" : ".passthrough()"};`;
+const schemaSkewJobCatalog = (strict: boolean, withLastSeenAt: boolean) => `import { z } from "zod";
+export const catalogJobSchema = z
+  .object({
+    id: z.number().int().positive(),
+    companyId: z.number().int().positive(),
+    title: z.string(),${withLastSeenAt ? "\n    lastSeenAt: z.string().datetime().nullable().optional()," : ""}
+  })
+  ${strict ? ".strict()" : ".passthrough()"};`;
+const schemaSkewFiles = ({ tolerant = false, apiAddsField = true } = {}) => {
+  const strict = !tolerant;
+  const web: Record<string, string> = {
+    "functions/jobs/[id].ts": SCHEMA_SKEW_READER,
+    "shared/jobsResults.ts": schemaSkewJobsResults(strict),
+    "shared/jobCatalog.ts": schemaSkewJobCatalog(strict, false),
+    "shared/unrelated.ts": 'import { z } from "zod";\nexport const unrelatedSchema = z.object({ id: z.string() }).strict();',
+  };
+  return { web, api: { ...web, "shared/jobCatalog.ts": schemaSkewJobCatalog(strict, apiAddsField) } };
+};
+
+describe("REL-api-schema-skew: a web deploy refuses a shared schema its Pages functions would reject", () => {
+  const judge = (web: Record<string, string>, api: Record<string, string>, webSha = T, apiSha = NEWER) =>
+    schemaSkewProblem({ webSha, apiSha, webPaths: Object.keys(web), apiPaths: Object.keys(api), readText: (sha: string, file: string) => (sha === webSha ? web : api)[file] ?? null });
+
+  it("refuses when a strict schema the Pages functions read gains a field in the API commit", () => {
+    const { web, api } = schemaSkewFiles();
+    const reason = judge(web, api);
+    expect(reason).toEqual(expect.any(String));
+    expect(reason).toContain("REL-api-schema-skew");
+    expect(reason).toContain(T);
+    expect(reason).toContain(NEWER);
+    expect(reason).toContain("shared/jobCatalog.ts");
+    expect(reason).toMatch(/lastSeenAt/);
+  });
+
+  it("passes the same change when the boundary tolerates unknown fields", () => {
+    const { web, api } = schemaSkewFiles({ tolerant: true });
+    expect(judge(web, api)).toBeNull();
+  });
+
+  it("passes an unrelated shared change that the Pages functions do not import", () => {
+    const { web } = schemaSkewFiles();
+    const api = { ...web, "shared/unrelated.ts": 'import { z } from "zod";\nexport const unrelatedSchema = z.object({ id: z.string(), added: z.string() }).strict();' };
+    expect(judge(web, api)).toBeNull();
+  });
+
+  it("passes a changed shared module when the API commit adds no field to a strict schema", () => {
+    const { web } = schemaSkewFiles();
+    const api = { ...web, "shared/jobCatalog.ts": `${web["shared/jobCatalog.ts"]}\n// comment-only API change` };
+    expect(judge(web, api)).toBeNull();
+  });
+
+  it("passes immediately when the API and web commits are the same", () => {
+    const { web } = schemaSkewFiles();
+    expect(judge(web, web, T, T)).toBeNull();
+  });
+});
+
+describe("require-green-release.mjs --schema-skew as a process", () => {
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const write = (dir: string, files: Record<string, string>) => {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), content);
+    }
+  };
+  const runSkew = (cwd: string, webSha: string, env: Record<string, string>) => new Promise<{ code: number | null; out: string }>(resolve => {
+    const child = spawn(process.execPath, [path.join(root, "scripts/require-green-release.mjs"), "--schema-skew", "--web-sha", webSha], {
+      cwd, env: { PATH: process.env.PATH ?? "", SCHEMA_SKEW_READ_INTERVAL_SECONDS: "0.01", ...env },
+    });
+    let out = "";
+    child.stdout.on("data", d => { out += d; });
+    child.stderr.on("data", d => { out += d; });
+    child.on("close", code => resolve({ code, out }));
+  });
+
+  it("refuses a skewed pair with both commits, the file and the field, and passes when the API matches", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
+    git(dir, "init", "-q");
+    git(dir, "config", "user.email", "test@example.invalid");
+    git(dir, "config", "user.name", "Test");
+    write(dir, schemaSkewFiles({ apiAddsField: false }).web);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "web");
+    const webSha = git(dir, "rev-parse", "HEAD");
+    write(dir, { "shared/jobCatalog.ts": schemaSkewJobCatalog(true, true) });
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "api");
+    const apiSha = git(dir, "rev-parse", "HEAD");
+    let liveSha = apiSha;
+    const s = await serve(url => (url.pathname === "/api/health/ready" ? { ok: true, state: "ready", service: "skipwait-api", commitSha: liveSha } : undefined));
+    try {
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base });
+      expect(refused.code).toBe(1);
+      for (const part of ["REL-api-schema-skew", webSha, apiSha, "shared/jobCatalog.ts", "lastSeenAt"]) expect(refused.out).toContain(part);
+      liveSha = webSha;
+      const passed = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base });
+      expect(passed.code).toBe(0);
+      expect(passed.out).toContain("REL-api-schema-skew PASS");
+    } finally { s.close(); }
+  });
+
+  it("fails closed when the live API commit cannot be read", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
+    git(dir, "init", "-q");
+    git(dir, "config", "user.email", "test@example.invalid");
+    git(dir, "config", "user.name", "Test");
+    write(dir, schemaSkewFiles({ apiAddsField: false }).web);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "web");
+    const webSha = git(dir, "rev-parse", "HEAD");
+    const s = await serve(() => ({ ok: false, state: "degraded", service: "skipwait-api" }));
+    try {
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base });
+      expect(refused.code).toBe(1);
+      expect(refused.out).toContain("REL-api-schema-skew");
+      expect(refused.out).toMatch(/live API commit could not be read/);
+    } finally { s.close(); }
+  });
+});
+
+describe("deploy-pages.yml shared-schema skew guard", () => {
+  const wf = workflow("deploy-pages.yml");
+
+  it("runs before the production publish, compares the web build with the live API and names the file on refusal", () => {
+    const steps = wf.steps("deploy");
+    const skew = steps.findIndex(s => s.name.includes("shared-schema skew"));
+    const publish = steps.findIndex(s => has(s, /npx wrangler pages deploy dist\/public --project-name skipwait --branch main/));
+    expect(skew).toBeGreaterThanOrEqual(0);
+    expect(publish).toBeGreaterThan(skew);
+    const body = steps[skew].body.join("\n");
+    expect(body).toContain('require-green-release.mjs" --schema-skew');
+    expect(body).toContain("WEB_SHA: ${{ steps.target.outputs.sha }}");
+    const record = steps.findIndex(s => has(s, /steps\.schema-skew\.outcome == 'failure'/));
+    expect(record).toBeGreaterThan(skew);
+    expect(steps[record].body.join("\n")).toContain("REL-api-schema-skew");
   });
 });

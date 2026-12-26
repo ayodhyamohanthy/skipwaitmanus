@@ -25,6 +25,16 @@ export async function rollCycleTx(tx: LedgerTx, input: { wallet: WalletRow; next
   return openCycleTx(tx, { userId: input.wallet.userId, role: input.wallet.role, next: input.next, plan: input.plan, subscriptionId: input.subscriptionId, cardValidatedAt: input.wallet.cardValidatedAt });
 }
 
+/**
+ * D-1259: the single on/off locked predicate for both the account summary and
+ * the support wallet. True only while FREE_CREDITS_REQUIRE_CARD_VALIDATION is
+ * on and a Free job_seeker has no cardValidatedAt and no monthly allowance
+ * (a locked cycle); off, paid, validated or already-granted all read false.
+ */
+export function freeCreditsLockedFor(wallet: Pick<WalletRow, "role" | "plan" | "cardValidatedAt" | "monthlyAllowance">): boolean {
+  return freeCreditsRequireCardValidation() && wallet.role === "job_seeker" && wallet.plan === "free" && wallet.cardValidatedAt == null && wallet.monthlyAllowance === 0;
+}
+
 /** Carries or expires what the wallet's current cycle left unspent (see rollCycleTx). */
 async function closeCycleTx(tx: LedgerTx, input: { wallet: WalletRow; subscriptionId: string | null; now: Date }): Promise<void> {
   const { wallet, now } = input;
@@ -64,13 +74,14 @@ async function planGrantRecordedTx(tx: LedgerTx, userId: number, role: WalletRol
 export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: WalletRole; next: { startsAt: Date; key: string }; plan: string; subscriptionId: string | null; cardValidatedAt?: Date | null }): Promise<CyclePatch> {
   const { userId, role, next } = input;
   let allowance = cycleRulesFor(input.plan, role).creditsPerMonth;
-  // D-079: with FREE_CREDITS_REQUIRE_CARD_VALIDATION on, a Free seeker cycle
-  // opens locked (no plan_grant row) until the provider confirms a card;
-  // grantFreeCycleOnValidationTx grants the same month later under the same key.
-  // The wallet patch matches the once-per-month shape the code already handles.
-  // D-127 (supersedes D-079): free monthly credits are never gated on card
-  // validation at sign-up; validation happens at first purchase instead.
-  // The D-079 flag is retired and intentionally not read here.
+  // D-1259 restores the D-079 gate under the existing switch: with
+  // FREE_CREDITS_REQUIRE_CARD_VALIDATION on, a Free job_seeker cycle with no
+  // confirmed card opens locked (allowance 0, no plan_grant row) until a
+  // provider validation grants the same month once. With the switch off,
+  // D-127's sign-up allowance is unchanged; paid plans and other roles are
+  // never gated here.
+  const cardLocked = freeCreditsRequireCardValidation() && !input.subscriptionId && role === "job_seeker" && input.plan === "free" && input.cardValidatedAt == null;
+  if (cardLocked) return { monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: next.key };
   if (allowance > 0) {
     const cycleId = input.subscriptionId ? digest(input.subscriptionId, next.startsAt.toISOString()) : digest("free", next.key);
     const idempotencyKey = `plan-cycle:${cycleId}`;

@@ -7,6 +7,7 @@ import { demandHelpLine } from "../../shared/companyDemand";
 import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
 import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { jobPostingValidThrough } from "../../shared/jobPostingValidity";
 import { jobDescriptionResponseSchema, type JobDescriptionBlock, type JobDescriptionResponse } from "../../shared/jobDescription";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
 import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
@@ -22,7 +23,25 @@ const SITE = "https://skipwait.me";
  */
 export const JOB_PAGE_SHELL_PATH = "/jobs-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
+/**
+ * SEO-tolerant-boundary (#5580): a page function is a consumer of the API, and a consumer ignores what it
+ * does not know. The API payload is validated by a schema that ends in .strict(), which is right inside one
+ * service where both sides ship together and wrong across a deploy boundary: on 25 Dec 2026 the API began
+ * returning `lastSeenAt` while the deployed page function was built before that field existed, .strict()
+ * rejected the answer, and every job URL served the fallback for twenty minutes.
+ *
+ * The unknown keys are dropped here, before the real schema runs, so every field this page actually uses is
+ * still validated exactly as before. A payload missing or misspelling a field it needs still fails.
+ *
+ * z.preprocess, not a transform that parses: a transform throws, and a throw here escapes the read as an
+ * exception rather than a failed parse, which is not how anything else in this function fails.
+ */
+const JOB_FIELDS = new Set(Object.keys(jobsResultsJobSchema.shape));
+function knownJobFields(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => JOB_FIELDS.has(key)));
+}
+const JOB_READ_SCHEMA = z.object({ job: z.preprocess(knownJobFields, jobsResultsJobSchema) });
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
@@ -146,7 +165,17 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
 export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
-  if (addresses.length === 0) return null;
+  // SEO-remote-jobposting (owner, 26 Dec 2026): a 100% remote posting is not a posting with an unknown location, it is
+  // one whose location is "anywhere we may hire", and the schema has a shape for it. Google Search Central, JobPosting
+  // structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of the time,
+  // you must use jobLocationType"; "The jobLocation property isn't required if applicantLocationRequirements is
+  // present"; "At least one country is required". The country is the posting's own - the board's stated country, kept
+  // in locations or rawLocation by the reader - and a posting that names none still emits nothing, because a country we
+  // cannot source is a claim we cannot support. D-871 is unchanged for every posting that is not remote.
+  const remoteAddresses = addresses.length === 0 && job.workMode === "remote"
+    ? postalAddresses([...(job.rawLocation ? [job.rawLocation] : []), ...job.locations])
+    : [];
+  if (addresses.length === 0 && remoteAddresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
   const salary = job.postedSalary;
@@ -159,12 +188,22 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
     description: jobPageSnippet(job),
     directApply: false,
-    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
+  // A remote posting carries no jobLocation: the spec does not require it when applicantLocationRequirements is there,
+  // and a place we cannot name is what D-871 refused to invent in the first place.
+  if (addresses.length > 0) posting.jobLocation = addresses.map(address => ({ "@type": "Place", address }));
   if (posted) posting.datePosted = posted;
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
+  // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
+  // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
+  // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
+  // JOBS-full-read: derived from the last full read that returned this posting, never from lastSeenAt, which a 304
+  // moves. A posting whose board has only answered 304 since the column existed has no full read and emits no date.
+  const validThrough = jobPostingValidThrough(job.lastFullReadAt, posted);
+  if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
-    posting.applicantLocationRequirements = applicantCountries(addresses);
+    posting.applicantLocationRequirements = applicantCountries(addresses.length > 0 ? addresses : remoteAddresses);
   }
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {
@@ -180,6 +219,46 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     };
   }
   return posting;
+}
+
+/** PERF-job-page-perf (D-1233): the rules of the app stylesheet that the served job snapshot uses to paint.
+ * The snapshot is the LCP, so it must not wait for the 42 KiB app stylesheet (render-blocking, ~750 ms on 4G).
+ * Kept in the function rather than in a build asset so the Pages Function can inline it into the served head;
+ * every class jobPageMarkup or the build can emit for the snapshot is covered (jobDescription.test.tsx pins them). */
+const JOB_PAGE_CRITICAL_CSS = [
+  ':root{--g-canvas:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-font-sans:"Instrument Sans",system-ui,sans-serif;--spacing:.25rem}',
+  'html{background:var(--g-canvas);font-family:var(--g-font-sans);line-height:1.5;-webkit-text-size-adjust:100%;scroll-behavior:smooth}',
+  'body{margin:0;min-width:320px;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);letter-spacing:0}',
+  'h1,h2,h3,h4,h5{font-size:inherit;font-weight:inherit}',
+  'h1,h2{font-family:var(--g-font-sans);font-weight:600}',
+  'h1,h2,h3,h4,h5,p,ol,ul{margin:0;padding:0}',
+  'a{color:inherit;text-decoration:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+  'ol,ul{list-style:none}',
+  '.mt-2{margin-top:calc(var(--spacing)*2)}',
+  '.mt-3{margin-top:calc(var(--spacing)*3)}',
+  '.mt-5{margin-top:calc(var(--spacing)*5)}',
+  '.grid{display:grid}',
+  '.gap-1\\.5{gap:calc(var(--spacing)*1.5)}',
+  '.pl-5{padding-left:calc(var(--spacing)*5)}',
+  '.whitespace-pre-wrap{white-space:pre-wrap}',
+  '.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}',
+  '.text-g-body{font-size:16px;line-height:24px;letter-spacing:0;font-weight:400}',
+  '.text-g-label{font-size:14px;line-height:20px;letter-spacing:.01em;font-weight:600}',
+  '.text-g-ink{color:var(--g-ink)}',
+  '.text-g-ink-2{color:var(--g-ink-2)}',
+  '.list-decimal{list-style-type:decimal}',
+  '.list-disc{list-style-type:disc}',
+].join("");
+
+/** Inline the snapshot's critical CSS in place of the render-blocking app stylesheet link, and load the sheet
+ * asynchronously; without JS the noscript link still delivers it. Returns the shell unchanged when it has no
+ * stylesheet link (tests and non-page shells). */
+function withCriticalJobStyles(html: string): string {
+  return html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)"\s*\/?>/, (_, href: string) =>
+    `<style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style>`
+    + `<link rel="preload" as="style" href="${href}" />`
+    + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`
+    + `<noscript><link rel="stylesheet" href="${href}" /></noscript>`);
 }
 
 /** Rewrite the app shell for one job: title, description, canonical, share tags, JobPosting data and body. */
@@ -203,7 +282,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
   const preloads = `<script type="application/json" data-skipwait-job-page>${safeJson(job)}</script>`
     + (description === null ? "" : `<script type="application/json" data-skipwait-job-description>${safeJson(description)}</script>`);
   const headScripts = preloads + (jsonLd === null ? "" : `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script>`);
-  return html.replace("</head>", () => `${headScripts}</head>`);
+  return withCriticalJobStyles(html).replace("</head>", () => `${headScripts}</head>`);
 }
 
 function notFoundDocument(shell: string | null): string {
@@ -231,19 +310,54 @@ async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPag
 /** PERF-job-page-description-lcp (D-1214): one bounded best-effort read of the job's full description.
  * A failure, timeout or malformed answer returns null and the page keeps the snippet; it never breaks the page. */
 const DESCRIPTION_READ_TIMEOUT_MS = 2000;
+/** PERF-jobs-description-cache (owner, 26 Dec 2026): the copy of the last good answer, kept per job URL. */
+const DESCRIPTION_COPY_MAX_AGE_S = 3600;
+/** The edge cache's shape, typed here so this function needs no runtime-specific ambient types. */
+type DescriptionCache = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+function descriptionCache(): DescriptionCache | undefined {
+  try { return (globalThis as unknown as { caches?: { default?: DescriptionCache } }).caches?.default; } catch { return undefined; }
+}
+/**
+ * One in twenty job pages used to be served with no description at all: the read above is bounded at 2s and returns
+ * null when it is exceeded, and the page then renders the snippet only. Measured 26 Dec 2026 by sampling 20
+ * cache-busted loads: 19 at 72,596 bytes carrying the description, 1 at 57,673 bytes carrying none, and for that
+ * load the description only arrives from the client fetch - the shape of the worst LCP run on this page.
+ *
+ * So the last good answer for a job URL is kept at the edge and served when this read is slow or fails. A stale
+ * description the API itself published is a far better page than no description, and a copy that cannot be read
+ * simply falls through to today's behaviour.
+ */
 async function readDescription(api: Fetcher | undefined, url: string): Promise<JobDescriptionResponse | null> {
+  const cache = descriptionCache();
   try {
     const init: RequestInit = {
       headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
       signal: AbortSignal.timeout(DESCRIPTION_READ_TIMEOUT_MS),
     };
     const response = await (api ? api.fetch(url, init) : fetch(url, init));
-    if (!response.ok) return null;
-    const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+    if (response.ok) {
+      const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
+      if (parsed.success) {
+        try {
+          void cache?.put(new Request(url), new Response(JSON.stringify(parsed.data), {
+            headers: { "content-type": "application/json", "cache-control": `max-age=${DESCRIPTION_COPY_MAX_AGE_S}` },
+          }));
+        } catch { /* the copy is an optimisation, never a failure */ }
+        return parsed.data;
+      }
+    }
+  } catch { /* fall through to the copy */ }
+  try {
+    const copy = await cache?.match(new Request(url));
+    if (copy) {
+      const parsed = jobDescriptionResponseSchema.safeParse(await copy.json());
+      if (parsed.success) return parsed.data;
+    }
+  } catch { /* nothing cached */ }
+  return null;
 }
 
 const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;

@@ -309,7 +309,7 @@ run, real production baseline, scheduled delivery, activation or canonical
 journey is claimed. Exact required CI remains mandatory on this integrated head.
 
 
-## GROWTH-perf-budget execution (D-451, checked through D-478)
+## GROWTH-perf-budget execution (D-451, checked through D-1290)
 
 **Human:** a seeker cold-loads search or My Requests, or a busy referrer opens
 Home, Queue or Inbox, and waits to know whether there is useful content. They
@@ -333,7 +333,7 @@ The bounded scope is `scripts/perf-budget.mjs`, `scripts/perfBudget.test.ts`,
 `e2e/perfBudget.e2e.ts`, `e2e/perfBudgetReady.ts`,
 `scripts/perfBudgetReady.test.ts`, `.github/workflows/ci.yml`, this packet and
 only this row's sync/status/handoff note in `docs/plans/assignments.json`. D-451 remains
-the authority; checking through D-478 changes no policy, ownership or queue order.
+the authority; checking through D-1290 changes no policy, ownership or queue order.
 
 1. Measure cold navigation to the real data-ready page on exactly six routes:
    public `/` and `/explore`; seeker `/requests`; referrer `/referrer-home`,
@@ -489,6 +489,44 @@ other registry rows/order/metadata and main's newer statuses are preserved.
 Required exact CI, the actual composed browser benchmark and release acceptance
 remain pending; no local MySQL/browser bootstrap or full unit suite was repeated.
 
+### Re-sync, December 26, 2026 (through D-1290)
+
+**D-1285** (26 Dec, unblock ruling) answers this row's block: the block is valid
+and the prepared `PERF_BUDGET_MODE = "enforce"` change cannot land while every
+valid main CI sample still shows six overruns. Newest green main sample:
+[run 51894806321](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51894806321),
+source `b31b8b212`: home 4118.9, explore 3321.6, requests 2939.5, referrer-home
+3615, queue 3533.8, inbox 3963 ms against 2500 ms. The row stays `todo` on
+`agent/queue/growth-perf-budget-enforce-20261224` with `dependsOn:
+["PERF-phone-budget-2500-next"]`; no `'enforce'` pull request until a matching
+valid CI sample shows all six routes at or under 2500 ms. The dependency moves
+to the fresh carrier `agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226`
+(D-373 (6), D-1209) because PR #5653 merged (`307ef53e8`) with issue #2239 and
+all six overruns still open. The block is cleared; no runtime, owns, threshold,
+mode or queue-order change.
+
+Newer decisions checked that do not change this row:
+
+- **D-1247** (unblock of `PERF-phone-budget-2500-next`): confirms that
+  dependency's remaining leg is the build — a matching valid CI sample meeting
+  2500 ms on all six routes, then close #2239. It moves the dependency's
+  carrier, not this row's contract.
+- **D-1209** (D-986 carrier rule): already applied in the December 24 notes
+  above; the fresh dependency carrier moved under D-1285 is the same rule.
+- **D-1168** (`EXPLORE-real-device-paint`), **D-1280**
+  (`EXPLORE-snapshot-copy`), **D-1179** (`INSTALL-success-before-mount`) and
+  **D-1237** (`QUALITY-unmeasured-lines`): each names this row or its
+  dependency only as an adjacent owner; none changes this row's budget, six
+  routes, mode, scope or acceptance. D-1237 may later add an INP trace under
+  its own row in `scripts/perf-budget.mjs`; that does not alter this contract.
+- Process-only rulings (for example **D-1275** and **D-1289**, decision ids at
+  land; **D-1127**, no approval waits): no product, scope or queue-order
+  change.
+
+`D-451` remains the authority; `PERF_BUDGET_MODE` stays `"report"` on main.
+Item 13 stays unchecked until a zero-overrun CI sample and the protected
+`'enforce'` change land.
+
 ## Status
 
 - GROWTH-activation-metric: make-green — ZCode GPT-6.1 Sol · c990 — 2026-12-11 — retained [PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251), integrating main `e9cdb37f1`; checked through D-512 with no scope change; #2383/main CI 48304916484 dependency clearance retained. D-480 CLI/history and prior proofs preserved; 116 focused tests / 5 files pass; exact required CI and landing pending; no real baseline or activation.
@@ -508,3 +546,7 @@ remain pending; no local MySQL/browser bootstrap or full unit suite was repeated
 - JOURNEY-referrer-10: in progress — GPT-6.1 Sol · 173e — 2026-12-07 — [retained closure-run summary and entry evidence](../../design/goal-ui/captures/journey-referrer-10/acceptance-2026-12-07-173e/PROOF.md); #2178 reopened; stable-release journey, 320 entry, screen-reader/language/error/offline and founder proof unverified; warm outreach gated.
 - JOURNEY-referrer-10: verification re-sync — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — PR #2297 merged as `ab41a4623` is an acceptance checkpoint, not a fix; the row stays `todo`. Live release `0f0b240d6` is ready and contains the #2178 fix (PR #2488 merge `701706321`); #2178 is closed. Latest referrer-journey run [51399751248](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51399751248) (23 Dec 17:53Z, release `45c596f6c`) passed `/inbox#slow-4g` (LCP 1980 ms, primary action usable 4337 ms) and every 320/390/1280 conversation step (open, accept-confirm, accepted, mark-referred-confirm, step-back-confirm, stepped-back, pass-reasons, passed, requests-paused/resumed, link-paused/on/copied, own-link-signed-out), with cleanup leaving no remaining requests and `referred: []`. It failed `/referrer-home#slow-4g` at 390 (LCP 4036 ms > 4000 ms), not re-run on current live `0f0b240d6`. Actual screen-reader traversal, supported-language coverage, error/offline states, founder work-inbox G7 delivery/code consumption and a genuine confirmed employer referral remain unverified; warm outreach stays gated.
 - JOURNEY-referrer-10: verification re-sync — Claude Code · db76 — 2026-12-25 — still `todo`, moved to the fresh carrier `agent/queue/journey-referrer-10-acceptance-20261225` (D-1209). **The slow-4G leg is now met.** Referrer-journey run [51700574703](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51700574703) (25 Dec 01:18Z, web `6ffb31b53`, API `61bd170c6`) passed every step: 44 route checks (16 at 390, 14 at 320, 14 at 1280) and 0 failures, covering open, accept-confirm, accepted, mark-referred-confirm, step-back-confirm, stepped-back, pass-reasons, passed, requests-paused and requests-resumed, link-paused, link-on and link-copied, own-link-signed-out, and slow-4G. Slow 4G at 390: `/referrer-home` LCP 1848 ms, primary action usable at 4243 ms (was LCP 4036 ms on 23 Dec); `/inbox` LCP 1904 ms, usable at 4661 ms. The run closed #5089. Cleanup left no requests (`remaining: []`, `referred: []`). **Still unverified:** (a) actual screen-reader traversal (VoiceOver/TalkBack on a device; headless axe is not a substitute); (b) supported-language coverage on the referrer screens; (c) error and offline states on the signed-in referrer screens (the referrer-journey mode has no offline step); (d) founder evidence: real work-inbox delivery and code consumption, and one genuine employer referral confirmed by the founder. (d) waits on the owner. (a) to (c) are agent work on the new carrier. Warm outreach stays gated until all four pass.
+- JOURNEY-referrer-10: verification re-sync — DeepSeek V4.1 Flash 1214 · c9bf — 2026-12-25 — still `todo`; [evidence](../../design/goal-ui/captures/journey-referrer-10/acceptance-2026-12-25-c9bf/PROOF.md). (b) Supported-language coverage met for the current supported set (English only): 6 files / 47 tests pass; live signed-out probe at es-ES, pt-BR, hi-IN and en-US on 390/1280 answered 200 in English with html lang=en, no picker or consent line, no overflow on web `b7fd1ba9`. (c) Error/offline component tests pass (7 files / 194 tests) for /referrer-home, /inbox, /conversation/:id, /referrer-setup and the impact card; the live signed-in offline/error step still needs a runner-owning row (referrer-journey mode has no offline step). (a) Actual screen-reader traversal (VoiceOver/TalkBack) unverified: not measurable in a Playwright device session and macOS GUI automation is unavailable here. (d) Founder work-inbox G7 and real referral remain owner-bound. Warm outreach stays gated.
+- GROWTH-perf-budget: unblock — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 4286 — 2026-12-26 — block valid: the enforce change (`PERF_BUDGET_MODE = "enforce"`, `4f3cf1e0b` at `8f30faf54` on `agent/queue/growth-perf-budget-enforce-20261224`) cannot land while every valid main sample still has six overruns (newest green main run 51894806321, source `b31b8b212`: home 4118.9, explore 3321.6, requests 2939.5, referrer-home 3615, queue 3533.8, inbox 3963 ms against 2500 ms). Row stays `todo` on `agent/queue/growth-perf-budget-enforce-20261224` with `dependsOn: [PERF-phone-budget-2500-next]`; that dependency moves to the fresh carrier `agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226` (PR #5653 merged `307ef53e8`, issue #2239 still open). Block cleared; no enforce PR until a zero-overrun CI sample.
+- JOURNEY-referrer-10: verification re-sync — Buffy · 3127 — 2026-12-26 — still `todo`, moved to the fresh carrier `agent/queue/journey-referrer-10-acceptance-20261225-20261226` (D-1209); [evidence](../../design/goal-ui/captures/journey-referrer-10/acceptance-2026-12-25-c9bf/PROOF.md). PR #5601 merged as `a09b3684b` is an ancestor of main and adds only the evidence bundle and one playbook line; its PROOF records (b) language tests 47/47 and live probe, (c) 194/194 component tests, and (a)/(d) unverified. Live check 26 Dec 2026 on API `b0fee6539` (ready): 12/12 rows across es-ES, pt-BR and hi-IN at 390 and 1280 on `/sign-in?intent=referrer` and `/refer` answered HTTP 200 in English (`html lang=en`) with no language picker or suggestion and no horizontal overflow, so (b) stands on the current release. Still unverified: (a) real VoiceOver/TalkBack traversal (no agent device session; the device lane cannot measure it); (c) live signed-in offline/error step on the canonical referrer screens (no open row owns `scripts/live-qa-referrer-journey.mjs` to add the step); (d) founder work-inbox G7 delivery/code consumption and one genuine employer referral (owner). The next session should report these blocked/waiting rather than rebuild; warm outreach stays gated.
+- GROWTH-perf-budget: re-synced to D-1290 (D-202) — DeepSeek V4.1 Flash 1214 · e7a4 — 2026-12-26 — docs only: packet re-synced through D-1290, recording D-1285 (block valid; enforce flip waits for a zero-overrun CI sample; `PERF-phone-budget-2500-next` moves to fresh carrier `agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226`) and the adjacent decisions that do not change this row; `syncedTo: D-1290`; row stays `todo` on `agent/queue/growth-perf-budget-enforce-20261224` with `dependsOn: [PERF-phone-budget-2500-next]`; no code or runtime change; exact required CI pending; unverified: zero-overrun CI sample and the protected `'enforce'` PR.

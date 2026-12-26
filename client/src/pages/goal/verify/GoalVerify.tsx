@@ -18,7 +18,7 @@ import { normalizeAlertDomain } from "@shared/alerts";
 import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { referDoorHref } from "@/lib/referrerSignIn";
+import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -50,6 +50,12 @@ function readCoverageInviteCode(): string {
 function readCoverageCompany(): string {
   if (typeof window === "undefined") return "";
   return normalizeAlertDomain(new URLSearchParams(window.location.search).get("company") ?? "") ?? "";
+}
+
+/** REFER-request-verify-return (D-1281): the safe same-origin return target carried by the verify link. */
+function readReturnTo(): string {
+  if (typeof window === "undefined") return "";
+  return safeReturnTo(new URLSearchParams(window.location.search).get("returnTo"), "");
 }
 
 type Step = "company" | "email" | "code" | "done";
@@ -91,14 +97,14 @@ function StageLine({ current }: { current: number }) {
 /** The one frame every state shares: the goal line is the only h1 on the page. */
 function Frame({ screen, stage, children }: { screen: string; stage: number; children: ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p>
       </header>
       <StageLine current={stage} />
       <div className="mt-6 max-w-[760px]">{children}</div>
-    </main>
+    </div>
   );
 }
 
@@ -116,12 +122,18 @@ function Stage({ title, children }: { title: string; children: ReactNode }) {
  * a failed preference read offers a retry before choosing the next step,
  * and a failed handle read falls back to the handle field.
  */
-function VerifiedResult({ company, fetchToken, joinedFromInvite = false }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; joinedFromInvite?: boolean }) {
+function VerifiedResult({ company, fetchToken, joinedFromInvite = false, returnTo = "" }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; joinedFromInvite?: boolean; returnTo?: string }) {
   const preferences = useQuery({ queryKey: ["goal-verify", "referrer-preferences"], queryFn: () => fetchReferrerPreferences(fetchToken), retry: false, staleTime: 60_000 });
   const handle = useQuery({ queryKey: ["goal-verify", "profile-handle"], queryFn: () => fetchProfileHandle(fetchToken), retry: false, staleTime: 60_000 });
   const primaryFunction = preferences.data?.preferAreas[0];
   const hasPreferences = hasReferrerPreferences(preferences.data);
   const checkingPreferences = preferences.isPending || preferences.isFetching;
+  // REFER-request-verify-return (D-1281): a safe same-origin returnTo becomes the post-verify
+  // primary link; a waiting-request target gets its own label, everything else keeps today's.
+  const requestReturnTo = returnTo ? referrerPageReturnTo(returnTo) : "/referrer-setup";
+  const targetsRequest = requestReturnTo !== "/referrer-setup";
+  const finishHref = targetsRequest ? requestReturnTo : returnTo || (hasPreferences ? "/referrer-home" : "/referrer-setup");
+  const finishLabel = targetsRequest ? "Review the request" : hasPreferences ? "Go to referrer home" : "Set up referring";
   const reason = preferences.isSuccess && !checkingPreferences
     ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
     : undefined;
@@ -158,7 +170,7 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false }: { com
             <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
           </>
         ) : (
-          <GoalButton variant="primary" touch="large" asChild><Link href={hasPreferences ? "/referrer-home" : "/referrer-setup"}>{hasPreferences ? "Go to referrer home" : "Set up referring"}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+          <GoalButton variant="primary" touch="large" asChild><Link href={finishHref}>{finishLabel}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
         )}
       </div>
     </GoalNextStep>
@@ -176,6 +188,7 @@ export default function GoalVerify() {
   const [companyQuery, setCompanyQuery] = useState("");
   const [inviteCode] = useState(readCoverageInviteCode);
   const [companyParam] = useState(readCoverageCompany);
+  const [returnTo] = useState(readReturnTo);
   const [joinedFromInvite, setJoinedFromInvite] = useState(false);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -319,7 +332,7 @@ export default function GoalVerify() {
   if (step === "done" && selected) {
     return (
       <Frame screen="verify-done" stage={3}>
-        <VerifiedResult company={selected} fetchToken={fetchToken} joinedFromInvite={joinedFromInvite} />
+        <VerifiedResult company={selected} fetchToken={fetchToken} joinedFromInvite={joinedFromInvite} returnTo={returnTo} />
       </Frame>
     );
   }

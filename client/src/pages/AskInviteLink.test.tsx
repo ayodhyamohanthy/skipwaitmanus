@@ -26,7 +26,7 @@ vi.mock("@/components/requests/askInviteApi", () => ({
   fetchAskInviteLanding: (...args: unknown[]) => api.fetch(...args),
   claimAskInvite: (...args: unknown[]) => api.claim(...args),
 }));
-vi.mock("@/components/referrer-home/referrerData", () => ({ fetchCompanyAccess: (...args: unknown[]) => access.fetch(...args) }));
+vi.mock("@/components/referrer-home/referrerApi", () => ({ fetchCompanyAccess: (...args: unknown[]) => access.fetch(...args) }));
 vi.mock("@/components/goal/GoalWorkEmailStepUp", async () => {
   const { useQueryClient } = await import("@tanstack/react-query");
   return {

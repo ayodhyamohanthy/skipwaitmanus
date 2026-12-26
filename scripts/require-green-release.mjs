@@ -7,6 +7,9 @@
 //   node scripts/require-green-release.mjs --target api|web           # wait for CI, then pass or refuse
 //   node scripts/require-green-release.mjs --target api|web --once    # re-check right before a production step (never waits for CI)
 //   node scripts/require-green-release.mjs --target api --recovery    # rollback.yml: a deliberate older target
+//   node scripts/require-green-release.mjs --schema-skew --web-sha <sha> [--api-sha <sha>]
+//                                                                     # deploy-pages.yml: refuse when the web's
+//                                                                     # Pages functions would reject a field the live API sends
 //
 // It passes only when all of these hold, and refuses (exit 1) on anything else: a red,
 // cancelled, skipped, missing or still-running check, a GitHub error, or a timeout.
@@ -46,7 +49,9 @@
 // RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
 // RELEASE_GATE_INTERVAL_SECONDS (30). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
+import { posix as posixPath } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const RELEASE_BRANCH = "main";
@@ -411,6 +416,447 @@ async function schemaDrift(gh, a, b) {
   return drift.sort();
 }
 
+// ── REL-api-schema-skew (D-1258) ─────────────────────────────────────────────
+// On 25 Dec 2026 the live API shipped `lastSeenAt` on every job row while the deployed Pages function ran
+// from an older commit whose shared `jobsResultsJobSchema` ends in `.strict()`: every job URL served the
+// landing page with `no-store` for about twenty minutes. Both deploys were healthy on their own and
+// nothing compared them. The web deploy's target is the live API's commit when the run starts, so the API
+// can advance to a newer commit while this build is in flight and `wait-api` accepts it as a descendant.
+// Before a production publish the deploy therefore compares the two commits' shared/ modules that the
+// Pages functions import and refuses when the API's copy adds a field to an object schema the web reads
+// with a strict (unknown-key-rejecting) Zod schema. Everything here is plain JavaScript: this script runs
+// before `pnpm install`, so it cannot import the TypeScript compiler or Zod itself.
+export const SCHEMA_SKEW_LABEL = "REL-api-schema-skew";
+const TS_FILE = /\.(ts|tsx)$/;
+const TEST_FILE = /\.(test|spec)\.tsx?$/;
+
+function relativeImportSpecifiers(source) {
+  const specs = [];
+  for (const re of [/\bfrom\s*["']([^"']+)["']/g, /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g, /\bimport\s*["']([^"']+)["']/g]) {
+    let m;
+    while ((m = re.exec(source))) if (m[1].startsWith(".")) specs.push(m[1]);
+  }
+  return specs;
+}
+
+function resolveModuleSpecifier(fromPath, spec, paths) {
+  if (!spec.startsWith(".")) return null;
+  const base = posixPath.normalize(posixPath.join(posixPath.dirname(fromPath), spec));
+  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}/index.ts`, `${base}/index.tsx`]) {
+    if (paths.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** The initializer text of a top-level schema const, up to its terminating ';' at bracket depth 0. */
+function schemaInitializerEnd(source, start) {
+  let depth = 0;
+  let quote = null;
+  for (let i = start; i < source.length; i++) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (quote) {
+      if (c === "\\") { i++; continue; }
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "/" && n === "/") { const nl = source.indexOf("\n", i + 2); if (nl < 0) return source.length; i = nl; continue; }
+    if (c === "/" && n === "*") { const end = source.indexOf("*/", i + 2); i = end < 0 ? source.length : end + 1; continue; }
+    if (c === '"' || c === "'" || c === "`") { quote = c; continue; }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth = Math.max(0, depth - 1);
+    else if (c === ";" && depth === 0) return i;
+  }
+  return source.length;
+}
+
+function tokenizeSchemaExpression(text) {
+  const tokens = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === "/" && text[i + 1] === "/") { const nl = text.indexOf("\n", i + 2); i = nl < 0 ? text.length : nl + 1; continue; }
+    if (c === "/" && text[i + 1] === "*") { const end = text.indexOf("*/", i + 2); i = end < 0 ? text.length : end + 2; continue; }
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      let value = "";
+      while (j < text.length && text[j] !== c) { if (text[j] === "\\") { value += text[j + 1] ?? ""; j += 2; } else { value += text[j]; j++; } }
+      tokens.push({ kind: "string", value });
+      i = j + 1;
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      let j = i + 1;
+      while (j < text.length && /[\w$]/.test(text[j])) j++;
+      tokens.push({ kind: "ident", value: text.slice(i, j) });
+      i = j;
+      continue;
+    }
+    if (/[0-9]/.test(c)) {
+      let j = i + 1;
+      while (j < text.length && /[\w.]/.test(text[j])) j++;
+      tokens.push({ kind: "number", value: text.slice(i, j) });
+      i = j;
+      continue;
+    }
+    if (text.startsWith("...", i)) { tokens.push({ kind: "punct", value: "..." }); i += 3; continue; }
+    tokens.push({ kind: "punct", value: c });
+    i++;
+  }
+  return tokens;
+}
+
+function closingTokenIndex(tokens, open) {
+  const openChar = tokens[open]?.value;
+  const closeChar = openChar === "(" ? ")" : openChar === "{" ? "}" : openChar === "[" ? "]" : null;
+  if (!closeChar) return -1;
+  let depth = 0;
+  for (let i = open; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.kind !== "punct") continue;
+    if (t.value === openChar) depth++;
+    else if (t.value === closeChar && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** The top-level property names of an object literal ({ a: ..., "b": ..., c }). Null when not an object literal. */
+function objectLiteralFieldNames(tokens) {
+  if (tokens[0]?.value !== "{" || tokens[0]?.kind !== "punct") return null;
+  const close = closingTokenIndex(tokens, 0);
+  if (close < 0) return null;
+  const inner = tokens.slice(1, close);
+  const fields = [];
+  let depth = 0;
+  let start = 0;
+  const flush = end => {
+    const entry = inner.slice(start, end);
+    start = end + 1;
+    if (!entry.length || entry[0].value === "...") return;
+    const key = entry[0];
+    if (key.kind !== "ident" && key.kind !== "string" && key.kind !== "number") return;
+    const next = entry[1];
+    if (!next || next.value === ":" || next.value === "?") fields.push(key.value);
+  };
+  for (let i = 0; i < inner.length; i++) {
+    const t = inner[i];
+    if (t.kind === "punct" && "([{".includes(t.value)) depth++;
+    else if (t.kind === "punct" && ")]}".includes(t.value)) depth--;
+    else if (t.kind === "punct" && t.value === "," && depth === 0) flush(i);
+  }
+  if (start < inner.length) flush(inner.length);
+  return fields;
+}
+
+/** A Zod object schema expression: z.object/z.strictObject plus .omit/.pick/.extend/.merge/.strict/.passthrough, or a reference to one. */
+function parseSchemaExpression(initializer) {
+  const tokens = tokenizeSchemaExpression(initializer);
+  let i = 0;
+  if (!tokens.length) return null;
+  const parsed = { kind: null, base: null, ownFields: null, strictSelf: false, ops: [] };
+  if (tokens[i]?.kind === "ident" && tokens[i].value === "z" && tokens[i + 1]?.value === "." && ["object", "strictObject", "looseObject"].includes(tokens[i + 2]?.value)) {
+    const method = tokens[i + 2].value;
+    i += 3;
+    if (tokens[i]?.value !== "(") return null;
+    const close = closingTokenIndex(tokens, i);
+    if (close < 0) return null;
+    parsed.kind = "object";
+    parsed.ownFields = objectLiteralFieldNames(tokens.slice(i + 1, close));
+    parsed.strictSelf = method === "strictObject";
+    i = close + 1;
+  } else if (tokens[i]?.kind === "ident" && tokens[i].value !== "z") {
+    parsed.kind = "ref";
+    parsed.base = tokens[i].value;
+    i += 1;
+  } else {
+    return null;
+  }
+  while (i < tokens.length && tokens[i].value !== ";") {
+    if (tokens[i].value !== ".") return null;
+    const method = tokens[i + 1]?.value;
+    if (!method) break;
+    i += 2;
+    // A property read (`.shape.id`, `.element`) is not the schema itself; only method calls continue a schema.
+    if (tokens[i]?.value !== "(") return null;
+    {
+      const close = closingTokenIndex(tokens, i);
+      if (close < 0) return null;
+      const args = tokens.slice(i + 1, close);
+      i = close + 1;
+      if (method === "omit" || method === "pick") {
+        const keys = objectLiteralFieldNames(args);
+        parsed.ops.push(keys === null ? { type: "unknown" } : { type: method, keys });
+      } else if (method === "extend") {
+        const fields = objectLiteralFieldNames(args);
+        parsed.ops.push(fields === null ? { type: "unknown" } : { type: "extend", fields });
+      } else if (method === "merge") {
+        const ref = args.length === 1 && args[0].kind === "ident" ? args[0].value : null;
+        parsed.ops.push(ref ? { type: "merge", ref } : { type: "unknown" });
+      } else if (method === "strict") {
+        parsed.ops.push({ type: "strict" });
+      } else if (method === "passthrough" || method === "strip" || method === "loose") {
+        parsed.ops.push({ type: "passthrough" });
+      }
+    }
+  }
+  return parsed;
+}
+
+function parseSharedModule(modulePath, source, paths) {
+  const imports = new Map();
+  const reexports = new Map();
+  let m;
+  const named = /\bimport\s+(?:type\s+)?\{([^}]*)\}\s+from\s*["']([^"']+)["']/g;
+  while ((m = named.exec(source))) {
+    const resolved = resolveModuleSpecifier(modulePath, m[2], paths);
+    if (!resolved) continue;
+    for (const part of m[1].split(",")) {
+      const clean = part.trim().replace(/^type\s+/, "");
+      if (!clean) continue;
+      const [orig, local] = clean.split(/\s+as\s+/).map(s => s.trim());
+      if (orig && local) imports.set(local, { path: resolved, name: orig });
+      else if (orig) imports.set(orig, { path: resolved, name: orig });
+    }
+  }
+  const reexported = /\bexport\s+(?:type\s+)?\{([^}]*)\}\s+from\s*["']([^"']+)["']/g;
+  while ((m = reexported.exec(source))) {
+    const resolved = resolveModuleSpecifier(modulePath, m[2], paths);
+    if (!resolved) continue;
+    for (const part of m[1].split(",")) {
+      const clean = part.trim().replace(/^type\s+/, "");
+      if (!clean) continue;
+      const [orig, local] = clean.split(/\s+as\s+/).map(s => s.trim());
+      if (orig && local) reexports.set(local, { path: resolved, name: orig });
+      else if (orig) reexports.set(orig, { path: resolved, name: orig });
+    }
+  }
+  const decls = new Map();
+  const top = /^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*/gm;
+  while ((m = top.exec(source))) {
+    const end = schemaInitializerEnd(source, top.lastIndex);
+    const parsed = parseSchemaExpression(source.slice(top.lastIndex, end));
+    if (parsed) decls.set(m[1], parsed);
+  }
+  return { path: modulePath, imports, reexports, decls };
+}
+
+/** Every shared/ module the Pages functions import, directly or transitively, at the web commit. */
+function sharedModulesImportedByFunctions(functionPaths, readWeb, webPaths) {
+  const queue = [...functionPaths];
+  const seen = new Set(functionPaths);
+  const shared = new Set();
+  while (queue.length) {
+    const file = queue.pop();
+    const source = readWeb(file);
+    if (typeof source !== "string") continue;
+    for (const spec of relativeImportSpecifiers(source)) {
+      const resolved = resolveModuleSpecifier(file, spec, webPaths);
+      if (!resolved || seen.has(resolved)) continue;
+      seen.add(resolved);
+      queue.push(resolved);
+      if (resolved.startsWith("shared/")) shared.add(resolved);
+    }
+  }
+  return shared;
+}
+
+function schemaGraphFor({ roots, paths, read }) {
+  const modules = new Map();
+  const queue = [...roots];
+  const seen = new Set();
+  while (queue.length) {
+    const modulePath = queue.pop();
+    if (seen.has(modulePath)) continue;
+    seen.add(modulePath);
+    const source = read(modulePath);
+    if (typeof source !== "string") continue;
+    const parsed = parseSharedModule(modulePath, source, paths);
+    modules.set(modulePath, parsed);
+    for (const imp of [...parsed.imports.values(), ...parsed.reexports.values()]) if (!seen.has(imp.path)) queue.push(imp.path);
+  }
+  return { modules };
+}
+
+function resolveSchemaRef(graph, modulePath, name) {
+  const mod = graph.modules.get(modulePath);
+  if (!mod) return null;
+  if (mod.decls.has(name)) return { module: modulePath, name };
+  const imp = mod.imports.get(name) ?? mod.reexports.get(name);
+  if (imp && graph.modules.has(imp.path)) return { module: imp.path, name: imp.name };
+  return null;
+}
+
+/** Effective { fields: Map<name, defining module>, strict } of a schema, following base schemas and chained methods. */
+function effectiveSchema(graph, modulePath, name, stack = new Set()) {
+  const loc = resolveSchemaRef(graph, modulePath, name);
+  if (!loc) return { known: false, fields: null, strict: null };
+  const key = `${loc.module}#${loc.name}`;
+  if (stack.has(key)) return { known: false, fields: null, strict: null };
+  const decl = graph.modules.get(loc.module)?.decls.get(loc.name);
+  if (!decl) return { known: false, fields: null, strict: null };
+  const next = new Set(stack);
+  next.add(key);
+  let known = true;
+  let fields = new Map();
+  let strict = null;
+  if (decl.kind === "object") {
+    if (!Array.isArray(decl.ownFields)) known = false;
+    else for (const field of decl.ownFields) fields.set(field, loc.module);
+    strict = decl.strictSelf === true;
+  } else if (decl.kind === "ref") {
+    const base = effectiveSchema(graph, loc.module, decl.base, next);
+    if (!base.known) known = false;
+    else { fields = new Map(base.fields); strict = base.strict; }
+  } else {
+    known = false;
+  }
+  for (const op of decl.ops ?? []) {
+    if (op.type === "strict") strict = true;
+    else if (op.type === "passthrough") strict = false;
+    else if (op.type === "unknown") known = false;
+    else if (op.type === "omit") for (const k of op.keys) fields.delete(k);
+    else if (op.type === "pick") { const keep = new Set(op.keys); for (const k of [...fields.keys()]) if (!keep.has(k)) fields.delete(k); }
+    else if (op.type === "extend") for (const field of op.fields) fields.set(field, loc.module);
+    else if (op.type === "merge") {
+      const other = effectiveSchema(graph, loc.module, op.ref, next);
+      if (!other.known) known = false;
+      else for (const [field, origin] of other.fields) fields.set(field, origin);
+    }
+  }
+  return { known, fields, strict };
+}
+
+/**
+ * Every shared module changed between the two commits that a Pages function imports and where the API's
+ * commit adds a field to a schema this web build reads strictly. Returns [{ file, module, schema, fields }].
+ */
+export function schemaSkewFindings({ webSha, apiSha, webPaths, apiPaths, readText }) {
+  const webSet = new Set(webPaths);
+  const apiSet = new Set(apiPaths);
+  const readWeb = path => readText(webSha, path);
+  const readApi = path => readText(apiSha, path);
+  const functionPaths = [...webSet].filter(p => p.startsWith("functions/") && TS_FILE.test(p) && !TEST_FILE.test(p));
+  const reachable = sharedModulesImportedByFunctions(functionPaths, readWeb, webSet);
+  const changed = new Set([...reachable].filter(p => webSet.has(p) && readWeb(p) !== readApi(p)));
+  if (!changed.size) return [];
+  const webGraph = schemaGraphFor({ roots: [...reachable], paths: webSet, read: readWeb });
+  const apiGraph = schemaGraphFor({ roots: [...reachable], paths: apiSet, read: readApi });
+  const findings = new Map();
+  for (const [modulePath, mod] of webGraph.modules) {
+    for (const name of mod.decls.keys()) {
+      const web = effectiveSchema(webGraph, modulePath, name);
+      if (!web.known || web.strict !== true) continue;
+      const api = effectiveSchema(apiGraph, modulePath, name);
+      if (!api.known) continue;
+      const added = [...api.fields.keys()].filter(field => !web.fields.has(field)).sort();
+      if (!added.length) continue;
+      const origins = [...new Set(added.map(field => api.fields.get(field)))].filter(origin => changed.has(origin));
+      for (const file of origins.length ? origins : [modulePath]) {
+        if (!changed.has(file)) continue;
+        const key = `${file}|${name}|${added.join(",")}`;
+        if (!findings.has(key)) findings.set(key, { file, module: modulePath, schema: name, fields: added });
+      }
+    }
+  }
+  return [...findings.values()];
+}
+
+/** The refusal reason (REL-rollback-skew shape, naming both commits and the file), or null when there is no skew. */
+export function schemaSkewProblem({ webSha, apiSha, webPaths, apiPaths, readText, runUrl = "" }) {
+  const findings = schemaSkewFindings({ webSha, apiSha, webPaths, apiPaths, readText });
+  if (!findings.length) return null;
+  const byFile = new Map();
+  for (const finding of findings) {
+    const key = `${finding.file}|${finding.fields.join(",")}`;
+    if (!byFile.has(key)) byFile.set(key, { file: finding.file, fields: finding.fields, schemas: new Set() });
+    byFile.get(key).schemas.add(finding.schema);
+  }
+  const details = [...byFile.values()].map(({ file, fields, schemas }) => `${file} adds ${fields.join(", ")} to ${[...schemas].sort().join(" / ")}, which this web build reads with a strict schema`).join("; ");
+  const run = runUrl ? ` Run: ${runUrl}` : "";
+  return `The web was NOT deployed (${SCHEMA_SKEW_LABEL}): it wanted to serve ${webSha}, and the live API ${apiSha} sends a field its Pages functions would reject - ${details}.${run}`;
+}
+
+/** The live API commit from /api/health/ready, with the same proof of readiness and retries as wait-api. */
+export async function readLiveApiCommit({ base = LIVE_SITE, attempts = 3, intervalMs = 2_000, fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  let last = "no attempt made";
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const res = await fetchImpl(`${base.replace(/\/$/, "")}/api/health/ready`, {
+        headers: { "cache-control": "no-cache", accept: "application/json" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      const body = await res.json().catch(() => null);
+      if (res.status !== 200) throw new Error(`the health endpoint answered HTTP ${res.status}`);
+      if (body?.state !== "ready") throw new Error(`the API reports "${typeof body?.state === "string" && body.state ? body.state : "no state"}", not ready`);
+      const sha = typeof body?.commitSha === "string" ? body.commitSha.trim() : "";
+      if (!FULL_SHA.test(sha)) throw new Error("the health endpoint reports no full commit SHA");
+      return sha;
+    } catch (error) {
+      last = error instanceof Error ? error.message : String(error);
+      if (attempt + 1 < attempts) await sleep(intervalMs);
+    }
+  }
+  throw new Error(`the live API commit could not be read (${last})`);
+}
+
+function gitText(args) {
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+}
+
+function gitTreePathsAt(sha) {
+  return gitText(["ls-tree", "-r", "--name-only", sha, "--", "functions", "shared"])
+    .split("\n").map(line => line.trim()).filter(path => TS_FILE.test(path));
+}
+
+async function runSchemaSkewCli(args) {
+  const env = process.env;
+  const flag = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] ?? "" : ""; };
+  const webSha = flag("--web-sha") || env.WEB_SHA || env.RELEASE_TARGET_SHA || env.GITHUB_SHA || "";
+  let apiSha = flag("--api-sha") || env.API_SHA || "";
+  const summary = line => { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${plain(line)}\n`); };
+  const refuse = line => {
+    console.log(`::error::${line}`);
+    summary(line);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `refusal=${plain(line)}\n`);
+    process.exitCode = 1;
+  };
+  if (!FULL_SHA.test(webSha)) { refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): no full web commit SHA to judge (got "${webSha}")`); return; }
+  if (!apiSha) {
+    try {
+      apiSha = await readLiveApiCommit({ base: env.LIVE_SITE_URL || LIVE_SITE, attempts: 3, intervalMs: minutes(env.SCHEMA_SKEW_READ_INTERVAL_SECONDS, 2) * 1000 });
+    } catch (error) {
+      refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): ${error instanceof Error ? error.message : String(error)}; the web deploy does not ship when it cannot compare the web build with the live API`);
+      return;
+    }
+  }
+  if (!FULL_SHA.test(apiSha)) { refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): the API commit is not a full SHA (got "${apiSha}")`); return; }
+  let webPaths;
+  let apiPaths;
+  try {
+    webPaths = gitTreePathsAt(webSha);
+    apiPaths = gitTreePathsAt(apiSha);
+  } catch (error) {
+    refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): the two commits' functions/ and shared/ trees could not be read (${error instanceof Error ? error.message : String(error)})`);
+    return;
+  }
+  const cache = new Map();
+  const readText = (sha, path) => {
+    const key = `${sha}:${path}`;
+    if (cache.has(key)) return cache.get(key);
+    let text = null;
+    try { text = gitText(["show", `${sha}:${path}`]); } catch { text = null; }
+    cache.set(key, text);
+    return text;
+  };
+  const runUrl = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : "";
+  const problem = schemaSkewProblem({ webSha, apiSha, webPaths, apiPaths, readText, runUrl });
+  if (problem) { refuse(problem); return; }
+  const verdict = `${SCHEMA_SKEW_LABEL} PASS: the web build ${webSha} and the live API ${apiSha} agree on the shared modules its Pages functions import`;
+  console.log(verdict);
+  summary(verdict);
+}
+
 /** One look at GitHub: green only when the commit is on main, CI passed on it and nothing newer is live (or, for a recovery, its schema contract is main's). */
 export async function evaluateRelease({ gh, sha, target, runId, recovery = false, workflowSha = "" }) {
   const line = await compare(gh, sha, RELEASE_BRANCH);
@@ -629,6 +1075,8 @@ const minutes = (value, fallback) => (Number.isFinite(Number(value)) && Number(v
 
 async function main() {
   const args = process.argv.slice(2);
+  // REL-api-schema-skew (D-1258): the web deploy's pre-publish comparison of its commit with the live API.
+  if (args.includes("--schema-skew")) { await runSchemaSkewCli(args); return; }
   const at = args.indexOf("--target");
   const target = at >= 0 ? args[at + 1] ?? "" : "";
   const once = args.includes("--once");

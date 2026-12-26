@@ -89,6 +89,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("Released goal /verify", () => {
@@ -115,7 +116,7 @@ describe("Goal /verify", () => {
     assertGoalPage(container, GOAL_PAGE);
     expect(primary(container)).toHaveLength(1);
     expect(container.querySelector("section[aria-labelledby='goal-next-step-heading']")?.contains(primary(container)[0])).toBe(true);
-    expect(container.querySelector("main.g-scope")).toBeTruthy();
+    expect(container.querySelector('[data-skipwait-screen="verify-company"].g-scope')).toBeTruthy();
     // The kit heading and progress bar are replaced, not recoloured.
     expect(screen.queryByText(/Prove you're inside/)).toBeNull();
     expect(container.textContent).not.toMatch(/\bcredits?\b/i);
@@ -391,6 +392,29 @@ describe("Goal /verify", () => {
     expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
     expect(calls.filter(call => call.path === "/api/referrer-preferences")).toHaveLength(1);
     assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("returns to the waiting request after verifying when the link carries a safe returnTo", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Freferrer%3Frequest%3D901");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-request" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const link = await screen.findByRole("link", { name: "Review the request" });
+    expect(link.getAttribute("href")).toBe("/referrer?request=901");
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it.each(["https://evil.example/x", "//evil.example/x"])("ignores an unsafe returnTo=%s and keeps the referrer home default", async returnTo => {
+    window.history.replaceState({}, "", `/verify?returnTo=${encodeURIComponent(returnTo)}`);
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-unsafe" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect((await screen.findByRole("link", { name: "Go to referrer home" })).getAttribute("href")).toBe("/referrer-home");
+    expect(screen.queryByRole("link", { name: "Review the request" })).toBeNull();
   });
 
   it("keeps both finish prompts hidden while preferences are being checked", async () => {

@@ -1353,3 +1353,22 @@ describe("D-1029: ranked-place See all links use loc and name the ranked total",
     expect(link.getAttribute("href")).toBe("/jobs?workMode=hybrid&location=india");
   });
 });
+
+// PERF-explore-one-search (D-1232, #4999): no search leaves the browser while the default location is still settling.
+describe("PERF-explore-one-search: awaiting default location", () => {
+  it("reports loading and sends nothing until the default settles, then searches once with it", async () => {
+    const fetchMock = stub(200, answer({ jobs: [job()] }));
+    const queryClient = client();
+    const stable = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    let awaiting = true;
+    const { result, rerender } = renderHook(() => useUniversalSearch("wipro", true, "India", undefined, true, awaiting), { wrapper: stable });
+    expect(result.current.status).toBe("loading");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, UNIVERSAL_SEARCH_DEBOUNCE_MS + 60)); });
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual([]);
+    expect(result.current.status).toBe("loading");
+    awaiting = false;
+    rerender();
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/search?q=wipro&loc=India&locationDetails=1&locDefault=1"]);
+  });
+});

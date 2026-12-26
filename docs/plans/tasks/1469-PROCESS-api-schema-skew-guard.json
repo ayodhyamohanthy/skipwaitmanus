@@ -1,0 +1,21 @@
+{
+  "id": "PROCESS-api-schema-skew-guard",
+  "title": "P1 A web deploy whose Pages functions would reject a field the live API sends must refuse before it ships: a strict shared schema shipped ahead of its reader and every job URL served the landing page for 20 minutes",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-api-schema-skew-guard.md",
+  "tier": 2,
+  "lane": "process-api-schema-skew-guard",
+  "branch": "agent/queue/process-api-schema-skew-guard",
+  "status": "todo",
+  "syncedTo": "D-1258",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    "scripts/require-green-release.mjs",
+    "scripts/requireGreenRelease.test.ts",
+    "docs/plans/PROCESS-api-schema-skew-guard.md",
+    "docs/plans/tasks/1469-PROCESS-api-schema-skew-guard.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1258 CEO review (D-085): live outage 25 Dec 2026. Deployed API b7fd1ba92 carried lastSeenAt (SEO-job-posting-required-fields); the deployed Pages function 16db0a40e had no lastSeenAt in shared/jobCatalog.ts, and jobsResultsJobSchema ends in .strict() (shared/jobsResults.ts:765), so the unknown key failed validation; functions/jobs/[id].ts:333-339 calls fallback() on a not-ok read before it checks the shell, so every job URL served the landing page with x-skipwait-snapshot-fallback: 1 and cache-control: no-store, including to a Googlebot UA. Measured on /jobs/452421, /jobs/413749, /jobs/709164, /jobs/504626; fixed by deploying the web from b7fd1ba92 (run 51769426153), after which the same URLs answer x-skipwait-snapshot: job with the role's own title and JobPosting. The web deploy's REL-rollback-skew check compares commits, not schemas, so it had nothing to say - both commits were legitimate. Build per packet: a pre-deploy check comparing the two commits' shared/ files for the modules the Pages functions import, refusing when the API's schema is stricter than the reader's, red-first tests, and a refusal in the REL-rollback-skew shape naming both commits and the file. The tolerant boundary is a sibling lane's half and neither replaces the other. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-api-schema-skew-guard.md."
+}
