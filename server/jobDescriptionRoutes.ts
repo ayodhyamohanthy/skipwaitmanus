@@ -4,7 +4,7 @@
 // The source switch stays off until its separate release row.
 import type { Express } from "express";
 import { JOB_FULL_DESCRIPTION_ENABLED, jobDescriptionParamsSchema, jobDescriptionResponseSchema } from "../shared/jobDescription";
-import { createJobDescriptionServiceWithDrizzle, type JobDescriptionService } from "./descriptionRead";
+import { createJobDescriptionServiceWithDrizzle, type DescriptionReadEvent, type JobDescriptionService } from "./descriptionRead";
 import { JobDescriptionStoreUnavailableError } from "./jobDescriptionStore";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
@@ -29,6 +29,10 @@ export function registerJobDescriptionRoutes(app: Express, deps: JobDescriptionR
   const reportError = deps.reportError ?? captureServerError;
   const hits = new Map<string, { start: number; count: number }>();
   let calls = 0;
+  // PERF-jobs-description-read-counter: cumulative for this instance only; a cold instance starts at zero.
+  let seen = 0;
+  let cacheHits = 0;
+  let misses = 0;
 
   app.get(ROUTE, async (req, res) => {
     res.set("Cache-Control", "no-store");
@@ -64,7 +68,17 @@ export function registerJobDescriptionRoutes(app: Express, deps: JobDescriptionR
       return res.status(status).json({ error: ERROR_MESSAGE });
     };
     try {
-      const read = await deps.service.read(params.data.id);
+      // PERF-jobs-description-read-counter: this request's own answer to "where did the time go" - memory or a
+      // provider read - is put on the response, so a slow page can be told from a slow provider without a guess.
+      const startedAt = now();
+      let cache: DescriptionReadEvent["cache"] = "none";
+      const read = await deps.service.read(params.data.id, (event) => { cache = event.cache; });
+      res.set("x-skipwait-description-cache", cache);
+      res.set("x-skipwait-description-ms", String(Math.max(0, now() - startedAt)));
+      seen += 1;
+      if (cache === "hit") cacheHits += 1;
+      else if (cache === "miss") misses += 1;
+      if (seen % 100 === 0) console.log("[JobDescription] read counter", { seen, cacheHits, misses });
       if (read === null) return res.status(404).json({ error: "Job not found" });
       const response = jobDescriptionResponseSchema.safeParse(read);
       if (!response.success || response.data.jobId !== params.data.id) return fail(500, "invalid_response");
