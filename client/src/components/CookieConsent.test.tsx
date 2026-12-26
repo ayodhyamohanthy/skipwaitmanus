@@ -19,16 +19,20 @@ afterEach(() => {
 });
 
 describe("CookieConsent", () => {
-  // CONSENT-dock-offset (owner, 26 Dec 2026): the body reserve cannot move a fixed dock, so the notice's measured
-  // height is published for the job page's referral dock to offset itself by. Measured on a 412-wide phone: the sheet
-  // covered the top of the "Request a referral" button with the reserve applied.
-  it("publishes its measured height for a fixed dock, and withdraws it when it goes", () => {
+  // CONSENT-dock-offset (owner, 26 Dec 2026): the body reserve cannot move a fixed dock, so the band the notice
+  // covers is published for the job page's referral dock to offset itself by. The sheet does not sit on the viewport's
+  // bottom edge - its own bottom offset and the safe-area inset lift it - so the band is the sheet's top to the
+  // viewport's bottom, not the sheet's height. Measured on a 412-wide phone: reserving height + gap left the top of
+  // the "Request a referral" button 15px under the card.
+  it("publishes the band the fixed dock covers, and withdraws it when it goes", () => {
+    // The sheet sits 8px above the viewport's bottom edge, which is what makes this 154 and not 146.
+    const top = window.innerHeight - 154;
     const height = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      x: 0, y: 0, top: 0, left: 0, right: 390, bottom: 146, width: 390, height: 146,
+      x: 0, y: top, top, left: 0, right: 390, bottom: top + 146, width: 390, height: 146,
       toJSON: () => ({}),
     } as DOMRect);
     const { unmount } = render(<CookieConsent />);
-    expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("154px");
+    expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe(`${window.innerHeight - top}px`);
     unmount();
     expect(document.documentElement.style.getPropertyValue("--sw-consent-height")).toBe("");
     height.mockRestore();
