@@ -153,7 +153,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     if (stepOpen) {
       // The step's first control is the unanswered vouch radio (accept) or the reference field (referred).
       (stepRef.current?.querySelector<HTMLElement>('input[type="radio"], input[type="checkbox"], input, select, textarea, button'))?.focus({ preventScroll: true });
-      stepRef.current?.scrollIntoView?.({ block: "nearest" });
+      // REFER-conversation-accept-step-scroll (owner, 26 Dec 2026): this move must be instant. The document sets
+      // scroll-behavior: smooth, and scrollIntoView's "auto" resolves to the element's computed value - so "auto"
+      // glides here. Measured on an S23 Ultra at 384x692: one call, then about 875px of scrolling over roughly 3.5
+      // seconds of frames, with the radio a person is aiming at moving the whole way. D-1047's focus behaviour is
+      // unchanged; only how the page arrives is.
+      stepRef.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" as ScrollBehavior });
     } else if (stepWasOpen.current) openerRef.current?.focus();
     stepWasOpen.current = stepOpen;
   }, [stepOpen]);
