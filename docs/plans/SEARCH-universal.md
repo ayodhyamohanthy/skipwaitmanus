@@ -13,12 +13,27 @@ D-617 now governs its field. PR #2277 (`4a1cb1473`) landed the API verdict; #480
 - Compare `agent/queue/search-universal-d463` through `774c9ff76` with main. Check `SearchJobList.tsx` before carrying forward missing behavior and tests: one notice above the list only for server `locationResult.state === "none"`, never inferred from an empty page or unavailable catalog. Mention alternatives only when shown.
 - Check keyboard and screen-reader use; capture 320, 390 and 1280 px. Record the matching deployed web and API SHAs, live results and BrowserStack device evidence, or name each gap and keep the row open.
 
-## Re-sync to D-1283 (26 Dec 2026)
+## Re-sync to D-1290 (26 Dec 2026)
 
-`syncedTo` moves from D-1275 to D-1283. The scope and acceptance in the handoff above are unchanged; this
-section extends the D-1275 re-sync (new-provider-20/deepseekv4.1-flash-1214 · 6f41), which recorded D-1274 and
-D-1275 in its Status line without a body table, and carries the D-1273 section below forward. No decision
-D-1274 to D-1283 names this row, changes its scope, acceptance or owned files, or adds a dependency.
+`syncedTo` moves from D-1142 to D-1290. The scope and acceptance in the handoff above are unchanged; this
+section extends the D-1275 re-sync (new-provider-20/deepseekv4.1-flash-1214 · 6f41) and the D-1283 re-sync
+(new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3a25) through D-1290, and carries the D-1273 section
+below forward. No decision D-1274 to D-1290 changes this row's scope, acceptance or owned files, or adds a
+dependency.
+
+**Decisions after D-1283 (D-1284 to D-1290)**
+
+| Decision | Effect on this row |
+|---|---|
+| D-1284 | Registers `AGENT-ACT-referral-share-card` for the agent API's missing share-card routes (`GET`/`POST`/`DELETE /api/referral-share-cards/:requestId`). A separate agent-access row and files; the `/explore` box and `GET /api/search` are unchanged. Unaffected. |
+| D-1285 | Clears the `GROWTH-perf-budget` block and keeps its `PERF_BUDGET_MODE` enforce flip behind `PERF-phone-budget-2500-next`; the phone-speed measurement row owns those files. The `/explore` box copy, limits and `GET /api/search` contract are unchanged. Unaffected. |
+| D-1286 | Clears the `REFER-otp-landing-repeat` block and holds that referrer row for the Testmail inbox. A separate referrer row and files. Unaffected. |
+| D-1287 | Registers `FIX-unit-focusscope-teardown-timer` for the Radix FocusScope teardown timer in Vitest (issue #5615). A separate unit-test infrastructure row; no behaviour, copy or owned file of this row changes. Unaffected. |
+| D-1288 | Registers `EDGE-app-shell-status` for the internal `/app-shell` asset answering 404 from the unknown-HTML middleware rule (`functions/_middleware.ts`, #5581). A separate edge row and files; `/explore` and `GET /api/search` are unchanged. Unaffected. |
+| D-1289 | Registers `PROCESS-decision-id-assign-at-land` for running the decision-id assigner in the land path. Process only; no behaviour, copy or owned file of this row changes. Unaffected. |
+| D-1290 | Answers the `EXPLORE-real-device-paint` block: that row stays `todo` and its remaining leg is the device instrument fix in `e2e/devices/measure.ts` (late-init LCP element naming and `app_mounted_ms` on the real `ios-large` device). Device-lane context only; this row's search box, `GET /api/search` and BrowserStack device-evidence acceptance are unchanged. Unaffected. |
+
+**Carried forward: D-1274 to D-1283**
 
 | Decision | Effect on this row |
 |---|---|
@@ -246,6 +261,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-universal: re-sync to D-1290 (D-202) — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 15bb — 2026-12-26 — docs only: extended the D-1283 re-sync through D-1290 (D-1284–D-1290 recorded in the body; none changes this row's scope, acceptance or owned files — D-1290 is the EXPLORE-real-device-paint device-instrument unblock in `e2e/devices/measure.ts`), set `syncedTo: D-1290`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550; current `origin/main` merged; verification and landing pending.
 - SEARCH-universal: re-sync to D-1283 (D-202) — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3a25 — 2026-12-26 — docs only: extended the D-1275 re-sync through D-1283 (D-1274–D-1283 recorded in the body, including D-1274 and D-1275; none names this row — D-1280 registers EXPLORE-snapshot-copy and explicitly leaves the search box behaviour and device evidence with this row; D-1276, D-1277, D-1278, D-1279, D-1281, D-1282 and D-1283 are separate rows or CI/process), set `syncedTo: D-1283`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550 draft, current `origin/main` merged with the conflict resolved to main's `assignments.json` before this row's change.
 - SEARCH-universal: re-sync to D-1275 (D-202) — new-provider-20/deepseekv4.1-flash-1214 · 6f41 — 2026-12-26 — docs only: extended the D-1273 re-sync through D-1275 (D-1274 and D-1275 recorded; neither names this row — D-1274 answers the EXPLORE-drawer-job-link block and D-1275 is the decision-id allocation process), set `syncedTo: D-1275`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550.
 - SEARCH-universal: re-sync to D-1273 (D-202) — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 980e — 2026-12-25 — docs only: extended the D-1267 re-sync through D-1273 (D-1269–D-1273 recorded; none names this row; D-1270, D-1272 and D-1273 noted as separate rows; D-1271 is CI/process), set `syncedTo: D-1273`; row stays `todo` on `agent/queue/search-universal-links-20261224` ahead of `QA-device-cloud`, PR #5550 draft.

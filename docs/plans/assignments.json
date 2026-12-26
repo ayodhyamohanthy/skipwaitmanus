@@ -434,7 +434,7 @@
       "lane": "search-universal",
       "branch": "agent/queue/search-universal-links-20261224",
       "status": "todo",
-      "syncedTo": "D-1283",
+      "syncedTo": "D-1290",
       "dependsOn": [
         "QA-device-cloud"
       ],
