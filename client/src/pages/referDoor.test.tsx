@@ -192,4 +192,56 @@ describe("/refer when a referral-request email sends someone here (REFER-door-ar
     expect(screen.queryByTestId("refer-request-card")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
   });
+
+  it("carries the arrival request into sign-in on every door link (REFER-door-arrival-return)", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&role=Forward+Deployment+Strategy&location=San+Francisco&employment=Full-time&posted=2+days+ago");
+    render(<ReferDoor />);
+    const expected = referrerSignInHref("/referrer?request=123");
+    const header = screen.getByRole("navigation", { name: "Site" });
+    expect(within(header).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(expected);
+    const card = screen.getByTestId("refer-request-card");
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(expected);
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(commit()?.getAttribute("href")).toBe(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Not sure" }));
+    expect(commit()?.getAttribute("href")).toBe(expected);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps today's default sign-in links when the arrival carries no request", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&role=Designer");
+    render(<ReferDoor />);
+    const expected = referrerSignInHref();
+    const header = screen.getByRole("navigation", { name: "Site" });
+    expect(within(header).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(expected);
+    const card = screen.getByTestId("refer-request-card");
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(expected);
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(commit()?.getAttribute("href")).toBe(expected);
+  });
+
+  it("lets the arrival request beat an explicit returnTo on every link", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&returnTo=%2Fverify%3Fx%3D1");
+    render(<ReferDoor />);
+    const expected = referrerSignInHref("/referrer?request=123");
+    const header = screen.getByRole("navigation", { name: "Site" });
+    expect(within(header).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(expected);
+    const card = screen.getByTestId("refer-request-card");
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(expected);
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(commit()?.getAttribute("href")).toBe(expected);
+  });
+
+  it("makes no decision and starts no session change before sign-in (Accept and Pass are sign-in links only)", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&role=Designer");
+    render(<ReferDoor />);
+    const card = screen.getByTestId("refer-request-card");
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(referrerSignInHref("/referrer?request=123"));
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(referrerSignInHref("/referrer?request=123"));
+    expect(screen.queryByTestId("refer-request-outcome")).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

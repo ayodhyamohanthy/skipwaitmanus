@@ -1,4 +1,5 @@
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+import { referDoorArrival, referDoorArrivalReturnTo } from "@shared/referDoorArrival";
 
 /**
  * Where a signed-out REFERRER goes to sign in. FOUNDER-LOCKED (Oct 16 2026): referrer sign-in
@@ -22,6 +23,19 @@ export function referDoorHref(returnTo = "/referrer-setup"): string {
 /** Same-origin paths only ("/x"), never "//host" or a scheme. */
 export function safeReturnTo(value: string | null | undefined, fallback = "/referrer-setup"): string {
   return value && /^\/(?!\/)[^\s\\]*$/.test(value) ? value : fallback;
+}
+
+/**
+ * REFER-door-arrival-return (D-1269): the destination a door link carries into sign-in.
+ * A valid arrival request (company + positive safe-integer request) wins over an explicit
+ * returnTo, because the link's subject is the request; otherwise a safe same-origin returnTo;
+ * otherwise the referrer setup default. safeReturnTo stays the guard against unsafe targets.
+ */
+export function referDoorSignInReturnTo(search: string): string {
+  const arrivalDestination = referDoorArrivalReturnTo(referDoorArrival(search));
+  if (arrivalDestination) return arrivalDestination;
+  const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  return safeReturnTo(params.get("returnTo"));
 }
 
 /**
