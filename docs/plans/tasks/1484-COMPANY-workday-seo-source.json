@@ -7,7 +7,7 @@
   "lane": "company-workday-seo-source",
   "branch": "agent/queue/company-workday-seo-source",
   "status": "todo",
-  "syncedTo": "D-1290",
+  "syncedTo": "D-1291",
   "dependsOn": [],
   "owns": [
     "server/companySeoSources.ts",

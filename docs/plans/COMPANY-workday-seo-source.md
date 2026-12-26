@@ -1,6 +1,6 @@
 # COMPANY-workday-seo-source: Workday employers' company pages say SkipWait does not read their careers site while the catalogue lists their jobs
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-company-workday-seo-20261227.md) · `agent/queue/company-workday-seo-source` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1291.md) · `agent/queue/company-workday-seo-source` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens `/explore/salesforce` (or `/explore/genpact`, `/explore/postman`, `/explore/expedia`) to see the company's open roles and ask for a referral. The page tells them "We don't read Salesforce's careers site yet, so we can't say which jobs are open." — while the same page lists the catalogue's 1,162 published Salesforce jobs below it. The first statement is false: SkipWait reads the Salesforce Workday board and the catalogue holds its jobs.
 
@@ -59,4 +59,4 @@ Not in scope: changing the Workday reader, the catalog sync, the seed, the clien
 
 ## Status
 
-- COMPANY-workday-seo-source: todo — registered by CEO review (decision file `D-PENDING-ceo-review-company-workday-seo-20261227`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 56ba — no implementation yet.
+- COMPANY-workday-seo-source: todo — registered by CEO review (decision file `D-1291`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 56ba — no implementation yet.
