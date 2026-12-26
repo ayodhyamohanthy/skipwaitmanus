@@ -206,6 +206,31 @@ describe("goal /admin-review (D-048-p3-admin)", () => {
     expect(screen.queryByRole("button", { name: "Record decision" })).toBeNull();
   });
 
+  it("shows the call time, duration, proposer and both attendance statements side by side before either decision button", async () => {
+    const noShow = {
+      ...REPORTS[0], id: 49, reason: "Did not turn up to an agreed call",
+      callId: 55, startsAt: "2026-12-20T10:00:00.000Z", minutes: 20, proposedByUserId: 7, proposedBy: "seeker",
+      seekerAttendance: "attended", referrerAttendance: "missed",
+    };
+    stub({ reports: reply({ reports: [noShow] }), suggestions: reply({ suggestions: [] }), queue: reply({ items: [] }) });
+    search.value = "tab=reports";
+    renderPage(<GoalAdminReview />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Did not turn up to an agreed call" })).toBeTruthy();
+    const callLine = screen.getByText("Call: 2026-12-20 10:00 UTC · 20 min · proposed by the seeker");
+    const seeker = screen.getByText("Says they attended");
+    const referrer = screen.getByText("Says they missed it");
+    const firstDecision = screen.getByRole("radio", { name: /Dismiss, no violation/ });
+    const record = screen.getByRole("button", { name: "Record decision" });
+    for (const node of [callLine, seeker, referrer]) {
+      expect(node.compareDocumentPosition(firstDecision) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(node.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    const statements = seeker.closest("dl");
+    expect(statements).toBeTruthy();
+    expect(statements?.contains(referrer)).toBe(true);
+    expect(statements?.className).toMatch(/grid-cols-2/);
+  });
+
   it("keeps sandbox rows in the review queue with a plain QA / sandbox marker and still lets the administrator decide them", async () => {
     const sandboxReport = { ...REPORTS[0], id: 90, reason: "QA sandbox report", urgent: true, sandbox: true };
     const fetchMock = stub({ reports: reply({ reports: [sandboxReport, REPORTS[0]] }), suggestions: reply({ suggestions: [] }), queue: reply({ items: [] }) });
