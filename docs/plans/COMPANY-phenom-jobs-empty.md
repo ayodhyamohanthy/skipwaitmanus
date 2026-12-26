@@ -52,4 +52,4 @@ Not in scope: changing the phenom reader, the catalog sync, which jobs are read,
 
 ## Status
 
-- COMPANY-phenom-jobs-empty: todo — registered by the CEO review (D-515 stand-in, seeker journey search focus; docs only).
+- COMPANY-phenom-jobs-empty: in progress — new-provider-20/deepseekv4.1-flash-1214 · ad50 — 2026-12-26 — branch agent/queue/company-phenom-jobs-empty

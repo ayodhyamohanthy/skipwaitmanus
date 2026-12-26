@@ -108,10 +108,13 @@ test.beforeEach(async ({ catalog: { pool } }) => {
   await pool.query(`INSERT INTO companyJobSources
     (id,companyId,provider,boardToken,evidenceUrl,status,lastFetchedAt,lastCount,etag) VALUES
     (7,3,'greenhouse','fictional-atomic','https://careers.example.test','verified','2026-12-06 10:00:00',2,'"previous"')`);
+  // JOBS-full-read: these postings carry a full-read stamp inside the window, so a read of this board is conditional.
+  // A board whose postings have none is read unconditionally by design, and the 304 races below are about the
+  // conditional read.
   await pool.query(`INSERT INTO catalogJobs
-    (id,companyId,sourceId,externalId,title,locations,level,applyUrl,lastSeenAt) VALUES
-    (1,3,7,'1','Original engineer','[]',3,'https://careers.example.test/jobs/1','2026-12-06 10:00:00'),
-    (3,3,7,'removed','Previously open','[]',3,'https://careers.example.test/jobs/3','2026-12-06 10:00:00')`);
+    (id,companyId,sourceId,externalId,title,locations,level,applyUrl,lastSeenAt,lastFullReadAt) VALUES
+    (1,3,7,'1','Original engineer','[]',3,'https://careers.example.test/jobs/1','2026-12-06 10:00:00','2026-12-06 10:00:00'),
+    (3,3,7,'removed','Previously open','[]',3,'https://careers.example.test/jobs/3','2026-12-06 10:00:00','2026-12-06 10:00:00')`);
 });
 
 async function snapshot(pool: Pool) {
