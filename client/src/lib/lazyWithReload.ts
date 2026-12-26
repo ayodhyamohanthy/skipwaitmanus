@@ -1,5 +1,8 @@
 import { lazy } from "react";
-import { needsReload } from "@/lib/staleChunkError";
+import { isEmptyNamespaceRead, needsReload } from "@/lib/staleChunkError";
+// The predicate moved to staleChunkError so the error boundary can ask it without importing this module; the
+// re-export keeps the callers that already reach it here working.
+export { isEmptyNamespaceRead };
 
 // SENTRY-dec3: a tab opened before a deploy asks for page files the new deploy replaced ("Failed to fetch
 // dynamically imported module", 88 events on /referrer-home). The fix is a fresh page, so reload once on its own
@@ -102,21 +105,6 @@ export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps
   reloadedInThisPageAt = deps.now() || 1;
   deps.reload();
   return true;
-}
-
-/**
- * A module whose namespace came back empty.
- *
- * SENTRY-empty-namespace (owner, 22 Dec 2026, QA on the 390 signed-out walk): the console carried
- * "TypeError: Cannot read properties of undefined (reading 'DeviceAutoPrompt')" once per load while every asset
- * returned 200 - the import resolved with an empty namespace after a deploy, so the caller's
- * `.then(module => module.DeviceAutoPrompt)` read a property of undefined. That is a stale page file wearing a
- * TypeError's clothes: the module graph is poisoned and one reload fixes it, which is exactly what a reload does
- * for the "Failed to fetch" shape. A genuine bug in a module's own top-level code reaches the same catch, so it
- * costs one reload and then the error screen - the same trade the fetch shape already makes.
- */
-export function isEmptyNamespaceRead(error: unknown): boolean {
-  return error instanceof TypeError && /Cannot read properties of undefined \(reading '/.test(error.message);
 }
 
 /** React.lazy, plus one automatic reload when the page's file is gone after a deploy. */
