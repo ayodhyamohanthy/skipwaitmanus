@@ -1,6 +1,6 @@
 # EDGE-app-shell-status: `/app-shell` answers 200 because it is an internal asset, not an unknown route
 
-**Registration only · 26 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-app-shell-status-20261226.md) · `agent/queue/edge-app-shell-status` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 26 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1288.md) · `agent/queue/edge-app-shell-status` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A person debugging the live site (or a probe) reads `https://skipwait.me/app-shell` as 404 while the real shell is served. The edge should answer 200 for a real asset and keep that shell out of search.
 
@@ -55,4 +55,4 @@ Not in scope: any route or screen added to `KNOWN_ROUTE_PATTERNS` or `client/src
 
 ## Status
 
-- EDGE-app-shell-status: todo — registered by CEO review (decision file `D-PENDING-ceo-review-app-shell-status-20261226`, 26 Dec 2026) — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · fbde — no implementation yet.
+- EDGE-app-shell-status: todo — registered by CEO review (decision file `D-1288`, 26 Dec 2026) — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · fbde — no implementation yet.
