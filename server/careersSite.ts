@@ -22,6 +22,7 @@ import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
 import { nothingToReadHere } from "./jobSources/officialCareers";
+import { refusedCareerHost, type RefusedCareerHost } from "./jobSources/sourceAdmission";
 import {
   careersLinksOf, careersPathCandidates, detectAts, pickDetection, readsAsCareersPage, registrable, robotsSitemaps,
   sitemapCareersPage, sitemapLocs, type AtsDetection, type PickedBoard,
@@ -135,9 +136,41 @@ function mergeDetections(found: AtsDetection[]): AtsDetection[] {
   return Array.from(merged.values()).sort((a, b) => b.count - a.count);
 }
 
+/** D-1211: the sentence that names why a refused host is not read, with its evidence, for administrators. */
+const refusalSentence = (entry: RefusedCareerHost) =>
+  `${entry.host} is not read (${entry.kind === "terms" ? "its own terms forbid it" : "its pages challenge our client"}, measured ${entry.measured}, ${entry.evidenceUrl}, D-1211)`;
+
+/**
+ * JOBS-careers-probe-terms-refusal (D-1211, D-1224): every read of the probe asks this first, so a host whose own terms
+ * forbid automated reading, or whose pages challenge our client, gets no request at all: not its robots.txt, not a page
+ * a permitted site links, not the target of a same-site redirect, not a job page its sitemap lists. Each refusal is
+ * remembered so the result can say why there is nothing to read.
+ */
+function refuseListedHosts(io: BoardIo, refused: Map<string, RefusedCareerHost>): BoardIo {
+  const refusal = (host: string): GuardedFetchFailure | null => {
+    const entry = refusedCareerHost(host);
+    if (!entry) return null;
+    refused.set(entry.host, entry);
+    return { ok: false, reason: "refused_host", detail: refusalSentence(entry) };
+  };
+  // A permitted read returns the inner read's own promise, adding no await: the probe's background reads keep the
+  // order they had before this guard, so a lookup's answer still finds the careers-site check where it was.
+  return {
+    text: (url, host) => { const refused = refusal(host); return refused ? Promise.resolve(refused) : io.text(url, host); },
+    json: (url, host) => { const refused = refusal(host); return refused ? Promise.resolve(refused) : io.json(url, host); },
+    leverPace: io.leverPace,
+  };
+}
+
 /** One check of a company's official site. Never throws. */
 export async function detectCareersSite(company: DiscoveredCompanyRef, deps: CareersSiteDeps = {}): Promise<CareersSite> {
   const nowMs = (deps.now ?? Date.now)();
+  // D-1211: a refused official domain is "nothing to read here" before any request, robots.txt included.
+  const refusedDomain = refusedCareerHost(company.domain);
+  if (refusedDomain) {
+    return { domain: registrable(company.domain) || company.domain, state: "none", careersUrl: null, board: null, schemaJobs: null, checkedAt: nowMs, detail: refusalSentence(refusedDomain) };
+  }
+  const refused = new Map<string, RefusedCareerHost>();
   const robotsFailures = new WeakSet<object>();
   const definitiveRobotsFailure = (result: { reason: string; status?: number }) =>
     nothingToReadHere(result) && !(result.reason === "http_error" && result.status === 404);
@@ -167,7 +200,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
     json: (url, host) => base.json(url, host),
     leverPace: base.leverPace,
   });
-  const io = memoIo(backoffIo(observeRobots(deps.io ?? careerIo), deps.now ?? Date.now));
+  const io = memoIo(backoffIo(observeRobots(refuseListedHosts(deps.io ?? careerIo, refused)), deps.now ?? Date.now));
   const deadlineAt = Date.now() + (deps.deadlineMs ?? CAREERS_SITE_DEADLINE_MS);
   const domain = registrable(company.domain) || company.domain;
   let reads = 0;
@@ -177,7 +210,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
     if (Date.now() >= deadlineAt) { transient = true; return null; }
     reads += 1;
     try {
-      const page = await permittedCareerRead(io, url, "text");
+      const page = await permittedCareerRead(io, url, "text", entry => refused.set(entry.host, entry));
       if (page.ok) {
         if (!("text" in page)) return null;
         const finalUrl = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;
@@ -280,6 +313,11 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
       : `${domain} names no careers page on its own site and has no board on it`;
   }
 
+  // D-1211: when the jobs or the careers page sit on a refused host, that refusal is the honest reason, not "no page".
+  if (refused.size && !schemaJobs && !picked?.readable) {
+    const named = Array.from(refused.values()).map(refusalSentence).join("; ");
+    detail = careersUrl ? `the careers page at ${careersUrl} was found, but ${named}` : `${domain} names no careers page we may read: ${named}`;
+  }
   const found = careersUrl !== null || picked !== null;
   const state = found ? (harvestUnsure ? "degraded" : "found") : transient ? "degraded" : "none";
   return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs, ...(detail ? { detail } : {}) };

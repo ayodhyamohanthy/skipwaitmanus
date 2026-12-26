@@ -64,7 +64,7 @@ describe("functions/jobs/[id]", () => {
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
     expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
-    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/app-shell");
+    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/jobs-shell");
     expect(next).not.toHaveBeenCalled();
     expect(html).toContain("<title>Senior Software Engineer at Acme — skipwait.me</title>");
     expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs/91-senior-software-engineer" />');
@@ -295,6 +295,22 @@ describe("functions/jobs/[id]", () => {
     expect(await response.text()).toContain("Job not found");
   });
 
+  // SEO-tolerant-boundary (#5580): the API adding a field must never take the page down. On 25 Dec 2026
+  // `lastSeenAt` reached the payload while this function was still built without it, .strict() rejected
+  // the answer and every job URL served the fallback until the web caught up.
+  it("answers the role when the API sends a field this build does not know", async () => {
+    const { ctx, next } = context("91-senior-software-engineer", {
+      api: new Response(JSON.stringify({ job: { ...JOB, aFieldFromTheFuture: "later" } }), { status: 200 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain("<h1>Senior Software Engineer</h1>");
+  });
+
   it("never retries a schema-invalid 200: one read and a marked fallback", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { ctx, next, jobCalls } = context("91-senior-software-engineer", {
@@ -337,6 +353,31 @@ describe("functions/jobs/[id]", () => {
     const preloadedJob = /<script type="application\/json" data-skipwait-job-page>(.*?)<\/script>/.exec(html);
     expect(preloadedJob).not.toBeNull();
     expect(JSON.parse(preloadedJob?.[1] ?? "null")).toMatchObject({ id: 91, title: "Senior Software Engineer" });
+  });
+
+  // PERF-jobs-description-ssr (D-1243, #5050): a job page mounts JobPathRedirect -> JobExplorer -> JobsResultsPage, the
+  // graph the /jobs shell preloads, and the reveal waits for the four Instrument Sans weights that shell starts with the
+  // HTML. The generic /app-shell carried the company-page graph and no font preloads (A/B in docs/qa/jobs-description-ssr.md).
+  it("serves the job page inside the jobs shell and keeps that shell's font and route preloads", async () => {
+    const preloads = '<link rel="modulepreload" crossorigin href="/assets/JobsResultsPage-abc.js" />'
+      + '<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/instrument-sans-latin-400-normal-abc.woff2" />';
+    const { ctx, assets } = context("91-senior-software-engineer", {
+      shell: new Response(SHELL.replace("</head>", `${preloads}</head>`), { status: 200 }),
+      description: new Response(JSON.stringify({
+        state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+        readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+        blocks: [{ type: "paragraph", text: "Own the payments ledger end to end." }],
+      }), { status: 200 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(assets).toHaveBeenCalledTimes(1);
+    expect(new URL(String(assets.mock.calls[0]?.[0])).pathname).toBe("/jobs-shell");
+    expect(html).toContain(preloads);
+    expect(html.indexOf(preloads)).toBeLessThan(html.indexOf("</head>"));
+    expect(html).toContain("<h1>Senior Software Engineer</h1>");
+    expect(html).toContain("Own the payments ledger end to end.");
   });
 
   it("keeps the snippet and no invented text when the description is unavailable, wrong or unreadable", async () => {

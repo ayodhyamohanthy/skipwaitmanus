@@ -47,10 +47,10 @@ const coachPrincipal = customType<{ data: string; driverData: string }>({
   dataType: () => "varchar(18) CHARACTER SET ascii COLLATE ascii_bin",
 });
 const coachFundingState = customType<{ data: "disabled" | "unfunded" | "authorized" | "expired" | "revoked"; driverData: string }>({
-  dataType: () => "enum('disabled','unfunded','authorized','expired','revoked') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('disabled','unfunded','authorized','expired','revoked') CHARACTER SET ascii COLLATE ascii_bin",
 });
 const coachReceiptState = customType<{ data: "reserved" | "succeeded" | "failed" | "unknown"; driverData: string }>({
-  dataType: () => "enum('reserved','succeeded','failed','unknown') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('reserved','succeeded','failed','unknown') CHARACTER SET ascii COLLATE ascii_bin",
 });
 
 export const reasonsCoachFundingPools = mysqlTable("reasonsCoachFundingPools", {
@@ -496,6 +496,9 @@ export const accountPreferences = mysqlTable("accountPreferences", {
   // signup subtag. Both stay null until capture is enabled by the release row.
   language: varchar("language", { length: 16 }),
   signupLanguage: varchar("signupLanguage", { length: 16 }),
+  // D-1245 (0190): the closed experiment/channel labels captured once at signup, beside signupLanguage.
+  signupExperiment: varchar("signupExperiment", { length: 40 }),
+  signupChannel: varchar("signupChannel", { length: 40 }),
   // GIVING-card (0169, D-557): opt-in public giving record; off by default, placement flags expose nothing while off.
   givingCardEnabled: boolean("givingCardEnabled").default(false).notNull(),
   givingCardShowOnLink: boolean("givingCardShowOnLink").default(true).notNull(),
@@ -602,7 +605,10 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   lastFetchedAt: timestamp("lastFetchedAt"),
   lastCount: int("lastCount"),
   etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
-  status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
+  // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
+  // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
+  lastFailure: varchar("lastFailure", { length: 500 }),
+  status: mysqlEnum("status", ["verified", "unverified", "failing", "dead"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);
@@ -652,6 +658,10 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
   firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
+  // JOBS-full-read (owner, 25 Dec 2026): the last full read that actually returned this posting. A 304 asserts the
+  // board's list is unchanged and does not move it, so this is the only timestamp the page may derive validThrough
+  // from. Nullable with no default: a row that predates the column has no honest value and gets none.
+  lastFullReadAt: timestamp("lastFullReadAt"),
   closedAt: timestamp("closedAt"),
   // JOBS-search-scale-migration 0155: nullable, no default; legacy rows stay NULL.
   employmentType: catalogJobEmploymentType("employmentType"),
@@ -967,10 +977,10 @@ const seekerAlertChar = customType<{ data: string; driverData: string; config: {
   dataType: ({ length }) => `char(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 const seekerAlertWorkMode = customType<{ data: "remote" | "hybrid" | "onsite"; driverData: string }>({
-  dataType: () => "enum('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 const seekerAlertDigestStatus = customType<{ data: "leased" | "sent" | "failed"; driverData: string }>({
-  dataType: () => "enum('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 
 export const seekerJobAlerts = mysqlTable("seekerJobAlerts", {
@@ -1016,10 +1026,10 @@ const alertChannelAsciiChar = customType<{ data: string; driverData: string; con
   dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
 const alertChannelKind = customType<{ data: "slack" | "teams" | "whatsapp"; driverData: string }>({
-  dataType: () => "enum('slack','teams','whatsapp') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('slack','teams','whatsapp') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 const alertChannelDeliveryState = customType<{ data: "leased" | "sent" | "failed" | "unknown"; driverData: string }>({
-  dataType: () => "enum('leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 
 export const alertChannelDestinations = mysqlTable("alertChannelDestinations", {
@@ -1505,10 +1515,10 @@ const preAcceptUtf8Text = customType<{ data: string; driverData: string; config:
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 const preAcceptOperationEnum = customType<{ data: "ask" | "reply"; driverData: string }>({
-  dataType: () => "enum('ask','reply') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('ask','reply') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 const preAcceptOutboxStatusEnum = customType<{ data: "pending" | "leased" | "sent" | "failed" | "unknown"; driverData: string }>({
-  dataType: () => "enum('pending','leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('pending','leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 export const preAcceptQuestions = mysqlTable("preAcceptQuestions", {
   questionId: preAcceptAsciiChar("questionId", { length: 36 }).notNull().primaryKey(),
@@ -1569,7 +1579,7 @@ export const preAcceptQuestionOutbox = mysqlTable("preAcceptQuestionOutbox", {
   ]);
 
 const askReconfirmEmailOutboxStatusEnum = customType<{ data: "pending" | "leased" | "sent" | "failed" | "unknown" | "skipped"; driverData: string }>({
-  dataType: () => "enum('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 // WAIT-reconfirm-email (0175, D-060, D-061, D-631): one D-060 pending-action email obligation per old waiting
 // request. The request's single row is the only dedupe; no message text or link is stored here.
@@ -1643,10 +1653,10 @@ const referralDriveUtf8Varchar = customType<{ data: string; driverData: string; 
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 const referralDriveState = customType<{ data: "active" | "closed" | "expired"; driverData: string }>({
-  dataType: () => "enum('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 const referralDriveProvenance = customType<{ data: "career_portal_confirmed" | "employee_shared"; driverData: string }>({
-  dataType: () => "enum('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin",
 });
 
 export const referralDrives = mysqlTable("referralDrives", {
@@ -1712,10 +1722,10 @@ const referralCircleUtf8Varchar = customType<{ data: string; driverData: string;
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 const referralCircleKind = customType<{ data: "friends" | "alumni" | "cohort" | "community" | "layoff_pod"; driverData: string }>({
-  dataType: () => "enum('friends','alumni','cohort','community','layoff_pod') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('friends','alumni','cohort','community','layoff_pod') CHARACTER SET ascii COLLATE ascii_bin",
 });
 const referralCircleRole = customType<{ data: "owner" | "member"; driverData: string }>({
-  dataType: () => "enum('owner','member') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('owner','member') CHARACTER SET ascii COLLATE ascii_bin",
 });
 
 export const referralCircles = mysqlTable("referralCircles", {
@@ -1774,10 +1784,10 @@ const referralProofUtf8 = customType<{ data: string; driverData: string; config:
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 const referralProofStateColumn = customType<{ data: "awaiting_consent" | "active" | "revoked" | "expired"; driverData: string }>({
-  dataType: () => "enum('awaiting_consent','active','revoked','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+  dataType: () => "ENUM('awaiting_consent','active','revoked','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 const referralProofStageColumn = customType<{ data: "accepted" | "referred"; driverData: string }>({
-  dataType: () => "enum('accepted','referred') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('accepted','referred') CHARACTER SET ascii COLLATE ascii_bin",
 });
 
 export const referralProofLinks = mysqlTable("referralProofLinks", {
@@ -2502,16 +2512,16 @@ const erasureAsciiVarchar = (name: string, length: number) => customType<{ data:
   dataType: () => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 })(name);
 const erasureNoticeState = customType<{ data: ErasureRecoveryReceipt["notice"]["state"]; driverData: string }>({
-  dataType: () => "enum('pending','sending','sent','uncertain','failed','not_needed') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('pending','sending','sent','uncertain','failed','not_needed') CHARACTER SET ascii COLLATE ascii_bin",
 })("noticeState");
 const erasureLegacyNotice = customType<{ data: ErasureRecoveryReceipt["legacyNotice"]; driverData: string }>({
-  dataType: () => "enum('none','uncertain') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('none','uncertain') CHARACTER SET ascii COLLATE ascii_bin",
 })("legacyNotice");
 const erasureRecipientState = customType<{ data: ErasureRecoveryReceipt["recipient"]["state"]; driverData: string }>({
-  dataType: () => "enum('unresolved','unavailable','verified_absent','encrypted','purged') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('unresolved','unavailable','verified_absent','encrypted','purged') CHARACTER SET ascii COLLATE ascii_bin",
 })("recipientState");
 const erasureRecipientAlgorithm = customType<{ data: "A256GCM"; driverData: string }>({
-  dataType: () => "enum('A256GCM') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('A256GCM') CHARACTER SET ascii COLLATE ascii_bin",
 })("recipientAlgorithm");
 
 export const privacyErasureRecovery = mysqlTable("privacyErasureRecovery", {
@@ -3774,7 +3784,7 @@ export const referrerSearchDailyCounts = mysqlTable("referrerSearchDailyCounts",
 ]);
 
 const referrerSearchInterestState = customType<{ data: "sent" | "accepted" | "declined" | "expired" | "withdrawn"; driverData: string }>({
-  dataType: () => "enum('sent','accepted','declined','expired','withdrawn') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('sent','accepted','declined','expired','withdrawn') CHARACTER SET ascii COLLATE ascii_bin",
 });
 
 export const referrerSearchInterests = mysqlTable("referrerSearchInterests", {
@@ -3881,16 +3891,16 @@ export const trustScoreSnapshots = mysqlTable("trustScoreSnapshots", {
 // digests, closed state/error codes, attempt count and lease/reconcile fields; no resume, form
 // payload, candidate email, token or raw provider body exists. App UTC DATETIME(3) values.
 const atsProviderColumn = customType<{ data: "greenhouse" | "ashby" | "lever" | "workable"; driverData: string }>({
-  dataType: () => "enum('greenhouse','ashby','lever','workable') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('greenhouse','ashby','lever','workable') CHARACTER SET ascii COLLATE ascii_bin",
 });
 const atsConnectionStatusColumn = customType<{ data: "active" | "needs_reauth" | "scope_missing" | "revoked"; driverData: string }>({
-  dataType: () => "enum('active','needs_reauth','scope_missing','revoked') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('active','needs_reauth','scope_missing','revoked') CHARACTER SET ascii COLLATE ascii_bin",
 });
 const atsSubmissionStateColumn = customType<{ data: "queued" | "sending" | "sent" | "failed" | "needs_reauth" | "reconcile_pending"; driverData: string }>({
-  dataType: () => "enum('queued','sending','sent','failed','needs_reauth','reconcile_pending') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('queued','sending','sent','failed','needs_reauth','reconcile_pending') CHARACTER SET ascii COLLATE ascii_bin",
 });
 const atsSubmitErrorColumn = customType<{ data: string; driverData: string }>({
-  dataType: () => "enum('auth_expired','connection_not_active','duplicate_application','form_field_missing','job_closed','job_company_mismatch','job_not_found','permission_denied','provider_unavailable','provider_unsupported','rate_limited','referrer_not_matched','request_not_accepted','scope_missing','seeker_consent_missing','validation_failed') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('auth_expired','connection_not_active','duplicate_application','form_field_missing','job_closed','job_company_mismatch','job_not_found','permission_denied','provider_unavailable','provider_unsupported','rate_limited','referrer_not_matched','request_not_accepted','scope_missing','seeker_consent_missing','validation_failed') CHARACTER SET ascii COLLATE ascii_bin",
 });
 const atsUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 80 | 200 | 254 }; configRequired: true }>({
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
@@ -3997,7 +4007,7 @@ const vouchBriefJsonColumn = customType<{ data: string; driverData: string }>({
   dataType: () => "text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
 });
 const vouchBriefState = customType<{ data: "pending" | "ready" | "unavailable"; driverData: string }>({
-  dataType: () => "enum('pending','ready','unavailable') CHARACTER SET ascii COLLATE ascii_bin",
+  dataType: () => "ENUM('pending','ready','unavailable') CHARACTER SET ascii COLLATE ascii_bin",
 });
 
 export const seekerVerifiedEmployers = mysqlTable("seekerVerifiedEmployers", {

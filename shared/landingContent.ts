@@ -14,14 +14,17 @@ import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { COOKIE_COPY_EN } from "./cookieCopy";
 
 // PERF-phone-budget-2500-next: the small constants non-landing pages import live in ./landingMeta.
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
 export { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "our smallest pack";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "our smallest pack", usd: firstPackClaim("USD") ?? "our smallest pack" });
 
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
@@ -124,7 +127,7 @@ export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
 export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
   { question: "Is skipwait.me a public job board?", answer: "No. A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private." },
   { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role and your short note. Your name and resume stay hidden until a referrer accepts." },
-  { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
+  { question: "What does it cost?", get answer() { return `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${firstPack().inr} in India, ${firstPack().usd} elsewhere) and never expire. ${CREDIT_RULE}`; } },
   { question: "Does a referral guarantee an interview?", answer: "No. Employees choose whether to help, and a referral never guarantees an interview, an offer, or a job. You can withdraw an unclaimed request at any time." },
 ];
 
@@ -288,14 +291,8 @@ export const GLOBAL_LANDING = {
   navPlans: "Plans",
   navGiveReferral: "Give a referral",
   menuLabel: "Menu",
-  /** Cookie banner (chrome). */
-  cookieStrong: "Cookies, honestly.",
-  cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
-  cookieAcceptAll: "Accept all",
-  cookieEssential: "Essential only",
-  /** D-490 A5: shown instead of a choice when no analytics project id is built in. */
-  cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
-  cookieDismiss: "Got it",
+  /** Cookie banner (chrome); the wording lives in ./cookieCopy so the banner does not pull this deck. */
+  ...COOKIE_COPY_EN,
   /** Footer badges (chrome). */
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",

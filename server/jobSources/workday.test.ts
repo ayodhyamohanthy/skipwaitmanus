@@ -15,13 +15,16 @@ const EXPEDIA = "expedia.wd108.myworkdayjobs.com/search";
 const GENPACT = "genpact.wd108.myworkdayjobs.com/External_Careers";
 const SALESFORCE = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
 const POSTMAN = "postman.wd108.myworkdayjobs.com/careers";
+const BARCLAYS = "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays";
+const BROWSERSTACK = "browserstack.wd3.myworkdayjobs.com/External";
+const NVIDIA = "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite";
 beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
 
 describe("workday admission", () => {
   it("admits exactly the tenants that answer our client", () => {
     setAdmittedWorkdayTargetsForTests(null);
-    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN]);
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN, BARCLAYS, BROWSERSTACK, NVIDIA]);
   });
 
   it("admits Genpact, Salesforce and Postman by exact host and site, and no neighbouring site on the same host", async () => {
@@ -361,16 +364,24 @@ describe("Workday spacing and budget, because the limit is a short window per cl
 
   it("stops at its page budget, publishing what it read with a cursor rather than a truncated board as complete", async () => {
     let calls = 0;
-    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    // Each page serves its own twenty postings, the way a real board does. A stub that repeats one page now ends the
+    // walk on the second page, because a window that adds no new ids is the end of the board.
+    const fetchImpl = (async (_url: string, init: { body?: string }) => {
+      calls += 1;
+      const offset = JSON.parse(String(init?.body ?? "{}")).offset ?? 0;
+      const rows = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, n) => posting(offset + n + 1));
+      return new Response(JSON.stringify({ total: 2000, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
       { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
       { fetchImpl, pageBudget: 3, sleep: async () => undefined },
     );
     // Partial, not complete: the rows are published, the cursor says where the next sweep carries on, and the route
-    // labels a board that still carries a cursor "partial" (isPartialBoardCursor).
-    // The stub serves the same 20 rows each page, so the ids dedupe to 20 while the offset still advances three pages.
-    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 3}`);
+    // labels a board that still carries a cursor "partial" (isPartialBoardCursor). Each page serves its own twenty
+    // postings, so sixty distinct ids are read and the cursor stands at 60.
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE * 3);
+    // JOBS-absence-by-pass: the cursor carries the pass it belongs to (`cursor:<offset>@pass:<iso>`).
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE * 3}@pass:`));
     expect(calls).toBe(3);
   });
 
@@ -418,15 +429,18 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
     expect(job).toMatchObject({ rawLocation: "2 Locations", locations: [] });
   });
 
-  it("publishes a read that came back short of the board's total as partial, with a cursor", async () => {
+  it("ends the pass when the board stops serving new rows short of the total it reports", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     const rows = Array.from({ length: 20 }, (_, n) => posting(n));
     const short = Array.from({ length: 10 }, (_, n) => posting(100 + n));
     const result = await read([{ total: 115, jobPostings: rows }, { total: 115, jobPostings: short }]);
-    // The rows surface (the India slice is the point), and the cursor keeps the board marked partial until a sweep
-    // reaches the total the board reports.
+    // The board says 115 and then serves the same ten rows again. A window that adds nothing is the end of what it will
+    // give, so the pass completes at the 30 distinct postings it actually served rather than climbing a cursor forever
+    // towards a total the board does not honour. The rows still surface; only the label changes.
     expect(result.ok && result.jobs).toHaveLength(30);
-    expect(result.ok && result.etag).toMatch(/^cursor:\d+$/);
+    expect(result.ok && result.etag).toBeNull();
+    // The read started at the top and ended at the board's own end, so it was itself a whole pass over the board.
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("end");
   });
 
   it("reports complete when the read matches the board's total", async () => {
@@ -451,9 +465,9 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 1, sleep: async () => {} });
     expect(result.ok).toBe(true);
     expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE}`);
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE}@pass:`));
     // The same shape the route reads as "partial" (isPartialBoardCursor in sync.ts).
-    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+$/);
+    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+@pass:/);
   });
 
   // Measured live on Salesforce, 23 Dec 2026 18:00Z: the sixteenth window reached the end of a 1,193-posting board,
@@ -472,6 +486,57 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     // The walk is over, so the cursor clears; but the read is not whole, so nothing may be closed on it.
     expect(result.ok && result.etag).toBeNull();
     expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  // Genpact, measured 24-25 Dec 2026: published 1,185 flat across six sweeps while resumesAt climbed 4200 -> 4680. The
+  // walk could not end: Workday's total is its 2,000 cap, a capped total is never trusted as a size, and past the end
+  // the API keeps returning full pages of ids already served, so no short page ever arrives.
+  // JOBS-cap-repeat (owner, 26 Dec 2026): at the cap the repetition is the cap talking, not the board ending. This is
+  // Genpact, which closed 255 live postings on a repeated window at a 2,000 total and had 100 of them re-added by the
+  // next pass. The end must name itself `cap` so the store closes nothing on it.
+  it("ends at the cap, closing nothing, when a window repeats on a board reporting the cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const repeated = full(1);
+    const fetchImpl = (async () => page(2000, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:100" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.etag).toBeNull();
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  // The same repeated window on a board that reports a size below the cap is still the board's own end: the board told
+  // us how many postings it has and then stopped adding new ones, so the pass may close what it did not return.
+  it("ends the pass on a repeated window when the board's reported total is below the cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const repeated = full(1);
+    const fetchImpl = (async () => page(1193, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:100" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.notModified === false && result.passComplete).toBe(true);
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  it("ends the pass without a request once the resume point is past the API's own cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return page(2000, full(1)); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:4680" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(calls).toBe(0);
+    expect(result.ok && result.etag).toBeNull();
+    // A cap end names itself, so the store can refuse to close a posting on it.
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
   });
 
   it("reports a single pass that starts at the top and reaches the end as whole", async () => {
@@ -495,7 +560,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     );
     expect(JSON.parse(bodies[0]).offset).toBe(WORKDAY_PAGE_SIZE);
     expect(result.ok && result.jobs[0].externalId).toBe("R0021");
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 2}`);
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE * 2}@pass:`));
   });
 
   it("clears the cursor when the read reaches the board's own total, so the board is complete", async () => {

@@ -30,7 +30,7 @@ const FRAME = "g-scope mx-auto w-full max-w-[920px] bg-g-canvas px-4 py-6 font-g
 
 function Frame({ status, children }: { status?: string; children: ReactNode }) {
   return (
-    <main data-skipwait-screen="billing" data-goal-page="plans" className={FRAME}>
+    <div data-skipwait-screen="billing" data-goal-page="plans" className={FRAME}>
       <header>
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         {status ? (
@@ -41,7 +41,7 @@ function Frame({ status, children }: { status?: string; children: ReactNode }) {
         ) : null}
       </header>
       {children}
-    </main>
+    </div>
   );
 }
 

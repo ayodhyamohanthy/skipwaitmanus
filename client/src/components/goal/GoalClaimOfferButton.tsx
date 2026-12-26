@@ -2,7 +2,7 @@ import { Gift, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { z } from "zod";
-import { readCookieConsent } from "@/components/CookieConsent";
+import { readCookieConsent } from "@/lib/cookieConsent";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedCredits } from "@/lib/creditsPrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
@@ -23,7 +23,7 @@ const summaryPaidCheckSchema = z.object({
   }),
 });
 
-export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating";
+export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating" | "landing";
 
 export interface GoalClaimOfferButtonProps {
   /** Override switch for deterministic tests; production defaults to shared EARLY_BIRD_OFFER_ENABLED. */
@@ -46,6 +46,9 @@ const VARIANT_CLASSES: Readonly<Record<ClaimOfferButtonVariant, string>> = {
     "g-hit inline-flex min-h-10 max-gdesk:min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-g-ink bg-g-surface px-3 py-1.5 text-g-badge font-semibold text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
   floating:
     "g-hit inline-flex min-h-10 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
+  // Phone landing: a labelled pill in the content column, not a bare icon mid-page.
+  landing:
+    "g-hit inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
 };
 
 /**
@@ -199,6 +202,20 @@ export function GoalClaimOfferButton({
         className={cn(VARIANT_CLASSES.compact, "min-w-11 justify-center px-2.5", className)}
       >
         <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      </a>
+    );
+  }
+
+  if (variant === "landing") {
+    return (
+      <a
+        href={CLAIM_OFFER_HREF}
+        data-testid="goal-claim-offer-button"
+        className={cn(VARIANT_CLASSES.landing, className)}
+      >
+        <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span>Claim offer</span>
+        {badge}
       </a>
     );
   }

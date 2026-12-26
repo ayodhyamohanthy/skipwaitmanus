@@ -52,6 +52,26 @@ describe("goal request loading and recovery states", () => {
     expect(screen.getByRole("status").getAttribute("data-skipwait-loading")).toBe("true");
   });
 
+  // REQUEST-states-polish: at 320px the slow reassurance sat under the sticky bottom bar at scrollY 0
+  // because it was rendered after the three skeleton rows. It must come before them.
+  it("keeps the slow reassurance above the skeleton rows so it is visible at scrollY 0 on a 320px phone", () => {
+    const { container } = render(<RequestsLoading slow />);
+    const slow = container.querySelector('[data-skipwait-loading-slow="true"]');
+    const skeleton = screen.getByTestId("goal-skeleton-rows");
+    expect(slow).toBeTruthy();
+    expect(slow!.compareDocumentPosition(skeleton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // REQUEST-states-polish: a 503 (or any failure whose message is the title) showed the title twice.
+  it("shows the error title once when the detail repeats it", () => {
+    const onRetry = vi.fn();
+    const onDismiss = vi.fn();
+    render(<RequestsAlert {...props} title="We could not load your referral requests" detail="We could not load your referral requests" onRetry={onRetry} onDismiss={onDismiss} />);
+    expect(screen.getAllByText("We could not load your referral requests")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toBe(screen.getByTestId("goal-error-state"));
+    expect(screen.getByText(props.reassurance)).toBeTruthy();
+  });
+
   it("does not read private requests while authentication is loading", () => {
     authState.isLoaded = false;
     authState.isSignedIn = false;

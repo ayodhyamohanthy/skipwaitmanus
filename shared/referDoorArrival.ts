@@ -68,3 +68,23 @@ export function referDoorArrivalMeta(arrival: ReferDoorArrival): string[] {
   return [arrival.location, arrival.employment, arrival.posted ? `Posted ${arrival.posted}` : null]
     .filter((part): part is string => Boolean(part));
 }
+
+/**
+ * REFER-door-arrival-return (D-1269): the request id the arrival link names, as a positive safe
+ * integer, or null when it names none that GoalReferrer's `/referrer?request=<id>` route accepts
+ * (`Number.isInteger(n) && n > 0`). Digits only, so "1e3", "1.5", "-5" and "0" never form a
+ * destination; the safe-integer bound keeps the digits from losing precision, and leading zeros
+ * normalise to base-10 digits.
+ */
+export function referDoorRequestId(request: string | null | undefined): number | null {
+  const trimmed = (request ?? "").trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+/** The `/referrer?request=<n>` destination a valid arrival request opens, or null when the link names none. */
+export function referDoorArrivalReturnTo(arrival: ReferDoorArrival | null): string | null {
+  const request = arrival ? referDoorRequestId(arrival.request) : null;
+  return request === null ? null : `/referrer?request=${request}`;
+}

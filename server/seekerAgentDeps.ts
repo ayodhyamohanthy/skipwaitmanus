@@ -6,6 +6,9 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb, getOwnedResumeAttachmentForPitch, getUserSubscription, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity } from "./db";
 import { draftSmartReferralPitch } from "./ai";
+import { createReasonsCoachService } from "./reasonsCoachProvider";
+import { deleteAskDraft, getAskDraft, saveAskDraft } from "./askDrafts";
+import type { CoachDatabase } from "./reasonsCoachBudgetAuthority";
 import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
@@ -17,9 +20,10 @@ import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
 import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
 import { sanitizeDocumentName } from "./documentUpload";
-import { r2Configured, storageGetSignedUrl as r2StorageGetSignedUrl, storagePut as r2StoragePut } from "./storageCloudflare";
-import { storageGetSignedUrl as forgeStorageGetSignedUrl, storagePut as forgeStoragePut } from "./storage";
-import { dbStoragePut } from "./storageDb";
+import { r2Configured, storageGetBytes as r2StorageGetBytes, storageGetSignedUrl as r2StorageGetSignedUrl, storagePut as r2StoragePut } from "./storageCloudflare";
+import { storageGetBytes as forgeStorageGetBytes, storageGetSignedUrl as forgeStorageGetSignedUrl, storagePut as forgeStoragePut } from "./storage";
+import { dbStorageGetBytes, dbStoragePut } from "./storageDb";
+import { runResumeAutofill } from "./resumeAutofillRoutes";
 import { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { createTwoSidedScoringService } from "./twoSidedScoringService";
 import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
@@ -265,7 +269,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "smartPitch" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -319,6 +323,12 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
   // the same `createVerifiedHistoryStore` and `shared/verifiedHistory.ts` contracts the person's
   // `/api/verified-history/*` routes use.
   const verifiedHistoryStore = createVerifiedHistoryStore();
+  // D-443 (2), AGENT-ACT-reasons-coach: the same reasons-coach service the person's
+  // /api/ask/reasons-coach route builds (server/_core/index.ts): the durable free-only budget,
+  // caps, HMAC'd replay keys and switch live in the database and REASONS_COACH_ENABLED, so this
+  // instance spends the same budget. Admit and call stay on this one instance, which mints and
+  // redeems its own one-shot capability. Construction reads nothing.
+  const reasonsCoachService = createReasonsCoachService({ database: async () => (await getDb()) as unknown as CoachDatabase | null });
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -389,6 +399,19 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * resume or a request-attached resume, and a replay clears 0.
      */
     clearResumes: async (userId: number) => ({ cleared: (await clearUnattachedResumeUploads(userId)).cleared }),
+    /**
+     * D-443 (2), AGENT-ACT-resume-autofill: the person's own resume-based suggestions
+     * (`runResumeAutofill`), on the grant owner's own attachment and the same shared
+     * `resume-autofill-user:<userId>` 20/hour budget as POST /api/profile/resume-autofill.
+     * Storage byte reads follow the same selection as server/_core/index.ts.
+     */
+    resumeAutofill: (userId, attachmentId) => runResumeAutofill(userId, attachmentId, {
+      storageGetBytes: r2Configured()
+        ? r2StorageGetBytes
+        : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
+          ? forgeStorageGetBytes
+          : dbStorageGetBytes,
+    }),
     /**
      * D-178.read: the same rows the seeker's /requests page lists, scoped to the
      * seeker (`jobSeekerId = userId`). The route whitelists fields and drops
@@ -625,6 +648,25 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         resumeMimeType: attachment.mimeType,
       });
       return { draft, pdfUsed: Boolean(resumeUrl) };
+    },
+    /**
+     * D-443 (2), AGENT-ACT-reasons-coach: the person's own reasons coach; the route passes the
+     * grant owner's account id to both calls.
+     */
+    reasonsCoach: {
+      ready: () => reasonsCoachService.ready(),
+      admit: attempt => reasonsCoachService.admit(attempt),
+      call: request => reasonsCoachService.call(request),
+    },
+    /**
+     * D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's own saved ask draft — the same
+     * `getAskDraft`/`saveAskDraft`/`deleteAskDraft` the person's /api/ask-drafts routes call; the
+     * route passes the grant owner's user id.
+     */
+    askDraft: {
+      get: userId => getAskDraft(userId),
+      save: (userId, input) => saveAskDraft(userId, input),
+      clear: userId => deleteAskDraft(userId),
     },
     /**
      * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral

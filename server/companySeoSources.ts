@@ -140,6 +140,28 @@ function withinBoard(apply: URL, board: URL): boolean {
 
 type RawJob = { externalId: string; title: string; locations: readonly string[]; level: number; jobFunction: string | null; publishedAt: string | null; applyUrl: string };
 
+/**
+ * COMPANY-phenom-jobs-empty (D-1277): a phenom board is the employer's own careers host (careers.cisco.com), and
+ * its own postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company
+ * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
+ * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
+ * a caller link: a posting on any other host is still dropped.
+ */
+function payloadApplyHost(jobs: readonly RawJob[]): string | null {
+  const counts = new Map<string, number>();
+  for (const raw of jobs) {
+    let host: string;
+    try { host = new URL(raw.applyUrl).hostname.toLowerCase(); } catch { continue; }
+    counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  counts.forEach((count, host) => {
+    if (count > bestCount) { best = host; bestCount = count; }
+  });
+  return best;
+}
+
 function sortNewestFirst(jobs: CompanySeoJob[]): CompanySeoJob[] {
   return jobs.sort((a, b) => {
     const at = timeOf(a.publishedAt), bt = timeOf(b.publishedAt);
@@ -163,6 +185,7 @@ export function evidenceFromBoard(input: {
   if (!name || boardUrls.length === 0) return null;
   const boards = boardUrls.map(url => new URL(url));
   const sourceKeys = boards.map((_, index) => `${input.provider}-${index + 1}`);
+  const phenomApplyHost = input.provider === "phenom" ? payloadApplyHost(input.jobs) : null;
   const used = new Set<number>();
   const seen = new Set<string>();
   const jobs: CompanySeoJob[] = [];
@@ -171,7 +194,8 @@ export function evidenceFromBoard(input: {
     try { apply = new URL(raw.applyUrl); } catch { continue; }
     const onDomain = withinDomain(apply.hostname, input.domain);
     const boardIndex = boards.findIndex(board => withinBoard(apply, board));
-    if (!onDomain && boardIndex < 0) continue;
+    const onPhenomApplyHost = phenomApplyHost !== null && apply.hostname === phenomApplyHost;
+    if (!onDomain && boardIndex < 0 && !onPhenomApplyHost) continue;
     const index = boardIndex >= 0 ? boardIndex : 0;
     const title = plain(raw.title, 300);
     if (!title) continue;

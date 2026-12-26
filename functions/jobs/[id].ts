@@ -7,16 +7,41 @@ import { demandHelpLine } from "../../shared/companyDemand";
 import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
 import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { jobPostingValidThrough } from "../../shared/jobPostingValidity";
 import { jobDescriptionResponseSchema, type JobDescriptionBlock, type JobDescriptionResponse } from "../../shared/jobDescription";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
 import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
 import { z } from "zod";
 
 const SITE = "https://skipwait.me";
-/** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
-export const APP_SHELL_PATH = "/app-shell";
+/**
+ * PERF-jobs-description-ssr (D-1243, #5050): the /jobs route shell the build saves (scripts/prerender-public-pages.tsx).
+ * A job page mounts JobPathRedirect -> JobExplorer -> JobsResultsPage, the graph this shell preloads, and its snapshot
+ * reveals once the four Instrument Sans weights load, which this shell starts with the HTML. The generic /app-shell
+ * carried the company-page graph and no font preloads: slow-4G 390 LCP 2.2 s -> 2.0 s and the page usable
+ * 4.1 s -> 3.7 s (A/B in docs/qa/jobs-description-ssr.md).
+ */
+export const JOB_PAGE_SHELL_PATH = "/jobs-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
+/**
+ * SEO-tolerant-boundary (#5580): a page function is a consumer of the API, and a consumer ignores what it
+ * does not know. The API payload is validated by a schema that ends in .strict(), which is right inside one
+ * service where both sides ship together and wrong across a deploy boundary: on 25 Dec 2026 the API began
+ * returning `lastSeenAt` while the deployed page function was built before that field existed, .strict()
+ * rejected the answer, and every job URL served the fallback for twenty minutes.
+ *
+ * The unknown keys are dropped here, before the real schema runs, so every field this page actually uses is
+ * still validated exactly as before. A payload missing or misspelling a field it needs still fails.
+ *
+ * z.preprocess, not a transform that parses: a transform throws, and a throw here escapes the read as an
+ * exception rather than a failed parse, which is not how anything else in this function fails.
+ */
+const JOB_FIELDS = new Set(Object.keys(jobsResultsJobSchema.shape));
+function knownJobFields(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => JOB_FIELDS.has(key)));
+}
+const JOB_READ_SCHEMA = z.object({ job: z.preprocess(knownJobFields, jobsResultsJobSchema) });
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
@@ -140,7 +165,17 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
 export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
-  if (addresses.length === 0) return null;
+  // SEO-remote-jobposting (owner, 26 Dec 2026): a 100% remote posting is not a posting with an unknown location, it is
+  // one whose location is "anywhere we may hire", and the schema has a shape for it. Google Search Central, JobPosting
+  // structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of the time,
+  // you must use jobLocationType"; "The jobLocation property isn't required if applicantLocationRequirements is
+  // present"; "At least one country is required". The country is the posting's own - the board's stated country, kept
+  // in locations or rawLocation by the reader - and a posting that names none still emits nothing, because a country we
+  // cannot source is a claim we cannot support. D-871 is unchanged for every posting that is not remote.
+  const remoteAddresses = addresses.length === 0 && job.workMode === "remote"
+    ? postalAddresses([...(job.rawLocation ? [job.rawLocation] : []), ...job.locations])
+    : [];
+  if (addresses.length === 0 && remoteAddresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
   const salary = job.postedSalary;
@@ -153,12 +188,22 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
     description: jobPageSnippet(job),
     directApply: false,
-    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
+  // A remote posting carries no jobLocation: the spec does not require it when applicantLocationRequirements is there,
+  // and a place we cannot name is what D-871 refused to invent in the first place.
+  if (addresses.length > 0) posting.jobLocation = addresses.map(address => ({ "@type": "Place", address }));
   if (posted) posting.datePosted = posted;
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
+  // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
+  // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
+  // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
+  // JOBS-full-read: derived from the last full read that returned this posting, never from lastSeenAt, which a 304
+  // moves. A posting whose board has only answered 304 since the column existed has no full read and emits no date.
+  const validThrough = jobPostingValidThrough(job.lastFullReadAt, posted);
+  if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
-    posting.applicantLocationRequirements = applicantCountries(addresses);
+    posting.applicantLocationRequirements = applicantCountries(addresses.length > 0 ? addresses : remoteAddresses);
   }
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {
@@ -174,6 +219,46 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     };
   }
   return posting;
+}
+
+/** PERF-job-page-perf (D-1233): the rules of the app stylesheet that the served job snapshot uses to paint.
+ * The snapshot is the LCP, so it must not wait for the 42 KiB app stylesheet (render-blocking, ~750 ms on 4G).
+ * Kept in the function rather than in a build asset so the Pages Function can inline it into the served head;
+ * every class jobPageMarkup or the build can emit for the snapshot is covered (jobDescription.test.tsx pins them). */
+const JOB_PAGE_CRITICAL_CSS = [
+  ':root{--g-canvas:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-font-sans:"Instrument Sans",system-ui,sans-serif;--spacing:.25rem}',
+  'html{background:var(--g-canvas);font-family:var(--g-font-sans);line-height:1.5;-webkit-text-size-adjust:100%;scroll-behavior:smooth}',
+  'body{margin:0;min-width:320px;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);letter-spacing:0}',
+  'h1,h2,h3,h4,h5{font-size:inherit;font-weight:inherit}',
+  'h1,h2{font-family:var(--g-font-sans);font-weight:600}',
+  'h1,h2,h3,h4,h5,p,ol,ul{margin:0;padding:0}',
+  'a{color:inherit;text-decoration:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+  'ol,ul{list-style:none}',
+  '.mt-2{margin-top:calc(var(--spacing)*2)}',
+  '.mt-3{margin-top:calc(var(--spacing)*3)}',
+  '.mt-5{margin-top:calc(var(--spacing)*5)}',
+  '.grid{display:grid}',
+  '.gap-1\\.5{gap:calc(var(--spacing)*1.5)}',
+  '.pl-5{padding-left:calc(var(--spacing)*5)}',
+  '.whitespace-pre-wrap{white-space:pre-wrap}',
+  '.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}',
+  '.text-g-body{font-size:16px;line-height:24px;letter-spacing:0;font-weight:400}',
+  '.text-g-label{font-size:14px;line-height:20px;letter-spacing:.01em;font-weight:600}',
+  '.text-g-ink{color:var(--g-ink)}',
+  '.text-g-ink-2{color:var(--g-ink-2)}',
+  '.list-decimal{list-style-type:decimal}',
+  '.list-disc{list-style-type:disc}',
+].join("");
+
+/** Inline the snapshot's critical CSS in place of the render-blocking app stylesheet link, and load the sheet
+ * asynchronously; without JS the noscript link still delivers it. Returns the shell unchanged when it has no
+ * stylesheet link (tests and non-page shells). */
+function withCriticalJobStyles(html: string): string {
+  return html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)"\s*\/?>/, (_, href: string) =>
+    `<style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style>`
+    + `<link rel="preload" as="style" href="${href}" />`
+    + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`
+    + `<noscript><link rel="stylesheet" href="${href}" /></noscript>`);
 }
 
 /** Rewrite the app shell for one job: title, description, canonical, share tags, JobPosting data and body. */
@@ -197,7 +282,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
   const preloads = `<script type="application/json" data-skipwait-job-page>${safeJson(job)}</script>`
     + (description === null ? "" : `<script type="application/json" data-skipwait-job-description>${safeJson(description)}</script>`);
   const headScripts = preloads + (jsonLd === null ? "" : `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script>`);
-  return html.replace("</head>", () => `${headScripts}</head>`);
+  return withCriticalJobStyles(html).replace("</head>", () => `${headScripts}</head>`);
 }
 
 function notFoundDocument(shell: string | null): string {
@@ -270,7 +355,7 @@ export const onRequest: PagesFunction<Env> = async context => {
     return new Response(notFoundDocument(null), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
-  const shellPromise = context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
+  const shellPromise = context.env.ASSETS.fetch(new URL(JOB_PAGE_SHELL_PATH, context.request.url)).catch(() => null);
   const [read, descriptionRead] = await Promise.all([
     readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`),
     readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`),

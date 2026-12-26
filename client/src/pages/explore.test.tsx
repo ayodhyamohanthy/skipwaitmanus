@@ -11,6 +11,7 @@ import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
 import Explore, { exploreSearchHref } from "./Explore";
+import { fetchCompanyDirectory } from "@/lib/companyDirectory";
 import ExploreCompany from "./ExploreCompany";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { FREE_ASKS_CHIP, ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
@@ -77,11 +78,15 @@ const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "v
 /** The goal shell reads the balance and the seeker's setup beside the directory. */
 const setup = (resume: { id: number; fileName: string } | null = null) => ({ goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume });
 
-function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown }; search?: Record<string, unknown> } = {}) {
+function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown }; search?: Record<string, unknown>; locationDefault?: { place: { label: string; countryCode: string } | null }; locationDelayMs?: number } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, directory);
+    if (path === "/api/locations/default" && options.locationDefault !== undefined) {
+      const answer = json(200, options.locationDefault);
+      return options.locationDelayMs ? new Promise(resolve => setTimeout(() => resolve(answer), options.locationDelayMs)) : answer;
+    }
     if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: options.credits ?? 4 } });
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
@@ -131,16 +136,17 @@ const companyPaths = (fetchMock: ReturnType<typeof vi.fn>) => paths(fetchMock).f
 describe("Find a referral directory", () => {
   const rowNames = ["Merkle", "Neutrinos", "skipwait.me", "TCS", "Wipro"];
 
-  it("shows cookie choices on the Explore search route", async () => {
+  // CONSENT-shell-mount (owner, 25 Dec 2026): the notice is mounted once, above every route, in App.tsx. A page that
+  // mounts it too is a double notice, so this asserts the page renders none of its own - the notice's own shape and
+  // placement are CookieConsent's tests, and cookieConsentMount.test.ts fails if a second mount site appears anywhere.
+  it("mounts no cookie notice of its own: the shell's notice is the only one", async () => {
     stubDirectory();
     window.localStorage.removeItem("skipwait:cookie-consent");
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Job title, company or job link" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
-    expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
-    expect(document.querySelector("[data-goal-bottom-bar]")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+    expect(screen.queryByTestId("cookie-consent-inline")).toBeNull();
     window.localStorage.removeItem("skipwait:cookie-consent");
   });
   it("D-506: names the search box for what it searches, never \"Search companies\"", async () => {
@@ -152,44 +158,6 @@ describe("Find a referral directory", () => {
     for (const box of boxes) expect(box.getAttribute("aria-label")).toBe("Job title, company or job link");
     expect(screen.queryByRole("searchbox", { name: "Search companies" })).toBeNull();
     expect(screen.getByText("Search a job title, a company or paste a job link.")).toBeTruthy();
-  });
-  it("keeps the desktop cookie choices as the floating card with its reserved space", async () => {
-    stubDirectory();
-    window.localStorage.removeItem("skipwait:cookie-consent");
-    renderWithQuery(<Explore />);
-    expect(await screen.findByText("Get referred.")).toBeTruthy();
-    const notice = screen.getByRole("dialog", { name: "Cookie choices" });
-    expect(notice.className.split(/\s+/)).toContain("fixed");
-    expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
-    expect(screen.queryByTestId("cookie-consent-inline")).toBeNull();
-    window.localStorage.removeItem("skipwait:cookie-consent");
-  });
-  it("on a phone puts the cookie choices in the page after the first step and its results, never over them (BUG-2382)", async () => {
-    stubMatchMedia(false);
-    stubDirectory();
-    window.localStorage.removeItem("skipwait:cookie-consent");
-    renderWithQuery(<Explore />);
-    expect(await screen.findByText("Get referred.")).toBeTruthy();
-    // One notice only: the in-flow one. A pinned card and its spacer would cover the first screen's commit.
-    const notice = screen.getByRole("dialog", { name: "Cookie choices" });
-    expect(notice.getAttribute("data-testid")).toBe("cookie-consent-inline");
-    expect(notice.className).not.toMatch(/(^|[\s:])(fixed|sticky|absolute)(\s|$)/);
-    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
-    const firstStep = document.getElementById(GOAL_NEXT_STEP_HEADING_ID)?.closest("section");
-    if (!firstStep) throw new Error("no first step");
-    const commit = screen.getByRole("button", { name: "Search" });
-    const follows = (earlier: Node, later: Node) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
-    // Reading and tab order: the search and its commit, then the notice, then the rest of the page.
-    expect(firstStep.contains(notice)).toBe(false);
-    expect(follows(commit, notice)).toBe(true);
-    expect(follows(notice, screen.getByRole("group", { name: "Filter companies" }))).toBe(true);
-    // Results precede the search bar; the cookie notice follows both.
-    expect(notice.nextElementSibling?.textContent).toBe(`${FREE_ASKS_CHIP}.`);
-    fireEvent.click(within(notice).getByRole("button", { name: "Essential only" }));
-    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
-    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
-    window.localStorage.removeItem("skipwait:cookie-consent");
   });
   it("renders the goal directory in alphabetical order from GET /api/companies", async () => {
     const fetchMock = stubDirectory();
@@ -1410,5 +1378,86 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
     await screen.findByRole("option", { name: "Salesloft" });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(go).toHaveBeenCalledWith("/explore/salesloft");
+  });
+});
+
+// PERF-explore-company-logos (D-1220, #4992): a discovered company's logo is served from our own
+// origin (/company-logo/...), never hotlinked from commons.wikimedia.org; with no logo the row keeps
+// the company initial.
+describe("discovered company logo (PERF-explore-company-logos)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => { flags.typeahead = false; });
+  const answer = (discovered: unknown[]) => ({ kind: "company-name", query: "google", companies: [], discovered, jobLink: null, jobs: [], catalogState: "ok" });
+  const typeGoogle = async (discovered: unknown[]) => {
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: answer(discovered) });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    return { fetchMock, option };
+  };
+
+  it("renders the same-origin logo path and makes no third-party request", async () => {
+    const { fetchMock, option } = await typeGoogle([{ name: "Google", domain: "google.com", logoUrl: "/company-logo/Google_2015_logo.svg", source: "wikidata" }]);
+    const img = option.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("/company-logo/Google_2015_logo.svg");
+    expect(option.innerHTML).not.toContain("commons.wikimedia.org");
+    expect(paths(fetchMock).some(path => /^https?:\/\//.test(path))).toBe(false);
+  });
+
+  it("shows the company initial when no logo is served", async () => {
+    const { option } = await typeGoogle([{ name: "Google", domain: "google.com", source: "wikidata" }]);
+    expect(within(option).getByTestId("company-discovery-initial")).toBeTruthy();
+    expect(option.querySelector("img")).toBeNull();
+  });
+});
+
+// PERF-explore-one-search (D-1232, #4999): one query on /explore sends one search and one directory read.
+describe("PERF-explore-one-search: one query, one search, one directory read", () => {
+  const holder = globalThis as unknown as { __swExplore?: unknown };
+  beforeEach(() => {
+    flags.typeahead = true;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete holder.__swExplore;
+  });
+  afterEach(() => {
+    flags.typeahead = false;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete holder.__swExplore;
+  });
+
+  it("waits for the default location lookup before the first search, so one query sends one /api/search", async () => {
+    searchState.value = "?q=wipro";
+    const fetchMock = stubDirectory(ALL_OPEN, [], {
+      locationDefault: { place: { label: "India", countryCode: "IN" } },
+      locationDelayMs: 400,
+      search: { kind: "job-title", query: "wipro", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" },
+    });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    await waitFor(() => expect(paths(fetchMock).filter(path => path.startsWith("/api/search?"))).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(paths(fetchMock).filter(path => path.startsWith("/api/search?"))).toEqual([
+      "/api/search?q=wipro&loc=India&locationDetails=1&locDefault=1&typos=1",
+    ]);
+  });
+
+  it("shares one directory read between the page and a second caller", async () => {
+    const fetchMock = stubDirectory();
+    await Promise.all([fetchCompanyDirectory(), fetchCompanyDirectory()]);
+    expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual(["/api/companies"]);
+  });
+
+  it("serves the early prefetched /api/companies answer to every caller without a second request", async () => {
+    const fetchMock = stubDirectory();
+    holder.__swExplore = { at: Date.now(), companies: Promise.resolve(json(200, ALL_OPEN)) };
+    const [first, second] = await Promise.all([fetchCompanyDirectory(), fetchCompanyDirectory()]);
+    expect(first.companies.map(item => item.slug)).toEqual(ALL_OPEN.companies.map(item => item.slug));
+    expect(second.companies).toEqual(first.companies);
+    expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual([]);
   });
 });

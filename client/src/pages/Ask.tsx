@@ -202,7 +202,7 @@ export default function Ask() {
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
-                {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
+                {composer.sendError ? <div role="alert" data-testid="ask-send-error" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
                 {/* D-1131: the consequence, before they commit, in the words the server enforces. It sits
                     above the Send control, not below it: the phone screenshot showed it under the button,
                     where a person taps before they ever read it. */}
