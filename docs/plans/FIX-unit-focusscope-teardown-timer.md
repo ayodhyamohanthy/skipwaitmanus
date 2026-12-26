@@ -58,3 +58,4 @@ Read D-1276 through D-1289 against this packet (stamp D-1275):
 
 - FIX-unit-focusscope-teardown-timer: registered by CEO review (D-515 stand-in, uncovered bug issues focus) on 25 Dec 2026 from issue #5615; `todo`.
 - FIX-unit-focusscope-teardown-timer: re-sync to D-1289 (D-202) — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-26 — docs only: D-1276–D-1289 read; D-1287 is the registration decision and matches the packet, the rest are unrelated rows/rulings or the D-1289 decision-id process rule; `syncedTo` advances to D-1289; no code, scope, owns or acceptance change.
+- FIX-unit-focusscope-teardown-timer: in progress — DeepSeek V4.1 Flash · 1e95 — 2026-12-26 — branch agent/queue/fix-unit-focusscope-teardown-timer.
