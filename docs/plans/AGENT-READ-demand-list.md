@@ -160,5 +160,6 @@ shows; hydration must not render it twice).
 
 ## Status
 
+- AGENT-READ-demand-list: in progress (taken over) — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3a25 — 2026-12-27 — branch `agent/queue/agent-read-demand-list`: prior lanes (3b82/93b8/b2b4/c290) built the renderer, Pages Function, rate limit, robots/llms and red-first tests but opened no pull request. Merged latest origin/main `c5ff89a70`; focused suites pass on that head: `shared/exploreDemandHtml.test.ts` 8, `scripts/exploreDemandFunction.test.ts` 10, `scripts/robotsTxt.test.ts` 6, `scripts/llmsTxt.test.ts` 69, `server/companyDemandRoutes.test.ts` 18; related `scripts/prerenderOutput.test.ts`, `client/src/pages/explore.demandMount.test.tsx`, `client/src/components/demand/companyDemand.test.tsx` 84 under Node 22; `pnpm check` 0, design-token audit OK, migration lint OK, deploy triggers OK, `pnpm build` 0. Full vitest running; pull request to follow; landing waits for the live release's open incident (D-212/D-520 (5)).
 - AGENT-READ-demand-list: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3b82 — 2026-12-25 — branch `agent/queue/agent-read-demand-list`.
 - AGENT-READ-demand-list: todo — registered by CEO review (D-1262) — 2026-12-25.
