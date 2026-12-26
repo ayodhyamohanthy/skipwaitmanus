@@ -7,6 +7,8 @@ import { moneyProblems } from "./liveQaJourneyContracts.mjs";
 export const AGENT_REDIRECT_URI = "https://qa-agent-live.invalid/callback";
 export const AGENT_KEY_PATTERN = /^swa_[0-9a-f]{64}$/;
 export const REQUIRED_MCP_TOOLS = ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "propose_ask"];
+/** D-178.screen: the one-time OAuth code is 32 random bytes base64url plus its `.expiresInDays` suffix (1-30). */
+export const isOAuthAuthCode = value => typeof value === "string" && /^[A-Za-z0-9_-]{20,}\.(?:[1-9]|[12]\d|30)$/.test(value);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const positiveId = value => Number.isSafeInteger(value) && value > 0;
 const validDate = value => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -92,4 +94,67 @@ export function assistantLabelProblem(preview) {
 /** Exact per-request debit proof from the public ledger projection (one credit_spend -1 from the free cycle bucket). */
 export function debitProblems(entries, requestId) {
   return moneyProblems({ requestId, entries, expect: { spend: true, refund: false } });
+}
+
+/** AGENT-ACT-resume-autofill: a minimal valid PDF with extractable text, as the data URL the upload route takes. */
+export function resumePdfDataUrl(lines = ["Software Engineer", "TypeScript SQL React"]) {
+  const escaped = lines.map(line => String(line).replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)"));
+  const content = Buffer.from(`BT /F1 12 Tf 50 740 Td ${escaped.map((line, index) => `${index ? "0 -16 Td " : ""}(${line}) Tj`).join(" ")} ET\n`, "ascii");
+  const objects = [
+    Buffer.from("<< /Type /Catalog /Pages 2 0 R >>"),
+    Buffer.from("<< /Type /Pages /Count 1 /Kids [4 0 R] >>"),
+    Buffer.from("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+    Buffer.from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>"),
+    Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`), content, Buffer.from("\nendstream")]),
+  ];
+  const parts = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")];
+  const offsets = [0];
+  let length = parts[0].length;
+  objects.forEach((object, index) => {
+    offsets.push(length);
+    const part = Buffer.concat([Buffer.from(`${index + 1} 0 obj\n`), object, Buffer.from("\nendobj\n")]);
+    parts.push(part);
+    length += part.length;
+  });
+  parts.push(Buffer.from(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`));
+  return `data:application/pdf;base64,${Buffer.concat(parts).toString("base64")}`;
+}
+
+const RESUME_AUTOFILL_KEYS = ["jobFunction", "levelBand", "yearsExperience", "topSkills", "suggestedHighlights"];
+
+/** AGENT-ACT-resume-autofill: the strict five-field suggestion shape a 200 answers (never the resume text). */
+export function resumeAutofillSuggestions(response) {
+  if (!object(response) || response.status !== 200 || !object(response.body)) return null;
+  const body = response.body;
+  const keys = Object.keys(body);
+  if (keys.length !== RESUME_AUTOFILL_KEYS.length || !RESUME_AUTOFILL_KEYS.every(key => keys.includes(key))) return null;
+  const { jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights } = body;
+  if (jobFunction !== null && (typeof jobFunction !== "string" || !jobFunction.trim())) return null;
+  if (levelBand !== null && (typeof levelBand !== "string" || !levelBand.trim())) return null;
+  if (yearsExperience !== null && (typeof yearsExperience !== "number" || !Number.isFinite(yearsExperience) || yearsExperience < 0 || yearsExperience > 80)) return null;
+  const strings = (list, max) => Array.isArray(list) && list.length <= max
+    && list.every(item => typeof item === "string" && item.trim().length > 0)
+    && new Set(list.map(item => item.toLowerCase())).size === list.length;
+  if (!strings(topSkills, 12) || !strings(suggestedHighlights, 3)) return null;
+  return body;
+}
+
+/** AGENT-ACT-resume-autofill: a typed error answer (status + exact message) or null when it matches. */
+export function resumeAutofillErrorProblem(response, expectedStatus, expectedError) {
+  if (!object(response)) return "no response";
+  if (response.status !== expectedStatus) return `HTTP ${response.status}, expected ${expectedStatus}`;
+  if (!object(response.body) || response.body.error !== expectedError) return `error ${JSON.stringify(response.body?.error ?? null)}`;
+  return null;
+}
+
+/** AGENT-ACT-resume-autofill: the grant's audit events name only the attachment id, never file or resume data. */
+export function resumeAutofillAuditProblem(events, attachmentId) {
+  if (!Array.isArray(events)) return "the agent events read is missing";
+  const rows = events.filter(event => object(event) && event.action === "agent.resume_autofill");
+  if (!rows.length) return "no agent.resume_autofill audit event";
+  const expected = `attachment ${attachmentId}`;
+  if (!rows.some(event => event.outcome === "success" && event.detail === expected)) return `no success event with detail ${expected}`;
+  const bad = rows.find(event => event.detail !== undefined && event.detail !== null && !/^attachment [1-9]\d*$/.test(String(event.detail)));
+  if (bad) return `audit detail carries more than the attachment id: ${String(bad.detail).slice(0, 60)}`;
+  return null;
 }
