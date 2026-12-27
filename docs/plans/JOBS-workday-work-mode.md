@@ -1,6 +1,6 @@
 # JOBS-workday-work-mode: Workday jobs advertise a located role in `JobPosting` while Workday's own detail endpoint says remote
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-workday-work-mode.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1293` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1296.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1293` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A job seeker reads a SkipWait job page for a Workday role. The page says "Work mode not stated", while the page's `JobPosting` structured data tells Google the role is located in Malaysia — a role whose own Workday detail endpoint says `Remote Home-Based`. SkipWait is making a claim about the job that neither its own page nor the employer supports.
 
@@ -65,4 +65,4 @@ Not in scope: changing the label-driven readers' onsite default (`parseGreenhous
 
 ## Status
 
-- JOBS-workday-work-mode: todo — registered by CEO review (decision file `D-PENDING-workday-work-mode`, 27 Dec 2026) — DeepSeek V4.1 Flash · c861 — no implementation yet.
+- JOBS-workday-work-mode: todo — registered by CEO review (decision file `D-1296`, 27 Dec 2026) — DeepSeek V4.1 Flash · c861 — no implementation yet.
