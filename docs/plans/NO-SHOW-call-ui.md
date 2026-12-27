@@ -5,7 +5,7 @@
 | Task / tier | `NO-SHOW-call-ui` / Tier 2 |
 | Lane / branch | `no-show-call-ui` / `agent/queue/no-show-call-ui` |
 | Packet | `docs/plans/NO-SHOW-call-ui.md` |
-| Checked | main `e743803c9` (re-checked 27 Dec 2026), live probes repeated 27 Dec 2026, D-1312; evidence below from main `601324e6e`, live web/API `c9e0dcbe5` |
+| Checked | main `e743803c9` (re-checked 27 Dec 2026), live probes repeated 27 Dec 2026, D-1318; evidence below from main `601324e6e`, live web/API `c9e0dcbe5` |
 | Depends on | none |
 | Tracked issue | none open (filed with this packet) |
 
@@ -129,8 +129,13 @@ decision-id collision and a `docs/plans/assignments.json` conflict. Re-checked o
   proposal shows no answer control to its proposer; attendance appears only after the start time;
   the no-show control sends `reporterWasThere: true` and renders the server's refusal sentence;
   loading, empty and error states render; no user id, name or email appears in the panel.
-- **This packet**, `docs/plans/assignments.json` and
-  `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only).
+- **This packet**, `docs/plans/rows/1607-NO-SHOW-call-ui.json` and
+  `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only). The mechanical goal-UI
+  checks also require the new component's audited entry in
+  `client/src/test/goalPagesBoundary.test.ts` (D-241), its allowlist entry in
+  `client/src/components/goal/goalBoundary.test.ts` (goal-native surface) and its
+  catalogue line in `docs/plans/GOAL_UI_COVERAGE.md` (D-167 §6.3); all are edited in
+  this row's PR.
 
 No other files are in this row. No server, schema, migration, policy, route, switch, environment
 key, dependency, price, money, login, identity, privacy or legal-text change; the service
@@ -185,6 +190,5 @@ and admin decision stay unchanged.
 
 ## Status
 
-- NO-SHOW-call-ui: todo — registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026, main
-  `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file pending id,
-  rows stamped `syncedTo: D-1312`); build pending.
+- NO-SHOW-call-ui: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 01b7 — 27 Dec 2026 — branch agent/queue/no-show-call-ui; panel, mounts and tests in 38d4df700 + the build commit, full gate and live check unverified.
+- NO-SHOW-call-ui: done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 01b7 — 27 Dec 2026 — `ReferralCallPanel` mounted on both accepted conversations over the five existing no-show routes; 20 red-first tests (missing component -> 20/20), focused suites 17 files/240 tests, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local suite 33,613 passed / 70 skipped / 10 failed, none in this row (known macOS process-path/hook script flakes plus unrelated local rate-limit/timing flakes that pass alone); PR #6012; live 1280/390/320 interaction readback pending deploy and the owner-held demo sign-in secrets.

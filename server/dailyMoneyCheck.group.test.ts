@@ -269,6 +269,40 @@ describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
     const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
     expect(findings).toContainEqual("group_plan_grant_receipt_mismatch: receipt #401 has 2 revoked + 1 remaining above 1 granted");
   });
+
+  it("reports a requires_review allocation past the first 50 candidates (MONEY-check-banded-group-review-scans)", async () => {
+    const older = new Date(NOW - 5 * DAY_MS);
+    const newer = new Date(NOW - 2 * DAY_MS);
+    const allocationId = (n: number) => `${String(n).padStart(8, "0")}-1111-4111-8111-000000000000`;
+    const allocation = (n: number, updatedAt: Date) => full(groupPlanAllocations, {
+      id: allocationId(n), groupId: GROUP, orderId: ORDER, recipientIndex: n, normalizedEmail: `alloc${n}@example.test`,
+      buyerCanonicalPersonId: 1, plan: "mid_to_senior", extras: [], currency: "INR",
+      subtotal: BigInt(40000), discount: BigInt(0), total: BigInt(40000), state: "requires_review",
+      createdAt: older, updatedAt,
+    });
+    const allocations = Array.from({ length: 50 }, (_, i) => allocation(i + 1, older));
+    allocations.push(allocation(51, newer));
+    store.reset([[groupPlanAllocations, allocations]]);
+
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(`group_plan_review_required: allocation ${allocationId(51)} (order ${ORDER}) has been in requires_review since ${newer.toISOString()}`);
+  });
+
+  it("reports a review-state activation email past the first 50 candidates (MONEY-check-banded-group-review-scans)", async () => {
+    const older = new Date(NOW - 5 * DAY_MS);
+    const newer = new Date(NOW - 2 * DAY_MS);
+    const email = (id: number, updatedAt: Date) => full(groupPlanEmailOutbox, {
+      id, allocationId: ALLOCATION_A, purpose: "activation", destination: "a@example.test",
+      attempts: 5, nextAttemptAt: updatedAt, providerState: "review", failureCode: "delivery_failed",
+      createdAt: older, updatedAt,
+    });
+    const emails = Array.from({ length: 50 }, (_, i) => email(i + 1, older));
+    emails.push(email(51, newer));
+    store.reset([[groupPlanEmailOutbox, emails]]);
+
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(`group_plan_email_review: activation email outbox #51 (allocation ${ALLOCATION_A}) is in review (delivery_failed) since ${newer.toISOString()}`);
+  });
 });
 
 describe("daily money check includes Group Plan findings", () => {

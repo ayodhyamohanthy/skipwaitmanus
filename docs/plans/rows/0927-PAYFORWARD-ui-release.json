@@ -1,0 +1,30 @@
+{
+  "id": "PAYFORWARD-ui-release",
+  "title": "Mount Hired-to-Insider Pay-It-Forward card + shareable milestone on /landed and flip PAY_FORWARD_INSIDER_ENABLED true after 1280/390/320 proof (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "payforward-ui-release",
+  "branch": "agent/queue/payforward-ui-release",
+  "status": "todo",
+  "syncedTo": "D-497",
+  "dependsOn": [
+    "PAYFORWARD-contracts-backend",
+    "D-048-K-kit-request-states",
+    "D-057-referrer-continuity.employment-release"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/payForwardInsider.ts",
+    "shared/payForwardInsider.test.ts",
+    "client/src/pages/goal/seeker-small/PayForwardInsiderCard.tsx",
+    "client/src/pages/goal/seeker-small/payForwardInsiderCard.test.tsx",
+    "client/src/pages/goal/seeker-small/GoalLanded.tsx",
+    "design/goal-ui/captures/pay-forward-insider/**",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h. Before flipping, D-057 employment-release must prove the versioned in-portal employment-change path; no direct profile upsert or delayed-email path is added here. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+}

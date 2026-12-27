@@ -163,6 +163,36 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
   });
 });
 
+// GUIDES-comparative-claim-guard (#5818, D-153, D-088): the two guide guards above check vocabulary and our
+// own charge rule; neither can see a comparative claim about what other services do. This narrow lexical
+// guard catches the shape ("usually charge", "most services"), not the substance: a sentence can still be
+// unsourced without matching one of these phrases, so review still reads every claim.
+describe("GUIDES-comparative-claim-guard (#5818)", () => {
+  const MARKET_FREQUENCY_SHAPES = [
+    "are common",
+    "is common",
+    "most services",
+    "most refund rules",
+    "usually charge",
+    "usually visible",
+    "usually free",
+    "typically charge",
+    "Every service in this category",
+  ] as const;
+
+  it("no guide claims what other services usually, mostly or commonly do", async () => {
+    const guides = await import("@/content/guides");
+    const offenders: string[] = [];
+    for (const guide of guides.GUIDES) {
+      const blob = JSON.stringify(guide).toLowerCase();
+      for (const shape of MARKET_FREQUENCY_SHAPES) {
+        if (blob.includes(shape.toLowerCase())) offenders.push(`${guide.route}: ${shape}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
 // HELP-plan-carryover-truth (docs/plans/QUALITY-ten.md): /support speaks in referral words
 // (docs/PRICING.md "Unit and words") and names the /premium link after the page it opens.
 describe("Support in referral words", () => {

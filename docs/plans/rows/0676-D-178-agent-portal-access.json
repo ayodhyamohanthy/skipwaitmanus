@@ -1,0 +1,16 @@
+{
+  "id": "D-178-agent-portal-access",
+  "title": "External agents using the portal: user-scoped sign-in, approved payment, apply-for-referral (protocol TBD)",
+  "row": "D-178",
+  "packet": "docs/plans/D-178-agent-portal-access.md",
+  "tier": 2,
+  "lane": "d048-foundation",
+  "branch": "agent/queue/d178-agent-portal",
+  "status": "done",
+  "syncedTo": "D-290",
+  "dependsOn": [
+    "D-048-p3-assistants",
+    "D-048-p3-agents"
+  ],
+  "note": "Founder direction Oct 24 00:58 IST (phonemsg-01M5N3RFHS5V5Y2MS5NBYCPT0M). Direction not authority: no charges, no auth bypass, no invented protocol. Delegated identity rides existing assistant-grant work; payment needs explicit user approval per the money rules; retry-safe apply/pay required. D-189: the old branch name carried #606 (the direction record), which made the picker read this row done. The build packet comes first: the contract design the direction record asks for (docs/plans/D-178-agent-portal-access.md), with D-181's free-allowance eligibility, owned paths, tests and tiers. D-290 (Nov 7): packet-only; the packet is adopted and its work moves to the rows D-178.gate, D-178.grant, D-178.read, D-178.screen and D-178.release, and SKIPPY-6 now depends on D-178.grant."
+}

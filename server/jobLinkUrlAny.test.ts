@@ -174,4 +174,36 @@ describe("JOBS-url-any preview route", () => {
     expect(resolve).not.toHaveBeenCalled();
     expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
   });
+
+  // START-workday-catalog-preview (D-1308): only Workday-hosted links consult the catalog by apply URL;
+  // LinkedIn, Indeed and every other forbidden host keep today's answer and never call the lookup.
+  it.each([
+    "https://www.linkedin.com/jobs/view/1234567890/",
+    "https://www.indeed.com/viewjob?jk=123",
+  ])("never calls the Workday catalog lookup or the page preview for %s", async url => {
+    const preview = vi.fn();
+    const lookupCatalogJobByUrl = vi.fn(async () => ({ companyDomain: "cisco.com", companyName: "Cisco", roleTitle: "Software Engineer", closed: false }));
+    const app = express();
+    registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: async () => undefined, preview, suggestEmployer: async () => undefined, lookupCatalogJobByUrl });
+    const response = await request(app).post("/api/job-link/preview").send({ url });
+    expect(response.status).toBe(200);
+    expect(lookupCatalogJobByUrl).not.toHaveBeenCalled();
+    expect(preview).not.toHaveBeenCalled();
+    expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
+    expect(response.body.companyDomain).toBeUndefined();
+  });
+
+  it("calls only the catalog lookup for a Workday link with no catalog match and never the page preview", async () => {
+    const preview = vi.fn();
+    const lookupCatalogJobByUrl = vi.fn(async () => null);
+    const app = express();
+    registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: async () => undefined, preview, suggestEmployer: async () => undefined, lookupCatalogJobByUrl });
+    const url = "https://acme.wd5.myworkdayjobs.com/en-US/acme/job/1";
+    const response = await request(app).post("/api/job-link/preview").send({ url });
+    expect(response.status).toBe(200);
+    expect(lookupCatalogJobByUrl).toHaveBeenCalledWith(url);
+    expect(preview).not.toHaveBeenCalled();
+    expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
+    expect(response.body.companyDomain).toBeUndefined();
+  });
 });

@@ -1,0 +1,17 @@
+{
+  "id": "PICKER-parallel-eligibility",
+  "title": "Prove independent claimed-red parallel eligibility and remove false global WAIT instructions (D-309)",
+  "row": "D-309",
+  "packet": "docs/plans/PICKER-parallel-eligibility.md",
+  "tier": 2,
+  "lane": "picker-parallel",
+  "branch": "agent/queue/picker-parallel-eligibility",
+  "status": "done",
+  "syncedTo": "D-309",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskParallelEligibility.test.ts"
+  ],
+  "note": "D-309 actual owner instruction enables many agents on distinct authorized work. Diagnose actual selection first: current core already scans past gate actions; no global runtime bug is assumed. Red-first tests cover real independent offers and honest no-capacity wording. Core/CLI/existing tests are read-only; if a genuine core defect is reproduced, request exact bounded scope before editing. PICKER-fullstack-lights consumes this new printed eligibility contract and must merge it before its own text work; PICKER-qa-stage follows through it, genuine output serialization not a preference edge. No claiming a competing D057, blanket owner clearance, test weakening or review/CI bypass."
+}

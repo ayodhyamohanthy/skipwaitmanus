@@ -1,0 +1,13 @@
+{
+  "id": "PICKER-ordinary-gate-red-recovery",
+  "title": "Stop ordinary Tier1 passed gate-only-red from zero-delta FIX reclaim loop",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-ordinary-gate-red-recovery.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/instinct/ordinary-tier1-gate-red-recovery-nov9",
+  "status": "done",
+  "syncedTo": "D-309",
+  "dependsOn": [],
+  "note": "User-observed ordinary Tier1 zero-delta Fixed reclaim. Exact-tip gate-onlyred passed/landing must not hand sourceFIX. Activepass waits exactCIrerun, quietpass ordinary qualifiedREVIEW, neverautoland. No owns under existing picker lane precedent; exact2path manualscope plus independentreview required. Preserve existingcoreowners/realfindings/mixedred/unknown/headbinding/blocks/deps/independence. Only nextTaskCore.mjs and new nextTaskOrdinaryGateRedLoop.test.ts, no gate/testweakening. Actual read-only current picker proof required after landing, no demonstrationclaims."
+}

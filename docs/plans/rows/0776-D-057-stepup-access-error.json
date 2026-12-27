@@ -1,0 +1,17 @@
+{
+  "id": "D-057-stepup-access-error",
+  "title": "The email-review step-up panel shows a plain error with Try again when the access read fails, instead of 'Checking your work email…' forever",
+  "row": "D-057-stepup",
+  "packet": "docs/plans/FIX-nov13-stepup-avoid.md",
+  "tier": 1,
+  "lane": "email-review-stepup",
+  "branch": "agent/queue/d057-stepup-access-error",
+  "status": "done",
+  "syncedTo": "D-354",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "client/src/pages/goal/email-review/goalEmailReview.stepUp.test.tsx"
+  ],
+  "note": "Packet section 1. Reproduced live-equivalent on PR #1179 head 6892f33f (review comment 6839438450): StepUpPanel has no isError branch, so a failed or rejected access read leaves 'Checking your work email…' on screen forever; the kit page renders the same island, so it is live today. Error state + Try again (refetch) only; no change to the step-up proof, its endpoints, the account binding, the review link or the decision (D-057, D-245). Tier 1: independent review (D-151), red-first tests, captures of the error state at 1280 and 390."
+}

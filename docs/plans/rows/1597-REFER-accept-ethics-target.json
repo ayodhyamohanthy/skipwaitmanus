@@ -1,0 +1,23 @@
+{
+  "id": "REFER-accept-ethics-target",
+  "title": "The official-process confirmation line in the conversation and queue accept steps is 40px tall at two-line phone widths (390 measured), under the 44x44 phone target rule, while the claimed review's identical line already has min-h-11 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-accept-ethics-target.md",
+  "tier": 2,
+  "lane": "refer-accept-ethics-target",
+  "branch": "agent/queue/refer-accept-ethics-target",
+  "status": "done",
+  "syncedTo": "D-1303",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+    "docs/plans/REFER-accept-ethics-target.md",
+    "docs/plans/tasks/1487-REFER-accept-ethics-target.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer journey focus; D-437, D-153, D-434, D-200, D-085), 27 Dec 2026, main 6667aec93, live web 91dc60d58d. The accept steps at client/src/pages/conversation/ReferrerConversation.tsx:306 (#conversation-accept-step) and client/src/pages/MyCompanyInbox.tsx:597 (#queue-accept-step) render the official-process sentence as <label className=\"mt-3 flex items-start gap-3 text-g-meta text-g-ink\"> around a size-4 checkbox, with no min-h-11, padding or g-hit. --text-g-meta is 13px/20px (client/src/index.css:382); on the production-build capture design/goal-ui/captures/firstvisit-accept-confirm/after-accept-step-390x664.png the sentence wraps to two lines at y 506-517 and 526-537 (20px pitch), a 40px label box, under DEVICE_PRINCIPLES §1 rule 2 (44x44). At 320 it wraps to three lines (60px) and passes. The same sentence on client/src/components/referrer/ClaimedReview.tsx:92 already has min-h-11 items-start py-2; VouchChoice radios have min-h-11 (VouchChoice.tsx:27); GoalButton is h-11 on phone (GoalButton.tsx:54). No row or open PR covers it (board 1,588 rows, open PRs 27 Dec 2026); open PR #5849 (REFER-queue-accept-consent-band) covers the consent card over the queue step container, a different property of the same file. Fix per packet docs/plans/REFER-accept-ethics-target.md: give both ethics labels max-gdesk:min-h-11 (or g-hit) so the phone box is >=44px while desktop stays unchanged; red-first tests in ReferrerConversation.rules.test.tsx and myCompanyInbox.acceptStep.test.tsx. No change to the accept flow, wording, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order."
+}

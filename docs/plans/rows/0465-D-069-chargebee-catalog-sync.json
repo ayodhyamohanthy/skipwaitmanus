@@ -1,0 +1,12 @@
+{
+  "id": "D-069-chargebee-catalog-sync",
+  "title": "Admin-only Chargebee catalog sync: dry run, then one owner-triggered apply",
+  "row": "D-069-chargebee-catalog-sync",
+  "packet": "docs/plans/D-069-chargebee-catalog-sync.md",
+  "tier": 1,
+  "lane": "payments",
+  "branch": "agent/claude/chargebee-catalog-sync",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed as `c573af21` (PR #326, independent review passed). Live Oct 20: API CONVERGED on c573af21, web git-commit c573af21, signed-out GET /api/admin/billing/catalog-sync answers 403. Next: the owner's dry run at /admin/catalog-sync, then apply (plan §6)."
+}

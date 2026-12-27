@@ -1,0 +1,22 @@
+{
+  "id": "REFER-signin-dialog-close-label",
+  "title": "Preserve the Close setup label on /referrer after removal of the sign-in dialog (D-973, D-1053)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-signin-dialog-close-label.md",
+  "tier": 2,
+  "lane": "refer-signin-dialog-close-label",
+  "branch": "agent/queue/refer-signin-dialog-close-label",
+  "status": "done",
+  "syncedTo": "D-1130",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/referrer.otp.test.tsx",
+    "client/src/pages/referrerGoal.test.tsx",
+    "docs/plans/REFER-signin-dialog-close-label.md",
+    "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "PR #4198 (75d911ebc, D-973) removed the sign-in dialog that D-1053 identified. Preserve the signed-out policy step and check Close setup on both the private profile and work-email steps of the signed-in dialog. See docs/plans/REFER-signin-dialog-close-label.md."
+}
