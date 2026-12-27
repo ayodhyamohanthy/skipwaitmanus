@@ -59,4 +59,4 @@ Not in scope: changing the Workday reader, the catalog sync, the seed, the clien
 
 ## Status
 
-- COMPANY-workday-seo-source: todo — registered by CEO review (decision file `D-1291`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 56ba — no implementation yet.
+- COMPANY-workday-seo-source: in progress — DeepSeek V4.1 Flash · 2a2b — 2026-12-27 — branch agent/queue/company-workday-seo-source.
