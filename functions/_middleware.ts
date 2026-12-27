@@ -506,7 +506,7 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
   // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
   // never be cached. A real asset keeps the long policy it earns.
-  if (status === 404 && url.pathname.startsWith("/assets/")) headers.set("Cache-Control", "no-store");
+  if (status === 404 && url.pathname.startsWith("/assets/")) headers.set("Cache-Control", "private, no-store");
   // skipwait.tech serves the product on its own origin: the page it renders must
   // describe .tech (canonical, og:url, structured data, alternates, internal
   // links), never the .me origin. Any other host is untouched.
