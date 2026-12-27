@@ -243,4 +243,16 @@ describe("ReferrerSetup", () => {
     expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
+
+  it("gives every role and level chip a 44px phone target", async () => {
+    stubSetup();
+    renderSetup();
+    expect(await screen.findByText("Which roles can you judge?")).toBeTruthy();
+    const chips = screen.getAllByRole("button").filter(button => button.hasAttribute("aria-pressed"));
+    expect(chips).toHaveLength(14);
+    for (const chip of chips) {
+      expect(chip.className, chip.textContent ?? "").toContain("max-gdesk:min-h-11");
+      expect(chip.className, chip.textContent ?? "").toContain("min-h-9");
+    }
+  });
 });

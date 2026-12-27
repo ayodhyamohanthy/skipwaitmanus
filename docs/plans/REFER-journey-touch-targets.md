@@ -66,3 +66,12 @@ Not in scope: any copy, route, API, setup save payload, verify API call, filter 
 ## Status
 
 - REFER-journey-touch-targets: todo — registered by CEO review (decision file `D-1350`, 27 Dec 2026) — Claude Sonnet 4.5 · 8a09 — no implementation yet.
+- REFER-journey-touch-targets: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27 — branch agent/queue/refer-journey-touch-targets
+- REFER-journey-touch-targets: done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27 — branch agent/queue/refer-journey-touch-targets
+- Evidence — REFER-journey-touch-targets — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27
+  Branch agent/queue/refer-journey-touch-targets @ 9d88ff329, merged with origin/main 9866fd46e
+  Red first: 6 failing before the fix in referrerSetup.test.tsx, referrerHomeGoal.test.tsx, verifyGoal.test.tsx, goalPostOpportunity.test.tsx, findCandidates.test.tsx, alertsGoal.test.tsx (120 existing passed)
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 6 files / 126 passed / 0 skipped / 0 failed · build 0; full suite 33,925 passed / 70 skipped / 11 failed (4 env+base: branchHygiene, syncClone, syncTidy, decisionIdAssign; 6 load flakes pass alone 134/134; 1 pre-existing main failure employerBillingPrefetch referrer-home/inbox starts, no diff in index.html or that test on this branch)
+  Measured (fictional fixture queue__pending.json, fresh context, document.fonts.ready + 1.2 s, 390x844 / 320x568): setup 14 chips 44 px tall (36 @1280 unchanged); home 4 links 44 (20 @1280); Suggest it 61.5x44 (16 @1280); Back 55.8x44 and Your openings 105.6x44 (24 @1280); 3 selects 48 px (40 @1280); alerts link 152.9x44 (16 @1280); overflow 0 on all six routes
+  Live: pending deployment
+  Left out / follow-ups: none

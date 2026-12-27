@@ -37,7 +37,7 @@ beforeEach(() => {
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("/radar (RADAR-seeker-home, D-552)", () => {
   it("keeps its goal line, one next step and one black commit while loading and signed out", () => {
@@ -45,12 +45,20 @@ describe("/radar (RADAR-seeker-home, D-552)", () => {
     assertGoalPage(container, GOAL_PAGE);
     expect(screen.getByRole("status").textContent).toContain("Checking your saved alerts");
     cleanup();
+    window.history.replaceState(null, "", "/radar");
     auth.isLoaded = true; auth.isSignedIn = false;
     fetchMock.mockClear();
     const signedOut = mount();
     assertGoalPage(signedOut.container, GOAL_PAGE);
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fradar");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("carries the radar path and query through the signed-out Sign in link", () => {
+    window.history.replaceState(null, "", "/radar?tab=roles");
+    auth.isLoaded = true; auth.isSignedIn = false;
+    render(<GoalRadar />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fradar%3Ftab%3Droles");
   });
 
   it("sends the last visit as since, stores the new one, and shows honest coverage, sources, roles and request state", async () => {
