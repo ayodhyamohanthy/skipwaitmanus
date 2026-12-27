@@ -90,3 +90,4 @@ In `client/src/components/AppShell.tsx`, for the signed-out account menu:
 - SHELL-appshell-signin-return: registered by a CEO review (D-085, D-515 stand-in, seeker
   journey: search, request, pay) on `docs/ceo-review-appshell-signin-return-20261227`; row
   `todo`, no implementation yet.
+- SHELL-appshell-signin-return: in progress — DeepSeek V4.1 Flash 1214 · f4f3 — 2026-12-27 — branch agent/queue/shell-appshell-signin-return
