@@ -211,6 +211,14 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
       res.status(previous.status).json(previous.document);
       return;
     }
+    // SEO-directory-503-capture (28 Dec 2026): this branch and the catch above answer an identical 503 - same
+    // Retry-After, same sentence - and differed only in whether Sentry saw anything, which is why four samples had
+    // to be reasoned out from their durations instead of read off a capture. Capture here, with the page and the
+    // wait, so the next occurrence identifies itself. Nothing is captured when a snapshot was served above: a slow
+    // answer is not a failure, and capturing it would bury the lookups that really had nothing to serve.
+    captureServerError(new Error("company-seo lookup deadline expired with no snapshot to serve"), {
+      route, key, deadlineMs: COMPANY_SEO_LOOKUP_DEADLINE_MS, coldGraceMs: COMPANY_SEO_COLD_LOOKUP_GRACE_MS,
+    });
     sendAnswer(res, { kind: "unreadable" }, now());
   }
 
