@@ -83,6 +83,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const snapshot = bootstrap && bootstrap.state === "ready" && bootstrap.identity.kind === "directory" && bootstrap.identity.slug === company.slug && Date.parse(bootstrap.validUntil) > Date.now() ? bootstrap : undefined;
   const catalogOlder = Boolean(snapshot && (!first?.syncedAt || (snapshot.checkedAt && Date.parse(first.syncedAt) < Date.parse(snapshot.checkedAt))));
   const initial = snapshot && !filters.location && !filters.level && !filters.function && (query.isPending || query.isError || catalogOlder) ? snapshot : undefined;
+  // COMPANY-seo-stale-copy: a document past its validity is not a snapshot this list can paint from (its validUntil has
+  // gone), but it is still the document the page was served, and it is the one that has to say how old its jobs are.
+  const staleCopy = bootstrap && "listingsStale" in bootstrap && bootstrap.listingsStale === true ? bootstrap : null;
   const jobs = useMemo(() => initial ? initial.jobs : query.isPlaceholderData ? [] : query.data?.pages.flatMap(page => page.jobs) ?? [], [initial, query.data, query.isPlaceholderData]);
   const needle = keyword.trim().toLowerCase();
   const shownJobs = useMemo(() => needle ? jobs.filter(job => job.title.toLowerCase().includes(needle) || ("department" in job && job.department?.toLowerCase().includes(needle))) : jobs, [jobs, needle]);
@@ -186,8 +189,8 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
         and nowhere else, and it says it from the document itself rather than from whichever read filled the list - so a
         stale page never looks current, and a current page never carries the line. The schema refuses the marker on a
         document still inside its validity, so the only way this can render is the way it is meant to. */}
-    {bootstrap?.listingsStale && bootstrap.checkedAt
-      ? <p data-testid="company-jobs-stale" className="mt-2 text-g-meta text-g-ink-2">Listings last checked <GoalNum>{formatDayTime(bootstrap.checkedAt, { dateFormat: "dmy", timeZone: "Asia/Calcutta" })}</GoalNum> IST.</p>
+    {staleCopy?.checkedAt
+      ? <p data-testid="company-jobs-stale" className="mt-2 text-g-meta text-g-ink-2">Listings last checked <GoalNum>{formatDayTime(staleCopy.checkedAt, { dateFormat: "dmy", timeZone: "Asia/Calcutta" })}</GoalNum> IST.</p>
       : null}
     <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
