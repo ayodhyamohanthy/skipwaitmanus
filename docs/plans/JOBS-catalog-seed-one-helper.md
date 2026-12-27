@@ -1,6 +1,6 @@
 # JOBS-catalog-seed-one-helper: the company-jobs catalog seeds job sources through two separate closures, so a source fix must be made twice and only one of them reaches the MCP surface
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1296.md) · `agent/queue/jobs-catalog-seed-one-helper` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1297.md) · `agent/queue/jobs-catalog-seed-one-helper` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Two public surfaces read the same company-jobs catalog — the site's `/api/companies/:slug/jobs` route and the public MCP tool an assistant calls. Both seed the reviewed job sources on read, but through two separate copies of the same closure in `server/jobCatalogRoutes.ts`. A seed fix made in one copy that still compiles leaves the other surface silently serving the old behaviour — the shape of the Miro bug, one surface repaired while the other returns empty. This row makes both surfaces call one shared helper, so a seed change cannot land in one without the other.
 
@@ -44,4 +44,4 @@ Not in scope: changing when or what the seed writes, the MCP reader's read-only 
 
 ## Status
 
-- JOBS-catalog-seed-one-helper: todo — registered by CEO review (decision file `D-1296`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 83fa — no implementation yet.
+- JOBS-catalog-seed-one-helper: todo — registered by CEO review (decision file `D-1297`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 83fa — no implementation yet.

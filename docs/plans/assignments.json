@@ -39050,7 +39050,7 @@
       "lane": "jobs-catalog-seed-one-helper",
       "branch": "agent/queue/jobs-catalog-seed-one-helper",
       "status": "todo",
-      "syncedTo": "D-1296",
+      "syncedTo": "D-1297",
       "dependsOn": [],
       "owns": [
         "server/jobCatalogRoutes.ts",
