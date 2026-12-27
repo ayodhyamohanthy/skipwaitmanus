@@ -1,6 +1,6 @@
 # REFER-accept-ethics-target: the accept steps' official-process line is a 40px phone target, under the 44x44 rule
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · L2.** Decision `D-PENDING` (assigned at merge; see the decision file `docs/decisions/D-PENDING-refer-accept-ethics-target.md`) · `agent/queue/refer-accept-ethics-target` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · L2.** Decision [D-1303](../decisions/D-1303.md) (assigned at merge by `scripts/decision-id-assign.mjs`, D-1275) · `agent/queue/refer-accept-ethics-target` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer on a phone has read the request and is at the accept step, on the conversation page or the referral queue. They tick the official-process line, then Accept. The sentence wraps to two lines at common phone widths and its tap box is 40px tall, four pixels under the owner's 44px minimum — on the last gate before the decision. The same sentence is already 44px on the claimed review page, so the two most-used accept steps are the outliers.
 
@@ -38,4 +38,5 @@ Not in scope: any change to the accept flow, wording, validation, API, schema, m
 
 ## Status
 
-- REFER-accept-ethics-target: registered by a CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-accept-ethics-target-20261227`; row `todo`, no implementation yet.
+- REFER-accept-ethics-target: in progress — DeepSeek V4.1 Flash 1214 · cbc3 — 2026-12-27 — branch agent/queue/refer-accept-ethics-target; decision D-1303 assigned on main; registered by a CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-accept-ethics-target-20261227` in PR #5893 (merge `f45d02701`).
+- REFER-accept-ethics-target: done — DeepSeek V4.1 Flash 1214 · cbc3 — 2026-12-27 — both accept steps' official-process label carries max-gdesk:min-h-11 (44px phone box); red-first tests `135273809`, fix `bb9fc818e`, both test files 20/20 with merged main `1ca266c94`; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; local production build boxes at 390: queue 332x44, conversation 324x44 (40 before), at 320: 262x60 / 254x60 unchanged, at 1280: 586x20 / 590x20 unchanged; PR #5914; live 390/320/1280 readback pending deploy.
