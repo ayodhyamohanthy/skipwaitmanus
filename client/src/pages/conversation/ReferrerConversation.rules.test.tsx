@@ -104,6 +104,18 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     expect(step?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
   });
 
+  // REFER-accept-ethics-target (D-437, DEVICE_PRINCIPLES §1 rule 2): the official-process line is the last gate before
+  // Accept; at two-line phone widths the label is 40px tall. It takes a 44px phone box while desktop keeps today's height.
+  it("gives the official-process line a 44px phone box", () => {
+    render(<ReferrerConversation {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    const step = document.getElementById("conversation-accept-step");
+    if (!step) throw new Error("the accept step is not open");
+    const tick = within(step).getByRole("checkbox", { name: /official process/i });
+    const line = tick.closest("label");
+    expect(line?.className.split(/\s+/)).toEqual(expect.arrayContaining(["mt-3", "flex", "items-start", "max-gdesk:min-h-11"]));
+  });
+
   // REFER-accepted-actions-consent-band (27 Dec 2026): the accepted action row sits under the same fixed consent
   // card on a first-visit phone as the inline steps, so it pays the band the card publishes; otherwise the card
   // covers Mark as referred and I can’t refer this after all and the buttons are not tappable.
