@@ -95,6 +95,13 @@ export type ReferrerHomeData = {
   /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
   profileHandle?: string | null;
   /**
+   * HOME-unconfirmed-zero: true when this data came from the bundle `index.html` started at page load rather than a
+   * read made on this visit. A cached non-zero is harmless optimism; a cached zero is a claim the page cannot support -
+   * a first-time referrer reads "0 waiting" as "nothing for me" and leaves. The view treats a prefetch-sourced zero as
+   * unknown until a fresh read lands.
+   */
+  fromPrefetch?: boolean;
+  /**
    * The server's own monthly capacity read model (GET /api/referrer/home, the one /queue follows); null when it
    * could not be read. FIRSTVISIT-referrer-settings-truth: the home shows these numbers, never its own count.
    */
@@ -177,7 +184,9 @@ async function takePrefetchedBundle(): Promise<z.infer<typeof bundleSchema> | nu
 /** One request for the whole page. Returns null on any problem so the caller uses the separate endpoints instead. */
 async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData | null> {
   try {
-    const bundle = (await takePrefetchedBundle()) ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
+    const prefetched = await takePrefetchedBundle();
+    const bundle = prefetched ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
+    const fromPrefetch = prefetched !== null;
     setPrefetchHint(true);
     const access: CompanyAccess = (() => {
       const a = bundle.access;
@@ -204,6 +213,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       thankYous: bundle.thankYous ?? null,
       monthlyCapacity: toMonthlyCapacity(bundle.home),
       profileHandle: profileHandleOf(bundle.profile),
+      fromPrefetch,
     };
   } catch { return null; }
 }
@@ -306,7 +316,10 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   const waiting = Array.from(pendingById.values());
   // A failed saved read makes the count unknown, not empty: no empty state, sample rows or at-capacity claim may
   // follow from a number the page could not read.
-  const waitingComplete = data.saved !== null;
+  // HOME-unconfirmed-zero: the saved read can be fine and the count still unconfirmed - a bundle started at page load
+  // can predate the sign-in that makes these rows readable, and its zero then means "not loaded yet", not "none". A
+  // cached non-zero still renders immediately; only a zero from the prefetch waits for a read made on this visit.
+  const waitingComplete = data.saved !== null && !(data.fromPrefetch === true && waiting.length === 0);
   // Capacity follows the server's allocated slots (D-062), the same read model /queue follows; the month
   // count is separate history. A failed read is unknown (null), never an inferred open-load count.
   const month = data.monthlyCapacity;
