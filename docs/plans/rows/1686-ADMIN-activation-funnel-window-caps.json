@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-activation-funnel-window-caps",
   "branch": "agent/queue/admin-activation-funnel-window-caps",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1483",
   "dependsOn": [],
   "epic": "ROADMAP",

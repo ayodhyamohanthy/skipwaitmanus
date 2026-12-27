@@ -67,13 +67,15 @@ function referrerPage(currentPath: string): { path: "/referrer" | "/queue"; quer
 }
 
 /**
- * REFER-page-header-return (D-1375): the referrer pages whose own signed-out CTA keeps the page
- * (`referDoorHref(page)`); the header Sign in keeps the same page for them.
+ * REFER-page-header-return (D-1375) / REFER-wall-link-header-return (D-1389): the referrer pages
+ * whose own signed-out CTA keeps the page (`referDoorHref(page)`); the header Sign in keeps the
+ * same page for them.
  */
 const STANDALONE_REFERRER_PAGES: ReadonlySet<string> = new Set([
   "/referrer-home",
   "/referrer/impact",
   "/referrer/find-candidates",
+  "/referrer/wall-link",
   "/verified-history",
   "/drives/new",
   "/post-opportunity",
@@ -144,10 +146,11 @@ function inviteReturnTo(currentPath: string): string | null {
 
 /**
  * REFER-request-verify-return (D-1281) / REFER-queue-request-return (D-1356) /
- * REFER-page-header-return (D-1375): the safe return target for a referrer page's current path and
- * query. A `/referrer?request=<n>` or `/queue?request=<n>` with a positive safe-integer request
- * keeps that path with only the request (base-10 digits, the same rule as referDoorRequestId). A
- * standalone referrer page (`/referrer-home`, `/referrer/impact`, `/referrer/find-candidates`,
+ * REFER-page-header-return (D-1375) / REFER-wall-link-header-return (D-1389): the safe return
+ * target for a referrer page's current path and query. A `/referrer?request=<n>` or
+ * `/queue?request=<n>` with a positive safe-integer request keeps that path with only the request
+ * (base-10 digits, the same rule as referDoorRequestId). A standalone referrer page
+ * (`/referrer-home`, `/referrer/impact`, `/referrer/find-candidates`, `/referrer/wall-link`,
  * `/verified-history`, `/drives/new`, `/post-opportunity`) or bare `/queue` (no `request`
  * parameter) keeps its path with query and hash dropped. Anything unsafe, off-origin, invalid-request
  * or without a kept target falls back to the referrer setup default.
@@ -164,11 +167,12 @@ export function referrerPageReturnTo(currentPath: string): string {
 /**
  * REFER-coverage-invite-header-return (D-1340) / REFER-queue-request-return (D-1356) /
  * REFER-verify-invite-header-return (D-1362) / REFER-page-header-return (D-1375) /
- * REFER-invite-mode-shell-entry (D-1391): the safe return
+ * REFER-wall-link-header-return (D-1389) / REFER-invite-mode-shell-entry (D-1391): the safe return
  * target for a referrer shell's door links (Sign in and Refer / Give a referral). A valid `request`
  * is kept on its own page (`/referrer` or `/queue`) as referrerPageReturnTo does; a `/verify` link
- * keeps its validated invite, company and request returnTo; a standalone referrer page (or bare
- * `/queue` with no `request` parameter) keeps its path with query and hash dropped; otherwise a
+ * keeps its validated invite, company and request returnTo; a standalone referrer page (including
+ * `/referrer/wall-link`, or bare `/queue` with no `request` parameter) keeps its path with query
+ * and hash dropped; an invite-mode page (`/invite?mode=invite`) keeps its target; otherwise a
  * coverage invite link (`company` + `invite`) keeps its normalised company and invite code through
  * the door and sign-in so verify-work-email can fulfil the invitation (D-1004). Anything unsafe or
  * off-origin falls back to the referrer setup default.
