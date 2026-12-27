@@ -293,10 +293,15 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.demand).toHaveLength(12);
     expect(baseline.demand.map(row => row.companyDomain)).toEqual(domains.slice(3).reverse());
     expect(baseline.demandSummary).toEqual({ totalCompanies: 15, shownCompanies: 12 });
+    expect(baseline.demandAll).toHaveLength(15);
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(domains.slice().reverse());
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(expect.arrayContaining(["demand01.example", "demand02.example", "demand03.example"]));
 
     const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
     expect(none.demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(none.demandAll).toEqual([]);
     expect(emptyFlowBaseline(NOW).demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(emptyFlowBaseline(NOW).demandAll).toEqual([]);
   });
 
   it("excludes operator-domain waiting asks from demand and coverage waitingAsks (D-704)", async () => {

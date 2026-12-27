@@ -50,12 +50,14 @@ function scheduleIdle(task: () => void): void {
   if (typeof idle === "function") idle(task, { timeout: 2000 });
   else setTimeout(task, 1200);
 }
-let clientSentryActive = false;
+// PERF-sentry-dynamic-import: initClientSentry now imports the SDK itself, so its ~91KB is fetched here rather
+// than evaluated with the entry. Nothing waits on it: captures raised first are buffered and delivered on init.
 scheduleIdle(() => {
-  clientSentryActive = initClientSentry();
-  if (import.meta.env.DEV) {
-    console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
-  }
+  void initClientSentry().then(active => {
+    if (import.meta.env.DEV) {
+      console.info(`[Sentry] client reporting ${active ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
+    }
+  });
 });
 // SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
 // letting the import fail. A second failure inside a minute is left to the error screen (reloadOnceForStaleChunk).
