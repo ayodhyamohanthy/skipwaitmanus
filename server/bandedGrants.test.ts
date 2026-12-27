@@ -358,6 +358,160 @@ describe("server/bandedGrants core fulfillment", () => {
     expect(reviews[0].reason).toBe("partial_refund_already_spent");
   });
 
+  it("revokes the restored unit when a spend on the purchase was withdrawn before the refund", async () => {
+    const { mockDb, reviews } = createMockDb();
+
+    const purchaseTxId = await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: 1,
+      kind: "purchase",
+      source: "banded:purchased:mid",
+      referenceType: "chargebee_invoice",
+      referenceId: "inv_rw_1:mid",
+      idempotencyKey: "banded_purchase:test:inv_rw_1:mid",
+      creditGrantId: null,
+    });
+    const spendTxId = await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: -1,
+      kind: "credit_spend",
+      source: "banded:purchased:mid",
+      referenceType: "referral_request",
+      referenceId: "req_rw_1#1",
+      creditGrantId: purchaseTxId,
+      idempotencyKey: "k_spend_rw_1#1",
+    });
+    // Seeker withdrew the pending ask before a claim: the credit comes back to the purchased balance.
+    await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: 1,
+      kind: "withdrawal_refund",
+      source: "banded:purchased:mid",
+      referenceType: "referral_request",
+      referenceId: "req_rw_1#refund#1",
+      reversesTransactionId: spendTxId,
+      creditGrantId: purchaseTxId,
+      idempotencyKey: "k_refund_rw_1#1",
+    });
+    await mockDb.upsertLevelBalance(10, "mid", { purchasedRemaining: 1 });
+
+    const refundResult = await refundBandedPurchaseTx(mockDb, {
+      site: "test",
+      refundId: "ref_rw",
+      invoiceId: "inv_rw_1",
+      now: new Date(),
+    });
+
+    expect(refundResult.handled).toBe(true);
+    expect(refundResult.revoked).toBe(1);
+    expect((await mockDb.getLevelBalance(10, "mid"))?.purchasedRemaining).toBe(0);
+    expect(reviews).toHaveLength(0);
+  });
+
+  it("revokes the restored unit when a spend on the purchase expired before the refund", async () => {
+    const { mockDb, reviews } = createMockDb();
+
+    const purchaseTxId = await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: 1,
+      kind: "purchase",
+      source: "banded:purchased:mid",
+      referenceType: "chargebee_invoice",
+      referenceId: "inv_ex_1:mid",
+      idempotencyKey: "banded_purchase:test:inv_ex_1:mid",
+      creditGrantId: null,
+    });
+    const spendTxId = await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: -1,
+      kind: "credit_spend",
+      source: "banded:purchased:mid",
+      referenceType: "referral_request",
+      referenceId: "req_ex_1#1",
+      creditGrantId: purchaseTxId,
+      idempotencyKey: "k_spend_ex_1#1",
+    });
+    // The pending ask expired unclaimed: the credit comes back to the purchased balance.
+    await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: 1,
+      kind: "expiry_refund",
+      source: "banded:purchased:mid",
+      referenceType: "referral_request",
+      referenceId: "req_ex_1#refund#1",
+      reversesTransactionId: spendTxId,
+      creditGrantId: purchaseTxId,
+      idempotencyKey: "k_refund_ex_1#1",
+    });
+    await mockDb.upsertLevelBalance(10, "mid", { purchasedRemaining: 1 });
+
+    const refundResult = await refundBandedPurchaseTx(mockDb, {
+      site: "test",
+      refundId: "ref_ex",
+      invoiceId: "inv_ex_1",
+      now: new Date(),
+    });
+
+    expect(refundResult.handled).toBe(true);
+    expect(refundResult.revoked).toBe(1);
+    expect((await mockDb.getLevelBalance(10, "mid"))?.purchasedRemaining).toBe(0);
+    expect(reviews).toHaveLength(0);
+  });
+
+  it("keeps a refund replay idempotent with no second revocation", async () => {
+    const { mockDb, txns } = createMockDb();
+
+    const purchaseTxId = await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: 4,
+      kind: "purchase",
+      source: "banded:purchased:mid",
+      referenceType: "chargebee_invoice",
+      referenceId: "inv_replay_1:mid",
+      idempotencyKey: "banded_purchase:test:inv_replay_1:mid",
+      creditGrantId: null,
+    });
+    await mockDb.insertLedgerRow({
+      userId: 10,
+      role: "job_seeker",
+      tokenCount: -1,
+      kind: "credit_spend",
+      source: "banded:purchased:mid",
+      referenceType: "referral_request",
+      referenceId: "req_replay_1#1",
+      creditGrantId: purchaseTxId,
+      idempotencyKey: "k_spend_replay_1#1",
+    });
+    await mockDb.upsertLevelBalance(10, "mid", { purchasedRemaining: 3 });
+
+    const first = await refundBandedPurchaseTx(mockDb, {
+      site: "test",
+      refundId: "ref_replay",
+      invoiceId: "inv_replay_1",
+      now: new Date(),
+    });
+    expect(first.revoked).toBe(3);
+
+    const replay = await refundBandedPurchaseTx(mockDb, {
+      site: "test",
+      refundId: "ref_replay",
+      invoiceId: "inv_replay_1",
+      now: new Date(),
+    });
+
+    expect(replay.handled).toBe(true);
+    expect(replay.revoked).toBe(0);
+    expect((await mockDb.getLevelBalance(10, "mid"))?.purchasedRemaining).toBe(0);
+    expect(txns.filter(t => t.kind === "withdrawal_refund" && t.tokenCount < 0)).toHaveLength(1);
+  });
+
   it("cancels subscription term removing unspent included balance while preserving purchased balance", async () => {
     const { mockDb, balances, wallets, txns } = createMockDb();
 

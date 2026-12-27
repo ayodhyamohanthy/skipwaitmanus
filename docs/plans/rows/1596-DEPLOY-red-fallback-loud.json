@@ -7,7 +7,7 @@
   "lane": "deploy-red-fallback-loud",
   "branch": "agent/queue/deploy-red-fallback-loud",
   "status": "todo",
-  "syncedTo": "D-1295",
+  "syncedTo": "D-1321",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
