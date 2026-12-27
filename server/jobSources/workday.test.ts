@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GuardedFetchOptions } from "./fetch";
 import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests, workdayTargetAdmitted } from "./sourceAdmission";
 import {
-  WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
-  parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
-  workdaySearchBody, workdaySearchUrl, workdayTargetOf,
+  WORKDAY_DETAIL_RETRY_MS, WORKDAY_MIN_HOST_INTERVAL_MS, WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayDetailRemoteType,
+  fetchWorkdayJobBoard, noteWorkdayThrottle, parseWorkdayDetailRemoteType, resetWorkdayDetailStateForTests,
+  resetWorkdayThrottleForTests, parseWorkdayPostingJsonLd, resolveWorkdayWorkModeInBackground, workdayDetailTargetOf,
+  workdayDetailUrl, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdayRemoteTypeMode,
+  workdaySearchBody, workdaySearchUrl, workdayTargetOf, workdayWorkModeFromLocation,
 } from "./workday";
 
 // The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
@@ -573,5 +576,141 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 6, sleep: async () => {} });
     expect(result.ok && result.jobs.length).toBe(30);
     expect(result.ok && result.etag).toBe(null);
+  });
+});
+
+// JOBS-workday-work-mode (#5730): the list payload carries no mode, so the posting's own location label is read
+// ("Remote, UK", "Hybrid - London", "Taiwan - Remote"); a label with no mode word stays unknown, never onsite.
+describe("Workday work mode from the posting's own location label (#5730)", () => {
+  const target = workdayTargetOf(GENPACT)!;
+
+  it.each([
+    ["Remote, UK", "remote"],
+    ["Remote, WA, US", "remote"],
+    ["Taiwan - Remote", "remote"],
+    ["Hybrid - London", "hybrid"],
+    ["Japan - Tokyo", "unknown"],
+    ["1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia", "unknown"],
+    ["India - Gurgaon", "unknown"],
+  ])("reads %s as %s and leaves the stored location unchanged", (location, mode) => {
+    const job = workdayJobOf(target, { title: "Role", externalPath: "/job/x/y_1", locationsText: location });
+    expect(job?.workMode).toBe(mode);
+    expect(job?.locations).toEqual([location]);
+  });
+
+  it("never defaults a label with no mode word to onsite", () => {
+    expect(workdayJobOf(target, { title: "Role", externalPath: "/job/x/y_1", locationsText: "Bengaluru" })?.workMode).toBe("unknown");
+    expect(workdayWorkModeFromLocation("")).toBe("unknown");
+    expect(workdayWorkModeFromLocation(null)).toBe("unknown");
+  });
+});
+
+// Observed live on the admitted tenants 27 Dec 2026: Genpact answers remoteType "Hybrid"/"Office", Salesforce
+// "Remote Home-Based"/"Office - Flexible"; Postman and Expedia answer no remoteType at all.
+describe("Workday detail remoteType mapping (#5730)", () => {
+  it.each([
+    ["Remote Home-Based", "remote"],
+    ["remote home-based", "remote"],
+    ["Hybrid", "hybrid"],
+    ["Office", "onsite"],
+    ["On-Site", "onsite"],
+    ["Office - Flexible", "unknown"],
+    ["", "unknown"],
+    [null, "unknown"],
+    ["Something New", "unknown"],
+  ])("maps %j to %s", (value, mode) => expect(workdayRemoteTypeMode(value)).toBe(mode));
+
+  it("reads jobPostingInfo.remoteType and returns null for a payload without a detail answer", () => {
+    expect(parseWorkdayDetailRemoteType({ jobPostingInfo: { remoteType: "Remote Home-Based" } })).toEqual({ remoteType: "Remote Home-Based" });
+    expect(parseWorkdayDetailRemoteType({ jobPostingInfo: { title: "Role" } })).toEqual({ remoteType: null });
+    expect(parseWorkdayDetailRemoteType({ errorCode: "404", message: "Not found" })).toBeNull();
+    expect(parseWorkdayDetailRemoteType(null)).toBeNull();
+  });
+});
+
+describe("Workday detail endpoint from the posting's apply URL (#5730)", () => {
+  const apply = "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654";
+
+  it("builds the CXS detail URL, stripping the locale segment and a trailing /apply", () => {
+    const parsed = workdayDetailTargetOf(apply)!;
+    expect(parsed.target).toEqual({ host: "genpact.wd108.myworkdayjobs.com", site: "External_Careers", tenant: "genpact" });
+    expect(parsed.externalPath).toBe("/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654");
+    expect(workdayDetailUrl(parsed.target, parsed.externalPath)).toBe(
+      "https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654",
+    );
+    expect(workdayDetailTargetOf(`${apply}/apply`)?.externalPath).toBe(parsed.externalPath);
+    expect(workdayDetailTargetOf("https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1")?.target.site).toBe("External_Career_Site");
+  });
+
+  it("refuses a non-Workday, insecure or malformed URL", () => {
+    for (const bad of [
+      "https://example.com/job/x/y",
+      "http://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/x/y",
+      "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/",
+      "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/x/../y",
+      "not a url", "",
+    ]) expect(workdayDetailTargetOf(bad), bad).toBeNull();
+  });
+});
+
+describe("Workday detail read stays bounded and never invents a mode (#5730)", () => {
+  const apply = "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/Malaysia/Role_JR1";
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  beforeEach(() => { resetWorkdayDetailStateForTests(); setAdmittedWorkdayTargetsForTests([GENPACT]); });
+
+  it("sources the mode from remoteType and persists it over unknown", async () => {
+    const persist = vi.fn(async () => true);
+    let seen = "";
+    const fetchImpl = (async (url: string) => { seen = String(url); return json({ jobPostingInfo: { remoteType: "Remote Home-Based" } }); }) as unknown as GuardedFetchOptions["fetchImpl"];
+    await resolveWorkdayWorkModeInBackground(91, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
+    expect(seen).toBe("https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/Malaysia/Role_JR1");
+    expect(persist).toHaveBeenCalledWith(91, "remote");
+  });
+
+  it("persists nothing for Office - Flexible or a missing remoteType", async () => {
+    for (const remoteType of ["Office - Flexible", undefined]) {
+      resetWorkdayDetailStateForTests();
+      const persist = vi.fn(async () => true);
+      const fetchImpl = (async () => json({ jobPostingInfo: remoteType === undefined ? { title: "x" } : { remoteType } })) as unknown as GuardedFetchOptions["fetchImpl"];
+      await resolveWorkdayWorkModeInBackground(92, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
+      expect(persist).not.toHaveBeenCalled();
+    }
+  });
+
+  it("leaves the row unknown on a malformed detail answer", async () => {
+    const persist = vi.fn(async () => true);
+    const fetchImpl = (async () => json({ unexpected: true })) as unknown as GuardedFetchOptions["fetchImpl"];
+    await resolveWorkdayWorkModeInBackground(94, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("records a 429 on the host, persists nothing and does not retry the same job", async () => {
+    let calls = 0;
+    const persist = vi.fn(async () => true);
+    const fetchImpl = (async () => { calls += 1; return json({ error: "rate limited" }, 429); }) as unknown as GuardedFetchOptions["fetchImpl"];
+    const now = 1_000_000;
+    await resolveWorkdayWorkModeInBackground(93, apply, { fetchImpl, persist, now: () => now, sleep: async () => {} });
+    expect(calls).toBe(1);
+    expect(persist).not.toHaveBeenCalled();
+    expect(workdayHostReadyAt("genpact.wd108.myworkdayjobs.com")).toBeGreaterThan(now);
+    await resolveWorkdayWorkModeInBackground(93, apply, { fetchImpl, persist, now: () => now + WORKDAY_DETAIL_RETRY_MS - 1, sleep: async () => {} });
+    expect(calls).toBe(1);
+  });
+
+  it("makes no request for a tenant that is not admitted", async () => {
+    setAdmittedWorkdayTargetsForTests([ACCENTURE]);
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return json({ jobPostingInfo: { remoteType: "Remote Home-Based" } }); }) as unknown as GuardedFetchOptions["fetchImpl"];
+    expect(await fetchWorkdayDetailRemoteType(workdayTargetOf(GENPACT)!, "/job/x/y_1", { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(calls).toBe(0);
+  });
+
+  it("holds the host's minimum interval before a second detail request", async () => {
+    let clock = 1_000_000; const sleeps: number[] = [];
+    const fetchImpl = (async () => json({ jobPostingInfo: { remoteType: "Hybrid" } })) as unknown as GuardedFetchOptions["fetchImpl"];
+    const target = workdayTargetOf(GENPACT)!;
+    await fetchWorkdayDetailRemoteType(target, "/job/x/y_1", { fetchImpl, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+    await fetchWorkdayDetailRemoteType(target, "/job/x/y_2", { fetchImpl, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+    expect(sleeps).toEqual([WORKDAY_MIN_HOST_INTERVAL_MS]);
   });
 });

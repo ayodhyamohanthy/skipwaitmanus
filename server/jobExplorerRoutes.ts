@@ -2,6 +2,7 @@
 import type { Express } from "express";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema } from "../shared/jobsResults";
 import { createJobExplorerStore, JobExplorerUnavailableError, JOB_SITEMAP_PAGE_SIZE, type JobExplorerStore } from "./jobExplorerStore";
+import { resolveWorkdayWorkModeInBackground } from "./jobSources/workday";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
@@ -11,6 +12,8 @@ export interface JobExplorerRouteDeps {
   enabled?: () => boolean;
   now?: () => number;
   reportError?: (error: Error, context: { route: string; failure: Failure }) => void;
+  /** JOBS-workday-work-mode (#5730): a Workday job read with an unknown mode starts a background detail read. */
+  resolveWorkdayMode?: (jobId: number, applyUrl: string) => void | Promise<void>;
 }
 
 const ROUTE = "/api/jobs/results";
@@ -98,6 +101,13 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
     try {
       const job = await deps.store.job(id);
       if (!job) return res.status(404).json({ error: "Unknown job" });
+      // JOBS-workday-work-mode (#5730): an unknown-mode Workday job starts a bounded background detail read so
+      // later reads carry the employer's mode. The response never waits on Workday; a failure leaves the mode
+      // unknown and the page then emits no JobPosting block.
+      if (job.workMode === "unknown" && job.applyUrl) {
+        try { void Promise.resolve((deps.resolveWorkdayMode ?? resolveWorkdayWorkModeInBackground)(job.id, job.applyUrl)).catch(() => undefined); }
+        catch { /* the job read still answers */ }
+      }
       return res.set("Cache-Control", "public, max-age=60").json({ job });
     } catch (error) {
       res.locals.errorReported = true;
