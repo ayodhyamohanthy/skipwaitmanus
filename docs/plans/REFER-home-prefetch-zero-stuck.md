@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-home-prefetch-zero-stuck: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-home-prefetch-zero-20261228`; `todo`, no implementation yet.
+- REFER-home-prefetch-zero-stuck: in progress — DeepSeek V4.1 Flash 1214 · 3f0f — 2026-12-28 — branch agent/queue/refer-home-prefetch-zero-stuck
