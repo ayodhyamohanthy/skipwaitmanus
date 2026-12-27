@@ -1,6 +1,6 @@
 # JOBS-workday-work-mode: Workday jobs advertise a located role in `JobPosting` while the posting says Remote and the detail endpoint says remote
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1297.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1304` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1297.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1321` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A job seeker reads a SkipWait job page for a Workday role whose own location label says "Remote, UK". The `JobPosting` structured data tells Google the job is located in GB, with no `TELECOMMUTE` — so it is matched to a country and never shown as remote. Another Workday posting the employer's detail endpoint calls `Remote Home-Based` is shown with a Malaysia `jobLocation` while the page says "Work mode not stated". SkipWait is making a claim about the job neither its own page nor the employer supports.
 
