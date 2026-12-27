@@ -811,6 +811,10 @@ describe.each([
     // commit from /api/health, and it is what decides whether the gate runs at all. It is held to the same intent from
     // the other side: read-only permissions, and no production command anywhere in it.
     const preGate = "resolve-target";
+    // DEPLOY-red-fallback-loud (#5879): red-fallback-check is a read-only diagnostic job that must NOT depend on
+    // the release gate (the last-green deploy still finishes); held from the other side: needs resolve-target,
+    // read-only permissions and no production command.
+    const diagnostic = "red-fallback-check";
     const apiWorkflow = file === "deploy-api.yml";
     if (apiWorkflow) {
       expect(wf.jobs.has(preGate)).toBe(true);
@@ -818,9 +822,14 @@ describe.each([
       expect(preGateLines).toContain("contents: read");
       expect(preGateLines).not.toContain("contents: write");
       for (const s of wf.steps(preGate)) expect(has(s, PRODUCTION)).toBe(false);
+      expect(wf.jobs.has(diagnostic)).toBe(true);
+      expect(wf.needs(diagnostic)).toEqual([preGate]);
+      const diagnosticLines = (wf.jobs.get(diagnostic) ?? []).join("\n");
+      expect(diagnosticLines).toContain("permissions: {}");
+      for (const s of wf.steps(diagnostic)) expect(has(s, PRODUCTION)).toBe(false);
     }
     for (const job of wf.jobs.keys()) {
-      if (job === "release-gate" || (apiWorkflow && job === preGate)) continue;
+      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic))) continue;
       expect(reaches(job)).toBe(true);
     }
   });
@@ -856,6 +865,10 @@ describe.each([
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
         expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "red-fallback-check") {
+        // DEPLOY-red-fallback-loud (#5879): the diagnostic fails the workflow conclusion only when a red main left
+        // more than one first-parent merge unshipped; it never gates or cancels the deploy jobs.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.fallback_red == 'true'"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);
