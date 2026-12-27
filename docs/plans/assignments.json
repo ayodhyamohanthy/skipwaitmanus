@@ -39064,6 +39064,30 @@
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
     },
     {
+      "id": "JOBS-workday-work-mode",
+      "title": "Workday postings store workMode unknown, so a remote role is published as a located onsite JobPosting while the page says 'Work mode not stated': source remoteType from the Workday detail endpoint on a bounded cached read and emit no JobPosting for unknown-mode rows (#5730)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-workday-work-mode.md",
+      "tier": 2,
+      "lane": "jobs-workday-work-mode",
+      "branch": "agent/queue/jobs-workday-work-mode",
+      "status": "todo",
+      "syncedTo": "D-1293",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/workday.ts",
+        "server/jobSources/workday.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobExplorerRoutes.ts",
+        "functions/jobs/[id].ts",
+        "server/jobPageJsonLd.test.ts",
+        "docs/plans/JOBS-workday-work-mode.md",
+        "docs/plans/tasks/1487-JOBS-workday-work-mode.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085 stand-in; D-430, D-437, D-434, D-153, D-871, D-200): issue #5730 (bug, seo, filed 26 Dec 2026 07:27Z). Live 27 Dec 2026 01:35-01:45 IST: GET https://skipwait.me/api/companies/genpact/jobs -> 50 jobs all workMode unknown; job 751651 'Associate - Trust & Safety 5A' rawLocation '1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia'; GET https://skipwait.me/jobs/751651-associate-trust-safety-5a embeds a JobPosting block with jobLocation addressCountry MY and no jobLocationType while the visible page renders 'Work mode not stated'; the employer's own CXS detail endpoint (GET https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654) answers jobPostingInfo.remoteType 'Remote Home-Based' for that same posting. Same endpoint on Salesforce: JR371573 'Remote Home-Based'; JR373465 Amsterdam 'Office - Flexible'. The posting page JSON-LD stamps jobLocationType TELECOMMUTE on every posting checked including the Amsterdam office role, so the page JSON-LD is not a source for the mode. Code on main 91dc60d58: server/jobSources/workday.ts:188 workdayJobOf stores workMode unknown by construction (the search payload at :3-10 carries no mode); functions/jobs/[id].ts:173-210 jobPageJsonLd returns null only when no country resolves (:183), emits jobLocation (:196) and adds TELECOMMUTE only for workMode remote (:207-209), so unknown is published as located onsite; :49-51 shows unknown as 'Work mode not stated'. Also /jobs/748707-manager-tableau (Salesforce rawLocation 'Taiwan - Remote') emits no JobPosting at all because postalAddress('Taiwan - Remote') resolves no country. Fix per packet: jobPageJsonLd emits no block when workMode is unknown (all sources); source Workday's mode from the CXS detail endpoint jobPostingInfo.remoteType with an explicit observed-value mapping (Remote Home-Based -> remote; office/on-site -> onsite; clear hybrid -> hybrid; Office - Flexible and unrecognised stay unknown), read per posting on demand and cached per row (never board-wide), respecting WORKDAY_MIN_HOST_INTERVAL_MS 3s, the per-host 429 stop and WORKDAY_SWEEP_PAGE_BUDGET; the job page render must never wait on Workday; protect a sourced mode from the 304 re-parse (catalogSyncStore.ts:334 BOARD_STATES_MODE). Red-first tests: jobPageJsonLd unknown -> null, onsite block, remote TELECOMMUTE; workday detail mapper and 429/malformed leaves unknown without retry. Measure and record catalog counts by source/workMode and JobPosting block presence on a named Workday page sample before and after. Out of scope: label-driven readers' onsite default (greenhouse.ts:767, careerJson.ts:20-23); no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-workday-work-mode.md."
+    },
+    {
       "id": "JOBS-catalog-seed-one-helper",
       "title": "The company-jobs catalog seeds job sources through two separate closures in server/jobCatalogRoutes.ts (HTTP routes and the public MCP reader), so a seed fix must be made twice and a change that compiles in one leaves the other surface silently on the old behaviour (#5842)",
       "row": "ROADMAP",
@@ -39083,6 +39107,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515, D-200, D-434, D-437, D-153, D-443; changeable; 6/10): issue #5842 — filed from the PR #5841 merge lane 27 Dec 2026 02:32Z on main c2fea36b0. server/_core/index.ts:448 registers registerJobCatalogRoutesWithDrizzle (Express company-jobs routes) and :476 registers registerPublicMcpRoutes with createPublicCompanyJobsReader() (public MCP surface); both build a store whose getSourceForCompany is sourceLookupWithSeed (server/jobCatalogRoutes.ts:979), each with its own inline seed closure: createPublicCompanyJobsReader :1019-1058 (closure :1026-1044, reconcileSeededJobSources(db) :1029, captureServerError lane job-sources-seed-conflict :1034) and registerJobCatalogRoutesWithDrizzle :1063-1100 (closure :1076-1094, reconcileSeededJobSources(db) :1081, lane :1084). The two closures are the same logic twice (getDb, return when no db, reconcileSeededJobSources, loop reconciled.conflicts into captureServerError with the same lane and six fields). PR #5841 changed the seed in one wiring and left the second calling seedJobSourcesIfMissing; typecheck failed there ('Cannot find name seedJobSourcesIfMissing'), which is how the duplication was found; a change that compiled would have left the MCP surface on the old behaviour with green tests. Decision in the issue: one shared seedAuthoritative() helper both wirings call; the MCP surface seeds on read like the HTTP catalog (public in the same way; no read-only constraint exists). Tests: server/jobCatalogRoutes.test.ts:656-700 tests sourceLookupWithSeed with local callbacks; server/publicMcp.test.ts:341-359 uses an injected store (bypasses seeded lookup); nothing pins the two wirings to one helper. Fix per packet: one named helper in server/jobCatalogRoutes.ts holding today's closure verbatim passed to both sourceLookupWithSeed calls (:1024, :1074), delete both closures, keep createSeededSourcePublisher() and memoization; red-first pin test that reconcileSeededJobSources( and job-sources-seed-conflict each appear once and both sourceLookupWithSeed calls name the same helper (plus a unit test of the helper if a db seam is added); existing tests green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-catalog-seed-one-helper.md."
+    },
+    {
+      "id": "MONEY-check-remaining-page-scans",
+      "title": "The daily money check still reads three scans through a fixed first page of 50 candidates (listDemoTestLedgerRows, listParkedPayments, listLegacyPlanWallets), so expected QA demo-test rows can hide a TEST-marked ledger row on a real account and a parked payment or legacy pro/max wallet after the first 50 is never reported (D-065): page each through every row by id",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-remaining-page-scans.md",
+      "tier": 2,
+      "lane": "money-check-remaining-page-scans",
+      "branch": "agent/queue/money-check-remaining-page-scans",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "docs/plans/MONEY-check-remaining-page-scans.md",
+        "docs/plans/tasks/1487-MONEY-check-remaining-page-scans.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-065, D-393 (4), D-803, D-1145, D-1255, D-153, D-434, D-200, D-437), 27 Dec 2026, main f65fbc957. The daily money check is the owner's only automated money-safety net; FINDINGS_PREVIEW_LIMIT = 50 is documented as the examples cap with complete counts, but three scans still cap candidates: (1) listDemoTestLedgerRows (server/dailyMoneyCheck.ts:1122-1131) reads referenceId LIKE 'demo-test:%' orderBy asc(id) limit 50, called at :1173; only then the caller skips the fixed demo seeker's expected rows (:1174-1177), while QA demo-test billing writes the same marker on every TEST write (server/demoTestBilling.ts:16,49-55) — once 50 expected demo rows exist, a TEST-marked row on a non-demo account with a higher id is never read and demo_test_ledger_on_non_demo_account goes quiet; (2) listParkedPayments (:175-180) reads status requires_review orderBy asc(id) limit 50, called :1201 — a later parked payment is hidden while 50 older rows remain and no total is emailed; (3) listLegacyPlanWallets (:297-302) reads active pro/max wallets orderBy asc(id) limit 50, called :1241 — a later missed normalization is hidden. Same class fixed for listUnmatchedRefunds by D-803 (:182-211), listRefundsAfterPickup by D-1145 (:436-473), and six banded/group/referred scans by D-1255; these three were outside D-1255's list. Tests mock listDemoTestLedgerRows (server/dailyMoneyCheck.test.ts:68-88); no test drives the real query past 50. No row or open PR covers it (1,590 rows on f65fbc957; open PRs checked 27 Dec 2026: #5627 MONEY-verify-0187-obligations; #4575/#3592 older superseded money-check PRs). Fix per packet docs/plans/MONEY-check-remaining-page-scans.md: page all three scans by id in MONEY_CHECK_BATCH pages collecting up to limit findings, throw if a page does not advance, skip expected demo-seeker rows inside listDemoTestLedgerRows (export it), keep finding text and FINDINGS_PREVIEW_LIMIT=50; red-first in-memory drizzle tests in server/dailyMoneyCheck.test.ts. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "JOBS-description-no-reader",
@@ -39234,6 +39279,67 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-200, D-434, D-437, D-153), 27 Dec 2026, main a40070b1b. Issue #5814 (26 Dec 2026, Galaxy S23 Ultra device lane) recorded the fixed consent card covering the accept step's acknowledgement checkbox on /conversation/:id; 23b54ae2a (on main) fixed ReferrerConversation by giving its four inline decision steps STEP_CLASS \"mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]\" (ReferrerConversation.tsx:135, used at :300/:317/:329/:339; pinned in ReferrerConversation.rules.test.tsx:101-103), paying the band CookieConsent.tsx:186 publishes as --sw-consent-height and phones keep pinned (CARD_FLOATING :124 z-[60] data-cookie-consent, no yield on phones :218-221). The accepted action row at ReferrerConversation.tsx:292 (<div className=\"mt-3 flex flex-wrap items-center gap-2\"> holding Mark as referred :293, Need 3 more days :294 and I can't refer this after all :295) carries no band classes. Real-device evidence: run 52063857041 (live-qa-devices-live, head 2e58da743) Android 05:51:44Z cleanup failed — locator resolved to the button, then <div role=\"dialog\" data-cookie-consent=\"true\" aria-label=\"Cookie choices\"> intercepted pointer events, 45s timeout, request 466 undone via API; iOS 05:46:17Z same cleanup failed (No elements found for selector internal:role=button[name=/I can.t refer this after all/]), request 465 undone via API. Same cleanup failure in runs 52062848305, 52060635350, 52055918968, 52049318795. e2e/devices/journeys.ts:622-629 cleanup signs out (clearing localStorage so the consent choice is lost), signs in, opens /conversation/:id and clicks the step-back button; the journey test itself passes (accept step pays the band). No row/decision/open PR covers it (checked 27 Dec 2026 on main a40070b1b: #5849 is the /queue accept step, #5893 the ethics label box, #5799 dismisses the card before the accept step in the journey only). Fix per packet: give the accepted action row the band classes the four inline steps use (scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]) so its buttons clear the card; red-first test in ReferrerConversation.rules.test.tsx asserting the accepted row carries both classes; keep flow, copy, aria and focus unchanged. No server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order change. Packet docs/plans/REFER-accepted-actions-consent-band.md."
+    },
+    {
+      "id": "REFER-password-reset-return",
+      "title": "A referrer who forgets their work-email password loses the waiting request: the password form's Forgot password? link, the forgot and reset pages' sign-in links and the emailed reset link drop the safe returnTo that carried /referrer?request=<id>",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-password-reset-return.md",
+      "tier": 2,
+      "lane": "refer-password-reset-return",
+      "branch": "agent/queue/refer-password-reset-return",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx",
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/pages/goal/sign-in/GoalForgotPassword.tsx",
+        "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "shared/passwordAuth.ts",
+        "server/passwordLinks.ts",
+        "server/passwordResetRoutes.ts",
+        "server/passwordReset.test.ts",
+        "server/passwordAuthContract.test.ts",
+        "docs/plans/REFER-password-reset-return.md",
+        "docs/plans/tasks/1490-REFER-password-reset-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-1269, D-1281, D-1081, D-153, D-434, D-437, D-200): live 27 Dec 2026 (main 90da9decb, https://skipwait.me web/API b05c337c0d8c39d2d1516da14f3f086185b02011) at 1280x840 and 390x844, signed out: /sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123 -> Sign in with password instead -> Forgot password? href /forgot-password?intent=referrer (returnTo dropped); /forgot-password?intent=referrer (with or without returnTo) Back to sign in -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup; /reset-password?intent=referrer&token=...&returnTo=... Back to sign in -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup. Code (main 90da9decb): ReferrerPasswordForm.tsx:67 literal /forgot-password?intent=referrer; GoalReferrerCodeForm.tsx:119 passes no destination while GoalSignInPage.tsx:100 already computes referrerReturnTo; GoalForgotPassword.tsx:25-26,47,58,66 signInHref = referrerSignInHref() and POST body {email} only; GoalResetPassword.tsx:58-60,134,142,179 signInHref/newLinkHref drop it; shared/passwordAuth.ts:28 passwordForgotRequestSchema takes only email; server/passwordResetRoutes.ts:35 forwards only email; server/passwordLinks.ts:25-30,55 passwordResetLink adds intent=referrer only; server/passwordResetRoutes.ts:77 redirectTo without returnTo. D-1269 and D-1281 carry /referrer?request=<id> through the door, header Sign in and verify gate; D-1081 carried intent only through forgot/reset. No open row or PR covers it (board 1,600+ rows, 27 Dec 2026; AUTH-reset-two-emails is the WorkOS dashboard URL; REFER-password-reset-intent and REFER-password-form-touch-targets are done). Fix per packet docs/plans/REFER-password-reset-return.md: referrerForgotPasswordHref(returnTo) helper in client/src/lib/referrerSignIn.ts; returnTo prop through GoalSignInPage -> GoalReferrerCodeForm -> ReferrerPasswordForm; GoalForgotPassword/GoalResetPassword read safe returnTo and use referrerSignInHref(returnTo) and the helper; optional returnTo on passwordForgotRequestSchema threaded through startPasswordReset/requestWorkosPasswordReset/passwordResetLink validated with safeSignInReturnTo and attached only for a referrer_work_email reset; red-first tests in referrerSignIn.test.ts, signInGoal.test.tsx, passwordReset.test.ts and passwordAuthContract.test.ts. No change to the neutral forgot answer, password policy, WorkOS call, email copy, seeker links, routes, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order. Packet docs/plans/REFER-password-reset-return.md."
+    },
+    {
+      "id": "MONEY-check-billing-site-stamp",
+      "title": "paymentFulfillments pack checkout rows carry no billing-site stamp, so the daily money check cannot tell live-site money from test-site money and says site isolation is unverified (#5840): record the Chargebee runtime site at page creation, backfill only on evidence, and report unknown rows honestly",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-billing-site-stamp.md",
+      "tier": 2,
+      "lane": "money-check-billing-site-stamp",
+      "branch": "agent/queue/money-check-billing-site-stamp",
+      "status": "todo",
+      "syncedTo": "D-1307",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/schema.ts",
+        "drizzle/deploy/0192_payment_fulfillment_billing_site.sql",
+        "server/db.ts",
+        "server/chargebeeRoutes.ts",
+        "server/kitCheckout.ts",
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/chargebeePendingReconcile.ts",
+        "server/chargebeePendingReconcile.test.ts",
+        "server/chargebeeRoutes.test.ts",
+        "server/paymentBillingSite.test.ts",
+        "docs/plans/MONEY-check-billing-site-stamp.md",
+        "docs/plans/tasks/1487-MONEY-check-billing-site-stamp.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-085, D-434, D-437, D-153, D-200), 27 Dec 2026, main f65fbc957. Issue #5840 (open, filed 27 Dec 01:34Z, no labels): a pack (credit) checkout row in paymentFulfillments records provider, a hosted-page id, an amount and a currency, but nothing that says whether the page was created on the live Chargebee site or the test site; on 27 Dec whether any of the 1,267 aged-out checkout pages (older than seven days, provider status unverified) had been paid could only be answered from the Chargebee dashboard. Code on main f65fbc957: drizzle/schema.ts:2257-2273 paymentFulfillments has no site/environment column, while bandedCheckoutIntents.site is mysqlEnum(['test','live']) notNull (:2941-2943) and TEST money is marked only by the demo-test: ledger prefix (server/demoTestBilling.ts:49-58); BILLING_ENV=live (wrangler.jsonc:96), CHARGEBEE_SITE=skipwait-test (:105), DEMO_TEST_BILLING_ENABLED=true (:120), resolveBillingRuntimeForAccount (server/demoTestBilling.ts:41-48), resolveChargebeeRuntime returns {environment, site, apiKey} (server/chargebeeEnvironment.ts:45-56). Pack creation drops it: server/chargebeeRoutes.ts:142 (kit pack through startKitPackCheckout) and :181 (legacy per-credit) call deps.createPaymentIntent with no site; createChargebeePaymentIntent (server/db.ts:6901-6906) inserts the row without one; the kit path resolves credentials inside credentialsFor (server/kitCheckout.ts:47-55). The daily money check states it at server/dailyMoneyCheck.ts:1299 ('Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified', pinned server/dailyMoneyCheck.test.ts:1283; comment :576). Pending reconciliation asks only the configured site: server/chargebeePendingReconcile.ts:76-79 retrieveFromConfiguredSite -> resolveChargebeeRuntime(undefined); server/abandonedCheckouts.ts:7-13,24 closes pending pack rows older than seven days without site knowledge and the row stays pending. No row or open PR covers it (1,589 rows and 30 open PRs on 27 Dec 2026; PROVIDER-recon-release and D-100.provider-recon done; MONEY-check-* cover pagination and housekeeping; ADMIN-revenue-banded covers revenue; QA-demo-test-billing-release covers the TEST-site demo journey). Fix per packet docs/plans/MONEY-check-billing-site-stamp.md: additive nullable billingSite (test/live) on paymentFulfillments via drizzle/deploy/0192_payment_fulfillment_billing_site.sql; createChargebeePaymentIntent stores the runtime environment; both pack-checkout branches pass the runtime bound to that checkout; daily money check coverage line reports stamped vs unknown counts honestly; pending reconciliation asks the row's own stamped site when known and leaves unknown rows unverifiable; backfill only on evidence (never infer from amount, account or date); red-first tests in server/paymentBillingSite.test.ts plus dailyMoneyCheck/chargebeePendingReconcile/chargebeeRoutes suites. No price, money-rule, refund, checkout-behaviour, switch, env-key, dependency, login, identity, privacy or legal-text change; no real money figures in docs."
     }
   ]
 }
