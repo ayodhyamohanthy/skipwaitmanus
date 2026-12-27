@@ -52,3 +52,4 @@
 ## Status
 
 - REFER-verify-gate-return: in progress — DeepSeek V4.1 Flash · fa8e — 2026-12-28 — branch agent/queue/refer-verify-gate-return.
+- REFER-verify-gate-return: DeepSeek V4.1 Flash · fa8e — 28 Dec 2026 — seven verify gate links on the six standalone referrer pages carry `/verify?returnTo=<encoded page>`; red-first pins updated in six test files (7 failed → pass); `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` green; draft PR #6275 (`6c99e50e8`, merged with origin/main `cc15f27a9`), not landed — ahead of dependency `REFER-conversation-unverified-gate` (D-1407) which fixes the GoalVerify "Continue" label; live unverified-session readback UNVERIFIED (component tests only). Note: `referralDrives.test.tsx:138` pins `/drive/:slug` (not an owned page, not kept by `referrerPageReturnTo`) and stays `/verify`.
