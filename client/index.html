@@ -224,6 +224,12 @@
               var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
               raf(function () { if (window.__swReveal) window.__swReveal(); });
             };
+            // PERF-jobs-detail-lcp: a job page's snapshot is the whole first screen - the role, its
+            // facts and the full description - and the inlined job-critical rules already style it.
+            // Waiting for the webfont here bought nothing on this route: the 1.8 s failsafe showed
+            // the same fallback text first anyway, so the wait only added its delay to LCP. Reveal on
+            // the next frame; the font swap lands at the same moment either way.
+            if (document.querySelector('script[data-skipwait-job-page]')) { show(); return; }
             // PERF-prerender-remount-lcp: reveal with the brand font loaded, as the landing script
             // does. Revealing earlier paints fallback text that the web font then reflows, and when
             // React replaces the prerendered DOM the rebuilt, larger paragraph records a new LCP.
