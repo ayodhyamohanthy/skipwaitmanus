@@ -1,6 +1,6 @@
 # ANALYTICS-search-executed-route: the `search_executed` funnel counter counts only `/api/jobs/results` reads — it misses every one-box search on `/explore` (`/api/search`) and counts a bare `/jobs` load and each continuation page as another search
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1393.md) · `agent/queue/analytics-search-executed-route` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1406.md) · `agent/queue/analytics-search-executed-route` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder reads `/admin/flow-health` to see where people drop between signing in, searching, opening the ask drawer and sending a request. "Searches run" is the first step the app reports itself, added by PR #5989 and shown by `ADMIN-funnel-drawer-counters` (D-1365, PR #6161). But the only writer is the `/api/jobs/results` route. The landing search bar sends typed words to `/explore?q=`, and `/explore` searches through `GET /api/search`, reading `/api/jobs/results` only when the answer fills a 20-job page. So the searches most people make from the landing page are never counted, while simply loading `/jobs` and each "next page" click are each counted as another search. The number the panel labels "Searches run" is not the searches people ran.
 

@@ -7,7 +7,7 @@
   "lane": "analytics-search-executed-route",
   "branch": "agent/queue/analytics-search-executed-route",
   "status": "todo",
-  "syncedTo": "D-1393",
+  "syncedTo": "D-1406",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
