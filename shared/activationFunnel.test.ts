@@ -11,6 +11,7 @@ import {
   emptyActivationFunnel,
   FUNNEL_COUNTER_STEPS,
   type ActivationFunnelAuthEventRow,
+  type ActivationFunnelDraftSaveRow,
   type ActivationFunnelRequestRow,
   type ActivationFunnelTransitionRow,
   type ActivationFunnelVisitRow,
@@ -527,5 +528,66 @@ describe("activation funnel visit counts by source and device (D-937)", () => {
     const parsed = activationFunnelSchema.parse(older);
     expect(parsed.visitCounts).toBeUndefined();
     expect(parsed.steps.find(step => step.key === "visit")?.measured).toBe(false);
+  });
+});
+
+// ADMIN-funnel-ask-drafted (D-1325): "Drafted a request" is measured from the existing
+// `ask_draft.saved` activity rows, for the same real-seeker cohort as the request steps.
+describe("activation funnel drafted step from ask_draft.saved rows (ADMIN-funnel-ask-drafted, D-1325)", () => {
+  const draft = (overrides: Partial<ActivationFunnelDraftSaveRow>): ActivationFunnelDraftSaveRow => ({
+    actorUserId: 1, createdAt: at(1), role: "user", userSuspended: false, personSuspended: false, ...overrides,
+  });
+  const draftedStep = (input: Parameters<typeof buildActivationFunnel>[0]) =>
+    buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], ...input })
+      .steps.find(step => step.key === "ask_drafted");
+
+  it("keeps ask drafted not measured when draft saves are absent or null", () => {
+    for (const draftSaves of [undefined, null]) {
+      expect(draftedStep({ draftSaves })).toMatchObject({ measured: false, count: null, conversionPct: null });
+    }
+  });
+
+  it("marks ask drafted measured from distinct accounts in the window, counting one account once", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [signIn(1), signIn(2), signIn(3), signIn(4)],
+      draftSaves: [draft({ actorUserId: 1, createdAt: at(1) }), draft({ actorUserId: 1, createdAt: at(2) }), draft({ actorUserId: 2, createdAt: at(3) })],
+    });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in).toMatchObject({ measured: true, count: 4 });
+    expect(byKey.ask_drafted).toMatchObject({ measured: true, count: 2, conversionPct: 50 });
+  });
+
+  it("marks an empty draft-save read as measured zero, distinct from not measured", () => {
+    expect(draftedStep({ draftSaves: [] })).toMatchObject({ measured: true, count: 0, conversionPct: null });
+  });
+
+  it("excludes the sandbox seeker, admins, suspended users and suspended people", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], sandboxSeekerId: 77,
+      draftSaves: [
+        draft({ actorUserId: 77 }),
+        draft({ actorUserId: 2, role: "admin" }),
+        draft({ actorUserId: 3, userSuspended: true }),
+        draft({ actorUserId: 4, personSuspended: true }),
+        draft({ actorUserId: 5 }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: true, count: 1 });
+  });
+
+  it("ignores saves outside the window and non-positive or missing accounts", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [],
+      draftSaves: [
+        draft({ actorUserId: 1, createdAt: at(31) }),
+        draft({ actorUserId: 2, createdAt: new Date(NOW + DAY).toISOString() }),
+        draft({ actorUserId: 0 }),
+        draft({ actorUserId: -4 }),
+        draft({ actorUserId: null }),
+        draft({ actorUserId: 6, createdAt: at(0) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: true, count: 1 });
   });
 });
