@@ -52,4 +52,4 @@
 
 ## Status
 
-- BANDED-refund-after-withdraw: todo — registered by CEO review (D-1326; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.
+- BANDED-refund-after-withdraw: done — 5830b3871 — DeepSeek V4.1 Flash · 0c78 — 2026-12-27 — branch agent/queue/banded-refund-after-withdraw; refundBandedPurchaseTx now nets reversal rows (withdraw/expiry) out of net spent and counts only negative revocation rows as prior revoked, so a refund revokes the restored unit (1 → balance 0) and queues no false review. Red first: withdraw and expiry tests failed revoked 0 vs 1; server/bandedGrants.test.ts 8/8, bandedSpend 13/13, dailyMoneyCheck.banded 11/11; pnpm check, token audit, migration lint, deploy triggers, build pass; full local vitest 33,597 passed / 9 failed in unrelated host/jsdom/git-hook flakes (none in bandedGrants; 6 of 9 pass in isolation). Exact-head CI follows. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change.
