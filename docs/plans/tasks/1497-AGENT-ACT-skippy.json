@@ -1,0 +1,26 @@
+{
+  "id": "AGENT-ACT-skippy",
+  "title": "An agent acting for a seeker cannot use the live Skippy assistant: GET /api/skippie/state and POST /api/skippie/turn are session-only and the grant API has no Skippy route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-skippy.md",
+  "tier": 2,
+  "lane": "agent-act-skippy",
+  "branch": "agent/queue/agent-act-skippy",
+  "status": "todo",
+  "syncedTo": "D-1346",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/skippieSeekerRoutes.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentSkippy.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-skippy.md",
+    "docs/plans/tasks/1497-AGENT-ACT-skippy.json",
+    "docs/plans/rows/1621-AGENT-ACT-skippy.json"
+  ],
+  "note": "CEO review (agent readiness, D-443; D-140, D-136, D-141, D-178, D-153, D-437, D-434, D-200, D-085), 27 Dec 2026, main 8851f97b8, live API d0864f95f. Skippy is live for every signed-in account: wrangler.jsonc:134-135 SKIPPIE_SEEKER_ENABLED=true and SKIPPIE_SEEKER_USER_IDS=all (skippieSeekerAllowed server/skippieSeekerRoutes.ts:221-230); /skippy is routed at client/src/App.tsx:281 and linked from AccountMenu.tsx:105-109,225 and explore/SkippyEntry.tsx:13, live 200. The four person routes are session-only in server/skippieSeekerRoutes.ts: gate() :94-107 resolves the browser session (401 Sign in to continue signed out; 404 while off or not allowed), GET /api/skippie/access :109, GET /api/skippie/state :128 (publicSession + owned resumes + SKIPPIE_SEEKER_DAILY_CAP 20), POST /api/skippie/turn :136 (SkippieTurn kinds server/skippieSeeker.ts:62-76; advanceSkippieSeeker; caps shared/skippieSeeker.ts:23-24), POST /api/skippie/cards/:id/approve :171 (SKIPPIE_PURCHASE_ENABLED, unset in wrangler.jsonc). Live probes 27 Dec 2026 with an unknown swa_ key: GET /api/skippie/state, POST /api/skippie/turn and POST /api/skippie/cards/1/approve answer 401 Sign in to continue; GET /api/agent/v1/skippie and /api/agent/v1/skippie/state answer 404 Not found; GET /api/agent/v1/me answers 401 This agent key is not valid. server/seekerAgentRoutes.ts has 138 /api/agent/v1/* registrations and no Skippy route (grep -ci skippie 1/0/0 over seekerAgentRoutes/seekerAgentDeps/shared seekerAgents); llms.txt mentions Skippy 0 times (:67 grant surface). No row or open PR covers it (58 AGENT-ACT-* rows, none Skippy; SKIPPY-* rows done). Fix per packet docs/plans/AGENT-ACT-skippy.md: factor the session map, caps and turn handler in server/skippieSeekerRoutes.ts into one shared surface the person and agent routes both call; add GET /api/agent/v1/skippie and POST /api/agent/v1/skippie/turn behind agentGuard, limiter and the flag/allow-list gate with strict contracts and AGENT_ERROR in shared/seekerAgents.ts and deps in server/seekerAgentDeps.ts; keep the state machine consent/confirm/purchase gates and provider-hosted card checkout; red-first server/seekerAgentSkippy.test.ts; llms.txt + llmsTxt.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change."
+}
