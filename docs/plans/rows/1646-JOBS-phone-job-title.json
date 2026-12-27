@@ -1,13 +1,13 @@
 {
   "id": "JOBS-phone-job-title",
-  "title": "On a phone every job page /jobs/<id>-<slug> replaces the server-rendered role title and og:title (<Role> at <Company> — skipwait.me) with the shell fallback Roles · skipwait.me after hydration, because JobsResultsPage skips applySeo on a job path and writes no title marker so GoalShell's applyShellTitle(\"Roles\") wins; desktop stays correct (D-1392)",
+  "title": "On a phone every job page /jobs/<id>-<slug> replaces the server-rendered role title and og:title (<Role> at <Company> — skipwait.me) with the shell fallback Roles · skipwait.me after hydration, because JobsResultsPage skips applySeo on a job path and writes no title marker so GoalShell's applyShellTitle(\"Roles\") wins; desktop stays correct (D-1394)",
   "row": "ROADMAP",
   "packet": "docs/plans/JOBS-phone-job-title.md",
   "tier": 2,
   "lane": "jobs-phone-job-title",
   "branch": "agent/queue/jobs-phone-job-title",
   "status": "todo",
-  "syncedTo": "D-1392",
+  "syncedTo": "D-1394",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

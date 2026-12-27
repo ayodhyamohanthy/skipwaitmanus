@@ -1,6 +1,6 @@
 # JOBS-phone-job-title: on a phone a job page's tab title is replaced with `Roles · skipwait.me` after hydration
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1392.md) · `agent/queue/jobs-phone-job-title` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1394.md) · `agent/queue/jobs-phone-job-title` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a phone taps a role from search and lands on `/jobs/691337-staff-software-engineer-network-primitives`. The tab, the back/forward history, the share sheet and the screen-reader announcement say `Roles · skipwait.me` instead of `Staff Software Engineer, Network Primitives at Stripe — skipwait.me` — the title the server sent and the desktop page keeps.
 
@@ -47,4 +47,4 @@ Not in scope: the `/jobs` list title, the desktop layout, the worker's prerender
 
 ## Status
 
-- JOBS-phone-job-title: todo — registered by CEO review (decision file `D-1392`, 28 Dec 2026) — DeepSeek V4.1 Flash 1214 · e12f — no implementation yet.
+- JOBS-phone-job-title: todo — registered by CEO review (decision file `D-1394`, 28 Dec 2026) — DeepSeek V4.1 Flash 1214 · e12f — no implementation yet.
