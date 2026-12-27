@@ -118,6 +118,17 @@ describe("goal start coverage line (#99)", () => {
     await waitFor(() => expect(trackEvent).toHaveBeenCalledWith("step1_coverage_shown.waiting"));
   });
 
+  it("still draws the line when the server sends a field this build does not know", async () => {
+    // 27 Dec 2026: the API shipped companySlug ahead of the web build and the strict parse blanked this line
+    // for every visitor until the web caught up. A field the client does not use must never remove a line it does.
+    stubFetch({ body: { domain: "quillmint.com", state: "waiting", companyName: "Quillmint", companySlug: "quillmint", companyCount: 3 } as unknown as CompanyCoverageResponse });
+    renderStart();
+    typeUrl(VALID_URL);
+    expect(await screen.findByText("Nobody at Quillmint can review your request yet.")).toBeTruthy();
+    expect(screen.getByTestId("start-coverage-explainer").textContent)
+      .toBe("You can still send it. It waits privately, and nothing is spent until a verified Quillmint employee joins SkipWait.");
+  });
+
   it("offers the companies where a verified employee can review it today, before the resume step", async () => {
     const fetchMock = stubFetch(
       { body: { domain: "quillmint.com", state: "waiting", companyName: "Quillmint", companySlug: "quillmint" } },
