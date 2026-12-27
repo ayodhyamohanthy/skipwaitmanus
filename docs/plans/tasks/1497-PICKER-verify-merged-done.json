@@ -7,7 +7,7 @@
   "lane": "picker-verify-merged-done",
   "branch": "agent/queue/picker-verify-merged-done",
   "status": "todo",
-  "syncedTo": "D-1343",
+  "syncedTo": "D-1345",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
