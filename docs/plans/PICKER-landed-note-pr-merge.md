@@ -1,6 +1,6 @@
 # PICKER-landed-note-pr-merge: a landed report that names its PR without a merge sha leaves the docs-only landing guard fail-open
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1327.md) · `agent/queue/picker-landed-note-pr-merge` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1328.md) · `agent/queue/picker-landed-note-pr-merge` · no dependencies. Implementation needs a separate assignment.
 
 **Who it is for:** the sessions the picker hands work to. On 27 Dec 2026 a landed report on `AGENT-ACT-resume-remove` named its pull request and called it docs-only but carried no merge commit, so the docs-only guard stayed fail-open and the picker handed a **resync to set an unbuilt row `done`** (D-942, D-1040, D-1125).
 

@@ -39673,7 +39673,7 @@
       "lane": "guides-comparative-claim-guard",
       "branch": "agent/queue/guides-comparative-claim-guard",
       "status": "todo",
-      "syncedTo": "D-1321",
+      "syncedTo": "D-1327",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39694,7 +39694,7 @@
       "lane": "picker-landed-note-pr-merge",
       "branch": "agent/queue/picker-landed-note-pr-merge",
       "status": "todo",
-      "syncedTo": "D-1327",
+      "syncedTo": "D-1328",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
