@@ -44,8 +44,12 @@ function bootstrap(value: object | string) {
   document.body.append(script);
   return script;
 }
-function response(value: object | string, status = 200, type = "application/json") {
-  return new Response(typeof value === "string" ? value : JSON.stringify(value), { status, headers: { "content-type": type } });
+function response(value: object | string, status = 200, type = "application/json", headers: Record<string, string> = {}) {
+  return new Response(typeof value === "string" ? value : JSON.stringify(value), { status, headers: { "content-type": type, ...headers } });
+}
+type RequestFailure = Error & { status?: number; retryAfterSeconds?: number };
+function failed(promise: Promise<unknown>): Promise<RequestFailure> {
+  return promise.then(() => { throw new Error("expected the request to fail"); }, (reason: unknown) => reason as RequestFailure);
 }
 function provider() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -142,6 +146,44 @@ describe("public company fetch", () => {
     expect((await fetchCompanySeo(lookup)).document?.state).toBe("unavailable");
     expect(captureClientError).toHaveBeenCalledExactlyOnceWith(new Error("Company information could not be refreshed. Please try again."), { source: "company-seo", status: 503 });
   });
+  // COMPANY-seo-503-sentence: the bare-503 server sentence was thrown inside the try and replaced by PUBLIC_ERROR in
+  // the catch, and the Retry-After wait the server sent with it was never read.
+  it("surfaces the server's sentence and wait on a bare 503", async () => {
+    const sentence = "Company pages are unavailable right now. Try again in a minute.";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ error: sentence }, 503, "application/json", { "retry-after": "60" })));
+    const error = await failed(fetchCompanySeo(lookup));
+    expect(error.message).toBe(sentence);
+    expect(error.status).toBe(503);
+    expect(error.retryAfterSeconds).toBe(60);
+    expect(captureClientError).toHaveBeenCalledExactlyOnceWith(new Error("Company information could not be refreshed. Please try again."), { source: "company-seo", status: 503 });
+  });
+  it("reads an HTTP-date Retry-After and bounds a wait to 24 hours", async () => {
+    const sentence = "Company pages are unavailable right now. Try again in a minute.";
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response({ error: sentence }, 503, "application/json", { "retry-after": new Date(NOW + 60_000).toUTCString() }))
+      .mockResolvedValueOnce(response({ error: sentence }, 503, "application/json", { "retry-after": "999999999" }))
+      .mockResolvedValueOnce(response({ error: sentence }, 503, "application/json", { "retry-after": "soon" })));
+    expect((await failed(fetchCompanySeo(lookup))).retryAfterSeconds).toBe(60);
+    expect((await failed(fetchCompanySeo(lookup))).retryAfterSeconds).toBe(86_400);
+    expect((await failed(fetchCompanySeo(lookup))).retryAfterSeconds).toBeUndefined();
+  });
+  it("falls back to PUBLIC_ERROR on an unreadable or empty 503 body while still exposing the wait", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response("", 503, "application/json", { "retry-after": "60" }))
+      .mockResolvedValueOnce(response("{not json", 503, "application/json", { "retry-after": "60" })));
+    const empty = await failed(fetchCompanySeo(lookup));
+    expect(empty.message).toBe("Company information could not be refreshed. Please try again.");
+    expect(empty.retryAfterSeconds).toBe(60);
+    const malformed = await failed(fetchCompanySeo(lookup));
+    expect(malformed.message).toBe("Company information could not be refreshed. Please try again.");
+    expect(malformed.retryAfterSeconds).toBe(60);
+  });
+  it("keeps PUBLIC_ERROR and no wait for a non-503 failure", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ error: "Internal provider detail" }, 502, "application/json", { "retry-after": "60" })));
+    const error = await failed(fetchCompanySeo(lookup));
+    expect(error.message).toBe("Company information could not be refreshed. Please try again.");
+    expect(error.retryAfterSeconds).toBeUndefined();
+  });
   // COMPANY-seo-thin-page: 200 with state "unavailable" is the thin page the directory door answers now, so that pair
   // is legal and pinned below. Every other mismatched pair is still refused, and the state is what tells a thin page
   // from a real one, never the status.
@@ -215,6 +257,14 @@ describe("company query lifecycle", () => {
     expect(document.getElementById(COMPANY_SEO_BOOTSTRAP_ID)).toBeNull();
     await waitFor(() => expect(view.result.current.document?.state).toBe("unavailable"));
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("carries the server's bare-503 sentence and wait in the query error state", async () => {
+    const sentence = "Company pages are unavailable right now. Try again in a minute.";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ error: sentence }, 503, "application/json", { "retry-after": "60" })));
+    const view = mount();
+    await waitFor(() => expect(view.result.current.isError).toBe(true));
+    expect(view.result.current.error?.message).toBe(sentence);
+    expect((view.result.current.error as RequestFailure).retryAfterSeconds).toBe(60);
   });
   it.each(["empty", "not_found", "unavailable"] as const)("an older successful %s response permanently replaces ready bootstrap", async state => {
     bootstrap(ready());
