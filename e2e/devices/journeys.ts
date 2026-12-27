@@ -796,6 +796,21 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: "accept.slow_network", value: "every /api/ request delayed 400ms from before the conversation opened" });
       }
       await verifyRoleIdentity(page, "referrer", expectation);
+      // HOME-COUNTER (owner question, 27 Dec 2026): /referrer-home counts only scope=new (state "new" in
+      // shared/referral.ts: status pending, no referrerId, no savedAt) while /queue counts new + saved. This records,
+      // from the signed-in session itself, how many rows each scope holds and whether each carries a claim, so the
+      // next report on 0-vs-2 is evidence rather than an inference about which state those rows were in.
+      measured.taken.push({ name: "queue.scope_states", value: await page.evaluate(async () => {
+        const read = async (scope: string) => {
+          const response = await fetch(`/api/company-referrals/inbox?scope=${scope}`, { credentials: "include" });
+          if (!response.ok) return `${scope}:http ${response.status}`;
+          const body = await response.json().catch(() => null);
+          const rows: Record<string, unknown>[] = Array.isArray(body?.requests) ? body.requests : [];
+          const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
+          return `${scope}=${rows.length}[${shapes.join(" ")}]`;
+        };
+        return `${await read("new")} | ${await read("saved")}`;
+      }).catch(() => "unreadable") });
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
