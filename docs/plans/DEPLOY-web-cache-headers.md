@@ -1,6 +1,6 @@
 # DEPLOY-web-cache-headers: `/sw.js`, `/sw-prefetch.js` and hashed assets keep a four-hour cache header because `_headers` has no rules for them
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1302.md) · `agent/queue/deploy-web-cache-headers` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1303.md) · `agent/queue/deploy-web-cache-headers` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A returning visitor gets a fix hours late and every repeat visit re-downloads checks for hashed assets that never change. Cloudflare Pages' default static header `cache-control: public, max-age=14400, must-revalidate` applies to `/sw.js`, `/sw-prefetch.js` and `/assets/*`; a browser can keep an old service-worker script for four hours, and hashed asset files revalidate every four hours against the published immutable-cache bar. Adding the three `_headers` rules fixes both without touching the owner's web-target policy.
 
@@ -60,4 +60,4 @@
 
 ## Status
 
-- DEPLOY-web-cache-headers: todo — registered by CEO review (decision file `D-1302`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 7269 — no implementation yet.
+- DEPLOY-web-cache-headers: todo — registered by CEO review (decision file `D-1303`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 7269 — no implementation yet.
