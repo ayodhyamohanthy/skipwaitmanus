@@ -5,7 +5,7 @@
 | Task / tier | `PICKER-verify-merged-done` / Tier 2 |
 | Lane / branch | `picker-verify-merged-done` / `agent/queue/picker-verify-merged-done` |
 | Depends on | none |
-| Checked | main `10926aa89`, D-1345 |
+| Checked | main `10926aa89`, D-1348 |
 
 ## Why
 
