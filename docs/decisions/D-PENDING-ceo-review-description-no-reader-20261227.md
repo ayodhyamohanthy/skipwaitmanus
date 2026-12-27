@@ -21,7 +21,7 @@ No row or open pull request covers it: the board (1,589 rows on main `077798b86`
 **Code read on main `077798b86` (these files are identical at the live web/API commit `b05c337c0`).**
 
 - `shared/jobCatalog.ts:27-48` — providers: greenhouse, ashby, lever, workable, personio, teamtailor, recruitee, successfactors, workday, jobtech, careers_page, smartrecruiters, phenom.
-- `server/jobDescriptionSources.ts:55-81` (`postingRequestFor`) builds a request only for greenhouse (`:56-60`), lever (`:61-69`), smartrecruiters (`:70-76`) and ashby (`:80`); `:80` `if (record.provider !== "ashby") return null;` for every other provider.
+- `server/jobDescriptionSources.ts:55-83` (`postingRequestFor`) builds a request only for greenhouse (`:56`), lever (`:60`), smartrecruiters (`:68`) and ashby (`:80`); `:80` `if (record.provider !== "ashby") return null;` for every other provider.
 - `server/jobDescriptionSources.ts:280` `if (!request) return { ok: false, reason: "source_unavailable" };` — no reader and a failed read collapse into one retryable reason; `:156` repeats the same mapping in `descriptionFromPayload`.
 - `client/src/pages/jobs/JobDescription.tsx:35` `case "source_unavailable": return { text: \`We couldn’t reach ${site} just now.\`, retry: true };` and `:119` renders the `Try again` control when `copy.retry`, calling `query.refetch()` — a retry for a state where the server will never make a request.
 - Tests pin today's behaviour: `server/jobDescriptionSources.test.ts:542-559` expects `source_unavailable` for workable/personio/teamtailor (and no request); `client/src/pages/jobs/jobDescription.test.tsx:151-159` expects the retry copy and button for `source_unavailable`; `shared/jobDescription.test.ts:27` lists the eight reasons.

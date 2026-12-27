@@ -11,7 +11,7 @@
 - **Scale.** The six employers tested carry 7,392 open jobs: Cisco 1,210 (`phenom`), Adobe 277 (`phenom`), Mastercard 465 (`phenom`), Deloitte 2,281 (`successfactors`), Salesforce 1,158 published (`workday`), Genpact 2,001 published (`workday`). The catalog carries 13 providers (`shared/jobCatalog.ts:27-48`), of which four have a description reader.
 - **Code read on main `077798b86` (the same files at live `b05c337c0`).**
   - `shared/jobCatalog.ts:27-48` — greenhouse, ashby, lever, workable, personio, teamtailor, recruitee, successfactors, workday, jobtech, careers_page, smartrecruiters, phenom.
-  - `server/jobDescriptionSources.ts:55-81` (`postingRequestFor`) builds a request only for greenhouse (`:56-60`), lever (`:61-69`), smartrecruiters (`:70-76`) and ashby (`:80`); `:80` `if (record.provider !== "ashby") return null;` for every other provider.
+  - `server/jobDescriptionSources.ts:55-83` (`postingRequestFor`) builds a request only for greenhouse (`:56`), lever (`:60`), smartrecruiters (`:68`) and ashby (`:80`); `:80` `if (record.provider !== "ashby") return null;` for every other provider.
   - `server/jobDescriptionSources.ts:280` `if (!request) return { ok: false, reason: "source_unavailable" };` — no reader and a failed read collapse into one retryable reason; `:156` repeats the same mapping in `descriptionFromPayload`.
   - `client/src/pages/jobs/JobDescription.tsx:35` `case "source_unavailable": return { text: \`We couldn’t reach ${site} just now.\`, retry: true };`; `:119` renders `Try again` when `copy.retry`, calling `query.refetch()` — a retry for a state where the server will never make a request.
   - Tests pin today's behaviour: `server/jobDescriptionSources.test.ts:542-559` expects `source_unavailable` for workable/personio/teamtailor and no request; `client/src/pages/jobs/jobDescription.test.tsx:151-159` expects the retry copy and button for `source_unavailable`; `shared/jobDescription.test.ts:27` lists the eight reasons.
@@ -46,7 +46,7 @@ Not in scope: adding a description reader for any provider (separate supply work
 ## Sources
 
 - Live reads 27 Dec 2026 10:45–11:05 IST (web/API `b05c337c0`): `/api/jobs/747442|748707|776908|602554|745139|746842|769443|750316|748155|694967/description`, `/jobs/747442-software-engineer` and `/jobs/602554-assistant-manager-income-tax-laws-bengaluru-business-tax` rendered browser DOM at 390×844 and 1280×900, `/api/company-seo/directory/cisco|adobe|mastercard|deloitte`, `/api/companies/salesforce|genpact/jobs`.
-- `server/jobDescriptionSources.ts:55-81,156,280`; `shared/jobCatalog.ts:27-48`; `shared/jobDescription.ts`; `client/src/pages/jobs/JobDescription.tsx:35,119`; `server/jobDescriptionSources.test.ts:542-559`; `shared/jobDescription.test.ts:27`; `client/src/pages/jobs/jobDescription.test.tsx:151-159`.
+- `server/jobDescriptionSources.ts:55-83,156,280`; `shared/jobCatalog.ts:27-48`; `shared/jobDescription.ts`; `client/src/pages/jobs/JobDescription.tsx:35,119`; `server/jobDescriptionSources.test.ts:542-559`; `shared/jobDescription.test.ts:27`; `client/src/pages/jobs/jobDescription.test.tsx:151-159`.
 - D-1256, D-465, D-452, D-430, D-437, D-153, D-434, D-200, D-085.
 
 ## Status
