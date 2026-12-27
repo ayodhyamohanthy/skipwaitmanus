@@ -40,7 +40,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[], parents = {} as Record<string, string[]>, allRuns = {} as Record<string, Run[]>, mergeBases = {} as Record<string, string> } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[], parents = {} as Record<string, string[]>, allRuns = {} as Record<string, Run[]>, mergeBases = {} as Record<string, string>, prRuns = [] as Partial<Run>[] } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -57,6 +57,7 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async ciRunsOf(sha: string) { gate(`allruns ${sha}`); return allRuns[sha] ?? runs; },
     async mergeBase(base: string, head: string) { gate(`mergebase ${base}...${head}`); return mergeBases[`${base}...${head}`] ?? OLDER; },
     async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
+    async prRuns(limit: number) { gate(`prruns ${limit}`); return prRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "pull_request", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
     async liveWebMarker() { gate("webMarker"); return webMarker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
@@ -192,6 +193,32 @@ describe("the journeys have to have run", () => {
   it("waits rather than passing while a shard or its step is still running", () => {
     expect(verdict([run()], { 1: jobs({ journeys: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
     expect(verdict([run()], { 1: jobs({ journeyStep: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
+  });
+
+  // QUEUE-pr-same-tree-evidence (28 Dec 2026): the merge commit's tree is the tree the pull request's merge ref
+  // tested, so a green pull-request run of that tree is evidence for it - but only when the journeys actually ran.
+  it("borrows a pull-request run of the identical tree, and only when its journeys ran", async () => {
+    const sameTree = "d".repeat(40);
+    const mergeRef = "e".repeat(40);
+    const borrow = (journeyStep: Partial<Step>) => fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [mergeRef]: sameTree },
+      prRuns: [{ id: 11, head_sha: mergeRef, head_branch: "feat/x" }],
+      jobsOf: { 1: jobs(), 11: jobs({ journeyStep }, mergeRef) },
+    });
+    const passed = await sameTreeVerdict({ gh: borrow({}), sha: T, jobsByRun: new Map() });
+    expect(passed?.state).toBe("green");
+    expect(passed?.reason).toMatch(/merge ref/);
+    // The guard: a green pull-request run whose journeys were skipped is not evidence for the same bytes.
+    await expect(sameTreeVerdict({ gh: borrow({ conclusion: "skipped" }), sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+    // And a pull-request run of a different tree is not evidence either.
+    const other = fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [mergeRef]: "f".repeat(40) },
+      prRuns: [{ id: 12, head_sha: mergeRef, head_branch: "feat/y" }],
+      jobsOf: { 1: jobs(), 12: jobs({}, mergeRef) },
+    });
+    await expect(sameTreeVerdict({ gh: other, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
   });
 
   it("does not borrow the evidence of a same-tree run whose journeys never ran", async () => {

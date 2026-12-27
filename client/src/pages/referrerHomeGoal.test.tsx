@@ -674,3 +674,75 @@ describe("Goal /referrer-home in a personal-login session", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);
   });
 });
+
+// REFER-home-prefetch-zero-stuck (D-1440; red first): the page-load prefetch (sw-prefetch.js) hands the home a
+// bundle whose empty waiting list HOME-unconfirmed-zero treats as unconfirmed until a read made on this visit lands.
+// Nothing started that read, so the page sat on "Checking…" for good. The home now starts exactly one confirming
+// read for a prefetched zero bundle, then renders the confirmed 0 and the first-timer state.
+describe("Goal /referrer-home prefetched zero confirms with one fresh read (D-1440)", () => {
+  const preferences = { referralCapacity: 3, preferAreas: ["Design"], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: true, paused: false };
+  const bundle = (over: Record<string, unknown> = {}) => ({
+    access: { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" },
+    preferences,
+    inboxNew: { requests: [], hasEverReviewed: false },
+    inboxSaved: { requests: [] },
+    inboxCompleted: { requests: [] },
+    profile: { profile: { workEmailVerifiedAt: iso(Date.now() - 20 * DAY), referralCapacity: 3, handle: "quiet-falcon" } },
+    impact: { reviewed: 0, approved: 0, introductions: 0, interviews: 0, offers: 0, repliedWithin3DaysPct: null },
+    thankYous: null,
+    home: { capacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 },
+    failed: [],
+    ...over,
+  });
+  const putPrefetch = (value: unknown) => { (globalThis as unknown as { __swHomeBundle?: unknown }).__swHomeBundle = { at: Date.now(), response: Promise.resolve(ok(value)) }; };
+  const stubBundleFetch = (confirm: unknown = bundle()) => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.includes("/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", openReferralsAvailable: true, referrerSearchAvailable: true });
+      if (path.includes("home-bundle")) return ok(confirm);
+      if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
+      if (path.includes("/open-referrals/referrer/cards")) return ok({ companySlug: "wipro", companyName: "Wipro", cards: [], nextCursor: null });
+      if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(Date.now() - 20 * DAY), referralCapacity: 3, handle: "quiet-falcon" } });
+      if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: 0, approved: 0, introductions: 0, interviews: 0, offers: 0, repliedWithin3DaysPct: null } });
+      if (path.endsWith("/referrer/home")) return ok({ home: { capacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 } });
+      if (path.endsWith("/referrer-preferences")) return ok({ preferences });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const bundleReads = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => String(url).includes("home-bundle")).length;
+
+  afterEach(() => { delete (globalThis as unknown as { __swHomeBundle?: unknown }).__swHomeBundle; });
+
+  it("starts exactly one confirming read for a prefetched empty bundle, then renders the confirmed 0 and the first-timer state", async () => {
+    putPrefetch(bundle());
+    const fetchMock = stubBundleFetch();
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Your first referral request will appear here.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/p/quiet-falcon");
+    expect(screen.queryByTestId("goal-count-checking")).toBeNull();
+    expect(screen.queryByTestId("goal-waiting-checking")).toBeNull();
+    expect(bundleReads(fetchMock)).toBe(1);
+  });
+
+  it("renders a prefetched non-zero bundle as it is and starts no confirming read", async () => {
+    const now = Date.now();
+    putPrefetch(bundle({ inboxNew: { requests: [ask(31, now - 2 * DAY)], hasEverReviewed: false } }));
+    const fetchMock = stubBundleFetch();
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Private referral request")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Private referral request/ }).getAttribute("href")).toBe("/queue?request=31");
+    expect(screen.queryByTestId("goal-waiting-checking")).toBeNull();
+    expect(bundleReads(fetchMock)).toBe(0);
+  });
+
+  it("keeps the failed saved-read retry state and starts no confirming read when the prefetched bundle has no saved section", async () => {
+    putPrefetch(bundle({ inboxSaved: null }));
+    const fetchMock = stubBundleFetch();
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("We could not load your referral requests.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThan(0);
+    expect(bundleReads(fetchMock)).toBe(0);
+  });
+});

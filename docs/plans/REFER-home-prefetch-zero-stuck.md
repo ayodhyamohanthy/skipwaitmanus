@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-home-prefetch-zero-stuck: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-home-prefetch-zero-20261228`; `todo`, no implementation yet.
+- REFER-home-prefetch-zero-stuck: done — DeepSeek V4.1 Flash 1214 · 3f0f — 2026-12-28 — PR #6271 merged d7aa315af: one confirming home-bundle read for a prefetched empty bundle then the confirmed 0 and first-timer state; red-first 3 tests in referrerHomeGoal.test.tsx (64/64 with referrerHomeUnconfirmedZero.test.ts, 57 neighbouring referrer-home tests pass); pnpm check, token audit, migration lint, deploy triggers and build pass; live readback pending deploy.

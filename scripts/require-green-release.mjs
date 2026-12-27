@@ -94,6 +94,8 @@ const DOCS_ONLY_PATH = /^(docs\/.*|.*\.md)$/;
 // this commit (the queue runs the tree that lands, so the sha is the evidence). The branch check still
 // applies to the other two events, and a merge_group run on any other branch is not evidence either.
 const RELEASE_EVENTS = new Set(["push", "workflow_dispatch", "merge_group"]);
+// How many pull-request runs the same-tree search reads, newest first, before giving up (QUEUE-pr-same-tree).
+const PR_SAME_TREE_CANDIDATES = 20;
 const MERGE_QUEUE_BRANCH = /^gh-readonly-queue\//;
 // The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
 // decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
@@ -437,6 +439,27 @@ export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
     // that tested them actually ran the tests.
     if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
     return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
+  }
+  // QUEUE-pr-same-tree-evidence (28 Dec 2026): main can move faster than a push CI run finishes, so the newest
+  // merge commit often has no completed run of its own yet and the resolver has to ship something ten merges old.
+  // The merge commit's tree IS the tree the pull request's merge ref tested, though, so when that tree sha is
+  // identical AND that run executed the journeys, the evidence is the same bytes, actually tested. A run whose
+  // journeys were skipped (the ui_relevant filter, a docs-only diff) is NOT evidence: journeyProblem is the same
+  // rule the main-run loop above applies, unchanged, so a green that ran nothing can never stand in here.
+  const prCandidates = (await gh.prRuns(PR_SAME_TREE_CANDIDATES))
+    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)
+    .slice(0, PR_SAME_TREE_CANDIDATES);
+  for (const r of prCandidates) {
+    if ((await gh.commitTree(r.head_sha)) !== target) continue;
+    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
+    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to the pull request's merge ref ${r.head_sha}, which ${runName(r)} tested green with the journeys executed (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
   }
   return null;
 }
@@ -1207,6 +1230,12 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
       return text((await get(`/compare/${base}...${head}?per_page=1`))?.merge_base_commit?.sha, "merge base sha");
     },
     // Green CI runs on main, newest first, for the same-tree search. The caller bounds how many it reads.
+    // Green pull-request CI runs, newest first, for the same-tree search (QUEUE-pr-same-tree-evidence). A
+    // pull_request run tests a merge ref, so it is never this commit's own verdict; it is only ever read as the
+    // evidence that the tree which landed was actually tested.
+    async prRuns(limit) {
+      return list((await get(`/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=${limit}`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
     async greenMainRuns(limit) {
       return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
     },
