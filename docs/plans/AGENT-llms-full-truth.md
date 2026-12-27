@@ -1,6 +1,6 @@
 # AGENT-llms-full-truth: the served /llms-full.txt still carries four retired claims that llms.txt already fixed
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1366.md) · `agent/queue/agent-llms-full-truth` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1367.md) · `agent/queue/agent-llms-full-truth` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Someone asks an AI assistant to help them get a job referral and the assistant fetches the site's own llms files. `/llms.txt` states the live rules. Its companion `/llms-full.txt`, served at the same site root, still says a referrer signs in only with a one-time code, that acting for a person is closed outside a signed-in account, and that an agent grant has the scopes `read` and `draft`. Each one is the opposite of what the live site and the owner's locked rules say (D-030/D-406/D-494/D-408, D-178/D-444).
 

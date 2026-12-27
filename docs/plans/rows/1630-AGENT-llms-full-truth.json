@@ -7,7 +7,7 @@
   "lane": "agent-llms-full-truth",
   "branch": "agent/queue/agent-llms-full-truth",
   "status": "todo",
-  "syncedTo": "D-1366",
+  "syncedTo": "D-1367",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
