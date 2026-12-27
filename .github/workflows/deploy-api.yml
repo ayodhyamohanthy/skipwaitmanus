@@ -73,6 +73,8 @@ jobs:
       live: ${{ steps.tip.outputs.live }}
       is_tip: ${{ steps.tip.outputs.is_tip }}
       target: ${{ steps.tip.outputs.target }}
+      fallback_red: ${{ steps.tip.outputs.fallback_red }}
+      fallback_reason: ${{ steps.tip.outputs.fallback_reason }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -186,6 +188,25 @@ jobs:
           elif [ "$tip" != "$HEAD_SHA" ]; then
             echo "::notice::Main has moved on to $tip, but production $live does not carry $target yet, so this run deploys it."
           fi
+          # DEPLOY-red-fallback-loud (#5879): when the resolved target trails main's tip, name the shipped
+          # target, the tip, the first-parent gap and the red CI cause in the log and run summary, and publish
+          # fallback_red/fallback_reason for the separate non-blocking red-fallback-check job below.
+          node scripts/deployFallbackReport.mjs --target "$target" --tip "$tip"
+
+  # DEPLOY-red-fallback-loud (#5879): a separate non-blocking check. It does not gate release-gate, migrate-db
+  # or deploy, so the last-green deployment still finishes; the workflow run conclusion is red with both SHAs
+  # in the message when a red main has left more than one first-parent merge unshipped.
+  red-fallback-check:
+    needs: resolve-target
+    if: needs.resolve-target.outputs.fallback_red == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail loudly on an unshipped red main
+        run: |
+          echo "::error::${{ needs.resolve-target.outputs.fallback_reason }}"
+          exit 1
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
   # passed on the commit being released. Every job needs this one, directly or through
@@ -516,8 +537,8 @@ jobs:
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
         run: |
-          printf '### %s\n- commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" \
+          printf '### %s\n- shipped commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
+            "${{ github.workflow }}" "${{ needs.resolve-target.outputs.target }}" "${{ job.status }}" \
             "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
@@ -546,7 +567,7 @@ jobs:
               const matching = open.filter(ours);
               if (status === 'success') {
                 for (const issue of matching) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ needs.resolve-target.outputs.target }}: ${run}` });
                   await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
                   console.log('Closed #' + issue.number);
                 }
@@ -556,7 +577,7 @@ jobs:
                 } catch (err) {
                   if (err.status !== 422) throw err;
                 }
-                const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
+                const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ needs.resolve-target.outputs.target }}, run: ${run}`;
                 if (matching.length > 0) {
                   await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
                   console.log('Updated #' + matching[0].number);
