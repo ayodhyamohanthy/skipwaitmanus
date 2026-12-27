@@ -7,6 +7,7 @@ import { GoalIconButton } from "@/components/goal/GoalIconButton";
 import { passwordStepSchema } from "@shared/passwordAuth";
 import { postPasswordAuth } from "@/lib/passwordAuthClient";
 import { referDoorHref } from "@/lib/referrerSignIn";
+import { seekerForgotPasswordHref } from "@/lib/seekerPasswordReturn";
 import { forgetSignInEmail, rememberSignInEmail, rememberedSignInEmail } from "@/lib/rememberedSignInEmail";
 
 export type PasswordMode = "sign_in" | "sign_up";
@@ -93,7 +94,7 @@ export function PasswordForm({ mode, email, onEmailChange, returnTo, onCheckEmai
               <GoalIconButton icon={show ? EyeOff : Eye} iconSize={16} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(value => !value)} />
             </span>
           </div>
-          <div className="-mt-1"><GoalButton type="button" variant="ghost" className="justify-start px-0 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" asChild><Link href="/forgot-password">Forgot password?</Link></GoalButton></div>
+          <div className="-mt-1"><GoalButton type="button" variant="ghost" className="justify-start px-0 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" asChild><Link href={seekerForgotPasswordHref(returnTo)}>Forgot password?</Link></GoalButton></div>
         </GoalField>}
     {error ? <GoalFieldError role="alert">{error}</GoalFieldError> : null}
     {/* A full page load, so /sign-in really opens on the referrer side (this form lives on /sign-in itself). */}
