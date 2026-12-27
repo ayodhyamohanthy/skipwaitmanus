@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-coverage-invite.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `91dc60d58`, D-1292 |
+| Checked | main `4b9bab53d`, D-1295 |
 
 ## Why
 
