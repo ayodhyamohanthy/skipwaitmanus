@@ -111,7 +111,16 @@ function stub(options: { quote?: QuoteMode; opportunities?: PublicOpportunityPos
   return fetchMock;
 }
 
-const renderDoor = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><ExploreCompany /></QueryClientProvider>);
+let doorQueryClient: QueryClient | null = null;
+const renderDoor = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  doorQueryClient = client;
+  return render(<QueryClientProvider client={client}><ExploreCompany /></QueryClientProvider>);
+};
+const doorClient = () => {
+  if (!doorQueryClient) throw new Error("renderDoor must run before reading the query client");
+  return doorQueryClient;
+};
 const quotes = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([path]) => String(path).startsWith("/api/company-referrals/quote"));
 const posts = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([path, init]) => String(path) === "/api/company-referrals" && init?.method === "POST");
 const sentBody = (fetchMock: ReturnType<typeof stub>): Record<string, unknown> => JSON.parse(String(posts(fetchMock)[0]?.[1]?.body)) as Record<string, unknown>;
@@ -179,7 +188,11 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
-    await new Promise(resolve => setTimeout(resolve, 20));
+    // Wait for the link quote to settle in the cache instead of a fixed 20 ms sleep: under CI load
+    // the response can land later, and a Send before then carries no expectedCost (red main run
+    // 52183667328, d7aa315a).
+    const linkQuote = ["ask-quote", "user-7", null, null, "https://careers.wipro.com/jobs/custom-role"] as const;
+    await waitFor(() => expect(doorClient().getQueryData(linkQuote)).toMatchObject({ acceptedCost }));
     await sendFrom(heroDrawer);
     expect(sentBody(fetchMock)).toHaveProperty("targetRoleUrl", "https://careers.wipro.com/jobs/custom-role");
     expect(sentBody(fetchMock)).not.toHaveProperty("catalogJobId");
