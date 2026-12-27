@@ -255,4 +255,14 @@ describe("ReferrerSetup", () => {
       expect(chip.className, chip.textContent ?? "").toContain("min-h-9");
     }
   });
+
+  it("gives the wizard's capacity slider a 44px phone box (D-1364)", async () => {
+    stubSetup({ ...PREFS, preferAreas: ["Design"] });
+    renderSetup();
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByText("How many referral requests can you review each month?")).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Monthly referral capacity" }).className).toContain("max-gdesk:h-11");
+  });
 });
