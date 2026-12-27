@@ -407,6 +407,30 @@ describe("Goal /verify", () => {
     assertGoalPage(container, GOAL_PAGE);
   });
 
+  it("returns to a conversation after verifying with a truthful Open the conversation label", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-conversation" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const link = await screen.findByRole("link", { name: "Open the conversation" });
+    expect(link.getAttribute("href")).toBe("/conversation/601?from=inbox");
+    expect(screen.queryByRole("link", { name: "Review the request" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("labels another safe page return Continue and keeps its href", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Freferrer-home");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-page" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect((await screen.findByRole("link", { name: "Continue" })).getAttribute("href")).toBe("/referrer-home");
+    expect(screen.queryByRole("link", { name: "Review the request" })).toBeNull();
+  });
+
   it.each(["https://evil.example/x", "//evil.example/x"])("ignores an unsafe returnTo=%s and keeps the referrer home default", async returnTo => {
     window.history.replaceState({}, "", `/verify?returnTo=${encodeURIComponent(returnTo)}`);
     stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-unsafe" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
