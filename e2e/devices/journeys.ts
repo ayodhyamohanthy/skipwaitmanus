@@ -863,40 +863,14 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: "accept.slow_network", value: "every /api/ request delayed 400ms from before the conversation opened" });
       }
       await verifyRoleIdentity(page, "referrer", expectation);
-      // HOME-COUNTER (owner question, 27 Dec 2026): /referrer-home counts only scope=new (state "new" in
-      // shared/referral.ts: status pending, no referrerId, no savedAt) while /queue counts new + saved. This records,
-      // from the signed-in session itself, how many rows each scope holds and whether each carries a claim, so the
-      // next report on 0-vs-2 is evidence rather than an inference about which state those rows were in.
-      measured.taken.push({ name: "queue.scope_states", value: await page.evaluate(async () => {
-        const read = async (scope: string) => {
-          const response = await fetch(`/api/company-referrals/inbox?scope=${scope}`, { credentials: "include" });
-          if (!response.ok) return `${scope}:http ${response.status}`;
-          const body = await response.json().catch(() => null);
-          const rows: Record<string, unknown>[] = Array.isArray(body?.requests) ? body.requests : [];
-          const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
-          return `${scope}=${rows.length}[${shapes.join(" ")}]`;
-        };
-        return `${await read("new")} | ${await read("saved")}`;
-      }).catch(() => "unreadable") });
-      // HOME-COUNTER, the other half: what the home page itself would count. /referrer-home reads the bundle's
-      // `inboxNew.requests` (or scope=new when the bundle fails) and shows 0 unless `access.verified` is true, so this
-      // records the bundle's own row count and the access verdict from the same session that just read the queue.
-      measured.taken.push({ name: "home.bundle_states", value: await page.evaluate(async () => {
-        const response = await fetch("/api/referrer/home-bundle", { credentials: "include" });
-        if (!response.ok) return `bundle:http ${response.status}`;
-        const body = await response.json().catch(() => null);
-        const rows: Record<string, unknown>[] = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests : [];
-        const access = body?.access ?? {};
-        const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
-        return `inboxNew=${rows.length}[${shapes.join(" ")}] verifiedCompanyAccess=${String((access as Record<string, unknown>).verifiedCompanyAccess)} codeRequired=${String((access as Record<string, unknown>).codeRequired)} hasPrefs=${body?.preferences != null} hasNew=${body?.inboxNew != null} hasCompleted=${body?.inboxCompleted != null}`;
-      }).catch(() => "unreadable") });
-      // THE NUMBER A PERSON SEES. Both API paths can agree and the screen can still print something else, so this reads
-      // the rendered "Referral requests waiting" card in the same session, then returns to the queue to carry on.
-      //
-      // HOME-unconfirmed-zero PROOF (owner, 27 Dec 2026): with DEVICE_HOME_STALE set, the bundle is doctored to an empty
-      // inboxNew/inboxSaved before the page loads - the shape a stale page-load prefetch has - and the card is read.
-      // The fix must show "Checking..." there, not 0. Then the route is removed, the page reloaded, and the card read
-      // again: the number a confirmed read produces. Hardware, not jsdom.
+      // HOME-unconfirmed-zero PROOF (owner, 27 Dec 2026; revised after run 52137347548): with DEVICE_HOME_STALE set,
+      // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
+      // stale page-load prefetch has - and the card is read twice, immediately and again after a three-second settle.
+      // A loading state resolves to a number inside the settle; a guard that holds keeps saying Checking. Run
+      // 52137347548 read once and could not tell those apart, and its page-level route saw zero requests on either
+      // platform, so here: the route is registered on the CONTEXT, before anything in this step reads the endpoint; the
+      // stale navigation happens BEFORE the bundle_states read so no warm cache can satisfy the prefetch; and every
+      // value is reported with the route's hit count and which read it came from.
       const staleHome = Boolean((process.env.DEVICE_HOME_STALE ?? "").trim());
       const readHomeCard = async () => {
         const card = page.getByText("Referral requests waiting", { exact: true }).first();
@@ -913,16 +887,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 50)}`;
         }).catch(() => "unreadable");
       };
+      let staleRouteHits = 0;
+      let staleRouteNote = "route never fired";
+      const staleBundlePattern = "**/api/referrer/home-bundle*";
       if (staleHome) {
-        // WEBKIT (run 52133303804, iPhone 16 Pro Max): the doctored bundle did not reach the page on Safari. The card
-        // printed the real 3 and the guard was never exercised, while the same code on the S23 Ultra printed the
-        // checking state. `route.fulfill({ response, json })` keeps the original response headers, including
-        // Content-Encoding, so a re-encoded body can fail to decode on WebKit and the app falls back to its own
-        // scope=new call. Fulfil with explicit headers and no encoding, and record whether the route fired at all, so
-        // the next run can tell an instrument that never engaged from a guard that did not work.
-        let staleRouteHits = 0;
-        let staleRouteNote = "route never fired";
-        await page.route("**/api/referrer/home-bundle", async route => {
+        await page.context().route(staleBundlePattern, async route => {
           const response = await route.fetch();
           const body = await response.json().catch(() => null);
           const realRows = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests.length : -1;
@@ -937,11 +906,39 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           }).catch(error => { staleRouteNote = `fulfil failed: ${String((error as Error)?.message ?? error).slice(0, 60)}`; });
         });
         await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const staleImmediate = await readHomeCard();
+        await page.waitForTimeout(3_000);
+        const staleSettled = await readHomeCard();
         measured.taken.push({ name: "home.stale_route", value: `${staleRouteHits} hit(s), ${staleRouteNote}` });
-        measured.taken.push({ name: "home.rendered_count_stale_bundle", value: await readHomeCard() });
-        await page.unroute("**/api/referrer/home-bundle").catch(() => {});
+        measured.taken.push({ name: "home.rendered_count_stale_bundle", value: `immediate: ${staleImmediate}` });
+        measured.taken.push({ name: "home.rendered_count_stale_settled", value: `settled after 3s: ${staleSettled}` });
+        await page.context().unroute(staleBundlePattern).catch(() => {});
         await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-        measured.taken.push({ name: "home.rendered_count_confirmed", value: await readHomeCard() });
+        measured.taken.push({ name: "home.rendered_count_confirmed", value: `settled after reload: ${await readHomeCard()}` });
+      }
+      // HOME-COUNTER (owner question, 27 Dec 2026): queue and bundle readings, taken AFTER the stale pair so they
+      // cannot warm the bundle the proof depends on.
+      measured.taken.push({ name: "queue.scope_states", value: await page.evaluate(async () => {
+        const read = async (scope: string) => {
+          const response = await fetch(`/api/company-referrals/inbox?scope=${scope}`, { credentials: "include" });
+          if (!response.ok) return `${scope}:http ${response.status}`;
+          const body = await response.json().catch(() => null);
+          const rows: Record<string, unknown>[] = Array.isArray(body?.requests) ? body.requests : [];
+          const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
+          return `${scope}=${rows.length}[${shapes.join(" ")}]`;
+        };
+        return `${await read("new")} | ${await read("saved")}`;
+      }).catch(() => "unreadable") });
+      measured.taken.push({ name: "home.bundle_states", value: await page.evaluate(async () => {
+        const response = await fetch("/api/referrer/home-bundle", { credentials: "include" });
+        if (!response.ok) return `bundle:http ${response.status}`;
+        const body = await response.json().catch(() => null);
+        const rows: Record<string, unknown>[] = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests : [];
+        const access = body?.access ?? {};
+        const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
+        return `inboxNew=${rows.length}[${shapes.join(" ")}] verifiedCompanyAccess=${String((access as Record<string, unknown>).verifiedCompanyAccess)} codeRequired=${String((access as Record<string, unknown>).codeRequired)} hasPrefs=${body?.preferences != null} hasNew=${body?.inboxNew != null} hasCompleted=${body?.inboxCompleted != null}`;
+      }).catch(() => "unreadable") });
+      if (staleHome) {
         await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
         return;
       }
