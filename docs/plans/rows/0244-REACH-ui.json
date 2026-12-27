@@ -1,0 +1,38 @@
+{
+  "id": "REACH-ui",
+  "title": "Connect explicit search selections and the existing admin flow-health reach panel (Base)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 2,
+  "lane": "reach-ui",
+  "branch": "agent/queue/reach-ui-completion",
+  "status": "done",
+  "syncedTo": "D-519",
+  "dependsOn": [
+    "REACH-backend"
+  ],
+  "owns": [
+    "client/src/pages/explore/reachTelemetry.ts",
+    "client/src/pages/explore/reachTelemetry.test.ts",
+    "client/src/pages/explore/universalSearch.ts",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore/UniversalSearchResults.tsx",
+    "client/src/pages/explore.bonusLine.test.tsx",
+    "client/src/pages/goal/discovery/JobsCatalogAnswer.tsx",
+    "client/src/pages/goal/discovery/GoalJobs.tsx",
+    "client/src/pages/explore/companySearch.test.tsx",
+    "client/src/pages/explore/universalSearch.test.tsx",
+    "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+    "client/src/pages/goal/admin-ops/GoalReachPanel.tsx",
+    "client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "design/goal-ui/captures/reach/**",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsReach.test.tsx"
+  ],
+  "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior. December 7 partial-carrier recovery (D-200/D-373 (6), checked through D-478): PR #2137 merged as 2b688ad8 with the recorder/tests/status only, without selection callers or a panel. Remaining on agent/queue/reach-ui-completion: explicit selection wiring across Explore, GoalJobs and the released JobsResultsPage; independent strict Search reach panel with account cache isolation; behavioral tests and responsive proof. REACH_TELEMETRY_ENABLED remains false.",
+  "epic": "ROADMAP"
+}

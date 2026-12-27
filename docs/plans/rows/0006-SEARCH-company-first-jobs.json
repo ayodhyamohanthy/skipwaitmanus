@@ -1,0 +1,23 @@
+{
+  "id": "SEARCH-company-first-jobs",
+  "title": "A company search shows that company's jobs first; other companies' mentions are labelled (Base, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "search-company-first",
+  "branch": "agent/queue/search-company-first-jobs",
+  "status": "done",
+  "syncedTo": "D-426",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/UniversalSearchResults.tsx",
+    "client/src/pages/explore/universalSearch.test.tsx",
+    "design/goal-ui/captures/search-company-first/",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore/discoveredCompanyJobs.test.tsx"
+  ],
+  "note": "Client-only grouping by companySlug; no contract change. Tests: google, stripe, data analyst. Defect fix of D-360 (3), no switch. Captures at 1280 and 390.",
+  "epic": "ROADMAP"
+}

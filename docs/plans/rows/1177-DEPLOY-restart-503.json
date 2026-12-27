@@ -1,0 +1,19 @@
+{
+  "id": "DEPLOY-restart-503",
+  "title": "P0: a deploy restart answers 503 on GET /api/jobs/results for a moment; retry one safe request once and keep the restart visible in the log",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-restart-503.md",
+  "tier": 1,
+  "syncedTo": "D-759",
+  "lane": "deploy-restart-503",
+  "branch": "agent/queue/deploy-restart-503",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "src/containerRecovery.ts",
+    "server/cloudflareStoppedContainerRecovery.test.ts",
+    "docs/plans/DEPLOY-restart-503.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. DONE 2026-12-21 on a live readback: built as 10a782421 (19 Dec, 23:01) - src/containerRecovery.ts:40-66 retryOnceWhenStarting sends one safe request once more after 400 ms and logs '[container] 503 answered while the container was starting; retried once' with the path and retry status; the packet's three cases are tests at server/cloudflareStoppedContainerRecovery.test.ts:39 (503 then 200 returns the 200 and logs once), :57 (503 twice returns the 503) and :71 (POST/PATCH/PUT/DELETE never retried), with the counter tests at 181-196. Live proof: GET https://skipwait.me/api/health serves containerStartingRetries: 0, the counter this retry increments. A retry firing in the wild is still unobserved: that is a fact about traffic, not a gap in the fix, and the next person should know which of the two it is."
+}
