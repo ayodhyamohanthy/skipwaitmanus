@@ -1,0 +1,12 @@
+{
+  "id": "JOB-LEVELS",
+  "title": "Job level classifier L1-L10 (#381): the rules D-110 and D-132 price asks by",
+  "row": "D-132",
+  "packet": "docs/plans/D-132-pricing-v2.md",
+  "tier": 1,
+  "lane": "levels",
+  "branch": "agent/instinct/job-levels",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed as `0e1ccba4` (#381, flag off) with the merge button and no independent review; D-132-audit reviews it before any pricing flag goes on (D-135 (5))."
+}

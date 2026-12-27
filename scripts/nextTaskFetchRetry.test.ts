@@ -6,6 +6,7 @@
 // permission. This suite fails the fetch through a spawnSync shim, so the real picker CLI is
 // exercised: one reset must be absorbed, every fetch failing must still stop the run.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -30,11 +31,11 @@ function fixture(failFirst: number) {
   git("config", "user.email", "fixture@example.test");
   git("remote", "add", "origin", remote);
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+  writeSplit({
     version: 1, repo: "o/r",
     tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "a",
       branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
-  }));
+  }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");

@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-558",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-seeker-10-evidence",
+  "title": "Close the 10/10 evidence gaps for the live seeker routes outside the core journey: Gauge 8/8, Agent act proof, 1280/390 journeys and true-today links (D-528 audit)",
+  "tier": 3,
+  "lane": "quality-seeker-10-evidence",
+  "branch": "agent/queue/quality-seeker-10-evidence",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-seeker/**"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live seeker routes outside JOURNEY-seeker-10 (/alerts, /profile, /work, /messages, /settings, /plans, /billing, /invite, /assistants, /agents, /approve, /connect-assistant, /onboarding, /landed, /suggest-company, /share, /warm-paths, /thread, /thread/:requestId, /premium, /forgot-password, /reset-password, /developer-console, /start) lack a recorded Gauge 8/8 and Agent Act proof (and most 1280/390 journey captures). Score each at 1280/390 with evidence links, record Gauge and Agent lines, and queue every real defect as its own row. No price, money, login or legal-text change. Done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0105, 18 Dec 2026: live signed-in navigate run 50121679781 (web fca32c3e / API d21657ac, 16 seeker routes 1280/390, 0 fails) refreshed Journeys for 11 routes; /landed stays on LQ-journeys 49872845815; signed-out live scan of all 24 routes at 1280/390 with WCAG 2.2 AA axe and control-name audit captured in design/goal-ui/captures/quality-seeker (evidence.json, PROOF.md); recorded Gauge lines found (alerts PR #2463 8/8; agent surfaces PR #2836 8/8; warm-paths PR #2682 7/8) and no score invented for the rest; two rows queued: QA-onboarding-a11y, QA-seeker-routes-live-coverage; the sign-in gate nested button seen on live a35d33a3 is already fixed on main by FIRSTVISIT-speed-a11y (PR #3024), pending deploy."
+}

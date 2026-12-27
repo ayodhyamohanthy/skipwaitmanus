@@ -8,10 +8,11 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import * as picker from "./next-task.mjs";
 import { validateAssignments } from "./nextTaskCore.mjs";
+import { writeSplit } from "./splitAssignments.mjs";
 
 const CLI = fileURLToPath(new URL("./next-task.mjs", import.meta.url));
 const SHA = "a".repeat(40), NEXT_SHA = "b".repeat(40);
-const LIST = "docs/plans/assignments.json", REGISTER = "docs/DECISIONS.md";
+const ROWS = "docs/plans/rows", REGISTER = "docs/DECISIONS.md";
 const PACKET = "docs/plans/shared.md", OTHER_PACKET = "docs/plans/other.md";
 const task = (id: string, packet = PACKET) => ({ id, title: `${id} title`, row: id, packet, tier: 2,
   lane: id, branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [] as string[], syncedTo: "D-001" });
@@ -164,8 +165,8 @@ function fixture(mode: FixtureMode) {
   git("init", "-b", "main"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.test");
   git("remote", "add", "origin", remote);
   const writeSnapshot = (decision: string) => {
-    writeFileSync(path.join(work, LIST), JSON.stringify(assignments(...[task("A"), task("B"), task("C", OTHER_PACKET)]
-      .map(t => ({ ...t, syncedTo: decision })))));
+    writeSplit(assignments(...[task("A"), task("B"), task("C", OTHER_PACKET)]
+      .map(t => ({ ...t, syncedTo: decision }))), path.join(work, ROWS));
     writeFileSync(path.join(work, REGISTER), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
       "|---|---|---|---|---|---|", `| ${decision} | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |`, ""].join("\n"));
   };
@@ -184,23 +185,24 @@ function fixture(mode: FixtureMode) {
 import cp from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-const setup = ${JSON.stringify({ mode, trace, head, next, list: LIST, register: REGISTER })};
+const setup = ${JSON.stringify({ mode, trace, head, next, rows: ROWS, register: REGISTER })};
 const spawn = cp.spawnSync, exec = cp.execFileSync;
 let changed = false;
 cp.spawnSync = (command, args, options) => {
   if (command !== 'git') return spawn(command, args, options);
   const pin = args[0] === 'rev-parse' && args.at(-1) === 'origin/main^{commit}';
-  const list = args[0] === 'show' && args[1].endsWith(':' + setup.list);
+  const rowsList = args[0] === 'ls-tree' && args[1] === '-r' && args[2] === '--name-only' && args[4] === setup.rows;
+  const rowsBatch = args[0] === 'cat-file' && args[1] === '--batch';
   const register = args[0] === 'show' && args[1].endsWith(':' + setup.register);
   const packet = (args[0] === 'cat-file' && args[1] === '-e' && args[2].endsWith('.md'))
     || (args[0] === 'ls-tree' && args[1] === '-r' && args.length === 4);
-  if (pin || list || register || packet) appendFileSync(setup.trace, JSON.stringify(args) + '\\n');
+  if (pin || rowsList || rowsBatch || register || packet) appendFileSync(setup.trace, JSON.stringify(args) + '\\n');
   if (pin && ['missing-commit', 'malformed-commit'].includes(setup.mode)) {
     const stdout = setup.mode === 'missing-commit' ? '' : 'origin/main\\n';
     return { pid: 0, output: [null, stdout, ''], stdout, stderr: '', status: stdout ? 0 : 128, signal: null };
   }
   const result = spawn(command, args, options);
-  if (list && !changed && setup.mode === 'move-list-ref') {
+  if (rowsList && !changed && setup.mode === 'move-list-ref') {
     changed = true;
     exec('git', ['update-ref', 'refs/remotes/origin/main', setup.next]);
   }
@@ -230,7 +232,8 @@ function check(mode: FixtureMode, test: (f: ReturnType<typeof fixture>) => void)
   try { test(f); } finally { rmSync(f.dir, { recursive: true, force: true }); }
 }
 const output = (r: ReturnType<typeof spawnSync>) => `${r.stdout}\n${r.stderr}`;
-const packetReads = (reads: string[][]) => reads.filter(args => args[0] === "cat-file" || (args[0] === "ls-tree" && args.length === 4));
+// The register itself is read with one `cat-file --batch` (docs/plans/rows/), so that read is not a packet read.
+const packetReads = (reads: string[][]) => reads.filter(args => (args[0] === "cat-file" && args[1] !== "--batch") || (args[0] === "ls-tree" && args.length === 4));
 
 describe("packet cost and snapshot wiring in the real picker CLI", () => {
   it("reads each shared packet once on an unchanged snapshot without changing the pick", () => check("unchanged", f => {
@@ -238,7 +241,10 @@ describe("packet cost and snapshot wiring in the real picker CLI", () => {
     expect(result.status, output(result)).toBe(0);
     expect(result.stdout).toContain("NEXT: BUILD A");
     expect(packetReads(f.reads())).toEqual([["ls-tree", "-r", "--name-only", f.head]]);
-    expect(f.reads().filter(args => args[0] === "show")).toEqual([["show", `${f.head}:${LIST}`], ["show", `${f.head}:${REGISTER}`]]);
+    expect(f.reads().filter(args => args[0] === "show")).toEqual([["show", `${f.head}:${REGISTER}`]]);
+    expect(f.reads().filter(args => args[0] === "ls-tree" && args[4] === ROWS || args[0] === "cat-file" && args[1] === "--batch")).toEqual([
+      ["ls-tree", "-r", "--name-only", f.head, ROWS], ["cat-file", "--batch"],
+    ]);
     expect(f.reads().filter(args => args[0] === "rev-parse")).toEqual([["rev-parse", "--verify", "origin/main^{commit}"]]);
   }), 60_000);
 
@@ -248,7 +254,8 @@ describe("packet cost and snapshot wiring in the real picker CLI", () => {
     expect(result.status, output(result)).toBe(0);
     expect(result.stdout).toContain("NEXT: BUILD A");
     expect(f.reads().filter(args => args[0] !== "rev-parse")).toEqual([
-      ["show", `${f.head}:${LIST}`], ["show", `${f.head}:${REGISTER}`],
+      ["ls-tree", "-r", "--name-only", f.head, ROWS], ["cat-file", "--batch"],
+      ["show", `${f.head}:${REGISTER}`],
       ["ls-tree", "-r", "--name-only", f.head],
     ]);
   }), 60_000);

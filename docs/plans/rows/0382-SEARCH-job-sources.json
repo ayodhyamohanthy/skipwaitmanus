@@ -1,0 +1,21 @@
+{
+  "id": "SEARCH-job-sources",
+  "title": "Verified public Greenhouse, Ashby and Lever boards for the listed companies, each with its evidence page, so the company jobs list shows real jobs (D-394)",
+  "row": "D-174",
+  "packet": "docs/plans/SEARCH-job-sources.md",
+  "tier": 2,
+  "lane": "search-job-sources",
+  "branch": "agent/queue/search-job-sources",
+  "status": "done",
+  "syncedTo": "D-394",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/**",
+    "shared/jobSourceSeed.ts",
+    "shared/jobSourceSeed.test.ts",
+    "docs/plans/SEARCH-job-sources.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Nov 24 (D-394): push company job search live. Production has no companyJobSources row (stripe jobs: completeness unavailable). Free public endpoints only.",
+  "epic": "D-174"
+}

@@ -117,7 +117,7 @@ export default function GoalAdminFlowHealth() {
             <OpsPanel
               className="mt-5 max-gdesk:[&_table]:min-w-0 max-gdesk:[&_tr>:not(:last-child)]:pr-2 max-gdesk:[&_td_.g-num]:whitespace-normal!"
               title="Activation funnel"
-              subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit counts valid job-link previews; drafted is not measured server-side.`}
+              subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit counts valid job-link previews; drafted counts signed-in accounts that saved an ask draft in the window.`}
             >
               {report.isFetching ? (
                 <GoalSkeletonRows density="company" count={5} />

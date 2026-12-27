@@ -1,0 +1,21 @@
+{
+  "id": "OPS-live-qa-runner",
+  "title": "Signed-in live QA runs in GitHub Actions: after every release and on demand it signs in as the demo seeker and referrer from repository secrets and captures their routes at 1280 and 390, so no session needs the passwords (D-373)",
+  "row": "D-212",
+  "packet": "docs/plans/OPS-live-qa-runner.md",
+  "tier": 1,
+  "lane": "live-qa-runner",
+  "branch": "agent/queue/ops-live-qa-runner",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts",
+    "docs/plans/OPS-live-qa-runner.md",
+    "AGENTS.md"
+  ],
+  "note": "D-373 (3). Build docs/plans/OPS-live-qa-runner.md section 3. Origin fixed to https://skipwait.me; demo seeker and referrer only, never admin; navigation only, no state change, no money; plaintext only in the two repository secrets and masked. Builds and lands without the secrets (tests use fixtures); its live proof is the first run after the secrets exist. Lands on green required CI (D-370).",
+  "epic": "D-212"
+}

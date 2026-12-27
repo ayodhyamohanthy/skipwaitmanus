@@ -1,0 +1,20 @@
+{
+  "id": "D-100.csp-enforce",
+  "title": "An enforcing CSP built behind CSP_ENFORCED = false",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 2,
+  "lane": "security-csp",
+  "branch": "agent/queue/d100-csp-enforce",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-100.csp-report"
+  ],
+  "note": "D-223 subtask of D-100. Off until D-100.csp-release.",
+  "epic": "D-100",
+  "owns": [
+    "server/securityHeaders.ts",
+    "server/securityHeaders.test.ts"
+  ]
+}

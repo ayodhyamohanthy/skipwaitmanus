@@ -1,0 +1,24 @@
+{
+  "id": "D-093.mount",
+  "title": "Mount the language picker in the signed-out top bar and the consent line on every shell route (D-093); captures at 1280 and 390",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 2,
+  "lane": "i18n-mount",
+  "branch": "agent/queue/d093-mount",
+  "status": "done",
+  "syncedTo": "D-370",
+  "epic": "D-093-language",
+  "dependsOn": [
+    "D-093.picker"
+  ],
+  "owns": [
+    "client/src/pages/GoalLandingV9.tsx (switch only)",
+    "client/src/components/appShell.language.test.tsx",
+    "design/goal-ui/captures/language/**",
+    "client/src/components/AppShell.tsx",
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/components/goal/GoalAppShell.tsx"
+  ],
+  "note": "D-093 packet §5.5. Depends on D-093.picker. AppShell.tsx is shared with D-222-referral-count-shell; GoalShell.tsx is shared with D-222-referral-count-shell and D-344-shell-referral-words. D-314 says shared-file overlap is not an output dependency or build hold, so the second lander merges main and keeps both changes. GoalLandingV9 mounts consent; GoalAppShell mounts consent and offers the signed-out top-bar picker without changing its account identity/initials behavior (C7). The Sign in link and referrer sign-in links stay unchanged. Nov 9 temporary D-057 handoff (packet §0b.8c): AppShell.tsx and GoalAppShell.tsx were temporarily serialized to D-057 for its code_required navigation repair; D-333 (7) returned them. Merge current main and preserve both changes. GoalShell.tsx is added for the responsive top-bar picker slot; its existing navigation, credits and account presentation stay unchanged."
+}
