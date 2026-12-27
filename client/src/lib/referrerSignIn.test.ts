@@ -169,3 +169,44 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
     expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
   });
 });
+
+// REFER-verify-invite-header-return (D-1362): a personal invite link (/verify?invite=<code>) and a
+// GoalVerifyGate link (/verify?company=<domain>&returnTo=/referrer?request=<n>) keep their valid
+// parts through the door and sign-in, in fixed order; unknown or invalid parts fall back.
+describe("verify link return target (D-1362)", () => {
+  it("keeps a valid invite code through the door and the page helper", () => {
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerPageReturnTo("/verify?invite=r7-abcd1234")).toBe("/verify?invite=r7-abcd1234");
+  });
+
+  it("keeps the normalised company and a request returnTo in fixed invite, company, returnTo order", () => {
+    expect(referrerDoorReturnTo("/verify?company=Acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+    expect(referrerDoorReturnTo("/verify?returnTo=%2Freferrer%3Frequest%3D901&invite=abc_123&company=Acme.COM")).toBe("/verify?invite=abc_123&company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+    expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+  });
+
+  it.each([
+    "/verify",
+    "/verify?invite=bad%20code",
+    `/verify?invite=${"a".repeat(65)}`,
+    "/verify?company=not%20a%20domain",
+    "/verify?view=x&source=coverage",
+    "/verify?returnTo=https%3A%2F%2Fevil.example%2Fx",
+    "/verify?returnTo=%2Fqueue",
+  ])("falls back to the setup path when no valid part is carried (%s)", value => {
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+  });
+
+  it("drops an invalid or non-request returnTo while keeping a valid part", () => {
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&returnTo=https%3A%2F%2Fevil.example%2Fx")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&returnTo=%2Fqueue")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&company=not%20a%20domain")).toBe("/verify?invite=r7-abcd1234");
+  });
+
+  it("drops unknown params and keeps the existing referrer request and coverage invite branches unchanged", () => {
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&view=x&source=coverage")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+  });
+});
