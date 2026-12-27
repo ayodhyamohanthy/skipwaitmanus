@@ -1,4 +1,4 @@
-// START-workday-catalog-preview (D-1305): synthetic 1280/390 captures of /start and /ask for the
+// START-workday-catalog-preview (D-1308): synthetic 1280/390 captures of /start and /ask for the
 // Workday-hosted Cisco catalog link. Fictional fixtures only; every API response is intercepted here.
 // Run from the repository root with no inherited secrets:
 // env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 pnpm exec tsx design/goal-ui/captures/start-catalog-preview-workday/capture.mjs

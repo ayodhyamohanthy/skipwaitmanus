@@ -48,7 +48,7 @@ function fixture() {
       source(8, 30, "ashby", "hiddenco", "verified"),
       // SEARCH-board-job-link (D-763): a verified Greenhouse board with an open job, a closed job and a Stripe-style apply URL.
       source(9, 20, "greenhouse", "palantir-gh", "verified"),
-      // START-workday-catalog-preview (D-1305): a verified Workday board whose open and closed postings carry apply URLs.
+      // START-workday-catalog-preview (D-1308): a verified Workday board whose open and closed postings carry apply URLs.
       source(10, 40, "workday", "cisco.wd5.myworkdayjobs.com/Cisco_Careers", "verified"),
     ]],
     [catalogJobs, [
@@ -186,7 +186,7 @@ describe("createJobLinkCatalogJobByIdLookup / createJobLinkCatalogPreviewByIdLoo
   });
 });
 
-// START-workday-catalog-preview (D-1305): a forbidden-host link (Workday) matching an open catalog row by
+// START-workday-catalog-preview (D-1308): a forbidden-host link (Workday) matching an open catalog row by
 // canonical apply URL answers from that row through the same predicates and spellings as the search lookup.
 describe("createJobLinkCatalogPreviewByUrlLookup (START-workday-catalog-preview)", () => {
   it("matches an open Workday catalog row by its canonical apply URL", async () => {

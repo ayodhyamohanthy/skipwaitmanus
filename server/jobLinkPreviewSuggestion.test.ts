@@ -227,7 +227,7 @@ describe("catalog-listed board preview (START-catalog-preview, D-754)", () => {
   });
 });
 
-// START-workday-catalog-preview (D-1305): a Workday-hosted catalog job answers from the open catalog row
+// START-workday-catalog-preview (D-1308): a Workday-hosted catalog job answers from the open catalog row
 // by canonical apply URL before today's forbidden-host answer, never fetching the Workday host.
 describe("Workday catalog-listed preview (START-workday-catalog-preview)", () => {
   const CISCO = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";

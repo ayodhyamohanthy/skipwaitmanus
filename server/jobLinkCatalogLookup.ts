@@ -237,11 +237,11 @@ export function createJobLinkCatalogPreviewByIdLookup(): JobLinkCatalogPreviewBy
   };
 }
 
-/** START-workday-catalog-preview (D-1305): the preview's employer match for a forbidden-host link that matches an open catalog row by canonical apply URL. */
+/** START-workday-catalog-preview (D-1308): the preview's employer match for a forbidden-host link that matches an open catalog row by canonical apply URL. */
 export type JobLinkCatalogPreviewByUrlLookup = (canonicalUrl: string) => Promise<JobLinkCatalogMatch | null>;
 
 /**
- * START-workday-catalog-preview (D-1305): the preview route's read-only lookup for a Workday-hosted link
+ * START-workday-catalog-preview (D-1308): the preview route's read-only lookup for a Workday-hosted link
  * by canonical apply URL, through the same predicates and apply-URL spellings as `findCatalogJobByApplyUrl`
  * in search.ts (open row, verified source, listed company, posting/form counterpart, primary domain).
  * No migration, index or outbound request; a closed or unknown link is null.

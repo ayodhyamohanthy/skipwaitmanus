@@ -184,7 +184,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(screen.queryByText(/You can still send it; we check the company when you send/)).toBeNull();
   });
 
-  // START-workday-catalog-preview (D-1305): a Workday-hosted catalog job answers from the open catalog row,
+  // START-workday-catalog-preview (D-1308): a Workday-hosted catalog job answers from the open catalog row,
   // so /ask shows the company and the posting line and Send is available; a link with no catalog match keeps
   // today's unreadable-link refusal.
   it("shows the company and the posting line for a Workday catalog match and keeps Send available", async () => {

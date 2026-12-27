@@ -175,7 +175,7 @@ describe("JOBS-url-any preview route", () => {
     expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
   });
 
-  // START-workday-catalog-preview (D-1305): only Workday-hosted links consult the catalog by apply URL;
+  // START-workday-catalog-preview (D-1308): only Workday-hosted links consult the catalog by apply URL;
   // LinkedIn, Indeed and every other forbidden host keep today's answer and never call the lookup.
   it.each([
     "https://www.linkedin.com/jobs/view/1234567890/",

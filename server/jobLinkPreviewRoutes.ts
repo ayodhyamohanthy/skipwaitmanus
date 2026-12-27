@@ -21,7 +21,7 @@ export type JobLinkPreviewRouteDeps = {
   lookupCatalogJob?: JobLinkCatalogLookup;
   /** SEARCH-own-job-page-link (D-866): catalog lookup by job id for a SkipWait job page URL; defaults to the catalog read. */
   lookupCatalogJobById?: JobLinkCatalogPreviewByIdLookup;
-  /** START-workday-catalog-preview (D-1305): read-only catalog lookup by canonical apply URL for a Workday-hosted link; absent means today's forbidden-host answer. */
+  /** START-workday-catalog-preview (D-1308): read-only catalog lookup by canonical apply URL for a Workday-hosted link; absent means today's forbidden-host answer. */
   lookupCatalogJobByUrl?: JobLinkCatalogPreviewByUrlLookup;
   /** D-937: best-effort aggregate visit counter; defaults to the funnelDaily increment. */
   recordFunnelVisit?: (step: FunnelCounterStep, source: JourneySource, device: JourneyDevice) => void | Promise<unknown>;
@@ -81,7 +81,7 @@ function prune(now: number) {
   while (hits.size > 5000) hits.delete(hits.keys().next().value!);
 }
 
-/** START-workday-catalog-preview (D-1305): only Workday-hosted links consult the catalog by apply URL; every other forbidden host keeps today's answer. */
+/** START-workday-catalog-preview (D-1308): only Workday-hosted links consult the catalog by apply URL; every other forbidden host keeps today's answer. */
 function isWorkdayCatalogHost(host: string): boolean {
   const normalized = host.toLowerCase().replace(/\.$/, "");
   return ["myworkdayjobs.com", "myworkdaysite.com", "workday.com"].some(domain => normalized === domain || normalized.endsWith(`.${domain}`));
@@ -169,7 +169,7 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
           } catch { /* A catalog read failure falls back to today's answer. */ }
         }
       }
-      // START-workday-catalog-preview (D-1305): a Workday-hosted link that matches an open catalog row
+      // START-workday-catalog-preview (D-1308): a Workday-hosted link that matches an open catalog row
       // answers from that row (read-only, never fetching the host); every other forbidden host and every
       // link with no match keeps today's forbidden-host answer.
       if (!result && forbidden && deps.lookupCatalogJobByUrl && isWorkdayCatalogHost(host)) {
