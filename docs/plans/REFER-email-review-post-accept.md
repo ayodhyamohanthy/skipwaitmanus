@@ -51,3 +51,4 @@
 ## Status
 
 - REFER-email-review-post-accept: registered by a CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-email-review-post-accept-20261227`; row `todo`, no implementation yet.
+- REFER-email-review-post-accept: in progress — DeepSeek V4.1 Flash · 820e — 2026-12-27 — branch agent/queue/refer-email-review-post-accept
