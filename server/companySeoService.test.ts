@@ -332,7 +332,12 @@ describe("directory company documents", () => {
     expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200 });
     await settle();
     failing.setClock(T0 + 6 * HOUR);
-    expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200, document: { state: "unavailable", jobs: [] } });
+    // COMPANY-seo-stale-copy (owner, 27 Dec 2026): at the boundary the copy is no longer current, but it is still the
+    // page we have. It is served marked and never indexable rather than answered as unavailable - a slightly old
+    // company page is the right page, a 503 for one we hold is not.
+    const stale = documentOf(await failing.service.lookup(dir("cedar-labs")));
+    expect(stale).toMatchObject({ listingsStale: true, indexable: false });
+    expect(stale.jobs.length).toBeGreaterThan(0);
     expect((await failing.service.publications(null)).publications).toHaveLength(0);
   });
 

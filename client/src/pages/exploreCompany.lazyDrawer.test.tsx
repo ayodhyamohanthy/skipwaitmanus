@@ -124,4 +124,11 @@ describe("company door lazy ask drawer (Refs #2879)", () => {
     expect(app).toContain('const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));');
     expect(app).not.toMatch(/import Home from "\.\/pages\/Home"/);
   });
+
+  it("keeps the below-the-fold company jobs section out of the first-paint preload graph", () => {
+    const explore = readFileSync(path.resolve(__dirname, "ExploreCompany.tsx"), "utf8");
+    expect(explore).not.toMatch(/^import \{ CompanyJobs \} from "\.\/explore\/CompanyJobs";$/m);
+    expect(explore).toMatch(/const CompanyJobs = lazy\(\(\) => import\("\.\/explore\/CompanyJobs"\)\.then\(module => \(\{ default: module\.CompanyJobs \}\)\)\);/);
+    expect(explore).toMatch(/<Suspense fallback=\{null\}>\s*<CompanyJobs/);
+  });
 });

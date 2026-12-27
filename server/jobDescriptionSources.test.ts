@@ -27,11 +27,24 @@ const ashby = (overrides: Partial<JobDescriptionRecord> = {}) => record({
   provider: "ashby", boardToken: "examplelabs", externalId: "9a8b7c6d-1111-2222-3333-abcdefabcdef",
   evidenceUrl: "https://jobs.ashbyhq.com/examplelabs", applyUrl: "https://jobs.ashbyhq.com/examplelabs/9a8b7c6d-1111-2222-3333-abcdefabcdef", ...overrides,
 });
-/** A board this file has no reader for. Bosch is a SmartRecruiters board with 50 live postings. */
+/** Bosch's SmartRecruiters board (D-1256); the job API and the posting endpoint both answer for it. */
 const smartRecruiters = (overrides: Partial<JobDescriptionRecord> = {}) => record({
   provider: "smartrecruiters", boardToken: "boschgroup", externalId: "744000168971898",
   evidenceUrl: "https://jobs.smartrecruiters.com/BoschGroup",
   applyUrl: "https://jobs.smartrecruiters.com/BoschGroup/744000168971898", ...overrides,
+});
+/** Providers jobCatalogProviderSchema carries and this reader has no branch for. */
+const workable = (overrides: Partial<JobDescriptionRecord> = {}) => record({
+  provider: "workable", boardToken: "examplelabs", externalId: "abc123def456",
+  evidenceUrl: "https://apply.workable.com/examplelabs", applyUrl: "https://apply.workable.com/examplelabs/j/abc123def456", ...overrides,
+});
+const personio = (overrides: Partial<JobDescriptionRecord> = {}) => record({
+  provider: "personio", boardToken: "examplelabs", externalId: "987654",
+  evidenceUrl: "https://examplelabs.jobs.personio.de", applyUrl: "https://examplelabs.jobs.personio.de/job/987654", ...overrides,
+});
+const teamtailor = (overrides: Partial<JobDescriptionRecord> = {}) => record({
+  provider: "teamtailor", boardToken: "examplelabs", externalId: "12345",
+  evidenceUrl: "https://examplelabs.teamtailor.com", applyUrl: "https://examplelabs.teamtailor.com/jobs/12345", ...overrides,
 });
 
 type FetchImpl = NonNullable<NonNullable<Parameters<typeof createPostingDescriptionReader>[0]>["fetchImpl"]>;
@@ -59,11 +72,38 @@ const GREENHOUSE_BODY = {
   content: "&lt;h2&gt;About the role&lt;/h2&gt;&lt;p&gt;Build the ledger &amp;amp; keep it right.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Own a service&lt;/li&gt;&lt;li&gt;Mentor two engineers&lt;/li&gt;&lt;/ul&gt;",
 };
 
+/** The live API's shape for Bosch 744000168971898 on 25 Dec 2026, with every section filled. */
+const SMARTRECRUITERS_BODY = {
+  id: "744000168971898",
+  name: "Internship 2027, Mobility Aftermarket, Customer Supply Chain Services",
+  company: { identifier: "BoschGroup", name: "Bosch Group" },
+  jobAd: { sections: {
+    companyDescription: { title: "Company Description", text: "<p>Welcome to Bosch.</p><p>Shaped by your ideas.</p>" },
+    jobDescription: { title: "Job Description", text: "<ul><li>Own supply chain activities</li><li>Manage order processing</li></ul>" },
+    qualifications: { title: "Qualifications", text: "<ul><li>Current student</li><li>Good English</li></ul>" },
+    additionalInformation: { title: "Additional Information", text: "<p><strong>Your future job offers you</strong><br>Flexible working hours.</p>" },
+  } },
+};
+const SMARTRECRUITERS_BLOCKS = [
+  { type: "heading", level: 3, text: "Company Description" },
+  { type: "paragraph", text: "Welcome to Bosch." },
+  { type: "paragraph", text: "Shaped by your ideas." },
+  { type: "heading", level: 3, text: "Job Description" },
+  { type: "list", ordered: false, items: ["Own supply chain activities", "Manage order processing"] },
+  { type: "heading", level: 3, text: "Qualifications" },
+  { type: "list", ordered: false, items: ["Current student", "Good English"] },
+  { type: "heading", level: 3, text: "Additional Information" },
+  { type: "paragraph", text: "Your future job offers you" },
+  { type: "paragraph", text: "Flexible working hours." },
+];
+
 describe("the request for one posting", () => {
   it("builds each provider's own public endpoint from the stored board token and posting id", () => {
     expect(postingRequestFor(record())).toEqual({ host: "boards-api.greenhouse.io", url: "https://boards-api.greenhouse.io/v1/boards/examplelabs/jobs/4012345", board: false });
     expect(postingRequestFor(lever())).toEqual({ host: "api.lever.co", url: "https://api.lever.co/v0/postings/examplelabs/0f1e2d3c-aaaa-bbbb-cccc-123456789abc", board: false });
     expect(postingRequestFor(ashby())).toEqual({ host: "api.ashbyhq.com", url: "https://api.ashbyhq.com/posting-api/job-board/examplelabs", board: true });
+    expect(postingRequestFor(smartRecruiters())).toEqual({ host: "api.smartrecruiters.com", url: "https://api.smartrecruiters.com/v1/companies/boschgroup/postings/744000168971898", board: false });
+    expect(postingRequestFor(smartRecruiters({ boardToken: "BoschGroup" }))?.url).toBe("https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168971898");
   });
 
   it("reads a Lever board in the EU region from the EU API, by token prefix or by the page that proved it", () => {
@@ -77,10 +117,10 @@ describe("the request for one posting", () => {
   });
 
   it("never turns the apply link or the evidence page into the request", () => {
-    for (const row of [record(), lever(), ashby()]) {
+    for (const row of [record(), lever(), ashby(), smartRecruiters()]) {
       const request = postingRequestFor(row);
       expect(request?.url).not.toContain(new URL(row.applyUrl).hostname);
-      expect(["boards-api.greenhouse.io", "api.lever.co", "api.eu.lever.co", "api.ashbyhq.com"]).toContain(request?.host);
+      expect(["boards-api.greenhouse.io", "api.lever.co", "api.eu.lever.co", "api.ashbyhq.com", "api.smartrecruiters.com"]).toContain(request?.host);
     }
   });
 
@@ -93,6 +133,11 @@ describe("the request for one posting", () => {
     ["a Lever token with spaces", lever({ boardToken: "example labs" })],
     ["an Ashby id with a query", ashby({ externalId: "9a8b?x=1" })],
     ["a non-ASCII token", ashby({ boardToken: "exämple" })],
+    ["a SmartRecruiters token with URL anatomy", smartRecruiters({ boardToken: "bosch/../admin" })],
+    ["a SmartRecruiters token with a host in it", smartRecruiters({ boardToken: "evil.example/jobs?x=" })],
+    ["a SmartRecruiters id with a query", smartRecruiters({ externalId: "744000168971898?x=1" })],
+    ["a SmartRecruiters id with a path", smartRecruiters({ externalId: "744000/other" })],
+    ["a non-ASCII SmartRecruiters token", smartRecruiters({ boardToken: "bösch" })],
   ])("refuses %s before any request", (_name, row) => {
     expect(postingRequestFor(row)).toBeNull();
   });
@@ -148,12 +193,39 @@ describe("a provider payload becomes text blocks", () => {
     expect(descriptionFromPayload(ashby(), { jobs: [{ id: "9a8b7c6d-1111-2222-3333-abcdefabcdef", title: "Designer" }] })).toEqual({ ok: false, reason: "no_description" });
   });
 
+  it("reduces a SmartRecruiters posting's four sections in reading order, each with its own title", () => {
+    const result = descriptionFromPayload(smartRecruiters(), SMARTRECRUITERS_BODY);
+    expect(result).toEqual({ ok: true, blocks: SMARTRECRUITERS_BLOCKS });
+    if (result.ok) for (const block of result.blocks) expect(jobDescriptionBlockSchema.safeParse(block).success).toBe(true);
+  });
+
+  it("refuses a SmartRecruiters payload for another posting, and says so when no section carries text", () => {
+    expect(descriptionFromPayload(smartRecruiters(), { ...SMARTRECRUITERS_BODY, id: "744000168971899" })).toEqual({ ok: false, reason: "invalid_content" });
+    expect(descriptionFromPayload(smartRecruiters(), { ...SMARTRECRUITERS_BODY, id: 744000168971898 })).toEqual({ ok: false, reason: "invalid_content" });
+    expect(descriptionFromPayload(smartRecruiters(), { id: "744000168971898" })).toEqual({ ok: false, reason: "no_description" });
+    expect(descriptionFromPayload(smartRecruiters(), { id: "744000168971898", jobAd: { sections: {} } })).toEqual({ ok: false, reason: "no_description" });
+    expect(descriptionFromPayload(smartRecruiters(), { id: "744000168971898", jobAd: { sections: { jobDescription: { title: "Job Description", text: "   " } } } })).toEqual({ ok: false, reason: "no_description" });
+    expect(descriptionFromPayload(smartRecruiters(), "<html>not json</html>")).toEqual({ ok: false, reason: "invalid_content" });
+  });
+
+  it("ignores a SmartRecruiters section this reader does not know, and keeps a known one beside it", () => {
+    const payload = { id: "744000168971898", jobAd: { sections: {
+      benefits: { title: "Benefits", text: "<p>Free lunch.</p>" },
+      jobDescription: { title: "Job Description", text: "<p>Real duties.</p>" },
+    } } };
+    expect(descriptionFromPayload(smartRecruiters(), payload)).toEqual({
+      ok: true, blocks: [{ type: "heading", level: 3, text: "Job Description" }, { type: "paragraph", text: "Real duties." }],
+    });
+    expect(descriptionFromPayload(smartRecruiters(), { id: "744000168971898", jobAd: { sections: { benefits: { title: "Benefits", text: "<p>Free lunch.</p>" } } } })).toEqual({ ok: false, reason: "no_description" });
+  });
+
   it("lets no script, style, image, link target or event handler through as text or markup", () => {
     const hostile = "<p>Real duties.</p><script>alert('x')</script><style>p{display:none}</style><img src=x onerror=alert(1)><a href=\"javascript:alert(2)\">Apply here</a><iframe src=\"https://evil.example\"></iframe>";
     for (const result of [
       descriptionFromPayload(record(), { id: 4012345, content: hostile.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }),
       descriptionFromPayload(lever(), { id: "0f1e2d3c-aaaa-bbbb-cccc-123456789abc", text: "x", description: hostile }),
       descriptionFromPayload(ashby(), { jobs: [{ id: "9a8b7c6d-1111-2222-3333-abcdefabcdef", title: "x", descriptionHtml: hostile }] }),
+      descriptionFromPayload(smartRecruiters(), { id: "744000168971898", jobAd: { sections: { jobDescription: { title: "Job Description", text: hostile } } } }),
     ]) {
       expect(result.ok).toBe(true);
       const text = JSON.stringify(result);
@@ -178,6 +250,43 @@ describe("reading the posting", () => {
     const test = harness(() => json(GREENHOUSE_BODY));
     await expect(test.reader.read(record({ boardToken: "examplelabs/../admin" }))).resolves.toEqual({ ok: false, reason: "source_unavailable" });
     expect(test.calls).toHaveLength(0);
+  });
+
+  it("makes no request for a SmartRecruiters record whose token or id carries URL anatomy", async () => {
+    const test = harness(() => json(SMARTRECRUITERS_BODY));
+    await expect(test.reader.read(smartRecruiters({ externalId: "744000168971898?x=1" }))).resolves.toEqual({ ok: false, reason: "source_unavailable" });
+    await expect(test.reader.read(smartRecruiters({ boardToken: "bosch/../admin" }))).resolves.toEqual({ ok: false, reason: "source_unavailable" });
+    expect(test.calls).toHaveLength(0);
+  });
+
+  it("reads a SmartRecruiters posting from the employer's own posting endpoint and returns its sections as blocks", async () => {
+    const test = harness(() => json(SMARTRECRUITERS_BODY));
+    await expect(test.reader.read(smartRecruiters())).resolves.toEqual({ ok: true, blocks: SMARTRECRUITERS_BLOCKS });
+    expect(test.calls.map(call => call.url)).toEqual(["https://api.smartrecruiters.com/v1/companies/boschgroup/postings/744000168971898"]);
+    expect(test.calls[0].headers).toMatchObject({ "user-agent": JOB_SOURCE_USER_AGENT, accept: "application/json" });
+    expect(test.calls[0].headers).not.toHaveProperty("cookie");
+    expect(test.calls[0].headers).not.toHaveProperty("authorization");
+  });
+
+  it("reads a 404 from SmartRecruiters' own posting URL as posting_removed", async () => {
+    const test = harness(() => new Response("gone", { status: 404 }));
+    await expect(test.reader.read(smartRecruiters())).resolves.toEqual({ ok: false, reason: "posting_removed" });
+    expect(test.calls).toHaveLength(1);
+  });
+
+  it("backs api.smartrecruiters.com off after a 429 and reads again once the pause is over", async () => {
+    let limited = true;
+    const test = harness(() => (limited ? new Response("slow down", { status: 429 }) : json(SMARTRECRUITERS_BODY)));
+    await expect(test.reader.read(smartRecruiters())).resolves.toEqual({ ok: false, reason: "busy" });
+    limited = false;
+    await expect(test.reader.read(smartRecruiters({ externalId: "744000169005489" }))).resolves.toEqual({ ok: false, reason: "busy" });
+    expect(test.calls).toHaveLength(1);
+    test.clock.now += DESCRIPTION_BUSY_BACKOFF_MS - 1;
+    await expect(test.reader.read(smartRecruiters())).resolves.toEqual({ ok: false, reason: "busy" });
+    expect(test.calls).toHaveLength(1);
+    test.clock.now += 1;
+    await expect(test.reader.read(smartRecruiters())).resolves.toEqual({ ok: true, blocks: SMARTRECRUITERS_BLOCKS });
+    expect(test.calls).toHaveLength(2);
   });
 
   it.each([
@@ -432,19 +541,21 @@ describe("conditional reads: a posting the source says is unchanged is not downl
 // "posting removed" - so a live Bosch posting (SmartRecruiters, page 200) told the seeker it had been removed.
 // A provider with no reader here must make no request and must never claim a removal.
 describe("a provider this reader does not implement", () => {
-  it("builds no request at all, rather than asking another company's API", () => {
-    expect(postingRequestFor(smartRecruiters())).toBeNull();
+  it("builds no request at all for workable, personio and teamtailor, rather than asking another company's API", () => {
+    for (const row of [workable(), personio(), teamtailor()]) expect(postingRequestFor(row)).toBeNull();
   });
 
   it("reports the source as unavailable and never as a removed posting, without fetching anything", async () => {
-    const { reader, calls } = harness(() => json({ jobs: [] }, 404));
-    const result = await reader.read(smartRecruiters());
-    expect(result).toEqual({ ok: false, reason: "source_unavailable" });
-    expect(calls).toEqual([]);
+    for (const row of [workable(), personio(), teamtailor()]) {
+      const { reader, calls } = harness(() => json({ jobs: [] }, 404));
+      const result = await reader.read(row);
+      expect(result).toEqual({ ok: false, reason: "source_unavailable" });
+      expect(calls).toEqual([]);
+    }
   });
 
   it("does not turn such a payload into an Ashby board's description", () => {
     const payload = { id: "744000168971898", name: "Internship 2027", jobAd: { sections: { jobDescription: { text: "<p>Real work</p>" } } } };
-    expect(descriptionFromPayload(smartRecruiters(), payload)).toEqual({ ok: false, reason: "source_unavailable" });
+    for (const row of [workable(), personio(), teamtailor()]) expect(descriptionFromPayload(row, payload)).toEqual({ ok: false, reason: "source_unavailable" });
   });
 });
