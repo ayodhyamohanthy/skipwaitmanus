@@ -91,3 +91,9 @@ In `client/src/components/AppShell.tsx`, for the signed-out account menu:
   journey: search, request, pay) on `docs/ceo-review-appshell-signin-return-20261227`; row
   `todo`, no implementation yet.
 - SHELL-appshell-signin-return: in progress — DeepSeek V4.1 Flash 1214 · f4f3 — 2026-12-27 — branch agent/queue/shell-appshell-signin-return
+- Evidence — SHELL-appshell-signin-return — DeepSeek V4.1 Flash 1214 · f4f3 — 2026-12-27
+  Branch agent/queue/shell-appshell-signin-return @ b7adc6201, merged with origin/main 336979365
+  Red first: 6 failing before the fix in client/src/components/appShell.test.tsx + client/src/pages/loginRule.test.tsx
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 46 passed / 46 / 0 skipped / 0 failed · build 0; full suite 33,548 passed, 11 environment/base failures (3 local git-template/var-symlink process tests, decisionIdAssign from main's pending D-1322 file, rootArtifacts from main's pr2.json later removed, 6 load flakes that pass individually)
+  Live: pending deployment
+  Left out / follow-ups: none
