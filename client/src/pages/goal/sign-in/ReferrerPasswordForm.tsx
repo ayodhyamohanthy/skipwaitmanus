@@ -7,6 +7,7 @@ import { REFERRER_PASSWORD_SIGN_IN_PATH } from "@shared/emailSignIn";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { passwordAuthErrorSchema, passwordStepSchema } from "@shared/passwordAuth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
+import { apiFetch } from "@/lib/apiFetch";
 import { referrerForgotPasswordHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeyButton, useReferrerPasskeyAvailability } from "./ReferrerPasskeySignIn";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
@@ -30,7 +31,7 @@ export function ReferrerPasswordForm({ initialEmail = "", returnTo, onSignedIn, 
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(REFERRER_PASSWORD_SIGN_IN_PATH, {
+      const response = await apiFetch(REFERRER_PASSWORD_SIGN_IN_PATH, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });

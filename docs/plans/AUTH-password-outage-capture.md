@@ -42,4 +42,4 @@
 
 ## Status
 
-- AUTH-password-outage-capture: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-auth-password-outage-capture-20261227`; `todo`, no implementation yet.
+- AUTH-password-outage-capture: in progress — ZCode · 5772 — 2026-12-27 — branch agent/queue/auth-password-outage-capture
