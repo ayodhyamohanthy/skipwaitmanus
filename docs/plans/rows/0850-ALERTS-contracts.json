@@ -1,0 +1,20 @@
+{
+  "id": "ALERTS-contracts",
+  "title": "Seeker job & referrer-arrival digest: Zod contracts, RFC 8058 one-click unsubscribe HMAC and ALERTS_DIGEST_ENABLED = false (D-426, D-455, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-referrer-joins.md",
+  "tier": 2,
+  "lane": "alerts-contracts",
+  "branch": "agent/queue/alerts-contracts",
+  "status": "done",
+  "syncedTo": "D-478",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/seekerJobAlerts.ts",
+    "shared/seekerJobAlerts.test.ts",
+    "docs/plans/ALERTS-referrer-joins.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (3), packet §2. Saved title+location alert schema, 1-digest/person/UTC-day invariant, signed no-login unsubscribe token, switch false."
+}

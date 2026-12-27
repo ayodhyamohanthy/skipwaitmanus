@@ -1,0 +1,27 @@
+{
+  "id": "SEARCH-jobs-index",
+  "title": "Title search spans jobs from every proven careers board worldwide: proven companies join the directory with a machine-verified job source, bounded daily sweep (Base, D-432)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 2,
+  "lane": "search-jobs-index",
+  "branch": "agent/queue/search-jobs-index",
+  "status": "done",
+  "syncedTo": "D-465",
+  "dependsOn": [],
+  "owns": [
+    "server/jobsIndex.ts",
+    "server/jobsIndex.test.ts",
+    "server/jobsIndexSweep.ts",
+    "server/jobsIndexSweep.test.ts",
+    "shared/jobsIndex.ts",
+    "shared/jobsIndex.test.ts",
+    "server/jobSources/sync.ts",
+    "server/jobSources/sync.test.ts",
+    "server/scheduledJobRegistry.ts",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day rising to 1,000 then 5,000 on the D-465 (5) ladder, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
+  "epic": "ROADMAP"
+}

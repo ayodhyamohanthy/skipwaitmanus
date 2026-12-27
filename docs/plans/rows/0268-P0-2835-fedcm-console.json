@@ -1,0 +1,20 @@
+{
+  "id": "P0-2835-fedcm-console",
+  "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-2835-fedcm-console.md",
+  "tier": 2,
+  "lane": "release-readiness",
+  "branch": "agent/queue/p0-2835-fedcm-console",
+  "status": "done",
+  "syncedTo": "D-545",
+  "dependsOn": [],
+  "owns": [
+    "scripts/releaseSmokeCore.mjs",
+    "scripts/releaseSmoke.test.ts",
+    "docs/plans/P0-2835-fedcm-console.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-fedcm-console.md (checked through D-545). release-verify run 50032448771 failed seven public pages on Chrome's own FedCM console line for a signed-out visitor with no Google account (One Tap prompt, D-172); every server check passed. Verification-only fix: allow exactly that browser line in isExpectedConsoleError, red-first tests, no product change.",
+  "epic": "ROADMAP"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "PICKER-bug-post-fix-failure",
+  "title": "Picker: a bug issue whose merged fix still fails matching live QA on a release containing the fix is handed out again (QA-automated-testers table row; #2178 reads done while still failing)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-bug-post-fix-failure.md",
+  "tier": 2,
+  "lane": "picker-bug-post-fix-failure",
+  "branch": "agent/queue/picker-bug-post-fix-failure",
+  "status": "done",
+  "syncedTo": "D-512",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskBugPostFix.test.ts",
+    "scripts/nextTaskBugIssues.test.ts",
+    "scripts/queue-gate.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/scope-check.mjs",
+    "docs/plans/PICKER-bug-post-fix-failure.md",
+    "docs/plans/QA-automated-testers.md"
+  ],
+  "note": "Packet docs/plans/PICKER-bug-post-fix-failure.md. Implements the existing PICKER-bug-issues rule \"Matching post-fix QA fails: correct the same issue\": re-offer on agent/bug/<n>-r<k>-<slug> only when the QA filer newest Still failing comment names a release that descends from the landed merge commit; pre-fix, unreadable or ambiguous evidence keeps today behaviour.",
+  "epic": "ROADMAP"
+}

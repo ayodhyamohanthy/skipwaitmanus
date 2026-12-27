@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-signin-landing",
+  "title": "Every seeker sign-in entry lands where its page asked or on search, never on pricing",
+  "tier": 1,
+  "lane": "firstvisit-signin",
+  "branch": "agent/queue/firstvisit-signin-landing",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/goal/sign-in/",
+    "client/src/pages/GoalSignIn.tsx",
+    "server/_core/workosAuth.ts",
+    "shared/authReturnTo.ts"
+  ],
+  "note": "Packet §2.12."
+}

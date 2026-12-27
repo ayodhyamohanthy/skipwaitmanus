@@ -708,3 +708,43 @@ describe("a paid plan invoice takes the subscription's own status (21 Dec Rs 229
     expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.plan_payment_fulfilled", metadata: expect.objectContaining({ subscriptionStatus: "cancelled" }) }));
   });
 });
+
+describe("pack checkout records the billing site that created its hosted page (D-1307)", () => {
+  it("passes the kit runtime's own environment into createPaymentIntent", async () => {
+    const app = express(); app.use(express.json());
+    const createPaymentIntent = vi.fn(async () => undefined);
+    registerChargebeeRoutes(app, {
+      resolveIdentity: async () => ({ account: { id: 7, email: "member@example.com", name: "Member One" } }),
+      createPaymentIntent,
+      fulfillPayment: vi.fn(),
+      kitCheckout: {
+        credentials: () => ({ site: "skipwait-live", apiKey: "live-key", environment: "live" }),
+        isAvailable: () => true,
+        createPackCheckout: async () => ({ checkoutUrl: "https://checkout.example/pack", hostedPageId: "hp_pack" }),
+        newCheckoutIntentId: () => "intent_pack",
+        packSalesPaused: false,
+      },
+    });
+    const response = await request(app).post("/api/chargebee/checkout").send({ packId: "pack_60", billingCountry: "IN" });
+    expect(response.status).toBe(200);
+    expect(createPaymentIntent).toHaveBeenCalledWith(expect.objectContaining({ hostedPageId: "hp_pack", billingSite: "live" }));
+  });
+
+  it("passes the configured BILLING_ENV on the legacy per-credit checkout", async () => {
+    vi.stubEnv("BILLING_ENV", "live");
+    try {
+      const app = express(); app.use(express.json());
+      const createPaymentIntent = vi.fn(async () => undefined);
+      registerChargebeeRoutes(app, {
+        resolveIdentity: async () => ({ account: { id: 7, email: "member@example.com", name: "Member One" } }),
+        createCheckout: async () => ({ checkoutUrl: "https://checkout.example/legacy", hostedPageId: "hp_legacy", checkoutIntentId: "intent_legacy" }),
+        createPaymentIntent,
+        fulfillPayment: vi.fn(),
+        kitCheckout: { packSalesPaused: false, isAvailable: async () => false },
+      });
+      const response = await request(app).post("/api/chargebee/checkout").send({ itemPriceId: "skipwait_token_1-INR", billingCountry: "IN", role: "job_seeker" });
+      expect(response.status).toBe(200);
+      expect(createPaymentIntent).toHaveBeenCalledWith(expect.objectContaining({ hostedPageId: "hp_legacy", billingSite: "live" }));
+    } finally { vi.unstubAllEnvs(); }
+  });
+});

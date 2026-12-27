@@ -43,9 +43,10 @@ rather than a pipe-delimited cell.
    when a copy has been committed that no longer matches them. It is not in the repository because it is derived
    from files that are: committing it gave every lane a shared artifact to collide on without adding a fact
    (D-1096, 22 Dec 2026).
-5. **The drift gate covers the shared files that still exist** - `docs/DECISIONS.md` and
-   `docs/plans/assignments.json`: `scripts/sharedFileDrift.mjs` fails a pull request that silently drops lines
-   main added after its fork point. A generated file that is not committed has nothing to drift.
+5. **The drift gate covers the shared file that still exists** - `docs/DECISIONS.md`: `scripts/sharedFileDrift.mjs`
+   fails a pull request that silently drops lines main added after its fork point. `docs/plans/assignments.json`
+   was removed by D-1267 (the rules moved to one file per row under `docs/plans/rows/`, which cannot drift), so it
+   is no longer a shared file. A generated file that is not committed has nothing to drift.
 
 ## Migration
 
