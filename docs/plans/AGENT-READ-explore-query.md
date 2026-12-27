@@ -47,4 +47,4 @@
 
 ## Status
 
-- AGENT-READ-explore-query: registered by CEO review (D-085, D-515 stand-in, agent readiness and seeker search read) on `docs/ceo-review-explore-query-no-html-20261228`; `todo`, no implementation yet.
+- AGENT-READ-explore-query: done — DeepSeek V4.1 Flash · 6211 — 2026-12-28 — branch agent/queue/agent-read-explore-query: `functions/explore/index.ts` now reads `GET /api/search?q=` for a trimmed non-empty `q` (≤200 chars) under `EXPLORE_SEARCH_WAIT_MS` 1200 ms, edge-cached per query for 30 s, and injects the answer beside the demand list from `shared/exploreQueryHtml.ts` (company facts + `/explore/<slug>` link; top role results + `/jobs?q=` link; title/description name the query; canonical stays `/explore`); every failure/unknown/empty/over-long query serves today's page byte-for-byte; red-first new tests `shared/exploreQueryHtml.test.ts` 9/9 and `scripts/exploreQueryFunction.test.ts` 13/13, existing `exploreDemandHtml.test.ts` 8/8 and `exploreDemandFunction.test.ts` 10/10; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; live `curl` readback pending deploy.
