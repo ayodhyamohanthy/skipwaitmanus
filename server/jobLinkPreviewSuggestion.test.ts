@@ -226,3 +226,80 @@ describe("catalog-listed board preview (START-catalog-preview, D-754)", () => {
     expect(limited.headers["retry-after"]).toBeDefined();
   });
 });
+
+// START-workday-catalog-preview (D-1305): a Workday-hosted catalog job answers from the open catalog row
+// by canonical apply URL before today's forbidden-host answer, never fetching the Workday host.
+describe("Workday catalog-listed preview (START-workday-catalog-preview)", () => {
+  const CISCO = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";
+  const MATCH = { companyDomain: "cisco.com", companyName: "Cisco", roleTitle: "Software Engineer", closed: false };
+
+  it("answers a Workday link that matches an open catalog row fresh from the catalog, never fetching the host", async () => {
+    const lookupCatalogJobByUrl = vi.fn(async () => MATCH);
+    const preview = vi.fn();
+    const resolve = vi.fn(async () => undefined);
+    const suggestEmployer = vi.fn(async () => ({ name: "Cisco", domain: "cisco.com" }));
+    const response = await postCatalog(appWith({ resolveEmployerDomainFromTargetUrl: resolve, preview, suggestEmployer, lookupCatalogJobByUrl }), CISCO);
+    expect(response.status).toBe(200);
+    expect(lookupCatalogJobByUrl).toHaveBeenCalledWith(CISCO);
+    expect(preview).not.toHaveBeenCalled();
+    expect(suggestEmployer).not.toHaveBeenCalled();
+    expect(resolve).not.toHaveBeenCalled();
+    expect(response.body).toMatchObject({
+      canonicalUrl: CISCO, status: "fresh", employerConfidence: "verified",
+      companyDomain: "cisco.com", companyName: "Cisco", roleTitle: "Software Engineer",
+      fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(response.headers["cache-control"]).toBe("public, max-age=120");
+  });
+
+  it("answers a closed Workday catalog row with the closed message", async () => {
+    const lookupCatalogJobByUrl = vi.fn(async () => ({ ...MATCH, closed: true }));
+    const preview = vi.fn();
+    const response = await postCatalog(appWith({ resolveEmployerDomainFromTargetUrl: async () => undefined, preview, lookupCatalogJobByUrl }), CISCO);
+    expect(preview).not.toHaveBeenCalled();
+    expect(response.body).toMatchObject({
+      status: "unreachable", employerConfidence: "verified", companyDomain: "cisco.com", companyName: "Cisco",
+      roleTitle: "Software Engineer", fetched: false, catalogListed: true,
+      reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
+    });
+    expect(response.headers["cache-control"]).toBe("public, max-age=15");
+  });
+
+  it("falls back to today's forbidden-host answer when no catalog row matches", async () => {
+    const lookupCatalogJobByUrl = vi.fn(async () => null);
+    const preview = vi.fn();
+    const suggestEmployer = vi.fn(async () => undefined);
+    const resolve = vi.fn(async () => undefined);
+    const response = await postCatalog(appWith({ resolveEmployerDomainFromTargetUrl: resolve, preview, suggestEmployer, lookupCatalogJobByUrl }), CISCO);
+    expect(lookupCatalogJobByUrl).toHaveBeenCalledWith(CISCO);
+    expect(preview).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      canonicalUrl: CISCO, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+      reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+    });
+    expect(response.body.companyDomain).toBeUndefined();
+    expect(response.body.catalogListed).toBeUndefined();
+  });
+
+  it("falls back to today's forbidden-host answer when the catalog lookup fails", async () => {
+    const lookupCatalogJobByUrl = vi.fn(async () => { throw new Error("database unavailable"); });
+    const preview = vi.fn();
+    const response = await postCatalog(appWith({ resolveEmployerDomainFromTargetUrl: async () => undefined, preview, suggestEmployer: async () => undefined, lookupCatalogJobByUrl }), CISCO);
+    expect(lookupCatalogJobByUrl).toHaveBeenCalledWith(CISCO);
+    expect(preview).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
+    expect(response.body.companyDomain).toBeUndefined();
+  });
+
+  it("ends a slow catalog lookup at the bound and keeps today's answer", async () => {
+    const lookupCatalogJobByUrl = vi.fn(() => new Promise<null>(() => {}));
+    const preview = vi.fn();
+    const response = await postCatalog(appWith({ resolveEmployerDomainFromTargetUrl: async () => undefined, preview, suggestEmployer: async () => undefined, lookupCatalogJobByUrl }), CISCO);
+    expect(preview).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
+  }, 5000);
+});

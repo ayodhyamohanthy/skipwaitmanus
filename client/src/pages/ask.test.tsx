@@ -18,6 +18,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import Ask from "./Ask";
 import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
+import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
@@ -52,21 +53,33 @@ const company = (slug: string, openToReferrals = true): PublicCompany => {
 };
 const directoryOf = (companies: PublicCompany[]): CompanyDirectoryResponse => ({ companies, openCount: companies.filter(item => item.openToReferrals).length });
 const ALL_OPEN = directoryOf(LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)));
+// START-workday-catalog-preview: a listed company outside the launch seed, reached through a Workday catalog match.
+const CISCO: PublicCompany = {
+  slug: "cisco", name: "Cisco", initials: "C", industry: "Technology", location: "Global", functions: ["Engineering"],
+  blurb: "Fixture company.", domains: ["cisco.com"], openToReferrals: true,
+};
+const WITH_CISCO = directoryOf([...LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)), CISCO]);
+const CISCO_WORKDAY = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 const setup = { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume: { id: 77, fileName: "ada-resume.pdf" } };
 const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "visible", fastTrack: false, slots: { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null } };
 
-function stub(options: { send?: () => { status: number; body: unknown }; company?: PublicCompany } = {}) {
+function stub(options: { send?: () => { status: number; body: unknown }; company?: PublicCompany; directory?: CompanyDirectoryResponse; preview?: (url: string) => { status: number; body: unknown } } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
-    if (path === "/api/companies") return json(200, ALL_OPEN);
+    if (path === "/api/companies") return json(200, options.directory ?? ALL_OPEN);
     if (path.startsWith("/api/companies/")) return json(200, { company: options.company ?? company("wipro") });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
     if (path === "/api/ask-drafts" && method === "PUT") return json(200, { draft: { ...(JSON.parse(String(init?.body)) as object), updatedAt: "x" } });
     if (path === "/api/ask-drafts" && method === "DELETE") return json(200, { ok: true });
+    if (path === "/api/job-link/preview" && method === "POST") {
+      const url = String((JSON.parse(String(init?.body)) as { url?: unknown }).url ?? "");
+      const reply = options.preview?.(url);
+      return reply ? json(reply.status, reply.body) : json(404, { error: "not found" });
+    }
     if (path === "/api/company-referrals" && method === "POST") { const reply = options.send?.() ?? { status: 200, body: CREATED }; return json(reply.status, reply.body); }
     return json(404, { error: "not found" });
   });
@@ -110,6 +123,7 @@ beforeEach(() => {
   searchState.value = "";
   localStorage.clear();
   sessionStorage.clear();
+  resetJobLinkPreviewForTests();
   signIn.mockReset();
   go.mockReset();
   window.history.replaceState(null, "", "/ask");
@@ -168,6 +182,38 @@ describe("Ask composer page (goal, W2)", () => {
     expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
     expect(screen.queryByText(/You can still send it; we check the company when you send/)).toBeNull();
+  });
+
+  // START-workday-catalog-preview (D-1305): a Workday-hosted catalog job answers from the open catalog row,
+  // so /ask shows the company and the posting line and Send is available; a link with no catalog match keeps
+  // today's unreadable-link refusal.
+  it("shows the company and the posting line for a Workday catalog match and keeps Send available", async () => {
+    const preview = { canonicalUrl: CISCO_WORKDAY, status: "fresh", employerConfidence: "verified", companyDomain: "cisco.com", companyName: "Cisco", roleTitle: "Software Engineer", fetched: false, catalogListed: true, reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume." };
+    const fetchMock = stub({ directory: WITH_CISCO, preview: () => ({ status: 200, body: preview }) });
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink(CISCO_WORKDAY);
+    expect(await screen.findByText("From the posting: Software Engineer at Cisco", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Get referred at Cisco." })).toBeTruthy();
+    expect(screen.queryByText(UNREADABLE_JOB_LINK_HINT)).toBeNull();
+    expect(screen.getByLabelText("Job link").getAttribute("aria-invalid")).not.toBe("true");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/job-link/preview")).toBe(true));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBeNull());
+  });
+
+  it("still blocks Send for a Workday link with no catalog match", async () => {
+    const noMatch = { canonicalUrl: CISCO_WORKDAY, status: "unreachable", employerConfidence: "unreachable", fetched: false, companySuggestion: { name: "Cisco", domain: "cisco.com" }, reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it." };
+    const fetchMock = stub({ directory: WITH_CISCO, preview: () => ({ status: 200, body: noMatch }) });
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const link = fillLink(CISCO_WORKDAY);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/job-link/preview")).toBe(true));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(link.getAttribute("aria-invalid")).toBe("true");
+    const field = link.closest("[data-testid='goal-field']") as HTMLElement;
+    expect(within(field).getByTestId("goal-field-error").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("keeps typed reasons when choosing a company and role for an unreadable link, before sign-in", async () => {
