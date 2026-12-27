@@ -46,7 +46,7 @@ import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { AliasCaption } from "./explore/AliasCaption";
 import { searchCommit } from "./explore/searchCommit";
-import { useReachTelemetry } from "./explore/reachTelemetry";
+import { useReachTelemetry } from "./explore/reachTelemetryHook";
 import { SearchCorrection } from "./explore/SearchCorrection";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";

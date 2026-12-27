@@ -50,7 +50,6 @@ const VouchEvidence = lazy(() => import("@/components/referrer-review/VouchEvide
 // keeps the passkey sign-in and step-up chunks out of the queue's first-paint graph.
 const ReferrerPasskeySignInLink = lazy(() => import("./goal/sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 const GoalWorkEmailStepUp = lazy(() => import("@/components/goal/GoalWorkEmailStepUp").then(module => ({ default: module.GoalWorkEmailStepUp })));
-import { useReferrerPasskeyLead } from "./goal/sign-in/referrerPasskeyAvailability";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
 import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
@@ -120,7 +119,18 @@ export default function MyCompanyInbox() {
   const requestedId = Number(new URLSearchParams(useSearch()).get("request"));
   const { isLoaded, isSignedIn, getToken } = useAuth();
   // D-838: a device whose last confirmed sign-in was a referrer passkey leads with the passkey here.
-  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
+  // PERF-phone-budget-2500-next: loaded only on the signed-out branch, so a signed-in referrer queue does
+  // not carry the passkey availability/policy chunks in its first-paint route graph.
+  const [passkeyLeads, setPasskeyLeads] = useState(false);
+  useEffect(() => {
+    if (isLoaded === false || isSignedIn) return undefined;
+    let live = true;
+    void import("./goal/sign-in/referrerPasskeyAvailability")
+      .then(module => module.fetchReferrerPasskeyLead())
+      .then(value => { if (live) setPasskeyLeads(value); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [isLoaded, isSignedIn]);
   const access = useReferrerAccess();
   const verified = access.status === "verified";
   const [requests, setRequests] = useState<QueueItem[]>([]);

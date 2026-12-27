@@ -137,7 +137,7 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
     };
     expect(trustCalls("https://skipwait.me/requests")).toBe(true);
     expect(trustCalls("https://skipwait.me/ask")).toBe(true);
-    expect(trustCalls("https://skipwait.me/referrer-home")).toBe(true);
+    expect(trustCalls("https://skipwait.me/referrer-home")).toBe(false);
     expect(trustCalls("https://skipwait.me/inbox")).toBe(false);
     expect(trustCalls("https://skipwait.me/queue")).toBe(false);
     expect(trustCalls("https://skipwait.me/explore")).toBe(false);

@@ -37,3 +37,16 @@ export function useReferrerPasskeyLead(active = true): boolean {
   const { enabled } = useReferrerPasskeyAvailability(REFERRER_PASSKEY_SIGNIN_ENABLED && active);
   return REFERRER_PASSKEY_SIGNIN_ENABLED && active && enabled && browserSupportsWebAuthn() && shouldLeadWithPasskey("referrer");
 }
+
+/** One-shot lead check for pages that only need it on the signed-out branch (no React Query cache). */
+export async function fetchReferrerPasskeyLead(): Promise<boolean> {
+  if (!REFERRER_PASSKEY_SIGNIN_ENABLED) return false;
+  try {
+    const response = await fetch("/api/auth/passkey/referrer/availability", { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) return false;
+    const payload = await response.json() as { enabled?: unknown };
+    return payload?.enabled === true && browserSupportsWebAuthn() && shouldLeadWithPasskey("referrer");
+  } catch {
+    return false;
+  }
+}

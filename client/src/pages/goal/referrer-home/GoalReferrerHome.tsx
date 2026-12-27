@@ -2,7 +2,7 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -42,7 +42,6 @@ const ReferrerBonusTracker = lazy(() => import("@/components/bonus/referrerBonus
 // path; lazy-loading them keeps their chunks out of the home's first-paint graph.
 const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 const GoalWorkEmailStepUp = lazy(() => import("@/components/goal/GoalWorkEmailStepUp").then(module => ({ default: module.GoalWorkEmailStepUp })));
-import { useReferrerPasskeyLead } from "../sign-in/referrerPasskeyAvailability";
 
 export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
@@ -219,7 +218,18 @@ export default function GoalReferrerHome() {
     applySignedInSeo({ title: REFERRER_HOME_ROUTE_META.title, description: REFERRER_HOME_ROUTE_META.description, path: REFERRER_HOME_ROUTE_META.route, robots: "noindex, follow" });
   }, []);
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
-  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
+  // PERF-phone-budget-2500-next: only the signed-out branch needs the passkey lead; loading it through a
+  // dynamic import keeps the passkey chunks out of the signed-in referrer route graph.
+  const [passkeyLeads, setPasskeyLeads] = useState(false);
+  useEffect(() => {
+    if (isLoaded === false || isSignedIn) return undefined;
+    let live = true;
+    void import("../sign-in/referrerPasskeyAvailability")
+      .then(module => module.fetchReferrerPasskeyLead())
+      .then(value => { if (live) setPasskeyLeads(value); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [isLoaded, isSignedIn]);
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();

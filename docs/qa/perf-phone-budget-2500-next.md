@@ -205,3 +205,34 @@ fresh context per route): home 2244, explore 2245, requests 2048, referrer-home 
 
 The matching CI perf-budget sample on this round's head is pending; issue #2239 stays open until a valid sample
 is ≤ 2500 ms on all six routes.
+
+## 27 Dec 2026, round 8: single boundaries, trimmed route graphs, fewer early reads
+
+CI samples while this round was built (all 6/6 valid, 0 integrity failures):
+- `82aa2566d` (`perf-budget-51998393482-1-shard1`): home 2405.9 (within), explore 2614.5, requests 2262.0
+  (within), referrer-home 2617.1, queue 2397.8 (within), inbox 2505.2 — 3 overruns.
+- `3c68e6b7e` (`perf-budget-51995495738-1-shard1`): home 2549.3, explore 2527.5, requests 2211.6,
+  referrer-home 2541.4, queue 2225.3, inbox 2672.1 — 4 overruns.
+
+Changes:
+- `/inbox` and `/referrer-home` routes load `AppShell` and their page in one lazy route boundary
+  (`Promise.all` in `App.tsx`), so the shell and page render in the same commit instead of a fallback between
+  two nested lazy boundaries. The route-preload table still names the shell and page so both chunks preload.
+- `shared/siteOrigin.ts` holds `SITE_ORIGIN` (re-exported by `shared/publicRoutes.ts`), so the home graph no
+  longer pulls the 6 KB public route registry through `wallFront` (home graph 207.1 → 200.9 KB brotli).
+- Referrer surfaces hide the credits pill, so `sw-prefetch.js`, route preloads and `AppShell` skip the credit
+  summary read on `/queue` and `/referrer-home`; `/inbox` keeps it. Trust-score prefetch stays on `/requests`
+  and `/ask`; `/referrer-home`'s lazy below-fold card asks when it mounts.
+- `ASK_PREFILL_TTL_MS` moves to `client/src/lib/askPrefillTtl.ts` so `discoveryHandoff` no longer pulls
+  `askPrefill`/`extensionHandoff` into `/explore` (explore graph 197.7 → 190.1 KB brotli).
+- Passkey availability/lead for signed-out queue/referrer-home visitors loads by dynamic import on the
+  signed-out branch only, dropping four passkey chunks from the signed-in queue/referrer-home graphs.
+- Explore's `useReachTelemetry` hook is split from the reach schema/delivery core (`reachTelemetryHook.ts`);
+  the first selection loads the core on demand (drops `reach`/`reachTelemetry` from the explore graph).
+- Removed the unused IBM Plex Mono `@font-face` imports from the shared stylesheet (CSS 36.6 → 36.1 KB br).
+- Hardened the pending-states and post-opportunity tests against the deferred alerts query and automatic
+  access retry; rerouted toast test waits for the deferred toaster.
+
+Local production-build score with the Slow-4G mock harness after these cuts: home 2255–2297, explore
+2170–2173, requests 1936–1950, referrer-home 2276–2280, queue 1962–2020, inbox 2045–2072 ms (all under 2500 on
+the loaded host). `pnpm check`, `pnpm build`, and focused suites pass; the next CI sample is pending.

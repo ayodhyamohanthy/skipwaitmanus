@@ -30,9 +30,9 @@
           fetch("/api/credits/summary?role=job_seeker", { credentials: "include" })
         ] };
       }
-      // The private trust-score card reads /api/trust/score-summary and is only on these routes; starting it
-      // elsewhere spent a connection on a response no screen read.
-      if (path === "/ask" || path === "/requests" || path === "/referrer-home") {
+      // The private trust-score card waits for this answer on the signed-in screens that show it above a
+      // blocking state; the referrer home card is lazy below the fold and asks when it mounts.
+      if (path === "/ask" || path === "/requests") {
         window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
       }
     }

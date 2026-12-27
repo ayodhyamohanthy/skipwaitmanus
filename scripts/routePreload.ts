@@ -237,7 +237,6 @@ const ROUTE_DATA_PRELOADS: Readonly<Record<string, readonly DataPreload[]>> = Ob
     { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
     { href: "/api/referrer/home-bundle", credentials: "use-credentials" },
     { href: "/api/company-referrals/access", credentials: "use-credentials" },
-    { href: "/api/trust/score-summary", credentials: "use-credentials" },
   ],
 });
 
