@@ -7,7 +7,7 @@
   "lane": "agent-act-push-notifications",
   "branch": "agent/queue/agent-act-push-notifications",
   "status": "todo",
-  "syncedTo": "D-1378",
+  "syncedTo": "D-1379",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
