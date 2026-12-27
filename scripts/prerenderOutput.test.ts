@@ -628,7 +628,11 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     });
 
     it("records the app mount and the boot layers leaving the document", async () => {
-      const script = BOOT_TIMING_SCRIPT.replace(/^<script[^>]*>/, "").replace(/<\/script>$/, "");
+      const openEnd = BOOT_TIMING_SCRIPT.indexOf(">");
+      const closeStart = BOOT_TIMING_SCRIPT.lastIndexOf("</script>");
+      expect(openEnd).toBeGreaterThan(0);
+      expect(closeStart).toBeGreaterThan(openEnd);
+      const script = BOOT_TIMING_SCRIPT.slice(openEnd + 1, closeStart);
       const dom = new JSDOM(
         '<!doctype html><html><body><div id="root"><main data-skipwait-snapshot="explore">x</main></div><div id="sw-static-shell"></div></body></html>',
         { runScripts: "outside-only" },
