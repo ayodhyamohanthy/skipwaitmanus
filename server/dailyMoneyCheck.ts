@@ -294,7 +294,7 @@ export function isAllocatedAskPastWindow(ask: AllocatedAskRow, nowMs: number): b
  * plan-credit-cycles job. One that still holds an active term was missed. The term end is compared with the
  * app clock (never MySQL NOW()); the plan values stay in the enum as storage-only.
  */
-async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
+export async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
   return db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
     .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now)))
@@ -1119,7 +1119,7 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
 }
 
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
-async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
+export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
   if (!db) throw new JobRunStoreUnavailableError();
   return db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
