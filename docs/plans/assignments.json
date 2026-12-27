@@ -39267,7 +39267,7 @@
       "tier": 2,
       "lane": "refer-accepted-actions-consent-band",
       "branch": "agent/queue/refer-accepted-actions-consent-band",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1304",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39342,6 +39342,27 @@
       "note": "CEO review (D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-085, D-434, D-437, D-153, D-200), 27 Dec 2026, main f65fbc957. Issue #5840 (open, filed 27 Dec 01:34Z, no labels): a pack (credit) checkout row in paymentFulfillments records provider, a hosted-page id, an amount and a currency, but nothing that says whether the page was created on the live Chargebee site or the test site; on 27 Dec whether any of the 1,267 aged-out checkout pages (older than seven days, provider status unverified) had been paid could only be answered from the Chargebee dashboard. Code on main f65fbc957: drizzle/schema.ts:2257-2273 paymentFulfillments has no site/environment column, while bandedCheckoutIntents.site is mysqlEnum(['test','live']) notNull (:2941-2943) and TEST money is marked only by the demo-test: ledger prefix (server/demoTestBilling.ts:49-58); BILLING_ENV=live (wrangler.jsonc:96), CHARGEBEE_SITE=skipwait-test (:105), DEMO_TEST_BILLING_ENABLED=true (:120), resolveBillingRuntimeForAccount (server/demoTestBilling.ts:41-48), resolveChargebeeRuntime returns {environment, site, apiKey} (server/chargebeeEnvironment.ts:45-56). Pack creation drops it: server/chargebeeRoutes.ts:142 (kit pack through startKitPackCheckout) and :181 (legacy per-credit) call deps.createPaymentIntent with no site; createChargebeePaymentIntent (server/db.ts:6901-6906) inserts the row without one; the kit path resolves credentials inside credentialsFor (server/kitCheckout.ts:47-55). The daily money check states it at server/dailyMoneyCheck.ts:1299 ('Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified', pinned server/dailyMoneyCheck.test.ts:1283; comment :576). Pending reconciliation asks only the configured site: server/chargebeePendingReconcile.ts:76-79 retrieveFromConfiguredSite -> resolveChargebeeRuntime(undefined); server/abandonedCheckouts.ts:7-13,24 closes pending pack rows older than seven days without site knowledge and the row stays pending. No row or open PR covers it (1,589 rows and 30 open PRs on 27 Dec 2026; PROVIDER-recon-release and D-100.provider-recon done; MONEY-check-* cover pagination and housekeeping; ADMIN-revenue-banded covers revenue; QA-demo-test-billing-release covers the TEST-site demo journey). Fix per packet docs/plans/MONEY-check-billing-site-stamp.md: additive nullable billingSite (test/live) on paymentFulfillments via drizzle/deploy/0192_payment_fulfillment_billing_site.sql; createChargebeePaymentIntent stores the runtime environment; both pack-checkout branches pass the runtime bound to that checkout; daily money check coverage line reports stamped vs unknown counts honestly; pending reconciliation asks the row's own stamped site when known and leaves unknown rows unverifiable; backfill only on evidence (never infer from amount, account or date); red-first tests in server/paymentBillingSite.test.ts plus dailyMoneyCheck/chargebeePendingReconcile/chargebeeRoutes suites. No price, money-rule, refund, checkout-behaviour, switch, env-key, dependency, login, identity, privacy or legal-text change; no real money figures in docs."
     },
     {
+      "id": "DEPLOY-web-cache-headers",
+      "title": "/sw.js, /sw-prefetch.js and hashed /assets/* keep Cloudflare Pages' default cache-control max-age=14400 must-revalidate because client/public/_headers has no rules for them: set /sw.js and /sw-prefetch.js to max-age=0 must-revalidate and /assets/* to max-age=31536000 immutable (#5774)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-web-cache-headers.md",
+      "tier": 2,
+      "lane": "deploy-web-cache-headers",
+      "branch": "agent/queue/deploy-web-cache-headers",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/public/_headers",
+        "scripts/pagesCacheHeaders.test.ts",
+        "docs/plans/DEPLOY-web-cache-headers.md",
+        "docs/plans/tasks/1487-DEPLOY-web-cache-headers.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Issue #5774 (bug; filed 26 Dec 2026 11:34Z) separately lists /sw.js served cache-control public, max-age=14400 and points at the target policy. This row does not reopen the owner's REL-web-follows-api (21 Dec 2026; D-1085/D-1119). Live 27 Dec 2026 (web 91dc60d58): curl -sSI https://skipwait.me/sw.js answers cache-control public, max-age=14400, must-revalidate, etag 5ea822aa5dcb970bd4c38cb25d585497, cf-cache-status EXPIRED; /sw-prefetch.js same cache-control; hashed home-page asset /assets/index-BQY039o_.js same cache-control. docs/DESIGN-BENCHMARK-AUDIT.md:146 records static asset caching fails: /assets/* sends max-age=14400 with must-revalidate against the published bar hashed assets cached for a year, immutable. client/public/_headers holds only /.well-known/* and /.well-known/security.txt; vite.config.ts:243 publicDir client/public, :246 outDir dist/public, deploy-pages.yml:264,348 wrangler pages deploy dist/public, so a _headers rule is the Pages-supported way to set static-asset response headers (live responses carry Pages static etag and cache-control). Cost: a browser holding old /sw.js need not revalidate for up to 4h, delaying the new worker/update prompt; /sw-prefetch.js is loaded from client/index.html:63 and non-hashed; hashed /assets/* should be immutable. Fix per packet docs/plans/DEPLOY-web-cache-headers.md: add _headers rules /sw.js and /sw-prefetch.js Cache-Control public, max-age=0, must-revalidate; /assets/* Cache-Control public, max-age=31536000, immutable; keep .well-known rules byte for byte; no /* or HTML cache rule; red-first scripts/pagesCacheHeaders.test.ts parses _headers and pins the three rules plus existing .well-known rules and absence of HTML-specific cache rules. Not changed: REL-web-follows-api target policy, /sw.js build stamp and VERSION deletion, job-page HTML max-age=300, workflows, switches, env keys, dependencies, price, money, login, identity, privacy, legal, ranking. Packet docs/plans/DEPLOY-web-cache-headers.md.",
+      "syncedTo": "D-1307"
+    },
+    {
       "id": "START-workday-catalog-preview",
       "title": "A Request a referral on a Workday-hosted catalog job opens /ask?jobUrl=<Workday link> with no company and blocks Send as an unreadable job-board link, although the catalog holds the job, its company and role title and /api/search answers the same link: answer a forbidden-host link that matches an open catalog row by canonical apply URL before today's forbidden-host answer, never fetching Workday",
       "row": "ROADMAP",
@@ -39395,6 +39416,41 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, money and funnel numbers focus; D-018, D-153, D-437, D-434, D-200): code read 27 Dec 2026 (main 91dc60d58): server/flowBaseline.ts:233 computes paidWallets = wallets.filter(wallet => wallet.plan !== \"free\"), reported as subscribers.paid (:242) and byPlan (:235) under the panel title \"Paying subscribers\" / \"Paid plans — Any plan other than Free\" (client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:76-78). loadSubscriberWallets selects only plan, trialEndsAt and subscriptionCurrentTermEnd (server/flowBaselineSource.ts:18,64), no subscriptionStatus or term start. A banded wallet never leaves its plan: the cancellation branch of applySubscriptionEvent keeps plan: expectedPlan, subscriptionStatus \"cancelled\" and the term dates (server/db.ts:7571-7592; PAY-cancel-keeps-term, owner 22 Dec 2026), the banded branch of reconcileSeekerWalletTx returns early (server/creditCycles.ts:182-193) and its CyclePatch carries only allowance, credits and cycle key (server/creditLedger.ts:30), so the paidPlanLapsed reset to plan \"free\" (:211-215) is only reached for kit catalog plans; cancelBandedSubscriptionTx (server/bandedGrants.ts:456-459) has no production caller. Entitlements already treat it as ended: activeBand requires subscriptionCurrentTermEnd > now (server/bandedSpend.ts:14-24) and isPaidPlanActive does the same for catalog plans (shared/planEntitlements.ts:133-137). Reproduced 27 Dec 2026 in Vitest against buildFlowBaseline: one active mid_to_senior wallet plus one early_to_mid wallet whose term ended 5 days earlier report paid 2 and both plans in byPlan. paid_wallet_without_term (:258) does not catch it because the term end is present in the past. Supersedes the unlanded D-1271 registration in PR #5631 (open, CONFLICTING, its decision-id check fails on the taken D-1271); PR #5631 can be closed once this lands. Fix per packet docs/plans/ADMIN-baseline-paid-subscribers.md: select subscriptionStatus and subscriptionCurrentTermStart in loadSubscriberWallets; add one exported predicate in shared/flowBaseline.ts (banded = active/non_renewing/cancelled and termStart <= now < termEnd, catalog = isPaidPlanActive) and count paid and byPlan from it; keep paid_wallet_without_term over stored non-free wallets with null term end; red-first tests in server/flowBaseline.test.ts (cancelled banded past term end not counted, cancelled banded inside term counted, active banded counted, lapsed catalog not counted, null term end flagged and not counted) and server/flowBaselineSource.test.ts (query selects the fields), updating the existing subscribers fixture at :493-508 to pass subscriptionStatus. No schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-baseline-paid-subscribers.md."
+    },
+    {
+      "id": "DEPLOY-web-own-target",
+      "title": "Deploy Web targets the live API's commit, so a client-only merge reaches nobody until the next API deploy: target the web's own merge (newest green main), keep the schema-skew gate, wait for the API only when API paths changed, and stamp page meta and worker cache with the web target (#5774)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-web-own-target.md",
+      "tier": 2,
+      "lane": "deploy-web-own-target",
+      "branch": "agent/queue/deploy-web-own-target",
+      "status": "todo",
+      "syncedTo": "D-1312",
+      "dependsOn": [],
+      "owns": [
+        "scripts/rollbackTarget.mjs",
+        "scripts/rollbackTarget.test.ts",
+        ".github/workflows/deploy-pages.yml",
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/nextTaskReleaseRead.test.ts",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/deployWebCatchUp.mjs",
+        "scripts/deployWebCatchUp.test.ts",
+        "scripts/deployPagesBuildInfo.test.ts",
+        "vite.config.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-web-target-verify.md",
+        "docs/plans/DEPLOY-web-own-target.md",
+        "docs/plans/tasks/1488-DEPLOY-web-own-target.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, open bug issues focus; D-085, D-212, D-1119, D-1085, D-1258, D-541, D-388, D-153, D-434, D-200), 27 Dec 2026: issue #5774 (open, label bug, created 26 Dec 2026 11:34:58Z); owner comment 26 Dec 17:39Z measured the served job page git-commit meta and /api/health both 3e40d6fe (merge #5757) while origin/main was ea196c22 (merge #5781) — served build 40 commits behind main, missing dd22c94 (merge #5768), so #5768's after-measurement was untakeable. Cause: deploy-pages.yml:72-75,96-105 resolves target with node scripts/rollbackTarget.mjs web-target; scripts/rollbackTarget.mjs:156-205 webTarget reads api-runtime tag and /api/health samples and returns the live API commit (REL-web-follows-api, owner 21 Dec 2026; D-1085/D-1119 the web may not run ahead of the verified release); a client/**-only merge starts no Deploy API run so the web target never advances to it until a later API-path merge deploys. deploy-pages.yml:198-215 wait-api refuses any target the live API does not contain. vite.config.ts:183-199 gitCommitMetaPlugin and :203-225 swBuildStampPlugin read commit-sha.txt (written only by deploy-api.yml:360, the API target) before git rev-parse HEAD, so page meta and __SW_BUILD__ are the API sha and do not change on a client-only merge. Readers already target-based: nextTaskReleaseRead.mjs:80-92 uses release/web-target as expectedWeb; releaseSmokeCore.mjs:401-434 records release/verified on the web target; require-green-release.mjs:370-410 supersededBy compares the web target with the live git-commit meta; D-1258 schema-skew gate (require-green-release.mjs:734-777, deploy-pages.yml:303-326) compares shared/ modules with the live API; deployWebCatchUp.mjs and deploy-api.yml:113-120 already resolve newest green main from ci.yml runs?branch=main&status=success&per_page=1. Fix per packet: rollbackTarget web-target returns that newest green ci.yml run head_sha (fail closed when unreadable/empty; never /api/health or api-runtime); both deploy-pages target steps get GITHUB_TOKEN/repo env; wait-api runs only when git diff live-api..target matches the classify-api-changes.sh runtime regex (apiPathsOf + matchesAnyPath), skipped for client-only; release reader/smoke/verify compare served meta with recorded release/web-target and API with api-runtime (no /api/health compare); vite meta and sw build stamps prefer VITE_GIT_COMMIT_SHA/TARGET_SHA over commit-sha.txt/git HEAD so a client-only target changes both; red-first tests in rollbackTarget.test.ts, requireGreenRelease.test.ts, nextTaskReleaseRead.test.ts, releaseSmoke.test.ts, releaseVerifyCatchUp.test.ts, deployWebCatchUp.test.ts, deployPagesBuildInfo.test.ts + stamp test; docs/DEPLOY.md and docs/plans/REL-web-target-verify.md updated. Amends D-1119's web-may-not-run-ahead clause for a web-only target per the owner's 26 Dec comment ('a web deploy should be able to name its own sha, and the page meta should be compared against main, not against /api/health'). Open PR #5866 registers DEPLOY-web-cache-headers for the static _headers part only and does not reopen this. No change to schema-skew rule, green-CI gate, rollback modes, deploy triggers, required CI or release gate red rules; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-web-own-target.md."
     },
     {
       "id": "AGENT-ACT-resume-remove",
