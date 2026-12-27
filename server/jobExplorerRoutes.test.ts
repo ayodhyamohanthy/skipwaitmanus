@@ -1614,3 +1614,58 @@ describe("JOBS-short-role-word-substring (D-961): short role queries on /api/job
     expect(summary!.sql).not.toContain("REGEXP_LIKE");
   });
 });
+
+describe("ANALYTICS-search-executed-route: /api/jobs/results counts only a search that starts here", () => {
+  const NOW = Date.parse("2026-12-28T10:00:00.000Z");
+  const MOBILE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
+  function counting(overrides: Partial<JobExplorerRouteDeps> = {}) {
+    const countSearch = vi.fn(() => true);
+    const test = resultsApp({ countSearch, now: () => NOW, ...overrides });
+    return { ...test, countSearch };
+  }
+
+  it("counts a first-page query search once with its closed source and device labels", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("counts a first-page filter search once", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?workMode=remote").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it.each([50, 100])("does not count a continuation page (offset=%i)", async offset => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get(`/api/jobs/results?q=engineer&offset=${offset}`).set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count the bare /jobs browse with no words and no filter", async () => {
+    for (const path of ["/api/jobs/results", "/api/jobs/results?q=%20%20"]) {
+      const { app, countSearch } = counting();
+      const response = await request(app).get(path).set("User-Agent", MOBILE_UA);
+      expect(response.status, path).toBe(200);
+      expect(countSearch, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not count the Explore paged read marked explore=1", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer&explore=1").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count a crawler", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer").set("User-Agent", "Slackbot-LinkExpanding 1.0");
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+});
