@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-email-review-no-show: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main `e1601ab83`; no implementation yet.
+- REFER-email-review-no-show: in progress — DeepSeek V4.1 Flash · c22c — 2026-12-27 — branch agent/queue/refer-email-review-no-show.
