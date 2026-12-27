@@ -239,6 +239,12 @@ describe("routePreloadFiles for a route with more than one lazy level", () => {
     expect(() => routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Missing.tsx"], shell)).toThrow("not in the Vite manifest");
     expect(() => routePreloadFiles(levels, ["_shared.js"], shell)).toThrow("not a matching lazy page chunk");
   });
+  it("allows a page the chunk merge inlined into the entry when allowInlinedPage is set", () => {
+    const merged: ViteManifest = { "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true } };
+    expect(() => routePreloadFiles(merged, ["src/pages/ReferrerHome.tsx"], shell)).toThrow("not in the Vite manifest");
+    expect(routePreloadFiles(merged, ["src/pages/ReferrerHome.tsx"], shell, { allowInlinedPage: true })).toEqual({ modules: [], styles: [] });
+  });
+
 });
 
 describe("TOKEN_ROUTE_SHELLS", () => {
@@ -269,8 +275,8 @@ describe("ROUTE_SHELL_MODULES", () => {
 
   it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests, /queue and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
-      "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
-      "/referrer-home": ["src/pages/ReferrerHome.tsx"],
+      "/inbox": ["src/components/AppShell.tsx", "src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
+      "/referrer-home": ["src/components/AppShell.tsx", "src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
       "/queue": ["src/pages/MyCompanyInbox.tsx"],
@@ -291,11 +297,13 @@ describe("ROUTE_SHELL_MODULES", () => {
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
-    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => import\("\.\/pages\/UnifiedInbox"\)\)/);
-    expect(app).toMatch(/<Route path="\/inbox">\s*<AppShell><UnifiedInbox \/><\/AppShell>/);
-    expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/const GoalInbox = lazy\(\(\) => import\("\.\/goal\/inbox\/GoalInbox"\)\)/);
-    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
-    expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
+    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => Promise\.all\(\[import\("\.\/components\/AppShell"\), import\("\.\/pages\/UnifiedInbox"\)\]\)/);
+    expect(app).toMatch(/<Route path="\/inbox" component=\{UnifiedInbox\} \/>/);
+    // PERF-phone-budget-2500-next: UnifiedInbox imports GoalInbox statically behind its Suspense fallback so
+    // /inbox has one page chunk and one lazy boundary instead of two.
+    expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/import GoalInbox from "\.\/goal\/inbox\/GoalInbox"/);
+    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => Promise\.all\(\[import\("\.\/components\/AppShell"\), import\("\.\/pages\/ReferrerHome"\)\]\)/);
+    expect(app).toMatch(/<Route path="\/referrer-home" component=\{ReferrerHome\} \/>/);
     expect(app).toMatch(/const SignIn = lazy\(\(\) => import\("\.\/pages\/SignIn"\)\)/);
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
@@ -352,7 +360,8 @@ describe("withoutLandingFontPreloads (Refs #2344)", () => {
 });
 
 // PERF-prerender-remount-lcp: the goal public pages reveal once Instrument Sans is ready, so their HEAD
-// starts the four latin woff2 files with the page instead of leaving them behind the render-blocking CSS.
+// starts the body (400) and heading (600) latin woff2 files with the page instead of leaving them behind the
+// render-blocking CSS; the other weights load on demand (PERF-phone-budget-2500-next).
 describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
   const brandManifest: ViteManifest = {
     "index.html": {
@@ -370,10 +379,10 @@ describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
   };
   const preload = (file: string, weight: number) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/instrument-sans-latin-${weight}-normal-${file}.woff2" />`;
 
-  it("adds the four Instrument Sans latin woff2 files in weight order before </head>", () => {
+  it("adds the 400 and 600 Instrument Sans latin woff2 files in weight order before </head>", () => {
     const html = withBrandFontPreloads("<html><head><title>x</title></head><body></body></html>", brandManifest);
-    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}</head><body></body></html>`);
-    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}`);
+    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("six", 600)}</head><body></body></html>`);
+    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("six", 600)}`);
   });
 
   it("leaves a page unchanged when the manifest or assets are missing, or the files are already linked", () => {
