@@ -1,6 +1,6 @@
 # ADMIN-instrumentation-health-window: the flow-health instrumentation counts read only the newest 1,000 activity rows
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1393.md) · `agent/queue/admin-instrumentation-health-window` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1406.md) · `agent/queue/admin-instrumentation-health-window` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder opens `/admin/flow-health` after a busy billing or auth day and reads "Secure document uploads recorded" or "Chat money requests flagged" as the signal quality behind the funnel and baseline above it. The three numbers are in fact drawn from an arbitrary sample — the newest 1,000 rows of the whole activity log — so a real upload or flagged money request silently stops being counted the moment 1,000 newer unrelated rows exist, and the panel never says what period it measured.
 
@@ -18,7 +18,7 @@
 - **`client/src/pages/goal/admin-ops/adminOpsApi.ts`** — add `windowDays: z.number().int().positive().optional()` to the `instrumentation` schema and set `windowDays: 30` in `EMPTY_FLOW_HEALTH` (older answers without it stay valid).
 - **`client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`** — state the period in the Instrumentation health panel's subtitle using the answer's `windowDays` when present, for example "Signal quality behind the numbers above. Last 30 days." (fall back to the current sentence on an older payload). Keep the three labels and the existing `/admin/activity` link.
 - **`server/flowHealthInstrumentation.test.ts`** (new, red first; against the in-memory drizzle store like `dailyMoneyCheck.banded.test.ts`) — seed more than 1,000 newer non-matching activity rows plus matching `document.uploaded` success, `failure`/`denied`, and `chat.money_request_detected` rows inside the 30-day window and matching rows outside it: the helper/read returns the exact in-window counts (not truncated by the non-matching rows) and excludes the out-of-window rows; the no-database response keeps zeros. **`client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`** — pins the stated window in the panel subtitle.
-- **`docs/plans/ADMIN-instrumentation-health-window.md`** and its row file **`docs/plans/rows/1648-ADMIN-instrumentation-health-window.json`** — row state only.
+- **`docs/plans/ADMIN-instrumentation-health-window.md`** and its row file **`docs/plans/rows/1651-ADMIN-instrumentation-health-window.json`** — row state only.
 
 Not in scope: any schema, migration, route, API shape beyond the additive `windowDays`, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking-order change; no new activity rows; counts stay aggregate only (ids, counts and durations, never names, emails, request text or metadata).
 
@@ -37,8 +37,8 @@ Not in scope: any schema, migration, route, API shape beyond the additive `windo
 ## Sources
 
 - Code on main `60491d1c9`: `server/db.ts:4911,4951-4955,4897`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:263-267`; `client/src/pages/goal/admin-ops/adminOpsApi.ts:139,159`; `server/authActivityRetention.ts:1`.
-- D-1393, D-018, D-054, D-153, D-088, D-437, D-434, D-085, D-515, D-200.
+- D-1406, D-018, D-054, D-153, D-088, D-437, D-434, D-085, D-515, D-200.
 
 ## Status
 
-- Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1393`, no dependencies. No code change; packet is the build handoff.
+- Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1406`, no dependencies. No code change; packet is the build handoff.
