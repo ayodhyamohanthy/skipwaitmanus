@@ -143,7 +143,14 @@ export function companyPageJsonLd(company: CompanyPageCompany, jobs: readonly Co
   const url = `${SITE}/explore/${encodeURIComponent(company.slug)}`;
   const graph: Record<string, unknown>[] = [
     { "@context": "https://schema.org", "@type": "WebPage", "@id": `${url}#webpage`, url, name: companyPageTitle(company), description: companyPageDescription(company), isPartOf: { "@id": `${SITE}/#website` }, inLanguage: "en", about: { "@id": `${url}#company` } },
-    { "@context": "https://schema.org", "@type": "Organization", "@id": `${url}#company`, name: company.name, ...(company.domains[0] ? { url: `https://${company.domains[0]}` } : {}), ...(company.blurb ? { description: company.blurb } : {}) },
+    // SEO-org-sameas (owner, 27 Dec 2026): the additional domains the catalog holds for this company are the entity
+    // signal that says they are one organisation rather than two, and they are a claim we can stand behind - every
+    // entry here is a domain the catalog already records as this company's, never a domain inferred from the name.
+    // A single-domain company gets no sameAs rather than a duplicate of `url`.
+    // Deliberately absent, and not an oversight: `logo`. We hold no per-company logo - the mark the UI draws is
+    // initials - so a `logo` here would have to point at an asset or a favicon service we do not control, which is a
+    // claim about someone else's brand we cannot vouch for. Storing a sourced logo per company is its own row.
+    { "@context": "https://schema.org", "@type": "Organization", "@id": `${url}#company`, name: company.name, ...(company.domains[0] ? { url: `https://${company.domains[0]}` } : {}), ...(company.domains.length > 1 ? { sameAs: company.domains.slice(1).map(domain => `https://${domain}`) } : {}), ...(company.blurb ? { description: company.blurb } : {}) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
       { "@type": "ListItem", position: 1, name: "skipwait.me", item: `${SITE}/` },
       { "@type": "ListItem", position: 2, name: "Companies", item: `${SITE}/explore` },

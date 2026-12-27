@@ -26,6 +26,18 @@ describe("renderCompanyPage", () => {
     const ld = ldOf(html);
     expect(ld.map(node => node["@type"])).toEqual(["WebPage", "Organization", "BreadcrumbList", "ItemList"]);
     expect(ld[1]).toMatchObject({ name: "OpenAI", url: "https://openai.com" });
+    // A single domain is already `url`; repeating it as sameAs would say nothing.
+    expect(ld[1]).not.toHaveProperty("sameAs");
+  });
+
+  // SEO-org-sameas (owner, 27 Dec 2026): the extra domains the catalog holds for one company are the entity signal
+  // that tells a crawler these are one organisation, and they are only ever domains the catalog already records.
+  it("carries the company's other domains as sameAs, and never a logo we do not hold", () => {
+    const html = renderCompanyPage(SHELL, company({ domains: ["openai.com", "openai.io", "openai.org"] }), [])!;
+    const org = ldOf(html)[1];
+    expect(org.url).toBe("https://openai.com");
+    expect(org.sameAs).toEqual(["https://openai.io", "https://openai.org"]);
+    expect(org).not.toHaveProperty("logo");
   });
 
   it("says when verified employees have joined, and states nothing about presence when the API omits it", () => {
