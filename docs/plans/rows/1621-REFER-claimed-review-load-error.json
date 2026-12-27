@@ -1,13 +1,13 @@
 {
   "id": "REFER-claimed-review-load-error",
-  "title": "The claimed-review page (/referrer?request=<id>) that the referral-request email link and the /verify return open shows \"This private request is not available to your verified employee account.\" with no retry on any failed request read - a 500 or a dropped connection included - and throws away the server's own \"We could not load this private referral request\" (D-1342)",
+  "title": "The claimed-review page (/referrer?request=<id>) that the referral-request email link and the /verify return open shows \"This private request is not available to your verified employee account.\" with no retry on any failed request read - a 500 or a dropped connection included - and throws away the server's own \"We could not load this private referral request\" (D-1343)",
   "row": "ROADMAP",
   "packet": "docs/plans/REFER-claimed-review-load-error.md",
   "tier": 2,
   "lane": "refer-claimed-review-load-error",
   "branch": "agent/queue/refer-claimed-review-load-error",
   "status": "todo",
-  "syncedTo": "D-1342",
+  "syncedTo": "D-1343",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
