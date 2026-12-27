@@ -38,4 +38,4 @@ Not in scope: changing `typecheck` or branch protection; re-enabling `scope-chec
 
 ## Status
 
-- PROCESS-decision-id-assign-push-blocked: todo — registered by CEO review (27 Dec 2026); no build yet.
+- PROCESS-decision-id-assign-push-blocked: in progress — DeepSeek V4.1 Flash 1214 · 5d7f — 2026-12-27 — branch agent/queue/decision-id-assign-push-blocked
