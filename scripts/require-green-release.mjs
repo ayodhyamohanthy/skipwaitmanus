@@ -16,8 +16,9 @@
 //   - The workflow runs for a push to main or a manual dispatch of main (GITHUB_REF).
 //   - The commit to judge (RELEASE_TARGET_SHA when it is a full 40-hex SHA, else
 //     GITHUB_SHA; --recovery uses RECOVERY_COMMIT) is on main.
-//   - Every CI run of that commit on main (push or workflow_dispatch; a pull_request run
-//     tests a merge ref, not this commit) is completed and succeeded in its newest attempt,
+//   - Every CI run of that commit on main (push, workflow_dispatch, or a merge_group run whose
+//     head_sha is this commit - a pull_request run tests a merge ref, not this commit) is completed
+//     and succeeded in its newest attempt,
 //     and in each one the jobs "typecheck", "unit + component + route tests" and
 //     "production build" succeeded on this commit. An older green run never hides a newer
 //     red one: a failed run must itself be re-run green. A commit whose runs were all cancelled or
@@ -85,7 +86,17 @@ const UNIT_STEP = "Vitest";
 // Paths the CI classifier itself treats as documentation (scripts/classifyCiChange.mjs, CI-docs-light). Used
 // only to justify carrying an ancestor's suite evidence forward, never to skip anything here.
 const DOCS_ONLY_PATH = /^(docs\/.*|.*\.md)$/;
-const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
+// QUEUE-merge-group-evidence (28 Dec 2026, D-082 follow-up): with the merge queue on, the commit that lands
+// on main is the merge commit the queue built, and its CI run is a merge_group run whose head_branch is
+// gh-readonly-queue/main/pr-<n>-<base>, never main. Judging that commit by head_branch alone would call it
+// untested and refuse the deploy the queue had just made safe - the exact opposite of what the queue is for.
+// So the evidence rule is: a push or workflow_dispatch run on main, or a merge_group run whose head_sha IS
+// this commit (the queue runs the tree that lands, so the sha is the evidence). The branch check still
+// applies to the other two events, and a merge_group run on any other branch is not evidence either.
+const RELEASE_EVENTS = new Set(["push", "workflow_dispatch", "merge_group"]);
+// How many pull-request runs the same-tree search reads, newest first, before giving up (QUEUE-pr-same-tree).
+const PR_SAME_TREE_CANDIDATES = 20;
+const MERGE_QUEUE_BRANCH = /^gh-readonly-queue\//;
 // The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
 // decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
 const DEPLOY_EVENTS = new Set(["push", "workflow_dispatch", "workflow_run"]);
@@ -121,9 +132,16 @@ export function recoveryProblem({ system, commit, confirm, reason }) {
   return null;
 }
 
+/** Does this CI run test exactly this commit as it will land (or landed) on main? */
+export function releaseEvidence(r, sha) {
+  if (r.path !== CI_WORKFLOW || r.head_sha !== sha || !RELEASE_EVENTS.has(r.event)) return false;
+  if (r.event === "merge_group") return MERGE_QUEUE_BRANCH.test(r.head_branch ?? "");
+  return r.head_branch === RELEASE_BRANCH;
+}
+
 /** The CI runs that tested exactly this commit as main. */
 export function releaseRuns(sha, runs) {
-  return runs.filter(r => r.head_sha === sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && RELEASE_EVENTS.has(r.event));
+  return runs.filter(r => releaseEvidence(r, sha));
 }
 
 const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
@@ -279,7 +297,7 @@ async function prJourneyRun({ gh, head, jobsByRun }) {
 /** Why the given main commits are not all green on their own CI, or green when they are. */
 async function greenMainRunsOf({ gh, chain }) {
   for (const commit of chain) {
-    const runs = (await gh.ciRunsOf(commit)).filter(r => r.path === CI_WORKFLOW && r.head_sha === commit && r.head_branch === RELEASE_BRANCH && RELEASE_EVENTS.has(r.event));
+    const runs = (await gh.ciRunsOf(commit)).filter(r => releaseEvidence(r, commit));
     const running = runs.find(r => r.status !== "completed");
     const done = runs.filter(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""));
     if (!done.length) {
@@ -421,6 +439,27 @@ export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
     // that tested them actually ran the tests.
     if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
     return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
+  }
+  // QUEUE-pr-same-tree-evidence (28 Dec 2026): main can move faster than a push CI run finishes, so the newest
+  // merge commit often has no completed run of its own yet and the resolver has to ship something ten merges old.
+  // The merge commit's tree IS the tree the pull request's merge ref tested, though, so when that tree sha is
+  // identical AND that run executed the journeys, the evidence is the same bytes, actually tested. A run whose
+  // journeys were skipped (the ui_relevant filter, a docs-only diff) is NOT evidence: journeyProblem is the same
+  // rule the main-run loop above applies, unchanged, so a green that ran nothing can never stand in here.
+  const prCandidates = (await gh.prRuns(PR_SAME_TREE_CANDIDATES))
+    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)
+    .slice(0, PR_SAME_TREE_CANDIDATES);
+  for (const r of prCandidates) {
+    if ((await gh.commitTree(r.head_sha)) !== target) continue;
+    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
+    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to the pull request's merge ref ${r.head_sha}, which ${runName(r)} tested green with the journeys executed (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
   }
   return null;
 }
@@ -1191,6 +1230,12 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
       return text((await get(`/compare/${base}...${head}?per_page=1`))?.merge_base_commit?.sha, "merge base sha");
     },
     // Green CI runs on main, newest first, for the same-tree search. The caller bounds how many it reads.
+    // Green pull-request CI runs, newest first, for the same-tree search (QUEUE-pr-same-tree-evidence). A
+    // pull_request run tests a merge ref, so it is never this commit's own verdict; it is only ever read as the
+    // evidence that the tree which landed was actually tested.
+    async prRuns(limit) {
+      return list((await get(`/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=${limit}`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
     async greenMainRuns(limit) {
       return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
     },

@@ -2,7 +2,7 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -262,6 +262,20 @@ export default function GoalReferrerHome() {
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
   }, [referrerAccess.status, home.data?.access.codeRequired, home.refetch]);
+  // REFER-home-prefetch-zero-stuck (D-1440): a page-load prefetched bundle treats an empty waiting list as
+  // unconfirmed (HOME-unconfirmed-zero) and waits for a read made on this visit; nothing started that read, so
+  // the page sat on "Checking…" for good. Start one fresh read for a prefetched zero, once per prefetched data:
+  // a prefetched non-zero, a failed saved read, a loading read and a code_required session do not refetch.
+  const prefetchConfirmAttempted = useRef<ReferrerHomeData | null>(null);
+  useEffect(() => {
+    const data = home.data;
+    if (!data || data.fromPrefetch !== true || home.isFetching || data.access.codeRequired) return;
+    if (prefetchConfirmAttempted.current === data) return;
+    const view = deriveReferrerHome(data, Date.now());
+    if (!view.verified || view.waitingUnavailable || view.waiting.length > 0 || view.waitingConfirmed) return;
+    prefetchConfirmAttempted.current = data;
+    void home.refetch();
+  }, [home.data, home.isFetching, home.refetch]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
