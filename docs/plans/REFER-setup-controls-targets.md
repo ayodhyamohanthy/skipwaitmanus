@@ -59,4 +59,4 @@ Not in scope: any copy, route, API, server, schema, migration, switch, environme
 
 ## Status
 
-- REFER-setup-controls-targets: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: setup and invite), 27 Dec 2026, main `72187a96b`; no implementation yet.
+- REFER-setup-controls-targets: in progress — ZCode · 7474 — 2026-12-27 — branch agent/queue/refer-setup-controls-targets
