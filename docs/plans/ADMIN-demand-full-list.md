@@ -1,6 +1,6 @@
 # ADMIN-demand-full-list: the D-064 demand list says the companies beyond the top 12 are on the live panel, but the admin panel also shows only the top 12
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1345.md) · `agent/queue/admin-demand-full-list` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1351.md) · `agent/queue/admin-demand-full-list` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Every Monday the founder opens the admin flow-health panel and reads "Waiting demand by company" to choose the next D-064 supply corridor ("choose a corridor from this, never from a guess", `GoalFlowBaselinePanel.tsx:100`). The D-064 Monday supply email lists the top 12 waiting-demand companies and says the rest (`N more`) "are on the live panel". He opens the panel and it also stops at the top 12 with a note that it is showing 12 of more; there is no link, page or control that lists the remaining companies, so companies ranked 13th and lower by waiting demand — where the next uncovered company may be — cannot be read from the product.
 
@@ -22,7 +22,7 @@
 - **Tests (red first):**
   - `server/flowBaseline.test.ts` — the 15-company fixture asserts `baseline.demandAll` has length 15 in the same order as `demandRows` (`demand15.example` … `demand01.example`), while `baseline.demand` stays 12 and `demandSummary` stays `{ totalCompanies: 15, shownCompanies: 12 }`; `emptyFlowBaseline(NOW).demandAll` is `[]`; existing demand tests stay green.
   - `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx` — an answer carrying `demandAll` with 15 rows renders all 15 company domains in the Waiting demand table; an answer without `demandAll` keeps the existing "Showing the top 12 of 15 companies with waiting demand." note; no person, email or request text appears.
-- **This packet** and **`docs/plans/rows/1622-ADMIN-demand-full-list.json`** — row state only.
+- **This packet** and **`docs/plans/rows/1624-ADMIN-demand-full-list.json`** — row state only.
 
 **Not in scope:** no change to `formatSupplyReadingEmail` or its copy/tests (its "more are on the live panel" sentence becomes true when the panel lists them), no change to the demand maths, eligibility rules, sort order, top-12 `demand` slice, `demandSummary`, coverage tables, `atOrAbove*` counts or supply bar; no new API route, schema/migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; aggregate counts and company domains only.
 
