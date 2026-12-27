@@ -15,7 +15,7 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { lazy, useMemo, type ReactNode } from "react";
 import { DeferredMount } from "@/components/DeferredMount";
@@ -52,12 +52,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Referrer surfaces show only the person's count, without plan/purchase linkage
   // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
   const onReferrerSurface = isReferrerSurfacePath(path);
-  // SHELL-appshell-signin-return: the signed-out Sign in keeps the page the person is on, the same rule
-  // GoalAppShell carries: seeker pages return to the current path, query and hash; referrer pages keep the
-  // employer-policy door and the safe request return (D-1281).
-  const signInHref = onReferrerSurface
-    ? referDoorHref(referrerPageReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`))
-    : typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
+  // SHELL-appshell-signin-return: on seeker routes the signed-out Sign in keeps the page the person is on,
+  // the same rule GoalAppShell carries (signInRedirectTarget with the current location); referrer routes
+  // keep the employer-policy door unchanged (REFER-request-verify-return owns their return target).
+  const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
   const claimOfferSlots = useShellClaimOfferSlots({
     isLoaded,
     isSignedIn: Boolean(isSignedIn),
@@ -77,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         initials: "·",
         menu: (
           <GoalButton asChild variant="ghost" size="sm">
-            <Link href={signInHref}>Sign in</Link>
+            <Link href={onReferrerSurface ? referDoorHref() : signInHref}>Sign in</Link>
           </GoalButton>
         ),
       };
