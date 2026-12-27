@@ -37,6 +37,24 @@ export const companyCoverageResponseSchema = z.strictObject({
 });
 export type CompanyCoverageResponse = z.infer<typeof companyCoverageResponseSchema>;
 
+/**
+ * What a client reads: the fields it uses, and nothing else. `z.object` strips unknown keys, so a field the
+ * server adds later cannot blank a line the client already knows how to draw.
+ *
+ * 27 Dec 2026: the strict schema above blanked /start's coverage line for about an hour, for every visitor,
+ * when the API shipped `companySlug` ahead of the web build and the deployed client's strict parse rejected
+ * the response it had not been built for. The API container deploy is the gate, so the API always lands
+ * first; a strict receiver turns that order into a live gap. The server stays strict about what it emits -
+ * the leniency belongs at the boundary that receives it.
+ */
+export const companyCoverageClientSchema = z.object({
+  domain: z.string().regex(COMPANY_COVERAGE_DOMAIN_PATTERN),
+  state: companyCoverageStateSchema,
+  companyName: z.string().trim().min(1).max(160).optional(),
+  companySlug: companySlugSchema.optional(),
+});
+export type CompanyCoverageClientResponse = z.infer<typeof companyCoverageClientSchema>;
+
 export function normalizeCoverageDomain(value: string): string {
   return value.trim().toLowerCase().replace(/^www\./, "");
 }
