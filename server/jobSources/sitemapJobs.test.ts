@@ -18,8 +18,10 @@ Disallow: /error
 Disallow: /unsubscribe/
 Disallow: /reset/`;
 
-const WIPRO = "careers.wipro.com";
-const HCL = "careers.hcltech.com";
+// JOBS-refused-beats-allowlist: careers.capgemini.com and careers.capgemini.com are refused on their own terms, so the
+// reader's fixtures use the one admitted host. The markup and slug shapes below are the same SuccessFactors pages.
+const WIPRO = "careers.capgemini.com";
+const HCL = "careers.capgemini.com";
 
 const sitemap = (locs: string[]) => `<?xml version="1.0" encoding="UTF-8"?><urlset>${locs.map(loc => `<url><loc>${loc}</loc></url>`).join("")}</urlset>`;
 
@@ -46,36 +48,36 @@ beforeEach(() => resetSitemapCachesForTests());
 
 describe("sitemap token and parsing", () => {
   it("takes a bare host and refuses a scheme, a path or anything that is not a host", () => {
-    expect(sitemapHost("careers.wipro.com")).toBe("careers.wipro.com");
-    for (const bad of ["https://careers.wipro.com", "careers.wipro.com/sitemap.xml", "careers.wipro.com:443", "not a host", ""]) {
+    expect(sitemapHost("careers.capgemini.com")).toBe("careers.capgemini.com");
+    for (const bad of ["https://careers.capgemini.com", "careers.capgemini.com/sitemap.xml", "careers.capgemini.com:443", "not a host", ""]) {
       expect(sitemapHost(bad)).toBeNull();
     }
   });
 
   it("reads every <loc>, and only the same host's posting URLs", () => {
     const locs = parseSitemapLocs(sitemap([
-      "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
-      "https://careers.wipro.com/search-results?q=india",
+      "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      "https://careers.capgemini.com/search-results?q=india",
       "https://elsewhere.example.com/job/X/1/",
-      "http://careers.wipro.com/job/Insecure/2/",
-      "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      "http://careers.capgemini.com/job/Insecure/2/",
+      "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
     ]));
-    expect(jobUrlsForHost(locs, WIPRO)).toEqual(["https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/"]);
+    expect(jobUrlsForHost(locs, WIPRO)).toEqual(["https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/"]);
   });
 
   it("drops a URL the host's robots.txt disallows instead of fetching it", () => {
-    const urls = ["https://careers.wipro.com/job/Chennai-Designer-IND-600119/1/", "https://careers.wipro.com/services/recruiting/v1/jobs"];
-    expect(allowedSitemapUrls(ROBOTS, urls)).toEqual(["https://careers.wipro.com/job/Chennai-Designer-IND-600119/1/"]);
+    const urls = ["https://careers.capgemini.com/job/Chennai-Designer-IND-600119/1/", "https://careers.capgemini.com/services/recruiting/v1/jobs"];
+    expect(allowedSitemapUrls(ROBOTS, urls)).toEqual(["https://careers.capgemini.com/job/Chennai-Designer-IND-600119/1/"]);
   });
 
   it("reads India from the slug before any page is read, and not from an unrelated word", () => {
-    expect(slugNamesIndia("https://careers.wipro.com/job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/1341155655/")).toBe(true);
-    expect(slugNamesIndia("https://careers.wipro.com/job/Chicago-BPS-Practitioner-CPG-USA-60606/1351277455/")).toBe(false);
-    expect(slugNamesIndia("https://careers.hcltech.com/job/Developer/1333636355/")).toBe(false);
+    expect(slugNamesIndia("https://careers.capgemini.com/job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/1341155655/")).toBe(true);
+    expect(slugNamesIndia("https://careers.capgemini.com/job/Chicago-BPS-Practitioner-CPG-USA-60606/1351277455/")).toBe(false);
+    expect(slugNamesIndia("https://careers.capgemini.com/job/Developer/1333636355/")).toBe(false);
   });
 
   it("takes a slice, stores the next cursor, and wraps to zero at the end", () => {
-    const urls = Array.from({ length: 10 }, (_, i) => `https://careers.wipro.com/job/X-${i}/1${i}/`);
+    const urls = Array.from({ length: 10 }, (_, i) => `https://careers.capgemini.com/job/X-${i}/1${i}/`);
     expect(sitemapSlice(urls, 0, 4)).toEqual({ slice: urls.slice(0, 4), nextCursor: 4, wrapped: false });
     expect(sitemapSlice(urls, 8, 4)).toEqual({ slice: urls.slice(8), nextCursor: 0, wrapped: true });
     expect(cursorOfEtag("cursor:8")).toBe(8);
@@ -87,19 +89,19 @@ describe("sitemap token and parsing", () => {
     expect(parseSitemapJobPage(page("Senior Designer"))).toEqual({
       title: "Senior Designer", country: "India", location: "Bangalore, KarnatakaHyderabad, Telangana", postedAt: null,
     });
-    expect(parseSitemapJobPage("<html><head><title>Designer Job Details | HCLTech</title></head><body></body></html>"))
+    expect(parseSitemapJobPage("<html><head><title>Designer Job Details | Capgemini</title></head><body></body></html>"))
       .toEqual({ title: "Designer", country: null, location: null, postedAt: null });
     expect(parseSitemapJobPage("<html><body>Sign in</body></html>")).toBeNull();
   });
 
   it("builds the job with the req id from the URL and the location from the page, and no date the page did not state", () => {
-    const job = sitemapJobOf("https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/", {
+    const job = sitemapJobOf("https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/", {
       title: "Techno Functional Consultant L2", country: "India", location: "Chennai, Tamil Nadu", postedAt: null,
     });
     expect(job).toMatchObject({
       externalId: "1341155655", title: "Techno Functional Consultant L2", rawLocation: "Chennai, Tamil Nadu",
       locations: ["Chennai, Tamil Nadu"], workMode: "unknown", publishedAt: null,
-      applyUrl: "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      applyUrl: "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
     });
   });
 });
@@ -107,10 +109,10 @@ describe("sitemap token and parsing", () => {
 describe("the reader never requests a path the host disallows", () => {
   it("reads the sitemap and the allowed posting pages, and asks for nothing under /services/", async () => {
     const urls = [
-      "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
-      "https://careers.wipro.com/job/Bengaluru-Designer-IND-560001/1341155656/",
+      "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      "https://careers.capgemini.com/job/Bengaluru-Designer-IND-560001/1341155656/",
       // A sitemap that names a disallowed path must not turn into a request for it.
-      "https://careers.wipro.com/services/recruiting/v1/jobs",
+      "https://careers.capgemini.com/services/recruiting/v1/jobs",
     ];
     const table: Routes = {
       [`https://${WIPRO}/robots.txt`]: { body: ROBOTS },
@@ -135,7 +137,7 @@ describe("the reader never requests a path the host disallows", () => {
 
   it("refuses a host that is not admitted, before any request", async () => {
     const { fetchImpl, calls } = io({});
-    for (const boardToken of ["careers.example.com", "https://careers.wipro.com", "careers.wipro.com/sitemap.xml"]) {
+    for (const boardToken of ["careers.example.com", "https://careers.capgemini.com", "careers.capgemini.com/sitemap.xml"]) {
       expect(await fetchSitemapJobBoard({ provider: "sitemap", boardToken }, { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
     }
     expect(calls).toEqual([]);
@@ -182,7 +184,7 @@ describe("the reader walks a slice and keeps what it read", () => {
     expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Role 0", "Role 2"]);
   });
 
-  it("keeps HCLTech's India roles, whose slugs carry no location, by reading the pages", async () => {
+  it("keeps India roles whose slugs carry no location, by reading the pages", async () => {
     const hcl = [
       `https://${HCL}/job/Senior-Designer/161776/`,
       `https://${HCL}/job/Account-Manager/1333636355/`,
@@ -204,11 +206,11 @@ describe("the reader walks a slice and keeps what it read", () => {
 describe("a stale sitemap URL follows one canonical hop", () => {
   it("reads the posting at its canonical URL and uses that as the apply URL", async () => {
     resetSitemapCachesForTests();
-    const stale = "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/";
-    const canonical = "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/135284-en_US/";
+    const stale = "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/";
+    const canonical = "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/135284-en_US/";
     const fetchImpl = (async (url: string) => {
-      if (url === "https://careers.wipro.com/robots.txt") return new Response(ROBOTS, { status: 200 });
-      if (url === "https://careers.wipro.com/sitemap.xml") return new Response(sitemap([stale]), { status: 200 });
+      if (url === "https://careers.capgemini.com/robots.txt") return new Response(ROBOTS, { status: 200 });
+      if (url === "https://careers.capgemini.com/sitemap.xml") return new Response(sitemap([stale]), { status: 200 });
       if (url === stale) return new Response(null, { status: 302, headers: { location: canonical } });
       if (url === canonical) return new Response(page("Techno Functional Consultant L2", "India", "Chennai, Tamil Nadu"), { status: 200 });
       return new Response("not found", { status: 404 });
@@ -218,10 +220,10 @@ describe("a stale sitemap URL follows one canonical hop", () => {
   });
 
   it("refuses a hop to another host or to a path that is not a posting", () => {
-    expect(canonicalJobUrl("https://careers.wipro.com/job/X/1-en_US/", WIPRO)).toBe("https://careers.wipro.com/job/X/1-en_US/");
+    expect(canonicalJobUrl("https://careers.capgemini.com/job/X/1-en_US/", WIPRO)).toBe("https://careers.capgemini.com/job/X/1-en_US/");
     expect(canonicalJobUrl("https://evil.example.com/job/X/1/", WIPRO)).toBeNull();
-    expect(canonicalJobUrl("https://careers.wipro.com/services/recruiting/v1/jobs", WIPRO)).toBeNull();
-    expect(canonicalJobUrl("https://careers.wipro.com/job/../../admin", WIPRO)).toBeNull();
+    expect(canonicalJobUrl("https://careers.capgemini.com/services/recruiting/v1/jobs", WIPRO)).toBeNull();
+    expect(canonicalJobUrl("https://careers.capgemini.com/job/../../admin", WIPRO)).toBeNull();
   });
 });
 
