@@ -43,9 +43,17 @@
 - Issues #5818, #5806; commits `72649abc8`, `ed53ef68d`; code main `6e1312a32`: `client/src/content/guides.ts:6-18,101,104,121,123,126,158,379`; `client/src/pages/trustCluster.test.tsx:120-137`; `client/src/pages/policyPages.test.tsx:275-276`; `.github/pull_request_template.md` §10/10 item 5.
 - D-153, D-088, D-086, D-434, D-437, D-085, D-515, D-200.
 
+## Re-sync (D-202, 27 Dec 2026)
+
+Re-synced from `syncedTo: D-1321` to `D-1327` (docs only; no code or behaviour change). Newer decisions checked:
+
+- **D-1327** (affects `GUIDES-comparative-claim-guard`): registers this row and its packet; its ruling matches this packet's scope, owns, guard phrases and acceptance (rule 4 in the `guides.ts` header, the seven frequency claims rewritten to evidence-only wording, the narrow lexical guard in `trustCluster.test.tsx`, no template change). No scope change.
+- **D-1322** (`SHELL-appshell-signin-return`), **D-1324** (`MONEY-check-banded-group-review-scans`), **D-1325** (`ADMIN-funnel-ask-drafted`) and **D-1326** (`MONEY-check-banded-refund-double-count`, `BANDED-refund-after-withdraw`) each name a different row and change none of this packet's copy, guard or acceptance; unaffected.
+
 ## Status
 
 - GUIDES-comparative-claim-guard: registered by CEO review (D-085, D-515 stand-in, uncovered issues focus) on `docs/ceo-review-guides-comparative-claim-20261227`; `todo`.
+- GUIDES-comparative-claim-guard: re-synced to D-1327 — DeepSeek 4.1 Flash · a8f1 — 2026-12-27 — docs only: the Re-sync section records D-1327 (registration matches this packet) and D-1322/D-1324/D-1325/D-1326 (other rows, unaffected); `syncedTo` D-1327 in `docs/plans/rows/1615-GUIDES-comparative-claim-guard.json`; no code, scope or behaviour change.
 - GUIDES-comparative-claim-guard: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · cab8 — 2026-12-27 — branch agent/queue/guides-comparative-claim-guard
 - Evidence — GUIDES-comparative-claim-guard — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · cab8 — 2026-12-27
   Branch agent/queue/guides-comparative-claim-guard @ 9bde83b52, merged with origin/main 8bac3eda2

@@ -141,6 +141,7 @@ import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
+import { registerFunnelStepRoutes } from "../funnelStepRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
 import { registerNoShowRoutes } from "../noShowRoutes";
 import { noShowBanEnabled } from "../noShowGate";
@@ -658,6 +659,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // Seeker/referrer profiles, work showcases, and shareable public profiles.
   registerAskDraftRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // FUNNEL-drawer-open: the aggregate counter the drawer reports through. Public on purpose -
+  // the cohort it exists to count is the one with no session yet (server/funnelStepRoutes.ts).
+  registerFunnelStepRoutes(app);
   registerProfileRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, getMyProfile: db.getMyProfile, updateMyProfile: db.updateMyProfile, listMyWorkItems: db.listMyWorkItems, createWorkItem: db.createWorkItem, updateWorkItem: db.updateWorkItem, deleteWorkItem: db.deleteWorkItem, getPublicProfileByHandle: db.getPublicProfileByHandle });
   // Safety reports and company suggestions intake.
   // NO-SHOW-ban (D-1141): the switch is read once, here, from server/noShowGate.ts, and both the
