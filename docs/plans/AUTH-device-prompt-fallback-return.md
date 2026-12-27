@@ -43,3 +43,4 @@ Not in scope: `devicePromptReturnTo`, `seekerSignInReturnTo`, the passkey or ref
 ## Status
 
 - AUTH-device-prompt-fallback-return: registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay) on `docs/ceo-review-device-prompt-fallback-return-20261228`; `todo`, no implementation yet.
+- AUTH-device-prompt-fallback-return: in progress — DeepSeek V4.1 Flash 1214 · b5c8 — 2026-12-28 — branch agent/queue/auth-device-prompt-fallback-return
