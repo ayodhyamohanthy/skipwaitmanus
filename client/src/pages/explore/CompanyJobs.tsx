@@ -164,14 +164,12 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     // facts, and this branch used to say the second for both. "We have not managed to look" is a lie about a board we read
     // and found empty, so a stale document in state "empty" says what the last check found and nothing more. The marker
     // above carries when that check was; this line carries what it found, and neither repeats the other.
-    body = staleCopy && staleCopy.state === "empty"
-      ? <p className="mt-4 text-g-meta text-g-ink-2">{STALE_EMPTY_LINE}</p>
-      : sourceUnverified
+    body = sourceUnverified
       ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
       : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
-      <p>{hasFilters || needle ? "No listed jobs match these filters." : staleCopy && staleCopy.state === "empty" ? STALE_EMPTY_LINE : "No jobs were returned by this careers source."}</p>
+      <p>{hasFilters || needle ? "No listed jobs match these filters." : "No jobs were returned by this careers source."}</p>
       {hasFilters || needle ? <GoalButton variant="ghost" flush onClick={clearFilters}>Clear filters</GoalButton> : null}
     </div>;
   } else {
@@ -204,6 +202,13 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
         document still inside its validity, so the only way this can render is the way it is meant to. */}
     {staleCopy?.checkedAt
       ? <p data-testid="company-jobs-stale" className="mt-2 text-g-meta text-g-ink-2">Listings last checked <GoalNum>{formatDayTime(staleCopy.checkedAt, { dateFormat: "dmy", timeZone: "Asia/Calcutta" })}</GoalNum> IST.</p>
+      : null}
+    {/* COMPANY-seo-stale-copy (owner, 27 Dec 2026): what the copy found, when it found nothing. It is said here, from the
+        document, for the same reason the marker is: the body below belongs to whichever read filled the list, and a copy we
+        hold says what our own last check found whether or not a live read answers. The empty case is not the unreadable one -
+        "we could not read" is a different sentence in the body, and this line must never stand in for it. */}
+    {staleCopy?.state === "empty" && shownJobs.length === 0
+      ? <p data-testid="company-jobs-stale-empty" className="mt-2 text-g-meta text-g-ink-2">{STALE_EMPTY_LINE}</p>
       : null}
     <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
