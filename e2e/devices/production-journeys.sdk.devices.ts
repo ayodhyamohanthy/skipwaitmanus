@@ -6,7 +6,7 @@
 // point keeps "playwright/test": it connects to the provider itself and needs no injected fixture. Both resolve to the
 // same playwright-core, and the journey module is shared.
 import { test } from "@playwright/test";
-import { runAskAndAccept, runSuspendedSignIn } from "./journeys";
+import { runAskAndAccept, runSignInTapCheck, runSuspendedSignIn } from "./journeys";
 import { parseNoShowExpectation, suspendedJourneyRequired } from "./noShowExpectation";
 
 // P0-device-no-show-state (D-1165): missing or invalid NO_SHOW_EXPECTED fails here, before any SDK page is requested.
@@ -29,6 +29,14 @@ test.describe("suspended account notice", () => {
   test.skip(!suspendedJourneyRequired(expectation), "NO_SHOW_EXPECTED=off: the suspended-account journey is skipped before an SDK page is requested");
   test("a suspended account is told the rule, the call and the appeal date", async ({ page }, info) => {
     const { failure } = await runSuspendedSignIn(page, info);
+    if (failure) throw failure;
+  });
+
+  // The primary action has to take a tap (owner, 27 Dec 2026): its own test, in the same run as the notice, so an
+  // untappable sign-in button is a red that names itself with numbers rather than a warn line a later reader skips.
+  // The notice test can still pass through its Enter fallback while this one fails.
+  test("the sign-in primary action takes a tap", async ({ page }, info) => {
+    const { failure } = await runSignInTapCheck(page, info);
     if (failure) throw failure;
   });
 });
