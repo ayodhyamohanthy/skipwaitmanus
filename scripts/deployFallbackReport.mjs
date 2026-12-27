@@ -94,6 +94,7 @@ function defaultGitReader({ env = process.env } = {}) {
 /** Default GitHub gateway: bounded read of recent main CI runs plus the first failing job/step/error line. */
 function defaultGithubReader({ env = process.env } = {}) {
   const apiUrl = env.GITHUB_API_URL || "https://api.github.com";
+  const webUrl = (env.GITHUB_SERVER_URL || "https://github.com").replace(/\/$/, "");
   const repo = env.GITHUB_REPOSITORY || "";
   const token = env.GITHUB_TOKEN;
   const client = gitHubClient({ apiUrl, repo, token });
@@ -103,7 +104,7 @@ function defaultGithubReader({ env = process.env } = {}) {
       const jobs = await client.ciJobs(run.id);
       const job = jobs.find(j => RED_CONCLUSIONS.has(j?.conclusion));
       const step = (Array.isArray(job?.steps) ? job.steps : []).find(s => RED_CONCLUSIONS.has(s?.conclusion));
-      const url = sanitizeLine(run.html_url || `${apiUrl}/repos/${repo}/actions/runs/${run.id}`);
+      const url = sanitizeLine(run.html_url || `${webUrl}/${repo}/actions/runs/${run.id}`);
       const errorLine = await firstErrorLine({ apiUrl, repo, token, runId: run.id, env });
       return {
         job: sanitizeLine(job?.name || "unknown failing job"),
