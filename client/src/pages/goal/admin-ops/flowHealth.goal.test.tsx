@@ -200,6 +200,34 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText(/top 12 of 18 verified companies/)).toBeTruthy();
   });
 
+  it("shows the all-company referrer totals from coverageSummary (D-1335)", async () => {
+    const withTotals = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 18, shownCompanies: 12, atOrAboveOneAvailable: 18, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 1, totalVerifiedReferrers: 42, totalAvailableReferrers: 27, totalPausedOrFull: 15 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: withTotals }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Verified referrers: 42 · Available now: 27 · Paused or full: 15/)).toBeTruthy();
+  });
+
+  it("prints not reported for referrer totals an older answer omits, never zero (D-1335)", async () => {
+    const older = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Verified referrers: not reported · Available now: not reported · Paused or full: not reported/)).toBeTruthy();
+  });
+
   it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
     const older = {
       ...BASELINE,
@@ -793,7 +821,7 @@ describe("activation funnel visit counts (D-937)", () => {
     renderPage(<GoalAdminFlowHealth />);
     const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
     const section = within(heading.closest("section") as HTMLElement);
-    expect(section.getByText(/Visit counts valid job-link previews; drafted is not measured server-side/)).toBeTruthy();
+    expect(section.getByText(/Visit counts valid job-link previews; drafted counts signed-in accounts that saved an ask draft in the window/)).toBeTruthy();
     const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
     expect(funnelTable.getByText("Valid job-link previews")).toBeTruthy();
     expect(funnelTable.getByText("7")).toBeTruthy();
@@ -811,6 +839,25 @@ describe("activation funnel visit counts (D-937)", () => {
     expect(section.getByText(/Counts valid job-link preview calls that reach the server, not people or page views/)).toBeTruthy();
     expect(section.getByText(/direct never means typed the URL/)).toBeTruthy();
     expect(section.getByText(/obvious crawlers are dropped/)).toBeTruthy();
+  });
+
+  it("renders the measured drafted count and its source line (ADMIN-funnel-ask-drafted, D-1325)", async () => {
+    const drafted = {
+      ...MEASURED_VISIT,
+      steps: MEASURED_VISIT.steps.map(step => step.key === "sign_in" ? { ...step, conversionPct: null }
+        : step.key === "ask_drafted" ? { ...step, measured: true, count: 4, conversionPct: 80 }
+          : step.key === "request_sent" ? { ...step, conversionPct: 100 } : step),
+    };
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: drafted }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText(/Visit counts valid job-link previews; drafted counts signed-in accounts that saved an ask draft in the window/)).toBeTruthy();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    const row = funnelTable.getByRole("row", { name: /^Drafted a request / });
+    expect(within(row).getByRole("cell", { name: "4" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "80%" })).toBeTruthy();
+    expect(funnelTable.queryByText("Not measured")).toBeNull();
   });
 
   it("keeps the not-measured visit label when an older API answer has no visitCounts", async () => {

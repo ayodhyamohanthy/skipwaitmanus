@@ -330,8 +330,13 @@ function storedLocationsOf(text: string): string[] | null {
  * The same holds for the place Ashby states in `address.postalAddress`: the stored country is the board's, not the
  * parser's, so a re-parse of the location label must not replace or clear it. Lever states the mode too, but not
  * the place, so only its mode is held.
+ *
+ * JOBS-workday-work-mode (#5730): Workday's reader derives the mode from the posting's own location label and its
+ * detail endpoint may source it further ("Remote Home-Based"), while `parseGreenhouseLocation` reads a label with
+ * no mode word as "onsite" - so the generic re-parse would rewrite a sourced Workday mode to onsite or unknown on
+ * every 304. The Workday row's mode belongs to its reader and detail endpoint, never to this re-parse.
  */
-const BOARD_STATES_MODE: ReadonlySet<string> = new Set(["ashby", "lever"]);
+const BOARD_STATES_MODE: ReadonlySet<string> = new Set(["ashby", "lever", "workday"]);
 /** Ashby states the country in `address.postalAddress`; its stored places are the board's, not the parser's. */
 const BOARD_STATES_PLACES: ReadonlySet<string> = new Set(["ashby"]);
 

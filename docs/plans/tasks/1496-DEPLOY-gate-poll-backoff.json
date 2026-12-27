@@ -1,0 +1,21 @@
+{
+  "id": "DEPLOY-gate-poll-backoff",
+  "title": "The deploy gate's product probe asks /api/companies and /api/company-seo/directory/<slug> every 10 s for up to ten minutes (up to ~60 reads of each per waiting deploy): double the wait up to a 60 s ceiling inside poll_product so a waiting deploy makes about a quarter of the requests and still finishes at the same first 200 (#5811)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-gate-poll-backoff.md",
+  "tier": 2,
+  "lane": "deploy-gate-poll-backoff",
+  "branch": "agent/queue/deploy-gate-poll-backoff",
+  "status": "done",
+  "syncedTo": "D-1332",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/deploy-cloudflare-gated.sh",
+    "scripts/deployGatedProductProbe.test.ts",
+    "docs/plans/DEPLOY-gate-poll-backoff.md",
+    "docs/plans/tasks/1496-DEPLOY-gate-poll-backoff.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, open bug issues focus; D-200, D-434, D-437, D-153), 27 Dec 2026, main 33515b00b. Issue #5811 (open, 26 Dec 2026, no labels): scripts/deploy-cloudflare-gated.sh poll_product() (:65-91) loops with sleep 10 at both wait points (:76 list branch, :86 directory branch), bounded by PRODUCT_TIMEOUT_SECONDS default 600 (:66); up to ~60 /api/companies reads and ~60 directory reads per waiting deploy against a route whose own cache lifetime is 60s. Issue corrections: the loop runs only while a deploy is in flight (bounded per deploy, not 8,640/day), and slug is rows[0] of /api/companies (skipwait today), not the source of the directory 503 load. Probe exists because /api/health/ready answered 200 while the directory route served 503 (:54-63), so the probe stays. Requested change: doubling interval (10, 20, 40, 60, then 60) asks the same question with a fraction of the requests and does not finish later when the first 200 arrives; keep one log line per attempt and keep the probe. Existing pin: scripts/deployGatedProductProbe.test.ts:13-50 (rows assertion, warm->product->promote order, version headers, rollback). No row, packet, decision or open PR names #5811 or poll_product (checked 27 Dec 2026 on main 33515b00b). Fix per packet docs/plans/DEPLOY-gate-poll-backoff.md: in poll_product only, local delay=10, sleep \"$delay\" at both wait points, then delay=$(( delay < 60 ? delay * 2 : 60 )); keep PRODUCT_TIMEOUT_SECONDS, both echo lines, the ::error:: line, probe routes, --max-time values, version header and PRODUCT_SLUG unchanged; keep every existing test and add red-first assertions over the poll_product block (no fixed sleep 10, local delay=10, both sleeps use \"$delay\", the cap line, and an executable bash check of the sequence 10 20 40 60 60). No routes, health probe, cache lifetimes, curl timeouts, REL-web-follows-api, poll_cloudflare_readiness, workflows, runtime, server, UI, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change."
+}

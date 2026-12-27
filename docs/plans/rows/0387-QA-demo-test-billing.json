@@ -1,0 +1,34 @@
+{
+  "id": "QA-demo-test-billing",
+  "title": "Only the demo seeker pays with test cards on the Chargebee TEST site from skipwait.me, with no plan or band limits, while sales stay off for everyone else (D-393)",
+  "row": "D-212",
+  "packet": "docs/plans/QA-demo-test-billing.md",
+  "tier": 1,
+  "lane": "qa-demo-test-billing",
+  "branch": "agent/queue/qa-demo-test-billing",
+  "status": "done",
+  "syncedTo": "D-395",
+  "dependsOn": [
+    "QA-sandbox-requests"
+  ],
+  "owns": [
+    "server/chargebeeEnvironment.ts",
+    "server/chargebeeApi.ts",
+    "server/bandedCheckout.ts",
+    "server/bandedCheckoutRoutes.ts",
+    "server/bandedCheckoutProvider.ts",
+    "server/chargebeeRoutes.ts",
+    "server/paymentWebhooks.ts",
+    "server/chargebeePendingReconcile.ts",
+    "server/dailyMoneyCheck.ts",
+    "server/demoTestBilling.ts",
+    "server/demoTestBilling.test.ts",
+    "server/configContract.test.ts",
+    ".env.example",
+    "src/worker.ts",
+    "docs/PAYMENTS_TEST_RUNBOOK.md",
+    "docs/plans/QA-demo-test-billing.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-393): demo accounts use the TEST site. DEMO_TEST_BILLING_ENABLED default false. Owner actions: TEST secrets via the release secrets file, TEST webhook endpoint, switch on after QA. Never a real card, never TEST for a real account.",
+  "epic": "D-212"
+}

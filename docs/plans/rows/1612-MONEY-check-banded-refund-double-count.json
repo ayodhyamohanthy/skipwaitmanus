@@ -1,0 +1,21 @@
+{
+  "id": "MONEY-check-banded-refund-double-count",
+  "title": "The daily money check's banded purchased-credit reconciliation counts a withdrawn credit's reversal row twice — once netting its debit and again as a refund — so a healthy buy → spend → withdraw balance reports banded_purchased_balance_mismatch (balance 1 but ledger expects 0) and a lost restore of 1 is masked (D-065): exclude reversal rows from the refund total",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-banded-refund-double-count.md",
+  "tier": 2,
+  "lane": "money-check-banded-refund-double-count",
+  "branch": "agent/queue/money-check-banded-refund-double-count",
+  "status": "done",
+  "syncedTo": "D-1326",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.banded.test.ts",
+    "docs/plans/MONEY-check-banded-refund-double-count.md",
+    "docs/plans/tasks/1493-MONEY-check-banded-refund-double-count.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-065, D-367, D-413 (§6.7), D-1255, D-153, D-434, D-200, D-437), 27 Dec 2026, main 66149d85ee. A banded purchased extra referral is granted as a tokenTransactions purchase row (source banded:purchased:<level>; server/bandedGrants.ts:303-316, server/groupPlanGrantStore.ts:246-251) and a spend attributes creditGrantId to the oldest purchase (server/bandedSpend.ts:100-112). A withdraw before claim (server/db.ts:4072) or unclaimed expiry (server/db.ts:4230) calls refundLedgerSpendTx (server/db.ts:4111-4163): refundBandedDebitTx restores bandedReferralBalances.purchasedRemaining +1 (server/bandedSpend.ts:163-165) and a reversal row is written kind withdrawal_refund (or expiry_refund), tokenCount +1, reversesTransactionId <spend id>, creditGrantId <purchase id> (server/db.ts:4124-4129, 4154-4155). Defect: listBandedMoneyCheckFindings step 4 (server/dailyMoneyCheck.ts:924-978) nets the debit via reversedDebits (:952-961) and then sums refunds with kind withdrawal_refund and creditGrantId IN purchaseIds without excluding reversal rows (:963-971), so the +1 withdrawal reversal is counted twice: expectedPurchased = 1 - 0 - 1 = 0 while purchasedRemaining is correctly 1 → false banded_purchased_balance_mismatch, and a lost restore (purchasedRemaining 0, expected 0) is masked. Reproduced over the real function with an in-memory drizzle fixture: returned \"banded_purchased_balance_mismatch: user #10 level mid has balance 1 but ledger expects 0\". Expiry reversals (kind expiry_refund) are not read by the refund query and already report correctly. No row or open PR covers it (board, decisions, open PRs checked 27 Dec 2026 on main 66149d85ee; MONEY-check-banded-group-scan done is paging D-1255; MONEY-check-remaining-page-scans PR #5951 is three unrelated scans; BANDED-grants done added the arithmetic). Fix per packet docs/plans/MONEY-check-banded-refund-double-count.md: exclude reversal rows (reversesTransactionId IS NOT NULL) from the refund total in listBandedMoneyCheckFindings, keeping negative revocation rows (chargebee_refund and group_plan_refund) counted; red-first tests in server/dailyMoneyCheck.banded.test.ts for healthy buy → spend → withdraw (no finding), lost restore (finding with expected 1), and expiry reversal (clean). No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
+}

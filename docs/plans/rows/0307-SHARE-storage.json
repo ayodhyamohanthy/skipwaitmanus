@@ -1,0 +1,32 @@
+{
+  "id": "SHARE-storage",
+  "title": "Persist canonical-owner quotas and hash-only revocable links",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-storage",
+  "branch": "agent/queue/share-storage-runtime",
+  "status": "done",
+  "syncedTo": "D-507",
+  "dependsOn": [
+    "SHARE-migration",
+    "SHARE-publication-migration",
+    "XP-request-role-title"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/requestShareStore.ts",
+    "server/requestShareEligibility.ts",
+    "server/requestShareStore.test.ts",
+    "server/requestShareEligibility.test.ts",
+    "e2e/request-sharing-store.e2e.ts",
+    "shared/requestSharing.ts",
+    "shared/requestSharing.test.ts",
+    "server/requestSharingContracts.test.ts",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. D-507 (Dec 10) resolves the exact-preview/original-publication gap (packet §3.1.3): add requestSharePreviewSchema, the versioned publicationDigest, create body {operationId, publicationDigest} with 409 preview_changed (no cap slot) and 400 invalid_input for a same-operation different digest, and publicationCurrent on active owner metadata; write the requestSharePublications row with its link in create's transaction and require it plus an equal current digest on every public read/resolve. Lands after SHARE-publication-migration; may build ahead on its branch. No routing, grants, money, notification, rank or activation change.",
+  "epic": "ROADMAP"
+}

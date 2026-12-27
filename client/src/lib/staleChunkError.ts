@@ -27,6 +27,20 @@ export function needsReload(error: unknown): boolean {
  * same reload instead of sitting on the error screen; the predicate lives here so both callers share one
  * definition and the boundary does not pull the lazy wrapper into its import graph.
  */
+/**
+ * WEBAPP-7V (27 Dec 2026, Mobile Safari 15.4 on /conversation/505): the predicate above is Chrome's wording. Safari
+ * says "undefined is not an object (evaluating 'e._result.default')", so on WebKit nothing matched and a stale bundle
+ * landed on the error screen instead of taking the reload - the same failure the Chrome shape was fixed for, left open
+ * on every iPhone. The three messages we actually hold are this event's, plus WEBAPP-78's and 79's, all the same form.
+ *
+ * Scoped deliberately: it requires the "(evaluating '…')" suffix AND a property access (at least one dot) inside it, so
+ * it covers a module read that came back empty without matching a bare "undefined is not an object (evaluating 'x')" -
+ * the shape a genuine bug of this family also produces. The once-per-session guard is the backstop for the residue,
+ * not the argument for the width of this pattern.
+ */
+const SAFARI_EMPTY_NAMESPACE = /^undefined is not an object \(evaluating '[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+'\)$/;
+
 export function isEmptyNamespaceRead(error: unknown): boolean {
-  return error instanceof TypeError && /Cannot read properties of undefined \(reading '/.test(error.message);
+  if (!(error instanceof TypeError)) return false;
+  return /Cannot read properties of undefined \(reading '/.test(error.message) || SAFARI_EMPTY_NAMESPACE.test(error.message);
 }

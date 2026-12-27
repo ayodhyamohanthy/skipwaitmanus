@@ -1,0 +1,19 @@
+{
+  "id": "BOARD-stuck-docs-prs",
+  "title": "32 DIRTY CEO review docs PRs are stuck behind shared-file conflicts and colliding decision IDs: merge main, re-add only each PR's own lines, renumber colliding IDs and land or close each one (D-949)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/BOARD-stuck-docs-prs.md",
+  "tier": 2,
+  "lane": "board-stuck-docs-prs",
+  "branch": "agent/queue/board-stuck-docs-prs",
+  "status": "done",
+  "syncedTo": "D-949",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/BOARD-stuck-docs-prs.md",
+    "docs/plans/tasks/1296-BOARD-stuck-docs-prs.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-949 CEO review (red/blocked/re-sync rows focus; D-200, D-085, D-515, D-509, D-434, D-153, D-437): on main 51102d20f 32 open CEO review docs PRs are mergeStateStatus DIRTY (gh pr list) and several carry a decision ID already on main (D-914 #4060, D-884 #4000, D-882 #3949, D-869 #3963, D-877 #3995/#3988/#3976, D-946 #4124, D-798 #3785, D-637 #3474) or shared with another open PR (D-925 #4082/#4075, D-871 #3974/#3973, D-881 #3999/#3884, D-878 #3992/#3968/#3700, D-930 #4057 vs #4090, D-878 in #4055). Two fresh PRs were fixed by the same review (#4119 D-944 register order, #4090 D-930 merge conflict); #4124's session is resolving its D-946 collision. PR #3919's .gitattributes merge=union is already on main (superseded, close it); PR #4055's row-files mechanism is already on main as scripts/taskRows.mjs but its D-849/D-878/D-890 and three rows are missing and its D-878 collides with #3700. Fix per packet docs/plans/BOARD-stuck-docs-prs.md: for each PR in the table merge current origin/main, take main's copy of docs/DECISIONS.md and docs/plans/assignments.json and re-add only that PR's own lines (D-920), move its decision row into ascending ID order, renumber a colliding ID to the next free ID (D-947 and D-948 are taken by open PRs #4127 and #4124; start at D-949), update the row's syncedTo, packet and task file, run scripts/registerShape.test.ts, scripts/decisionIdCheck.test.ts and node scripts/queueJsonCanonical.mjs --write, push to the PR's own branch (never force-push), and close superseded PRs with the main commit named; record the final disposition in the packet. No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/BOARD-stuck-docs-prs.md."
+}

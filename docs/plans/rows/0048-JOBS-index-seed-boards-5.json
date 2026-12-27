@@ -1,0 +1,24 @@
+{
+  "id": "JOBS-index-seed-boards-5",
+  "title": "P0: finish the Firecrawl company-by-company board discovery of larger employers on the owner's account and add the proven boards to the jobs index seed",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-index-seed-boards-5",
+  "branch": "agent/queue/jobs-index-seed-boards-5",
+  "status": "owner",
+  "syncedTo": "D-739",
+  "dependsOn": [
+    "JOBS-index-seed-boards-4"
+  ],
+  "owns": [
+    "server/jobsIndexSeedBoards.ts",
+    "server/jobsIndexSeedBoards.test.ts",
+    "docs/plans/JOBS-engine.md",
+    "scripts/jobs-discovery/**"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4. D-739: JOBS-sources-open-lists is unblocked from this row; this row stays owner-blocked on Firecrawl credits.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-606"
+}

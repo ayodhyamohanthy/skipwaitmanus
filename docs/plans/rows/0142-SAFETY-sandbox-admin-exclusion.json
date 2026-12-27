@@ -1,0 +1,25 @@
+{
+  "id": "SAFETY-sandbox-admin-exclusion",
+  "title": "Exclude sandbox reports and company suggestions from admin totals and demand votes while keeping them reviewable (D-535, D-393)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SAFETY-sandbox-admin-exclusion.md",
+  "tier": 1,
+  "lane": "safety-sandbox-admin-exclusion",
+  "branch": "agent/queue/safety-sandbox-admin-exclusion",
+  "status": "done",
+  "syncedTo": "D-535",
+  "dependsOn": [],
+  "owns": [
+    "server/db.ts",
+    "server/safetyRoutes.ts",
+    "server/safetyRoutes.test.ts",
+    "server/db.sandboxExclusion.test.ts",
+    "client/src/components/admin/adminApi.ts",
+    "client/src/pages/goal/admin/GoalAdminOverview.tsx",
+    "client/src/pages/goal/admin/GoalAdminReview.tsx",
+    "client/src/pages/goal/admin/admin.goal.test.tsx",
+    "docs/plans/SAFETY-sandbox-admin-exclusion.md"
+  ],
+  "note": "D-535, packet §2. Failing test first: listCompanySuggestionsAdmin/countCompanyDemand stops counting the fixed demo seeker's company suggestion in votes (sandbox-only QA company votes 0; sandbox + real seeker votes 1), admin report/suggestion rows expose a server-derived sandbox: true marker (listSafetyReportsAdmin/listCompanySuggestionsAdmin still include sandbox rows so QA-final-safety can dismiss/reject them), and GoalAdminOverview excludes sandbox rows from waiting/urgent counts and oldest-open-case while GoalAdminReview still lists them with a plain QA/sandbox marker. Public demand keeps excluding sandbox requests. No switch, migration, schema, money, legal, login, identity or owner change.",
+  "epic": "FINAL-open-all"
+}

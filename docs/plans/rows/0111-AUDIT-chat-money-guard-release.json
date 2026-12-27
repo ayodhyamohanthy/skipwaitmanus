@@ -1,0 +1,21 @@
+{
+  "id": "AUDIT-chat-money-guard-release",
+  "title": "Turn the chat money guard on after journeys; owner Privacy line first if automated message checks are not covered",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 1,
+  "lane": "audit-chat-money-guard-release",
+  "branch": "agent/queue/audit-chat-money-guard-release",
+  "status": "done",
+  "syncedTo": "D-538",
+  "dependsOn": [
+    "AUDIT-chat-money-guard"
+  ],
+  "owns": [
+    "shared/chatMoneyGuard.ts",
+    "server/chatMoneyGuard.test.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B4-5. Back to todo by D-530 (Dec 16 2026): the owner approved the corrected Privacy sentence and PRIVACY-chat-check-line publishes it, so this row no longer edits the policy. Flip CHAT_MONEY_GUARD_ENABLED to true after the sandbox 1280/390 conversation between the demo accounts (matching and clean messages), the one-tap report reaching the admin queue and required CI. If the code no longer matches the published sentence, correct one of them before the flip. Rollback: the constant back to false; the 24 h Sentry watch follows the flip.",
+  "epic": "GAPS-dec9"
+}

@@ -2,6 +2,7 @@
 // A throwaway clone with a bare origin, a mocked GitHub that can hold a run inside its reads (`delayMs`)
 // so two runs provably overlap, and helpers for linked worktrees, symlinks and independent clones.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -30,11 +31,11 @@ export function fixture({ delayMs = 0, throwOnCi = false, tasks = 1 }: FixtureOp
   // `tasks` lets a test start several sessions at once: each row gets its own lane and branch, so a session that
   // loses the claim race for one row has another eligible row to take.
   const ids = Array.from({ length: Math.max(1, tasks) }, (_, i) => String.fromCharCode(65 + i));
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+  writeSplit({
     version: 1, repo: "o/r",
     tasks: ids.map(id => ({ id, title: `Fixture task ${id}`, row: id, packet: "docs/plans/test.md", tier: 2, lane: id.toLowerCase(),
       branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [], syncedTo: "D-001" })),
-  }));
+  }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");

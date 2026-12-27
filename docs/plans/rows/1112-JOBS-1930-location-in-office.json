@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-1930-location-in-office.md",
+  "syncedTo": "D-632",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [
+    "JOBS-1930-location-places"
+  ],
+  "id": "JOBS-1930-location-in-office",
+  "title": "Location filter shows work-mode labels as places: In-Office (82 jobs), San Francisco - In Office (82) and Onsite (11) — normalize them in the shared parser (issue #1930)",
+  "lane": "jobs-1930-location-in-office",
+  "branch": "agent/queue/jobs-1930-location-in-office",
+  "owns": [
+    "server/jobSources/greenhouse.ts",
+    "server/jobSources/greenhouse.test.ts",
+    "docs/plans/JOBS-1930-location-in-office.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-632 CEO review (issue #1930, D-625): live GET /api/jobs/results (36,702 jobs) facets.locations includes work-mode labels as places: In-Office 82 (Cloudflare), San Francisco - In Office 82 (Hedge), Onsite 11; parseGreenhouseLocation keeps them as-is and the in-progress JOBS-1930-location-places row (D-625) covers country prefixes, > hierarchies, parenthesised qualifiers and trailing HQ/Office words but not In-Office/Onsite. Normalize: strip a trailing \"- In Office\"/\"- In-Office\"/\"In Office\"/\"In-Office\" phrase to the place (San Francisco - In Office -> San Francisco), drop a label that is only a work-mode word (In-Office, Onsite) while keeping workMode onsite, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-places row; land after it. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+}

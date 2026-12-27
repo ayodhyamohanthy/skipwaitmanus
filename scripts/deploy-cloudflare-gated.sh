@@ -63,7 +63,7 @@ node "$(dirname "$0")/build-deploy-secrets.mjs" "$secrets_file"
 # cold container that could serve the list slowly or not at all still passed this gate. Both routes are now required,
 # through the version override, so a 200 here is the new version answering and not the old one still at 100%.
 poll_product(){
-  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code ccode rows out
+  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code ccode rows out delay=10
   while (( SECONDS - start < timeout )); do
     # The list is the slowest of the three routes and the one a cold start reaches first: it has to answer 200 with
     # rows before anything else in this probe counts, because the directory route is read from it.
@@ -73,7 +73,8 @@ poll_product(){
     slug=${out#* }
     if [[ "$ccode" != 200 || "${rows:-0}" == 0 ]]; then
       echo "product probe: /api/companies HTTP=$ccode rows=${rows:-0} (waiting)"
-      sleep 10
+      sleep "$delay"
+      delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
       continue
     fi
     code=$(curl -sS -o "$secrets_dir/dir.json" -w '%{http_code}' --max-time 25 ${hdr:+-H "$hdr"} "$base/api/company-seo/directory/$slug" 2>/dev/null || echo 000)
@@ -83,7 +84,8 @@ poll_product(){
       return 0
     fi
     echo "product probe: /api/company-seo/directory/$slug HTTP=$code (waiting)"
-    sleep 10
+    sleep "$delay"
+    delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
   done
   echo "::error::The company list and a real company-jobs route did not both answer within ${timeout}s; this is the path a health check does not cover"
   return 1

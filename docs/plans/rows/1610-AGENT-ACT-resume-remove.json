@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-resume-remove",
+  "title": "An agent acting for a seeker cannot list or remove a resume attached to their referral request: DELETE /api/documents/:attachmentId is session-only and the agent resume routes list and clear only unattached uploads (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-resume-remove.md",
+  "tier": 2,
+  "lane": "agent-act-resume-remove",
+  "branch": "agent/queue/agent-act-resume-remove",
+  "status": "done",
+  "syncedTo": "D-1321",
+  "dependsOn": [],
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/db.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentRequestResumes.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-resume-remove.md",
+    "docs/plans/tasks/1492-AGENT-ACT-resume-remove.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent-readiness focus: D-443, docs/AGENT_READY.md; D-1263, D-846, D-995, D-1250, D-437, D-434, D-200), 27 Dec 2026, main 04bb4fb4c. The person can remove one attached resume from a live referral request: DELETE /api/documents/:attachmentId (server/privateReferralRoutes.ts:842-876, owner-scoped removeOwnedReferralAttachment at server/db.ts:1656-1666, storage delete, document.removed activity, request stays open; ASK-resume-remove D-1263), wired to the UI at client/src/lib/threadApi.ts:310-313 and client/src/pages/conversation/SeekerConversation.tsx:217-239 ('Remove resume'). The agent API cannot: GET/POST/DELETE /api/agent/v1/resumes (server/seekerAgentRoutes.ts:4024,4039,4081) list and clear only unattached uploads (deps.listResumes filters isNull(referralAttachments.referralRequestId), server/seekerAgentDeps.ts:418-424; deps.clearResumes at :431 calls clearUnattachedResumeUploads, server/db.ts:1640-1646), the agent request view carries only attachmentCount (shared/seekerAgents.ts:177-201 at :190; requestView server/seekerAgentRoutes.ts:1085-1108), no /api/agent/v1/requests/:requestId/resumes route exists, and agent-sent requests do carry attached resumes (server/agentSendApproval.ts:194-214 attaches the chosen or most recent resume). No row or PR covered it (board 1,603 rows on 0926ba51c; open PRs checked 27 Dec 2026 08:50 IST). Fix per packet: add GET /api/agent/v1/requests/:requestId/resumes ({ resumes: [{ id, fileName, createdAt }] } via agentResumeSchema, owner-scoped, 404 not_available for foreign/unknown request) and DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (needs send scope with a new AGENT_ERROR message; owner and request scoped; same row delete, storage delete and document.removed activity as the person route; { removed: true }; agentActLimit; audit detail request id and attachment id only), with new owner+request db helpers beside removeOwnedReferralAttachment, deps in server/seekerAgentDeps.ts, schemas in shared/seekerAgents.ts, red-first server/seekerAgentRequestResumes.test.ts, the two routes in client/public/llms.txt:66 and pinned in scripts/llmsTxt.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-ACT-resume-remove.md."
+}

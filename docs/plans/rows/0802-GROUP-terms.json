@@ -1,0 +1,23 @@
+{
+  "id": "GROUP-terms",
+  "title": "Group Plan: record the owner's single commercial answer batch without inventing discount, term or founding rules",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 3,
+  "lane": "group-terms",
+  "branch": "agent/queue/group-terms",
+  "status": "done",
+  "syncedTo": "D-413",
+  "dependsOn": [],
+  "epic": "GROUP",
+  "owns": [
+    "docs/plans/GROUP-plan-split.md",
+    "docs/plans/GROUP-bulk-oct31.md",
+    "docs/DECISIONS.md",
+    "docs/PRICING.md",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "AGENTS.md"
+  ],
+  "note": "Packet section 8. Release condition: an authenticated owner answer to institution eligibility/discount interaction including additions, payer/renewal/term and unclaimed or existing-plan handling, and founding-cap/minimum treatment, recorded before any policy activation. The recommendations are unapproved. This owner-only pricing/plan call holds payable terms and GROUP-release, not contract/store/provider/consent work. D-399 build-ahead may prepare the answer record, never invent the answer. No legal edit, runtime or provider action. D-413 (4): owner answer recorded in the register; recorded in packet §8 (done Nov 27). Group sales stay off until GROUP-release."
+}

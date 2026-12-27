@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-scorecard",
+  "title": "Weekly scorecard script the CEO review starts from (D-166)",
+  "row": "D-166",
+  "packet": "docs/plans/PROCESS-gates.md",
+  "tier": 3,
+  "lane": "process",
+  "branch": "agent/queue/process-scorecard",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "PROCESS-id-check"
+  ],
+  "note": "D-166 (2): merges by kind, untracked and unreviewed merges, lead time, reverts, blocked reports, live SHAs.",
+  "owns": [
+    "scripts/scorecard.mjs",
+    "scripts/scorecard.test.ts",
+    "docs/DELEGATION.md"
+  ]
+}

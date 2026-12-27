@@ -1,0 +1,24 @@
+{
+  "id": "PROCESS-test-integrity-dead",
+  "title": "GATE-test-integrity never runs: scripts/scope-check.mjs returns 0 before testIntegrity() since the 20 Dec gate removal, so a pull request can delete, focus, skip or thin tests and stay green",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-test-integrity-dead.md",
+  "tier": 2,
+  "lane": "test-integrity-dead",
+  "branch": "agent/queue/test-integrity-dead",
+  "status": "done",
+  "syncedTo": "D-1338",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/scope-check.mjs",
+    "scripts/test-integrity.mjs",
+    "scripts/testIntegrityCore.mjs",
+    "scripts/testIntegrity.test.ts",
+    ".github/workflows/ci.yml",
+    "docs/plans/PROCESS-test-integrity-dead.md",
+    "docs/plans/tasks/1495-PROCESS-test-integrity-dead.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, uncovered defect focus; D-212, D-370, D-1127, D-324, D-437, D-434, D-153, D-200), 27 Dec 2026, main c7fba6315. scripts/test-integrity.mjs (GATE-test-integrity, D-212; wrapper added c64258f0f, 30 Oct; row GATE-test-integrity done) says in its own header that it 'runs from scripts/scope-check.mjs, so the required typecheck job runs it, and only for a pull request' and its rules in scripts/testIntegrityCore.mjs fail a pull request that deletes or renames a test file, adds .only/.skip/.todo, lowers assertion lines, or touches pinned login/money assertions without the recorded marker. Since c24e87b28 (20 Dec, 'Remove the queue row, ownership, ten-gate and deploy-throttle gates from the merge path') scripts/scope-check.mjs main() prints 'scope-check: ownership enforcement was removed on 20 Dec 2026 (founder: speed, not gates). Passing.' and returns 0 at line 143 before 'const testIntegrityExit = await testIntegrity(); if (testIntegrityExit !== 0) return testIntegrityExit;' at lines 150-151 (reviewGate() at 146-147 and idCheck() at 148-149 sit behind the same dead return). No workflow or script calls test-integrity.mjs another way; .github/workflows/ci.yml step 'Scope check (declared file ownership)' in the required typecheck job runs node scripts/scope-check.mjs --branch and exits 0 on the removal line. The 20 Dec sweep named the queue-row, ownership, ten-gate and deploy-throttle gates and not test integrity; reviewGate was retired by D-370 and idCheck's D-PENDING refusal was superseded on 27 Dec by the owner's scheduled workflow PROCESS-decision-id-assign-converge (.github/workflows/decision-id-assign.yml, f0391cde6), leaving testIntegrity() with no replacement. The rule stays binding: AGENTS.md 'never weaken tests', DELEGATION 7.8 'Never weaken, skip or delete a test to get green', D-1127 keeps the required checks 'unchanged and not to be weakened'. No row or open PR covers it (board rows checked 27 Dec 2026 have only the done GATE-test-integrity; open PRs checked 27 Dec 2026 none). Fix per packet docs/plans/PROCESS-test-integrity-dead.md: call testIntegrity() before the ownership pass-through return in scripts/scope-check.mjs (or move the pass-through so it only skips checkBranch(), or add a pull_request step in the required typecheck job), keeping the ownership/review/ten-gate removal intact; red-first process test in scripts/testIntegrity.test.ts on a fixture clone (pull_request event, GITHUB_EVENT_PATH naming the head and PR body) where a branch deleting an assertion line or a test file fails through the scope-check.mjs CLI and a clean branch exits 0; throwaway PR proof that the required typecheck check is red with the test-integrity message and green with the test restored. No server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order change. Packet docs/plans/PROCESS-test-integrity-dead.md."
+}

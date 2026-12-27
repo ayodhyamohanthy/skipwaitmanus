@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-537",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-public-agent-read",
+  "title": "Public URLs that serve the home shell get their own HTML facts, title, canonical and JSON-LD, and /status gets JSON-LD (Agent read 0/2 on 15 public routes; D-528 audit)",
+  "tier": 2,
+  "lane": "quality-public-agent-read",
+  "branch": "agent/queue/quality-public-agent-read",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "scripts/prerender-public-pages.tsx",
+    "shared/publicRoutes.ts",
+    "functions/",
+    "client/public/"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). Plain HTTP fetch of /help, /sign-in, /guidelines, /safety, /report, /suggest-company, /for-companies, /developers, /offline, /app-states, /emails, /verify, /reviewer-sign-in, /forgot-password and /reset-password serves the home page title, canonical https://skipwait.me/ and home h1 (Agent read 0/2); /status has real content without JSON-LD (1/2). Give each public URL its own truthful title, description, canonical, HTML facts and matching JSON-LD (or keep private entry pages out of the public index while giving the URL its own title/canonical), with a plain-fetch regression test per route. No login, money, price or legal-text change."
+}

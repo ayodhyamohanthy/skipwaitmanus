@@ -1,0 +1,19 @@
+{
+  "id": "PICKER-landing-wait-fallthrough",
+  "title": "Offer eligible disjoint work before returning a landing-slot wait",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-landing-wait-fallthrough.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-landing-wait-fallthrough",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "PICKER-landed-marker-continuity"
+  ],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskLandingWaitFallthrough.test.ts"
+  ],
+  "note": "Registration only; normal picker assignment after dependencies. No implementation or completion asserted by registration; no cleanup, release, activation or policy change."
+}

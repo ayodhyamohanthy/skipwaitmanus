@@ -1,0 +1,26 @@
+{
+  "id": "GROUP-delegation",
+  "title": "Group Plan: candidate-only scoped and revocable permission lets the buyer draft and propose referrals",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-delegation",
+  "branch": "agent/queue/group-delegation",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-claim"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanDelegation.ts",
+    "server/groupPlanDelegation.test.ts",
+    "server/groupPlanDelegationRoutes.ts",
+    "server/groupPlanDelegationRoutes.test.ts",
+    "shared/groupPlan.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.8 and 4.5 changeable assumption under D-200/D-141: candidate approves every send, buyer only drafts/proposes. Bind group/buyer/candidate/scope/expiry/revision, immediate revocation; paid seat is not consent or document access. Cross-buyer, revoked/regranted/expired/suspended and response-field privacy tests. No API key, impersonation, auto-send or purchase scope. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

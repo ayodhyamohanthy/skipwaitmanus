@@ -1,0 +1,32 @@
+{
+  "id": "AUDIT-referrer-code-help",
+  "title": "Sign-in code screens (seeker and referrer): resend with a 30 s countdown and a 'sent again' line, spam/quarantine hint, honest contact step, shared with /verify",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-email-code.md",
+  "tier": 1,
+  "lane": "audit-referrer-code-help",
+  "branch": "agent/queue/audit-referrer-code-help",
+  "status": "done",
+  "syncedTo": "D-518",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+    "client/src/pages/goal/sign-in/",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/components/goal/",
+    "docs/plans/GAPS-dec9.md",
+    "docs/plans/P0-email-code.md",
+    "client/src/components/verify/verifyApi.ts",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "server/db.ts",
+    "server/signInCodeFunnel.ts",
+    "server/signInCodeFunnel.test.ts",
+    "shared/signInCodeFunnel.ts",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green. D-516: server runtime repair #2459 merged as 359da08dbf, so the implementation dependency is satisfied and this UI row has no dependency on the remaining P0 delivery acceptance. Preserve #2460's identical dependency correction; retain the loginRule.test.tsx and signIn.test.tsx pins. D-490 A3 built: shared GoalCodeHelp (resend countdown, sent-again line, 429 plain seconds, spam hint, support link) on referrer/seeker code screens and /verify; signInCodes funnel from existing auth events on admin flow health. Focused tests pass; live browser/paid-email proof unverified.",
+  "epic": "GAPS-dec9"
+}

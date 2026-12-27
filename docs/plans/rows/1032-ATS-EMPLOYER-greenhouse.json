@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ATS-employer-submit.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [
+    "ATS-EMPLOYER-contracts"
+  ],
+  "id": "ATS-EMPLOYER-greenhouse",
+  "title": "Greenhouse Harvest v3 submit adapter: verified work email to referrer_id, job lookup, candidate/application create with referrer_id and source, idempotent retry and reconciliation (D-179, D-553)",
+  "lane": "ats-employer-greenhouse",
+  "branch": "agent/queue/ats-employer-greenhouse",
+  "owns": [
+    "server/atsGreenhouse.ts",
+    "server/atsGreenhouse.test.ts",
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Build row split from ATS-employer-submit (D-179, D-553). Harvest v3 adapter per the design: OAuth Bearer token, minimal scopes (candidates:create, applications:create, referrers:list, users:list, user_emails:list, jobs:list, sources:list; referrers:create only if employer agreement allows outside referrers), exact verified-work-email match to a single referrer/user, POST /v3/candidates or /v3/applications with referrer_id and source_id, closed errors for 401/403/404/409/422/429/5xx, stored-id retry and reconciliation. Fixture tests only; no live call, external referrer by name or spending.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

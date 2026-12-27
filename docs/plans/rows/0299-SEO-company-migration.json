@@ -1,0 +1,24 @@
+{
+  "id": "SEO-company-migration",
+  "title": "Add and verify migration-first public company SEO snapshot storage (v1, D-426/D-430)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEO-company-pages.md",
+  "tier": 1,
+  "lane": "seo-company-migration",
+  "branch": "agent/queue/seo-company-migration",
+  "status": "done",
+  "syncedTo": "D-435",
+  "dependsOn": [
+    "SEO-company-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/0133_company_seo_snapshots.sql",
+    "e2e/company-seo-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/DEPLOY.md",
+    "docs/plans/SEO-company-pages.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "0133_company_seo_snapshots.sql reserved against current main/open origin paths. Packet section 4.3 locks the additive cache, durable refresh counter and nullable successful-publication tuple; no backfill/business rewrite or activation. Real-MySQL empty/existing/replay/partial/drift and production checksum proof precede backend models or schema-dependent landing.",
+  "epic": "ROADMAP"
+}

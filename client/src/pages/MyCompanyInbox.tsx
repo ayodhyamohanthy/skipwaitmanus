@@ -254,6 +254,9 @@ export default function MyCompanyInbox() {
     setWorking(true); setError("");
     const accepted = (outcome: ConfirmedAcceptance) => {
       setPassOpen(false); setAcceptOpen(false); setAttested(false); setVouch(null); setSelectedId(null); setPreview(null);
+      // QUEUE-decided-row-gone: the decided request leaves the list in the same render as the selection, so a stale
+      // row can never be re-selected and asked for a preview it is no longer allowed to have (that read is a 404).
+      setRequests(rows => rows.filter(row => row.id !== requestId));
       setNotice(acceptedNotice(outcome, vouch));
       // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
       notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`);
@@ -268,6 +271,10 @@ export default function MyCompanyInbox() {
         throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
       }
       setPassOpen(false); setSelectedId(null); setPreview(null);
+      // QUEUE-decided-row-gone: the declined row leaves the list immediately. Without this it stays clickable until
+      // the inbox refresh lands, and re-selecting it fetches a preview the server correctly refuses with 404 - which
+      // showed the referrer "We could not load this request. Try again before deciding" right after a successful pass.
+      setRequests(rows => rows.filter(row => row.id !== requestId));
       setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null ? "Declined. The job seeker sees the rule you named - never your name." : "Passed privately. The job seeker gets a short private note - never your name.");
       await loadInbox();
     } catch (reason) {
