@@ -50,4 +50,4 @@
 
 ## Status
 
-- DEPLOY-web-api-target-chase: todo — registered by CEO review (D-085, D-515 stand-in), 28 Dec 2026, origin/main `7b3bc14c3`; no implementation yet.
+- DEPLOY-web-api-target-chase: done — DeepSeek V4.1 Flash · 6211 — 2026-12-28 — branch agent/queue/deploy-web-api-target-chase: no code change needed — the described target chase is already fixed on `main` by PR #6240 (`68ebe73467`, merged 2026-12-27T21:49Z, before D-1461 registered this row at 22:25Z against stale main `7b3bc14c3`): `scripts/rollbackTarget.mjs web-target` now targets the commit the live API runs (`REL-web-follows-api-exactly`), so the web target equals the live API commit and `api-wait-needed` is false by construction; shipped `scripts/rollbackTarget.test.ts` + `scripts/deployWebCatchUp.test.ts` 82/82 pass on merged main (incl. "writes the commit the live API runs" and "refuses an API commit the served page does not descend from"); live converged web/API `47ba2763e` (read 22:43Z); no runtime or owner decision changed.
