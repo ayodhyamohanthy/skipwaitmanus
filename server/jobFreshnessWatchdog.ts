@@ -107,7 +107,8 @@ export type WatchdogStateRecord = { at: Date; state: WatchdogStreakState };
 export type JobFreshnessAlertNote =
   | { newestPostedAt: string | null }
   | { sources: ReadonlyArray<{ id: number; provider: string; boardToken: string; failedSyncs: number; lastFetchedAt: string | null }> }
-  | { emptySources: ReadonlyArray<{ id: number; provider: string; boardToken: string; emptySyncs: number; lastCount: number | null; lastFetchedAt: string | null; verifiedAt: string | null }> };
+  | { emptySources: ReadonlyArray<{ id: number; provider: string; boardToken: string; emptySyncs: number; lastCount: number | null; lastFetchedAt: string | null; verifiedAt: string | null }> }
+  | { retiredRows: ReadonlyArray<{ id: number; provider: string; boardToken: string; openRows: number; reason: "refused" | "withdrawn" }> };
 
 export type JobFreshnessWatchdogStore = {
   /** The newest open catalog job's board posting time (publishedAt), or null when there is none. */
