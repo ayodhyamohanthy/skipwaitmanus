@@ -43,3 +43,4 @@ Not in scope: `.github/workflows/release-verify.yml`, the incident template, the
 ## Status
 
 - REL-smoke-404-resource: registered by CEO review (D-085, D-515 stand-in, open bug/incident issues focus) on `docs/ceo-review-rel-smoke-404-resource-20261228`; `todo`, no implementation yet.
+- REL-smoke-404-resource: in progress — DeepSeek V4.1 Flash · 820e — 2026-12-28 — branch agent/queue/rel-smoke-404-resource
