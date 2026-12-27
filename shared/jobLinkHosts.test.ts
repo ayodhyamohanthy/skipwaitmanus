@@ -2,7 +2,7 @@
 // application form one path segment below it. The catalog stores the posting page; a pasted link in
 // either form, and a row still holding the form until the next hourly sync, name the same job.
 import { describe, expect, it } from "vitest";
-import { canonicalJobApplyUrl, jobApplyUrlCounterpart, permittedJobBoardFromUrl, sameJobApplyUrl } from "./jobLinkHosts";
+import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl, sameJobApplyUrl, smartRecruitersJobLinkFromUrl } from "./jobLinkHosts";
 
 const ASHBY_POSTING = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
 const LEVER_POSTING = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
@@ -88,6 +88,50 @@ describe("permittedJobBoardFromUrl job identity", () => {
     expect(permittedJobBoardFromUrl("https://jobs.ashbyhq.com/zapier/b942f43e/extra")).not.toHaveProperty("externalId");
     expect(permittedJobBoardFromUrl("https://jobs.lever.co/palantir/abc/extra")).not.toHaveProperty("externalId");
     expect(permittedJobBoardFromUrl("https://job-boards.greenhouse.io/anthropic/jobs/5514560008/extra")).not.toHaveProperty("externalId");
+  });
+});
+
+// START-smartrecruiters-preview (D-1296): the preview answers a catalog-held SmartRecruiters link
+// from the verified catalog row by board token + numeric posting id; the host stays forbidden and
+// is never fetched.
+describe("smartRecruitersJobLinkFromUrl", () => {
+  it("reads the board token and numeric posting id from jobs and careers hosts", () => {
+    expect(smartRecruitersJobLinkFromUrl("https://jobs.smartrecruiters.com/BoschGroup/744000169037209")).toEqual({
+      provider: "smartrecruiters", boardToken: "BoschGroup", externalId: "744000169037209",
+    });
+    expect(smartRecruitersJobLinkFromUrl("https://careers.smartrecruiters.com/BoschGroup/744000169037209")).toEqual({
+      provider: "smartrecruiters", boardToken: "BoschGroup", externalId: "744000169037209",
+    });
+  });
+
+  it("ignores an optional trailing slug, query and fragment after the numeric id", () => {
+    expect(smartRecruitersJobLinkFromUrl("https://jobs.smartrecruiters.com/BoschGroup/744000169037209-some-slug")).toMatchObject({
+      provider: "smartrecruiters", boardToken: "BoschGroup", externalId: "744000169037209",
+    });
+    expect(smartRecruitersJobLinkFromUrl("https://jobs.smartrecruiters.com/BoschGroup/744000169037209/some-slug?oga=true#apply")).toMatchObject({
+      provider: "smartrecruiters", boardToken: "BoschGroup", externalId: "744000169037209",
+    });
+  });
+
+  it.each([
+    "https://jobs.smartrecruiters.com/BoschGroup",
+    "https://jobs.smartrecruiters.com/BoschGroup/not-a-number",
+    "https://jobs.smartrecruiters.com/BoschGroup/744000169037209/extra/more",
+    "https://careers.smartrecruiters.com/744000169037209",
+    "https://www.smartrecruiters.com/BoschGroup/744000169037209",
+    "https://jobs.smartrecruiters.com/?q=engineer",
+    "https://nvidia.wd5.myworkdayjobs.com/en-US/acme/job/1",
+    "https://www.linkedin.com/jobs/view/4446365088/",
+    "https://www.indeed.com/viewjob?jk=123",
+    "not a url",
+  ])("returns null for %s", value => {
+    expect(smartRecruitersJobLinkFromUrl(value)).toBeNull();
+  });
+
+  it("keeps the SmartRecruiters host forbidden and out of the permitted board parser", () => {
+    expect(isForbiddenJobLinkHost("jobs.smartrecruiters.com")).toBe(true);
+    expect(isForbiddenJobLinkHost("careers.smartrecruiters.com")).toBe(true);
+    expect(permittedJobBoardFromUrl("https://jobs.smartrecruiters.com/BoschGroup/744000169037209")).toBeNull();
   });
 });
 

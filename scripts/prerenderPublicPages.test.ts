@@ -222,13 +222,29 @@ describe("crawlable landing and public snapshots", () => {
     expect(help.markup).not.toMatch(/credit/i);
   });
 
-  it("describes /explore with the launch companies the page lists, and links every company page", () => {
+  // EXPLORE-snapshot-copy (D-1280): the first paint of /explore and /explore?q=... is the
+  // current goal UI copy ("Get referred."), not the old Kit heading, and its tab title is
+  // the one the live page sets ("Find a referral"), so neither changes on hydration.
+  it("describes /explore with the current goal copy, keeps every company page linked, and drops the old Kit copy", () => {
     const explore = publicSnapshots().find(snapshot => snapshot.route === "/explore")!;
-    const names = new Intl.ListFormat("en-US", { type: "conjunction" }).format(LAUNCH_COMPANY_SEED.map(company => company.name));
-    expect(explore.description).toBe(`Request a referral at ${names}.`);
-    expect(explore.markup).toContain("<h1>Where would you love to work next?</h1>");
+    const entry = route("/explore");
+    expect(entry.title).toBe("Find a referral");
+    expect(explore.title).toBe("Find a referral");
+    expect(explore.description).toBe(entry.description);
+    expect(explore.description).not.toContain("Wipro, Neutrinos, TCS, and Merkle");
+    expect(explore.markup).toContain("<h1>Get referred.</h1>");
+    expect(explore.markup).toContain("Ask a verified employee. Your name and resume stay private until they accept.");
+    expect(explore.markup).toContain("Search a job title, a company or paste a job link.");
+    expect(explore.markup).toContain('placeholder="Job title, company or job link"');
+    expect(explore.markup).not.toContain("Where would you love to work next?");
+    expect(explore.markup).not.toContain("Start with a company.");
+    expect(explore.markup).not.toContain("Explore companies");
     for (const company of LAUNCH_COMPANY_SEED) expect(explore.markup).toContain(`href="/explore/${company.slug}"`);
+    expect(explore.markup).toContain('href="/refer"');
     expect(landingSnapshot(policyLinks)).toContain('href="/explore"');
+    const html = renderPublicPage(template, entry, explore.markup);
+    expect(html).toContain("<title>Find a referral — skipwait.me</title>");
+    expect(html).toContain(`<meta name="description" content="${entry.description}" />`);
   });
 
   // WALL-front (D-568 (3)(d), D-569): the wall snapshot is the curl-readable Referrals offered page.
