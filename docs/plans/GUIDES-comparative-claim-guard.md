@@ -46,3 +46,4 @@
 ## Status
 
 - GUIDES-comparative-claim-guard: registered by CEO review (D-085, D-515 stand-in, uncovered issues focus) on `docs/ceo-review-guides-comparative-claim-20261227`; `todo`.
+- GUIDES-comparative-claim-guard: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · cab8 — 2026-12-27 — branch agent/queue/guides-comparative-claim-guard
