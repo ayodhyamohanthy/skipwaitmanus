@@ -7,7 +7,7 @@
   "lane": "admin-supply-reading-totals",
   "branch": "agent/queue/admin-supply-reading-totals",
   "status": "todo",
-  "syncedTo": "D-1330",
+  "syncedTo": "D-1332",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

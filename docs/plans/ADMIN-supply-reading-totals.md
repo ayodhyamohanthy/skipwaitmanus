@@ -1,6 +1,6 @@
 # ADMIN-supply-reading-totals: the D-064 weekly reading's "Verified" and "Available now" columns have no total in the admin baseline or the Monday supply email
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [D-1330](../decisions/D-1330.md) · `agent/queue/admin-supply-reading-totals` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [D-1332](../decisions/D-1332.md) · `agent/queue/admin-supply-reading-totals` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Every Monday the founder fills the D-064 tracker's `Verified` and `Available now` columns — outside referrers verified, and referrers available now — from the admin flow-health panel (`docs/SUPPLY_SPRINT.md:166,187-189`). The panel shows per-company rows only for the top 12 companies and counts of companies with 1+ / 2+ / 3+ available referrers; the Monday supply email prints `Verified companies: N` (a count of companies, not referrers). Once more than 12 companies have a verified referrer, neither column can be read from the product, so the founder's weekly supply reading is incomplete or has to be added by hand.
 
@@ -42,8 +42,8 @@
 
 - `docs/SUPPLY_SPRINT.md:166,187-189`; `shared/flowBaseline.ts:58-66,323`; `server/flowBaseline.ts:207,212-220`; `server/flowBaseline.test.ts:171-191,218,242,794`; `server/flowBaselineEmail.ts:17-25`; `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:49,59-70`; `docs/plans/ADMIN-supply-reading-email.md` ("Not in scope").
 - Live 27 Dec 2026: `GET https://skipwait.me/api/companies?limit=1000` (875 companies); `GET https://skipwait.me/api/admin/flow-health` 403 signed out.
-- D-1330, D-064, D-018, D-153, D-437, D-434, D-200, D-085, D-515, D-729, D-799, D-805, D-1219.
+- D-1332, D-064, D-018, D-153, D-437, D-434, D-200, D-085, D-515, D-729, D-799, D-805, D-1219.
 
 ## Status
 
-- ADMIN-supply-reading-totals: todo — registered by CEO review (D-1330) on 27 Dec 2026; no build yet.
+- ADMIN-supply-reading-totals: todo — registered by CEO review (D-1332) on 27 Dec 2026; no build yet.
