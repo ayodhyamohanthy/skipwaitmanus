@@ -237,13 +237,23 @@ test("directory lookup serves sourced jobs, honest other states and the eligible
   // no-store, never a healthy empty list and no longer the 503 apology that fired 83 alerts between 17 and 22 Dec.
   // The document is still state "unavailable", indexable false and total null, so a thin page is countable in our
   // own logs and can never pass for a real one. Only a directory read that throws is still a 503, pinned below.
-  for (const path of [`/api/company-seo/directory/${slugs.failing}`, `/api/company-seo/directory/${slugs.stale}`, `/api/company-seo/directory/${slugs.expired}`]) {
+  for (const path of [`/api/company-seo/directory/${slugs.failing}`, `/api/company-seo/directory/${slugs.stale}`]) {
     const unavailable = await request.get(path);
     expect(unavailable.status()).toBe(200);
     expect(unavailable.headers()["cache-control"]).toBe("no-store");
     expect(unavailable.headers()["retry-after"]).toBeUndefined();
     expect(await unavailable.json()).toMatchObject({ state: "unavailable", jobs: [], total: null, indexable: false });
   }
+
+  // COMPANY-seo-stale-copy (owner, 27 Dec 2026): the expired slug has a stored copy, and a copy we hold is the page we
+  // serve. It answers as a document with its jobs, marked as past its validity and never indexable, and it is still
+  // no-store - the apology is only for a company we genuinely have nothing for.
+  const expired = await request.get(`/api/company-seo/directory/${slugs.expired}`);
+  expect(expired.status()).toBe(200);
+  expect(expired.headers()["cache-control"]).toBe("no-store");
+  const expiredDocument = companySeoDocumentSchema.parse(await expired.json());
+  expect(expiredDocument).toMatchObject({ state: "ready", listingsStale: true, indexable: false });
+  expect(JSON.stringify(expiredDocument)).toContain(`Expired Role ${suffix}`);
 
   // The stored worldwide document serves its own source-backed job and canonical path.
   const worldwide = await request.get(`/api/company-seo/worldwide/${domains.worldwide}`);
@@ -373,10 +383,21 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
   await expect(page.getByText("No listed jobs were found in the latest careers-source check.")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 
-  for (const slug of [slugs.failing, slugs.stale, slugs.expired]) {
+  for (const slug of [slugs.failing, slugs.stale]) {
     await page.goto(`/explore/${slug}`);
     await expect(page.getByText("We couldn’t check the careers sources. This does not mean there are no jobs.")).toBeVisible();
     await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
   }
+
+  // COMPANY-seo-stale-copy: the expired door is no longer an apology. The copy we hold is served with its jobs and
+  // says when they were last checked, still noindex and still with a way forward - no dead end.
+  await page.goto(`/explore/${slugs.expired}`);
+  await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.expired}` })).toBeVisible();
+  // COMPANY-seo-stale-copy: the marker comes from the document, not from whichever read filled the list, so a door
+  // serving an expired copy says when its listings were last checked. The schema refuses this marker on a document
+  // still inside its validity, so a current page cannot carry it.
+  await expect(page.getByTestId("company-jobs-stale")).toContainText("Listings last checked");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
+  await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
 });

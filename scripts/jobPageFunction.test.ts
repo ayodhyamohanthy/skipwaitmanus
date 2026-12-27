@@ -97,6 +97,26 @@ describe("functions/jobs/[id]", () => {
     expect(posting.baseSalary).toMatchObject({ "@type": "MonetaryAmount", currency: "USD", value: { minValue: 1000, maxValue: 2000, unitText: "MONTH" } });
   });
 
+  it("puts the posting's own description in JobPosting.description once the full description is available", async () => {
+    const description = {
+      state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [
+        { type: "heading", level: 3, text: "Company Description" },
+        { type: "paragraph", text: "Welcome to Bosch </script><script>alert(1)</script>." },
+        { type: "list", ordered: false, items: ["Own supply chain activities", "Manage order processing"] },
+      ],
+    };
+    const { ctx } = context("91-senior-software-engineer", { description: new Response(JSON.stringify(description), { status: 200 }) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    expect(ld).not.toBeNull();
+    expect(ld?.[1]).not.toContain("<");
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    expect(posting.description).toBe("Company Description\n\nWelcome to Bosch </script><script>alert(1)</script>.\n\nOwn supply chain activities\nManage order processing");
+    expect(posting.description).not.toContain("Read the full description on");
+  });
+
   it("carries the employee work-email invitation on a job page with no referrer and with referrers", async () => {
     const { ctx } = context("91-senior-software-engineer");
     const html = await (await run(ctx)).text();
@@ -378,6 +398,56 @@ describe("functions/jobs/[id]", () => {
     expect(html.indexOf(preloads)).toBeLessThan(html.indexOf("</head>"));
     expect(html).toContain("<h1>Senior Software Engineer</h1>");
     expect(html).toContain("Own the payments ledger end to end.");
+  });
+
+  // PERF-jobs-description-cache: the read is bounded at 2s, and one load in twenty used to be served with no
+  // description at all (19 of 20 carried it, 1 did not). The last good answer for the URL is served instead.
+  it("serves the last good description when this read fails, instead of a page without one", async () => {
+    const copies = new Map<string, Response>();
+    vi.stubGlobal("caches", { default: {
+      match: async (request: Request) => copies.get(String(request.url))?.clone(),
+      put: async (request: Request, response: Response) => { copies.set(String(request.url), response); },
+    } });
+    const payload = {
+      state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [
+        { type: "heading", level: 2, text: "About the role" },
+        { type: "paragraph", text: "Build reliable systems and keep them right." },
+      ],
+    };
+    const first = await run(context("91-senior-software-engineer", { description: new Response(JSON.stringify(payload), { status: 200 }) }).ctx);
+    expect(await first.text()).toContain("About the role");
+    const second = await run(context("91-senior-software-engineer", { description: "throw" }).ctx);
+    const html = await second.text();
+    expect(html).toContain("About the role");
+    expect(html).toContain("data-skipwait-job-description");
+  });
+
+  // PERF-jobs-description-read-counter: the page reports where its own description came from, and forwards the
+  // API's cache outcome and read time, so a load that had to wait can be told from a load that did not.
+  it("reports where this page's description came from, and forwards the API's cache outcome and read time", async () => {
+    const payload = {
+      state: "available", jobId: 91, companyName: "Acme", sourceUrl: "https://careers.example.test/jobs/91",
+      readAt: "2026-12-10T08:00:00.000Z", expiresAt: "2026-12-10T08:15:00.000Z",
+      blocks: [{ type: "paragraph", text: "Build reliable systems." }],
+    };
+    const { ctx } = context("91-senior-software-engineer", {
+      description: new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "x-skipwait-description-cache": "miss", "x-skipwait-description-ms": "2140" },
+      }),
+    });
+    const response = await run(ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-description-source")).toBe("api");
+    expect(response.headers.get("x-skipwait-description-cache")).toBe("miss");
+    expect(response.headers.get("x-skipwait-description-ms")).toBe("2140");
+
+    const failed = await run(context("91-senior-software-engineer", { description: "throw" }).ctx);
+    expect(failed.headers.get("x-skipwait-description-source")).toBe("none");
+    expect(failed.headers.get("x-skipwait-description-cache")).toBeNull();
+    expect(failed.headers.get("x-skipwait-description-ms")).toBeNull();
   });
 
   it("keeps the snippet and no invented text when the description is unavailable, wrong or unreadable", async () => {
