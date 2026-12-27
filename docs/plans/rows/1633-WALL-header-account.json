@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "wall-header-account",
   "branch": "agent/queue/wall-header-account",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1376",
   "dependsOn": [],
   "epic": "ROADMAP",
