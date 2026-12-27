@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-catalog-seed-one-helper",
   "branch": "agent/queue/jobs-catalog-seed-one-helper",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1299",
   "dependsOn": [],
   "owns": [

@@ -40,6 +40,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { hasPrefetchedQueue, takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { referDoorHref } from "@/lib/referrerSignIn";
+import { referDoorRequestId } from "@shared/referDoorArrival";
 // PERF-phone-budget-2500-next: the review-pane panels (pre-accept question, rules review, vouch evidence) are
 // only for a selected request; loading them on demand keeps their chunks out of the queue's first-paint graph.
 const PostRulesReview = lazy(() => import("@/components/opportunities/PostRulesReview").then(module => ({ default: module.PostRulesReview })));
@@ -116,7 +117,12 @@ function decisionDue(item: QueueItem, nowMs: number): string | null {
 
 export default function MyCompanyInbox() {
   const [, go] = useLocation();
-  const requestedId = Number(new URLSearchParams(useSearch()).get("request"));
+  const requestParam = new URLSearchParams(useSearch()).get("request");
+  const requestedId = Number(requestParam);
+  // REFER-queue-request-return (D-1356): a signed-out /queue?request=<n> keeps that request through
+  // the door and the passkey sign-in; a missing or invalid request keeps today's plain /queue.
+  const requestedGateId = referDoorRequestId(requestParam);
+  const gateReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
   const { isLoaded, isSignedIn, getToken } = useAuth();
   // D-838: a device whose last confirmed sign-in was a referrer passkey leads with the passkey here.
   // PERF-phone-budget-2500-next: loaded only on the signed-out branch, so a signed-in referrer queue does
@@ -355,9 +361,9 @@ export default function MyCompanyInbox() {
       {/* D-838: a referrer passkey device leads with the passkey; the work-email action is its outline fallback. */}
       <div className="flex flex-wrap items-center gap-3 px-5 pb-6 max-gdesk:px-4">
         <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
-          <a href={referDoorHref("/queue")}>Use company email</a>
+          <a href={referDoorHref(gateReturnTo)}>Use company email</a>
         </GoalButton>
-        {isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} /></Suspense> : null}
+        {isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo={gateReturnTo} primary={passkeyLeads} /></Suspense> : null}
       </div>
     </>
   );

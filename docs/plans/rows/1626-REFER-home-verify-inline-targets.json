@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-home-verify-inline-targets",
   "branch": "agent/queue/refer-home-verify-inline-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1360",
   "dependsOn": [],
   "epic": "ROADMAP",
