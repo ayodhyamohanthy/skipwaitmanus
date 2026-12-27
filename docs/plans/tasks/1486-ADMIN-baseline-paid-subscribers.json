@@ -7,7 +7,7 @@
   "lane": "admin-baseline-paid-subscribers",
   "branch": "agent/queue/admin-baseline-paid-subscribers",
   "status": "todo",
-  "syncedTo": "D-1310",
+  "syncedTo": "D-1315",
   "dependsOn": [],
   "owns": [
     "server/flowBaseline.ts",

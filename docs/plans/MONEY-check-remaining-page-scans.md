@@ -58,4 +58,4 @@ The same defect class was fixed for `listUnmatchedRefunds` by D-803 (`:182-211`,
 
 ## Status
 
-- MONEY-check-remaining-page-scans: todo — registered by CEO review (D-085; money and funnel numbers focus) on 27 Dec 2026, main `f65fbc957`; D-1309.
+- MONEY-check-remaining-page-scans: todo — registered by CEO review (D-085; money and funnel numbers focus) on 27 Dec 2026, main `f65fbc957`; D-1314.
