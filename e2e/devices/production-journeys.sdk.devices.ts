@@ -25,10 +25,5 @@ test("seeker asks for a referral and the referrer accepts it", async ({ page }, 
 
 // NO-SHOW-ban (D-1141, D-1165): the same third journey on Android Chrome. When the switch is off, skip
 // only this test at describe level, before an extra device or an SDK page is requested.
-test.describe("suspended account notice", () => {
-  test.skip(!suspendedJourneyRequired(expectation), "NO_SHOW_EXPECTED=off: the suspended-account journey is skipped before an SDK page is requested");
-  test("a suspended account is told the rule, the call and the appeal date", async ({ page }, info) => {
-    const { failure } = await runSuspendedSignIn(page, info);
-    if (failure) throw failure;
-  });
-});
+// QA-device probe branch: the suspended-notice journey is removed here, not skipped, so this run cannot spend
+// device minutes on a provisioning red (#6057). Main keeps the test; this branch exists to answer the queue-tap question.
