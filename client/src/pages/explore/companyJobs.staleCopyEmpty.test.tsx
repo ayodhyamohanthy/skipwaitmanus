@@ -32,7 +32,7 @@ vi.mock("wouter", () => ({
   useRoute: () => [true, { slug: "example-works" }],
 }));
 
-const company: Pick<PublicCompany, "slug" | "name" | "referrerPresence"> = { slug: "example-works", name: "Example Works", referrerPresence: "unknown" };
+const company: Pick<PublicCompany, "slug" | "name" | "referrerPresence"> = { slug: "example-works", name: "Example Works", referrerPresence: "none" };
 
 // Minimal fixture: only the fields the component reads are populated. It is a rendering fixture, not a schema case -
 // the schema's own accept/reject rules are covered in shared/companySeo.test.ts.
