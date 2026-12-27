@@ -63,4 +63,4 @@ No other files are in this row. The panel copy and `shared/flowBaseline.ts`'s `s
 
 ## Status
 
-- ADMIN-baseline-paid-subscribers: todo — registered by CEO review (D-085, money and funnel numbers focus), 27 Dec 2026, main `91dc60d58`; supersedes the unlanded D-1271 registration in PR #5631.
+- ADMIN-baseline-paid-subscribers: in progress — DeepSeek V4.1 Flash 1214 Free · 312e — 2026-12-27 — branch agent/queue/admin-baseline-paid-subscribers.
