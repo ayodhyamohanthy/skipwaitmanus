@@ -21,6 +21,13 @@ function siteOrigin(): string {
 }
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
+declare global {
+  interface Window {
+    /** What the first applySeo call on this document resolved and wrote for the document language. */
+    __swDocumentLang?: { path: string; locationPath: string; routeLang: string | null; locationLang: string | null; wrote: string; at: number };
+  }
+}
+
 export interface SeoInput {
   title?: string;
   fullTitle?: string;
@@ -101,8 +108,16 @@ export function applySeo(input: SeoInput) {
   // declared itself English after hydration while /hi kept its own language because its caller passes the route.
   // A path that does not resolve is not evidence of English: the location the browser is actually on is, and only
   // when that resolves to nothing too does the person's own language choice apply.
-  const declaredLang = publicRoute(path)?.lang ?? publicRoute(location.pathname)?.lang;
-  document.documentElement.lang = declaredLang ?? getLanguage();
+  const routeLang = publicRoute(path)?.lang ?? null;
+  const locationLang = publicRoute(location.pathname)?.lang ?? null;
+  const declaredLang = routeLang ?? locationLang;
+  const wroteLang = declaredLang ?? getLanguage();
+  document.documentElement.lang = wroteLang;
+  // I18N-lang-hydration (owner, 27 Dec 2026): what this writer resolved and what it wrote, kept on the page so the
+  // next person can read it from a live document instead of guessing which of the two writers moved the attribute.
+  if (typeof window !== "undefined" && !window.__swDocumentLang) {
+    window.__swDocumentLang = { path, locationPath: location.pathname, routeLang, locationLang, wrote: wroteLang, at: Date.now() };
+  }
   document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
   for (const item of hreflangFor(path) ?? []) {
     const link = document.createElement("link");
