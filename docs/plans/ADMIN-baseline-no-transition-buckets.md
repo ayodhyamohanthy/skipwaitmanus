@@ -1,6 +1,6 @@
 # ADMIN-baseline-no-transition-buckets: the no-transition row counts asks outside the weekly table's UTC-week buckets
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1344.md) · `agent/queue/admin-baseline-no-transition-buckets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1346.md) · `agent/queue/admin-baseline-no-transition-buckets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The owner opens `/admin/flow-health` and reads the weekly baseline table, then the Data quality row "Asks with no state-machine record". The row's hint says it counts a request in this window, and D-1313 made it count the same real-ask cohort as the table — but the row's filter starts 28 rolling days before now while the table only counts whole UTC week buckets ending in the current week. On a Monday morning the row can add almost a week of older asks the table does not show; late on Sunday the gap is minutes.
 

@@ -7,7 +7,7 @@
   "lane": "admin-baseline-no-transition-buckets",
   "branch": "agent/queue/admin-baseline-no-transition-buckets",
   "status": "todo",
-  "syncedTo": "D-1344",
+  "syncedTo": "D-1346",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
