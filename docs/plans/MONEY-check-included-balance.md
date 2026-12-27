@@ -45,4 +45,4 @@
 
 ## Status
 
-- MONEY-check-included-balance: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `54719d35d`; no implementation yet.
+- MONEY-check-included-balance: done — DeepSeek V4.1 Flash 1214 · 9777 — 2026-12-28 — PR #6204; `listBandedMoneyCheckFindings` now compares each balance's `includedRemaining` with its cycle's `banded:included:<level>` ledger rows (`plan_grant`, `credit_spend`, `withdrawal_refund`, `expiry_refund`, `plan_credit_expiry`) under `cycleIdentity(includedCycleKey)` and flags `banded_included_balance_mismatch`; red-first tests 1968d3062, fix 4d08ada9c; focused money-check tests 165/165, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; required CI on the exact head follows.
