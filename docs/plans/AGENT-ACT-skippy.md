@@ -72,3 +72,7 @@ Not in scope: the person's `/skippy` UI or copy, the state machine's product rul
 - `docs/AGENT_READY.md` §2 (D-443); D-140, D-136, D-141, D-178, D-528, D-437, D-434, D-153, D-200, D-085.
 - Code on main `8851f97b8`: `wrangler.jsonc:134-135`; `client/src/App.tsx:281`; `client/src/components/AccountMenu.tsx:105-109,225`; `client/src/pages/explore/SkippyEntry.tsx:13`; `client/src/pages/goal/skippy/GoalSkippy.tsx:63,115,198`; `server/skippieSeekerRoutes.ts:94-107,109,128,136,171,221-230`; `server/skippieSeeker.ts:43-60,62-76`; `shared/skippieSeeker.ts:23-24`; `server/_core/index.ts:561-570`; `server/seekerAgentRoutes.ts` (133 `/api/agent/v1/*` registrations, none for Skippy); `server/seekerAgentDeps.ts`; `shared/seekerAgents.ts:969` (`AGENT_ERROR`); `client/public/llms.txt:67`.
 - Live probes 27 Dec 2026 (`https://skipwait.me`, live API `d0864f95f`).
+
+## Status
+
+- AGENT-ACT-skippy: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2067 — 2026-12-27 — branch agent/queue/agent-act-skippy
