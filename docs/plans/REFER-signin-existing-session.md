@@ -49,4 +49,4 @@
 
 ## Status
 
-- REFER-signin-existing-session: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in) on `docs/ceo-review-refer-email-signed-in-20261228`; `todo`, no implementation yet.
+- REFER-signin-existing-session: in progress — ZCode DeepSeek V4.1 Flash · 40e8 — 2026-12-28 — branch agent/queue/refer-signin-existing-session
