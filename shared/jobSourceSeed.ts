@@ -95,22 +95,12 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T14:35:00.000Z",
     status: "verified",
   },
-  {
-    companySlug: "wipro",
-    provider: "sitemap",
-    boardToken: "careers.wipro.com",
-    evidenceUrl: "https://careers.wipro.com/sitemap.xml",
-    verifiedAt: "2026-12-22T13:20:00.000Z",
-    status: "verified",
-  },
-  {
-    companySlug: "hcltech",
-    provider: "sitemap",
-    boardToken: "careers.hcltech.com",
-    evidenceUrl: "https://careers.hcltech.com/sitemap.xml",
-    verifiedAt: "2026-12-22T13:20:00.000Z",
-    status: "verified",
-  },
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): wipro and hcltech are NOT seeded. Both were seeded here as
+  // sitemap sources on 22 Dec and both are on REFUSED_CAREER_HOSTS (server/jobSources/sourceAdmission.ts) for their own
+  // terms of use, measured 24 Dec: Wipro's disclaimer forbids copying material from the site without written
+  // permission, and HCLTech's terms forbid crawling or spidering its pages. robots.txt permitted the paths this reader
+  // uses, which is why the read shipped; permitting a path is not the same as permitting the read. A refusal outranks
+  // every allowlist now, so neither host can be admitted here again without the refusal being withdrawn first.
   {
     companySlug: "stripe",
     provider: "greenhouse",
